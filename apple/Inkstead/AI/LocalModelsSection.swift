@@ -49,7 +49,11 @@ struct LocalModelsSection: View {
                 ))
             }
         }
-        .task { await load(refresh: true) }
+        .task {
+            await load(refresh: true)
+            // Models installed earlier load here, so "Local model" turns on too.
+            onChange(status)
+        }
         .task(id: downloads.isEmpty) {
             while !downloads.isEmpty, !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))

@@ -6,8 +6,10 @@
 #
 # Usage: scripts/build-core.sh [debug|release]   (default: release)
 # Needs: rustup target aarch64-unknown-linux-ohos (and x86_64-unknown-linux-ohos for the
-# x86_64 emulator), and the OpenHarmony SDK that ships with DevEco Studio. Set OHOS_SDK_HOME
-# if DevEco Studio is not in /Applications.
+# x86_64 emulator), the OpenHarmony SDK that ships with DevEco Studio, and git and cmake for
+# llama.cpp, which is built from source into the core (core/scripts/build-llama.sh) for the
+# local model and search by meaning. INKSTEAD_LLAMA=0 leaves it out. Set OHOS_SDK_HOME if
+# DevEco Studio is not in /Applications.
 
 set -euo pipefail
 
@@ -53,7 +55,16 @@ fi
 cd "$core_dir"
 build() {
   local rust_target="$1" abi="$2"
-  cargo build ${cargo_profile[@]+"${cargo_profile[@]}"} -p inkstead-ohos --target "$rust_target"
+  local features=() llama_env
+  if [[ "${INKSTEAD_LLAMA:-1}" == 1 ]]; then
+    # build-llama.sh wants the native folder, napi-build-ohos the one above it. A failed
+    # llama.cpp build stops here instead of later in build.rs.
+    llama_env="$(OHOS_NDK_HOME="$sdk/native" scripts/build-llama.sh "$rust_target")"
+    eval "$(grep '^export ' <<<"$llama_env")"
+    features=(--features llama)
+  fi
+  cargo build ${cargo_profile[@]+"${cargo_profile[@]}"} -p inkstead-ohos --target "$rust_target" \
+    ${features[@]+"${features[@]}"}
   mkdir -p "$harmony_dir/entry/libs/$abi"
   cp "target/$rust_target/$out_profile/libinkstead_ohos.so" "$harmony_dir/entry/libs/$abi/"
   echo "Copied entry/libs/$abi/libinkstead_ohos.so"

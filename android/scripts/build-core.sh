@@ -7,8 +7,10 @@
 #   app/src/main/jniLibs/<abi>/libpdfium.so         (PDFium, core/scripts/fetch-pdfium.sh)
 #
 # Usage: scripts/build-core.sh [debug|release]   (default: release)
-# Needs: rustup targets aarch64-linux-android and x86_64-linux-android, cargo-ndk, and an
-# NDK (ANDROID_NDK_HOME, or ANDROID_HOME with an ndk/<version> folder).
+# Needs: rustup targets aarch64-linux-android and x86_64-linux-android, cargo-ndk, an NDK
+# (ANDROID_NDK_HOME, or ANDROID_HOME with an ndk/<version> folder), and git and cmake for
+# llama.cpp, which is built from source into the core (core/scripts/build-llama.sh) for the
+# local model and search by meaning. INKSTEAD_LLAMA=0 leaves it out.
 
 set -euo pipefail
 
@@ -28,10 +30,18 @@ cd "$core_dir"
 cargo_profile=(--release)
 [[ "$profile" == "debug" ]] && cargo_profile=()
 
+features=()
+if [[ "${INKSTEAD_LLAMA:-1}" == 1 ]]; then
+  # A failed llama.cpp build stops here instead of later in build.rs.
+  llama_env="$(scripts/build-llama.sh aarch64-linux-android x86_64-linux-android)"
+  eval "$(grep '^export ' <<<"$llama_env")"
+  features=(--features llama)
+fi
+
 # arm64-v8a for devices, x86_64 for the emulator on Intel Macs. The emulator on Apple
 # silicon is arm64-v8a.
 cargo ndk --platform 29 -t arm64-v8a -t x86_64 -o "$jni_dir" \
-  build ${cargo_profile[@]+"${cargo_profile[@]}"} -p inkstead-ffi
+  build ${cargo_profile[@]+"${cargo_profile[@]}"} -p inkstead-ffi ${features[@]+"${features[@]}"}
 
 # PDFium, loaded by the core at run time, goes next to libinkstead_ffi.so. cargo-ndk also
 # copies pdfium-render's own cdylib, which nothing loads.

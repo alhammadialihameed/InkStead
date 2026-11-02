@@ -16,19 +16,20 @@ cd "$(dirname "$0")/.."
 jni="${1:-target/android/jniLibs}"
 flag=$([ "${PROFILE:-release}" = release ] && echo --release || true)
 
-# INKSTEAD_WHISPER=1 builds whisper.cpp into the core (M5, AUD-08).
+# llama.cpp is built into the core (AUD-15, AUD-17) unless INKSTEAD_LLAMA=0, and
+# INKSTEAD_WHISPER=1 adds whisper.cpp (M5, AUD-08), on the same ggml when both are on.
 features=()
-if [ "${INKSTEAD_WHISPER:-0}" = 1 ]; then
-  eval "$(scripts/build-whisper.sh aarch64-linux-android x86_64-linux-android \
-    armv7-linux-androideabi | grep '^export ')"
-  features=(--features whisper)
+if [ "${INKSTEAD_LLAMA:-1}" = 1 ]; then
+  llama_env="$(scripts/build-llama.sh aarch64-linux-android x86_64-linux-android armv7-linux-androideabi)"
+  eval "$(grep '^export ' <<<"$llama_env")"
+  features=(--features llama)
 fi
-# INKSTEAD_LLAMA=1 builds llama.cpp into the core (AUD-15, AUD-17). Not together with
-# INKSTEAD_WHISPER yet: each brings its own ggml.
-if [ "${INKSTEAD_LLAMA:-0}" = 1 ]; then
-  eval "$(scripts/build-llama.sh aarch64-linux-android x86_64-linux-android \
-    armv7-linux-androideabi | grep '^export ')"
-  features+=(--features llama)
+if [ "${INKSTEAD_WHISPER:-0}" = 1 ]; then
+  whisper_ggml=$([ "${INKSTEAD_LLAMA:-1}" = 1 ] && echo llama || true)
+  whisper_env="$(WHISPER_GGML="$whisper_ggml" scripts/build-whisper.sh aarch64-linux-android \
+    x86_64-linux-android armv7-linux-androideabi)"
+  eval "$(grep '^export ' <<<"$whisper_env")"
+  features+=(--features whisper)
 fi
 
 cargo ndk -t arm64-v8a -t x86_64 -t armeabi-v7a --platform 29 -o "$jni" \

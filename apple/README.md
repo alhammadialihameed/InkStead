@@ -644,9 +644,10 @@ built from its Sheet, Banner, ListRow, SegmentedControl, Checkbox and Button wit
   Messages API or a custom adapter) and "Test connection". The key goes to the Keychain
   (`kSecClassGenericPassword`, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, not synchronizable) under the
   core's `ai-key-…` name and is passed to the core for each request; the synced engine settings never hold it.
-  Own server needs no key; plain `http://` works only on the local network. The local model and the system model
-  (Foundation Models) are not there yet: Local model shows "Not available on this device yet" and cannot be
-  chosen, and System model is not offered. A managed app configuration with `disableExternalAI = true` hides Own
+  Own server needs no key; plain `http://` works only on the local network. Local model runs a downloaded GGUF model
+  in the core's llama.cpp (on Metal), which `core/scripts/build-apple.sh` builds in; it can be chosen once a model
+  is installed and loaded (Language model › local models), and until then shows "Not available on this device yet"
+  and questions use keywords. The system model (Foundation Models) is not offered yet. A managed app configuration with `disableExternalAI = true` hides Own
   API key and Own server and makes the core refuse external requests.
 - **Summarize (AUD-16).** In the More menu of a Markdown note and a notebook (the notebook's recognized
   handwriting). The sheet shows the engine (a cloud for an external one), the format (Short, Key points,

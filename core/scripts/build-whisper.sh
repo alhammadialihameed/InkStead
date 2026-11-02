@@ -14,6 +14,12 @@
 # Backends: Metal on iPad and iPhone (the shaders are built into the
 # library), NEON on Android and HarmonyOS, the host CPU otherwise. OpenMP is
 # off everywhere, so nothing beyond libc++ needs to ship with the app.
+#
+# WHISPER_GGML=llama builds whisper.cpp against the ggml of the llama.cpp
+# build for the same target (scripts/build-llama.sh, run it first) instead
+# of its own copy, so the `whisper` and `llama` features can be on together:
+# a core can link only one ggml. The output then goes to
+# target/whisper/shared-<target> and holds whisper.cpp alone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -41,17 +47,27 @@ for target in "$@"; do
   out="$PWD/target/whisper/$target"
   build="target/whisper/build-$target"
   extra=()
+  if [ "${WHISPER_GGML:-}" = llama ]; then
+    ggml="$PWD/target/llama/$target"
+    if [ ! -d "$ggml/lib/cmake/ggml" ]; then
+      echo "no llama.cpp build for $target: run scripts/build-llama.sh $target first" >&2
+      exit 1
+    fi
+    out="$PWD/target/whisper/shared-$target"
+    build="target/whisper/build-shared-$target"
+    extra=(-DWHISPER_USE_SYSTEM_GGML=ON -Dggml_DIR="$ggml/lib/cmake/ggml")
+  fi
   case "$target" in
     host)
-      extra=(-DGGML_NATIVE=ON)
+      extra+=(-DGGML_NATIVE=ON)
       ;;
     aarch64-apple-ios)
-      extra=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64
+      extra+=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64
         -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_BLAS=OFF)
       ;;
     aarch64-apple-ios-sim | x86_64-apple-ios)
       arch=$([ "$target" = x86_64-apple-ios ] && echo x86_64 || echo arm64)
-      extra=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch"
+      extra+=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch"
         -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_BLAS=OFF)
       ;;
     aarch64-linux-android | x86_64-linux-android | armv7-linux-androideabi)
@@ -61,13 +77,16 @@ for target in "$@"; do
         x86_64-*) abi=x86_64 ;;
         *) abi=armeabi-v7a ;;
       esac
-      extra=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+      extra+=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
         -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static)
       ;;
     aarch64-unknown-linux-ohos)
       : "${OHOS_NDK_HOME:?set OHOS_NDK_HOME to the OpenHarmony native SDK folder}"
-      extra=(-DCMAKE_TOOLCHAIN_FILE="$OHOS_NDK_HOME/build/cmake/ohos.toolchain.cmake"
-        -DOHOS_ARCH=arm64-v8a -DOHOS_STL=c++_static)
+      # musl declares cpu_set_t only with _GNU_SOURCE, which ggml sets for Linux and
+      # Android but not for OHOS, and has no pthread_setaffinity_np (ohos-compat.h).
+      extra+=(-DCMAKE_TOOLCHAIN_FILE="$OHOS_NDK_HOME/build/cmake/ohos.toolchain.cmake"
+        -DOHOS_ARCH=arm64-v8a -DOHOS_STL=c++_static
+        "-DCMAKE_C_FLAGS=-D_GNU_SOURCE -include $PWD/scripts/ohos-compat.h" -DCMAKE_CXX_FLAGS=-D_GNU_SOURCE)
       ;;
     *)
       echo "unknown target $target" >&2
@@ -75,7 +94,7 @@ for target in "$@"; do
       ;;
   esac
   cmake -S "$src" -B "$build" "${common[@]}" "${extra[@]}" -DCMAKE_INSTALL_PREFIX="$out"
-  cmake --build "$build" --config Release -j
+  cmake --build "$build" --config Release -j "${WHISPER_JOBS:-4}"
   cmake --install "$build" --config Release
   if [ "$target" = host ]; then
     echo "export WHISPER_DIR=$out"
