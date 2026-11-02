@@ -110,6 +110,27 @@ pub fn parse(bytes: &[u8], strict: bool) -> Result<Stream> {
     Ok(out)
 }
 
+/// The 7-byte header (no CRC) for an AAC-LC frame of `payload` raw bytes,
+/// for apps that wrap an encoder's output in ADTS. `None` for a rate ADTS
+/// has no index for, more than two channels or a frame too long to describe.
+pub fn header_for(rate: u32, channels: u16, payload: usize) -> Option<[u8; 7]> {
+    let index = RATES.iter().position(|&r| r == rate)? as u8;
+    let len = payload + 7;
+    if !(1..=2).contains(&channels) || len >= 1 << 13 {
+        return None;
+    }
+    let channels = channels as u8;
+    Some([
+        0xFF,
+        0xF1,
+        (1 << 6) | (index << 2) | (channels >> 2),
+        ((channels & 3) << 6) | ((len >> 11) as u8 & 3),
+        (len >> 3) as u8,
+        ((len & 7) as u8) << 5 | 0x1F,
+        0xFC,
+    ])
+}
+
 /// True when `bytes` starts with an AAC-LC ADTS frame.
 pub fn looks_like_adts(bytes: &[u8]) -> bool {
     header(bytes).is_some()
@@ -135,6 +156,29 @@ pub(crate) mod tests {
         ];
         b.extend((0..payload).map(|i| i as u8));
         b
+    }
+
+    #[test]
+    fn written_headers_read_back() {
+        let mut bytes = Vec::new();
+        for payload in [3, 200, 700] {
+            bytes.extend(header_for(44_100, 2, payload).unwrap());
+            bytes.extend(std::iter::repeat_n(0u8, payload));
+        }
+        let s = parse(&bytes, true).unwrap();
+        let c = s.config.unwrap();
+        assert_eq!((c.rate, c.channels), (44_100, 2));
+        assert_eq!(
+            s.frames.iter().map(|f| f.len).collect::<Vec<_>>(),
+            [3, 200, 700]
+        );
+        assert_eq!(
+            header_for(48_000, 1, 10).unwrap().to_vec(),
+            frame(10)[..7].to_vec()
+        );
+        assert_eq!(header_for(45_000, 1, 10), None);
+        assert_eq!(header_for(48_000, 6, 10), None);
+        assert_eq!(header_for(48_000, 1, 9000), None);
     }
 
     #[test]

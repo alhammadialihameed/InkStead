@@ -6,14 +6,17 @@ import { fileIo as fs } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { InkLibrary, SpeechJob, SpeechJobInput } from 'libinkstead_ohos.so';
 import { DeviceStore } from '../knowledge/DeviceStore';
+import { decodeForSpeech, hasAudioDecoder } from '../audio/AudioDecoder';
+import { pcmSource } from '../audio/AudioDecodeModel';
 import { jobOptions } from './SpeechModel';
 import { pcmFileFor } from './VoiceRecorder';
 
 // The device's speech settings and the transcription queue runner (AUD-08). One job at a time:
-// the queue copies the 16 kHz PCM the voice recorder kept into the file the core names and lets
-// the core run whisper.cpp on its worker thread. ArkTS has no audio decoder, so recordings made
-// without that PCM (notebook recordings, voice notes from other devices) are left to the devices
-// that can decode them, and their transcripts arrive through sync.
+// the queue copies the 16 kHz PCM the voice recorder kept into the file the core names, or has
+// the system codecs decode the recording into it (notebook recordings, imported audio, voice
+// notes from other devices), and lets the core run whisper.cpp on its worker thread. Without a
+// decoder (the stub core) recordings with no kept PCM are left to the other devices, and their
+// transcripts arrive through sync.
 
 const TAG = 'Inkstead';
 
@@ -78,12 +81,8 @@ function describe(e: Object): string {
   return e instanceof Error ? e.message : JSON.stringify(e);
 }
 
-/** Copies the kept 16 kHz PCM from `fromMs` into the core's job file; false when there is none. */
-function preparePcm(filesDir: string, audioPath: string, input: SpeechJobInput): boolean {
-  const source = pcmFileFor(filesDir, audioPath);
-  if (source.length === 0) {
-    return false;
-  }
+/** Copies the kept 16 kHz PCM from `fromMs` into the core's job file. */
+function copyKeptPcm(source: string, input: SpeechJobInput): void {
   const skip = Math.floor(input.fromMs * input.sampleRate / 1000) * 2;
   const from = fs.openSync(source, fs.OpenMode.READ_ONLY);
   const to = fs.openSync(input.pcmFile, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
@@ -102,7 +101,21 @@ function preparePcm(filesDir: string, audioPath: string, input: SpeechJobInput):
     fs.closeSync(from);
     fs.closeSync(to);
   }
-  return true;
+}
+
+/** Fills the job's PCM file, from the kept PCM or the decoder; false when there is no way to. */
+async function preparePcm(filesDir: string, audioPath: string, input: SpeechJobInput): Promise<boolean> {
+  const kept = pcmFileFor(filesDir, audioPath);
+  switch (pcmSource(kept, hasAudioDecoder())) {
+    case 'kept':
+      copyKeptPcm(kept, input);
+      return true;
+    case 'decode':
+      await decodeForSpeech(input);
+      return true;
+    default:
+      return false;
+  }
 }
 
 export class SpeechCenter {
@@ -168,24 +181,44 @@ export class SpeechCenter {
       return;
     }
     const current: SpeechJob = job;
-    let ready = false;
-    try {
-      ready = preparePcm(context.filesDir, current.audioPath, lib.speechJobInput(current.id));
-    } catch (e) {
-      hilog.warn(0x0000, TAG, 'speech input: %{public}s', describe(e));
-    }
-    if (!ready) {
-      // Nothing this device can decode: leave it to another device and say so once.
-      lib.cancelSpeechJob(current.id);
-      if (current.user) {
-        SpeechCenter.notice = 'nopcm';
-      }
-      bump();
-      SpeechCenter.kick(context, lib, false);
-      return;
-    }
     SpeechCenter.working = true;
     bump();
+    let input: SpeechJobInput;
+    try {
+      input = lib.speechJobInput(current.id);
+    } catch (e) {
+      hilog.warn(0x0000, TAG, 'speech input: %{public}s', describe(e));
+      SpeechCenter.skip(context, lib, current);
+      return;
+    }
+    preparePcm(context.filesDir, current.audioPath, input).then((ready: boolean) => {
+      if (!ready) {
+        SpeechCenter.skip(context, lib, current);
+        return;
+      }
+      SpeechCenter.run(context, lib, current);
+    }).catch((e: Error) => {
+      hilog.warn(0x0000, TAG, 'decode for speech: %{public}s', e.message);
+      SpeechCenter.skip(context, lib, current);
+    });
+  }
+
+  /** Nothing this device can decode: leave it to another device and say so once. */
+  private static skip(context: common.Context, lib: InkLibrary, current: SpeechJob): void {
+    try {
+      lib.cancelSpeechJob(current.id);
+    } catch (e) {
+      // Gone already.
+    }
+    if (current.user) {
+      SpeechCenter.notice = 'nopcm';
+    }
+    SpeechCenter.working = false;
+    bump();
+    SpeechCenter.kick(context, lib, false);
+  }
+
+  private static run(context: common.Context, lib: InkLibrary, current: SpeechJob): void {
     lib.runSpeechJob(current.id).then((done: SpeechJob) => {
       if (done.state === 'failed' && done.user && done.message.length > 0) {
         SpeechCenter.notice = done.message;

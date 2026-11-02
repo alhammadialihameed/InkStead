@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "audio_converting",
+      "value": "Converting the audio…"
+    },
+    {
       "name": "speech_delete",
       "value": "Delete"
     },
@@ -153,8 +157,16 @@
       "value": "No transcript yet. Recordings are transcribed on a device that can decode them, and the transcript arrives here through sync."
     },
     {
+      "name": "transcript_none",
+      "value": "No transcript yet."
+    },
+    {
       "name": "transcript_search",
       "value": "Search the transcript"
+    },
+    {
+      "name": "transcript_start",
+      "value": "Transcribe"
     },
     {
       "name": "transcript_title",

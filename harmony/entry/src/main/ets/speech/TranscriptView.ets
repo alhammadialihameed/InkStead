@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { InkLibrary, TranscriptCue, TranscriptInfo, TranscriptMatch } from 'libinkstead_ohos.so';
+import { InkLibrary, SpeechJob, TranscriptCue, TranscriptInfo, TranscriptMatch } from 'libinkstead_ohos.so';
+import { hasAudioDecoder } from '../audio/AudioDecoder';
 import { mmss } from '../audio/AudioModel';
 import { edges } from '../common/Format';
 import { appLibrary } from '../core/CoreBridge';
 import { ReadingFont } from '../design/ReadingFont';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
-import { hasSpeech, SpeechPrefs } from './SpeechCenter';
+import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { cueText, isRtl, positionAt, WordRef } from './SpeechModel';
 
 // The transcript of a notebook recording in the audio panel (AUD-11): the cues with their times
 // and speakers, the word spoken now during playback, a tap on a word plays from it, and search.
-// Transcripts of notebook recordings are made on devices that can decode the audio and reach this
-// one through sync; the panel says so when there is none yet.
+// With no transcript yet the panel offers to make one here, where the system codecs decode the
+// recording; without them (the stub core) it says the transcript comes from another device.
 
 class CueWord {
   key: string;
@@ -41,6 +42,7 @@ export struct TranscriptView {
   @State transcript: TranscriptInfo | null = null;
   @State query: string = '';
   @State hits: number[] = [];
+  @State job: SpeechJob | null = null;
   onSeek: (ms: number) => void = () => {
   };
   private lib: InkLibrary | undefined = undefined;
@@ -57,12 +59,18 @@ export struct TranscriptView {
     const lib = this.lib;
     if (lib === undefined || this.audioPath.length === 0) {
       this.transcript = null;
+      this.job = null;
       return;
     }
     try {
       this.transcript = lib.transcript(this.audioPath, SpeechPrefs.load(getContext(this)).pauseMs());
     } catch (e) {
       this.transcript = null;
+    }
+    try {
+      this.job = lib.speechJobFor(this.audioPath);
+    } catch (e) {
+      this.job = null;
     }
   }
 
@@ -77,9 +85,7 @@ export struct TranscriptView {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
       } else if (this.transcript === null || this.transcript.cues.length === 0) {
-        Text($r('app.string.transcript_elsewhere'))
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurfaceMuted)
+        this.empty()
       } else {
         TextInput({ text: this.query, placeholder: $r('app.string.transcript_search') })
           .height(Size.hitTarget - 8)
@@ -130,6 +136,55 @@ export struct TranscriptView {
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding({ top: Spacing.s4 })
+  }
+
+  @Builder
+  empty() {
+    if (this.jobState() === 'queued' || this.jobState() === 'running' || this.jobState() === 'paused') {
+      Row({ space: Spacing.s2 }) {
+        LoadingProgress().width(16).height(16).color(this.c().accent)
+        Text($r('app.string.voice_transcribing'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+    } else if (this.jobState() === 'waitingmodel') {
+      Text($r('app.string.speech_waiting_model'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+    } else if (hasAudioDecoder()) {
+      Row({ space: Spacing.s2 }) {
+        Text($r('app.string.transcript_none'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .layoutWeight(1)
+        Button($r('app.string.transcript_start'))
+          .fontSize(TypeSize.callout)
+          .fontWeight(FontWeights.callout)
+          .fontColor(this.c().accent)
+          .backgroundColor(Color.Transparent)
+          .height(Size.hitTarget)
+          .id('transcriptStart')
+          .onClick(() => this.transcribe())
+      }
+      .width('100%')
+    } else {
+      Text($r('app.string.transcript_elsewhere'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+    }
+  }
+
+  private jobState(): string {
+    return this.job === null ? '' : this.job.state;
+  }
+
+  private transcribe(): void {
+    const lib = this.lib;
+    if (lib === undefined || this.audioPath.length === 0) {
+      return;
+    }
+    SpeechCenter.queue(getContext(this), lib, this.audioPath, this.job !== null, true, '');
+    this.reload();
   }
 
   private cues(): TranscriptCue[] {

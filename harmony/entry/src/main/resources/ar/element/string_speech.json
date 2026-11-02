@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "audio_converting",
+      "value": "جارٍ تحويل الصوت…"
+    },
+    {
       "name": "speech_delete",
       "value": "حذف"
     },
@@ -153,8 +157,16 @@
       "value": "لا نص مفرّغ بعد. تُفرَّغ التسجيلات على جهاز يستطيع فك ترميزها، ويصل النص إلى هنا عبر المزامنة."
     },
     {
+      "name": "transcript_none",
+      "value": "لا نص مفرّغ بعد."
+    },
+    {
       "name": "transcript_search",
       "value": "البحث في النص المفرّغ"
+    },
+    {
+      "name": "transcript_start",
+      "value": "تفريغ النص"
     },
     {
       "name": "transcript_title",

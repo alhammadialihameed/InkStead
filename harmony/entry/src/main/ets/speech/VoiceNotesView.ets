@@ -4,6 +4,8 @@ import { abilityAccessCtrl, common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { InkLibrary, TranscriptInfo, VoiceConversation, VoiceMessage } from 'libinkstead_ohos.so';
+import { peaksLoader } from '../audio/AudioDecoder';
+import { VOICE_BARS, WaveformCache } from '../audio/AudioDecodeModel';
 import { mmss } from '../audio/AudioModel';
 import { AudioPlayer } from '../audio/AudioPlayer';
 import { AppSettings } from '../common/AppSettings';
@@ -62,6 +64,7 @@ export struct VoiceNotesView {
   @State available: boolean = true;
   @State editing: string = '';
   @State editText: string = '';
+  @State waveVersion: number = 0;
 
   private lib: InkLibrary | undefined = undefined;
   private recorder: VoiceRecorder | undefined = undefined;
@@ -71,6 +74,7 @@ export struct VoiceNotesView {
   private downAt: number = 0;
   private holding: boolean = false;
   private scroller: Scroller = new Scroller();
+  private waves: WaveformCache = new WaveformCache(peaksLoader(), VOICE_BARS);
 
   aboutToAppear(): void {
     const lib = appLibrary(getContext(this));
@@ -87,6 +91,9 @@ export struct VoiceNotesView {
       this.level = recorder.level;
     };
     this.recorder = recorder;
+    this.waves.onLoaded = () => {
+      this.waveVersion++;
+    };
     this.player.onState = () => {
       this.playing = this.player.playing;
       this.positionMs = this.player.positionMs;
@@ -319,13 +326,13 @@ export struct VoiceNotesView {
       .onClick(() => this.togglePlay(m))
       .id('voicePlay')
       Row({ space: 2 }) {
-        ForEach(this.bars(m), (h: number, i: number) => {
+        ForEach(this.bars(m, this.waveVersion), (h: number, i: number) => {
           Column()
             .width(3)
             .height(4 + 24 * h)
             .borderRadius(2)
             .backgroundColor(this.playedBar(m, i) ? this.c().accent : this.c().outlineStrong)
-        }, (h: number, i: number) => `${i}`)
+        }, (h: number, i: number) => `${i}:${h}`)
       }
       .height(28)
       .alignItems(VerticalAlign.Center)
@@ -646,22 +653,15 @@ export struct VoiceNotesView {
     return out;
   }
 
-  /** Bar heights from the id, not the audio: there is no decoder in ArkTS to read it. */
-  private bars(m: VoiceMessage): number[] {
-    const out: number[] = [];
-    let seed = 0;
-    for (let i = 0; i < m.id.length; i++) {
-      seed = (seed * 31 + m.id.charCodeAt(i)) % 100003;
-    }
-    for (let i = 0; i < 28; i++) {
-      seed = (seed * 1103 + 12345) % 100003;
-      out.push(0.25 + (seed % 1000) / 1333);
-    }
-    return out;
+  /** Bar heights read from the audio by the system decoder; from the id until then. */
+  private bars(m: VoiceMessage, version: number): number[] {
+    const root = libraryRootPath();
+    const path = m.audioPath !== null && root.length > 0 ? `${root}/${m.audioPath}` : '';
+    return this.waves.get(m.id, path);
   }
 
   private playedBar(m: VoiceMessage, i: number): boolean {
-    return this.playingId === m.id && m.durationMs > 0 && i / 28 < this.positionMs / m.durationMs;
+    return this.playingId === m.id && m.durationMs > 0 && i / VOICE_BARS < this.positionMs / m.durationMs;
   }
 
   // Menu actions (AUD-07 point 7)

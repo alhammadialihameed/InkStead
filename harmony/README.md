@@ -484,7 +484,7 @@ with the speech API". The stub (`core/StubSpeech.ets`) keeps typed messages in m
 
 - Voice notes (AUD-07): title, "N messages · a Markdown file in Voice notes/ · transcribed on this
   device", conversation chips (Inbox first, + makes "Conversation 2"), messages by day, tinted text
-  bubbles in Inkstead Text, voice cards with play, bars, length and the transcript. The 64 vp
+  bubbles in Inkstead Text, voice cards with play, bars read from the audio, length and the transcript. The 64 vp
   microphone records while held (slide to the start edge cancels, up locks, a tap locks) or tap to
   start and stop. Long press: Copy text, Edit transcript (an inline field), Transcribe again, Move to
   a new note, Make task (`todo.txt`), Delete. While a note plays the word spoken now is highlighted
@@ -492,19 +492,29 @@ with the speech API". The stub (`core/StubSpeech.ets`) keeps typed messages in m
   `SpeechCenter.repair` runs at launch.
 - Recording: `AVRecorder` writes ADTS AAC-LC into the core's chunk as for a notebook recording, and
   an `AudioCapturer` reads the same microphone as 48 kHz PCM for the level and keeps it at 16 kHz in
-  `filesDir/speech-pcm/`. ArkTS has no audio decoder, so that file is what the queue gives the core.
+  `filesDir/speech-pcm/`, so the queue can give the core that file without decoding the AAC.
 - Queue (AUD-08): one job at a time; `runSpeechJob` runs on the core's worker thread. It pauses on a
   hot device (`thermal` at HOT or above) or under 20 % battery while not charging, and follows "Right
   after recording", "While charging" and "Only when I ask". A job without kept PCM (a notebook
-  recording, a voice note from another device) is cancelled here; its transcript comes from a device
-  that can decode it, through sync. The core must be built with whisper.cpp (`INKSTEAD_WHISPER=1`).
+  recording, imported audio, a voice note from another device) is decoded first, see "Audio
+  decoding" below. The core must be built with whisper.cpp (`INKSTEAD_WHISPER=1`).
 - Transcripts (AUD-11): the audio panel shows the selected recording's transcript with times and
-  speakers, the current word during playback, tap to play from a word, and search.
+  speakers, the current word during playback, tap to play from a word, and search. With none yet
+  it offers Transcribe; a notebook recording is queued when it stops unless the setting is "Only
+  when I ask".
 - Models (AUD-09): Settings lists the models (recommended for this device's memory from
   `hidebug`), downloads with progress and stop, deletes, and keeps downloads to Wi-Fi when asked.
-- Not done yet on HarmonyOS: decoding recordings (notebook recordings are not transcribed here),
-  editing cues, renaming speakers and export in the panel, the lasso's stretch and "Insert as text
-  box", photos in the composer, picking an existing note for "Move to note", the service widget
+- Audio decoding: ArkTS has no decoder, so `core/crates/inkstead-ohos/src/media.rs` drives the
+  system codecs from the NDK (`AVSource`, `AVDemuxer`, `AudioCodec`; the native library links
+  `libnative_media_*.so`) and `audio/AudioDecoder.ets` calls it: `decodeAudio` writes a job's 16 kHz
+  PCM, `audioPeaks` gives the voice note bars (a long file is read at one point per bar), and
+  `convertAudioToAac` turns picked MP3, WAV, FLAC, Ogg and Opus files into mono 48 kHz AAC-LC in ADTS
+  for `importRecording`, as Android does; M4A and AAC are kept as they are. The sample work is in
+  the core (`audio::pcm`). With the stub core the queue still cancels jobs without kept PCM and the
+  bars come from the id. The pure decisions are in `audio/AudioDecodeModel.ets`
+  (`AudioDecode.test.ets`).
+- Not done yet on HarmonyOS: editing cues, renaming speakers and export in the panel, the lasso's
+  stretch and "Insert as text box", photos in the composer, picking an existing note for "Move to note", the service widget
   for a voice note, and a live transcript.
 
 To check in DevEco Studio:
