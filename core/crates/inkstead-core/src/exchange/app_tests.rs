@@ -327,7 +327,12 @@ fn source_by_file_name() {
     );
     assert_eq!(app_export_source("Page.mht"), Some(ImportSource::OneNote));
     assert_eq!(app_export_source("Page.mhtml"), Some(ImportSource::OneNote));
-    assert_eq!(app_export_source("Notebook.onepkg"), None);
+    assert_eq!(
+        app_export_source("Notebook.onepkg"),
+        Some(ImportSource::OneNote)
+    );
+    assert_eq!(app_export_source("Notebook.onetoc2"), None);
+    assert_eq!(app_export_source("Notes.txt"), None);
 }
 
 #[test]

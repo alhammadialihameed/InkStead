@@ -189,7 +189,7 @@ impl Library {
             }
             None => (unpacked.clone(), stem),
         };
-        self.finish_import(&top, &name, parent, report)
+        self.finish_import(&top, &name, parent, report, &[])
     }
 
     /// Imports a folder, usually an Obsidian vault, as a copy into a new
@@ -214,7 +214,7 @@ impl Library {
         let name = nfc(&source.file_name().unwrap_or_default().to_string_lossy());
         let top = staging.0.join("in");
         copy_tree(source, &top, "", &mut report)?;
-        self.finish_import(&top, &name, parent, report)
+        self.finish_import(&top, &name, parent, report, &[])
     }
 
     pub(super) fn staging(&self) -> Result<Staging> {
@@ -226,12 +226,17 @@ impl Library {
 
     /// Checks and fixes the unpacked folder `top`, then moves it to
     /// `<parent>/<name>` (" (2)" when taken) and reads it into the library.
+    /// Moves the staged folder `top` into place as `name` in `parent`.
+    /// `planned` are notebooks (paths relative to `top`) that the caller
+    /// writes into the folder afterwards: links to them count as links
+    /// into the import.
     pub(super) fn finish_import(
         &self,
         top: &Path,
         name: &str,
         parent: &str,
         mut report: ImportReport,
+        planned: &[String],
     ) -> Result<ImportReport> {
         let parent = paths::normalize(parent)?;
         let obsidian = top.join(OBSIDIAN_DIR);
@@ -281,6 +286,12 @@ impl Library {
                 _ => report.files += 1,
             }
         }
+        let mut items = items;
+        items.extend(
+            planned
+                .iter()
+                .map(|p| (p.clone(), crate::ItemKind::Notebook)),
+        );
         self.fix_links(top, &folder, &items, &mut report)?;
 
         let dest = dir.join(&folder_name);

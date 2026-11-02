@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Import from other note apps (ORG-19): an Evernote export (`.enex`) or a
-//! OneNote page saved as a web page (`.mht`) comes in as a new folder of
-//! Markdown notes with their pictures and files, like any other import:
+//! Import from other note apps (ORG-19): an Evernote export (`.enex`), a
+//! OneNote section (`.one`) or notebook package (`.onepkg`), or a OneNote
+//! page saved as a web page (`.mht`) comes in as a new folder of Markdown
+//! notes with their pictures and files, like any other import:
 //! everything is written to the staging folder first and checked there by
 //! `finish_import`, so the report is the same as for a `.zip`.
 //!
@@ -12,7 +13,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::import::{ImportIssueKind, ImportReport, ImportSource};
-use super::{enex, mht};
+use super::{enex, mht, onenote};
 use crate::error::{Error, IoContext, Result};
 use crate::library::Library;
 use crate::relink::encode_destination;
@@ -22,13 +23,14 @@ use crate::util::{safe_file_stem, unique_name};
 /// Folder in the import that holds the attachments, one subfolder per note.
 pub(super) const ATTACHMENTS: &str = "attachments";
 
-/// The app whose export a file name looks like: `.enex` is Evernote,
-/// `.mht` and `.mhtml` OneNote.
+/// The app whose export a file name looks like: `.enex` is Evernote;
+/// `.one`, `.onepkg`, `.mht` and `.mhtml` OneNote.
 pub fn app_export_source(name: &str) -> Option<ImportSource> {
     let lower = name.to_lowercase();
     if lower.ends_with(".enex") {
         Some(ImportSource::Evernote)
-    } else if lower.ends_with(".mht") || lower.ends_with(".mhtml") {
+    } else if lower.ends_with(".mht") || lower.ends_with(".mhtml") || onenote::is_onenote_file(name)
+    {
         Some(ImportSource::OneNote)
     } else {
         None
@@ -37,10 +39,11 @@ pub fn app_export_source(name: &str) -> Option<ImportSource> {
 
 impl Library {
     /// Imports an export of another note app into a new folder in `parent`,
-    /// named after the file: an Evernote notebook (`.enex`) or a OneNote
-    /// page or section saved as a web page (`.mht`). Notes become Markdown
-    /// with their attachments; nothing is written when the file cannot be
-    /// read.
+    /// named after the file: an Evernote notebook (`.enex`), a OneNote
+    /// section (`.one`) or notebook package (`.onepkg`), or a OneNote page
+    /// or section saved as a web page (`.mht`). Notes become Markdown with
+    /// their attachments, and the handwriting of a OneNote page a notebook
+    /// next to its note; nothing is written when the file cannot be read.
     pub fn import_app_export(&self, path: &Path, parent: &str) -> Result<ImportReport> {
         let name = path
             .file_name()
@@ -53,18 +56,53 @@ impl Library {
         let top = staging.0.join("in");
         fs::create_dir_all(&top).at(&top)?;
         let mut report = ImportReport::new(source);
+        let mut inks = Vec::new();
         match source {
             ImportSource::Evernote => enex::read(path, &top, &mut report)?,
+            _ if onenote::is_onenote_file(&name) => {
+                inks = onenote::read(path, &top, &staging.0.join("package"), &mut report)?;
+            }
             _ => mht::read(path, &top, &mut report)?,
         }
+        let stem = nfc(crate::paths::split_ext(&name).0);
+        self.finish_app_import(&top, &stem, parent, report, inks)
+    }
+
+    /// Moves the converted export in `top` into place as `stem` in
+    /// `parent`, then writes the handwriting of OneNote pages as notebooks
+    /// next to their notes.
+    pub(super) fn finish_app_import(
+        &self,
+        top: &Path,
+        stem: &str,
+        parent: &str,
+        report: ImportReport,
+        inks: Vec<onenote::InkPage>,
+    ) -> Result<ImportReport> {
         let own = report.issues.len();
         // The attachment folders are not counted as folders of notes.
-        let attachment_dirs = fs::read_dir(top.join(ATTACHMENTS))
-            .map(|d| d.count() as u32 + 1)
-            .unwrap_or(0);
-        let stem = nfc(crate::paths::split_ext(&name).0);
-        let mut report = self.finish_import(&top, &stem, parent, report)?;
+        let attachment_dirs = attachment_folders(top);
+        let planned: Vec<String> = inks
+            .iter()
+            .map(|i| crate::paths::join(&i.folder, &format!("{}.ink", i.stem)))
+            .collect();
+        let mut report = self.finish_import(top, stem, parent, report, &planned)?;
         report.folders = report.folders.saturating_sub(attachment_dirs);
+        for ink in inks {
+            let book = crate::import::model::Book {
+                title: ink.stem,
+                pages: vec![ink.sheet],
+                ..Default::default()
+            };
+            let folder = crate::paths::join(&report.folder, &ink.folder);
+            let note = crate::paths::join(&folder, &format!("{}.md", book.title));
+            // The notes are in place already; a notebook that cannot be
+            // written is reported, not a reason to undo them.
+            match crate::import::write_book(self, book, &folder) {
+                Ok(_) => report.notebooks += 1,
+                Err(e) => report.issue(ImportIssueKind::Unreadable, &note, &e.to_string()),
+            }
+        }
         // Issues found while converting name the note inside the import.
         let folder = report.folder.clone();
         for issue in report.issues.iter_mut().take(own) {
@@ -72,6 +110,28 @@ impl Library {
         }
         Ok(report)
     }
+}
+
+/// The attachment folders in `dir` and below (a OneNote package has one
+/// per section), with their folders per note.
+fn attachment_folders(dir: &Path) -> u32 {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut n = 0;
+    for entry in entries.filter_map(|e| e.ok()) {
+        if !entry.file_type().is_ok_and(|t| t.is_dir()) {
+            continue;
+        }
+        if entry.file_name() == ATTACHMENTS {
+            n += 1 + fs::read_dir(entry.path())
+                .map(|d| d.count() as u32)
+                .unwrap_or(0);
+        } else {
+            n += attachment_folders(&entry.path());
+        }
+    }
+    n
 }
 
 /// Picks the file name for a new note in `dir` and reserves it, so a later

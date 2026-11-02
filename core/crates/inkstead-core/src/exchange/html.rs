@@ -1052,7 +1052,7 @@ fn is_void(name: &str) -> bool {
 
 /// Escapes a word so Markdown shows it as written. `line_start` says that
 /// it opens a line, where `#`, `>`, `-`, `+` and `1.` would start a block.
-fn escape(word: &str, line_start: bool, cell: bool) -> String {
+pub(super) fn escape(word: &str, line_start: bool, cell: bool) -> String {
     let mut out = String::with_capacity(word.len() + 2);
     let chars: Vec<char> = word.chars().collect();
     for (i, &c) in chars.iter().enumerate() {

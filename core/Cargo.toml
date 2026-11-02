@@ -69,6 +69,11 @@ age = { version = "=0.11.2", default-features = false, features = ["armor"] }
 zxcvbn = { version = "=3.1.1", default-features = false }
 # M7 study: FSRS-6 scheduling and on-device training (BSD-3-Clause).
 fsrs = { version = "=6.6.2", default-features = false }
+# M9: OneNote sections (.one, MS-ONESTORE and MS-ONE, MPL-2.0) and the
+# cabinet archives of OneNote packages (.onepkg, MIT).
+onenote_parser = { version = "=2.1.0", default-features = false, features = ["native-fs"] }
+cab = "=0.6.0"
+typed-path = { version = "=0.12.4", default-features = false, features = ["std"] }
 
 [profile.release]
 lto = true
