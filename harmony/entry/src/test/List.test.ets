@@ -26,6 +26,7 @@ import encryptionTest from './Encryption.test';
 import biometricTest from './Biometric.test';
 import locationTest from './Location.test';
 import workspaceTest from './Workspace.test';
+import windowTest from './Window.test';
 import graphTest from './Graph.test';
 import displayTest from './Display.test';
 import looksTest from './Looks.test';
@@ -64,6 +65,7 @@ export default function testsuite() {
   biometricTest();
   locationTest();
   workspaceTest();
+  windowTest();
   graphTest();
   displayTest();
   looksTest();

@@ -5,6 +5,7 @@ import { InkLibrary, InkNote, TextEdit } from 'libinkstead_ohos.so';
 import { bumpLibrary } from '../common/Breakpoints';
 import { errorText } from '../core/CoreBridge';
 import { applyEdits } from '../core/SyncModel';
+import { WindowEdit, WindowSync } from '../common/WindowSync';
 
 const SAVE_DELAY_MS = 800;
 
@@ -16,6 +17,8 @@ export class NoteSession {
   private note: InkNote | undefined = undefined;
   private dirty: boolean = false;
   private saveTimer: number = -1;
+  /** M9: tells this session's edits from those of the same note in another window. */
+  readonly token: number = WindowSync.token();
   /** Mirror of the note's text, so the editor never has to ask the core for it. */
   text: string = '';
   path: string = '';
@@ -117,11 +120,18 @@ export class NoteSession {
     if (edits.length > 0) {
       this.text = applyEdits(before, edits);
     }
-    // If the mirror and the note ever disagree, the note wins as one whole-text edit.
+    // The core gave the edits to this window only; the others follow (M9).
+    if (edits.length > 0) {
+      WindowSync.post(this.path, this.token);
+    }
+    // If the mirror and the note ever disagree (another window typed into the same note), the
+    // note wins as the one edit between the two texts, so the caret keeps its place.
     try {
       const actual = note.text();
-      if (actual !== this.text) {
-        edits = [{ start: 0, len: before.length, text: actual }];
+      const change: WindowEdit | undefined = WindowSync.edit(this.text, actual);
+      if (change !== undefined) {
+        edits = edits.length > 0 ? [{ start: 0, len: before.length, text: actual }] :
+          [{ start: change.start, len: change.len, text: change.text }];
         this.text = actual;
       }
     } catch (e) {
@@ -196,5 +206,6 @@ export class NoteSession {
     this.dirty = true;
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.saveNow(), SAVE_DELAY_MS);
+    WindowSync.post(this.path, this.token);
   }
 }
