@@ -297,7 +297,9 @@ scripts/build-core.sh            # release build; pass "debug" for a faster debu
 ```
 
 This writes `entry/libs/arm64-v8a/libinkstead_ohos.so` (and `x86_64` when that target is
-installed). hvigor packages everything in `entry/libs`.
+installed). hvigor packages everything in `entry/libs`. The script first clones and builds
+llama.cpp (MIT, a pinned tag) with CMake and the SDK's toolchain for the local model, so it needs
+git and cmake; `INKSTEAD_LLAMA=0 scripts/build-core.sh` leaves it out.
 
 ### DevEco Studio
 
@@ -597,10 +599,14 @@ every AI entry point stays hidden.
   to left.
 - Tests: the `AiModel` suite (failures, insert position, right to left, names, exclusion fields,
   where sources open).
-- Not done yet: the local model and a system model ("Local model" says it is not available),
-  the embedding model (keywords only, and the sheet says so), the managed setting that turns
-  external engines off (the core call `setExternalAllowed` is there; no enterprise policy is
-  read yet), and "Do it locally" on the consent step (disabled until there is a local model).
+- Local model: `scripts/build-core.sh` builds llama.cpp (CPU, NEON) into the core. "Local
+  model" can be chosen once an answer model is installed and loaded (Local models in the same
+  section); an installed embedding model gives the question index vectors. Without models it
+  says it is not available, and questions use keywords only (the sheet says so). Not run on a
+  device yet.
+- Not done yet: a system model, the managed setting that turns external engines off (the core
+  call `setExternalAllowed` is there; no enterprise policy is read yet), and "Do it locally" on
+  the consent step (disabled until there is a local model).
 
 ## To check in DevEco Studio (M5 AI)
 

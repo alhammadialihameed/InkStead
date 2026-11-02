@@ -627,3 +627,50 @@ fn llama_answers_questions_end_to_end() {
     ai.unload_local_models();
     assert!(!ai.local_available());
 }
+
+/// whisper.cpp and llama.cpp on one ggml (whisper.cpp built with
+/// `WHISPER_GGML=llama`): a transcript and an answer in one process. With
+/// `INKSTEAD_TEST_WHISPER` (a ggml Whisper model), `INKSTEAD_TEST_WAV` (16
+/// kHz mono 16-bit, such as whisper.cpp's samples/jfk.wav) and
+/// `INKSTEAD_TEST_LLM`. Run with `cargo test -p inkstead-core --features
+/// whisper,llama -- --ignored one_ggml`.
+#[cfg(all(feature = "llama", feature = "whisper"))]
+#[test]
+#[ignore = "needs a Whisper and a GGUF model"]
+fn whisper_and_llama_run_on_one_ggml() {
+    use crate::speech::engine::{SpeechEngine, SpeechRequest};
+    use crate::speech::whisper::Whisper;
+
+    let model = std::path::PathBuf::from(std::env::var("INKSTEAD_TEST_WHISPER").unwrap());
+    let wav = std::fs::read(std::env::var("INKSTEAD_TEST_WAV").unwrap()).unwrap();
+    let data = wav.windows(4).position(|w| w == b"data").unwrap() + 8;
+    let samples: Vec<f32> = wav[data..]
+        .chunks_exact(2)
+        .map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0)
+        .collect();
+    let whisper = Whisper::open(&model).unwrap();
+    let request = SpeechRequest {
+        lang: Some("en"),
+        prompt: "",
+        translate: false,
+        threads: 4,
+        model_path: &model,
+    };
+    let text: String = whisper
+        .transcribe(&samples, &request)
+        .unwrap()
+        .iter()
+        .flat_map(|s| s.pieces.iter().map(|p| p.text.as_str()))
+        .collect();
+    assert!(text.to_lowercase().contains("country"), "{text}");
+
+    let llm = std::env::var("INKSTEAD_TEST_LLM").unwrap();
+    let chat = super::llama::Llama::open_chat(std::path::Path::new(&llm), "test-llm", 512).unwrap();
+    let request = ChatRequest {
+        messages: vec![super::model::ChatMessage::user("Once upon a time")],
+        temperature: 0.0,
+        max_tokens: 8,
+    };
+    let reply = chat.chat(&request, &mut |_| {}, &Cancel::new()).unwrap();
+    assert!(reply.tokens_out.unwrap() > 0);
+}
