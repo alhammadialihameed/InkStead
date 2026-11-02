@@ -73,11 +73,14 @@ final class WorkspaceModel {
     private(set) var splitRatio = 0.5
 
     @ObservationIgnored weak var backend: WorkspaceBackend?
+    /// The window these tabs belong to (M9): each window keeps its own.
+    @ObservationIgnored var window = WorkspaceState.mainWindow
     /// The next item opened goes beside the front tab instead of in front.
     @ObservationIgnored var opensBeside = false
 
-    init(backend: WorkspaceBackend? = nil) {
+    init(backend: WorkspaceBackend? = nil, window: String = WorkspaceState.mainWindow) {
         self.backend = backend
+        self.window = window
     }
 
     var active: OpenTab? { tab(activeID) }
@@ -100,7 +103,7 @@ final class WorkspaceModel {
     /// show, or nil when it can't be opened any more.
     func restore(from backend: WorkspaceBackend, resolve: (String) -> PresentedItem?) {
         self.backend = backend
-        let state = backend.workspace()
+        let state = backend.workspace(window: window)
         var restored: [OpenTab] = []
         var ids: [Int: UUID] = [:]
         for (i, saved) in state.tabs.enumerated() {
@@ -306,7 +309,7 @@ final class WorkspaceModel {
 
     private func save() {
         guard let backend else { return }
-        let saved = backend.setWorkspace(state)
+        let saved = backend.setWorkspace(state, window: window)
         splitRatio = saved.splitRatio
     }
 }

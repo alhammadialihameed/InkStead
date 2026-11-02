@@ -30,12 +30,20 @@ extension WorkspaceState {
 }
 
 extension CoreLibraryBackend: WorkspaceBackend {
-    func workspace() -> WorkspaceState {
-        (try? library.workspace()).map(WorkspaceState.init) ?? WorkspaceState()
+    func workspace(window: String) -> WorkspaceState {
+        (try? library.windowWorkspace(window: window)).map(WorkspaceState.init) ?? WorkspaceState()
     }
 
-    func setWorkspace(_ state: WorkspaceState) -> WorkspaceState {
-        (try? library.setWorkspace(workspace: state.core)).map(WorkspaceState.init) ?? state
+    func setWorkspace(_ state: WorkspaceState, window: String) -> WorkspaceState {
+        (try? library.setWindowWorkspace(window: window, workspace: state.core)).map(WorkspaceState.init) ?? state
+    }
+
+    func workspaceWindows() -> [String] {
+        library.workspaceWindows()
+    }
+
+    func closeWorkspaceWindow(_ window: String) {
+        try? library.closeWorkspaceWindow(window: window)
     }
 }
 #endif

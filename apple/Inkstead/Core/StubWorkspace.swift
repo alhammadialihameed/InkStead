@@ -6,7 +6,13 @@ import Foundation
 // the core repairs them (no repeats, indices in range, one tab in one
 // place, the ratio clamped).
 
-private var stubWorkspaces: [ObjectIdentifier: WorkspaceState] = [:]
+private struct StubWindowKey: Hashable {
+    let library: ObjectIdentifier
+    let window: String
+}
+
+private var stubWorkspaces: [StubWindowKey: WorkspaceState] = [:]
+private var stubWindows: [ObjectIdentifier: [String]] = [:]
 
 extension WorkspaceState {
     func repaired() -> WorkspaceState {
@@ -37,13 +43,31 @@ extension WorkspaceState {
 }
 
 extension StubLibraryBackend: WorkspaceBackend {
-    func workspace() -> WorkspaceState {
-        locked { stubWorkspaces[ObjectIdentifier(self)] ?? WorkspaceState() }
+    func workspace(window: String) -> WorkspaceState {
+        locked { stubWorkspaces[StubWindowKey(library: ObjectIdentifier(self), window: window)] ?? WorkspaceState() }
     }
 
-    func setWorkspace(_ state: WorkspaceState) -> WorkspaceState {
+    func setWorkspace(_ state: WorkspaceState, window: String) -> WorkspaceState {
         let repaired = state.repaired()
-        locked { stubWorkspaces[ObjectIdentifier(self)] = repaired }
+        let me = ObjectIdentifier(self)
+        locked {
+            stubWorkspaces[StubWindowKey(library: me, window: window)] = repaired
+            if window != WorkspaceState.mainWindow, !(stubWindows[me] ?? []).contains(window) {
+                stubWindows[me, default: []].append(window)
+            }
+        }
         return repaired
+    }
+
+    func workspaceWindows() -> [String] {
+        locked { stubWindows[ObjectIdentifier(self)] ?? [] }
+    }
+
+    func closeWorkspaceWindow(_ window: String) {
+        let me = ObjectIdentifier(self)
+        locked {
+            stubWorkspaces[StubWindowKey(library: me, window: window)] = nil
+            stubWindows[me]?.removeAll { $0 == window }
+        }
     }
 }

@@ -61,6 +61,16 @@
 	<string>$(INKSTEAD_ONEDRIVE_CLIENT_ID)</string>
 	<key>InksteadOneDriveRedirectURI</key>
 	<string>$(INKSTEAD_ONEDRIVE_REDIRECT_URI)</string>
+	<!-- M9: more than one window on iPad; a tab or an item dragged out of the app opens one. -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<true/>
+	</dict>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>org.inkstead.app.window</string>
+	</array>
 	<!-- M8: iCloud sync. The container from the build; empty means not configured. -->
 	<key>InksteadICloudContainer</key>
 	<string>$(INKSTEAD_ICLOUD_CONTAINER)</string>
