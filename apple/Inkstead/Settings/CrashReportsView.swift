@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import UIKit
+
+/// The prompt on the next launch (PLT-14): "Inkstead quit unexpectedly last
+/// time…" with View, Send, Not now and "Always send from now on". In safe
+/// mode it says so too.
+struct CrashPromptView: View {
+    @Environment(\.openURL) private var openURL
+    @State private var always = false
+    @State private var viewing: String?
+    @State private var reports: [CrashSummary] = []
+
+    private var center: CrashCenter { CrashCenter.shared }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if center.safeModeShown {
+                    Section {
+                        Label(CL.tr("Inkstead crashed twice right after starting, so it opened in safe mode: tabs aren't restored, AI isn't loaded and sync is paused until the next start."), systemImage: "lifepreserver")
+                    }
+                }
+                if !reports.isEmpty {
+                    Section {
+                        Text(verbatim: CL.tr("Inkstead quit unexpectedly last time. Send a report to help?"))
+                        Toggle(CL.tr("Always send from now on"), isOn: $always)
+                            .accessibilityIdentifier("crash.always")
+                    } footer: {
+                        Text(verbatim: CL.tr("The report has no note content, no file names and nothing that identifies you or this iPad."))
+                    }
+                    Section {
+                        Button(CL.tr("View")) {
+                            viewing = reports.compactMap { try? center.backend?.view($0.id) }.joined(separator: "\n\n")
+                        }
+                        .accessibilityIdentifier("crash.view")
+                        Button(CL.tr("Send")) { send() }
+                            .bold()
+                            .accessibilityIdentifier("crash.send")
+                        Button(CL.tr("Not now"), role: .cancel) { center.closePrompt() }
+                            .accessibilityIdentifier("crash.notNow")
+                    }
+                }
+            }
+            .navigationTitle(CL.tr("Inkstead quit unexpectedly"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if reports.isEmpty {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(CL.tr("Close")) { center.closePrompt() }
+                    }
+                }
+            }
+            .navigationDestination(item: $viewing) { text in
+                CrashReportText(text: text)
+            }
+        }
+        .onAppear { reports = center.backend?.reports() ?? [] }
+        .interactiveDismissDisabled()
+    }
+
+    private func send() {
+        let answer = CrashPromptRules.answer(current: center.setting, send: true, alwaysTicked: always)
+        center.setting = answer.setting
+        center.closePrompt()
+        CrashSending.sendAll(openURL: openURL)
+    }
+}
+
+/// Sending every waiting report: to the server off the main thread, or into
+/// the mail app.
+@MainActor
+enum CrashSending {
+    static func sendAll(openURL: OpenURLAction) {
+        let center = CrashCenter.shared
+        guard let backend = center.backend else { return }
+        let endpoint = center.endpoint
+        if endpoint.kind == .email {
+            let mails = backend.reports().compactMap { try? backend.email($0.id, to: endpoint) }
+            guard let first = mails.first else { return }
+            // One mail with every report; the mail app has it now, whether it
+            // goes out is the person's call.
+            let body = mails.map(\.body).joined(separator: "\n\n")
+            let mail = CrashMail(to: first.to, subject: first.subject, body: body, mailtoURL: "")
+            if let url = mailtoURL(mail) { openURL(url) }
+            for report in backend.reports() { try? backend.delete(report.id) }
+            return
+        }
+        Task.detached {
+            _ = try? backend.sendAll(to: endpoint)
+        }
+    }
+
+    static func mailtoURL(_ mail: CrashMail) -> URL? {
+        var parts = URLComponents()
+        parts.scheme = "mailto"
+        parts.path = mail.to
+        parts.queryItems = [URLQueryItem(name: "subject", value: mail.subject), URLQueryItem(name: "body", value: mail.body)]
+        return parts.url
+    }
+}
+
+/// A report as text, exactly what would be sent: English technical text,
+/// left to right.
+struct CrashReportText: View {
+    let text: String
+
+    var body: some View {
+        ScrollView([.vertical, .horizontal]) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(verbatim: CL.tr("This is exactly what would be sent."))
+                    .font(.footnote)
+                    .foregroundStyle(.inkMuted)
+                Text(verbatim: text)
+                    .font(.system(.caption, design: .monospaced))
+                    .textSelection(.enabled)
+                    .multilineTextAlignment(.leading)
+                    .accessibilityIdentifier("crash.reportText")
+            }
+            .padding()
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .navigationTitle(CL.tr("Crash report"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Settings › Privacy: the crash reports row.
+struct CrashSettingsRow: View {
+    var body: some View {
+        NavigationLink {
+            CrashReportsSettingsView()
+        } label: {
+            HStack {
+                Label(CL.tr("Crash reports"), systemImage: "exclamationmark.bubble")
+                Spacer()
+                Text(verbatim: CrashCenter.shared.setting.title)
+                    .foregroundStyle(.inkMuted)
+            }
+        }
+        .accessibilityIdentifier("settings.crashReports")
+    }
+}
+
+/// Whether and where reports go, and the reports kept on this iPad.
+struct CrashReportsSettingsView: View {
+    @Environment(\.openURL) private var openURL
+    @State private var setting = CrashCenter.shared.setting
+    @State private var endpoint = CrashCenter.shared.endpoint
+    @State private var reports: [CrashSummary] = []
+    @State private var viewing: String?
+
+    private var center: CrashCenter { CrashCenter.shared }
+
+    var body: some View {
+        List {
+            Section {
+                Picker(CL.tr("Crash reports"), selection: $setting) {
+                    ForEach(CrashSetting.allCases) { Text(verbatim: $0.title).tag($0) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                .accessibilityIdentifier("crash.setting")
+            } footer: {
+                Text(verbatim: CL.tr("A report holds the app version, device model, memory and where the crash happened. Never note content, file names or identifiers."))
+            }
+            Section {
+                Picker(CL.tr("Send to"), selection: $endpoint.kind) {
+                    ForEach(CrashEndpoint.Kind.allCases) { Text(verbatim: $0.title).tag($0) }
+                }
+                .accessibilityIdentifier("crash.endpoint")
+                if endpoint.kind != .inkstead {
+                    TextField(
+                        endpoint.kind == .email ? CL.tr("Email address (empty: Inkstead)") : CL.tr("DSN, such as https://key@crash.example.org/1"),
+                        text: $endpoint.address
+                    )
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(endpoint.kind == .email ? .emailAddress : .URL)
+                    .environment(\.layoutDirection, .leftToRight)
+                    .accessibilityIdentifier("crash.address")
+                    if !endpoint.isValid {
+                        Text(verbatim: CL.tr("That address doesn't look right.")).foregroundStyle(.red)
+                    }
+                }
+                if endpoint.kind == .inkstead, !CrashCore.hasBuiltInServer {
+                    Text(verbatim: CL.tr("This build has no crash server. Choose email or your own server."))
+                        .foregroundStyle(.inkMuted)
+                }
+            }
+            Section {
+                if reports.isEmpty {
+                    Text(verbatim: CL.tr("No crash reports on this iPad."))
+                        .foregroundStyle(.inkMuted)
+                }
+                ForEach(reports) { report in
+                    Button {
+                        viewing = try? center.backend?.view(report.id)
+                    } label: {
+                        Text(verbatim: "\u{2066}\(report.title)\u{2069}").lineLimit(2)
+                    }
+                    .accessibilityIdentifier("crash.report")
+                    .swipeActions {
+                        Button(CL.tr("Delete"), role: .destructive) {
+                            try? center.backend?.delete(report.id)
+                            reload()
+                        }
+                    }
+                }
+                if !reports.isEmpty {
+                    Button(CL.tr("Send")) {
+                        CrashSending.sendAll(openURL: openURL)
+                        Task {
+                            try? await Task.sleep(for: .seconds(2))
+                            reload()
+                        }
+                    }
+                    Button(CL.tr("Delete all"), role: .destructive) {
+                        try? center.backend?.deleteAll()
+                        reload()
+                    }
+                    .accessibilityIdentifier("crash.deleteAll")
+                }
+            } header: {
+                Text(verbatim: CL.tr("Saved reports"))
+            }
+            #if DEBUG
+            // Developer builds: a deliberate crash, to see the report and the prompt.
+            Section {
+                Button(CL.tr("Crash in Swift")) { fatalError("deliberate test crash") }
+                    .accessibilityIdentifier("crash.testSwift")
+                if CrashCore.canPanic {
+                    Button(CL.tr("Crash in the core")) { CrashCore.testPanic() }
+                        .accessibilityIdentifier("crash.testRust")
+                }
+            } header: {
+                Text(verbatim: CL.tr("Test a crash"))
+            }
+            #endif
+        }
+        .navigationTitle(CL.tr("Crash reports"))
+        .navigationDestination(item: $viewing) { CrashReportText(text: $0) }
+        .onAppear(perform: reload)
+        .onChange(of: setting) { _, value in center.setting = value }
+        .onChange(of: endpoint) { _, value in
+            if value.isValid { center.endpoint = value }
+        }
+    }
+
+    private func reload() {
+        reports = center.backend?.reports() ?? []
+    }
+}

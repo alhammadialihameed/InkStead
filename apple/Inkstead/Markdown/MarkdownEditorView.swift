@@ -459,7 +459,7 @@ struct MarkdownEditorView: View {
 
     // MARK: Summaries and questions (M5)
 
-    private var aiService: AIService? { (model.library as? AILibraryBackend)?.ai }
+    private var aiService: AIService? { libraryAI(model.library) }
 
     private func openAI(ask: Bool) {
         guard let service = aiService else { return }

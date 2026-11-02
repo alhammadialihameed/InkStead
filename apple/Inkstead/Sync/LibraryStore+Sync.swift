@@ -105,8 +105,11 @@ extension LibraryStore {
             }
         }
         networkMonitor = NetworkMonitor { [weak backend] online in
+            // M9: safe mode keeps sync paused for this run (PLT-14).
+            guard !SafeMode.active else { return }
             backend?.setOnline(online)
         }
+        if SafeMode.active { pauseSync() }
         if libraryObservers.isEmpty {
             let center = NotificationCenter.default
             libraryObservers.append(center.addObserver(forName: Self.libraryWillChange, object: nil, queue: .main) { [weak self] note in
@@ -334,7 +337,7 @@ extension LibraryStore {
 
     /// The app is back: the core reconnects and rescans the folder.
     func resumeSync() {
-        guard let backend else { return }
+        guard let backend, !SafeMode.active else { return }
         let box = UncheckedSendable(backend)
         Self.coreQueue.async {
             Perf.measure("resumeSync") { box.value.resumeSync() }

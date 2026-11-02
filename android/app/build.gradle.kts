@@ -309,6 +309,19 @@ val hasLockedTitleBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the M9 crash reports (PLT-14). NativeCrash then compiles;
+ * without it crashes are kept as files until a core that can clean them is there
+ * (CrashBridge.support is null).
+ */
+val hasCrashBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("installCrashReporting", "crashLog", "crashHasBuiltInServer", "launchBegin", "markOffered").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * The render service for math and diagrams (tools/render-service: render.html, render.js and the
  * vendored KaTeX and Mermaid from tools/fetch-render-assets.sh), copied into the app's assets
  * under render-service/. Nothing is fetched at run time.
@@ -338,6 +351,8 @@ android {
         buildConfigField("String", "ONEDRIVE_CLIENT_ID", buildConfigString("inkstead.onedriveClientId"))
         buildConfigField("String", "DROPBOX_CLIENT_ID", buildConfigString("inkstead.dropboxClientId"))
         buildConfigField("String", "INKSTEAD_SYNC_URL", buildConfigString("inkstead.syncUrl"))
+        // The F-Droid build, for the channel in crash reports (PLT-14).
+        buildConfigField("boolean", "FDROID", fdroidBuild.toString())
     }
 
     buildTypes {
@@ -439,6 +454,8 @@ android {
             } else if (hasCoreBindings) {
                 kotlin.directories += "src/nativenolockedtitles/kotlin"
             }
+            // NativeCrash adapts the M9 crash reports (CrashBridge loads it by name).
+            if (hasCrashBindings) kotlin.directories += "src/nativecrash/kotlin"
             // NativeStudy adapts the M7 study API (StudyBridge loads it by name).
             if (hasStudyBindings) kotlin.directories += "src/nativestudy/kotlin"
             // MlKitInkReader reads handwriting for the core (HandwritingReaders loads it by name).

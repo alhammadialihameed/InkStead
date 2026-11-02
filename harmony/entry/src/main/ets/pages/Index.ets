@@ -46,6 +46,9 @@ import { FocusMode } from '../study/FocusMode';
 import { StudyTimer } from '../study/StudyTimer';
 import { LeaveFocusButton, StudyTimerOverlay } from '../study/StudyTimerViews';
 import { ComfortTintLayer, inkDialog, inkSheet } from '../design/SheetStyle';
+import { CrashCenter } from '../crash/CrashCenter';
+import { CRASH_PROMPT_KEY, SafeMode } from '../crash/CrashModel';
+import { CrashPromptPanel } from '../crash/CrashViews';
 
 /** How long after start or return to the app the index is brought up to date. */
 const REINDEX_DELAY_MS = 600;
@@ -109,6 +112,9 @@ struct Index {
   @State folderPath: string = '';
   @State selectedTag: string = '';
   @StorageProp('inkstead.syncVersion') @Watch('checkPairing') syncVersion: number = 0;
+  /** M9: last run's crash, asked about once (PLT-14). */
+  @StorageProp('inkstead.crashPrompt') @Watch('onCrashPrompt') crashPrompt: number = 0;
+  @State crashSheet: boolean = false;
   /** A device asks to be added while Add a device is closed (own cloud, SYN-29). */
   @State askPairing: boolean = false;
   /** M6: quick capture, a shortcut or a reminder button, set by the ability (capture/IntentRouter). */
@@ -138,11 +144,14 @@ struct Index {
     if (libraryFolderUnreachable()) {
       this.toast($r('app.string.loc_lost'));
     }
-    // M9: the tabs come back, on the tab that was in front.
-    this.workspace = loadWorkspace(appLibrary(getContext(this)));
-    this.showWorkspace = this.workspace.tabs.length > 0;
-    // M9: the other windows that were open last time come back with their tabs.
-    WindowCenter.restore(ability, appLibrary(getContext(this)));
+    // M9: the tabs come back, on the tab that was in front; not in safe mode (PLT-14).
+    if (!SafeMode.active) {
+      this.workspace = loadWorkspace(appLibrary(getContext(this)));
+      this.showWorkspace = this.workspace.tabs.length > 0;
+      // M9: the other windows that were open last time come back with their tabs.
+      WindowCenter.restore(ability, appLibrary(getContext(this)));
+    }
+    this.onCrashPrompt();
     // M9: offered once on a device the core recognises as e-ink (such as a MatePad Paper).
     if (DisplaySettings.shouldOfferEink()) {
       this.offerEink();
@@ -411,6 +420,14 @@ struct Index {
         this.askPairing = false;
       }
     }))
+    .bindSheet($$this.crashSheet, this.crashSheetContent(), inkSheet({
+      height: SheetSize.MEDIUM,
+      dragBar: true,
+      onDisappear: () => {
+        this.crashSheet = false;
+        CrashCenter.closePrompt();
+      }
+    }))
   }
 
   @Builder
@@ -481,6 +498,27 @@ struct Index {
 
   onShareSheet(): void {
     this.shareSheet = true;
+  }
+
+  @Builder
+  crashSheetContent() {
+    Column() {
+      if (this.crashSheet) {
+        CrashPromptPanel({
+          onDone: () => {
+            this.crashSheet = false;
+          }
+        })
+      }
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  onCrashPrompt(): void {
+    if (this.crashPrompt > 0 && !this.crashSheet) {
+      this.crashSheet = true;
+    }
   }
 
   @Builder

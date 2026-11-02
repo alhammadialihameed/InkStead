@@ -1,0 +1,128 @@
+{
+  "string": [
+    {
+      "name": "crash_prompt_title",
+      "value": "Inkstead quit unexpectedly"
+    },
+    {
+      "name": "crash_prompt_body",
+      "value": "Inkstead quit unexpectedly last time. Send a report to help?"
+    },
+    {
+      "name": "crash_prompt_privacy",
+      "value": "The report has no note content, no file names and nothing that identifies you or this device."
+    },
+    {
+      "name": "crash_prompt_safe_mode",
+      "value": "Inkstead crashed twice right after starting, so it opened in safe mode: tabs aren't restored, AI isn't loaded and sync is paused until the next start."
+    },
+    {
+      "name": "crash_always",
+      "value": "Always send from now on"
+    },
+    {
+      "name": "crash_view",
+      "value": "View"
+    },
+    {
+      "name": "crash_send",
+      "value": "Send"
+    },
+    {
+      "name": "crash_not_now",
+      "value": "Not now"
+    },
+    {
+      "name": "crash_view_note",
+      "value": "This is exactly what would be sent."
+    },
+    {
+      "name": "crash_close",
+      "value": "Close"
+    },
+    {
+      "name": "crash_sent",
+      "value": "Report sent. Thank you."
+    },
+    {
+      "name": "crash_send_failed",
+      "value": "The report couldn't be sent. It waits for the next try."
+    },
+    {
+      "name": "crash_no_server",
+      "value": "This build has no crash server. Choose email or your own server in Settings."
+    },
+    {
+      "name": "crash_settings",
+      "value": "Crash reports"
+    },
+    {
+      "name": "crash_settings_body",
+      "value": "A report holds the app version, device model, memory and where the crash happened. Never note content, file names or identifiers."
+    },
+    {
+      "name": "crash_setting_never",
+      "value": "Never send"
+    },
+    {
+      "name": "crash_setting_ask",
+      "value": "Ask each time"
+    },
+    {
+      "name": "crash_setting_always",
+      "value": "Always send"
+    },
+    {
+      "name": "crash_destination",
+      "value": "Send to"
+    },
+    {
+      "name": "crash_dest_inkstead",
+      "value": "Inkstead crash server"
+    },
+    {
+      "name": "crash_dest_email",
+      "value": "Email"
+    },
+    {
+      "name": "crash_dest_custom",
+      "value": "My own server (GlitchTip or Sentry)"
+    },
+    {
+      "name": "crash_email_hint",
+      "value": "Email address (empty: Inkstead)"
+    },
+    {
+      "name": "crash_dsn_hint",
+      "value": "DSN, such as https://key@crash.example.org/1"
+    },
+    {
+      "name": "crash_invalid",
+      "value": "That address doesn't look right."
+    },
+    {
+      "name": "crash_saved_reports",
+      "value": "Saved reports"
+    },
+    {
+      "name": "crash_none",
+      "value": "No crash reports on this device."
+    },
+    {
+      "name": "crash_delete",
+      "value": "Delete"
+    },
+    {
+      "name": "crash_delete_all",
+      "value": "Delete all"
+    },
+    {
+      "name": "crash_test_rust",
+      "value": "Crash in the core"
+    },
+    {
+      "name": "crash_test_arkts",
+      "value": "Crash in ArkTS"
+    }
+  ]
+}

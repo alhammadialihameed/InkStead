@@ -8,6 +8,8 @@ struct InksteadApp: App {
     @UIApplicationDelegateAdaptor(InksteadAppDelegate.self) private var appDelegate
 
     init() {
+        // M9: crash reports and safe mode first, before the library opens (PLT-14).
+        CrashCenter.shared.start()
         Perf.startHangWatch()
         // M6: notification actions and the background refresh for reminders (LRN-02).
         ReminderScheduler.shared.install()

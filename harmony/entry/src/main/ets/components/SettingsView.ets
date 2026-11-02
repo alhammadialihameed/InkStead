@@ -22,6 +22,7 @@ import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { EncryptionView } from '../encryption/EncryptionModel';
 import { lockStateText } from '../encryption/EncryptionSettingsView';
 import { AppLockCenter } from '../encryption/AppLockCenter';
+import { CrashSettingsSection } from '../crash/CrashViews';
 import { TimerSettingsSection } from '../study/TimerSettingsSection';
 import { InkIcon } from './InkIcon';
 import { LibraryLocation } from '../location/LibraryLocation';
@@ -215,6 +216,9 @@ export struct SettingsView {
           TimerSettingsSection()
           // M5: voice notes, transcription and speech models (AUD-07 to AUD-09).
           SpeechSettingsSection()
+
+          // M9: crash reports, only with consent (PLT-14).
+          CrashSettingsSection()
 
           // M5: the AI engine, summaries, questions, privacy and the AI log (AUD-15 to AUD-20).
           AiSettingsSection()

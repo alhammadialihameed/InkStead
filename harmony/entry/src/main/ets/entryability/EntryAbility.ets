@@ -17,12 +17,15 @@ import { DisplaySettings } from '../common/DisplaySettings';
 import { LibraryLocation } from '../location/LibraryLocation';
 import { ReminderScheduler } from '../tasks/ReminderScheduler';
 import { WindowCenter } from '../workspace/WindowCenter';
+import { CrashCenter } from '../crash/CrashCenter';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    // M9: crash reports and safe mode first, before the library opens (PLT-14).
+    CrashCenter.start(this.context);
     // M9: the extra windows know the main one is open (WindowAbility.onDestroy).
     WindowCenter.mainAlive = true;
     AppStorage.setOrCreate<number>(AppKeys.SYSTEM_COLOR_MODE,
@@ -54,6 +57,8 @@ export default class EntryAbility extends UIAbility {
   /** The editors watch this key and save; then sync pauses. */
   onBackground(): void {
     AppStorage.setOrCreate<number>(AppKeys.BACKGROUND_AT, Date.now());
+    // M9: the launch went well; it no longer counts towards safe mode (PLT-14).
+    CrashCenter.onBackground();
     SyncCenter.onBackground();
     LibraryLocation.onBackground();
     // After the editors saved: "When you leave Inkstead" locks encrypted notes now (SYN-23).

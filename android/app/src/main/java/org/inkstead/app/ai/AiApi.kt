@@ -283,7 +283,11 @@ interface AiSupport {
 object AiBridge {
     internal const val NATIVE_AI_CLASS = "org.inkstead.app.core.NativeAi"
 
-    val support: AiSupport? by lazy { load(NATIVE_AI_CLASS) }
+    private val loaded: AiSupport? by lazy { load(NATIVE_AI_CLASS) }
+
+    /** None in safe mode (PLT-14): the AI isn't loaded after crashes at launch. */
+    val support: AiSupport?
+        get() = if (org.inkstead.app.crash.SafeMode.active) null else loaded
 
     internal fun load(className: String): AiSupport? =
         try {

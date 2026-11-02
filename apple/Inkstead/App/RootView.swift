@@ -31,6 +31,13 @@ struct RootView: View {
         .inkThemed()
         // M9: the eye comfort tint over the whole scene.
         .background(EyeComfortHost().allowsHitTesting(false))
+        // M9: last run's crash, asked about once, in the main window (PLT-14).
+        .sheet(isPresented: Binding(
+            get: { window?.id == WorkspaceState.mainWindow && CrashCenter.shared.promptDue },
+            set: { if !$0 { CrashCenter.shared.closePrompt() } }
+        )) {
+            CrashPromptView()
+        }
         // M9: the app lock's window over the whole scene (UI-26).
         .background(AppLockHost().allowsHitTesting(false))
         .onChange(of: scenePhase) { _, phase in

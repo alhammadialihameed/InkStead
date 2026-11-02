@@ -3187,3 +3187,81 @@ export interface InkLibrary {
   focusStatus(): FocusRecord | null;
 }
 // --- end M7 study timer and focus mode ---
+
+// M9: crash reporting without tracking (PLT-14). Settings: 'never' | 'ask' | 'always'
+// (privacy.crashReports, default 'ask'); endpoint kind: 'inkstead' | 'email' | 'custom'
+// (privacy.crashReports.endpoint). Nothing is sent unless send/sendAll is called.
+
+export interface CrashContext {
+  appVersion: string;
+  /** 'appgallery', 'dev'. */
+  channel: string;
+  osName: string;
+  osVersion: string;
+  deviceModel: string;
+  memoryMb: number;
+}
+
+export interface CrashEndpoint {
+  kind: string;
+  /** Email address or DSN; empty for the Inkstead server. */
+  address: string;
+}
+
+export interface CrashLaunch {
+  /** No tab restore, no AI or plug-ins, sync paused. */
+  safeMode: boolean;
+  earlyCrashes: number;
+}
+
+export interface CrashReportSummary {
+  /** Local only, never sent. */
+  id: string;
+  createdMs: number;
+  kind: string;
+  title: string;
+  early: boolean;
+}
+
+export interface CrashEmail {
+  to: string;
+  subject: string;
+  body: string;
+  mailtoUrl: string;
+}
+
+export class CrashReports {
+  /** Every text is cleaned in the core. previousRun: it happened in the last run. */
+  record(kind: string, errorType: string, message: string, frames: string[], createdMs: number,
+    previousRun: boolean, early: boolean): string;
+  isEarly(atMs: number): boolean;
+  /** Newest first. */
+  reports(): CrashReportSummary[];
+  /** Exactly what would be sent. */
+  view(id: string): string;
+  delete(id: string): void;
+  deleteAll(): void;
+  markOffered(): void;
+  launchAction(setting: string): 'nothing' | 'ask' | 'send';
+  /** The report is deleted once sent. */
+  send(id: string, endpoint: CrashEndpoint): Promise<void>;
+  sendAll(endpoint: CrashEndpoint): Promise<number>;
+  email(id: string, endpoint: CrashEndpoint): CrashEmail;
+  launchBegin(nowMs: number): CrashLaunch;
+  /** After 10 seconds, or when the app leaves the screen sooner. */
+  launchSettled(): void;
+}
+
+export function crashSettingKey(): string;
+export function crashEndpointKey(): string;
+export function crashSettingParse(value?: string | null): 'never' | 'ask' | 'always';
+export function crashEndpointParse(value?: string | null): CrashEndpoint;
+export function crashEndpointValue(endpoint: CrashEndpoint): string;
+export function crashHasBuiltInServer(): boolean;
+export function crashEndpointValid(endpoint: CrashEndpoint): boolean;
+/** An event name and maybe an error code (UI-17); no other text goes in. */
+export function crashLog(event: string, code?: string | null): void;
+/** dir: <cache>/crash-reports. */
+export function installCrashReporting(dir: string, context: CrashContext, nowMs: number): CrashReports;
+/** A deliberate panic in the core. */
+export function crashTestPanic(): void;

@@ -363,3 +363,10 @@ protocol AIService: AnyObject {
 protocol AILibraryBackend: AnyObject {
     var ai: AIService { get }
 }
+
+/// The AI of a library; none in safe mode (PLT-14), where the AI isn't
+/// loaded after crashes at launch.
+func libraryAI(_ backend: Any?) -> AIService? {
+    guard !SafeMode.active else { return nil }
+    return (backend as? AILibraryBackend)?.ai
+}

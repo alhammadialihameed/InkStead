@@ -39,6 +39,7 @@ import {
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { ENCRYPTION_SETTING } from '../encryption/EncryptionModel';
 import { MEMBERS_VERSION_KEY, PRESENCE_VERSION_KEY } from '../collab/CollabModel';
+import { SafeMode } from '../crash/CrashModel';
 
 /** Lists reload at most this often while content streams in from another device. */
 const TREE_DEBOUNCE_MS = 150;
@@ -110,6 +111,11 @@ export class SyncCenter {
       return;
     }
     SyncCenter.attach(lib);
+    // M9: safe mode (PLT-14) keeps sync paused for this run.
+    if (SafeMode.active) {
+      SyncCenter.onBackground();
+      return;
+    }
     SyncCenter.attachLan(context, lib);
     SyncCenter.watchNetwork();
   }
@@ -359,7 +365,7 @@ export class SyncCenter {
 
   static onForeground(): void {
     const lib = SyncCenter.lib;
-    if (lib !== undefined && librarySyncs(lib)) {
+    if (lib !== undefined && librarySyncs(lib) && !SafeMode.active) {
       try {
         lib.resume();
         lib.setOnline(SyncCenter.hasNetwork());
