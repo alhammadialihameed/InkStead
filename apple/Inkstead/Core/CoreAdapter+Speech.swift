@@ -341,6 +341,53 @@ extension CoreLibraryBackend: SpeechLibraryBackend {
     func speechModelsDir() throws -> String {
         try library.speechModelsDir()
     }
+
+    func speakerModels() -> [InkSpeakerModel] {
+        library.speakerModels().map {
+            InkSpeakerModel(
+                id: $0.id, available: $0.available, installed: $0.installed, downloadBytes: $0.downloadBytes,
+                version: $0.version, newerVersion: $0.newerVersion, license: $0.license
+            )
+        }
+    }
+
+    func downloadSpeakerModel(id: String, baseURL: String?) throws {
+        try library.downloadSpeakerModel(id: id, baseUrl: baseURL)
+    }
+
+    func deleteSpeakerModel(id: String) throws {
+        try library.deleteSpeakerModel(id: id)
+    }
+
+    var speakerLabelsAvailable: Bool {
+        library.speakerLabelsAvailable()
+    }
+
+    func startLiveTranscript(lang: String, rate: UInt32) throws -> String {
+        try library.startLiveTranscript(lang: lang, rate: rate)
+    }
+
+    func pushLiveAudio(_ samples: [Float], rate: UInt32) {
+        library.pushLiveAudio(samples: samples, rate: rate)
+    }
+
+    func stepLiveTranscript() throws -> InkLiveTranscript? {
+        try library.stepLiveTranscript().map(InkLiveTranscript.init)
+    }
+
+    func setLiveLowPower(_ low: Bool) {
+        library.setLiveLowPower(low: low)
+    }
+
+    @discardableResult func stopLiveTranscript() -> InkLiveTranscript? {
+        library.stopLiveTranscript().map(InkLiveTranscript.init)
+    }
+}
+
+extension InkLiveTranscript {
+    init(_ t: LiveTranscript) {
+        self.init(stable: t.stable, tentative: t.tentative, heardMs: t.heardMs, paused: t.paused)
+    }
 }
 
 // MARK: - Page

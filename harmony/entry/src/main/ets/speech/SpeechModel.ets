@@ -157,16 +157,16 @@ export function effectiveModel(setting: string, models: SpeechModel[]): string {
 }
 
 export function jobOptions(lang: string, model: string, translate: boolean, vocabulary: boolean,
-  again: boolean): SpeechJobOptions {
+  again: boolean, speakers: boolean = false, speakersOnly: boolean = false): SpeechJobOptions {
   const o: SpeechJobOptions = {
     lang: lang,
     model: model,
     translate: translate,
     vocabulary: vocabulary,
-    speakers: false,
+    speakers: speakers || speakersOnly,
     speakerCount: 0,
     threads: 0,
-    speakersOnly: false,
+    speakersOnly: speakersOnly,
     again: again
   };
   return o;

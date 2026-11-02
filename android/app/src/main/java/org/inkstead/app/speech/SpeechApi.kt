@@ -162,6 +162,29 @@ enum class ModelDownloadState { Downloading, Verifying, Done, Stopped, Failed }
 
 data class ModelDownload(val id: String, val bytes: Long, val total: Long, val state: ModelDownloadState, val message: String)
 
+/** A speaker model (AUD-10) from the signed model list. */
+data class SpeakerModel(
+    val id: String,
+    /** In the verified model list, so it can be downloaded. */
+    val available: Boolean,
+    val installed: Boolean,
+    val downloadBytes: Long,
+    val version: String?,
+    val newerVersion: String?,
+    val license: String,
+)
+
+/** The live transcript while recording a voice note (AUD-08 step 8). */
+data class LiveTranscript(
+    /** Text that no longer changes. */
+    val stable: String,
+    /** Text that may still change; shown lighter. */
+    val tentative: String,
+    val heardMs: Long,
+    /** Paused for low battery. */
+    val paused: Boolean,
+)
+
 /** The speech calls of a library. Blocking; call them off the main thread. */
 interface SpeechLibrary {
     // Voice notes (AUD-07).
@@ -215,6 +238,26 @@ interface SpeechLibrary {
     fun stopSpeechModelDownload(id: String)
     fun deleteSpeechModel(id: String)
     fun speechModelsDir(): String
+
+    // Speaker labels (AUD-10). Downloads report through speechModelDownload.
+    fun speakerModels(): List<SpeakerModel> = emptyList()
+
+    /** Blocking. */
+    fun downloadSpeakerModel(id: String, baseUrl: String?): Unit = throw UnsupportedOperationException("Speaker models are not part of this build")
+    fun deleteSpeakerModel(id: String) {}
+    val speakerLabelsAvailable: Boolean get() = false
+
+    // Live transcript while recording (AUD-08 step 8).
+    /** Returns the speech model it uses; throws without one. */
+    fun startLiveTranscript(lang: String, rate: Int): String = throw UnsupportedOperationException("No live transcript in this build")
+
+    /** Only buffers; fine from the recording thread. */
+    fun pushLiveAudio(samples: FloatArray, rate: Int) {}
+
+    /** Blocking; about once a second off the main thread. The text when it changed. */
+    fun stepLiveTranscript(): LiveTranscript? = null
+    fun setLiveLowPower(low: Boolean) {}
+    fun stopLiveTranscript(): LiveTranscript? = null
 }
 
 interface SpeechPage {

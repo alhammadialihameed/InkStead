@@ -24,11 +24,15 @@ final class VoiceNoteRecorder {
     private(set) var elapsedMs: UInt64 = 0
     /// The last levels, oldest first, 0 to 1.
     private(set) var levels: [Float] = Array(repeating: 0, count: 28)
+    /// The live transcript while recording (AUD-08 step 8); nil when it is
+    /// off or could not start (no speech model).
+    private(set) var live: InkLiveTranscript?
 
     @ObservationIgnored private var library: SpeechLibraryBackend?
     @ObservationIgnored private var recorder: AudioRecorder?
     @ObservationIgnored private var started = Date()
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var liveTask: Task<Void, Never>?
 
     /// Starts within the tap; the message shows once it stops.
     @MainActor
@@ -68,7 +72,47 @@ final class VoiceNoteRecorder {
         self.timer = timer
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         UIApplication.shared.isIdleTimerDisabled = true
+        if SpeechSettings.shared.liveTranscript { startLive(library: library, recorder: recorder) }
         return nil
+    }
+
+    /// Hands the audio to the core and runs a live pass about once a second
+    /// on a worker. Quietly does nothing without a speech model.
+    @MainActor
+    private func startLive(library: SpeechLibraryBackend, recorder: AudioRecorder) {
+        let rate = UInt32(AudioRecorder.sampleRate)
+        guard (try? library.startLiveTranscript(lang: SpeechSettings.shared.language, rate: rate)) != nil else { return }
+        live = InkLiveTranscript(stable: "", tentative: "", heardMs: 0, paused: false)
+        recorder.onSamples = { samples in library.pushLiveAudio(samples, rate: rate) }
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        liveTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                let low = Self.lowPower
+                let step = await Task.detached(priority: .utility) {
+                    library.setLiveLowPower(low)
+                    return Result(catching: { try library.stepLiveTranscript() })
+                }.value
+                guard let self, self.liveTask != nil, !Task.isCancelled else { return }
+                switch step {
+                case .success(let text?): self.live = text
+                case .success(nil): break
+                case .failure:
+                    // The model did not load: no live text this time.
+                    self.live = nil
+                    return
+                }
+            }
+        }
+    }
+
+    /// Under 20% and not charging, Low Power Mode, or a hot device (AUD-08).
+    @MainActor
+    static var lowPower: Bool {
+        let device = UIDevice.current
+        let battery = device.batteryLevel >= 0 && device.batteryLevel < 0.2 && device.batteryState == .unplugged
+        let thermal = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+        return battery || thermal || ProcessInfo.processInfo.isLowPowerModeEnabled
     }
 
     /// Stops and sends. Nil for a note under half a second, which is dropped.
@@ -96,6 +140,13 @@ final class VoiceNoteRecorder {
     private func end() {
         timer?.invalidate()
         timer = nil
+        liveTask?.cancel()
+        liveTask = nil
+        recorder?.onSamples = nil
+        if live != nil {
+            library?.stopLiveTranscript()
+            live = nil
+        }
         isRecording = false
         isLocked = false
         conversation = nil

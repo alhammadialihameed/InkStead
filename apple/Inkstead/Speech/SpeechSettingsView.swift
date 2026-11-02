@@ -23,6 +23,7 @@ struct SpeechSettingsView: View {
     @Environment(LibraryStore.self) private var store: LibraryStore?
     @Environment(\.inkColors) private var colors
     @State private var models: [InkSpeechModel] = []
+    @State private var speakerModels: [InkSpeakerModel] = []
     @State private var downloads: [String: InkModelDownload] = [:]
     @State private var deleting: InkSpeechModel?
     @State private var message: String?
@@ -38,10 +39,12 @@ struct SpeechSettingsView: View {
                 } label: {
                     Text(speech: "Record by")
                 }
+                Toggle(isOn: $settings.liveTranscript) { Text(speech: "Live transcript while recording") }
+                    .accessibilityIdentifier("speech.live")
             } header: {
                 Text(speech: "Voice notes")
             } footer: {
-                Text(speech: "Voice notes are kept as Markdown files in Voice notes/, with the audio next to them.")
+                Text(speech: "Voice notes are kept as Markdown files in Voice notes/, with the audio next to them. The live transcript uses the fastest downloaded model and more battery; it pauses when the battery is low.")
             }
 
             Section {
@@ -72,11 +75,11 @@ struct SpeechSettingsView: View {
                 }
             } header: {
                 Text(speech: "Transcript")
-            } footer: {
-                Text(speech: "Name speakers by hand in the transcript. Automatic speaker labels are not part of this version on iPad and iPhone.")
             }
 
             modelSection
+
+            speakerSection
 
             Section {
                 Toggle(isOn: $settings.wifiOnly) { Text(speech: "Download models on Wi-Fi only") }
@@ -128,6 +131,99 @@ struct SpeechSettingsView: View {
         } footer: {
             Text(speech: "Whisper models from OpenAI, MIT licensed, checked against a signed list before use. Bigger models are more accurate and slower.")
         }
+    }
+
+    // MARK: Speakers
+
+    private var speakerSection: some View {
+        Section {
+            Toggle(isOn: $settings.speakers) { Text(speech: "Identify speakers") }
+                .disabled(!speakerModels.contains { $0.installed })
+                .accessibilityIdentifier("speech.speakers")
+            ForEach(speakerModels) { model in
+                speakerRow(model)
+            }
+            if speakerModels.isEmpty {
+                Text(speech: "No speaker model is in the model list yet.")
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+        } header: {
+            Text(speech: "Speakers (experimental)")
+        } footer: {
+            Text(speech: "Labels such as Speaker 1 and Speaker 2, which you can rename in the transcript. Works best with two to four speakers. Runs on this device; voices are not stored.")
+        }
+    }
+
+    private func speakerRow(_ model: InkSpeakerModel) -> some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(speech: "Speaker model").foregroundStyle(colors.onSurface)
+                Text(verbatim: speakerDetail(model))
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                if let download = downloads[model.id] {
+                    ProgressView(value: Double(download.bytes), total: Double(max(download.total, 1)))
+                }
+            }
+            Spacer(minLength: 0)
+            if downloads[model.id] != nil {
+                Button(SpeechL10n.tr("Stop")) { library?.stopSpeechModelDownload(id: model.id) }
+                    .buttonStyle(.borderless)
+            } else if model.installed {
+                Button(role: .destructive) { deleteSpeaker(model) } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text(speech: "Delete model"))
+            } else {
+                Button(SpeechL10n.tr("Download")) { downloadSpeaker(model) }
+                    .buttonStyle(.borderless)
+                    .disabled(!model.available)
+                    .accessibilityIdentifier("speech.speakerDownload")
+            }
+        }
+    }
+
+    private func speakerDetail(_ model: InkSpeakerModel) -> String {
+        var parts = [model.id]
+        if model.downloadBytes > 0 {
+            parts.append(ByteCountFormatter.string(fromByteCount: Int64(model.downloadBytes), countStyle: .file))
+        }
+        if model.installed {
+            parts.append(SpeechL10n.tr("Downloaded"))
+            if model.newerVersion != nil { parts.append(SpeechL10n.tr("Update available")) }
+        }
+        if !model.license.isEmpty { parts.append(model.license) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func downloadSpeaker(_ model: InkSpeakerModel) {
+        guard let library, downloads[model.id] == nil else { return }
+        Task {
+            if settings.wifiOnly, await Self.isExpensiveNetwork() {
+                message = SpeechL10n.tr("Connect to Wi-Fi to download a model, or turn off “Download models on Wi-Fi only”.")
+                return
+            }
+            downloads[model.id] = InkModelDownload(id: model.id, bytes: 0, total: model.downloadBytes, state: .downloading, message: "")
+            let result = await Task.detached(priority: .utility) {
+                Result(catching: { try library.downloadSpeakerModel(id: model.id, baseURL: nil) })
+            }.value
+            downloads[model.id] = nil
+            if case .failure(let error) = result { message = error.userMessage }
+            speakerModels = library.speakerModels()
+        }
+    }
+
+    private func deleteSpeaker(_ model: InkSpeakerModel) {
+        guard let library else { return }
+        do {
+            try library.deleteSpeakerModel(id: model.id)
+        } catch {
+            message = error.userMessage
+        }
+        speakerModels = library.speakerModels()
+        if !speakerModels.contains(where: { $0.installed }) { settings.speakers = false }
     }
 
     private func modelRow(id: String, title: String, detail: String, installed: Bool, model: InkSpeechModel?) -> some View {
@@ -223,6 +319,7 @@ struct SpeechSettingsView: View {
             _ = await Task.detached(priority: .utility) { try? library.refreshSpeechManifest(baseURL: nil) }.value
         }
         models = library.speechModels(ramMb: ram)
+        speakerModels = library.speakerModels()
     }
 
     private func choose(_ id: String, model: InkSpeechModel?) {

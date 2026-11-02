@@ -593,6 +593,7 @@ private struct VoiceComposer: View {
     var body: some View {
         VStack(spacing: Tokens.Spacing.s2) {
             if recorder.isRecording, recorder.conversation == model.current {
+                if let live = recorder.live { liveText(live) }
                 recordingBar
             } else {
                 inputRow
@@ -683,6 +684,34 @@ private struct VoiceComposer: View {
     private func send() {
         model.addText(text)
         text = ""
+    }
+
+    /// The live transcript: stable text, then the text that may still change
+    /// in a lighter color. The last lines show.
+    private func liveText(_ live: InkLiveTranscript) -> some View {
+        let empty = live.stable.isEmpty && live.tentative.isEmpty
+        let tentative = Text(verbatim: (live.stable.isEmpty ? "" : " ") + live.tentative).foregroundStyle(colors.onSurfaceMuted)
+        let text = empty
+            ? Text(speech: "Listening…").foregroundStyle(colors.onSurfaceMuted)
+            : Text("\(Text(verbatim: live.stable).foregroundStyle(colors.onSurface))\(tentative)")
+        return VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+            text
+                .font(.callout)
+                .lineLimit(3)
+                .truncationMode(.head)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if live.paused {
+                Text(speech: "Live transcript paused to save battery")
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+        }
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .padding(.vertical, Tokens.Spacing.s2)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(speech: "Live transcript"))
+        .accessibilityValue(Text(verbatim: [live.stable, live.tentative].joined(separator: " ")))
+        .accessibilityIdentifier("voice.live")
     }
 
     private var recordingBar: some View {

@@ -1798,6 +1798,26 @@ export interface TimeRange {
   toMs: number;
 }
 
+/** A speaker model (AUD-10) from the signed model list. */
+export interface SpeakerModel {
+  id: string;
+  available: boolean;
+  installed: boolean;
+  downloadBytes: number;
+  version: string | null;
+  newerVersion: string | null;
+  license: string;
+}
+
+/** The live transcript while recording; tentative text may still change. */
+export interface LiveTranscript {
+  stable: string;
+  tentative: string;
+  heardMs: number;
+  /** Paused for low battery. */
+  paused: boolean;
+}
+
 export interface InkLibrary {
   /** The Inbox, made the first time. Returns its path. */
   voiceInbox(): string;
@@ -1864,6 +1884,22 @@ export interface InkLibrary {
   stopSpeechModelDownload(id: string): void;
   deleteSpeechModel(id: string): void;
   speechModelsDir(): string;
+  /** AUD-10: speaker labels, with a model of kind "speaker" from the model list. */
+  speakerModels(): SpeakerModel[];
+  /** Progress through speechModelDownload(id). */
+  downloadSpeakerModel(id: string, baseUrl: string | null): Promise<number>;
+  deleteSpeakerModel(id: string): void;
+  speakerLabelsAvailable(): boolean;
+  /** AUD-08 step 8: live transcript of the voice note being recorded; returns the model used. */
+  startLiveTranscript(lang: string, rate: number): string;
+  /** 16-bit little-endian mono PCM at rate Hz. Only buffers. */
+  pushLiveAudio(pcm: Uint8Array, rate: number): void;
+  /** Runs a pass when one is due (about once a second); the text when it changed. */
+  stepLiveTranscript(): Promise<LiveTranscript | null>;
+  liveTranscript(): LiveTranscript | null;
+  /** Low battery: pauses live passes until cleared. */
+  setLiveLowPower(low: boolean): void;
+  stopLiveTranscript(): LiveTranscript | null;
 }
 
 export interface InkPage {

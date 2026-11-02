@@ -528,6 +528,28 @@ extension StubLibraryBackend: SpeechLibraryBackend {
     func speechModelsDir() throws -> String {
         StubSpeechState.folder.appendingPathComponent("models", isDirectory: true).path
     }
+
+    func speakerModels() -> [InkSpeakerModel] { [] }
+
+    func downloadSpeakerModel(id: String, baseURL: String?) throws {
+        throw StubError.notFound("the model list is not available; connect and try again")
+    }
+
+    func deleteSpeakerModel(id: String) throws {}
+
+    var speakerLabelsAvailable: Bool { false }
+
+    func startLiveTranscript(lang: String, rate: UInt32) throws -> String {
+        throw StubError.notFound("on-device transcription is not part of this build")
+    }
+
+    func pushLiveAudio(_ samples: [Float], rate: UInt32) {}
+
+    func stepLiveTranscript() throws -> InkLiveTranscript? { nil }
+
+    func setLiveLowPower(_ low: Bool) {}
+
+    @discardableResult func stopLiveTranscript() -> InkLiveTranscript? { nil }
 }
 
 extension StubPageBackend: SpeechPageBackend {

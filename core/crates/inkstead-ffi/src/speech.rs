@@ -1025,6 +1025,122 @@ impl InkLibrary {
     }
 }
 
+/// A speaker model (AUD-10) for the speech settings.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct SpeakerModel {
+    pub id: String,
+    /// In the verified model list, so it can be downloaded.
+    pub available: bool,
+    pub installed: bool,
+    /// Exact size from the model list, 0 when not known.
+    pub download_bytes: u64,
+    pub version: Option<String>,
+    pub newer_version: Option<String>,
+    pub license: String,
+}
+
+impl From<speech::speakers::SpeakerModel> for SpeakerModel {
+    fn from(m: speech::speakers::SpeakerModel) -> Self {
+        SpeakerModel {
+            id: m.id,
+            available: m.manifest.is_some(),
+            installed: m.installed.is_some(),
+            download_bytes: m.manifest.as_ref().map_or(0, |x| x.size),
+            version: m.installed.as_ref().map(|i| i.version.clone()),
+            newer_version: m.newer_version,
+            license: m.manifest.map(|x| x.license).unwrap_or_default(),
+        }
+    }
+}
+
+/// The live transcript while recording (AUD-08 step 8).
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct LiveTranscript {
+    /// Text that no longer changes.
+    pub stable: String,
+    /// Text that may still change, shown lighter.
+    pub tentative: String,
+    pub heard_ms: u64,
+    /// Paused for low battery.
+    pub paused: bool,
+}
+
+impl From<speech::LiveText> for LiveTranscript {
+    fn from(t: speech::LiveText) -> Self {
+        LiveTranscript {
+            stable: t.stable,
+            tentative: t.tentative,
+            heard_ms: t.heard_ms,
+            paused: t.paused,
+        }
+    }
+}
+
+#[uniffi::export]
+impl InkLibrary {
+    /// Speaker models in the signed model list and the ones installed.
+    pub fn speaker_models(&self) -> Vec<SpeakerModel> {
+        self.with(|lib| lib.speaker_models())
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// Downloads a speaker model (blocking; progress through
+    /// `speech_model_download`).
+    pub fn download_speaker_model(
+        &self,
+        id: String,
+        base_url: Option<String>,
+    ) -> Result<(), InksteadError> {
+        self.with(|lib| lib.download_speaker_model(&id, base_url.as_deref()))?;
+        Ok(())
+    }
+
+    pub fn delete_speaker_model(&self, id: String) -> Result<(), InksteadError> {
+        Ok(self.with(|lib| lib.delete_speaker_model(&id))?)
+    }
+
+    /// A speaker model is installed, so "Identify speakers" works.
+    pub fn speaker_labels_available(&self) -> bool {
+        self.with(|lib| lib.speaker_labels_available())
+    }
+
+    /// Starts the live transcript of the voice note being recorded, with
+    /// audio at `rate` Hz. Returns the speech model it uses.
+    pub fn start_live_transcript(&self, lang: String, rate: u32) -> Result<String, InksteadError> {
+        Ok(self
+            .with(|lib| lib.start_live_transcript(&lang, rate))?
+            .model)
+    }
+
+    /// Microphone audio (mono, -1 to 1). Only buffers.
+    pub fn push_live_audio(&self, samples: Vec<f32>, rate: u32) {
+        self.with(|lib| lib.push_live_audio(&samples, rate));
+    }
+
+    /// Runs a pass when one is due (blocking; about once a second off the
+    /// main thread). The text when it changed.
+    pub fn step_live_transcript(&self) -> Result<Option<LiveTranscript>, InksteadError> {
+        Ok(self
+            .with(|lib| lib.step_live_transcript(None))?
+            .map(Into::into))
+    }
+
+    pub fn live_transcript(&self) -> Option<LiveTranscript> {
+        self.with(|lib| lib.live_transcript()).map(Into::into)
+    }
+
+    /// Low battery or heat: pauses live passes until cleared.
+    pub fn set_live_low_power(&self, low: bool) {
+        self.with(|lib| lib.set_live_low_power(low));
+    }
+
+    pub fn stop_live_transcript(&self) -> Option<LiveTranscript> {
+        self.with(|lib| lib.stop_live_transcript()).map(Into::into)
+    }
+}
+
 #[uniffi::export]
 impl InkPage {
     /// When the strokes and objects `ids` were written in recording `rec`

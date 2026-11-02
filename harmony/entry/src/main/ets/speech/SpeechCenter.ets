@@ -33,6 +33,10 @@ export class SpeechKeys {
   static readonly SHOW_TIMES: string = 'speech.showTimes';
   static readonly PAUSE_S: string = 'speech.pause';
   static readonly WIFI_ONLY: string = 'speech.wifiOnly';
+  /** AUD-10: "Identify speakers" for new transcripts. */
+  static readonly SPEAKERS: string = 'speech.speakers';
+  /** AUD-07: live transcript while recording a voice note; off for the battery. */
+  static readonly LIVE: string = 'speech.live';
 }
 
 /** The speech settings of this device, from preferences. */
@@ -46,6 +50,8 @@ export class SpeechPrefs {
   showTimes: boolean = false;
   pauseS: number = 2;
   wifiOnly: boolean = true;
+  speakers: boolean = false;
+  liveTranscript: boolean = false;
 
   static load(context: common.Context): SpeechPrefs {
     const p = new SpeechPrefs();
@@ -59,6 +65,8 @@ export class SpeechPrefs {
     const pause = Number.parseInt(DeviceStore.get(context, SpeechKeys.PAUSE_S, '2'));
     p.pauseS = Number.isFinite(pause) && pause > 0 ? pause : 2;
     p.wifiOnly = DeviceStore.get(context, SpeechKeys.WIFI_ONLY, 'true') === 'true';
+    p.speakers = DeviceStore.get(context, SpeechKeys.SPEAKERS, 'false') === 'true';
+    p.liveTranscript = DeviceStore.get(context, SpeechKeys.LIVE, 'false') === 'true';
     return p;
   }
 
@@ -118,6 +126,13 @@ async function preparePcm(filesDir: string, audioPath: string, input: SpeechJobI
   }
 }
 
+/** Under 20% and not charging, or a hot device: live and queued work wait (AUD-08). */
+export function lowPower(): boolean {
+  const charging = batteryInfo.chargingStatus === batteryInfo.BatteryChargeState.ENABLE ||
+    batteryInfo.chargingStatus === batteryInfo.BatteryChargeState.FULL;
+  return thermal.getLevel() >= thermal.ThermalLevel.HOT || (batteryInfo.batterySOC < 20 && !charging);
+}
+
 export class SpeechCenter {
   private static working: boolean = false;
   private static heldBack: boolean = false;
@@ -130,14 +145,14 @@ export class SpeechCenter {
 
   /** Queues a recording with the device's settings and runs the queue. */
   static queue(context: common.Context, lib: InkLibrary, audioPath: string, again: boolean, user: boolean,
-    lang: string): void {
+    lang: string, speakersOnly: boolean = false): void {
     if (!hasSpeech(lib)) {
       return;
     }
     const p = SpeechPrefs.load(context);
     try {
       lib.queueTranscription(audioPath, jobOptions(lang.length > 0 ? lang : p.language, p.model, p.translate,
-        p.vocabulary, again), user);
+        p.vocabulary, again, p.speakers || speakersOnly, speakersOnly), user);
     } catch (e) {
       hilog.warn(0x0000, TAG, 'queue transcription: %{public}s', describe(e));
       SpeechCenter.notice = describe(e);

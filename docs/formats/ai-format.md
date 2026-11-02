@@ -177,7 +177,7 @@ A question takes the best passages by BM25 and, when vectors exist, by cosine, m
 
 | Field | Meaning |
 |---|---|
-| `kind` | `llm` (answers), `embed` (vectors); empty or `speech` is a Whisper model. |
+| `kind` | `llm` (answers), `embed` (vectors); empty or `speech` is a Whisper model, `speaker` a speaker model for speaker labels ([transcript-format.md](transcript-format.md#speaker-labels)). |
 | `class` | For `llm`: `small`, `standard` or `large` (AUD-15). A class is offered from 4, 6 or 12 GB of memory; `minRamMb` can ask for more. |
 | `contextTokens` | For `llm`: the context the model was trained with; the setting "Local context length" is capped by it. |
 | `queryPrefix`, `passagePrefix` | For `embed`: text put before a question and before a passage, for models that want them (E5). |

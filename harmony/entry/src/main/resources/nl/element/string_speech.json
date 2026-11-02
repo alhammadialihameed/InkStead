@@ -49,8 +49,16 @@
       "value": "Taal"
     },
     {
+      "name": "speech_set_live",
+      "value": "Live transcript tijdens het opnemen"
+    },
+    {
       "name": "speech_set_record",
       "value": "Opnemen door"
+    },
+    {
+      "name": "speech_set_speakers",
+      "value": "Sprekers herkennen"
     },
     {
       "name": "speech_set_times",
@@ -77,12 +85,28 @@
       "value": "Spraakmodellen"
     },
     {
+      "name": "speech_settings_speakers",
+      "value": "Sprekers (experimenteel)"
+    },
+    {
       "name": "speech_settings_transcription",
       "value": "Uitschrijven"
     },
     {
       "name": "speech_settings_voice",
       "value": "Spraaknotities"
+    },
+    {
+      "name": "speech_speaker_model",
+      "value": "Sprekermodel"
+    },
+    {
+      "name": "speech_speakers_footer",
+      "value": "Labels zoals Spreker 1 en Spreker 2, die je in het transcript kunt hernoemen. Werkt het best met twee tot vier sprekers. Draait op dit apparaat; stemmen worden niet bewaard."
+    },
+    {
+      "name": "speech_speakers_none",
+      "value": "Er staat nog geen sprekermodel in de modellijst."
     },
     {
       "name": "speech_stop",
@@ -131,6 +155,10 @@
     {
       "name": "speech_update",
       "value": "Update beschikbaar"
+    },
+    {
+      "name": "speech_voice_footer",
+      "value": "Het live transcript gebruikt het snelste gedownloade model en meer batterij; het pauzeert als de batterij bijna leeg is."
     },
     {
       "name": "speech_waiting_model",
@@ -207,6 +235,18 @@
     {
       "name": "voice_inbox",
       "value": "Inbox"
+    },
+    {
+      "name": "voice_live_label",
+      "value": "Live transcript"
+    },
+    {
+      "name": "voice_live_listening",
+      "value": "Aan het luisteren…"
+    },
+    {
+      "name": "voice_live_paused",
+      "value": "Live transcript gepauzeerd om batterij te sparen"
     },
     {
       "name": "voice_make_task",

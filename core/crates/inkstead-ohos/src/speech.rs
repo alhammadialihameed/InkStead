@@ -13,7 +13,7 @@ use std::sync::Arc;
 use inkstead_core as core;
 use inkstead_core::speech::{self, models, voice};
 use napi_derive_ohos::napi;
-use napi_ohos::bindgen_prelude::AsyncTask;
+use napi_ohos::bindgen_prelude::{AsyncTask, Buffer};
 use napi_ohos::{Env, Error, Result, Task};
 
 use crate::ink::InkPage;
@@ -857,6 +857,143 @@ impl InkLibrary {
         self.with(|lib| lib.speech_models_dir())
             .js()
             .map(|p| p.to_string_lossy().into_owned())
+    }
+}
+
+/// A speaker model (AUD-10) for the speech settings.
+#[napi(object)]
+pub struct SpeakerModel {
+    pub id: String,
+    pub available: bool,
+    pub installed: bool,
+    pub download_bytes: i64,
+    pub version: Option<String>,
+    pub newer_version: Option<String>,
+    pub license: String,
+}
+
+impl From<speech::speakers::SpeakerModel> for SpeakerModel {
+    fn from(m: speech::speakers::SpeakerModel) -> Self {
+        SpeakerModel {
+            id: m.id,
+            available: m.manifest.is_some(),
+            installed: m.installed.is_some(),
+            download_bytes: js(m.manifest.as_ref().map_or(0, |x| x.size)),
+            version: m.installed.as_ref().map(|i| i.version.clone()),
+            newer_version: m.newer_version,
+            license: m.manifest.map(|x| x.license).unwrap_or_default(),
+        }
+    }
+}
+
+/// The live transcript while recording (AUD-08 step 8).
+#[napi(object)]
+pub struct LiveTranscript {
+    pub stable: String,
+    pub tentative: String,
+    pub heard_ms: i64,
+    pub paused: bool,
+}
+
+impl From<speech::LiveText> for LiveTranscript {
+    fn from(t: speech::LiveText) -> Self {
+        LiveTranscript {
+            stable: t.stable,
+            tentative: t.tentative,
+            heard_ms: js(t.heard_ms),
+            paused: t.paused,
+        }
+    }
+}
+
+/// Runs a live pass on a worker thread.
+pub struct LiveStepTask(Arc<core::Library>);
+
+impl Task for LiveStepTask {
+    type Output = Option<speech::LiveText>;
+    type JsValue = Option<LiveTranscript>;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        self.0.step_live_transcript(None).map_err(to_js_error)
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output.map(Into::into))
+    }
+}
+
+#[napi]
+impl InkLibrary {
+    #[napi]
+    pub fn speaker_models(&self) -> Vec<SpeakerModel> {
+        self.with(|lib| lib.speaker_models())
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// Resolves to the model's size in bytes once it is installed.
+    #[napi(ts_return_type = "Promise<number>")]
+    pub fn download_speaker_model(
+        &self,
+        id: String,
+        base_url: Option<String>,
+    ) -> AsyncTask<SpeechFetchTask> {
+        let lib = Arc::clone(&self.inner);
+        AsyncTask::new(SpeechFetchTask(Some(Box::new(move || {
+            lib.download_speaker_model(&id, base_url.as_deref())
+                .map(|i| i.size)
+        }))))
+    }
+
+    #[napi]
+    pub fn delete_speaker_model(&self, id: String) -> Result<()> {
+        self.with(|lib| lib.delete_speaker_model(&id)).js()
+    }
+
+    #[napi]
+    pub fn speaker_labels_available(&self) -> bool {
+        self.with(|lib| lib.speaker_labels_available())
+    }
+
+    /// Starts the live transcript of the voice note being recorded, with
+    /// audio at `rate` Hz; returns the speech model it uses.
+    #[napi]
+    pub fn start_live_transcript(&self, lang: String, rate: u32) -> Result<String> {
+        self.with(|lib| lib.start_live_transcript(&lang, rate))
+            .js()
+            .map(|s| s.model)
+    }
+
+    /// Microphone audio as 16-bit little-endian mono PCM at `rate` Hz.
+    #[napi]
+    pub fn push_live_audio(&self, pcm: Buffer, rate: u32) {
+        let samples: Vec<f32> = pcm
+            .chunks_exact(2)
+            .map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0)
+            .collect();
+        self.with(|lib| lib.push_live_audio(&samples, rate));
+    }
+
+    /// Runs a pass when one is due; resolves to the text when it changed.
+    #[napi(ts_return_type = "Promise<LiveTranscript | null>")]
+    pub fn step_live_transcript(&self) -> AsyncTask<LiveStepTask> {
+        AsyncTask::new(LiveStepTask(Arc::clone(&self.inner)))
+    }
+
+    #[napi]
+    pub fn live_transcript(&self) -> Option<LiveTranscript> {
+        self.with(|lib| lib.live_transcript()).map(Into::into)
+    }
+
+    #[napi]
+    pub fn set_live_low_power(&self, low: bool) {
+        self.with(|lib| lib.set_live_low_power(low));
+    }
+
+    #[napi]
+    pub fn stop_live_transcript(&self) -> Option<LiveTranscript> {
+        self.with(|lib| lib.stop_live_transcript()).map(Into::into)
     }
 }
 

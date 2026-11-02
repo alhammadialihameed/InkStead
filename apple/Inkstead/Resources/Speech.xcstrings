@@ -1124,6 +1124,29 @@
         }
       }
     },
+    "Identify speakers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمييز المتحدثين"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identify speakers"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprekers herkennen"
+          }
+        }
+      }
+    },
     "Inbox" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1216,6 +1239,29 @@
         }
       }
     },
+    "Labels such as Speaker 1 and Speaker 2, which you can rename in the transcript. Works best with two to four speakers. Runs on this device; voices are not stored." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسميات مثل المتحدث 1 والمتحدث 2 يمكنك إعادة تسميتها في النص. تعمل أفضل مع متحدثَين إلى أربعة. تعمل على هذا الجهاز ولا تُحفظ الأصوات."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Labels such as Speaker 1 and Speaker 2, which you can rename in the transcript. Works best with two to four speakers. Runs on this device; voices are not stored."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Labels zoals Spreker 1 en Spreker 2, die je in het transcript kunt hernoemen. Werkt het best met twee tot vier sprekers. Draait op dit apparaat; stemmen worden niet bewaard."
+          }
+        }
+      }
+    },
     "Language" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1258,6 +1304,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lassoselectie"
+          }
+        }
+      }
+    },
+    "Listening…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الاستماع…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listening…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aan het luisteren…"
+          }
+        }
+      }
+    },
+    "Live transcript" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النص المباشر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live transcript"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live transcript"
+          }
+        }
+      }
+    },
+    "Live transcript paused to save battery" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توقف النص المباشر مؤقتًا لتوفير البطارية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live transcript paused to save battery"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live transcript gepauzeerd om batterij te sparen"
+          }
+        }
+      }
+    },
+    "Live transcript while recording" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نص مباشر أثناء التسجيل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live transcript while recording"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live transcript tijdens het opnemen"
           }
         }
       }
@@ -1423,29 +1561,6 @@
         }
       }
     },
-    "Name speakers by hand in the transcript. Automatic speaker labels are not part of this version on iPad and iPhone." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سمِّ المتحدثين يدويًا في النص المفرّغ. التسمية التلقائية للمتحدثين ليست ضمن هذا الإصدار على iPad وiPhone."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Name speakers by hand in the transcript. Automatic speaker labels are not part of this version on iPad and iPhone."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geef sprekers zelf een naam in het transcript. Automatische sprekerlabels zitten niet in deze versie voor iPad en iPhone."
-          }
-        }
-      }
-    },
     "Needs more memory than this device has" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1603,6 +1718,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nog geen opnames"
+          }
+        }
+      }
+    },
+    "No speaker model is in the model list yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد نموذج للمتحدثين في قائمة النماذج بعد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No speaker model is in the model list yet."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er staat nog geen sprekermodel in de modellijst."
           }
         }
       }
@@ -2389,6 +2527,29 @@
         }
       }
     },
+    "Speaker model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نموذج المتحدثين"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speaker model"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprekermodel"
+          }
+        }
+      }
+    },
     "Speakers" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2408,6 +2569,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sprekers"
+          }
+        }
+      }
+    },
+    "Speakers (experimental)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المتحدثون (تجريبي)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speakers (experimental)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprekers (experimenteel)"
           }
         }
       }
@@ -3309,25 +3493,25 @@
         }
       }
     },
-    "Voice notes are kept as Markdown files in Voice notes/, with the audio next to them." : {
+    "Voice notes are kept as Markdown files in Voice notes/, with the audio next to them. The live transcript uses the fastest downloaded model and more battery; it pauses when the battery is low." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تُحفظ الملاحظات الصوتية كملفات Markdown في Voice notes/ مع الصوت بجانبها."
+            "value" : "تُحفظ الملاحظات الصوتية كملفات Markdown في Voice notes/ والصوت بجانبها. يستخدم النص المباشر أسرع نموذج منزَّل ويستهلك بطارية أكثر، ويتوقف مؤقتًا عندما تنخفض البطارية."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voice notes are kept as Markdown files in Voice notes/, with the audio next to them."
+            "value" : "Voice notes are kept as Markdown files in Voice notes/, with the audio next to them. The live transcript uses the fastest downloaded model and more battery; it pauses when the battery is low."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spraaknotities worden bewaard als Markdown-bestanden in Voice notes/, met de audio ernaast."
+            "value" : "Spraaknotities worden bewaard als Markdown-bestanden in Voice notes/, met de audio ernaast. Het live transcript gebruikt het snelste gedownloade model en meer batterij; het pauzeert als de batterij bijna leeg is."
           }
         }
       }

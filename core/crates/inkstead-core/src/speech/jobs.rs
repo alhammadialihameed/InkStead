@@ -601,11 +601,22 @@ impl Library {
                 "decode the audio to the job's PCM file first".into(),
             ));
         }
+        // Without a diarizer from the app, the core's own one when a
+        // speaker model is installed.
+        let built_in_diarizer =
+            if diarizer.is_none() && (job.options.speakers || job.options.speakers_only) {
+                self.built_in_diarizer()?
+            } else {
+                None
+            };
+        let diarizer = diarizer.or(built_in_diarizer
+            .as_ref()
+            .map(|d| d as &dyn SpeakerDiarizer));
         if job.options.speakers_only {
             let mut stored = sidecar::read(&audio_abs)?
                 .ok_or_else(|| Error::NotFound(format!("transcript of {}", job.audio)))?;
             let d = diarizer.ok_or_else(|| {
-                Error::NotFound("speaker recognition is not available on this device".into())
+                Error::NotFound("speaker recognition needs the speaker model".into())
             })?;
             let samples = read_pcm(&pcm, 0, u64::MAX)?;
             let turns = d
@@ -751,14 +762,17 @@ impl Library {
         stored.done_ms = duration;
         stored.complete = true;
         job.done_ms = duration;
-        if job.options.speakers
-            && !stored.transcript.cues.is_empty()
-            && let Some(d) = diarizer
-        {
-            let samples = read_pcm(&pcm, 0, u64::MAX)?;
-            match d.diarize(&samples, job.options.speaker_count) {
-                Ok(turns) => stored.transcript.apply_turns(&turns),
-                Err(e) => job.message = format!("speaker recognition: {e}"),
+        if job.options.speakers && !stored.transcript.cues.is_empty() {
+            match diarizer {
+                Some(d) => {
+                    let samples = read_pcm(&pcm, 0, u64::MAX)?;
+                    match d.diarize(&samples, job.options.speaker_count) {
+                        Ok(turns) => stored.transcript.apply_turns(&turns),
+                        Err(e) => job.message = format!("speaker recognition: {e}"),
+                    }
+                }
+                // No model: the transcript is kept without labels.
+                None => job.message = "speaker labels need the speaker model".into(),
             }
         }
         sidecar::write(&audio_abs, &stored)?;

@@ -89,6 +89,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
@@ -617,6 +620,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val live by VoiceNoteRecorder.live.collectAsState()
     val level by VoiceNoteRecorder.level.collectAsState()
+    val liveText by VoiceNoteRecorder.transcript.collectAsState()
     var text by remember { mutableStateOf("") }
     var askMic by remember { mutableStateOf(false) }
     val settings = remember { SpeechPrefs(context).load() }
@@ -683,6 +687,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
         modifier = Modifier.fillMaxWidth().background(ink.surface).padding(horizontal = Spacing.s4, vertical = Spacing.s2),
     ) {
         if (recordingHere) {
+            liveText?.let { LiveTranscriptText(it) }
             RecordingBar(live!!, level, onCancel = { VoiceNoteRecorder.cancel() })
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
@@ -733,6 +738,46 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
         )
     }
 }
+
+/** The live transcript: stable text, then the text that may still change, lighter. */
+@Composable
+private fun LiveTranscriptText(live: LiveTranscript) {
+    val ink = LocalInkColors.current
+    val listening = stringResource(R.string.voice_live_listening)
+    val text = buildAnnotatedString {
+        if (live.stable.isEmpty() && live.tentative.isEmpty()) {
+            withStyle(SpanStyle(color = ink.onSurfaceMuted)) { append(listening) }
+        } else {
+            withStyle(SpanStyle(color = ink.onSurface)) { append(live.stable) }
+            withStyle(SpanStyle(color = ink.onSurfaceMuted)) {
+                if (live.stable.isNotEmpty() && live.tentative.isNotEmpty()) append(' ')
+                append(live.tentative)
+            }
+        }
+    }
+    val label = stringResource(R.string.voice_live_label)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(Spacing.s1),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.s3)
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .testTag("voiceLive"),
+    ) {
+        // The last lines: older text scrolls off the top.
+        Text(
+            text.subSequence((text.length - LIVE_CHARS).coerceAtLeast(0), text.length),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 3,
+        )
+        if (live.paused) {
+            Text(stringResource(R.string.voice_live_paused), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
+        }
+    }
+}
+
+/** About three lines of live text on a tablet. */
+private const val LIVE_CHARS = 240
 
 @Composable
 private fun RecordingBar(live: VoiceNoteRecorder.Live, level: Float, onCancel: () -> Unit) {

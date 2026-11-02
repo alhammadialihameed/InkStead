@@ -51,6 +51,7 @@ fsrs.workspace = true
 onenote_parser.workspace = true
 cab.workspace = true
 typed-path.workspace = true
+tract-onnx.workspace = true
 
 [build-dependencies]
 cc.workspace = true

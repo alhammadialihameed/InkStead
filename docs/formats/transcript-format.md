@@ -89,6 +89,21 @@ The core rewrites both files after every change.
 
 The diarizer gives turns (`from`, `to`, speaker number). Each cue goes to the speaker that talks most during it; a cue shorter than a second goes to the speaker of the cue before. Numbers are turned into keys by first appearance. With only one speaker, no cue gets a label.
 
+The core's own diarizer (`speech/speakers.rs`) needs a speaker model of the model list (below, `"kind": "speaker"`); an app can still bring its own. Without a model, "Identify speakers" is not offered and transcripts get no labels; a job that asked for them says so in its message. The steps:
+
+1. The energy detector finds the speech; it is cut into windows of 1.5 seconds every 0.75 seconds (speech between 0.5 and 1.5 seconds gives one window, filled up by repeating it; shorter speech is skipped).
+2. Each window becomes 80 log mel filter bank features (Kaldi style: 25 ms frames every 10 ms, pre-emphasis 0.97, Povey window, 20 Hz to 8 kHz, mean over time removed) and then a voice vector from the model, an ONNX speaker embedding model such as 3D-Speaker CAM++ (Apache-2.0, input `[1, frames, 80]`, output `[1, dim]`), run with tract in pure Rust. The vector is scaled to length 1.
+3. The vectors are clustered by average-linkage agglomerative clustering on cosine similarity. With "automatic" two groups whose average similarity is at least 0.5 are one speaker, and a speaker heard for under 2 seconds in all joins the most similar other one; with a number of speakers (up to 10) groups are joined until that many are left. More than 600 windows are clustered from an even sample and the rest go to the nearest speaker.
+4. Neighbouring windows of one speaker become one turn; where overlapping windows disagree, the turn ends in the middle of the overlap.
+
+Vectors exist only while the job runs.
+
+## Live transcript
+
+While a voice note is recorded with "Live transcript while recording" on (off by default, AUD-07), the app hands the audio to the core and runs a pass about once a second. Every 3 seconds of new audio the core transcribes the last 10 seconds with the smallest installed speech model, on two threads. The new words are lined up with the end of the stable text by their text (the longest run of up to six stable words found again; word times only as a fallback), and the words that two passes in a row agree on become stable. The rest is shown lighter as tentative text. Text that falls out of the window, and text before a silence, becomes stable as it is. Under 20% battery and not charging, in battery saver or on a hot device the passes pause until it is better.
+
+The live text is never stored. When the recording stops, the usual job transcribes the whole recording, so the `.vtt` keeps its timeline and word times.
+
 ## Exports
 
 | Format | Form |
@@ -160,6 +175,8 @@ models/whisper/
 └── ggml-tiny-q5_1.bin.part   a download in progress (resumed with an HTTP Range request)
 ```
 
+Speaker models live the same way in `<app data>/models/speaker/`, with their own `models.json`.
+
 The model list (`inkstead-model-manifest/1`):
 
 ```json
@@ -176,7 +193,7 @@ The model list (`inkstead-model-manifest/1`):
 }
 ```
 
-The same list carries the local language and embedding models, as entries with `"kind": "llm"` or `"embed"` ([ai-format.md](ai-format.md#local-models)); the speech model list shows only the Whisper entries. It is published next to the models on the project's own mirror (`…/releases/download/speech-models/manifest.json` and `manifest.json.sig`), the first address of each model; the official whisper.cpp archive is the fallback. The signature is checked against the key built into the core (`INKSTEAD_MODEL_MANIFEST_KEY`, 32 bytes in base64, at compile time); a list with a bad signature, an older version than the one kept, or an entry without a valid SHA-256 is refused. A model is installed only when its size and SHA-256 match the list; otherwise the file is deleted. A newer version in a newer list is shown, never installed by itself.
+The same list carries the local language and embedding models, as entries with `"kind": "llm"` or `"embed"` ([ai-format.md](ai-format.md#local-models)), and speaker models for speaker labels as entries with `"kind": "speaker"` (an ONNX speaker embedding model, for example `{ "id": "campplus-en-voxceleb", "kind": "speaker", "file": "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx", "license": "Apache-2.0", … }`); the speech model list shows only the Whisper entries. It is published next to the models on the project's own mirror (`…/releases/download/speech-models/manifest.json` and `manifest.json.sig`), the first address of each model; the official whisper.cpp archive is the fallback. The signature is checked against the key built into the core (`INKSTEAD_MODEL_MANIFEST_KEY`, 32 bytes in base64, at compile time); a list with a bad signature, an older version than the one kept, or an entry without a valid SHA-256 is refused. A model is installed only when its size and SHA-256 match the list; otherwise the file is deleted. A newer version in a newer list is shown, never installed by itself.
 
 The supported models, with the memory a device needs before one is offered:
 

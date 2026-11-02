@@ -128,6 +128,12 @@ export default function speechTest() {
       const o = jobOptions('nl', 'small-q5_1', false, true, true);
       expect(o.lang).assertEqual('nl');
       expect(o.again).assertTrue();
+      expect(o.speakers).assertFalse();
+      // "Identify speakers" on a transcript that is there labels it only.
+      const labels = jobOptions('auto', '', false, true, false, false, true);
+      expect(labels.speakers).assertTrue();
+      expect(labels.speakersOnly).assertTrue();
+      expect(jobOptions('auto', '', false, true, false, true).speakersOnly).assertFalse();
     });
   });
 
