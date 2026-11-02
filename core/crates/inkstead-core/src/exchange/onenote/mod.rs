@@ -266,14 +266,9 @@ impl Writer<'_> {
                     report: self.report,
                     strokes: Vec::new(),
                     inline_ink: InlineInk::default(),
-                    math: false,
                 };
                 let body = note.page(page)?;
                 let strokes = std::mem::take(&mut note.strokes);
-                if note.math {
-                    self.report
-                        .issue(ImportIssueKind::Unsupported, &rel, "equation");
-                }
                 let has_ink = !strokes.is_empty();
                 if has_ink {
                     self.inks.push(InkPage {
@@ -358,7 +353,6 @@ struct NoteWriter<'a> {
     /// Handwriting in pt on the page.
     strokes: Vec<Line>,
     inline_ink: InlineInk,
-    math: bool,
 }
 
 /// A Markdown block: a paragraph, list item, table or picture.
@@ -487,8 +481,7 @@ impl NoteWriter<'_> {
             let text = match content {
                 Content::RichText(rt) => {
                     self.embedded_ink(rt);
-                    let (text, math) = inline(rt, false);
-                    self.math |= math;
+                    let text = inline(rt, false);
                     let text = with_tags(text, rt);
                     if text.trim().is_empty() {
                         None
@@ -590,8 +583,7 @@ impl NoteWriter<'_> {
         for content in element.contents() {
             let text = match content {
                 Content::RichText(rt) => {
-                    let (text, math) = inline(rt, true);
-                    self.math |= math;
+                    let text = inline(rt, true);
                     Some(with_tags(text, rt).replace('\n', "<br>"))
                 }
                 Content::Table(table) => {
@@ -812,8 +804,10 @@ fn bounds(lines: &[Line]) -> (f64, f64, f64, f64) {
 }
 
 /// One ink page that holds all strokes: at least A4, larger when the
-/// handwriting reaches further. Strokes left of or above the page are
-/// moved onto it.
+/// handwriting reaches further. The text of the page is not on it, so the
+/// handwriting moves up to start at the top margin (in OneNote it often
+/// stands below the text); strokes left of the page move onto it. The
+/// strokes keep their places to each other.
 fn sheet(mut strokes: Vec<Line>) -> Sheet {
     let (min_x, min_y, _, _) = bounds(&strokes);
     let shift = (
@@ -822,7 +816,7 @@ fn sheet(mut strokes: Vec<Line>) -> Sheet {
         } else {
             0.0
         },
-        if min_y < 0.0 {
+        if min_y.is_finite() {
             PAGE_MARGIN - min_y
         } else {
             0.0
@@ -922,9 +916,9 @@ fn with_tags(text: String, rt: &RichText) -> String {
 }
 
 /// The text of a paragraph as Markdown, with bold, italic, struck out and
-/// highlighted runs and links. Soft line breaks are `\n`. The second value
-/// is true when the paragraph holds an equation.
-fn inline(rt: &RichText, cell: bool) -> (String, bool) {
+/// highlighted runs and links. Soft line breaks are `\n`. An equation is
+/// its text, in the Unicode math letters OneNote stores.
+fn inline(rt: &RichText, cell: bool) -> String {
     let units: Vec<u16> = rt.text().encode_utf16().collect();
     let total = units.len() as u32;
     let fallback = [rt.paragraph_style().clone()];
@@ -949,7 +943,6 @@ fn inline(rt: &RichText, cell: bool) -> (String, bool) {
         start = end;
     }
     let links = rt.hyperlinks();
-    let math = runs.iter().any(|(_, _, s)| s.math_formatting());
 
     // Pieces with one style and one link each.
     let mut cuts: Vec<u32> = runs.iter().flat_map(|r| [r.0, r.1]).collect();
@@ -996,7 +989,7 @@ fn inline(rt: &RichText, cell: bool) -> (String, bool) {
         }
         i = j;
     }
-    (out, math)
+    out
 }
 
 /// A piece of text with its style as Markdown. White space at its edges
@@ -1135,8 +1128,15 @@ mod tests {
             width: 1.0,
             points: pts.iter().map(|&(x, y)| Dot::new(x, y)).collect(),
         };
-        let s = sheet(vec![line(&[(10.0, 10.0), (100.0, 1000.0)])]);
-        assert_eq!((s.width, s.height), (595.0, 1036.0));
+        // Handwriting low on the OneNote page moves up to the margin.
+        let s = sheet(vec![
+            line(&[(10.0, 500.0), (100.0, 1500.0)]),
+            line(&[(50.0, 600.0)]),
+        ]);
+        assert_eq!(s.strokes[0].points[0].y, PAGE_MARGIN);
+        assert_eq!(s.strokes[1].points[0].y, PAGE_MARGIN + 100.0);
+        assert_eq!(s.strokes[0].points[0].x, 10.0);
+        assert_eq!((s.width, s.height), (595.0, 1072.0));
         let s = sheet(vec![line(&[(-20.0, 5.0), (900.0, 50.0)])]);
         assert_eq!(s.strokes[0].points[0].x, PAGE_MARGIN);
         assert!(s.width >= 900.0 + 20.0 + PAGE_MARGIN);

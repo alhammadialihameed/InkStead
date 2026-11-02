@@ -145,13 +145,9 @@ fn links_and_tags_are_kept() {
     let page = &nb.pages()[0];
     let editor = nb.open_editor(&page.id).unwrap();
     assert!(!editor.lock().unwrap().strokes().is_empty());
-    // An equation is kept as its text and reported.
-    assert!(
-        report
-            .issues
-            .iter()
-            .any(|i| i.kind == ImportIssueKind::Unsupported && i.detail == "equation")
-    );
+    // An equation is kept as its text, and so not reported.
+    assert!(note.contains("\n*𝑎=𝑏*\n"), "{note}");
+    assert!(report.issues.is_empty(), "{:?}", report.issues);
 }
 
 #[test]

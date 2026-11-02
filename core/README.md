@@ -568,7 +568,7 @@ ORG-19. Format: [note-app-import.md](../docs/formats/note-app-import.md). The im
 
 Niman's Markdown folder goes through `import_folder`, and the PDF exports of Noteful and StarNote through the normal file import.
 
-M9 adds OneNote sections (`.one`) and packages (`.onepkg`) to the same call; no new records. A password-protected section fails with an error that says so (in a package: an `Encrypted` issue naming the section, the other sections come in); a section the parser cannot read inside a package is an `Unreadable` issue with the reason, an equation an `Unsupported` issue with the detail `equation`.
+M9 adds OneNote sections (`.one`) and packages (`.onepkg`) to the same call; no new records. A password-protected section fails with an error that says so (in a package: an `Encrypted` issue naming the section, the other sections come in); a section the parser cannot read inside a package is an `Unreadable` issue with the reason.
 
 ## API added in M8 (per-file encryption)
 
