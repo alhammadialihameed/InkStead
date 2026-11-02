@@ -55,7 +55,8 @@ import {
 import { NoteInfo } from './NoteInfo';
 import { NoteSession } from './NoteSession';
 import { parseReadingLink, ReadingLink, readingDocument } from './ReadingPage';
-import { pasteboard } from '@kit.BasicServicesKit';
+import { deviceInfo, pasteboard } from '@kit.BasicServicesKit';
+import { text as graphicsText } from '@kit.ArkGraphics2D';
 import { util } from '@kit.ArkTS';
 import { setStubCodeTheme } from '../core/StubMarkdown';
 import { KIcons } from '../knowledge/KnowledgeIcons';
@@ -85,6 +86,8 @@ import { lineAt } from '../collab/CollabModel';
 import { fragmentSvg } from '../canvas/CanvasBridge';
 import { copyDropped, DropContent, readDrop, svgToPng } from '../workspace/PaneDrop';
 import { PeerAvatars } from '../collab/PeerAvatars';
+import { Box, caretBox, caretRectInVp, caretsOf, LayoutOrigin, marksKey, marksOf, originFrom, originWithoutScroll,
+  paintMarks, PEER_CARETS_API, PeerCaret, PeerMark } from './PeerCarets';
 import { Announcer } from '../common/Accessibility';
 import { cardMarkInfo, cardMarkLine, hasWarning, noteCardMarks } from '../study/CardMarks';
 import { Study } from '../study/StudyCore';
@@ -97,6 +100,12 @@ const READABLE_WIDTH = 720;
 const PICKER_LIMIT = 8;
 const HIDDEN_COLOR = '#00000000';
 const REFOLD_DELAY_MS = 60;
+/** How often other people's carets are placed again while shown (the editor reports no scroll). */
+const PEER_CARETS_TICK_MS = 120;
+/** How often the people here are read again while their carets show (to drop those who left). */
+const PEERS_CHECK_MS = 5000;
+/** The first API level whose editor tells where it draws its own caret. */
+const CARET_RECT_API = 18;
 
 let katexCssCache: string | undefined = undefined;
 
@@ -266,6 +275,16 @@ export struct MarkdownEditor {
   private pendingDate: NaturalDate | undefined = undefined;
   private pendingDateLine: number = -1;
   private inkWrapped: WrappedBuilder<[InkBlockRequest]> = NO_INK_EDITOR;
+  // M8: other people's cursors over the editor, from its text layout (API 14).
+  private caretsOn: boolean = deviceInfo.sdkApiVersion >= PEER_CARETS_API;
+  private caretLayer: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
+  private caretLayerReady: boolean = false;
+  private caretLayerW: number = 0;
+  private caretLayerH: number = 0;
+  private caretKey: string = '';
+  private caretTimer: number = -1;
+  private caretSoon: number = -1;
+  private peersCheckedAt: number = 0;
 
   aboutToAppear(): void {
     this.session.onSaved = () => Announcer.saved(getContext(this));
@@ -296,6 +315,8 @@ export struct MarkdownEditor {
     clearTimeout(this.restyleTimer);
     clearTimeout(this.refoldTimer);
     clearTimeout(this.readingTimer);
+    clearInterval(this.caretTimer);
+    clearTimeout(this.caretSoon);
     this.session.close();
     this.checkpoint(this.session.path);
     this.nameFromHeading(this.session.path);
@@ -759,10 +780,41 @@ export struct MarkdownEditor {
         this.onCaretMoved(start);
         // M8: offsets in the note's text, as the other editors use them.
         CollabCenter.cursor(start, this.live.map.toText(range.end ?? range.start ?? 0));
+        this.peerCaretsSoon();
       })
       .onAreaChange((oldArea: Area, newArea: Area) => this.onEditorWidth(Number(newArea.width)))
       .onDrop((event: DragEvent) => this.dropHere(event))
+      .onTouch((event: TouchEvent) => {
+        if (event.type === TouchType.Move || event.type === TouchType.Up) {
+          this.peerCaretsSoon();
+        }
+      })
+      .overlay(this.peerCaretsLayer(), { align: Alignment.TopStart })
       .id('noteEditor')
+  }
+
+  /** M8: other people's cursors and selections, drawn over the text; touches go through. */
+  @Builder
+  peerCaretsLayer() {
+    if (this.caretsOn) {
+      Canvas(this.caretLayer)
+        .width('100%')
+        .height('100%')
+        .hitTestBehavior(HitTestMode.None)
+        .accessibilityLevel('no')
+        .onReady(() => {
+          this.caretLayerReady = true;
+          this.caretKey = '';
+          this.drawPeerCarets();
+        })
+        .onAreaChange((oldArea: Area, newArea: Area) => {
+          this.caretLayerW = Number(newArea.width);
+          this.caretLayerH = Number(newArea.height);
+          this.caretKey = '';
+          this.peerCaretsSoon();
+        })
+        .id('peerCarets')
+    }
   }
 
   @Builder
@@ -1153,6 +1205,7 @@ export struct MarkdownEditor {
     }
     this.applying = false;
     this.updateCaretState(c);
+    this.peerCaretsSoon();
     if (this.mode === 'live') {
       this.requestPictures();
     }
@@ -1378,9 +1431,122 @@ export struct MarkdownEditor {
    * cursor (or selection) stays on the same text: it moves only by what was inserted or removed
    * before it.
    */
+  // M8: other people's cursors (SYN-26)
+
+  /** Places the other people's cursors again once the editor laid out what just changed. */
+  private peerCaretsSoon(): void {
+    if (!this.caretsOn) {
+      return;
+    }
+    clearTimeout(this.caretSoon);
+    this.caretSoon = setTimeout(() => {
+      this.caretSoon = -1;
+      this.drawPeerCarets();
+    }, 16);
+  }
+
+  private drawPeerCarets(): void {
+    if (!this.caretsOn || !this.caretLayerReady || this.caretLayerW <= 0) {
+      return;
+    }
+    let marks: PeerMark[] = [];
+    let carets: PeerCaret[] = [];
+    if (this.loaded && this.richReady && this.mode !== 'reading') {
+      carets = caretsOf(CollabCenter.peers(), this.session.path, this.session.text.length,
+        (offset: number): number => this.live.map.toDisplay(offset));
+      if (carets.length > 0) {
+        marks = this.peerMarks(carets);
+      }
+    }
+    this.watchPeerCarets(carets.length > 0);
+    const key = marksKey(marks);
+    if (key === this.caretKey) {
+      return;
+    }
+    this.caretKey = key;
+    paintMarks(this.caretLayer, marks, this.caretLayerW, this.caretLayerH);
+  }
+
+  /**
+   * While someone's cursor is in this note, places the marks again now and then: the editor
+   * scrolls inside itself without telling, and people who left are noticed only by asking.
+   */
+  private watchPeerCarets(on: boolean): void {
+    if (!on) {
+      clearInterval(this.caretTimer);
+      this.caretTimer = -1;
+      return;
+    }
+    if (this.caretTimer >= 0) {
+      return;
+    }
+    this.peersCheckedAt = Date.now();
+    this.caretTimer = setInterval(() => {
+      if (Date.now() - this.peersCheckedAt >= PEERS_CHECK_MS) {
+        this.peersCheckedAt = Date.now();
+        CollabCenter.checkPeers();
+      }
+      this.drawPeerCarets();
+    }, PEER_CARETS_TICK_MS);
+  }
+
+  /** The marks for these cursors from the editor's text layout; none when it can't place them. */
+  private peerMarks(carets: PeerCaret[]): PeerMark[] {
+    try {
+      const layout = this.rich.getLayoutManager();
+      if (typeof layout.getRectsForRange !== 'function') {
+        return [];
+      }
+      const rects = (start: number, end: number): Box[] =>
+        layout.getRectsForRange({ start: start, end: end }, graphicsText.RectWidthStyle.TIGHT,
+          graphicsText.RectHeightStyle.MAX).map((b: graphicsText.TextBox) => new Box(b.rect.left, b.rect.top, b.rect.right, b.rect.bottom));
+      const note = this.session.text;
+      const map = this.live.map;
+      const length = map.toDisplay(note.length);
+      const isBreak = (offset: number): boolean => note.charCodeAt(map.toText(offset)) === 10;
+      const isSurrogate = (offset: number): boolean => {
+        const c = note.charCodeAt(map.toText(offset));
+        return c >= 0xD800 && c <= 0xDBFF;
+      };
+      const caretAt = (head: number): Box | null => caretBox(head, length, isBreak, rects, isSurrogate);
+      const origin = this.layoutOrigin(layout, caretAt);
+      if (origin === null) {
+        return [];
+      }
+      return marksOf(carets, caretAt, rects, origin, this.getUIContext().vp2px(1), this.caretLayerH);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'peer carets: %{public}s', errorText(e));
+      return [];
+    }
+  }
+
+  /**
+   * Where the text layout sits in the editor (px): from where the editor draws this device's own
+   * caret (API 18), or at the padding when the text is too short to scroll. Null otherwise, and
+   * then no marks are drawn rather than wrong ones.
+   */
+  private layoutOrigin(layout: LayoutManager, caretAt: (head: number) => Box | null): LayoutOrigin | null {
+    const ui = this.getUIContext();
+    const density = ui.vp2px(1);
+    if (deviceInfo.sdkApiVersion >= CARET_RECT_API) {
+      const own = caretAt(this.rich.getCaretOffset());
+      const r = this.rich.getCaretRect();
+      if (own !== null && r !== undefined && r.height > 0) {
+        const k = caretRectInVp(r.height, own.height, density) ? density : 1;
+        return originFrom(new Box(r.x * k, r.y * k, r.x * k, (r.y + r.height) * k), own);
+      }
+    }
+    const lines = layout.getLineCount();
+    const lastLine = lines > 0 ? layout.getLineMetrics(lines - 1) : undefined;
+    const bottom = lastLine !== undefined ? lastLine.topHeight + lastLine.height : 0;
+    return originWithoutScroll(ui.vp2px(Spacing.s6), ui.vp2px(Spacing.s4), bottom,
+      ui.vp2px(this.caretLayerH - Spacing.s4 * 2));
+  }
+
   /** While following someone in this note: their first visible place, at the caret (this editor
    * has no other way to scroll to a text offset). */
   onFollow(): void {
+    this.peerCaretsSoon();
     const t = CollabCenter.followTarget();
     if (t === null || t.item !== this.notePath || t.top === null) {
       this.followedTop = -1;
@@ -1448,6 +1614,7 @@ export struct MarkdownEditor {
       return;
     }
     const caret = this.live.map.toText(after.end ?? this.rich.getCaretOffset());
+    this.peerCaretsSoon();
     this.updateLinkQuery(caret);
     this.suggestDate(caret);
     clearTimeout(this.restyleTimer);
