@@ -129,6 +129,10 @@
       "value": "فك ضغطها بكلمة المرور في تطبيق آخر، ثم استورد المجلد."
     },
     {
+      "name": "ex_finding_encrypted_onenote_detail",
+      "value": "أزل كلمة المرور في OneNote (مراجعة، كلمة المرور)، ثم صدّر القسم مرة أخرى."
+    },
+    {
       "name": "ex_finding_unreadable",
       "value": "تعذّرت قراءتها: %d"
     },
@@ -170,7 +174,7 @@
     },
     {
       "name": "ex_import_onenote_hint",
-      "value": "احفظ صفحة كصفحة ويب بملف واحد (‎.mht)"
+      "value": "اختر قسمًا (‎.one) أو دفترًا (‎.onepkg) أو صفحة ويب (‎.mht)"
     },
     {
       "name": "ex_import_niman_hint",

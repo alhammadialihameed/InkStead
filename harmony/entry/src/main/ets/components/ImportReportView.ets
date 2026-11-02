@@ -246,7 +246,9 @@ export struct ImportReportView {
       case 'unsafe':
         return $r('app.string.ex_finding_unsafe_detail');
       case 'encrypted':
-        return $r('app.string.ex_finding_encrypted_detail');
+        // A OneNote section is unlocked in OneNote, not unzipped.
+        return this.report.source === 'onenote' ? $r('app.string.ex_finding_encrypted_onenote_detail')
+          : $r('app.string.ex_finding_encrypted_detail');
       case 'unreadable':
         return $r('app.string.ex_finding_unreadable_detail');
       case 'settings':

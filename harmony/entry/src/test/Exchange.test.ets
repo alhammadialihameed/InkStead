@@ -2,7 +2,9 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import { ImportReport } from 'libinkstead_ohos.so';
-import { exportFormatsOf, ImportFinding, importFindings, libraryExchanges, libraryImportsAppExports } from '../main/ets/core/ExchangeBridge';
+import {
+  exportFormatsOf, ImportFinding, importFindings, libraryExchanges, libraryImportsAppExports, ONENOTE_SUFFIXES
+} from '../main/ets/core/ExchangeBridge';
 import { StubLibrary } from '../main/ets/core/StubCore';
 
 function report(): ImportReport {
@@ -65,6 +67,10 @@ export default function exchangeTest() {
       expect(findings.map((f: ImportFinding) => f.id).join(',')).assertEqual('encryptedText,missing,unsupported,appLinks');
       expect(findings[2].entries[0]).assertEqual('Travel/Map.md: iframe');
       expect(findings[3].entries[0]).assertEqual('Travel/List.md: Old note');
+    });
+
+    it('picks OneNote sections, packages and web pages', 0, () => {
+      expect(ONENOTE_SUFFIXES.join(',')).assertEqual('.one,.onepkg,.mht,.mhtml');
     });
 
     it('hides export and import with the stub', 0, () => {

@@ -129,6 +129,10 @@
       "value": "Unzip them with the password in another app, then import the folder."
     },
     {
+      "name": "ex_finding_encrypted_onenote_detail",
+      "value": "Remove the password in OneNote (Review, Password), then export the section again."
+    },
+    {
       "name": "ex_finding_unreadable",
       "value": "Could not be read: %d"
     },
@@ -170,7 +174,7 @@
     },
     {
       "name": "ex_import_onenote_hint",
-      "value": "Save a page as a single file web page (.mht)"
+      "value": "Pick a section (.one), a notebook (.onepkg) or a web page (.mht)"
     },
     {
       "name": "ex_import_niman_hint",

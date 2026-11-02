@@ -9,7 +9,9 @@ import { AppSettings, FolderView } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
 import { edges, formatDate, formatSize, lastSegment } from '../common/Format';
 import { errorText, shareItemAsLibrary, sharedLibraries, switchLibrary } from '../core/CoreBridge';
-import { exportFormatsOf, importFindings, ImportFinding, libraryExchanges, libraryImportsAppExports } from '../core/ExchangeBridge';
+import {
+  exportFormatsOf, importFindings, ImportFinding, libraryExchanges, libraryImportsAppExports, ONENOTE_SUFFIXES
+} from '../core/ExchangeBridge';
 import { freshCacheDir, pickFile, pickFolder, pickZip, removeDir, saveExports, writeTextFile } from '../core/ExchangeFiles';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
@@ -593,7 +595,7 @@ export struct LibraryView {
               .onClick(() => this.importAppExport(['.enex']))
               .id('importEvernote')
             MenuItem({ content: 'OneNote', labelInfo: $r('app.string.ex_import_onenote_hint') })
-              .onClick(() => this.importAppExport(['.mht', '.mhtml']))
+              .onClick(() => this.importAppExport(ONENOTE_SUFFIXES))
               .id('importOneNote')
             MenuItem({ content: 'Niman', labelInfo: $r('app.string.ex_import_niman_hint') })
               .onClick(() => this.importFromFolder())
@@ -1511,7 +1513,7 @@ export struct LibraryView {
     });
   }
 
-  /** An Evernote `.enex` or a OneNote `.mht` (ORG-19). */
+  /** An Evernote `.enex` or a OneNote `.one`, `.onepkg` or `.mht` (ORG-19). */
   private importAppExport(suffixes: string[]): void {
     const context = getContext(this) as common.UIAbilityContext;
     const dir = freshCacheDir(context, 'import');
