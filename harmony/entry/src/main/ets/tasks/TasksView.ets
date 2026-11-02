@@ -30,6 +30,7 @@ import {
   TaskGroup,
   TaskView
 } from './TaskLine';
+import { inkContextMenu, inkSheet } from '../design/SheetStyle';
 
 const VIEWS_KEY = 'tasks.views';
 const SOURCES: string[] = ['markdown', 'todotxt', 'notebook'];
@@ -169,28 +170,25 @@ export struct TasksView {
     }
     .width('100%')
     .layoutWeight(1)
-    .bindSheet($$this.filterSheet, this.filterContent(), {
+    .bindSheet($$this.filterSheet, this.filterContent(), inkSheet({
       height: SheetSize.LARGE,
-      backgroundColor: this.c().surface,
       title: { title: $r('app.string.kn_filters') },
       onDisappear: () => {
         this.filterSheet = false;
       }
-    })
-    .bindSheet($$this.detailSheet, this.detailContent(), {
+    }))
+    .bindSheet($$this.detailSheet, this.detailContent(), inkSheet({
       height: SheetSize.MEDIUM,
-      backgroundColor: this.c().surface,
       onDisappear: () => {
         this.detailSheet = false;
       }
-    })
-    .bindSheet($$this.pickerSheet, this.pickerContent(), {
+    }))
+    .bindSheet($$this.pickerSheet, this.pickerContent(), inkSheet({
       height: SheetSize.LARGE,
-      backgroundColor: this.c().surface,
       onDisappear: () => {
         this.pickerSheet = false;
       }
-    })
+    }))
   }
 
   @Builder
@@ -266,7 +264,7 @@ export struct TasksView {
     .backgroundColor(this.currentName === v.name ? this.c().accentContainer : this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
     .onClick(() => this.useView(v.name))
-    .bindContextMenu(this.viewMenu(v.name), ResponseType.LongPress)
+    .bindContextMenu(this.viewMenu(v.name), ResponseType.LongPress, inkContextMenu())
   }
 
   @Builder

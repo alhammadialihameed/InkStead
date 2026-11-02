@@ -27,6 +27,7 @@ import {
   normRole
 } from './CollabModel';
 import { PeerAvatar } from './PeerAvatars';
+import { inkDialog, inkMenu } from '../design/SheetStyle';
 
 /** The label of a role, as the share sheet and the join page say it. */
 export function roleLabel(role: MemberRole): Resource {
@@ -310,7 +311,7 @@ export struct ShareSheet {
         .height(Size.hitTarget)
         .backgroundColor(Color.Transparent)
         .accessibilityText($r('app.string.collab_member_menu', m.name))
-        .bindMenu(this.memberMenu(m))
+        .bindMenu(this.memberMenu(m), inkMenu())
         .id(`member-${m.personId}`)
       }
     }
@@ -594,14 +595,14 @@ export struct ShareSheet {
     if (m.role === role) {
       return;
     }
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.collab_role_title', m.name),
       message: $r('app.string.collab_role_body', this.roleText(role)),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.collab_change'), color: this.c().accent }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index !== 1) {
         return;
       }
@@ -615,14 +616,14 @@ export struct ShareSheet {
   }
 
   private confirmRemove(m: Member): void {
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.collab_remove_title', m.name),
       message: $r('app.string.collab_remove_body'),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.collab_remove'), color: this.c().danger }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index !== 1) {
         return;
       }

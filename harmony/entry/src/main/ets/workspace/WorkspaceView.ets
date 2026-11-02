@@ -30,6 +30,7 @@ import {
   tabName,
   unfloat
 } from './WorkspaceModel';
+import { inkContextMenu } from '../design/SheetStyle';
 
 /** Width of the divider between the panes (the grip is drawn in its middle). */
 const DIVIDER_W = 12;
@@ -261,8 +262,8 @@ export struct WorkspaceView {
       color: this.splitOn() && i === splitIndex(this.workspace) ? this.c().accent : this.c().outline
     })
     .onClick(() => this.change(activateTab(this.workspace, i)))
-    .bindContextMenu(this.tabMenu(i), ResponseType.LongPress)
-    .bindContextMenu(this.tabMenu(i), ResponseType.RightClick)
+    .bindContextMenu(this.tabMenu(i), ResponseType.LongPress, inkContextMenu())
+    .bindContextMenu(this.tabMenu(i), ResponseType.RightClick, inkContextMenu())
     .accessibilityText(this.label(chip))
     // ArkUI has no named screen reader actions: say where the menu is (UI-20 item 4).
     .accessibilityDescription($r('app.string.a11y_tab_actions'))

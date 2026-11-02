@@ -10,6 +10,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { defaultGraphOptions, emptyGraph, GraphView, nodeRadius } from './GraphLogic';
 import { lockedNotebookText } from '../encryption/AppLockView';
+import { inkContextMenu, inkMenu } from '../design/SheetStyle';
 
 /** Width of a node's label, with the circle at its top centre. */
 const LABEL_WIDTH: number = 140;
@@ -214,7 +215,7 @@ export struct NoteGraphView {
       .height(Size.hitTarget)
       .backgroundColor(Color.Transparent)
       .accessibilityText($r('app.string.graph_filter'))
-      .bindMenu(this.filterMenu())
+      .bindMenu(this.filterMenu(), inkMenu())
       .id('graphFilter')
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: IconPaths.fit, color: this.c().onSurface })
@@ -347,7 +348,7 @@ export struct NoteGraphView {
       .width(Math.max(nodeRadius(n) * 2, 32))
       .height(Math.max(nodeRadius(n) * 2, 32))
       .onClick(() => this.onOpen(n))
-      .bindContextMenu(this.nodeMenu(n), ResponseType.LongPress)
+      .bindContextMenu(this.nodeMenu(n), ResponseType.LongPress, inkContextMenu())
       .accessibilityGroup(true)
       .accessibilityText(n.titleHidden === true ? lockedNotebookText(getContext(this)) : n.title)
       .accessibilityDescription(this.linkText(n))

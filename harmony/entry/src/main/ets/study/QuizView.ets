@@ -22,6 +22,7 @@ import { answerText, isDeckQuiz, QUIZ_KINDS, QuizModel, RIGHT, UNCHECKED } from 
 import { defaultQuizOptions, Study } from './StudyCore';
 import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
 import { plural, str } from './StudyText';
+import { inkDialog, inkMenu } from '../design/SheetStyle';
 
 // Quizzes (LRN-08): set up a quiz from a deck or a quiz file, answer it over the whole window
 // (multiple choice, true or false, typed, mix and match), see the score and the mistakes,
@@ -141,7 +142,7 @@ export struct QuizSetup {
           .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
           .backgroundColor(this.c().surfaceSunken)
           .borderRadius(Radius.m)
-          .bindMenu(this.sourceMenu())
+          .bindMenu(this.sourceMenu(), inkMenu())
           .id('quizSource')
 
           this.label($r('app.string.study_quiz_questions'))
@@ -350,14 +351,14 @@ export function confirmQuizClose(context: common.Context, model: QuizModel, colo
     close();
     return;
   }
-  promptAction.showDialog({
+  promptAction.showDialog(inkDialog({
     title: str(context, $r('app.string.study_quiz_stop_title')),
     message: str(context, $r('app.string.study_quiz_stop_body')),
     buttons: [
       { text: str(context, $r('app.string.study_quiz_keep_going')), color: colors.accent },
       { text: str(context, $r('app.string.study_quiz_stop')), color: colors.danger }
     ]
-  }).then((r: promptAction.ShowDialogSuccessResponse) => {
+  })).then((r: promptAction.ShowDialogSuccessResponse) => {
     if (r.index === 1) {
       close();
     }

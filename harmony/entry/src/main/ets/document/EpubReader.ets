@@ -44,6 +44,7 @@ import {
   stripFragment
 } from './EpubBook';
 import { ChapterHighlight, EpubSession } from './EpubSession';
+import { inkDialog, inkSheet } from '../design/SheetStyle';
 
 // The EPUB reader on ArkWeb (DOC-08, DOC-09, Q-DOC-3): chapters come from the core through
 // onInterceptRequest under a private origin; nothing else loads (no remote resources). The
@@ -343,14 +344,13 @@ export struct EpubReader {
       }
       .layoutWeight(1)
       .width('100%')
-      .bindSheet($$this.sidebarSheet, this.sidebarSheetContent(), {
+      .bindSheet($$this.sidebarSheet, this.sidebarSheetContent(), inkSheet({
         height: SheetSize.LARGE,
         dragBar: true,
-        backgroundColor: this.c().surface,
         onDisappear: () => {
           this.sidebarSheet = false;
         }
-      })
+      }))
 
       if (this.loaded) {
         this.statusLine()
@@ -980,12 +980,12 @@ export struct EpubReader {
   /** Links inside the book: footnotes and chapters open here, web links ask first. */
   private followLink(href: string, type: string): void {
     if (/^[a-z]+:/i.test(href)) {
-      promptAction.showDialog({
+      promptAction.showDialog(inkDialog({
         title: $r('app.string.epub_open_web_link'),
         message: href,
         buttons: [{ text: $r('app.string.open'), color: this.c().accent }, { text: $r('app.string.cancel'),
           color: this.c().onSurface }]
-      }).then((r: promptAction.ShowDialogSuccessResponse) => {
+      })).then((r: promptAction.ShowDialogSuccessResponse) => {
         if (r.index === 0) {
           const context = getContext(this) as common.UIAbilityContext;
           context.openLink(href).catch(() => {
@@ -1073,11 +1073,11 @@ export struct EpubReader {
       note.setText(`${text}${sep}> ${quote}\n> Source: [[${fileNameOf(this.docPath)}]]\n`);
       note.save();
       bumpLibrary();
-      promptAction.showDialog({
+      promptAction.showDialog(inkDialog({
         message: $r('app.string.doc_excerpt_added'),
         buttons: [{ text: $r('app.string.doc_open_note'), color: this.c().accent }, { text: $r('app.string.done'),
           color: this.c().onSurface }]
-      }).then((r: promptAction.ShowDialogSuccessResponse) => {
+      })).then((r: promptAction.ShowDialogSuccessResponse) => {
         if (r.index === 0) {
           this.onOpenNote(notePath);
         }

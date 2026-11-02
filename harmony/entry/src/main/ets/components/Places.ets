@@ -17,6 +17,7 @@ import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
 import { ItemGlyph, PinMark } from '../looks/LooksViews';
 import { shownName } from '../encryption/AppLockView';
+import { inkDialog } from '../design/SheetStyle';
 
 const RECENT_LIMIT = 50;
 
@@ -368,14 +369,14 @@ export struct TrashView {
   }
 
   private confirmDelete(e: TrashEntry): void {
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.delete_permanently_title'),
       message: $r('app.string.delete_permanently_message', e.name),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.delete_permanently'), color: this.c().danger }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index !== 1) {
         return;
       }
@@ -391,14 +392,14 @@ export struct TrashView {
   }
 
   private confirmEmpty(): void {
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.empty_trash_title'),
       message: $r('app.string.empty_trash_message'),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.empty_trash_action'), color: this.c().danger }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index !== 1) {
         return;
       }

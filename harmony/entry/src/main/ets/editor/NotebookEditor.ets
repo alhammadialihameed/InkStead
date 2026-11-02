@@ -107,6 +107,7 @@ import { plural } from '../study/StudyText';
 import { EditorCardsHost } from './EditorCards';
 import { FOCUS_KEY, FocusMode } from '../study/FocusMode';
 import { timerMenuItems } from '../study/StudyTimerViews';
+import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
@@ -1049,36 +1050,33 @@ export struct NotebookEditor {
         }
         .layoutWeight(1)
         .width('100%')
-        .bindSheet($$this.overviewSheet, this.overviewSheetContent(), {
+        .bindSheet($$this.overviewSheet, this.overviewSheetContent(), inkSheet({
           height: SheetSize.LARGE,
           dragBar: true,
-          backgroundColor: this.c().surface,
           onDisappear: () => {
             this.overviewSheet = false;
           }
-        })
+        }))
       }
       .width('100%')
       .height('100%')
       .backgroundColor(this.c().surface)
-      .bindSheet($$this.paperSheet, this.paperSheetContent(), {
+      .bindSheet($$this.paperSheet, this.paperSheetContent(), inkSheet({
         height: SheetSize.MEDIUM,
         dragBar: true,
-        backgroundColor: this.c().surfaceRaised,
         onDisappear: () => {
           this.paperSheet = false;
         }
-      })
-      .bindSheet($$this.historySheet, this.historySheetContent(), {
+      }))
+      .bindSheet($$this.historySheet, this.historySheetContent(), inkSheet({
         height: SheetSize.LARGE,
         width: '92%',
         dragBar: true,
-        backgroundColor: this.c().surface,
         title: { title: $r('app.string.history_title') },
         onDisappear: () => {
           this.historySheet = false;
         }
-      })
+      }))
 
       if (this.prompt.length > 0) {
         NamePrompt({
@@ -1107,37 +1105,35 @@ export struct NotebookEditor {
           .height(1)
           .backgroundColor(Color.Transparent)
           .position({ x: this.audioMenuX, y: this.audioMenuY })
-          .bindMenu(this.audioMenu())
+          .bindMenu(this.audioMenu(), inkMenu())
       }
     }
     .width('100%')
     .height('100%')
     .keyboardShortcut('f', [ModifierKey.CTRL, ModifierKey.SHIFT], () => FocusMode.toggle())
-    .bindSheet($$this.sheetOpen, this.canvasSheet(), {
+    .bindSheet($$this.sheetOpen, this.canvasSheet(), inkSheet({
       height: SheetSize.MEDIUM,
       dragBar: true,
-      backgroundColor: this.c().surfaceRaised,
       onDisappear: () => {
         this.sheetOpen = false;
         this.sheet = '';
       }
-    })
-    .bindContentCover($$this.occlusionShown, this.occlusionCover(), {
+    }))
+    .bindContentCover($$this.occlusionShown, this.occlusionCover(), inkCover({
       modalTransition: ModalTransition.DEFAULT,
       onDisappear: () => {
         if (this.cards !== undefined) {
           this.cards.occlusion = undefined;
         }
       }
-    })
-    .bindSheet($$this.aiSheet, this.aiSheetContent(), {
+    }))
+    .bindSheet($$this.aiSheet, this.aiSheetContent(), inkSheet({
       height: SheetSize.LARGE,
       dragBar: true,
-      backgroundColor: this.c().surfaceRaised,
       onDisappear: () => {
         this.aiSheet = false;
       }
-    })
+    }))
   }
 
   @Builder
@@ -1160,20 +1156,25 @@ export struct NotebookEditor {
 
   @Builder
   occlusionCover() {
-    if (this.cards !== undefined && this.cards.occlusion !== undefined) {
-      OcclusionEditor({
-        cards: this.cards as NotebookCards,
-        draft: this.cards.occlusion as OcclusionDraft,
-        onClose: () => {
-          this.occlusionShown = false;
-        },
-        onSaved: (made: number) => {
-          this.occlusionShown = false;
-          this.toast(plural(getContext(this), $r('app.plural.study_occlusion_saved'), made));
-          this.applyCardMarks();
-        }
-      })
+    Stack() {
+      if (this.cards !== undefined && this.cards.occlusion !== undefined) {
+        OcclusionEditor({
+          cards: this.cards as NotebookCards,
+          draft: this.cards.occlusion as OcclusionDraft,
+          onClose: () => {
+            this.occlusionShown = false;
+          },
+          onSaved: (made: number) => {
+            this.occlusionShown = false;
+            this.toast(plural(getContext(this), $r('app.plural.study_occlusion_saved'), made));
+            this.applyCardMarks();
+          }
+        })
+      }
+      ComfortTintLayer()
     }
+    .width('100%')
+    .height('100%')
   }
 
   // Flashcards from the page (LRN-06, LRN-07)
@@ -1296,7 +1297,7 @@ export struct NotebookEditor {
         .height(Size.hitTarget)
         .backgroundColor(Color.Transparent)
         .accessibilityText($r('app.string.canvas_insert'))
-        .bindMenu(this.insertMenu())
+        .bindMenu(this.insertMenu(), inkMenu())
         .id('editorInsert')
       } else {
         this.barButton(IconPaths.bookmark, $r('app.string.bookmark_page'), 'bookmark', () => this.toggleBookmark())
@@ -1309,7 +1310,7 @@ export struct NotebookEditor {
       .height(Size.hitTarget)
       .backgroundColor(Color.Transparent)
       .accessibilityText($r('app.string.more'))
-      .bindMenu(this.moreMenu())
+      .bindMenu(this.moreMenu(), inkMenu())
       .id('editorMore')
     }
     .width('100%')

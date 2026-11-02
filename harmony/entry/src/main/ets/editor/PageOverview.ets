@@ -8,6 +8,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { EditorController } from './EditorController';
 import { drawTemplate, templateLabel } from './TemplateRenderer';
+import { inkContextMenu } from '../design/SheetStyle';
 
 /**
  * Page overview (PAG-08) with a Bookmarks tab (PAG-10). On tablets it is the document panel on
@@ -125,7 +126,7 @@ export struct PageOverview {
         .fontColor(i === this.currentIndex ? this.c().accent : this.c().onSurfaceMuted)
     }
     .onClick(() => this.onOpen(i))
-    .bindContextMenu(this.pageMenu(p, i), ResponseType.LongPress)
+    .bindContextMenu(this.pageMenu(p, i), ResponseType.LongPress, inkContextMenu())
     .accessibilityText(`${i + 1}`)
   }
 

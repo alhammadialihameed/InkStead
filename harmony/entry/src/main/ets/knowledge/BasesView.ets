@@ -25,6 +25,7 @@ import { DeviceStore } from './DeviceStore';
 import { KIcons } from './KnowledgeIcons';
 import { Knowledge } from './KnowledgeCore';
 import { BaseResult, BaseRow, BaseView } from 'libinkstead_ohos.so';
+import { inkContextMenu, inkSheet } from '../design/SheetStyle';
 
 const PAGE = 500;
 const DEFAULT_WIDTH = 160;
@@ -181,20 +182,18 @@ export struct BasesView {
     }
     .width('100%')
     .layoutWeight(1)
-    .bindSheet($$this.editing, this.editSheet(), {
+    .bindSheet($$this.editing, this.editSheet(), inkSheet({
       height: 240,
-      backgroundColor: this.c().surface,
       onDisappear: () => {
         this.editing = false;
       }
-    })
-    .bindSheet($$this.addingCard, this.addSheet(), {
+    }))
+    .bindSheet($$this.addingCard, this.addSheet(), inkSheet({
       height: 240,
-      backgroundColor: this.c().surface,
       onDisappear: () => {
         this.addingCard = false;
       }
-    })
+    }))
   }
 
   // Table
@@ -305,7 +304,7 @@ export struct BasesView {
                   const info: DragItemInfo = { extraInfo: row.path };
                   return info;
                 })
-                .bindContextMenu(this.moveMenu(row), ResponseType.LongPress)
+                .bindContextMenu(this.moveMenu(row), ResponseType.LongPress, inkContextMenu())
               }, (row: BaseRow) => `${row.path}:${row.group}`)
             }
             .layoutWeight(1)

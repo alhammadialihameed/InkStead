@@ -10,6 +10,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { recordingAudioPath } from '../speech/SpeechModel';
 import { TranscriptView } from '../speech/TranscriptView';
 import { mmss, REPLAY_MODES, speedLabel, SPEED_STEPS } from './AudioModel';
+import { inkMenu } from '../design/SheetStyle';
 
 // The audio panel (AUD-01, AUD-02, AUD-05, AUD-06): the list of a notebook's recordings and, for
 // the selected one, the player with back/forward 15 s, the speed step, the timeline, the marks,
@@ -198,7 +199,7 @@ export struct AudioPanel {
           .height(Size.hitTarget)
           .padding({ left: Spacing.s3, right: Spacing.s3 })
           .id('speedButton')
-          .bindMenu(this.speedMenu())
+          .bindMenu(this.speedMenu(), inkMenu())
       }
       .width('100%')
 
@@ -255,7 +256,7 @@ export struct AudioPanel {
           .height(36)
           .padding({ left: Spacing.s3, right: Spacing.s3 })
           .id('replayMode')
-          .bindMenu(this.replayMenu())
+          .bindMenu(this.replayMenu(), inkMenu())
       }
       .width('100%')
       Row() {

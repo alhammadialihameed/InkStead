@@ -12,6 +12,7 @@ import { WindowCenter } from '../workspace/WindowCenter';
 import { emptyWorkspace, openTab, renameTab, tabIndex } from '../workspace/WorkspaceModel';
 import { forgetWindow, loadWindowWorkspace, saveWindowWorkspace } from '../workspace/WorkspaceStore';
 import { OpenHint, WorkspaceView } from '../workspace/WorkspaceView';
+import { ComfortTintLayer } from '../design/SheetStyle';
 
 const storage: LocalStorage = LocalStorage.getShared();
 
@@ -27,7 +28,6 @@ struct WindowPage {
   @LocalStorageProp('windowId') windowId: string = '';
   @LocalStorageProp('windowRequest') @Watch('onRequest') request: string = '';
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.eyeTint') eyeTint: string = '#00000000';
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   @StorageProp('inkstead.appLockState') @Watch('onAppLockState') appLockState: number = 0;
   @State workspace: Workspace = emptyWorkspace();
@@ -133,14 +133,7 @@ struct WindowPage {
       }
 
       // The eye comfort tint, as in the main window.
-      Column()
-        .width('100%')
-        .height('100%')
-        .position({ x: 0, y: 0 })
-        .backgroundColor(this.eyeTint)
-        .hitTestBehavior(HitTestMode.None)
-        .accessibilityLevel('no')
-        .visibility(this.eyeTint.startsWith('#00') ? Visibility.None : Visibility.Visible)
+      ComfortTintLayer()
 
       if (this.appLocked) {
         AppLockScreen()

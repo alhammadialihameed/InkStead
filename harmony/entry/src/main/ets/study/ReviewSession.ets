@@ -16,6 +16,7 @@ import { ScratchModel, ScratchPad } from './ScratchPad';
 import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
 import { Figure, RatingBar, ratingName, StreakChip } from './StudyPieces';
 import { agoText, intervalText, plural, str, strArgs, whenDue } from './StudyText';
+import { inkMenu } from '../design/SheetStyle';
 
 const SHOW_SCRATCH = 'study.showScratch';
 const SHOW_INTERVALS = 'study.showIntervals';
@@ -143,7 +144,7 @@ export struct ReviewSession {
       .backgroundColor(Color.Transparent)
       .enabled(this.model.card !== undefined)
       .accessibilityText($r('app.string.study_more'))
-      .bindMenu(this.moreMenu())
+      .bindMenu(this.moreMenu(), inkMenu())
       .id('studyMore')
     }
     .width('100%')

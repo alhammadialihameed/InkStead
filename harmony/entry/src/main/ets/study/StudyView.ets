@@ -26,6 +26,7 @@ import { CountLegend, DeckTile, GoalCard, HeatmapCard, StreakChip, WeekCard } fr
 import { StudyStatsView } from './StudyStatsView';
 import { LeaveFocusButton, StudyTimerOverlay } from './StudyTimerViews';
 import { plural, str, strArgs, studyLocale, whenDue } from './StudyText';
+import { ComfortTintLayer, inkCover, inkSheet } from '../design/SheetStyle';
 
 class UpNext {
   card: StudyCard;
@@ -163,15 +164,14 @@ export struct StudyView {
       .width('100%')
       .height('100%')
       .backgroundColor(this.c().surface)
-      .bindSheet($$this.quizSetupShown, this.quizSetupSheet(), {
+      .bindSheet($$this.quizSetupShown, this.quizSetupSheet(), inkSheet({
         height: SheetSize.LARGE,
         dragBar: true,
-        backgroundColor: this.c().surface,
         onDisappear: () => {
           this.quizSetupShown = false;
         }
-      })
-      .bindContentCover($$this.quizShown, this.quizCover(), {
+      }))
+      .bindContentCover($$this.quizShown, this.quizCover(), inkCover({
         modalTransition: ModalTransition.DEFAULT,
         onWillDismiss: (action: DismissContentCoverAction) => {
           const q = this.quiz;
@@ -185,7 +185,7 @@ export struct StudyView {
           this.quiz = undefined;
           this.reload();
         }
-      })
+      }))
 
       if (this.naming) {
         NamePrompt({
@@ -207,13 +207,13 @@ export struct StudyView {
     .onAreaChange((o: Area, n: Area) => {
       this.areaWidth = Number(n.width);
     })
-    .bindContentCover($$this.sessionShown, this.sessionCover(), {
+    .bindContentCover($$this.sessionShown, this.sessionCover(), inkCover({
       modalTransition: ModalTransition.DEFAULT,
       onDisappear: () => {
         this.session = undefined;
         this.reload();
       }
-    })
+    }))
     .id('studyScreen')
   }
 
@@ -235,6 +235,7 @@ export struct StudyView {
       // The cover is above the window's own timer.
       StudyTimerOverlay()
       LeaveFocusButton()
+      ComfortTintLayer()
     }
     .width('100%')
     .height('100%')
@@ -268,6 +269,7 @@ export struct StudyView {
       }
       StudyTimerOverlay()
       LeaveFocusButton()
+      ComfortTintLayer()
     }
     .width('100%')
     .height('100%')

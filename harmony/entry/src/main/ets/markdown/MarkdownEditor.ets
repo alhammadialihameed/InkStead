@@ -91,6 +91,7 @@ import { Box, caretBox, caretRectInVp, caretsOf, LayoutOrigin, marksKey, marksOf
 import { Announcer } from '../common/Accessibility';
 import { cardMarkInfo, cardMarkLine, hasWarning, noteCardMarks } from '../study/CardMarks';
 import { Study } from '../study/StudyCore';
+import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
 
 const RESTYLE_DELAY_MS = 150;
 /** AppStorage key: the next note opened shows its graph (set when opened from the graph). */
@@ -426,59 +427,53 @@ export struct MarkdownEditor {
       .width('100%')
       .height('100%')
       .backgroundColor(this.c().surface)
-      .bindSheet($$this.infoSheet, this.infoPanel(), {
+      .bindSheet($$this.infoSheet, this.infoPanel(), inkSheet({
         height: SheetSize.LARGE,
-        backgroundColor: this.c().surface,
         onDisappear: () => {
           this.infoSheet = false;
         }
-      })
-      .bindSheet($$this.templateSheet, this.templateSheetContent(), {
+      }))
+      .bindSheet($$this.templateSheet, this.templateSheetContent(), inkSheet({
         height: SheetSize.MEDIUM,
-        backgroundColor: this.c().surface,
         title: { title: $r('app.string.kn_insert_template') },
         onDisappear: () => {
           this.templateSheet = false;
         }
-      })
-      .bindSheet($$this.dateSheet, this.dateSheetContent(), {
+      }))
+      .bindSheet($$this.dateSheet, this.dateSheetContent(), inkSheet({
         height: SheetSize.LARGE,
-        backgroundColor: this.c().surface,
         onDisappear: () => {
           this.dateSheet = false;
         }
-      })
-      .bindSheet($$this.inkSheet, this.inkSheetContent(), {
+      }))
+      .bindSheet($$this.inkSheet, this.inkSheetContent(), inkSheet({
         height: SheetSize.LARGE,
-        backgroundColor: this.c().surface,
         onDisappear: () => {
           this.inkSheet = false;
         }
-      })
-      .bindContentCover($$this.graphCover, this.graphCoverContent(), {
+      }))
+      .bindContentCover($$this.graphCover, this.graphCoverContent(), inkCover({
         modalTransition: ModalTransition.DEFAULT,
         onDisappear: () => {
           this.graphCover = false;
         }
-      })
-      .bindSheet($$this.historySheet, this.historySheetContent(), {
+      }))
+      .bindSheet($$this.historySheet, this.historySheetContent(), inkSheet({
         height: SheetSize.LARGE,
         width: '92%',
         dragBar: true,
-        backgroundColor: this.c().surface,
         title: { title: $r('app.string.history_title') },
         onDisappear: () => {
           this.historySheet = false;
         }
-      })
-      .bindSheet($$this.aiSheet, this.aiSheetContent(), {
+      }))
+      .bindSheet($$this.aiSheet, this.aiSheetContent(), inkSheet({
         height: SheetSize.LARGE,
         dragBar: true,
-        backgroundColor: this.c().surfaceRaised,
         onDisappear: () => {
           this.aiSheet = false;
         }
-      })
+      }))
 
       if (this.presenting) {
         PresentationView({
@@ -554,7 +549,7 @@ export struct MarkdownEditor {
       .height(Size.hitTarget)
       .backgroundColor(Color.Transparent)
       .accessibilityText($r('app.string.note_view'))
-      .bindMenu(this.viewMenu())
+      .bindMenu(this.viewMenu(), inkMenu())
       .keyboardShortcut('e', [ModifierKey.CTRL], () => {
         this.setMode(this.mode === 'source' ? 'live' : 'source');
       })
@@ -568,7 +563,7 @@ export struct MarkdownEditor {
         .height(Size.hitTarget)
         .backgroundColor(Color.Transparent)
         .accessibilityText($r('app.string.study_note_cards'))
-        .bindMenu(this.cardsMenu())
+        .bindMenu(this.cardsMenu(), inkMenu())
         .id('noteCards')
       }
 
@@ -589,7 +584,7 @@ export struct MarkdownEditor {
       .height(Size.hitTarget)
       .backgroundColor(Color.Transparent)
       .accessibilityText($r('app.string.more'))
-      .bindMenu(this.moreMenu())
+      .bindMenu(this.moreMenu(), inkMenu())
       .keyboardShortcut('t', [ModifierKey.CTRL], () => {
         if (this.mode !== 'reading') {
           this.templateSheet = true;
@@ -904,7 +899,7 @@ export struct MarkdownEditor {
     .height(Size.hitTarget)
     .width(Size.hitTarget)
     .accessibilityText($r('app.string.kn_insert_callout'))
-    .bindMenu(this.calloutMenu())
+    .bindMenu(this.calloutMenu(), inkMenu())
     .id('fmt-callout')
     Button({ type: ButtonType.Normal, stateEffect: true }) {
       InkIcon({ path: IconPaths.plus, color: this.c().onSurface, iconSize: 20 })
@@ -914,7 +909,7 @@ export struct MarkdownEditor {
     .height(Size.hitTarget)
     .width(Size.hitTarget)
     .accessibilityText($r('app.string.kn_insert'))
-    .bindMenu(this.insertMenu())
+    .bindMenu(this.insertMenu(), inkMenu())
     .id('fmt-insert')
   }
 
@@ -1061,42 +1056,47 @@ export struct MarkdownEditor {
 
   @Builder
   graphCoverContent() {
-    Column() {
-      Row() {
-        Text(this.title)
-          .fontSize(TypeSize.headline)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onSurface)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .layoutWeight(1)
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurface })
+    Stack() {
+      Column() {
+        Row() {
+          Text(this.title)
+            .fontSize(TypeSize.headline)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+          Button({ type: ButtonType.Circle, stateEffect: true }) {
+            InkIcon({ path: IconPaths.close, color: this.c().onSurface })
+          }
+          .width(Size.hitTarget)
+          .height(Size.hitTarget)
+          .backgroundColor(Color.Transparent)
+          .accessibilityText($r('app.string.graph_close'))
+          .onClick(() => {
+            this.graphCover = false;
+          })
+          .id('graphClose')
         }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.graph_close'))
-        .onClick(() => {
-          this.graphCover = false;
-        })
-        .id('graphClose')
+        .width('100%')
+        .padding({ left: Spacing.s4, right: Spacing.s2, top: Spacing.s2, bottom: Spacing.s2 })
+        if (this.graphCover) {
+          NoteGraphView({
+            notePath: this.session.path,
+            expanded: true,
+            onOpen: (node: GraphNode) => this.openGraphNode(node)
+          })
+            .layoutWeight(1)
+        }
       }
       .width('100%')
-      .padding({ left: Spacing.s4, right: Spacing.s2, top: Spacing.s2, bottom: Spacing.s2 })
-      if (this.graphCover) {
-        NoteGraphView({
-          notePath: this.session.path,
-          expanded: true,
-          onOpen: (node: GraphNode) => this.openGraphNode(node)
-        })
-          .layoutWeight(1)
-      }
+      .height('100%')
+      .backgroundColor(this.c().surface)
+      .id('graphCover')
+      ComfortTintLayer()
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.c().surface)
-    .id('graphCover')
   }
 
   /**

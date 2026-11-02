@@ -29,6 +29,7 @@ import {
   tokenQueryAt,
   uncompleteTodo
 } from './TodoTxt';
+import { inkMenu } from '../design/SheetStyle';
 
 class GroupChoice {
   id: string;
@@ -183,7 +184,7 @@ export struct TodoView {
       .height(Size.hitTarget)
       .backgroundColor(Color.Transparent)
       .accessibilityText($r('app.string.kn_group_by'))
-      .bindMenu(this.groupMenu())
+      .bindMenu(this.groupMenu(), inkMenu())
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: KIcons.archive, color: this.c().onSurface, iconSize: 22 })
       }

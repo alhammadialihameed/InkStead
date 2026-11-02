@@ -16,6 +16,7 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { transportIcon, transportLabel } from './SyncText';
+import { inkDialog } from '../design/SheetStyle';
 
 // LAN sync (SYN-09) and your own cloud (SYN-29) in Sync and devices: the transports in use, the
 // "Same Wi-Fi" switch with the devices nearby, the clouds to add or disconnect, the sign-in
@@ -317,14 +318,14 @@ export struct TransportsSection {
   }
 
   private confirmDisconnect(o: CloudOption): void {
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.cloud_disconnect_title', o.name),
       message: $r('app.string.cloud_disconnect_body'),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.cloud_disconnect'), color: this.c().danger }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index !== 1) {
         return;
       }

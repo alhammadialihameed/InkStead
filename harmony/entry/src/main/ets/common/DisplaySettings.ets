@@ -136,6 +136,11 @@ function hex2(v: number): string {
   return Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0');
 }
 
+/** A tint as the '#AARRGGBB' color the overlays use (EYE_TINT). */
+export function tintHex(t: Tint): string {
+  return `#${hex2(t.alpha)}${hex2(t.red)}${hex2(t.green)}${hex2(t.blue)}`;
+}
+
 function minuteNow(): number {
   const d = new Date();
   return d.getHours() * 60 + d.getMinutes();
@@ -330,7 +335,7 @@ export class DisplaySettings {
     const c = DisplaySettings.comfort;
     const minute = minuteNow();
     const t: Tint = hasNativeDisplay() ? inkstead.eyeComfortTint(c, minute) : stubTint(c, minute);
-    AppStorage.setOrCreate<string>(DisplayKeys.EYE_TINT, `#${hex2(t.alpha)}${hex2(t.red)}${hex2(t.green)}${hex2(t.blue)}`);
+    AppStorage.setOrCreate<string>(DisplayKeys.EYE_TINT, tintHex(t));
     if (DisplaySettings.timer >= 0) {
       clearTimeout(DisplaySettings.timer);
       DisplaySettings.timer = -1;

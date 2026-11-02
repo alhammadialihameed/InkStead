@@ -21,6 +21,7 @@ import {
   VersionDay,
   VersionSource
 } from './HistoryLogic';
+import { inkDialog } from '../design/SheetStyle';
 
 const WIDE_VP = 600;
 const DAY_MS = 86400000;
@@ -455,7 +456,7 @@ export struct HistoryPanel {
   }
 
   private confirmRestore(v: PartVersion): void {
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.history_restore_title'),
       message: v.annotations ? $r('app.string.history_restore_text_annotations')
         : v.pageId.length > 0 ? $r('app.string.history_restore_text_page') : $r('app.string.history_restore_text'),
@@ -463,7 +464,7 @@ export struct HistoryPanel {
         { text: $r('app.string.history_cancel'), color: this.c().accent },
         { text: $r('app.string.history_restore'), color: this.c().accent }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index !== 1) {
         return;
       }

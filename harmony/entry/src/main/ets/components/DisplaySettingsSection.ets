@@ -8,6 +8,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { toolIcon, toolLabel } from '../editor/PenState';
 import { InkIcon } from './InkIcon';
+import { inkSheet, inkTimePicker } from '../design/SheetStyle';
 
 const POSITIONS: string[] = ['top', 'left', 'right', 'floating'];
 
@@ -130,11 +131,10 @@ export struct DisplaySettingsSection {
       .width('100%')
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
-      .bindSheet($$this.editing, this.toolbarEditor(), {
+      .bindSheet($$this.editing, this.toolbarEditor(), inkSheet({
         height: SheetSize.LARGE,
-        backgroundColor: this.c().surface,
         title: { title: $r('app.string.display_customize_toolbar') }
-      })
+      }))
     }
     .width('100%')
   }
@@ -302,7 +302,7 @@ export struct DisplaySettingsSection {
     .onClick(() => {
       const selected = new Date();
       selected.setHours(Math.floor(minute / 60), minute % 60, 0, 0);
-      TimePickerDialog.show({
+      TimePickerDialog.show(inkTimePicker({
         selected: selected,
         useMilitaryTime: true,
         onAccept: (value: TimePickerResult) => {
@@ -313,7 +313,7 @@ export struct DisplaySettingsSection {
             fromMinute: from ? m : c.fromMinute, toMinute: from ? c.toMinute : m
           });
         }
-      });
+      }));
     })
   }
 

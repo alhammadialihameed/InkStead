@@ -46,6 +46,7 @@ import { A11yRect, pageObjectText, readingOrder, spokenText } from '../common/A1
 import { AppSettings } from '../common/AppSettings';
 import { jStr, parseJson } from '../canvas/CanvasObjects';
 import { recognizeWholePage } from './PageRecognizer';
+import { inkMenu } from '../design/SheetStyle';
 
 interface ScreenPoint {
   x: number;
@@ -378,7 +379,7 @@ export struct PageCanvas {
         .fontColor(this.c().onSurface)
         .backgroundColor(Color.Transparent)
         .height(Size.hitTarget)
-        .bindMenu(this.colorMenu())
+        .bindMenu(this.colorMenu(), inkMenu())
         .id('selectionColor')
       this.barAction($r('app.string.canvas_straighten'), 'selectionStraighten',
         () => this.input?.straightenSelection())
@@ -396,7 +397,7 @@ export struct PageCanvas {
         .fontColor(this.c().accent)
         .backgroundColor(Color.Transparent)
         .height(Size.hitTarget)
-        .bindMenu(this.selectionMenu())
+        .bindMenu(this.selectionMenu(), inkMenu())
         .id('selectionMore')
     }
     .padding({ left: Spacing.s1, right: Spacing.s1 })

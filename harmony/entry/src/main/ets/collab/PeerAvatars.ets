@@ -5,6 +5,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { CollabCenter } from './CollabCenter';
 import { argbColor, initialsOf, namesOf, peersOn } from './CollabModel';
+import { inkMenu } from '../design/SheetStyle';
 
 /** How many avatars show before "+N". */
 const MAX_AVATARS = 4;
@@ -178,7 +179,7 @@ export struct PeerAvatars {
             .fontSize(TypeSize.footnote)
             .fontColor(this.c().accent)
             .padding({ left: Spacing.s2, right: Spacing.s2, top: Spacing.s1, bottom: Spacing.s1 })
-            .bindMenu(this.peopleMenu())
+            .bindMenu(this.peopleMenu(), inkMenu())
             .id('collabBar')
           if (this.target !== null) {
             Text($r('app.string.collab_following', this.target.name))

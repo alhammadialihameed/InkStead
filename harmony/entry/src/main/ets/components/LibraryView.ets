@@ -56,6 +56,7 @@ import { folderColorHex, looksMenuFor, showsCover, withAlpha } from '../looks/Lo
 import { ColorSymbolSheet, CoverSheet } from '../looks/LooksSheets';
 import { FolderArt, isDark, ItemGlyph, NotebookCover, PinBadge, PinMark } from '../looks/LooksViews';
 import { shownName, shownNameText } from '../encryption/AppLockView';
+import { inkContextMenu, inkDialog, inkMenu } from '../design/SheetStyle';
 
 const UNDO_MS = 10000;
 /** Width of a tile in the Pinned section on the library home (M9). */
@@ -230,7 +231,7 @@ export struct LibraryView {
         .borderRadius(Radius.m)
         .backgroundColor(this.c().surfaceSunken)
         .onClick(() => this.openMount(m))
-        .bindContextMenu(this.mountMenu(m), ResponseType.LongPress)
+        .bindContextMenu(this.mountMenu(m), ResponseType.LongPress, inkContextMenu())
         .id(`mount-${m.name}`)
       }, (m: Mount) => `${m.id}|${m.name}`)
     }
@@ -501,7 +502,7 @@ export struct LibraryView {
       .height(Size.hitTarget)
       .backgroundColor(Color.Transparent)
       .accessibilityText($r('app.string.sort'))
-      .bindMenu(this.sortMenu())
+      .bindMenu(this.sortMenu(), inkMenu())
       .id('sortButton')
 
       Button({ type: ButtonType.Circle, stateEffect: true }) {
@@ -521,7 +522,7 @@ export struct LibraryView {
       .height(Size.hitTarget)
       .backgroundColor(this.c().accentContainer)
       .accessibilityText($r('app.string.new_item'))
-      .bindMenu(this.newMenu())
+      .bindMenu(this.newMenu(), inkMenu())
       .id('newButton')
     }
     .width('100%')
@@ -794,7 +795,7 @@ export struct LibraryView {
     }
     .alignItems(HorizontalAlign.Start)
     .onClick(() => this.onOpenItem(item))
-    .bindContextMenu(this.itemMenu(item), ResponseType.LongPress)
+    .bindContextMenu(this.itemMenu(item), ResponseType.LongPress, inkContextMenu())
     .accessibilityText(shownNameText(getContext(this), item))
     // ArkUI has no named screen reader actions: say where the menu is (UI-20 item 4).
     .accessibilityDescription($r('app.string.a11y_item_actions'))
@@ -866,7 +867,7 @@ export struct LibraryView {
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
     .backgroundColor(this.c().surface)
     .onClick(() => this.onOpenItem(item))
-    .bindContextMenu(this.itemMenu(item), ResponseType.LongPress)
+    .bindContextMenu(this.itemMenu(item), ResponseType.LongPress, inkContextMenu())
     .accessibilityDescription($r('app.string.a11y_item_actions'))
     .id(`row-${item.path}`)
   }
@@ -1245,19 +1246,19 @@ export struct LibraryView {
         }
       }
       if (officeFailed) {
-        promptAction.showDialog({
+        promptAction.showDialog(inkDialog({
           title: $r('app.string.office_title'),
           message: officeSummary(context.resourceManager, office),
           buttons: [{ text: $r('app.string.done'), color: this.c().accent }]
-        }).catch(() => {
+        })).catch(() => {
         });
       }
       if (summaries.length > 0) {
-        promptAction.showDialog({
+        promptAction.showDialog(inkDialog({
           title: $r('app.string.nbi_title'),
           message: summaries.join('\n\n'),
           buttons: [{ text: $r('app.string.done'), color: this.c().accent }]
-        }).catch(() => {
+        })).catch(() => {
         });
       }
     }).catch((e: Error) => {
@@ -1285,14 +1286,14 @@ export struct LibraryView {
   }
 
   private confirmShareItem(item: LibraryItem): void {
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.collab_share_item_title', item.name),
       message: $r('app.string.collab_share_item_body'),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.collab_continue'), color: this.c().accent }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index === 1) {
         this.startPrompt('share', item.path, CollabCenter.displayName());
       }
@@ -1339,14 +1340,14 @@ export struct LibraryView {
       this.runEncryption(item, true);
       return;
     }
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: confirm === 'folder' ? $r('app.string.enc_folder_title') : $r('app.string.enc_notebook_title'),
       message: confirm === 'folder' ? $r('app.string.enc_folder_body') : $r('app.string.enc_notebook_body'),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.enc_encrypt'), color: this.c().accent }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index === 1) {
         this.runEncryption(item, true);
       }
@@ -1369,14 +1370,14 @@ export struct LibraryView {
   }
 
   private confirmLock(item: LibraryItem): void {
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.applock_lock_confirm_title'),
       message: $r('app.string.applock_lock_confirm_text'),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.applock_lock'), color: this.c().accent }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index === 1) {
         this.runLock(item, true);
       }
@@ -1394,14 +1395,14 @@ export struct LibraryView {
   }
 
   private confirmRemoveLock(item: LibraryItem): void {
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.applock_remove_confirm_title'),
       message: $r('app.string.applock_remove_confirm_text'),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.applock_remove_lock'), color: this.c().danger }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index === 1) {
         this.runLock(item, false);
       }
@@ -1429,14 +1430,14 @@ export struct LibraryView {
   }
 
   private confirmDecrypt(item: LibraryItem): void {
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.enc_remove_title'),
       message: this.removeBody(item),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.enc_remove_menu'), color: this.c().danger }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index === 1) {
         this.runEncryption(item, false);
       }
