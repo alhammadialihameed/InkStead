@@ -3,11 +3,13 @@
 import { ConfigurationConstant } from '@kit.AbilityKit';
 import { LengthMetrics } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
-import { InkPoint, ItemReplay, PenTool, Rect, ReplaySettings, StrokeView } from 'libinkstead_ohos.so';
-import { CanvasObject, LayerInfo, RulerPose, StrokeViewM4, TemplateArt } from '../canvas/CanvasApi';
+import { InkPoint, ItemReplay, Peer, PenTool, Rect, ReplaySettings, StrokeView } from 'libinkstead_ohos.so';
+import { CanvasObject, LayerInfo, RulerPose, selectionSize, StrokeViewM4, TemplateArt } from '../canvas/CanvasApi';
 import { snapRulerAngle } from '../canvas/CanvasBridge';
 import { CanvasHandle } from '../canvas/CanvasHandle';
-import { CanvasInput, canvasClipboard, CanvasToast } from '../canvas/CanvasInput';
+import { CanvasInput, canvasClipboard, CanvasToast, selectionOfChange } from '../canvas/CanvasInput';
+import { encodeImage, PickedImage } from '../canvas/EditorKits';
+import { imageSize, newImage, newTextWith } from '../canvas/Inserts';
 import { drawOrder, objectRect } from '../canvas/CanvasObjects';
 import { drawItems, drawTemplateArt, outlinePath, RenderEnv } from '../canvas/CanvasRenderer';
 import { handlesOf } from '../canvas/SelectionMath';
@@ -36,6 +38,14 @@ import { EditorController } from './EditorController';
 import { applyAffine, coreColor, predictTail, tiltToAngles } from './InkGeometry';
 import { PANEL_COLORS } from './PenState';
 import { drawTemplate } from './TemplateRenderer';
+import { CollabCenter } from '../collab/CollabCenter';
+import { argbCss, followView, rgbaToArgb, viewportOf } from '../collab/CollabModel';
+import { dropPoint, PaneDrag, readDrop, selectionDragData } from '../workspace/PaneDrop';
+import { Announcer, pageLabel, pageObjectLabel, pageState } from '../common/Accessibility';
+import { A11yRect, pageObjectText, readingOrder, spokenText } from '../common/A11yRules';
+import { AppSettings } from '../common/AppSettings';
+import { jStr, parseJson } from '../canvas/CanvasObjects';
+import { recognizeWholePage } from './PageRecognizer';
 
 interface ScreenPoint {
   x: number;
@@ -65,11 +75,19 @@ const TAP_REACH_VP = 8;
 const ROTATE_GAP_VP = 28;
 /** How often the hold-to-snap and laser timers look. */
 const TICK_MS = 40;
+/** M8: other people's strokes in progress show at this opacity, their pen as a dot this big (vp). */
+const PEER_STROKE_ALPHA = 0.45;
+const PEER_DOT_VP = 6;
+/** M9: the width of a text box made from dropped text, in pt. */
+const DROP_TEXT_W = 240;
+/** M9: each page canvas gets its own id, so a drop point can be measured in the right one. */
+let nextDropId = 0;
 
 /**
  * One page of the notebook on two canvases: the dry layer (paper, template, strokes and objects
  * in drawing order) and the wet layer on top (the live stroke, shape previews, lasso, selection,
- * ruler and laser). Only the wet layer is redrawn while the pen moves. CanvasInput decides what
+ * ruler and laser). Between them, in a shared library, a third layer shows other people on this
+ * page: their stroke in progress and a dot with their name where their pen is (M8). Only the wet layer is redrawn while the pen moves. CanvasInput decides what
  * the pen does; this component turns touches into page points, handles fingers (pan, zoom, the
  * ruler, undo taps) and draws.
  */
@@ -77,6 +95,7 @@ const TICK_MS = 40;
 export struct PageCanvas {
   @StorageProp('inkstead.colorMode') @Watch('onColorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.tintedPages') @Watch('onColorMode') tintedPages: boolean = false;
+  @StorageProp('inkstead.presenceVersion') @Watch('redrawPeers') presenceVersion: number = 0;
   controller: EditorController | undefined = undefined;
   /** The editor's tool settings; the same object, so changes show at once. */
   settings: ToolSettings = new ToolSettings();
@@ -124,11 +143,20 @@ export struct PageCanvas {
   @State private selectionCount: number = 0;
   @State private pasteAt: number[] = [];
   @State private layerList: LayerInfo[] = [];
+  private dropId: string = `pageDrop${nextDropId++}`;
 
   private dry: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private wet: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private dryReady: boolean = false;
+  private recognizedKey: string = '';
+  private recognized: string | undefined = undefined;
+  /** Recognize this page is running; turning it off draws the result. */
+  @State private recognizing: boolean = false;
   private wetReady: boolean = false;
+  private peerLayer: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
+  private peerReady: boolean = false;
+  /** This device's stroke in progress is being reported to the others (M8). */
+  private sharingStroke: boolean = false;
   private input: CanvasInput | undefined = undefined;
   private unknownLabel: string = '';
 
@@ -236,6 +264,15 @@ export struct PageCanvas {
           this.redrawAll();
         })
 
+      Canvas(this.peerLayer)
+        .width('100%')
+        .height('100%')
+        .hitTestBehavior(HitTestMode.None)
+        .onReady(() => {
+          this.peerReady = true;
+          this.redrawPeers();
+        })
+
       Canvas(this.wet)
         .width('100%')
         .height('100%')
@@ -244,7 +281,36 @@ export struct PageCanvas {
           this.redrawWet();
         })
         .onTouch((event: TouchEvent) => this.handleTouch(event))
+        // The page for the screen reader (UI-20): its number, and the handwriting the core recognized.
+        .accessibilityText(this.revision >= 0 ? this.pageLabelText() : '')
+        .accessibilityDescription(this.revision >= 0 ? this.pageStateText() : '')
         .id('pageCanvas')
+
+      // Text boxes and images as their own elements after the page (UI-20 item 8). They take no
+      // touches: the pen and fingers still reach the canvas under them.
+      ForEach(this.revision >= 0 ? this.pageObjects() : [], (o: PageObjectElement) => {
+        Column()
+          .position({ x: o.x, y: o.y })
+          .width(o.width)
+          .height(o.height)
+          .hitTestBehavior(HitTestMode.None)
+          .accessibilityLevel('yes')
+          .accessibilityText(o.label)
+      }, (o: PageObjectElement) => `${o.id}:${o.label}:${o.x}:${o.y}:${o.width}:${o.height}`)
+
+      // Recognize this page, for the screen reader on a page without recognized text yet. ArkUI
+      // has no named screen reader actions, so it is a button that shows only then.
+      if (this.revision >= 0 && this.showsRecognize()) {
+        Button($r('app.string.a11y_recognize_page'))
+          .fontSize(TypeSize.callout)
+          .fontColor(this.c().accent)
+          .backgroundColor(this.c().surfaceRaised)
+          .border({ width: 1, color: this.c().outlineStrong })
+          .constraintSize({ minHeight: Size.hitTarget })
+          .margin({ top: Spacing.s2 })
+          .id('recognizePage')
+          .onClick(() => this.recognizeThisPage())
+      }
 
       if (this.selectionCount > 0) {
         this.selectionBar()
@@ -271,6 +337,8 @@ export struct PageCanvas {
     .clip(true)
     .direction(Direction.Ltr) // page content never mirrors (UI-08)
     .backgroundColor(this.c().surfaceSunken)
+    .id(this.dropId)
+    .onDrop((event: DragEvent) => this.dropHere(event))
     .onAreaChange((oldArea: Area, newArea: Area) => {
       const first = this.viewW <= 0 || this.viewH <= 0;
       this.viewW = newArea.width as number;
@@ -285,10 +353,22 @@ export struct PageCanvas {
   @Builder
   selectionBar() {
     Row({ space: 0 }) {
+      // M9: hold and drag the grip to take the selection to the other side of a split view.
+      Text('⠿')
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurfaceMuted)
+        .height(Size.hitTarget)
+        .padding({ start: LengthMetrics.vp(Spacing.s3) })
+        .accessibilityText($r('app.string.tabs_drag_selection'))
+        .id('selectionDrag')
+        .onDragStart((event: DragEvent): DragItemInfo => this.startSelectionDrag(event))
+        .onDragEnd(() => {
+          PaneDrag.sourceId = '';
+        })
       Text($r('app.string.selection_count', this.selectionCount))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-        .padding({ start: LengthMetrics.vp(Spacing.s3), end: LengthMetrics.vp(Spacing.s2) })
+        .padding({ start: LengthMetrics.vp(Spacing.s2), end: LengthMetrics.vp(Spacing.s2) })
       this.barAction($r('app.string.canvas_cut'), 'selectionCut', () => this.input?.cutSelection())
       this.barAction($r('app.string.canvas_copy'), 'selectionCopy', () => this.input?.copySelection())
       this.barAction($r('app.string.canvas_duplicate'), 'selectionDuplicate', () => this.input?.duplicateSelection())
@@ -451,6 +531,80 @@ export struct PageCanvas {
   }
 
   // Controller events
+
+
+  private pageLabelText(): string {
+    const c = this.controller;
+    return c === undefined ? '' : pageLabel(getContext(this), c.pageIndex + 1, c.pages.length);
+  }
+
+  private pageStateText(): string {
+    const c = this.controller;
+    if (c === undefined) {
+      return '';
+    }
+    // Read again when the page or its stroke count changes, not on every redraw.
+    const key = `${c.currentPage?.id ?? ''}:${c.strokes.length}`;
+    if (key !== this.recognizedKey) {
+      this.recognizedKey = key;
+      try {
+        const found = c.page?.recognizedText(true);
+        this.recognized = found !== undefined && found !== null && found.current ? found.text : undefined;
+      } catch (e) {
+        this.recognized = undefined;
+      }
+    }
+    return pageState(getContext(this), c.strokes.length, this.recognized);
+  }
+  private pageObjects(): PageObjectElement[] {
+    const c = this.controller;
+    if (c === undefined) {
+      return [];
+    }
+    const context = getContext(this);
+    const found: PageObjectElement[] = [];
+    for (const o of c.canvas.objects) {
+      const fields = parseJson(o.json);
+      const item = pageObjectText(o.kind, jStr(fields, 'md', ''), jStr(fields, 'alt', ''));
+      if (item === undefined) {
+        continue;
+      }
+      const r = this.viewRectOf(objectRect(o));
+      found.push({ id: o.id, label: pageObjectLabel(context, item), x: r.x, y: r.y, width: r.width, height: r.height });
+    }
+    const order = readingOrder(found, AppSettings.isRtl());
+    return order.map((i: number) => found[i]);
+  }
+
+  private showsRecognize(): boolean {
+    const c = this.controller;
+    return !this.recognizing && c !== undefined && c.page !== undefined && c.strokes.length > 0 &&
+      this.recognized === undefined && Announcer.readerOn();
+  }
+
+  private recognizeThisPage(): void {
+    const c = this.controller;
+    const page = c?.page;
+    if (c === undefined || page === undefined || this.recognizing) {
+      return;
+    }
+    this.recognizing = true;
+    const rm = getContext(this).resourceManager;
+    Announcer.say(rm.getStringSync($r('app.string.a11y_recognizing_page').id));
+    recognizeWholePage(page).then((text: string | undefined) => {
+      if (this.controller?.page === page) {
+        this.recognized = text;
+      }
+      this.recognizing = false;
+      if (this.controller?.page !== page) {
+        return;
+      }
+      Announcer.say(text === undefined ? rm.getStringSync($r('app.string.a11y_no_handwriting').id) :
+        rm.getStringSync($r('app.string.a11y_page_recognized').id, spokenText(text)));
+    }).catch(() => {
+      this.recognizing = false;
+    });
+  }
 
   private onStrokesChanged(): void {
     const c = this.controller;
@@ -616,6 +770,68 @@ export struct PageCanvas {
     }
   }
 
+  // M9: drag and drop between the sides of a split view
+
+  private startSelectionDrag(event: DragEvent): DragItemInfo {
+    const input = this.input;
+    const session = this.controller?.canvas;
+    const info: DragItemInfo = { extraInfo: 'selection' };
+    if (input === undefined || session === undefined || !input.hasSelection()) {
+      return info;
+    }
+    const fragment = session.copy(input.selection);
+    if (fragment.length === 0) {
+      return info;
+    }
+    PaneDrag.sourceId = this.dropId;
+    event.setData(selectionDragData(fragment, session.fragmentSvg(fragment), getContext(this).cacheDir));
+    return info;
+  }
+
+  /**
+   * Something dropped on the page: a lasso selection from another page is pasted with its top
+   * left corner at the drop point, an image becomes an image object, text becomes a text box.
+   */
+  private dropHere(event: DragEvent): void {
+    const content = readDrop(event);
+    const at = dropPoint(event, this.getUIContext(), this.dropId);
+    const session = this.controller?.canvas;
+    if (content.isEmpty() || at === undefined || session === undefined || !session.available) {
+      event.setResult(DragResult.DROP_DISABLED);
+      return;
+    }
+    const p = this.toPage(at[0], at[1]);
+    if (content.inkj.length > 0) {
+      if (PaneDrag.sourceId === this.dropId) {
+        // Back on its own page: moving is the lasso's job.
+        event.setResult(DragResult.DRAG_CANCELED);
+        return;
+      }
+      const sel = selectionOfChange(session.paste(content.inkj, p.x, p.y));
+      if (selectionSize(sel) > 0) {
+        this.input?.setSelection(sel);
+      }
+    } else if (content.images.length > 0) {
+      encodeImage(content.images[0], this.settings.optimizeImages).then((picked: PickedImage | undefined) => {
+        if (picked === undefined) {
+          return;
+        }
+        const src = session.addAsset(picked.bytes, picked.ext);
+        if (src.length === 0) {
+          this.onToast($r('app.string.toast_failed'));
+          return;
+        }
+        const size = imageSize(picked.width, picked.height, this.pageW);
+        session.addObject(newImage(src, p.x - size[0] / 2, p.y - size[1] / 2, size[0], size[1], ''));
+      }).catch(() => {
+        this.onToast($r('app.string.toast_failed'));
+      });
+    } else {
+      session.addObject(newTextWith(p.x, p.y, DROP_TEXT_W, content.text));
+    }
+    event.setResult(DragResult.DRAG_SUCCESSFUL);
+  }
+
   private toPage(x: number, y: number): ScreenPoint {
     return { x: (x - this.ox) / this.viewScale, y: (y - this.oy) / this.viewScale };
   }
@@ -635,7 +851,160 @@ export struct PageCanvas {
 
   private redrawAll(): void {
     this.redrawDry();
+    this.redrawPeers();
     this.redrawWet();
+    // Follow (SYN-26): who follows this person sees the same part of the page.
+    CollabCenter.viewport(viewportOf(this.viewScale, this.ox, this.oy, this.viewW, this.viewH));
+  }
+
+  /** The view of the person followed was applied for this; set again only when it changes. */
+  private followKey: string = '';
+
+  /** While following: the part of this page the other person sees. */
+  private applyFollow(): void {
+    const t = CollabCenter.followTarget();
+    if (t === null || t.page !== this.shownPageId || t.viewport === null) {
+      this.followKey = '';
+      return;
+    }
+    const r = t.viewport;
+    const key = `${r.x}|${r.y}|${r.width}|${r.height}|${this.viewW}|${this.viewH}`;
+    const v = followView(r, this.viewW, this.viewH);
+    if (key === this.followKey || v === null) {
+      return;
+    }
+    this.followKey = key;
+    this.viewScale = v.scale;
+    this.ox = v.offsetX;
+    this.oy = v.offsetY;
+    this.clampView();
+    this.redrawDry();
+    this.redrawWet();
+  }
+
+  /** "Show authors": each stroke whose author is known, again in that person's color. */
+  private drawAuthors(ctx: CanvasRenderingContext2D): void {
+    const c = this.controller;
+    if (c === undefined) {
+      return;
+    }
+    const colors = CollabCenter.strokeAuthorColors(this.shownPageId, this.revision);
+    if (colors.size === 0) {
+      return;
+    }
+    ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
+    for (const s of c.strokes) {
+      const argb = colors.get(s.id);
+      if (argb === undefined || s.outline.length < 6) {
+        continue;
+      }
+      ctx.fillStyle = argbCss(argb);
+      ctx.fill(outlinePath(s.outline));
+    }
+  }
+
+  /** Other people on this page (M8): strokes in progress, semi-transparent, and their pen. */
+  redrawPeers(): void {
+    if (!this.peerReady || this.viewW <= 0) {
+      return;
+    }
+    const ctx = this.peerLayer;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.viewW, this.viewH);
+    if (this.shownPageId.length === 0) {
+      return;
+    }
+    this.applyFollow();
+    this.drawAuthors(ctx);
+    const peers = CollabCenter.peers().filter((p: Peer) => p.page === this.shownPageId);
+    if (peers.length === 0) {
+      return;
+    }
+    ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
+    const k = 1 / this.viewScale;
+    for (const p of peers) {
+      const stroke = p.stroke;
+      if (stroke !== null && stroke.points.length >= 3) {
+        const pts = stroke.points;
+        ctx.strokeStyle = argbCss(stroke.color, PEER_STROKE_ALPHA);
+        ctx.lineWidth = Math.max(stroke.width, k);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(pts[0], pts[1]);
+        for (let i = 3; i + 1 < pts.length; i += 3) {
+          ctx.lineTo(pts[i], pts[i + 1]);
+        }
+        if (pts.length < 6) {
+          // A single sample: a dot.
+          ctx.lineTo(pts[0] + 0.01, pts[1]);
+        }
+        ctx.stroke();
+      }
+      const at = p.pointer;
+      if (at !== null) {
+        ctx.fillStyle = argbCss(p.color);
+        ctx.beginPath();
+        ctx.arc(at.x, at.y, PEER_DOT_VP * k, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = this.c().surface;
+        ctx.lineWidth = 2 * k;
+        ctx.stroke();
+        this.peerLabel(ctx, p.name, p.color, at.x + (PEER_DOT_VP + 4) * k, at.y - (PEER_DOT_VP + 4) * k);
+      }
+    }
+  }
+
+  /** The name next to another person's pen, on their color. */
+  private peerLabel(ctx: CanvasRenderingContext2D, text: string, color: number, x: number, y: number): void {
+    if (text.length === 0) {
+      return;
+    }
+    const k = 1 / this.viewScale;
+    ctx.font = `${12 * k}px sans-serif`;
+    const w = ctx.measureText(text).width + 12 * k;
+    const h = 20 * k;
+    ctx.fillStyle = argbCss(color);
+    ctx.fillRect(x, y - h, w, h);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'left';
+    ctx.fillText(text, x + 6 * k, y - 6 * k);
+  }
+
+  // M8: this device's pen for the others; the core rates what it sends, so every sample may go.
+
+  private shareStrokeBegin(input: CanvasInput, p: InkPoint): void {
+    CollabCenter.pointer(p.x, p.y, this.tool);
+    if (input.mode !== 'ink') {
+      return;
+    }
+    this.sharingStroke = true;
+    CollabCenter.strokeBegin(rgbaToArgb(input.style.color), input.style.width);
+    CollabCenter.strokePoints([p.x, p.y, p.pressure < 0 ? 0.5 : p.pressure]);
+  }
+
+  private shareStrokeMove(points: InkPoint[]): void {
+    if (points.length === 0) {
+      return;
+    }
+    const last = points[points.length - 1];
+    CollabCenter.pointer(last.x, last.y, this.tool);
+    if (!this.sharingStroke) {
+      return;
+    }
+    const flat: number[] = [];
+    for (const p of points) {
+      flat.push(p.x, p.y, p.pressure < 0 ? 0.5 : p.pressure);
+    }
+    CollabCenter.strokePoints(flat);
+  }
+
+  private shareStrokeEnd(): void {
+    if (this.sharingStroke) {
+      this.sharingStroke = false;
+      CollabCenter.strokeEnd();
+    }
+    CollabCenter.clearPointer();
   }
 
   private env(): RenderEnv {
@@ -1316,6 +1685,8 @@ export struct PageCanvas {
     if (pts.length >= 2 && this.gestureDist > 0) {
       k = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) / this.gestureDist;
     }
+    // Moving the page by hand ends following.
+    CollabCenter.unfollow();
     const board = this.isBoard();
     const lo = board ? BOARD_MIN_SCALE : this.fitScale * MIN_ZOOM;
     const hi = board ? BOARD_MAX_SCALE : this.fitScale * MAX_ZOOM;
@@ -1428,7 +1799,9 @@ export struct PageCanvas {
     this.penDown = isPen;
     this.drawStartNs = event.timestamp;
     this.configureInput(input);
-    input.down(this.inkPoint(event, touch.x, touch.y, event.timestamp, event.pressure), Date.now());
+    const first = this.inkPoint(event, touch.x, touch.y, event.timestamp, event.pressure);
+    input.down(first, Date.now());
+    this.shareStrokeBegin(input, first);
     this.startTicks();
     this.redrawWet();
   }
@@ -1451,10 +1824,13 @@ export struct PageCanvas {
     }
     // Every sample counts (PEN-01): the batched historical points first, then the current one.
     const now = Date.now();
+    const shared: InkPoint[] = [];
     const history = event.getHistoricalPoints();
     for (const h of history) {
       if (h.touchObject.id === this.drawId) {
-        input.move(this.inkPoint(event, h.touchObject.x, h.touchObject.y, h.timestamp, h.force), now);
+        const p = this.inkPoint(event, h.touchObject.x, h.touchObject.y, h.timestamp, h.force);
+        input.move(p, now);
+        shared.push(p);
       }
     }
     let current: TouchObject | undefined = undefined;
@@ -1467,12 +1843,16 @@ export struct PageCanvas {
       current = event.changedTouches[0];
     }
     if (current !== undefined) {
-      input.move(this.inkPoint(event, current.x, current.y, event.timestamp, event.pressure), now);
+      const p = this.inkPoint(event, current.x, current.y, event.timestamp, event.pressure);
+      input.move(p, now);
+      shared.push(p);
     }
+    this.shareStrokeMove(shared);
     this.redrawWet();
   }
 
   private endDrawing(cancelled: boolean): void {
+    this.shareStrokeEnd();
     const input = this.input;
     if (input !== undefined) {
       if (cancelled) {
@@ -1539,6 +1919,9 @@ export struct PageCanvas {
   }
 
   private cancelPointer(): void {
+    if (this.drawId >= 0) {
+      this.shareStrokeEnd();
+    }
     const input = this.input;
     if (input !== undefined && input.mode !== 'none') {
       input.cancel();
@@ -1578,4 +1961,10 @@ export struct PageCanvas {
   private c(): ThemeColors {
     return inkColors(this.colorMode);
   }
+}
+
+/** A text box or an image as its own screen reader element, in vp on the canvas. */
+interface PageObjectElement extends A11yRect {
+  id: string;
+  label: string;
 }

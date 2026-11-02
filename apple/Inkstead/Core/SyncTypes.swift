@@ -169,6 +169,10 @@ enum LibraryEventKind: Hashable {
     case status
     case settings
     case handoff
+    /// Someone else's presence changed (M8).
+    case presence
+    /// People, invites or join requests of a shared library changed (M8).
+    case members
 }
 
 /// A change the core reports, usually because another device synced.

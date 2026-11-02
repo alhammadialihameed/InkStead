@@ -135,6 +135,7 @@ fun NoteMoreMenu(
     onPresent: () -> Unit,
     onExportPdf: () -> Unit,
     aiItems: (@Composable (close: () -> Unit) -> Unit)? = null,
+    onHistory: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -169,6 +170,17 @@ fun NoteMoreMenu(
                 },
                 modifier = Modifier.testTag("exportSlides"),
             )
+            if (onHistory != null) {
+                DropdownMenuItem(
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_history), contentDescription = null) },
+                    text = { Text(stringResource(R.string.history_menu)) },
+                    onClick = {
+                        open = false
+                        onHistory()
+                    },
+                    modifier = Modifier.testTag("versionHistory"),
+                )
+            }
             aiItems?.invoke { open = false }
         }
     }

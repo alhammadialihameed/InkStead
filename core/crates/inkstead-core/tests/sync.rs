@@ -124,6 +124,7 @@ fn first_device(server: &Server) -> Device {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -201,6 +202,12 @@ fn two_and_three_devices_sync_live() {
     a.lib.create_note("Biology", "Cells").unwrap();
     let book = a.lib.create_notebook_in("Biology", "Sketches").unwrap();
     a.lib.set_setting("theme", "\"dark\"").unwrap();
+    let comfort = inkstead_core::display::EyeComfort {
+        on: true,
+        strength: 0.6,
+        ..Default::default()
+    };
+    a.lib.set_eye_comfort(&comfort).unwrap();
     let code = a.lib.recovery_code().unwrap();
     assert_eq!(code.len(), 59);
 
@@ -217,6 +224,7 @@ fn two_and_three_devices_sync_live() {
     wait_until("the setting on B", 5_000, || {
         b.lib.setting("theme").unwrap().as_deref() == Some("\"dark\"")
     });
+    assert_eq!(b.lib.eye_comfort().unwrap(), comfort);
     wait_until("both devices listed", 10_000, || a.lib.devices().len() == 2);
     let names: Vec<String> = a.lib.devices().into_iter().map(|d| d.name).collect();
     assert!(names.contains(&"Galaxy Tab".to_owned()), "{names:?}");
@@ -712,6 +720,7 @@ fn handoff_names_a_position_from_before_sync() {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -830,4 +839,68 @@ fn cancelling_a_waiting_join_ends_it_on_both_devices() {
         a.lib.pairing_request().is_none()
     });
     assert_eq!(a.lib.devices().len(), 1);
+}
+
+#[test]
+fn restoring_a_version_reaches_the_other_device() {
+    let server = start_server();
+    let a = first_device(&server);
+    let item = a.lib.create_note("", "Essay").unwrap();
+    let offer = a.lib.pairing_offer().unwrap();
+    let b = join(&a, &offer.qr_payload, None, "Galaxy Tab");
+    wait_until("the note on B", 10_000, || b.read(&item.path).is_some());
+
+    // A writes, closes, writes again and closes: three versions.
+    let note_a = a.lib.open_note(&item.path).unwrap();
+    let first = note_a.text();
+    note_a.set_text("# Essay\n\nDraft one.\n");
+    note_a.save().unwrap();
+    a.lib.checkpoint_note(&item.path).unwrap();
+    note_a.set_text("# Essay\n\nDraft two, much longer.\n");
+    note_a.save().unwrap();
+    a.lib.checkpoint_note(&item.path).unwrap();
+    let on_a = a.lib.note_versions(&item.path).unwrap();
+    assert_eq!(on_a.len(), 3);
+
+    // B sees the same history, saved on another device. The versions can
+    // arrive before the text: B must have draft two, or restoring draft one
+    // there changes nothing and A never hears of it.
+    wait_until("the versions on B", 10_000, || {
+        b.lib.note_versions(&item.path).unwrap().len() == 3
+    });
+    wait_until("draft two on B", 10_000, || {
+        b.read(&item.path).as_deref() == Some("# Essay\n\nDraft two, much longer.\n")
+    });
+    let on_b = b.lib.note_versions(&item.path).unwrap();
+    let ids = |v: &[inkstead_core::NoteVersion]| v.iter().map(|v| v.id.clone()).collect::<Vec<_>>();
+    assert_eq!(ids(&on_a), ids(&on_b));
+    assert!(on_b.iter().all(|v| !v.this_device));
+    assert_eq!(on_b[0].device_name, "Study iPad");
+    let draft_one = on_b[1].id.clone();
+    assert_eq!(
+        b.lib.version_text(&item.path, &draft_one).unwrap(),
+        "# Essay\n\nDraft one.\n"
+    );
+
+    // B restores draft one: a normal edit that reaches A's open note.
+    b.lib.restore_version(&item.path, &draft_one).unwrap();
+    assert_eq!(
+        b.read(&item.path).as_deref(),
+        Some("# Essay\n\nDraft one.\n")
+    );
+    wait_until("the restore on A", 10_000, || note_a.has_remote_edits());
+    note_a.take_remote_edits().unwrap();
+    assert_eq!(note_a.text(), "# Essay\n\nDraft one.\n");
+    assert_eq!(
+        a.read(&item.path).as_deref(),
+        Some("# Essay\n\nDraft one.\n")
+    );
+    // The restore and the text before it are versions on both devices.
+    wait_until("the restore's versions on A", 10_000, || {
+        a.lib.note_versions(&item.path).unwrap().len() == 4
+    });
+    let on_a = a.lib.note_versions(&item.path).unwrap();
+    assert_eq!(on_a[0].reason, inkstead_core::VersionReason::Restored);
+    assert_ne!(first, note_a.text());
+    settle(&[&a, &b]);
 }

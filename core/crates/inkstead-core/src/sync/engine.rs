@@ -46,9 +46,6 @@ pub(crate) const LAST_SEQ_KEY: &str = "sync_last_seq";
 const MSG_COUNTER_KEY: &str = "sync_msg_counter";
 const DEVICES_KEY: &str = "sync_devices";
 const PING_EVERY: Duration = Duration::from_secs(25);
-/// "Still here" for the other devices' lists, through the server's relay
-/// for ephemeral messages (nothing is stored).
-const PRESENCE_EVERY: Duration = Duration::from_secs(30);
 const PRESENCE: &[u8] = b"presence";
 /// Ephemeral plaintexts are padded to this size.
 const AW_PAD: usize = 32;
@@ -125,6 +122,8 @@ pub(crate) struct Engine {
     pub(crate) mesh: super::mesh::Mesh,
     /// The library's outbox signal; the sealer waits on it.
     outbox: Arc<Notify>,
+    /// Other people in the library: members, invites, presence.
+    pub(crate) collab: super::collab::Collab,
 }
 
 impl Engine {
@@ -169,10 +168,13 @@ impl Engine {
             pairing: Mutex::new(None),
             mesh,
             outbox: Arc::clone(&lib.hub.outbox_wake),
+            collab: super::collab::Collab::new(&lib.cache),
         });
         let run = Arc::clone(&engine);
         super::runtime().spawn(async move { run.run().await });
         super::mesh::start(&engine);
+        // Without a server it keeps the presence of LAN peers fresh.
+        super::collab::start(&engine);
         Ok(engine)
     }
 
@@ -204,11 +206,16 @@ impl Engine {
 
     // Control from the app.
 
+    pub(crate) fn is_stopped(&self) -> bool {
+        self.stopped.load(Ordering::SeqCst)
+    }
+
     pub(crate) fn stop(&self) {
         self.mesh.stop();
         self.stopped.store(true, Ordering::SeqCst);
         self.control.notify_waiters();
         self.control.notify_one();
+        self.collab.poke.notify_one();
     }
 
     pub(crate) fn set_online(&self, online: bool) {
@@ -474,6 +481,22 @@ impl Engine {
             let mut reached_live = false;
             let started = Instant::now();
             let end = self.session(&mut reached_live).await;
+            self.collab.server_live.store(false, Ordering::SeqCst);
+            // The LAN takes over sending the presence.
+            self.collab.lan_wake.notify_one();
+            // Without a connection nobody is seen any more, except the
+            // devices still connected over the LAN.
+            let lan = self.mesh.lan_connected();
+            if self
+                .collab
+                .remote
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clear_except(&lan)
+                && let Some(lib) = self.lib()
+            {
+                lib.notify(ChangeKind::Presence, None);
+            }
             trace::event(
                 "server_closed",
                 format_args!(
@@ -516,20 +539,40 @@ impl Engine {
         }
     }
 
+    /// "Still here": the plain presence of M2b while nothing is open, the
+    /// full presence (SYN-26) otherwise.
+    async fn send_presence(&self, ws: &mut Ws) -> std::result::Result<(), End> {
+        let plain = match super::collab::next_presence(self) {
+            Some(plain) => plain,
+            None => {
+                let mut plain = PRESENCE.to_vec();
+                plain.resize(AW_PAD, 0);
+                plain
+            }
+        };
+        self.send_awareness(ws, &plain).await
+    }
+
+    /// The next presence message, if the app reported a change.
+    async fn send_presence_change(&self, ws: &mut Ws) -> std::result::Result<(), End> {
+        match super::collab::next_presence(self) {
+            Some(plain) => self.send_awareness(ws, &plain).await,
+            None => Ok(()),
+        }
+    }
+
     /// Awareness data: the key epoch (4 bytes, little-endian), then the
     /// padded plaintext sealed with the epoch's `aw` key and the space id as
     /// associated data.
-    async fn send_presence(&self, ws: &mut Ws) -> std::result::Result<(), End> {
+    async fn send_awareness(&self, ws: &mut Ws, plain: &[u8]) -> std::result::Result<(), End> {
         let cfg = self.config();
         let epoch = cfg.shared.current_epoch();
         let Some(key) = cfg.shared.key(epoch) else {
             return Ok(());
         };
-        let mut plain = PRESENCE.to_vec();
-        plain.resize(AW_PAD, 0);
         let sealed = encrypt(
             &library_subkey(&key, subkey::AW),
-            &plain,
+            plain,
             &cfg.shared.space_id,
         )?;
         let mut data = epoch.to_le_bytes().to_vec();
@@ -542,21 +585,17 @@ impl Engine {
         send(ws, client_msg::M::Aw(aw)).await
     }
 
-    /// True when `data` is a presence message sealed with a library key.
-    fn is_presence(&self, data: &[u8]) -> bool {
+    /// The plaintext of an awareness message sealed with a library key.
+    fn open_awareness(&self, data: &[u8]) -> Option<Vec<u8>> {
         let cfg = self.config();
-        let Some((epoch, sealed)) = data.split_first_chunk::<4>() else {
-            return false;
-        };
-        let Some(key) = cfg.shared.key(u32::from_le_bytes(*epoch)) else {
-            return false;
-        };
+        let (epoch, sealed) = data.split_first_chunk::<4>()?;
+        let key = cfg.shared.key(u32::from_le_bytes(*epoch))?;
         decrypt(
             &library_subkey(&key, subkey::AW),
             sealed,
             &cfg.shared.space_id,
         )
-        .is_ok_and(|plain| plain.starts_with(PRESENCE))
+        .ok()
     }
 
     /// Waits `backoff` plus up to a quarter more, or until the app asks
@@ -615,8 +654,9 @@ impl Engine {
         let mut session = Session::default();
         let mut ping = tokio::time::interval(PING_EVERY);
         ping.tick().await;
-        let mut presence = tokio::time::interval(PRESENCE_EVERY);
+        let mut presence = tokio::time::interval(super::presence::REPEAT);
         presence.tick().await;
+        let mut presence_due: Option<std::pin::Pin<Box<tokio::time::Sleep>>> = None;
         let mut retry: Option<std::pin::Pin<Box<tokio::time::Sleep>>> = None;
         let mut watchdog = tokio::time::interval(Duration::from_secs(2));
         watchdog.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -635,6 +675,12 @@ impl Engine {
             }
             let retry_fut = async {
                 match retry.as_mut() {
+                    Some(sleep) => sleep.await,
+                    None => std::future::pending().await,
+                }
+            };
+            let presence_fut = async {
+                match presence_due.as_mut() {
                     Some(sleep) => sleep.await,
                     None => std::future::pending().await,
                 }
@@ -703,6 +749,29 @@ impl Engine {
                 _ = presence.tick(), if *reached_live => {
                     if let Err(e) = self.send_presence(&mut ws).await {
                         return e;
+                    }
+                }
+                _ = self.collab.wake.notified(), if *reached_live => {
+                    // The app reported a change: sent at once, or as soon
+                    // as the rate allows (docs/collaboration.md 6.2).
+                    let wait = self.collab.local.lock().unwrap_or_else(|e| e.into_inner()).wait(Instant::now());
+                    if wait.is_zero() {
+                        if let Err(e) = self.send_presence_change(&mut ws).await {
+                            return e;
+                        }
+                    } else if presence_due.is_none() {
+                        presence_due = Some(Box::pin(tokio::time::sleep(wait)));
+                    }
+                }
+                _ = presence_fut => {
+                    presence_due = None;
+                    let more = self.collab.local.lock().unwrap_or_else(|e| e.into_inner()).changed();
+                    if more && let Err(e) = self.send_presence_change(&mut ws).await {
+                        return e;
+                    }
+                    let more = self.collab.local.lock().unwrap_or_else(|e| e.into_inner()).changed();
+                    if more {
+                        self.collab.wake.notify_one();
                     }
                 }
                 _ = self.control.notified() => {
@@ -787,9 +856,14 @@ impl Engine {
             .shared
             .tag_key()
             .ok_or_else(|| Error::Sync("no library key".into()))?;
-        let update = yrs::Update::decode_v1(update_v1)
-            .map_err(|e| Error::Sync(format!("unreadable local update: {e}")))?
-            .encode_v2();
+        // A sealed record (SYN-23) goes as it is.
+        let update = if doc.starts_with(crate::vault::SEALED_PREFIX) {
+            update_v1.to_vec()
+        } else {
+            yrs::Update::decode_v1(update_v1)
+                .map_err(|e| Error::Sync(format!("unreadable local update: {e}")))?
+                .encode_v2()
+        };
         let payload = pack_payload(doc, &update);
         let device = cfg.device();
         let tag = doc_tag(&tag_key, doc);
@@ -887,6 +961,9 @@ impl Engine {
                 self.receive(entries, *reached_live).await?;
             }
             server_msg::M::Space(info) => {
+                // A role may have changed, or the library just went live.
+                self.collab.set_space_role(info.role);
+                self.collab.mark_stale();
                 let cfg = self.config();
                 if info.key_epoch > cfg.shared.current_epoch()
                     && let Err(e) = self.refresh_keys().await
@@ -895,6 +972,7 @@ impl Engine {
                 }
                 if info.live && !*reached_live {
                     *reached_live = true;
+                    self.collab.server_live.store(true, Ordering::SeqCst);
                     trace::event("server_live", format_args!("seq={}", info.head_seq));
                     self.send_presence(ws).await?;
                     self.set_state(SyncState::Online, None);
@@ -943,9 +1021,20 @@ impl Engine {
                 }
             }
             server_msg::M::Aw(aw) => {
-                if aw.space_id == self.config().shared.space_id && self.is_presence(&aw.data) {
+                if aw.space_id != self.config().shared.space_id {
+                    return Ok(None);
+                }
+                let Some(plain) = self.open_awareness(&aw.data) else {
+                    return Ok(None);
+                };
+                if plain.starts_with(PRESENCE) {
                     self.saw_device(&aw.sender_device);
                     self.notify_status();
+                } else if super::collab::receive_presence(self, &aw.sender_device, &plain) {
+                    self.saw_device(&aw.sender_device);
+                    if let Some(lib) = self.lib() {
+                        lib.notify(ChangeKind::Presence, None);
+                    }
                 }
             }
             server_msg::M::Pong(_) | server_msg::M::Ch(_) | server_msg::M::Welcome(_) => {}
@@ -1008,6 +1097,18 @@ impl Engine {
                 self.set_state(SyncState::Error, Some("The sync server's storage for this library is full. Changes stay on this device.".into()));
                 Ok(Some(Duration::from_secs(300)))
             }
+            ErrorCode::Forbidden if entry.is_some() && self.collab.is_reader() => {
+                // A reader's change (SYN-25): it stays in this device's
+                // library and is not offered again.
+                if let Some(id) = entry {
+                    self.cache.remove_outbox(&[id])?;
+                }
+                self.set_state(
+                    SyncState::Online,
+                    Some("You can read this library but not change it; your changes stay on this device.".into()),
+                );
+                Ok(None)
+            }
             ErrorCode::Forbidden | ErrorCode::NotFound => {
                 if let Some(id) = entry {
                     session.held.insert(id);
@@ -1033,6 +1134,7 @@ impl Engine {
         let me = cfg.device().public.to_vec();
         let mut updates: Vec<super::mesh::Opened> = Vec::new();
         let mut refreshed_devices = false;
+        let mut refreshed_members = false;
         let mut refreshed_keys = false;
         for env in &entries.entries {
             if env.sender_device == me || env.space_id != cfg.shared.space_id {
@@ -1057,12 +1159,18 @@ impl Engine {
                 refreshed_devices = true;
                 let _ = self.refresh_devices().await;
             }
-            if !self
+            let own = self
                 .mesh
                 .members(self)
                 .iter()
-                .any(|m| m.device_pk == env.sender_device)
-            {
+                .any(|m| m.device_pk == env.sender_device);
+            if !own && !self.collab.may_write(&env.sender_device) && !refreshed_members {
+                // Another person's device (SYN-24): checked against the
+                // membership log and their signed device list.
+                refreshed_members = true;
+                let _ = super::collab::refresh_members(self).await;
+            }
+            if !own && !self.collab.may_write(&env.sender_device) {
                 continue;
             }
             if cfg.shared.key(env.key_epoch).is_none() && !refreshed_keys {

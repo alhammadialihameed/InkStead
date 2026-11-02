@@ -2,6 +2,9 @@
 
 package org.inkstead.app.editor
 
+import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.ui.WidthClass
+import org.inkstead.app.display.ToolbarPlacement
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -40,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +88,7 @@ import org.inkstead.app.ink.EditorMessage
 import org.inkstead.app.ink.EditorState
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.canvas.CanvasSelectionBar
+import org.inkstead.app.workspace.notebookDropTarget
 import org.inkstead.app.canvas.CanvasSidebar
 import org.inkstead.app.canvas.EraserFilterBar
 import org.inkstead.app.canvas.Minimap
@@ -97,6 +102,7 @@ import org.inkstead.app.canvas.TextBoxEditor
 import org.inkstead.app.canvas.ZoomWindowPane
 import org.inkstead.app.canvas.noticeText
 import org.inkstead.app.canvas.zoomFrameGuide
+import org.inkstead.app.history.pageId
 
 /** What the paper sheet is open for. */
 private data class PaperRequest(val forNewPage: Boolean, val pageIndex: Int)
@@ -115,9 +121,22 @@ fun NotebookEditorScreen(
     val context = LocalContext.current
     val ink = LocalInkColors.current
     var state by remember(controller) { mutableStateOf(controller.state) }
+    // TalkBack hears "Saved" after an autosave, at most once a minute (UI-20).
+    val view = androidx.compose.ui.platform.LocalView.current
+    val saves = state.savedVersions.values.sum()
+    LaunchedEffect(saves) { if (saves > 0) org.inkstead.app.a11y.Announcer.saved(view) }
+    // ...and the tool that is picked, when it changes (UI-20 item 11).
+    val spokenTool = remember(controller) { arrayOfNulls<EditorTool>(1) }
+    LaunchedEffect(state.tool) {
+        if (org.inkstead.app.a11y.AnnouncementPolicy.announcesTool(spokenTool[0], state.tool)) {
+            org.inkstead.app.a11y.Announcer.say(view, view.context.getString(state.tool.label))
+        }
+        spokenTool[0] = state.tool
+    }
     var penBoxOpen by remember { mutableStateOf(false) }
     var panelOpen by remember { mutableStateOf(false) }
     var paper by remember { mutableStateOf<PaperRequest?>(null) }
+    var showsHistory by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<String?>(null) }
     var toastSerial by remember { mutableStateOf(0) }
     val focus = remember { FocusRequester() }
@@ -143,6 +162,40 @@ fun NotebookEditorScreen(
     // M5: summaries and questions (AUD-16, AUD-17); hidden when AI is off or missing.
     val aiSheets = org.inkstead.app.ai.rememberAiSheets(controller.libraryHandle)
     var surface by remember { mutableStateOf<InkSurfaceView?>(null) }
+
+    // M8: presence (SYN-26). The page on screen and the pen go to the others; their pens on this
+    // page are drawn over it.
+    val collab = repository?.let { org.inkstead.app.collab.rememberCollabService(it) }
+    org.inkstead.app.collab.PresenceView(collab, controller.notebookPath, state.currentPage.id)
+    val peers = repository?.let { org.inkstead.app.collab.rememberPeers(it, collab) }.orEmpty()
+    val peersHere = org.inkstead.app.collab.CollabText.peersOn(peers, controller.notebookPath)
+    val peersOnPage = org.inkstead.app.collab.CollabText.peersOnPage(peers, controller.notebookPath, state.currentPage.id)
+    val penPresence = remember(collab) { collab?.let { org.inkstead.app.collab.ServicePenPresence(it) } }
+    var pageTransform by remember { mutableStateOf<org.inkstead.app.ink.ViewTransform?>(null) }
+    // M8: Follow and "Show authors" (SYN-26).
+    val collabState = repository?.let { org.inkstead.app.collab.rememberCollabViewState(it, collab) }
+        ?: remember { org.inkstead.app.collab.CollabViewState(null) }
+    val follow = remember(collab) { org.inkstead.app.collab.NotebookFollow(collab) }
+    var authorColors by remember { mutableStateOf(emptyMap<String, Int>()) }
+    LaunchedEffect(collab, collabState.showAuthors, state.currentPage.id, repository?.revision) {
+        val page = state.currentPage.id
+        authorColors = if (collab == null || !collabState.showAuthors) {
+            emptyMap()
+        } else {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { collab.strokeAuthorColors(page) }
+        }
+    }
+    LaunchedEffect(collabState.followTarget) {
+        val target = collabState.followTarget ?: return@LaunchedEffect follow.stopped()
+        if (target.item != controller.notebookPath) return@LaunchedEffect
+        val page = target.page
+        if (page != null && page != controller.state.currentPage.id) controller.goToPageId(page)
+        val view = surface ?: return@LaunchedEffect
+        val rect = target.viewport ?: return@LaunchedEffect
+        if (target.page == null || target.page == controller.state.currentPage.id) {
+            follow.target(rect, view.width.toFloat(), view.height.toFloat())?.let { view.showTransform(it) }
+        }
+    }
 
     DisposableEffect(controller) {
         val listener: (EditorState) -> Unit = { state = it }
@@ -308,7 +361,8 @@ fun NotebookEditorScreen(
             }
             .testTag("notebookEditor"),
     ) {
-        val compact = maxWidth < 600.dp
+        val compact = WidthClass.of(maxWidth).isCompact
+        val recordingNotebook = org.inkstead.app.audio.AudioRecorder.live.collectAsState().value?.notebookId
         Column(Modifier.fillMaxSize()) {
             if (!bare) TitleBar(
                 state = state,
@@ -323,11 +377,38 @@ fun NotebookEditorScreen(
                 onChangePaper = { paper = PaperRequest(forNewPage = false, pageIndex = state.currentIndex) },
                 onDuplicatePage = { guarded { controller.duplicatePage(state.currentIndex) } },
                 onDeletePage = { guarded { controller.deletePage(state.currentIndex) } },
+                canRecognizePage = { controller.canRecognizePage },
+                onRecognizePage = { controller.recognizePage() },
                 keyNav = keyNav,
                 canvasActions = cv?.let { screen -> { CanvasTitleActions(screen, compact) } },
                 moreItems = { close ->
+                    if (controller.versionHistory != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.history_menu)) },
+                            onClick = {
+                                close()
+                                controller.saveAll()
+                                showsHistory = true
+                            },
+                            modifier = Modifier.testTag("versionHistory"),
+                        )
+                    }
                     if (audio != null) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.audio_import)) }, onClick = { close(); audio.onImport() })
+                    }
+                    // M9: "Lock now" in a locked notebook (PAG-25); it closes and asks again next time.
+                    val encryption = org.inkstead.app.encryption.LocalEncryption.current
+                    if (encryption != null && controller.notebookPath in encryption.model.status.lockedNotebooks) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.enc_lock_now)) },
+                            onClick = {
+                                close()
+                                controller.saveAll()
+                                encryption.launch { lockNotebooksNow() }
+                                org.inkstead.app.a11y.Announcer.say(view, view.context.getString(R.string.a11y_notebook_locked))
+                            },
+                            modifier = Modifier.testTag("lockNow"),
+                        )
                     }
                     cv?.let { screen -> CanvasMoreItems(screen, close) }
                     org.inkstead.app.ai.AiMenuItems(aiSheets, controller.notebookPath, R.string.ai_ask_notebook, close)
@@ -336,6 +417,8 @@ fun NotebookEditorScreen(
                 },
                 recordCapsule = audio?.let { a -> { org.inkstead.app.audio.AudioCapsuleItem(a) } },
                 micButton = audio?.let { a -> { org.inkstead.app.audio.AudioMicItem(a) } },
+                onRecord = audio?.let { a -> { a.onMic() } },
+                recordingHere = audio != null && recordingNotebook == controller.notebookId,
             )
             if (!bare) HorizontalDivider(color = ink.outline)
             Row(Modifier.weight(1f)) {
@@ -358,7 +441,8 @@ fun NotebookEditorScreen(
                     if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                 }
                 if (!(compact && panelOpen)) {
-                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                    // M9: text, lasso selections and images dragged from the other side of the workspace.
+                    Box(Modifier.weight(1f).fillMaxHeight().notebookDropTarget(cv) { show(context.getString(R.string.ws_drop_failed)) }) {
                         AndroidView(
                             factory = { ctx ->
                                 InkSurfaceView(ctx, penSettings).apply {
@@ -391,13 +475,23 @@ fun NotebookEditorScreen(
                                             }
                                         }
                                     }
+                                    // Other people's pens follow the page as it scrolls and zooms.
+                                    val canvasTransform = onTransformChanged
+                                    onTransformChanged = { t ->
+                                        canvasTransform?.invoke(t)
+                                        pageTransform = t
+                                        follow.transformChanged(t, width.toFloat(), height.toFloat(), collabState, 24f * resources.displayMetrics.density)
+                                    }
+                                    presence = penPresence
                                 }
                             },
                             update = { view ->
                                 view.bind(controller)
                                 view.setColors(canvasColors)
+                                view.presence = penPresence
                             },
                             onRelease = { view ->
+                                view.presence = null
                                 view.bindCanvas(null)
                                 view.bind(null)
                                 exit.view = null
@@ -408,7 +502,10 @@ fun NotebookEditorScreen(
                                 .fillMaxSize()
                                 .testTag("inkSurface"),
                         )
+                        org.inkstead.app.collab.NotebookAuthorsOverlay(controller.scene.strokes(), authorColors, pageTransform)
+                        org.inkstead.app.collab.NotebookPeersOverlay(peersOnPage, pageTransform)
                         CanvasExitCover(exit, ink.surfaceSunken)
+                        org.inkstead.app.collab.CollabBar(collab, peersHere, peers, collabState, Modifier.align(Alignment.TopStart).padding(Spacing.s3))
                         if (cv != null) {
                             PlannerCalendarLayer(cv, state.currentPage.plannerDate)
                             if (reading) ReadModePill(onExit = { cv.canvas.setReadMode(false) }, modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s3))
@@ -419,6 +516,47 @@ fun NotebookEditorScreen(
                                     modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.s3),
                                 )
                             }
+                        }
+                        // M9: this device's toolbar, at the bottom, along the top or on a side.
+                        val display = LocalAppSettings.current?.display
+                        val placement = if (compact || display == null) ToolbarPlacement.Floating else display.toolbar.placement
+                        val trayTools = trayToolsFor(display?.toolbar, hasCanvas = cv != null, compact = compact)
+                        val onTrayTool: (EditorTool) -> Unit = { tool ->
+                            when {
+                                // The shape tool opens its panel (PEN-19).
+                                tool == EditorTool.Shapes && cv != null -> {
+                                    if (state.tool == tool) cv.shapePanel = !cv.shapePanel else { controller.selectTool(tool); cv.shapePanel = true }
+                                    penBoxOpen = false
+                                }
+                                // Tap the active pen again for its settings (flow 2).
+                                tool == state.tool && tool.pen != null -> penBoxOpen = !penBoxOpen
+                                // Tap the active eraser to switch mode (PEN-10).
+                                tool == state.tool && tool == EditorTool.Eraser -> controller.toggleEraserMode()
+                                else -> {
+                                    controller.selectTool(tool)
+                                    if (tool == EditorTool.Lasso) penBoxOpen = false
+                                }
+                            }
+                        }
+                        if (!reading && placement != ToolbarPlacement.Floating) {
+                            ToolTray(
+                                state = state,
+                                compact = compact,
+                                tools = trayTools,
+                                onTool = onTrayTool,
+                                onColor = { controller.setColor(it) },
+                                onOpenPenBox = { penBoxOpen = !penBoxOpen },
+                                side = placement.takeIf { it.vertical },
+                                modifier = Modifier
+                                    .align(
+                                        when (placement) {
+                                            ToolbarPlacement.Left -> Alignment.CenterStart
+                                            ToolbarPlacement.Right -> Alignment.CenterEnd
+                                            else -> Alignment.TopCenter
+                                        },
+                                    )
+                                    .padding(Spacing.s3),
+                            )
                         }
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -459,6 +597,7 @@ fun NotebookEditorScreen(
                             state.selection?.let { sel ->
                                 if (cv != null) {
                                     val clip = { pair: Pair<String, String>? -> pair?.let { copyToClipboard(context, it.first) }; Unit }
+                                    org.inkstead.app.workspace.LassoDragHandle(cv)
                                     CanvasSelectionBar(
                                         canvas = cv.canvas,
                                         state = cv.state,
@@ -534,27 +673,11 @@ fun NotebookEditorScreen(
                                     ),
                                 )
                             }
-                            if (!reading) ToolTray(
+                            if (!reading && placement == ToolbarPlacement.Floating) ToolTray(
                                 state = state,
                                 compact = compact,
-                                tools = if (cv != null) canvasTrayTools(compact) else EditorTool.basic,
-                                onTool = { tool ->
-                                    when {
-                                        // The shape tool opens its panel (PEN-19).
-                                        tool == EditorTool.Shapes && cv != null -> {
-                                            if (state.tool == tool) cv.shapePanel = !cv.shapePanel else { controller.selectTool(tool); cv.shapePanel = true }
-                                            penBoxOpen = false
-                                        }
-                                        // Tap the active pen again for its settings (flow 2).
-                                        tool == state.tool && tool.pen != null -> penBoxOpen = !penBoxOpen
-                                        // Tap the active eraser to switch mode (PEN-10).
-                                        tool == state.tool && tool == EditorTool.Eraser -> controller.toggleEraserMode()
-                                        else -> {
-                                            controller.selectTool(tool)
-                                            if (tool == EditorTool.Lasso) penBoxOpen = false
-                                        }
-                                    }
-                                },
+                                tools = trayTools,
+                                onTool = onTrayTool,
                                 onColor = { controller.setColor(it) },
                                 onOpenPenBox = { penBoxOpen = !penBoxOpen },
                             )
@@ -603,6 +726,17 @@ fun NotebookEditorScreen(
                 },
             )
         }
+        val history = controller.versionHistory
+        if (showsHistory && history != null) {
+            org.inkstead.app.history.VersionHistoryDialog(
+                source = history,
+                onRestored = { version ->
+                    showsHistory = false
+                    guarded { controller.pageRestored(version.part.pageId) }
+                },
+                onClose = { showsHistory = false },
+            )
+        }
         org.inkstead.app.ai.AiSheetsHost(aiSheets, onOpen = { p ->
             // A page of this notebook opens here; anything else goes to the app.
             val target = org.inkstead.app.ai.AiLogic.linkOf(p)
@@ -626,6 +760,9 @@ private fun TitleBar(
     onChangePaper: () -> Unit,
     onDuplicatePage: () -> Unit,
     onDeletePage: () -> Unit,
+    /** "Recognize this page" (UI-20 item 8): asked when the menu opens, so it follows the ink. */
+    canRecognizePage: () -> Boolean = { false },
+    onRecognizePage: () -> Unit = {},
     keyNav: KeyNavigation = remember { KeyNavigation() },
     /** The M4 buttons (read mode, guides, insert, today), before undo. */
     canvasActions: (@Composable () -> Unit)? = null,
@@ -635,17 +772,22 @@ private fun TitleBar(
     recordCapsule: (@Composable () -> Unit)? = null,
     /** The microphone button (M5), after redo. */
     micButton: (@Composable () -> Unit)? = null,
+    /** Starts a recording from More on a phone, where the microphone is not in the bar (M9). */
+    onRecord: (() -> Unit)? = null,
+    /** Whether this notebook is recording; on a phone the capsule then stands in for the microphone. */
+    recordingHere: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     var more by remember { mutableStateOf(false) }
+    // A phone has no room between the buttons; the title keeps what is left (M9).
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp),
         modifier = Modifier
             .fillMaxWidth()
             .height(60.dp)
             .background(ink.surface)
-            .padding(horizontal = Spacing.s3)
+            .padding(horizontal = if (compact) Spacing.s1 else Spacing.s3)
             .guardActivationKeys(keyNav),
     ) {
         BarButton(R.drawable.ic_back, R.string.editor_back, onClick = onBack)
@@ -664,13 +806,14 @@ private fun TitleBar(
                 color = ink.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("notebookTitle"),
             )
         }
         recordCapsule?.invoke()
         canvasActions?.invoke()
         BarButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, onClick = onUndo, tag = "undo")
         BarButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, onClick = onRedo, tag = "redo")
-        if (micButton != null) {
+        if (micButton != null && !compact) {
             BarDivider()
             micButton()
         }
@@ -689,6 +832,13 @@ private fun TitleBar(
             BarButton(R.drawable.ic_more, R.string.more, onClick = { more = true }, tag = "more")
             DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                 if (compact) {
+                    if (onRecord != null && !recordingHere) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.audio_record)) },
+                            onClick = { more = false; onRecord() },
+                            modifier = Modifier.testTag("recordFromMore"),
+                        )
+                    }
                     DropdownMenuItem(text = { Text(stringResource(R.string.add_page)) }, onClick = { more = false; onAddPage() })
                     DropdownMenuItem(
                         text = { Text(stringResource(if (state.currentPage.bookmarked) R.string.remove_bookmark else R.string.bookmark_page)) },
@@ -697,6 +847,14 @@ private fun TitleBar(
                 }
                 DropdownMenuItem(text = { Text(stringResource(R.string.change_paper)) }, onClick = { more = false; onChangePaper() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.duplicate_page)) }, onClick = { more = false; onDuplicatePage() })
+                // UI-20 item 8: the same as the page's TalkBack action, for everyone.
+                if (canRecognizePage()) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.a11y_recognize_page)) },
+                        onClick = { more = false; onRecognizePage() },
+                        modifier = Modifier.testTag("recognizePage"),
+                    )
+                }
                 DropdownMenuItem(text = { Text(stringResource(R.string.delete_page)) }, onClick = { more = false; onDeletePage() })
                 moreItems?.invoke { more = false }
             }

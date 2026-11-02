@@ -6,10 +6,15 @@ import SwiftUI
 // theme's colors with `@Environment(\.inkColors) private var colors`.
 
 extension Tokens.Theme {
-    /// The theme for the system appearance. Paper, high contrast and e-ink
-    /// come with the appearance setting in a later milestone.
+    /// The theme for the system appearance. Paper and high contrast come
+    /// with the appearance setting in a later milestone.
     static func system(_ scheme: ColorScheme) -> Tokens.Theme {
         scheme == .dark ? .dark : .light
+    }
+
+    /// E-ink mode (M9) has its own black and white theme over any choice.
+    static func current(_ scheme: ColorScheme) -> Tokens.Theme {
+        DisplaySettings.shared.eink ? .eink : system(scheme)
     }
 }
 
@@ -26,23 +31,40 @@ extension EnvironmentValues {
 
 /// Puts the token colors for the current light or dark appearance into the
 /// environment, tints controls with the accent, and applies the theme and
-/// language chosen in Settings (UI-07, UI-08).
+/// language chosen in Settings (UI-07, UI-08). In e-ink mode (M9) the theme is
+/// black on white, nothing animates and controls are larger.
 private struct InkThemed: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.locale) private var locale
     @Environment(\.layoutDirection) private var layoutDirection
 
     private let settings = AppSettings.shared
+    private let display = DisplaySettings.shared
 
     func body(content: Content) -> some View {
-        let effective = settings.theme.colorScheme ?? scheme
-        let colors = Tokens.Theme.system(effective).colors
+        let eink = display.eink
+        let effective = eink ? .light : settings.theme.colorScheme ?? scheme
+        let colors = Tokens.Theme.current(effective).colors
         return content
             .environment(\.inkColors, colors)
             .environment(\.locale, settings.localeOverride ?? locale)
             .environment(\.layoutDirection, settings.layoutDirectionOverride ?? layoutDirection)
             .tint(colors.accent)
-            .preferredColorScheme(settings.theme.colorScheme)
+            // `.secondary` and `.tertiary` text (list footers and headers)
+            // is the token's muted color: the system's gray is about 3.3:1
+            // on a grouped list in light mode (UI-22). List rows reset this,
+            // so text in a row uses `.inkMuted`.
+            .foregroundStyle(.primary, colors.onSurfaceMuted, colors.onSurfaceMuted)
+            .preferredColorScheme(eink ? .light : settings.theme.colorScheme)
+            .controlSize(eink ? .large : .regular)
+            // Every change shows at once: each animation frame is a refresh
+            // on an e-ink panel.
+            .transaction { transaction in
+                if eink {
+                    transaction.animation = nil
+                    transaction.disablesAnimations = true
+                }
+            }
     }
 }
 
@@ -50,4 +72,35 @@ extension View {
     func inkThemed() -> some View {
         modifier(InkThemed())
     }
+}
+
+/// The theme's muted text color (`on-surface-muted`) as a style, for
+/// secondary text where `.secondary` would be the system's gray, which is
+/// under 4.5:1 on a grouped list (UI-22).
+struct InkMutedStyle: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        environment.inkColors.onSurfaceMuted
+    }
+}
+
+extension ShapeStyle where Self == InkMutedStyle {
+    static var inkMuted: InkMutedStyle { InkMutedStyle() }
+}
+
+/// `.borderedProminent` in the accent with the token's `on-accent` label.
+/// The theme's foreground style would otherwise reach the label, and in
+/// dark mode the accent is a light teal that white text is unreadable on.
+struct InkProminentButtonStyle: PrimitiveButtonStyle {
+    @Environment(\.inkColors) private var colors
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button(configuration)
+            .buttonStyle(.borderedProminent)
+            .tint(colors.accent)
+            .foregroundStyle(colors.onAccent)
+    }
+}
+
+extension PrimitiveButtonStyle where Self == InkProminentButtonStyle {
+    static var inkProminent: InkProminentButtonStyle { InkProminentButtonStyle() }
 }

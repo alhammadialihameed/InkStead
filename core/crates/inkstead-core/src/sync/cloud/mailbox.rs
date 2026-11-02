@@ -8,8 +8,18 @@
 //!   Changes come from `changes.list` with a page token.
 //! - Dropbox v2, app folder. Paths are real; changes come from
 //!   `list_folder/continue`, and `list_folder/longpoll` waits for them.
+//! - OneDrive through Microsoft Graph, the app folder (`special/approot`,
+//!   scope `Files.ReadWrite.AppFolder`). Paths are real; changes come from
+//!   `delta`, which names items by id, so the folder tree is kept to turn
+//!   ids into paths.
+//! - iCloud (M8): a folder in the app's iCloud container. The core reads
+//!   and writes it like any folder and iCloud moves the files; changes are
+//!   found by listing it. Files iCloud has not downloaded yet show as
+//!   `.name.icloud` and are left out until they arrive.
 
 use std::collections::HashMap;
+use std::fs;
+use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -147,6 +157,8 @@ fn parse(body: &[u8]) -> R<Value> {
 pub(crate) enum Mailbox {
     Drive(Drive),
     Dropbox(Dropbox),
+    OneDrive(OneDrive),
+    Folder(Folder),
 }
 
 pub(crate) struct Drive {
@@ -158,6 +170,40 @@ pub(crate) struct Drive {
 pub(crate) struct Dropbox {
     account: Arc<Account>,
     cursor: Mutex<Option<String>>,
+}
+
+pub(crate) struct OneDrive {
+    account: Arc<Account>,
+    tree: Mutex<ItemTree>,
+    /// The `@odata.deltaLink` of the last listing.
+    delta: Mutex<Option<String>>,
+}
+
+/// The items of the app folder as `delta` reported them.
+#[derive(Default)]
+struct ItemTree {
+    /// The app folder's own id.
+    root: String,
+    /// Item id to (name, parent id).
+    items: HashMap<String, (String, String)>,
+}
+
+impl ItemTree {
+    /// The path below the app folder, or `None` while a parent is unknown.
+    fn path(&self, id: &str) -> Option<String> {
+        let mut names = Vec::new();
+        let mut at = id;
+        for _ in 0..64 {
+            if at == self.root {
+                names.reverse();
+                return Some(names.join("/"));
+            }
+            let (name, parent) = self.items.get(at)?;
+            names.push(name.as_str());
+            at = parent;
+        }
+        None
+    }
 }
 
 impl Mailbox {
@@ -172,7 +218,22 @@ impl Mailbox {
                 account,
                 cursor: Mutex::new(None),
             }),
+            CloudProvider::OneDrive => Mailbox::OneDrive(OneDrive {
+                account,
+                tree: Mutex::new(ItemTree::default()),
+                delta: Mutex::new(None),
+            }),
+            // Folder providers are made with `Mailbox::folder`.
+            CloudProvider::ICloud => Mailbox::folder(PathBuf::new()),
         }
+    }
+
+    /// A mailbox in a folder on the device (iCloud).
+    pub(crate) fn folder(root: PathBuf) -> Self {
+        Mailbox::Folder(Folder {
+            root,
+            seen: Mutex::new(HashMap::new()),
+        })
     }
 
     /// Every file path, and from now on [`Mailbox::changes`] reports what
@@ -181,6 +242,8 @@ impl Mailbox {
         match self {
             Mailbox::Drive(d) => d.list_all().await,
             Mailbox::Dropbox(d) => d.list_all().await,
+            Mailbox::OneDrive(d) => d.list_all().await,
+            Mailbox::Folder(d) => d.list_all(),
         }
     }
 
@@ -189,14 +252,16 @@ impl Mailbox {
         match self {
             Mailbox::Drive(d) => d.changes().await,
             Mailbox::Dropbox(d) => d.changes().await,
+            Mailbox::OneDrive(d) => d.changes().await,
+            Mailbox::Folder(d) => d.changes(),
         }
     }
 
     /// Waits until something may have changed (Dropbox long poll), at most
-    /// `max`. Drive has no long poll: it just waits.
+    /// `max`. Drive and OneDrive have no long poll: they just wait.
     pub(crate) async fn wait(&self, max: Duration) -> R<()> {
         match self {
-            Mailbox::Drive(_) => {
+            Mailbox::Drive(_) | Mailbox::OneDrive(_) | Mailbox::Folder(_) => {
                 tokio::time::sleep(max).await;
                 Ok(())
             }
@@ -208,6 +273,8 @@ impl Mailbox {
         match self {
             Mailbox::Drive(d) => d.get(path).await,
             Mailbox::Dropbox(d) => d.get(path).await,
+            Mailbox::OneDrive(d) => d.get(path).await,
+            Mailbox::Folder(d) => d.get(path),
         }
     }
 
@@ -216,6 +283,8 @@ impl Mailbox {
         match self {
             Mailbox::Drive(d) => d.put(path, bytes).await,
             Mailbox::Dropbox(d) => d.put(path, bytes).await,
+            Mailbox::OneDrive(d) => d.put(path, bytes).await,
+            Mailbox::Folder(d) => d.put(path, &bytes),
         }
     }
 
@@ -223,6 +292,8 @@ impl Mailbox {
         match self {
             Mailbox::Drive(d) => d.delete(path).await,
             Mailbox::Dropbox(d) => d.delete(path).await,
+            Mailbox::OneDrive(d) => d.delete(path).await,
+            Mailbox::Folder(d) => d.delete(path),
         }
     }
 
@@ -674,6 +745,172 @@ impl Dropbox {
     }
 }
 
+/// A path below the app folder for a Graph URL: each segment
+/// percent-encoded, the slashes kept.
+fn graph_path(path: &str) -> String {
+    path.trim_start_matches('/')
+        .split('/')
+        .map(|seg| {
+            let mut out = String::new();
+            for b in seg.bytes() {
+                if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+                    out.push(b as char);
+                } else {
+                    out.push_str(&format!("%{b:02X}"));
+                }
+            }
+            out
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+impl OneDrive {
+    fn api(&self) -> &str {
+        &self.account.endpoints.api
+    }
+
+    fn item_url(&self, path: &str) -> String {
+        format!(
+            "{}/me/drive/special/approot:/{}:",
+            self.api(),
+            graph_path(path)
+        )
+    }
+
+    /// Reads `delta` pages from `url` until the delta link; returns the
+    /// files that are there now and the paths they had.
+    async fn drain(&self, mut url: String) -> R<Vec<String>> {
+        let mut files: Vec<String> = Vec::new();
+        loop {
+            let now = url.clone();
+            let (status, body) = self
+                .account
+                .call(|t| http().get(&now).bearer_auth(t))
+                .await?;
+            if status == StatusCode::GONE {
+                // The delta link expired: start over.
+                *self.delta.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                return Box::pin(self.list_all()).await;
+            }
+            ok(status, &body, "OneDrive")?;
+            let v = parse(&body)?;
+            {
+                let mut tree = self.tree.lock().unwrap_or_else(|e| e.into_inner());
+                for item in v["value"].as_array().into_iter().flatten() {
+                    let Some(id) = item["id"].as_str() else {
+                        continue;
+                    };
+                    if id == tree.root {
+                        continue;
+                    }
+                    if item.get("deleted").is_some_and(|d| !d.is_null()) {
+                        tree.items.remove(id);
+                        continue;
+                    }
+                    let (Some(name), Some(parent)) = (
+                        item["name"].as_str(),
+                        item["parentReference"]["id"].as_str(),
+                    ) else {
+                        continue;
+                    };
+                    tree.items
+                        .insert(id.to_owned(), (name.to_owned(), parent.to_owned()));
+                    if item.get("file").is_some_and(|f| !f.is_null()) {
+                        files.push(id.to_owned());
+                    }
+                }
+            }
+            if let Some(next) = v["@odata.nextLink"].as_str() {
+                url = next.to_owned();
+                continue;
+            }
+            if let Some(link) = v["@odata.deltaLink"].as_str() {
+                *self.delta.lock().unwrap_or_else(|e| e.into_inner()) = Some(link.to_owned());
+            }
+            // Paths only now: a parent may come on a later page than its
+            // children.
+            let tree = self.tree.lock().unwrap_or_else(|e| e.into_inner());
+            return Ok(files.iter().filter_map(|id| tree.path(id)).collect());
+        }
+    }
+
+    async fn list_all(&self) -> R<Vec<String>> {
+        let (status, body) = self
+            .account
+            .call(|t| {
+                http()
+                    .get(format!("{}/me/drive/special/approot", self.api()))
+                    .query(&[("$select", "id")])
+                    .bearer_auth(t)
+            })
+            .await?;
+        ok(status, &body, "OneDrive")?;
+        let root = parse(&body)?["id"]
+            .as_str()
+            .ok_or_else(|| Fail::Other("OneDrive did not name its app folder".into()))?
+            .to_owned();
+        *self.tree.lock().unwrap_or_else(|e| e.into_inner()) = ItemTree {
+            root,
+            items: HashMap::new(),
+        };
+        self.drain(format!("{}/me/drive/special/approot/delta", self.api()))
+            .await
+    }
+
+    async fn changes(&self) -> R<Vec<String>> {
+        let link = self.delta.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        match link {
+            Some(link) => self.drain(link).await,
+            None => self.list_all().await,
+        }
+    }
+
+    async fn get(&self, path: &str) -> R<Option<Vec<u8>>> {
+        // Graph answers with a redirect to a pre-signed download URL.
+        let url = format!("{}/content", self.item_url(path));
+        let (status, body) = self
+            .account
+            .call(|t| http().get(&url).bearer_auth(t))
+            .await?;
+        if status == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        ok(status, &body, "OneDrive")?;
+        Ok(Some(body))
+    }
+
+    /// A simple upload; Graph takes up to 250 MB this way, far more than a
+    /// log batch or a blob part.
+    async fn put(&self, path: &str, bytes: Vec<u8>) -> R<()> {
+        let url = format!("{}/content", self.item_url(path));
+        let (status, body) = self
+            .account
+            .call(|t| {
+                http()
+                    .put(&url)
+                    .header("content-type", "application/octet-stream")
+                    .body(bytes.clone())
+                    .bearer_auth(t)
+            })
+            .await?;
+        ok(status, &body, "OneDrive")
+    }
+
+    async fn delete(&self, path: &str) -> R<()> {
+        let url = self.item_url(path);
+        let url = url.trim_end_matches(':').to_owned();
+        let (status, body) = self
+            .account
+            .call(|t| http().delete(&url).bearer_auth(t))
+            .await?;
+        if status == StatusCode::NOT_FOUND {
+            return Ok(());
+        }
+        ok(status, &body, "OneDrive")
+    }
+}
+
 /// The account's file name for a log batch.
 pub(crate) fn log_path(space: &str, device: &str, seq: u64) -> String {
     format!("{space}/log/{device}/{seq:020}.bin")
@@ -694,6 +931,114 @@ pub(crate) fn parse_log_path(path: &str) -> Option<(String, String, u64)> {
     Some((space.to_owned(), device.to_owned(), seq))
 }
 
+/// A mailbox that is a folder on the device, which iCloud (or another
+/// program) syncs.
+pub(crate) struct Folder {
+    root: PathBuf,
+    /// Size and modification time of each file at the last listing.
+    seen: Mutex<HashMap<String, (u64, i64)>>,
+}
+
+impl Folder {
+    /// The file for a mailbox path; paths that would leave the folder are
+    /// refused.
+    fn file(&self, path: &str) -> R<PathBuf> {
+        let rel = Path::new(path);
+        if path.is_empty() || !rel.components().all(|c| matches!(c, Component::Normal(_))) {
+            return Err(Fail::Other(format!("bad path {path}")));
+        }
+        Ok(self.root.join(rel))
+    }
+
+    /// Every file that is on the device, by its path, with size and time.
+    fn walk(&self) -> R<HashMap<String, (u64, i64)>> {
+        if self.root.as_os_str().is_empty() {
+            return Err(Fail::Other("no folder".into()));
+        }
+        // A missing container (signed out of iCloud) is like no network.
+        fs::create_dir_all(&self.root)
+            .map_err(|e| Fail::Net(short(&format!("{}: {e}", self.root.display()))))?;
+        let mut out = HashMap::new();
+        let mut stack = vec![(self.root.clone(), String::new())];
+        while let Some((dir, rel)) = stack.pop() {
+            let entries = fs::read_dir(&dir).map_err(|e| Fail::Net(short(&e.to_string())))?;
+            for entry in entries.flatten() {
+                let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+                    continue;
+                };
+                // Stand-ins for files not downloaded yet, temporary files.
+                if name.starts_with('.') {
+                    continue;
+                }
+                let path = if rel.is_empty() {
+                    name
+                } else {
+                    format!("{rel}/{name}")
+                };
+                let Ok(meta) = entry.metadata() else { continue };
+                if meta.is_dir() {
+                    stack.push((entry.path(), path));
+                } else if meta.is_file() {
+                    out.insert(path, (meta.len(), crate::util::mtime_ms(&meta)));
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    fn list_all(&self) -> R<Vec<String>> {
+        let files = self.walk()?;
+        let paths = files.keys().cloned().collect();
+        *self.seen.lock().unwrap_or_else(|e| e.into_inner()) = files;
+        Ok(paths)
+    }
+
+    fn changes(&self) -> R<Vec<String>> {
+        let files = self.walk()?;
+        let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
+        let changed = files
+            .iter()
+            .filter(|(p, fp)| seen.get(*p) != Some(fp))
+            .map(|(p, _)| p.clone())
+            .collect();
+        *seen = files;
+        Ok(changed)
+    }
+
+    fn get(&self, path: &str) -> R<Option<Vec<u8>>> {
+        match fs::read(self.file(path)?) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(Fail::Net(short(&e.to_string()))),
+        }
+    }
+
+    fn put(&self, path: &str, bytes: &[u8]) -> R<()> {
+        let file = self.file(path)?;
+        if let Some(dir) = file.parent() {
+            fs::create_dir_all(dir).map_err(|e| fail_io(&e))?;
+        }
+        crate::util::write_atomic(&file, bytes).map_err(|e| Fail::Other(short(&e.to_string())))
+    }
+
+    fn delete(&self, path: &str) -> R<()> {
+        match fs::remove_file(self.file(path)?) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(fail_io(&e)),
+        }
+    }
+}
+
+fn fail_io(e: &std::io::Error) -> Fail {
+    if e.raw_os_error() == Some(28) {
+        // ENOSPC: the device (and so the container) is full.
+        Fail::Full
+    } else {
+        Fail::Other(short(&e.to_string()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -705,5 +1050,20 @@ mod tests {
         assert_eq!(parse_log_path(&p), Some(("ab".into(), "cd".into(), 7)));
         assert_eq!(parse_log_path("ab/keys.bin"), None);
         assert_eq!(api_arg(&json!({"path": "/é"})), "{\"path\":\"/\\u00e9\"}");
+        assert_eq!(graph_path("/ab/log/c d.bin"), "ab/log/c%20d.bin");
+    }
+
+    #[test]
+    fn onedrive_paths_from_ids() {
+        let mut tree = ItemTree {
+            root: "r".into(),
+            ..Default::default()
+        };
+        tree.items
+            .insert("f".into(), ("00001.bin".into(), "d".into()));
+        assert_eq!(tree.path("f"), None);
+        tree.items.insert("d".into(), ("log".into(), "s".into()));
+        tree.items.insert("s".into(), ("ab".into(), "r".into()));
+        assert_eq!(tree.path("f").as_deref(), Some("ab/log/00001.bin"));
     }
 }

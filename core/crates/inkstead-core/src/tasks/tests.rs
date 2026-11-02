@@ -11,6 +11,7 @@ fn lib() -> (tempfile::TempDir, tempfile::TempDir, Library) {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -296,6 +297,7 @@ fn text_files_sync_between_libraries() {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(b_data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();

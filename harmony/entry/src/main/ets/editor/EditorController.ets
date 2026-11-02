@@ -14,8 +14,10 @@ import {
   StrokeView
 } from 'libinkstead_ohos.so';
 import { changeM4, PageChangeM4 } from '../canvas/CanvasApi';
+import { NotebookVersionSource, VersionSource } from '../history/HistoryLogic';
 import { InkHost } from '../canvas/CanvasInput';
 import { CanvasSession } from '../canvas/CanvasSession';
+import { WindowSync } from '../common/WindowSync';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
@@ -41,6 +43,9 @@ export class EditorController implements InkHost {
   title: string = '';
   /** M4: objects, layers, outline and the new editing calls of the open page. */
   canvas: CanvasSession = new CanvasSession();
+  /** M9: tells this editor's edits from those of the same notebook in another window. */
+  readonly token: number = WindowSync.token();
+  notebookId: string = '';
 
   /** Strokes changed; the canvas redraws its dry layer. */
   onStrokesChanged: () => void = () => {
@@ -49,6 +54,9 @@ export class EditorController implements InkHost {
   onStateChanged: () => void = () => {
   };
   onError: (message: string) => void = () => {
+  };
+  /** A page was saved; the screen reader hears "Saved" (UI-20). */
+  onSaved: () => void = () => {
   };
 
   private library: InkLibrary;
@@ -76,6 +84,7 @@ export class EditorController implements InkHost {
   open(notebookId: string, pageId?: string): boolean {
     try {
       this.notebook = this.library.openNotebook(notebookId);
+      this.notebookId = notebookId;
       this.title = this.notebook.title();
       this.canvas.attachBook(this.notebook);
       this.pages = this.notebook.pages();
@@ -366,6 +375,8 @@ export class EditorController implements InkHost {
         this.merge(change);
         this.bumpThumb(this.currentPageId());
         this.onStrokesChanged();
+        // The core gave the strokes to this window only; the others follow (M9).
+        WindowSync.post(windowKey(this.notebookId), this.token);
       }
     } catch (e) {
       this.fail('apply remote strokes', e as Error);
@@ -394,6 +405,7 @@ export class EditorController implements InkHost {
       this.reloadPages();
       this.bumpThumb(id);
       this.onStateChanged();
+      this.onSaved();
     } catch (e) {
       this.fail('save page', e as Error);
     }
@@ -401,10 +413,38 @@ export class EditorController implements InkHost {
 
   close(): void {
     this.saveNow();
+    this.checkpointVersions();
     this.page = undefined;
     this.notebook = undefined;
     this.strokes = [];
     this.canvas.detach();
+  }
+
+  // Version history (ORG-12)
+
+  /** The versions of the notebook's pages. */
+  versionSource(): VersionSource | null {
+    return this.notebook === undefined ? null : new NotebookVersionSource(this.notebook);
+  }
+
+  /** A page was restored from version history: shows the change, on that page. */
+  pageRestored(pageId: string): void {
+    this.refreshPages();
+    this.bumpThumb(pageId);
+    if (pageId === this.currentPageId()) {
+      this.pullRemoteStrokes();
+    } else if (pageId.length > 0) {
+      this.openPageById(pageId);
+    }
+  }
+
+  /** Saves a version of every page changed since its newest version; when the notebook closes. */
+  private checkpointVersions(): void {
+    try {
+      this.notebook?.checkpointPages();
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'checkpointPages failed: %{public}s', (e as Error).message);
+    }
   }
 
   /** Reloads the page list (after a lock, a whiteboard page or a planner change). */
@@ -523,7 +563,26 @@ export class EditorController implements InkHost {
     this.strokes = kept.slice(0, at).concat(change.added).concat(kept.slice(at));
   }
 
+  /**
+   * M9: another window changed this notebook. The windows share the core's page, so the strokes
+   * and objects are read again; then the page list catches up.
+   */
+  followOtherWindow(): void {
+    const page = this.page;
+    if (page !== undefined) {
+      try {
+        this.strokes = page.strokes();
+        this.canvas.reloadObjects();
+        this.bumpThumb(this.currentPageId());
+      } catch (e) {
+        this.fail('follow other window', e as Error);
+      }
+    }
+    this.pullRemote();
+  }
+
   private edited(): void {
+    WindowSync.post(windowKey(this.notebookId), this.token);
     this.dirty = true;
     if (this.saveTimer >= 0) {
       clearTimeout(this.saveTimer);
@@ -570,4 +629,9 @@ export class EditorController implements InkHost {
     hilog.error(DOMAIN, TAG, '%{public}s failed: %{public}s', what, message);
     this.onError(`Could not ${what}`);
   }
+}
+
+/** The key other windows of a notebook listen on. */
+export function windowKey(notebookId: string): string {
+  return `notebook:${notebookId}`;
 }

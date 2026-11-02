@@ -26,11 +26,16 @@ struct BrandHeader: View {
             BrandMark()
                 .frame(height: 26)
             Text(verbatim: "Inkstead")
-                .font(.reading(size: 20, weight: .semibold))
+                .font(.reading(size: 20, weight: .semibold, relativeTo: .title3))
                 .foregroundStyle(colors.onSurface)
         }
+        // The bar item would squeeze the wordmark to its first letters.
+        .fixedSize()
+        // It sits in the navigation bar, which grows only so far.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "Inkstead"))
+        .accessibilityIdentifier("brand")
         .accessibilityAddTraits(.isHeader)
     }
 }

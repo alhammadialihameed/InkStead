@@ -48,6 +48,8 @@ export struct ShapePanel {
         .fontColor(this.isKind(this.v, 'auto') ? this.c().onAccentContainer : this.c().onSurface)
         .padding({ left: Spacing.s3, right: Spacing.s3 })
         .height(36)
+        // A 48 vp touch target around the smaller visual (design/accessibility.md).
+        .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
         .borderRadius(Radius.full)
         .backgroundColor(this.isKind(this.v, 'auto') ? this.c().accentContainer : this.c().surface)
         .border({ width: 1, color: this.c().outline })
@@ -150,6 +152,8 @@ export struct ShapePanel {
       .fontColor(this.headsIs(this.v, heads) ? this.c().onAccentContainer : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
       .height(32)
+      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .borderRadius(Radius.full)
       .backgroundColor(this.headsIs(this.v, heads) ? this.c().accentContainer : this.c().surface)
       .border({ width: 1, color: this.c().outline })
@@ -284,6 +288,8 @@ export struct TapePanel {
             .fontColor(this.patternIs(this.v, p) ? this.c().onAccentContainer : this.c().onSurface)
             .padding({ left: Spacing.s3, right: Spacing.s3 })
             .height(32)
+            // A 48 vp touch target around the smaller visual (design/accessibility.md).
+            .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
             .borderRadius(Radius.full)
             .backgroundColor(this.patternIs(this.v, p) ? this.c().accentContainer : this.c().surface)
             .border({ width: 1, color: this.c().outline })
@@ -565,6 +571,8 @@ export struct MoreToolsPanel {
             .fontColor(this.scaleIs(this.v, k) ? this.c().onAccentContainer : this.c().onSurface)
             .padding({ left: Spacing.s2, right: Spacing.s2 })
             .height(32)
+            // A 48 vp touch target around the smaller visual (design/accessibility.md).
+            .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
             .borderRadius(Radius.full)
             .backgroundColor(this.scaleIs(this.v, k) ? this.c().accentContainer : this.c().surface)
             .border({ width: 1, color: this.c().outline })
@@ -592,6 +600,8 @@ export struct MoreToolsPanel {
       .fontColor(this.rulerIs(this.v, kind) ? this.c().onAccentContainer : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
       .height(32)
+      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .borderRadius(Radius.full)
       .backgroundColor(this.rulerIs(this.v, kind) ? this.c().accentContainer : this.c().surface)
       .border({ width: 1, color: this.c().outline })
@@ -608,6 +618,8 @@ export struct MoreToolsPanel {
       .fontColor(this.mirrorIs(this.v, kind) ? this.c().onAccentContainer : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
       .height(32)
+      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .borderRadius(Radius.full)
       .backgroundColor(this.mirrorIs(this.v, kind) ? this.c().accentContainer : this.c().surface)
       .border({ width: 1, color: this.c().outline })

@@ -6,15 +6,46 @@ import UIKit
 /// Picks the shell for the device: the sidebar layout on iPad (and on a Mac
 /// running the iPad app), the tab bar on iPhone.
 struct RootView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    /// M9: which window this is; the shell waits until it is known.
+    @State private var window: InksteadWindow?
+
     var body: some View {
         Group {
-            if UIDevice.current.userInterfaceIdiom == .pad {
-                TabletRootView()
+            if let window {
+                Group {
+                    if UIDevice.current.userInterfaceIdiom == .pad {
+                        TabletRootView()
+                    } else {
+                        PhoneRootView()
+                    }
+                }
+                .environment(\.inksteadWindow, window)
             } else {
-                PhoneRootView()
+                Color.clear
             }
         }
+        .background(WindowSceneReader { scene in
+            if window == nil { window = InksteadWindows.attach(scene) }
+        }.allowsHitTesting(false))
         .inkThemed()
+        // M9: the eye comfort tint over the whole scene.
+        .background(EyeComfortHost().allowsHitTesting(false))
+        // M9: the app lock's window over the whole scene (UI-26).
+        .background(AppLockHost().allowsHitTesting(false))
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active:
+                EyeComfortOverlay.shared.refresh()
+                AppLockController.shared.didBecomeActive()
+            case .inactive:
+                AppLockController.shared.willResignActive()
+            case .background:
+                AppLockController.shared.didEnterBackground()
+            @unknown default:
+                break
+            }
+        }
     }
 }
 

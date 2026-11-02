@@ -117,6 +117,15 @@ pub struct OpenOptions {
     /// there. Without it the cache lives in memory and sync is not
     /// available.
     pub app_data_dir: Option<PathBuf>,
+    /// The folder is synced by a cloud provider or another program (M8,
+    /// see [`crate::cloudfolder`]): other devices' log records are read on
+    /// [`Library::rescan`], stand-ins for files not on the device count as
+    /// the files, and outside changes settle before they are taken.
+    pub cloud_folder: bool,
+    /// How long outside changes settle in cloud folder mode, in ms;
+    /// `None` is [`crate::cloudfolder::SETTLE_MS`]. For tests.
+    #[doc(hidden)]
+    pub settle_ms: Option<i64>,
 }
 
 /// What changed, for the apps' observer.
@@ -133,6 +142,12 @@ pub enum ChangeKind {
     Settings,
     /// Another device has a newer position (continue where you left off).
     Handoff,
+    /// Someone else's presence changed: who is here, cursors and pens
+    /// (SYN-26). Read [`Library::peers`].
+    Presence,
+    /// The people of a shared library, its invites or its join requests
+    /// changed (SYN-24, SYN-25).
+    Members,
 }
 
 /// One change reported to the observer.
@@ -154,6 +169,8 @@ pub(crate) struct Hub {
     /// Wakes the sync engine when the outbox grows.
     pub(crate) outbox_wake: Arc<tokio::sync::Notify>,
     observer: RwLock<Option<Observer>>,
+    /// Seals the updates of encrypted notes before they go out.
+    vault: Arc<crate::vault::Vault>,
 }
 
 impl Hub {
@@ -198,7 +215,18 @@ pub(crate) fn file_record(path: &Path, bytes: &[u8]) -> Option<FileRecord> {
 impl LogHooks for Hub {
     fn local_update(&self, doc_id: &str, update: &[u8]) {
         if self.outbox_on.load(std::sync::atomic::Ordering::SeqCst) {
-            let _ = self.cache.push_outbox(doc_id, update, now_ms());
+            if self.vault.is_sealed(doc_id) {
+                // Local edits to an encrypted note happen only unlocked.
+                if let Ok(sealed) =
+                    self.vault
+                        .seal(doc_id, crate::crdt::log::RecordKind::Update as u8, update)
+                {
+                    let doc = format!("{}{doc_id}", crate::vault::SEALED_PREFIX);
+                    let _ = self.cache.push_outbox(&doc, &sealed, now_ms());
+                }
+            } else {
+                let _ = self.cache.push_outbox(doc_id, update, now_ms());
+            }
             self.outbox_wake.notify_one();
         }
     }
@@ -250,6 +278,10 @@ pub struct Library {
     /// Voice notes, transcription jobs and model downloads (M5, AUD-07 to
     /// AUD-11).
     pub(crate) speech: crate::speech::Speech,
+    /// Versions this device saves (ORG-12).
+    pub(crate) history: Arc<crate::history::History>,
+    /// Cloud folder mode (M8), when the library was opened in it.
+    cloud: Option<crate::cloudfolder::CloudFolder>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -299,6 +331,7 @@ impl Library {
             outbox_on: std::sync::atomic::AtomicBool::new(false),
             outbox_wake: Arc::new(tokio::sync::Notify::new()),
             observer: RwLock::new(None),
+            vault: Arc::clone(log.vault()),
         });
         // Updates made while the library opens must reach the outbox too.
         if let Some(dir) = &options.app_data_dir
@@ -310,6 +343,11 @@ impl Library {
         }
         log.set_hooks(Arc::clone(&hub) as Arc<dyn LogHooks>);
         let manifest = Manifest::load(&log)?;
+        let history = Arc::new(crate::history::History::new(
+            Arc::clone(&log),
+            Arc::clone(&cache),
+            device.to_string(),
+        ));
         let lib = Library {
             root,
             info,
@@ -333,7 +371,22 @@ impl Library {
             writing_tree: Mutex::default(),
             recorder: crate::audio::Recorder::default(),
             speech: crate::speech::Speech::default(),
+            history,
+            cloud: options.cloud_folder.then(|| {
+                crate::cloudfolder::CloudFolder::new(
+                    options.settle_ms.unwrap_or(crate::cloudfolder::SETTLE_MS),
+                )
+            }),
         };
+        crate::vault::files::register(&lib.root, lib.log.vault());
+        lib.log.vault().set_mirror_root(Some(match lib.data_dir() {
+            Some(dir) => dir.join("unlocked"),
+            None => std::env::temp_dir().join(format!("inkstead-unlocked-{}", lib.info.id)),
+        }));
+        // Copies left by a crash while unlocked.
+        lib.log.vault().clear_mirror();
+        lib.load_encryption()?;
+        lib.mark_shared_log_read()?;
         lib.startup()?;
         Ok(lib)
     }
@@ -370,6 +423,8 @@ impl Library {
         }
         let tree = Arc::new(compute_tree(self.manifest.entries()));
         *slot = Some(Arc::clone(&tree));
+        self.log.vault().set_sealed(Self::sealed_items(&tree));
+        self.refresh_sealed_notebooks(&tree);
         tree
     }
 
@@ -418,6 +473,10 @@ impl Library {
 
     pub(crate) fn log(&self) -> &Arc<CrdtLog> {
         &self.log
+    }
+
+    pub(crate) fn cloud(&self) -> Option<&crate::cloudfolder::CloudFolder> {
+        self.cloud.as_ref()
     }
 
     pub(crate) fn ignore(&self) -> RwLockReadGuard<'_, IgnoreRules> {
@@ -470,6 +529,11 @@ impl Library {
 
     pub(crate) fn register_note(&self, path: &str, note: &Arc<Note>) {
         lock(&self.notes).insert(path.to_owned(), Arc::downgrade(note));
+    }
+
+    /// Drops the shared copy of a notebook, so the next open loads it again.
+    pub(crate) fn forget_notebook(&self, id: &NotebookId) {
+        lock(&self.notebooks).remove(id);
     }
 
     pub(crate) fn forget_note(&self, path: &str) {
@@ -622,6 +686,19 @@ impl Library {
             .set_value(&self.log, key, value)
     }
 
+    /// The synced eye comfort choices (M9); off until set.
+    pub fn eye_comfort(&self) -> Result<crate::display::EyeComfort> {
+        Ok(crate::display::EyeComfort::parse(
+            self.setting(crate::display::EYE_COMFORT_KEY)?.as_deref(),
+        ))
+    }
+
+    /// Stores the eye comfort choices in the synced settings, so they
+    /// follow the person to their other devices.
+    pub fn set_eye_comfort(&self, comfort: &crate::display::EyeComfort) -> Result<()> {
+        self.set_setting(crate::display::EYE_COMFORT_KEY, &comfort.to_json())
+    }
+
     /// Records where this device is (SYN-11): the item open now and the
     /// page in a notebook. Apps call it when an item or page opens.
     pub fn set_position(&self, path: &str, page_id: Option<&str>) -> Result<()> {
@@ -694,6 +771,7 @@ impl Library {
         let settings = self.settings.get(&self.log)?;
         let before = settings.positions();
         settings.apply_logged(update)?;
+        self.load_encryption()?;
         if settings.positions() != before {
             self.notify(ChangeKind::Handoff, None);
         }
@@ -711,7 +789,7 @@ impl Library {
         });
         if let Some((_, path)) = found {
             let dir = paths::fs_path(&self.root, path);
-            if dir.join(BOOK_FILE).is_file() {
+            if crate::vault::files::file_exists(&dir.join(BOOK_FILE)) {
                 return Ok(dir);
             }
         }
@@ -727,14 +805,17 @@ impl Library {
     /// [`Library::open_notebook_shared`], which updates from other devices
     /// reach.
     pub fn open_notebook(&self, id: &NotebookId) -> Result<Notebook> {
+        self.check_notebook_open(id)?;
         let mut book = Notebook::open(Arc::clone(&self.log), self.notebook_dir(id)?)?;
         book.recorder = Some(self.recorder.clone());
+        book.history = Some(Arc::clone(&self.history));
         Ok(book)
     }
 
     /// Opens a notebook by id, sharing one instance while it is open.
     /// Updates from other devices are applied to it.
     pub fn open_notebook_shared(&self, id: &NotebookId) -> Result<Arc<Mutex<Notebook>>> {
+        self.check_notebook_open(id)?;
         if let Some(book) = self.open_notebook_if_live(id) {
             return Ok(book);
         }
@@ -748,10 +829,14 @@ impl Library {
     /// the library it follows along (see [`Note::relative_path`]).
     pub fn open_note(&self, path: &str) -> Result<Arc<Note>> {
         let rel = paths::normalize(path)?;
-        if !rel.ends_with(".md") && !crate::tree::is_text_name(paths::name(&rel)) {
+        let encrypted = crate::vault::is_encrypted_path(&rel);
+        if !rel.ends_with(".md") && !encrypted && !crate::tree::is_text_name(paths::name(&rel)) {
             return Err(Error::InvalidArgument(format!(
                 "{path:?} is not a note path"
             )));
+        }
+        if encrypted && !self.log.vault().is_unlocked() {
+            return Err(Error::Locked);
         }
         let notes = lock(&self.notes);
         if let Some(note) = notes.get(&rel).and_then(Weak::upgrade) {
@@ -762,7 +847,7 @@ impl Library {
             return Err(Error::NotFound(format!("note {rel}")));
         }
         drop(notes);
-        if !rel.ends_with(".md") && !crate::tree::looks_like_text(&abs) {
+        if !rel.ends_with(".md") && !encrypted && !crate::tree::looks_like_text(&abs) {
             return Err(Error::InvalidArgument(format!(
                 "{path:?} holds binary data, not text"
             )));
@@ -772,6 +857,7 @@ impl Library {
             .ok_or_else(|| Error::NotFound(format!("note {rel}")))?;
         // M6: a text file from before M6 becomes a text document.
         if !rel.ends_with(".md")
+            && !encrypted
             && self
                 .tree()
                 .entry(&id)
@@ -791,6 +877,9 @@ impl Library {
             abs,
             self.save_hook(),
         )?);
+        note.set_history(Arc::clone(&self.history));
+        // Version history must never keep a note from opening.
+        let _ = self.history.opened(&note.doc_id(), &note.text());
         notes.insert(rel, Arc::downgrade(&note));
         Ok(note)
     }

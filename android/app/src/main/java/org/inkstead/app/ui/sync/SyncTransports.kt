@@ -77,7 +77,7 @@ import org.inkstead.app.ui.ConfirmDialog
 /** The ways to turn sync on, in the order of the design. */
 enum class SyncMethod { Inkstead, Cloud, Server, Wifi }
 
-private val PROVIDERS = listOf(CloudProvider.GoogleDrive, CloudProvider.Dropbox)
+private val PROVIDERS = CloudProvider.entries
 
 /**
  * "Choose how to sync": the four methods as a list to pick from. The panel for the picked one
@@ -187,7 +187,7 @@ private fun TurnOnPanel(
     }
 }
 
-/** "Your own cloud": sign in to Google Drive or Dropbox on the first device. */
+/** "Your own cloud": sign in to Google Drive, OneDrive or Dropbox on the first device. */
 @Composable
 private fun CloudPanel(repository: InkRepository, onEnabled: (String?) -> Unit, onFailed: (Throwable) -> Unit) {
     val ink = LocalInkColors.current
@@ -401,7 +401,7 @@ fun rememberCloudSignIn(repository: InkRepository, onDone: (recoveryCode: String
 }
 
 /**
- * With sync on: how this library syncs (server, Google Drive, Dropbox, same Wi-Fi), with
+ * With sync on: how this library syncs (server, Google Drive, OneDrive, Dropbox, same Wi-Fi), with
  * connect and disconnect for the clouds, the LAN switch, and the devices found nearby.
  */
 @Composable
@@ -537,8 +537,10 @@ fun transportsSummary(status: SyncStatus): String {
 fun transportLabel(transport: Transport, status: SyncStatus): String = when (transport) {
     Transport.Server -> "⁦${hostOf(TransportText.serverOf(status))}⁩"
     Transport.Lan -> stringResource(R.string.lan_title)
-    Transport.GoogleDrive -> TransportText.providerName(CloudProvider.GoogleDrive)
-    Transport.Dropbox -> TransportText.providerName(CloudProvider.Dropbox)
+    Transport.GoogleDrive, Transport.OneDrive, Transport.Dropbox ->
+        TransportText.providerName(TransportText.providerOf(transport) ?: CloudProvider.GoogleDrive)
+    // A product name, the same in every language.
+    Transport.ICloud -> "iCloud"
 }
 
 @DrawableRes

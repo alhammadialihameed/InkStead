@@ -120,6 +120,28 @@ fn fonts() -> Arc<usvg::fontdb::Database> {
 /// SVG unit). Images that point outside the SVG are not loaded. Empty when
 /// the SVG cannot be read or the bitmap would be too large.
 pub fn svg_to_png(svg: &str, scale: f32) -> Vec<u8> {
+    svg_to_png_in(svg, scale, None)
+}
+
+/// [`svg_to_png`] for a page SVG whose pictures are files next to it:
+/// relative hrefs are loaded from `base` (an ink page's notebook folder),
+/// but only when they stay inside it.
+pub(crate) fn svg_to_png_in(svg: &str, scale: f32, base: Option<&std::path::Path>) -> Vec<u8> {
+    svg_to_png_on(svg, scale, base, None)
+}
+
+/// [`svg_to_png_in`] with a picture (PNG) laid over the whole SVG in
+/// multiply mode, stretched to its `(width, height)` in SVG units: white
+/// paper takes the picture, and ink and the picture's dark parts both stay
+/// visible. Used for an ink page on its PDF page. A picture that cannot be
+/// read is left out.
+pub(crate) fn svg_to_png_on(
+    svg: &str,
+    scale: f32,
+    base: Option<&std::path::Path>,
+    backdrop: Option<(&[u8], f64, f64)>,
+) -> Vec<u8> {
+    let base = base.map(std::path::Path::to_path_buf);
     let scale = if scale.is_finite() && scale > 0.0 {
         scale.min(16.0)
     } else {
@@ -130,7 +152,21 @@ pub fn svg_to_png(svg: &str, scale: f32) -> Vec<u8> {
         fontdb: fonts(),
         image_href_resolver: usvg::ImageHrefResolver {
             resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
-            resolve_string: Box::new(|_, _| None),
+            resolve_string: Box::new(move |href, opts| {
+                let base = base.as_ref()?;
+                let rel = crate::paths::normalize(href).ok()?;
+                let path = crate::paths::fs_path(base, &rel);
+                let bytes = crate::vault::files::read(&path).ok()?;
+                let mime = match crate::paths::split_ext(&rel).1.map(str::to_lowercase) {
+                    Some(e) if e == "png" => "image/png",
+                    Some(e) if e == "jpg" || e == "jpeg" => "image/jpeg",
+                    Some(e) if e == "gif" => "image/gif",
+                    Some(e) if e == "webp" => "image/webp",
+                    Some(e) if e == "svg" => "image/svg+xml",
+                    _ => "",
+                };
+                (usvg::ImageHrefResolver::default_data_resolver())(mime, Arc::new(bytes), opts)
+            }),
         },
         ..usvg::Options::default()
     };
@@ -151,6 +187,27 @@ pub fn svg_to_png(svg: &str, scale: f32) -> Vec<u8> {
         tiny_skia::Transform::from_scale(scale, scale),
         &mut pixmap.as_mut(),
     );
+    if let Some((png, width, height)) = backdrop
+        && let Ok(picture) = tiny_skia::Pixmap::decode_png(png)
+        && width > 0.0
+        && height > 0.0
+    {
+        let sx = (width as f32 * scale) / picture.width() as f32;
+        let sy = (height as f32 * scale) / picture.height() as f32;
+        let paint = tiny_skia::PixmapPaint {
+            blend_mode: tiny_skia::BlendMode::Multiply,
+            quality: tiny_skia::FilterQuality::Bilinear,
+            ..tiny_skia::PixmapPaint::default()
+        };
+        pixmap.draw_pixmap(
+            0,
+            0,
+            picture.as_ref(),
+            &paint,
+            tiny_skia::Transform::from_scale(sx, sy),
+            None,
+        );
+    }
     pixmap.encode_png().unwrap_or_default()
 }
 

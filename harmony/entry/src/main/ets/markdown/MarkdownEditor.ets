@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { WindowSync } from '../common/WindowSync';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { image } from '@kit.ImageKit';
 import { resourceManager } from '@kit.LocalizationKit';
@@ -8,9 +9,11 @@ import { webview } from '@kit.ArkWeb';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
   CalloutType,
+  GraphNode,
   CardMark,
   LibraryItem,
   MdSpan,
+  NoteVersion,
   NaturalDate,
   NoteProperty,
   TaskFields,
@@ -28,6 +31,7 @@ import { LibraryApi } from '../core/LibraryApi';
 import { SyncCenter } from '../core/SyncCenter';
 import { concerns, shiftCaret } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
+import { NoteGraphView } from '../graph/NoteGraphView';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import {
@@ -74,10 +78,20 @@ import { RenderedPicture, RenderService } from './RenderService';
 import { aiIsOn, aiOf } from '../ai/AiDevice';
 import { insertBlock, insertOffset, offsetOfLine, targetOf, SourceTarget } from '../ai/AiModel';
 import { AiPanel } from '../ai/AiPanel';
+import { HistoryPanel, versionMoment } from '../history/HistoryPanel';
+import { HistoryApi } from '../history/HistoryLogic';
+import { CollabCenter } from '../collab/CollabCenter';
+import { lineAt } from '../collab/CollabModel';
+import { fragmentSvg } from '../canvas/CanvasBridge';
+import { copyDropped, DropContent, readDrop, svgToPng } from '../workspace/PaneDrop';
+import { PeerAvatars } from '../collab/PeerAvatars';
+import { Announcer } from '../common/Accessibility';
 import { cardMarkInfo, cardMarkLine, hasWarning, noteCardMarks } from '../study/CardMarks';
 import { Study } from '../study/StudyCore';
 
 const RESTYLE_DELAY_MS = 150;
+/** AppStorage key: the next note opened shows its graph (set when opened from the graph). */
+const GRAPH_FOLLOWS = 'inkstead.graphFollows';
 const INFO_WIDTH = 320;
 const READABLE_WIDTH = 720;
 const PICKER_LIMIT = 8;
@@ -180,6 +194,10 @@ export struct MarkdownEditor {
   @StorageProp('inkstead.libraryVersion') @Watch('loadCardMarks') libraryVersion: number = 0;
   /** The note's card blocks (LRN-03), read again after each save. */
   @State cardMarks: CardMark[] = [];
+  // M8: Follow (SYN-26); the authors legend is read again when the text synced.
+  @StorageProp('inkstead.presenceVersion') @Watch('onFollow') presenceVersion: number = 0;
+  @State private authorsVersion: number = 0;
+  private followedTop: number = -1;
   @Prop @Watch('onPathChange') notePath: string = '';
   /** Line to put the cursor on after opening (from search), or -1. */
   @Prop initialLine: number = -1;
@@ -218,6 +236,11 @@ export struct MarkdownEditor {
   @State inkRequest: InkBlockRequest = new InkBlockRequest('', '', '', 0);
   /** M5: the AI panel (AUD-16, AUD-17), 'summary' or 'ask'. */
   @State aiSheet: boolean = false;
+  // M8: version history (ORG-12).
+  @State historySheet: boolean = false;
+  // M9: the local graph (MD-22), on its own tab of the info panel and full screen.
+  @State infoTab: string = 'info';
+  @State graphCover: boolean = false;
   @State aiMode: string = 'summary';
 
   private session: NoteSession = new NoteSession();
@@ -233,6 +256,7 @@ export struct MarkdownEditor {
   /** Caret to restore when the editor is rebuilt after a view change, or -1. */
   private resumeCaret: number = -1;
   private remoteListener: number = -1;
+  private windowListener: number = -1;
   private live: LiveBlocks = new LiveBlocks();
   private renderListener: number = -1;
   private refoldTimer: number = -1;
@@ -244,6 +268,7 @@ export struct MarkdownEditor {
   private inkWrapped: WrappedBuilder<[InkBlockRequest]> = NO_INK_EDITOR;
 
   aboutToAppear(): void {
+    this.session.onSaved = () => Announcer.saved(getContext(this));
     try {
       this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
     } catch (e) {
@@ -252,17 +277,27 @@ export struct MarkdownEditor {
     this.load();
     this.loadCardMarks();
     this.remoteListener = SyncCenter.addDocumentListener((path: string) => this.onRemoteChange(path));
+    // M9: the same note typed into in another window.
+    this.windowListener = WindowSync.add((path: string, from: number) => {
+      if (from !== this.session.token) {
+        this.onRemoteChange(path);
+      }
+    });
     this.renderListener = RenderService.shared().addListener((key: string) => this.onRendered(key));
   }
 
   aboutToDisappear(): void {
     SyncCenter.removeDocumentListener(this.remoteListener);
+    WindowSync.remove(this.windowListener);
+    // M8: others no longer see this device in the note.
+    CollabCenter.view(null, null);
     RenderService.shared().removeListener(this.renderListener);
     RenderService.shared().clearQueue();
     clearTimeout(this.restyleTimer);
     clearTimeout(this.refoldTimer);
     clearTimeout(this.readingTimer);
     this.session.close();
+    this.checkpoint(this.session.path);
     this.nameFromHeading(this.session.path);
     try {
       this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.OFFSET);
@@ -299,7 +334,19 @@ export struct MarkdownEditor {
     this.live.dark = this.isDark();
     LibraryApi.of(getContext(this)).markOpened(this.notePath);
     SyncCenter.setPosition(this.session.path, undefined);
+    // M8: other people in a shared library see who has the note open, and where the cursor is.
+    CollabCenter.view(this.session.path, null);
     this.refresh(true);
+    // A note opened from the graph shows its graph too.
+    if (AppStorage.get<boolean>(GRAPH_FOLLOWS) === true) {
+      AppStorage.setOrCreate<boolean>(GRAPH_FOLLOWS, false);
+      this.infoTab = 'graph';
+      if (this.usesSidePanel()) {
+        this.infoOpen = true;
+      } else {
+        this.infoSheet = true;
+      }
+    }
   }
 
   build() {
@@ -310,6 +357,12 @@ export struct MarkdownEditor {
       Column() {
         this.titleBar()
         Divider().color(this.c().outline)
+        // M8: who else has this note open, and on which line.
+        PeerAvatars({
+          item: this.notePath,
+          lineOf: (offset: number): number => lineAt(this.session.text, offset),
+          textVersion: this.authorsVersion
+        })
         Row() {
           Column() {
             if (!this.loaded) {
@@ -379,6 +432,22 @@ export struct MarkdownEditor {
         backgroundColor: this.c().surface,
         onDisappear: () => {
           this.inkSheet = false;
+        }
+      })
+      .bindContentCover($$this.graphCover, this.graphCoverContent(), {
+        modalTransition: ModalTransition.DEFAULT,
+        onDisappear: () => {
+          this.graphCover = false;
+        }
+      })
+      .bindSheet($$this.historySheet, this.historySheetContent(), {
+        height: SheetSize.LARGE,
+        width: '92%',
+        dragBar: true,
+        backgroundColor: this.c().surface,
+        title: { title: $r('app.string.history_title') },
+        onDisappear: () => {
+          this.historySheet = false;
         }
       })
       .bindSheet($$this.aiSheet, this.aiSheetContent(), {
@@ -585,6 +654,12 @@ export struct MarkdownEditor {
         MenuItem({ content: $r('app.string.kn_next_daily') })
           .onClick(() => this.openAdjacentDaily(1))
       }
+      MenuItem({ content: $r('app.string.history_menu') })
+        .onClick(() => {
+          this.session.saveNow();
+          this.historySheet = true;
+        })
+        .id('versionHistory')
       MenuItem({ content: $r('app.string.rename') })
         .onClick(() => {
           this.renaming = true;
@@ -679,8 +754,14 @@ export struct MarkdownEditor {
         this.richReady = true;
         this.applyStyledText(this.resumeCaret >= 0 ? this.resumeCaret : this.initialCaret());
       })
-      .onSelectionChange((range: RichEditorRange) => this.onCaretMoved(this.live.map.toText(range.start ?? 0)))
+      .onSelectionChange((range: RichEditorRange) => {
+        const start = this.live.map.toText(range.start ?? 0);
+        this.onCaretMoved(start);
+        // M8: offsets in the note's text, as the other editors use them.
+        CollabCenter.cursor(start, this.live.map.toText(range.end ?? range.start ?? 0));
+      })
       .onAreaChange((oldArea: Area, newArea: Area) => this.onEditorWidth(Number(newArea.width)))
+      .onDrop((event: DragEvent) => this.dropHere(event))
       .id('noteEditor')
   }
 
@@ -913,8 +994,78 @@ export struct MarkdownEditor {
       onOpenNote: (path: string, line: number) => {
         this.infoSheet = false;
         this.onOpenNote(path, line);
+      },
+      tab: this.infoTab,
+      onTab: (tab: string) => {
+        this.infoTab = tab;
+      },
+      onOpenGraphNode: (node: GraphNode) => this.openGraphNode(node),
+      onExpandGraph: () => {
+        this.infoSheet = false;
+        this.graphCover = true;
       }
     })
+  }
+
+  @Builder
+  graphCoverContent() {
+    Column() {
+      Row() {
+        Text(this.title)
+          .fontSize(TypeSize.headline)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+        Button({ type: ButtonType.Circle, stateEffect: true }) {
+          InkIcon({ path: IconPaths.close, color: this.c().onSurface })
+        }
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        .backgroundColor(Color.Transparent)
+        .accessibilityText($r('app.string.graph_close'))
+        .onClick(() => {
+          this.graphCover = false;
+        })
+        .id('graphClose')
+      }
+      .width('100%')
+      .padding({ left: Spacing.s4, right: Spacing.s2, top: Spacing.s2, bottom: Spacing.s2 })
+      if (this.graphCover) {
+        NoteGraphView({
+          notePath: this.session.path,
+          expanded: true,
+          onOpen: (node: GraphNode) => this.openGraphNode(node)
+        })
+          .layoutWeight(1)
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.c().surface)
+    .id('graphCover')
+  }
+
+  /**
+   * MD-22: a note opens with its graph shown, other items in their viewers, and a link to a note
+   * that doesn't exist yet makes that note first, like tapping the link.
+   */
+  private openGraphNode(node: GraphNode): void {
+    if (node.depth === 0) {
+      return;
+    }
+    this.graphCover = false;
+    this.infoSheet = false;
+    if (node.kind === 'missing') {
+      AppStorage.setOrCreate<boolean>(GRAPH_FOLLOWS, true);
+      this.openTarget(node.path);
+    } else {
+      if (node.kind === 'note') {
+        AppStorage.setOrCreate<boolean>(GRAPH_FOLLOWS, true);
+      }
+      this.openPath(node.path);
+    }
   }
 
   // Text and styling
@@ -1227,7 +1378,23 @@ export struct MarkdownEditor {
    * cursor (or selection) stays on the same text: it moves only by what was inserted or removed
    * before it.
    */
+  /** While following someone in this note: their first visible place, at the caret (this editor
+   * has no other way to scroll to a text offset). */
+  onFollow(): void {
+    const t = CollabCenter.followTarget();
+    if (t === null || t.item !== this.notePath || t.top === null) {
+      this.followedTop = -1;
+      return;
+    }
+    if (t.top === this.followedTop || !this.richReady || this.mode === 'reading') {
+      return;
+    }
+    this.followedTop = t.top;
+    this.rich.setCaretOffset(this.live.map.toDisplay(Math.min(t.top, this.session.text.length)));
+  }
+
   private onRemoteChange(path: string): void {
+    this.authorsVersion++;
     if (!this.loaded || !concerns(path, this.session.path)) {
       return;
     }
@@ -1333,6 +1500,42 @@ export struct MarkdownEditor {
     this.applyStyledText(edit.caret);
     clearTimeout(this.restyleTimer);
     this.restyleTimer = setTimeout(() => this.refresh(false), RESTYLE_DELAY_MS);
+  }
+
+  @Builder
+  historySheetContent() {
+    if (this.historySheet) {
+      HistoryPanel({
+        path: this.session.path,
+        onRestored: (version: NoteVersion) => this.afterRestore(version)
+      })
+    }
+  }
+
+  /** A version was restored: the core changed the note, so the editor takes its text again. */
+  private afterRestore(version: NoteVersion): void {
+    this.historySheet = false;
+    const caret = this.richReady ? this.caretText() : 0;
+    this.session.reload();
+    this.spans = markdownSpans(this.session.text);
+    this.refresh(false);
+    this.applyStyledText(Math.min(caret, this.session.text.length));
+    promptAction.showToast({
+      message: $r('app.string.history_restored_toast', versionMoment(version.timeMs)),
+      duration: 3000
+    });
+  }
+
+  /** Closing the note saves a version when it changed (ORG-12). */
+  private checkpoint(path: string): void {
+    if (path.length === 0) {
+      return;
+    }
+    try {
+      new HistoryApi(appLibrary(getContext(this))).checkpointNote(path);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'checkpointNote failed: %{public}s', errorText(e));
+    }
   }
 
   private undoRedo(back: boolean): void {
@@ -1547,6 +1750,52 @@ export struct MarkdownEditor {
     const lead = lineEmpty ? '' : '\n';
     const insert = `${lead}${snippet}`;
     this.applyEdit(new LineEdit(at, lineEmpty ? b[1] - b[0] : 0, insert, at + lead.length + caretInSnippet));
+  }
+
+  // M9: drops from the other side of a split view or another app
+
+  /**
+   * Text goes in at the caret; an image, or a lasso selection drawn as a picture, is copied
+   * into the note's folder and embedded on its own line.
+   */
+  private dropHere(event: DragEvent): void {
+    const content = readDrop(event);
+    if (content.isEmpty() || !this.loaded) {
+      event.setResult(DragResult.DROP_DISABLED);
+      return;
+    }
+    if (content.inkj.length > 0 || content.images.length > 0) {
+      this.embedDropped(content);
+    } else {
+      const at = this.caretText();
+      this.applyEdit(new LineEdit(at, 0, content.text, at + content.text.length));
+    }
+    event.setResult(DragResult.DRAG_SUCCESSFUL);
+  }
+
+  private async embedDropped(content: DropContent): Promise<void> {
+    const dir = getContext(this).cacheDir;
+    const name = `Drop ${Date.now()}`;
+    let file = '';
+    if (content.inkj.length > 0) {
+      file = await svgToPng(fragmentSvg(content.inkj), dir, name);
+    }
+    if (file.length === 0 && content.images.length > 0) {
+      file = copyDropped(content.images[0], dir, name);
+    }
+    if (file.length === 0) {
+      return;
+    }
+    try {
+      const item = LibraryApi.of(getContext(this)).importFile(file, folderOf(this.session.path));
+      const slash = item.path.lastIndexOf('/');
+      const embed = `![[${slash < 0 ? item.path : item.path.substring(slash + 1)}]]`;
+      this.insertAtLine(embed, embed.length);
+      bumpLibrary();
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'drop into note failed: %{public}s', errorText(e));
+      this.toast($r('app.string.toast_failed'));
+    }
   }
 
   private insertCallout(type: string): void {
@@ -1868,6 +2117,8 @@ export struct MarkdownEditor {
       const renamed = appLibrary(getContext(this)).titleFromHeading(path, untitled);
       if (renamed !== null && renamed !== undefined) {
         bumpLibrary();
+        // M9: a tab of the note follows the new name.
+        this.onRenamed(renamed.path);
       }
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'name from heading: %{public}s', errorText(e));

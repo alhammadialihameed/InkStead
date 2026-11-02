@@ -12,20 +12,35 @@
 //! from the apps return at once; only [`JoinPending::finish`] and
 //! [`recover_library`] wait for the network.
 
+pub(crate) mod authors;
 pub(crate) mod blobs;
 pub(crate) mod cloud;
+pub(crate) mod collab;
 pub(crate) mod config;
 pub(crate) mod crypto;
 pub(crate) mod derived;
 pub(crate) mod engine;
+pub(crate) mod follow;
 pub(crate) mod http;
 pub(crate) mod lan;
+pub(crate) mod memberlog;
 pub(crate) mod mesh;
+pub(crate) mod mount;
 pub(crate) mod pairing;
+pub(crate) mod presence;
 pub(crate) mod roster;
 pub(crate) mod store;
 pub(crate) mod trace;
 pub(crate) mod transport;
+
+pub use authors::{AuthorSpan, StrokeAuthor};
+pub use collab::{
+    Invite, InviteJoin, InviteLink, JoinRequest, LibraryFolder, Member, MemberRole, libraries_in,
+    parse_invite_link, start_invite_join,
+};
+pub use follow::FollowTarget;
+pub use mount::{Mount, MountKind, resolve_mount};
+pub use presence::{CursorRange, LiveStroke, PagePoint, PageRect, Peer};
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -42,7 +57,6 @@ use self::config::{Shared, SyncConfig};
 use self::crypto::{BoxKey, SignKey, person_meta_key, random, recovery_keys, seal};
 use self::engine::{Engine, seal_meta};
 use self::http::{Api, split_invite};
-use crate::crdt::stored_state;
 use crate::error::{Error, Result};
 use crate::library::{
     ChangeKind, DEVICE_NAME_KEY, INKSTEAD_DIR, LIBRARY_FILE, Library, OpenOptions,
@@ -177,8 +191,8 @@ fn enqueue_everything(lib: &Library) -> Result<()> {
             // its own document now.
             continue;
         }
-        if let Some(state) = stored_state(lib.log(), &doc)? {
-            lib.cache.push_outbox(&doc, &state, now)?;
+        for (wire, data) in crate::crdt::outgoing_state(lib.log(), &doc)? {
+            lib.cache.push_outbox(&wire, &data, now)?;
         }
     }
     Ok(())
@@ -209,11 +223,14 @@ pub(crate) async fn upload_recovery(api: &Api, token: &str, shared: &Shared) -> 
     Ok(())
 }
 
-/// Registers the person, this device and the library space (the first
-/// device of a library). Safe to repeat.
-pub(crate) async fn register(engine: &Engine) -> Result<()> {
-    let cfg = engine.config();
-    let api = &engine.api;
+/// Registers the person with this device as its first device and returns
+/// the device's token. A space invite id stands in for a server invite
+/// (`docs/collaboration.md` 3.2). Safe to repeat.
+pub(crate) async fn register_person(
+    api: &Api,
+    cfg: &SyncConfig,
+    space_invite: Option<&[u8]>,
+) -> Result<String> {
     let device = cfg.device();
     let identity = cfg.shared.identity();
     let meta = seal_meta(
@@ -247,6 +264,9 @@ pub(crate) async fn register(engine: &Engine) -> Result<()> {
     if let Some(invite) = &cfg.invite {
         body["invite"] = json!(invite);
     }
+    if let Some(id) = space_invite {
+        body["space_invite"] = json!(b64_encode(id));
+    }
     let v = api
         .json(Method::POST, "/v1/persons", None, Some(body))
         .await?;
@@ -258,6 +278,17 @@ pub(crate) async fn register(engine: &Engine) -> Result<()> {
         token.clone(),
         v["expires_ms"].as_i64().unwrap_or(now_ms() + 3_000_000),
     );
+    Ok(token)
+}
+
+/// Registers the person, this device and the library space (the first
+/// device of a library). Safe to repeat.
+pub(crate) async fn register(engine: &Engine) -> Result<()> {
+    let cfg = engine.config();
+    let api = &engine.api;
+    let device = cfg.device();
+    let identity = cfg.shared.identity();
+    let token = register_person(api, &cfg, None).await?;
     let member = MembershipEntry {
         idx: 0,
         prev_hash: Vec::new(),
@@ -331,10 +362,14 @@ impl Library {
             .inner
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .replace(engine);
+            .replace(Arc::clone(&engine));
         if let Some(old) = old {
             old.stop();
         }
+        // The engine's own first look for files without a reference ran
+        // before the library knew the engine, so it did nothing; the next
+        // one is 20 seconds away.
+        engine.run_blobs();
         self.notify(ChangeKind::Status, None);
         Ok(())
     }
@@ -555,13 +590,16 @@ impl Library {
     }
 
     /// Compacts this device's log now: every document's records become one.
+    /// The texts of pruned versions (ORG-12) are left out.
     pub fn compact_log(&self) -> Result<usize> {
-        self.log().compact(&Default::default())
+        let drop = crate::history::pruned_docs(self.log())?;
+        self.log().compact(&drop)
     }
 
     /// The app came back: the folder is read again for changes made
     /// outside Inkstead (SYN-02), and sync reconnects.
     pub fn resume(&self) -> Result<()> {
+        self.ingest_shared_log()?;
         {
             let _guard = self.lock_tree();
             self.write_dirty()?;
@@ -719,27 +757,11 @@ async fn revoke(engine: &Arc<Engine>, device_pk: &[u8]) -> Result<()> {
             Vec::new(),
         )
         .await?;
-    // A new key for the devices that remain.
-    let epoch = cfg.shared.current_epoch() + 1;
-    let key: [u8; 32] = random();
-    let list = engine.refresh_devices().await?;
-    let mut boxes = Vec::new();
-    for d in list.active() {
-        boxes.push(json!({ "device": b64_encode(&d.device_pk), "sealed": b64_encode(&seal(&key, &d.box_pk)?) }));
-    }
-    engine
-        .api
-        .json(
-            Method::PUT,
-            &format!("/v1/spaces/{}/keyboxes", b64_encode(&cfg.shared.space_id)),
-            Some(&token),
-            Some(json!({ "epoch": epoch, "keyboxes": boxes })),
-        )
-        .await?;
-    engine.update_config(|c| c.shared.set_key(epoch, &key))?;
-    upload_recovery(&engine.api, &token, &engine.config().shared).await?;
-    engine.sync_now();
-    Ok(())
+    // A new key for the devices that remain, other people's included
+    // (docs/collaboration.md 9).
+    engine.refresh_devices().await?;
+    let _ = collab::refresh_members(engine).await;
+    collab::rotate_key(engine).await
 }
 
 /// Prepares `target_dir` for a library that comes from another device:
@@ -789,6 +811,7 @@ fn finish_join(target_dir: &str, app_data_dir: &str, cfg: SyncConfig) -> Result<
         OpenOptions {
             device_id: None,
             app_data_dir: Some(app_data),
+            ..Default::default()
         },
     )?;
     if let Some(engine) = lib.sync_engine() {
@@ -997,6 +1020,45 @@ pub fn start_join_from_cloud(
         &boxes,
         name,
         platform,
+    ))?;
+    Ok(JoinPending {
+        confirm_code: joining.confirm_code.clone(),
+        state: Mutex::new(Some(JoinState {
+            joining: Joining::Cloud(joining),
+            device_seed,
+            box_seed,
+            device_name: name.to_owned(),
+            platform: platform.to_owned(),
+            target_dir: target_dir.to_owned(),
+            app_data_dir: app_data_dir.to_owned(),
+        })),
+        cancelled: tokio::sync::Notify::new(),
+    })
+}
+
+/// Joins a library on a new device through a folder provider (iCloud,
+/// M8): `folder` is the same folder the library's other devices sync
+/// through (`<ubiquity container>/Sync`). Then the same [`JoinPending`]
+/// flow as [`start_join_from_cloud`].
+pub fn start_join_from_folder(
+    provider: transport::CloudProvider,
+    folder: &str,
+    target_dir: &str,
+    app_data_dir: &str,
+    device_name: &str,
+    platform: &str,
+) -> Result<JoinPending> {
+    platform_ok(platform)?;
+    let name = device_name.trim();
+    if name.is_empty() {
+        return Err(Error::InvalidArgument("give this device a name".into()));
+    }
+    let device_seed: [u8; 32] = random();
+    let box_seed: [u8; 32] = random();
+    let device = SignKey::from_seed(&device_seed);
+    let boxes = BoxKey::from_seed(&box_seed);
+    let joining = runtime().block_on(cloud::start_folder_join(
+        provider, folder, &device, &boxes, name, platform,
     ))?;
     Ok(JoinPending {
         confirm_code: joining.confirm_code.clone(),

@@ -83,6 +83,36 @@ pub struct LibraryItem {
     pub child_count: u32,
     /// The `book.json` id (`b-...`), for notebooks only.
     pub notebook_id: Option<String>,
+    /// An encrypted note (`.md.age`) or folder (SYN-23).
+    pub encrypted: bool,
+    /// M9: a folder's color, a palette name (`crate::looks::FOLDER_COLORS`).
+    pub color: Option<String>,
+    /// M9: a folder's symbol (`crate::looks::FOLDER_SYMBOLS`).
+    pub symbol: Option<String>,
+    /// M9: a notebook's cover: `page`, `builtin:<id>` or `image:assets/...`;
+    /// `None` for the default. Draw it with `Library::notebook_cover`.
+    pub cover: Option<String>,
+    /// M9: pinned to the top of its folder and to the home screen.
+    pub pinned: bool,
+    /// M9: a locked notebook (PAG-25); always `encrypted` too. Ask
+    /// `Library::notebook_access` before opening it.
+    pub locked: bool,
+    /// M9: a locked notebook that may not open now, while titles of locked
+    /// notebooks are hidden (the default): show "Locked notebook" instead
+    /// of `name`, here and wherever the item is named (Recent, tabs).
+    pub title_hidden: bool,
+}
+
+/// A note's name without `.md` or `.md.age`.
+pub fn note_stem(name: &str) -> &str {
+    let lower = name.to_lowercase();
+    if lower.ends_with(".md.age") {
+        &name[..name.len() - 7]
+    } else if lower.ends_with(".md") {
+        &name[..name.len() - 3]
+    } else {
+        name
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -216,12 +246,14 @@ pub(crate) fn classify(
         return None;
     }
     Some(if is_dir {
-        if name.ends_with(".ink") && dir.join(name).join(BOOK_FILE).is_file() {
+        if name.ends_with(".ink")
+            && crate::vault::files::file_exists(&dir.join(name).join(BOOK_FILE))
+        {
             ItemKind::Notebook
         } else {
             ItemKind::Folder
         }
-    } else if name.ends_with(".md") {
+    } else if name.ends_with(".md") || crate::vault::is_encrypted_path(name) {
         ItemKind::Note
     } else if is_text_name(name) && looks_like_text(&dir.join(name)) {
         ItemKind::Text
@@ -230,6 +262,24 @@ pub(crate) fn classify(
     } else {
         ItemKind::File
     })
+}
+
+/// The kind of a file that is not on the device yet, by its name alone.
+fn classify_absent(lib: &Library, dir: &Path, rel: &str, name: &str) -> Option<ItemKind> {
+    if lib.ignore().is_ignored(rel, false) || is_companion(lib, dir, rel, name) {
+        return None;
+    }
+    Some(
+        if name.ends_with(".md") || crate::vault::is_encrypted_path(name) {
+            ItemKind::Note
+        } else if is_text_name(name) {
+            ItemKind::Text
+        } else if name.ends_with(".inkj") {
+            ItemKind::InkBlock
+        } else {
+            ItemKind::File
+        },
+    )
 }
 
 /// A visible item found while walking the library.
@@ -249,6 +299,7 @@ impl Library {
     ) -> Result<Vec<(String, std::path::PathBuf, ItemKind)>> {
         let dir = paths::fs_path(self.root(), rel);
         let mut out = Vec::new();
+        let mut stand_ins = Vec::new();
         for entry in fs::read_dir(&dir).at(&dir)?.filter_map(|e| e.ok()) {
             let Some(name) = entry.file_name().to_str().map(nfc) else {
                 continue;
@@ -259,6 +310,20 @@ impl Library {
             let child = paths::join(rel, &name);
             if let Some(kind) = classify(self, &dir, &child, &name, ft) {
                 out.push((child, entry.path(), kind));
+            } else if self.is_cloud_folder()
+                && ft.is_file()
+                && let Some(target) = crate::cloudfolder::placeholder_target(&name)
+            {
+                // A file the provider has not brought yet stands for itself.
+                let child = paths::join(rel, target);
+                if let Some(kind) = classify_absent(self, &dir, &child, target) {
+                    stand_ins.push((child, entry.path(), kind));
+                }
+            }
+        }
+        for item in stand_ins {
+            if !out.iter().any(|(c, _, _)| *c == item.0) {
+                out.push(item);
             }
         }
         Ok(out)
@@ -277,13 +342,19 @@ impl Library {
             size: if meta.is_file() { meta.len() } else { 0 },
             child_count: 0,
             notebook_id: None,
+            encrypted: false,
+            color: None,
+            symbol: None,
+            cover: None,
+            pinned: false,
+            locked: false,
+            title_hidden: false,
         };
+        self.fill_looks(&mut item);
         match kind {
             ItemKind::Note => {
-                item.name = file_name
-                    .strip_suffix(".md")
-                    .unwrap_or(&file_name)
-                    .to_owned();
+                item.name = note_stem(&file_name).to_owned();
+                item.encrypted = crate::vault::is_encrypted_path(&file_name);
             }
             ItemKind::Notebook => {
                 let book_path = abs.join(BOOK_FILE);
@@ -301,12 +372,29 @@ impl Library {
                         .strip_suffix(".ink")
                         .unwrap_or(&file_name)
                         .to_owned();
+                    // An encrypted notebook (SYN-23): the id is in the manifest.
+                    item.notebook_id = self
+                        .tree()
+                        .id_at(rel)
+                        .and_then(|id| self.tree().entry(id).and_then(|e| e.notebook.clone()));
                 }
+                item.encrypted = crate::vault::files::folder_is_sealed(abs);
+                item.locked = item
+                    .notebook_id
+                    .as_deref()
+                    .is_some_and(|nb| self.log().vault().is_locked_book(nb));
+                item.title_hidden = item
+                    .notebook_id
+                    .as_deref()
+                    .is_some_and(|nb| self.log().vault().hides_title(nb));
                 item.size = dir_size(abs);
                 let mut newest = 0;
                 for entry in fs::read_dir(abs).at(abs)?.filter_map(|e| e.ok()) {
                     let name = entry.file_name();
                     let name = name.to_string_lossy();
+                    let name = name
+                        .strip_suffix(crate::vault::ENCRYPTED_EXT)
+                        .unwrap_or(&name);
                     if (name == BOOK_FILE || name.ends_with(".inkj"))
                         && let Ok(m) = entry.metadata()
                     {
@@ -319,6 +407,9 @@ impl Library {
             }
             ItemKind::Folder => {
                 item.child_count = self.read_folder(rel).map(|c| c.len()).unwrap_or(0) as u32;
+                if !rel.is_empty() && self.log().vault().is_set_up() {
+                    item.encrypted = self.is_encrypted(rel).unwrap_or(false);
+                }
             }
             ItemKind::File | ItemKind::Text => {}
             ItemKind::InkBlock => {}
@@ -356,9 +447,9 @@ impl Library {
         Ok((item.path, abs))
     }
 
-    /// The visible items of a folder, sorted. Hidden entries (names starting
-    /// with `.`, `.inksteadignore` matches, symbolic links, PDF and EPUB
-    /// companions) are left out.
+    /// The visible items of a folder, sorted, pinned items first (M9).
+    /// Hidden entries (names starting with `.`, `.inksteadignore` matches,
+    /// symbolic links, PDF and EPUB companions) are left out.
     pub fn list_folder(&self, path: &str, sort: SortOrder) -> Result<Vec<LibraryItem>> {
         let (rel, _) = self.folder_dir(path)?;
         let mut items = Vec::new();
@@ -373,6 +464,8 @@ impl Library {
             }
         }
         sort_items(&mut items, sort);
+        // Stable, so each group keeps the chosen order.
+        items.sort_by_key(|i| !i.pinned);
         Ok(items)
     }
 
@@ -431,10 +524,21 @@ impl Library {
         let title = nfc(title.trim());
         let name = unique_name(&dir, &safe_file_stem(&title), ".md")?;
         let rel = paths::join(&parent, &name);
+        // A note in an encrypted folder is encrypted right away, which
+        // needs the key.
+        let encrypt = self.in_encrypted_folder(&rel);
+        if encrypt && !self.log().vault().is_unlocked() {
+            return Err(Error::Locked);
+        }
         let content = format!("# {title}\n");
         crate::util::write_atomic(&dir.join(&name), content.as_bytes())?;
         let id = self.register_new(&rel, ItemKind::Note, None)?;
         self.adopt_note_file(&id, &rel, true)?;
+        let rel = if encrypt {
+            self.encrypt_if_in_folder(&rel)?
+        } else {
+            rel
+        };
         self.index_refresh(&[rel.as_str()]);
         self.notify(ChangeKind::Tree, None);
         self.item(&rel)
@@ -474,8 +578,13 @@ impl Library {
         let new_name = nfc(new_name.trim());
         let disk_name = match item.kind {
             ItemKind::Note => {
-                let stem = new_name.strip_suffix(".md").unwrap_or(&new_name);
-                format!("{}.md", safe_file_stem(stem))
+                let stem = note_stem(&new_name);
+                let ext = if crate::vault::is_encrypted_path(&item.path) {
+                    ".md.age"
+                } else {
+                    ".md"
+                };
+                format!("{}{ext}", safe_file_stem(stem))
             }
             ItemKind::Notebook => format!("{}.{NOTEBOOK_EXTENSION}", safe_file_stem(&new_name)),
             ItemKind::Folder => safe_file_stem(&new_name),

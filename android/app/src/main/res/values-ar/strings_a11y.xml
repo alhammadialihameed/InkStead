@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="a11y_page_of">الصفحة %1$d من %2$d</string>
+    <string name="a11y_page">الصفحة %1$d</string>
+    <string name="a11y_page_empty">صفحة فارغة</string>
+    <plurals name="a11y_strokes">
+        <item quantity="zero">%d خط</item>
+        <item quantity="one">خط واحد</item>
+        <item quantity="two">خطان</item>
+        <item quantity="few">%d خطوط</item>
+        <item quantity="many">%d خطًا</item>
+        <item quantity="other">%d خط</item>
+    </plurals>
+    <string name="a11y_page_handwriting">%1$s. الكتابة اليدوية: %2$s</string>
+    <string name="a11y_saved">تم الحفظ</string>
+    <string name="a11y_notebook_locked">تم قفل الدفتر</string>
+    <string name="a11y_encryption_locked">تم قفل الملاحظات المشفرة</string>
+    <string name="a11y_app_locked">Inkstead مقفل</string>
+    <string name="a11y_sync_up_to_date">المزامنة: محدَّثة</string>
+    <string name="a11y_sync_offline">المزامنة: غير متصل</string>
+    <string name="a11y_sync_attention">المزامنة تحتاج إلى انتباه</string>
+    <string name="a11y_sync_attention_detail">المزامنة تحتاج إلى انتباه: %1$s</string>
+    <string name="a11y_color_black">أسود</string>
+    <string name="a11y_color_gray">رمادي</string>
+    <string name="a11y_color_blue">أزرق</string>
+    <string name="a11y_color_light_blue">أزرق فاتح</string>
+    <string name="a11y_color_red">أحمر</string>
+    <string name="a11y_color_pink">وردي</string>
+    <string name="a11y_color_green">أخضر</string>
+    <string name="a11y_color_olive">زيتوني</string>
+    <string name="a11y_color_orange">برتقالي</string>
+    <string name="a11y_color_brown">بني</string>
+    <string name="a11y_color_purple">بنفسجي</string>
+    <string name="a11y_color_white">أبيض</string>
+    <string name="a11y_color_yellow">أصفر</string>
+    <string name="a11y_color_light_green">أخضر فاتح</string>
+    <string name="a11y_color_light_pink">وردي فاتح</string>
+    <!-- Objects on a page and Recognize this page (UI-20 item 8). -->
+    <string name="a11y_text_box">مربع نص: %1$s</string>
+    <string name="a11y_image">صورة: %1$s</string>
+    <string name="a11y_image_no_alt">صورة، بلا وصف</string>
+    <string name="a11y_recognize_page">التعرّف على هذه الصفحة</string>
+    <string name="a11y_recognizing_page">جارٍ التعرّف على الصفحة…</string>
+    <string name="a11y_page_recognized">الكتابة اليدوية: %1$s</string>
+    <string name="a11y_no_handwriting">لم يُتعرَّف على كتابة يدوية</string>
+    <string name="a11y_recognize_failed">تعذّر التعرّف على الصفحة</string>
+</resources>

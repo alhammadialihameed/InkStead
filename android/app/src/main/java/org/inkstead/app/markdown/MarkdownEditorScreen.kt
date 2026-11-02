@@ -37,8 +37,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,6 +83,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.graph.GraphDialog
+import org.inkstead.app.graph.GraphFollow
+import org.inkstead.app.graph.GraphNode
+import org.inkstead.app.graph.GraphNodeKind
+import org.inkstead.app.graph.GraphPanel
+import org.inkstead.app.history.HistoryBridge
+import org.inkstead.app.history.VersionHistoryDialog
+import org.inkstead.app.history.versionMoment
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
@@ -101,6 +111,7 @@ import org.inkstead.app.study.CardMarkGutter
 import org.inkstead.app.study.CardMarkIcons
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.PlaceholderScreen
+import org.inkstead.app.ui.WidthClass
 import org.inkstead.app.ui.folderLabel
 import org.inkstead.app.ui.iconFor
 import org.inkstead.app.ui.isolate
@@ -120,9 +131,12 @@ import org.inkstead.app.knowledge.DailyNoteHeader
 import org.inkstead.app.knowledge.dailyDateOf
 import org.inkstead.app.knowledge.InsertTemplateFlow
 import org.inkstead.app.ui.OpenDoc
+import org.inkstead.app.workspace.noteDropTarget
 import org.inkstead.app.tasks.ChecklistView
 import org.inkstead.app.tasks.isChecklist
 import org.inkstead.app.slides.SlidesPdf
+import org.inkstead.app.collab.authorTint
+import org.inkstead.app.collab.peerCursors
 
 /** Where the editor sends the user. */
 class NoteNavigation(
@@ -160,9 +174,14 @@ fun MarkdownEditorScreen(
         return
     }
     val (session, saver) = opened
+    val view = androidx.compose.ui.platform.LocalView.current
     DisposableEffect(session) {
+        session.onSaved = { view.post { org.inkstead.app.a11y.Announcer.saved(view) } }
         onDispose {
+            session.onSaved = {}
             saver.shutdown()
+            // Closing the note saves a version when it changed (ORG-12).
+            HistoryBridge.checkpointLater(repository.library, session.path)
             // "Untitled" becomes the first heading once the note has one.
             repository.nameFromHeading(session.path, context.getString(R.string.new_note_name))
         }
@@ -208,12 +227,16 @@ private fun NoteEditor(
     var canRedo by remember(session) { mutableStateOf(session.canRedo) }
     var outlineOpen by remember { mutableStateOf(false) }
     var infoOpen by remember { mutableStateOf(false) }
+    // M9: the local graph (MD-22), on its own tab of the info panel and full screen.
+    var infoTab by remember { mutableStateOf(InfoTab.Info) }
+    var graphFullScreen by remember { mutableStateOf(false) }
     var suggestions by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     var page by remember { mutableStateOf<String?>(null) }
     val noteBlocks = rememberNoteBlocks(value.text)
     val checklist = remember(value.text.take(300)) { isChecklist(value.text) }
     var checklistAsText by remember(session) { mutableStateOf(false) }
     var insertingTemplate by remember { mutableStateOf(false) }
+    var showsHistory by remember { mutableStateOf(false) }
     val knowledgeSettings = remember { KnowledgeSettings.forApp(context) }
     val dailyDate = remember(path) { dailyDateOf(path, knowledgeSettings[KnowledgeSettings.DAILY_FOLDER]) }
     val taskSyntaxDataview = knowledgeSettings[KnowledgeSettings.TASKS_SYNTAX] == "dataview"
@@ -231,6 +254,56 @@ private fun NoteEditor(
     val cardMarks = org.inkstead.app.study.rememberCardMarks(repository, path, value.text)
     val focus = remember { FocusRequester() }
     val title = session.title
+
+    // M8: presence (SYN-26). This note is on screen; others see the cursor, and this screen
+    // shows theirs and who else has the note open.
+    val collab = org.inkstead.app.collab.rememberCollabService(repository)
+    org.inkstead.app.collab.PresenceView(collab, path)
+    LaunchedEffect(collab, value.selection) {
+        runCatching { collab?.presenceCursor(org.inkstead.app.collab.CursorRange(value.selection.start, value.selection.end)) }
+    }
+    val allPeers = org.inkstead.app.collab.rememberPeers(repository, collab)
+    val peersHere = org.inkstead.app.collab.CollabText.peersOn(allPeers, path)
+    // M8: Follow and "Show authors" (SYN-26).
+    val collabState = org.inkstead.app.collab.rememberCollabViewState(repository, collab)
+    val noteScroll = rememberScrollState()
+    var authorSpans by remember { mutableStateOf(emptyList<org.inkstead.app.collab.AuthorSpan>()) }
+    LaunchedEffect(collab, collabState.showAuthors, repository.revision, value.text.length) {
+        if (collab == null || !collabState.showAuthors) {
+            authorSpans = emptyList()
+            return@LaunchedEffect
+        }
+        // Who wrote what is read once typing rests.
+        delay(800)
+        authorSpans = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { collab.textAuthors(path) }
+    }
+    // The first visible place goes to people who follow; following someone scrolls to theirs.
+    var followScrolling by remember { mutableStateOf(false) }
+    LaunchedEffect(noteScroll.value) {
+        if (followScrolling) return@LaunchedEffect
+        val layout = textLayout ?: return@LaunchedEffect
+        val top = runCatching { layout.getOffsetForPosition(androidx.compose.ui.geometry.Offset(0f, noteScroll.value.toFloat())) }.getOrNull()
+        runCatching { collab?.presenceScroll(top) }
+    }
+    LaunchedEffect(noteScroll.isScrollInProgress) {
+        if (noteScroll.isScrollInProgress && !followScrolling && collabState.followTarget != null) collabState.unfollow()
+    }
+    LaunchedEffect(collabState.followTarget?.top, collabState.followTarget?.item) {
+        val target = collabState.followTarget ?: return@LaunchedEffect
+        if (target.item != path) {
+            target.item?.let { navigation.onOpenPath(it, null) }
+            return@LaunchedEffect
+        }
+        val top = target.top ?: return@LaunchedEffect
+        val layout = textLayout ?: return@LaunchedEffect
+        val y = runCatching { layout.getLineTop(layout.getLineForOffset(top.coerceIn(0, layout.layoutInput.text.length))) }.getOrNull() ?: return@LaunchedEffect
+        followScrolling = true
+        try {
+            noteScroll.animateScrollTo(y.toInt())
+        } finally {
+            followScrolling = false
+        }
+    }
 
     // A reminder typed or changed in the text (`(@2026-10-27 09:00)`) is scheduled once the note
     // has saved; only the picker used to schedule, so typed reminders waited for the next restart.
@@ -288,6 +361,14 @@ private fun NoteEditor(
     }
     LaunchedEffect(session) {
         if (line != null && view != NoteView.Reading) runCatching { focus.requestFocus() }
+    }
+    // A note opened from the graph shows its graph too.
+    LaunchedEffect(session) {
+        if (GraphFollow.pending) {
+            GraphFollow.pending = false
+            infoTab = InfoTab.Graph
+            infoOpen = true
+        }
     }
 
     fun refreshHistory() {
@@ -390,6 +471,26 @@ private fun NoteEditor(
     fun linkName(item: LibraryItem): String =
         if (item.kind == ItemKind.File) LibraryPaths.fileName(item.path) else item.name
 
+    /**
+     * Opens a node of the local graph: a note with its graph shown, other items in their viewers,
+     * and a link to a note that doesn't exist yet makes that note first, like tapping the link.
+     */
+    fun openGraphNode(node: GraphNode) {
+        if (node.depth == 0) return
+        graphFullScreen = false
+        when (node.kind) {
+            GraphNodeKind.Note -> {
+                GraphFollow.pending = true
+                navigation.onOpenPath(node.path, null)
+            }
+            GraphNodeKind.Missing -> {
+                GraphFollow.pending = true
+                openTarget(node.path)
+            }
+            GraphNodeKind.Notebook, GraphNodeKind.File -> navigation.onOpenPath(node.path, null)
+        }
+    }
+
     /** Turns an unlinked mention into a wikilink in the other note. */
     fun linkMention(ref: LinkRef) {
         scope.launch {
@@ -465,9 +566,11 @@ private fun NoteEditor(
             .then(shortcuts)
             .testTag("markdownEditor"),
     ) {
-        val wide = maxWidth >= 840.dp
+        val width = WidthClass.of(maxWidth)
+        val wide = width == WidthClass.Expanded
         Column(Modifier.fillMaxSize()) {
             NoteTitleBar(
+                compact = width.isCompact,
                 title = title,
                 folder = LibraryPaths.parentOf(path),
                 view = view,
@@ -487,10 +590,15 @@ private fun NoteEditor(
                         onPresent = { KnowledgeNav.openDoc(OpenDoc.Knowledge(KnowledgeRoutes.SLIDES, path)) },
                         onExportPdf = { scope.launch { SlidesPdf.export(context, repository, path, value.text) } },
                         aiItems = { close -> org.inkstead.app.ai.AiMenuItems(aiSheets, path, R.string.ai_ask_note, close) },
+                        onHistory = {
+                            session.saveNow()
+                            showsHistory = true
+                        },
                     )
                 },
             )
             HorizontalDivider(color = ink.outline)
+            org.inkstead.app.collab.CollabBar(collab, peersHere, allPeers, collabState, Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2))
             dailyDate?.let { date -> DailyNoteHeader(repository, path, date) { navigation.onOpenPath(it, null) } }
             Row(Modifier.weight(1f)) {
                 if (wide && outlineOpen) {
@@ -544,10 +652,17 @@ private fun NoteEditor(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
+                                // M9: text, images and lasso selections dragged from the other side of the workspace.
+                                .noteDropTarget(repository, path, onInsert = { insert ->
+                                    val t = value.text
+                                    val start = minOf(value.selection.start, value.selection.end)
+                                    val end = maxOf(value.selection.start, value.selection.end)
+                                    apply(TextEdit(t.substring(0, start) + insert + t.substring(end), start + insert.length, start + insert.length))
+                                }) { scope.launch { snackbar.showSnackbar(context.getString(R.string.ws_drop_failed)) } }
                                 // No stretch overscroll: it draws the column into an offscreen
                                 // layer, and a math WebView inside a layer crashes HWUI's GL
                                 // pipeline (GLFunctorDrawable) at the end of the note.
-                                .verticalScroll(rememberScrollState(), overscrollEffect = null),
+                                .verticalScroll(noteScroll, overscrollEffect = null),
                         ) {
                             val blocks = noteBlocks.forText(value.text)
                             if (view == NoteView.Live && blocks.isNotEmpty()) {
@@ -568,15 +683,31 @@ private fun NoteEditor(
                                             .padding(horizontal = Spacing.s6, vertical = Spacing.s4),
                                     )
                                 }
-                            } else BasicTextField(
+                            } else {
+                                val transformation = MarkdownTransformation(styled, formulas)
+                                // Other people's cursors sit on the laid-out text, so their offsets go through
+                                // the same mapping as the field's (inline formulas take less room).
+                                val withCursors = peersHere.any { it.cursor != null } || authorSpans.isNotEmpty()
+                                val mapping = remember(transformation, value.text, withCursors) {
+                                    if (!withCursors) {
+                                        androidx.compose.ui.text.input.OffsetMapping.Identity
+                                    } else {
+                                        transformation.filter(androidx.compose.ui.text.AnnotatedString(value.text)).offsetMapping
+                                    }
+                                }
+                                BasicTextField(
                                 value = value,
                                 onValueChange = ::onValueChange,
                                 textStyle = MarkdownBodyStyle.copy(color = ink.onSurface),
                                 cursorBrush = SolidColor(ink.accent),
-                                visualTransformation = MarkdownTransformation(styled, formulas),
+                                visualTransformation = transformation,
                                 onTextLayout = { textLayout = it },
                                 decorationBox = { inner ->
-                                    Box {
+                                    Box(
+                                        Modifier
+                                            .authorTint(if (collabState.showAuthors) authorSpans else emptyList(), value.text.length, mapping) { textLayout }
+                                            .peerCursors(peersHere, value.text.length, mapping) { textLayout },
+                                    ) {
                                         if (value.text.isEmpty()) {
                                             Text(stringResource(R.string.editor_placeholder), style = MarkdownBodyStyle, color = ink.onSurfaceMuted)
                                         }
@@ -591,7 +722,8 @@ private fun NoteEditor(
                                     .padding(horizontal = Spacing.s6, vertical = Spacing.s4)
                                     .focusRequester(focus)
                                     .testTag("noteText"),
-                            )
+                                )
+                            }
                         }
                         AnimatedVisibility(visible = suggestions.isNotEmpty() || queryText != null) {
                             LinkSuggestions(
@@ -617,6 +749,7 @@ private fun NoteEditor(
                             onTag = navigation.onTag,
                             modifier = Modifier.imePadding(),
                             extra = {
+                                org.inkstead.app.workspace.TextDragHandle(value.text.substring(minOf(value.selection.start, value.selection.end), maxOf(value.selection.start, value.selection.end)))
                                 natural?.let { nd -> NaturalDateChip(nd) { apply(applyNaturalDate(current(), nd, taskSyntaxDataview)) } }
                                 RichFormatButtons(
                                     env = blockEnv,
@@ -630,18 +763,49 @@ private fun NoteEditor(
                 }
                 if (wide && infoOpen && info != null) {
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                    InfoPanel(
-                        info = info,
-                        onOpenRef = { navigation.onOpenPath(it.sourcePath, it.line) },
-                        onTag = navigation.onTag,
-                        onLinkMention = ::linkMention,
-                        modifier = Modifier.width(320.dp).fillMaxHeight(),
-                    )
+                    Column(Modifier.width(320.dp).fillMaxHeight()) {
+                        InfoTabs(infoTab) { infoTab = it }
+                        if (infoTab == InfoTab.Graph) {
+                            GraphPanel(
+                                repository, path, onOpen = ::openGraphNode, onExpand = { graphFullScreen = true },
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
+                            InfoPanel(
+                                info = info,
+                                onOpenRef = { navigation.onOpenPath(it.sourcePath, it.line) },
+                                onTag = navigation.onTag,
+                                onLinkMention = ::linkMention,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
 
+        if (showsHistory) {
+            VersionHistoryDialog(
+                history = HistoryBridge.of(repository.library),
+                path = path,
+                onClose = { showsHistory = false },
+                onRestored = { version ->
+                    showsHistory = false
+                    val text = session.reload()
+                    value = TextFieldValue(text, TextRange(value.selection.start.coerceAtMost(text.length)))
+                    refreshHistory()
+                    val moment = versionMoment(version.timeMs, context.resources.configuration.locales[0])
+                    scope.launch {
+                        val result = snackbar.showSnackbar(
+                            context.getString(R.string.history_restored_toast, moment),
+                            actionLabel = context.getString(R.string.undo),
+                        )
+                        if (result == SnackbarResult.ActionPerformed) undo()
+                    }
+                },
+            )
+        }
         if (insertingTemplate) {
             InsertTemplateFlow(repository, path, title, onDismiss = { insertingTemplate = false }) { result ->
                 insertingTemplate = false
@@ -671,18 +835,39 @@ private fun NoteEditor(
             }
         }
         if (!wide && infoOpen && info != null) {
-            ModalBottomSheet(onDismissRequest = { infoOpen = false }, containerColor = ink.surfaceRaised) {
-                InfoPanel(
-                    info = info,
-                    onOpenRef = {
-                        infoOpen = false
-                        navigation.onOpenPath(it.sourcePath, it.line)
-                    },
-                    onTag = navigation.onTag,
-                    onLinkMention = ::linkMention,
-                    modifier = Modifier.heightIn(max = 560.dp),
-                )
+            // Fully open, so the graph's 480dp fit on a phone (M9).
+            ModalBottomSheet(
+                onDismissRequest = { infoOpen = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = ink.surfaceRaised,
+            ) {
+                InfoTabs(infoTab) { infoTab = it }
+                if (infoTab == InfoTab.Graph) {
+                    GraphPanel(
+                        repository, path,
+                        onOpen = {
+                            infoOpen = false
+                            openGraphNode(it)
+                        },
+                        onExpand = { graphFullScreen = true },
+                        modifier = Modifier.height(480.dp),
+                    )
+                } else {
+                    InfoPanel(
+                        info = info,
+                        onOpenRef = {
+                            infoOpen = false
+                            navigation.onOpenPath(it.sourcePath, it.line)
+                        },
+                        onTag = navigation.onTag,
+                        onLinkMention = ::linkMention,
+                        modifier = Modifier.heightIn(max = 560.dp),
+                    )
+                }
             }
+        }
+        if (graphFullScreen) {
+            GraphDialog(repository, path, title, onOpen = ::openGraphNode, onClose = { graphFullScreen = false })
         }
         org.inkstead.app.ai.AiSheetsHost(
             aiSheets,
@@ -739,6 +924,7 @@ private fun rememberNoteInfo(
 
 @Composable
 private fun NoteTitleBar(
+    compact: Boolean,
     title: String,
     folder: String,
     view: NoteView,
@@ -757,17 +943,21 @@ private fun NoteTitleBar(
     val ink = LocalInkColors.current
     val context = LocalContext.current
     var viewMenu by remember { mutableStateOf(false) }
+    // On a phone (M9) the outline is in the view menu, redo shows once there is something to
+    // redo and the buttons sit closer, so the title keeps some room.
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp),
         modifier = Modifier
             .fillMaxWidth()
             .height(60.dp)
             .background(ink.surface)
-            .padding(horizontal = Spacing.s3),
+            .padding(horizontal = if (compact) Spacing.s1 else Spacing.s3),
     ) {
         BarButton(R.drawable.ic_back, R.string.editor_back, onClick = onBack, tag = "noteBack")
-        BarButton(R.drawable.ic_sidebar, R.string.outline, pressed = outlineOpen, onClick = onOutline, tag = "toggleOutline")
+        if (!compact) {
+            BarButton(R.drawable.ic_sidebar, R.string.outline, pressed = outlineOpen, onClick = onOutline, tag = "toggleOutline")
+        }
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
             Text(
                 folderLabel(context, folder),
@@ -785,7 +975,9 @@ private fun NoteTitleBar(
             )
         }
         BarButton(R.drawable.ic_undo, R.string.undo, enabled = canUndo, onClick = onUndo, tag = "noteUndo")
-        BarButton(R.drawable.ic_redo, R.string.redo, enabled = canRedo, onClick = onRedo, tag = "noteRedo")
+        if (!compact || canRedo) {
+            BarButton(R.drawable.ic_redo, R.string.redo, enabled = canRedo, onClick = onRedo, tag = "noteRedo")
+        }
         Box {
             BarButton(
                 when (view) {
@@ -811,6 +1003,17 @@ private fun NoteTitleBar(
                             onView(mode)
                         },
                         modifier = Modifier.testTag("view-${mode.name}"),
+                    )
+                }
+                if (compact) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.outline)) },
+                        trailingIcon = { if (outlineOpen) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                        onClick = {
+                            viewMenu = false
+                            onOutline()
+                        },
+                        modifier = Modifier.testTag("toggleOutline"),
                     )
                 }
             }

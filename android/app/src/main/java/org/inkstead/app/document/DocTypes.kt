@@ -175,6 +175,13 @@ interface DocumentSupport {
     fun importWebPage(library: InkLibraryHandle, url: String, html: String, parent: String): LibraryItem
 
     /**
+     * DOC-11 on Android: the core turns the Word, Excel or PowerPoint file at [sourcePath] into a
+     * text PDF in [parent], with its origin in the `.pdf.md`. The original is not copied. Throws
+     * with a message containing `office:` when the file cannot be converted; see [OfficeImport].
+     */
+    fun importOffice(library: InkLibraryHandle, sourcePath: String, parent: String): LibraryItem
+
+    /**
      * After the app imported a PDF it made itself (a printed web page, DOC-12): records where it
      * came from in `File.pdf.md`. Keys the core knows: `source-url`, `saved`, `author`,
      * `published`, `source-original`, `conversion-method`; others are ignored.

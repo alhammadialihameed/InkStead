@@ -38,6 +38,7 @@ Inkstead/
   Speech/                voice notes, the transcription queue, the transcript panel, speech models (M5)
 
   AI/                    summaries, questions, the consent sheet, Speech and AI settings and the AI log (M5)
+  Workspace/             tabs, two items side by side, the floating window and dragging between them (M9)
   Resources/             asset catalog with the app icon, Localizable.xcstrings (English, Dutch, Arabic)
 InksteadTests/           unit tests (stub core and library, Markdown helpers, settings, editor model, SVG,
                          colors, geometry, core round trips)
@@ -221,7 +222,7 @@ the code (simulators have no camera).
 ## Same Wi-Fi and own cloud sync (M2b part 2)
 
 Settings › Sync and devices › Turn on sync opens "Choose how to sync": Inkstead Sync (shown, not available yet),
-Google Drive, Dropbox, your own server, or the same Wi-Fi only. With sync on, the same screen gets a Same Wi-Fi
+Google Drive, OneDrive, Dropbox, your own server, or the same Wi-Fi only. With sync on, the same screen gets a Same Wi-Fi
 section (switch, devices seen on the network) and a Your own cloud section (add or disconnect a provider). The
 sidebar card shows the active ways as small icons, and its details list them under Connection.
 
@@ -239,28 +240,221 @@ sidebar card shows the active ways as small icons, and its details list them und
   refreshes the token; the app only shows the provider's page with `ASWebAuthenticationSession` and passes the
   redirect back. A second device without a server uses Join through your own cloud: it signs in to the same
   account and waits until a device that already syncs lets it in (Add a device open there).
-- **Own cloud sync: client ids.** None are in the source. A build without them shows Google Drive and Dropbox
-  disabled with "Not configured in this build". To set them, pass them to `scripts/generate.sh`, which writes
+- **Own cloud sync: client ids.** None are in the source. A build without them shows Google Drive, OneDrive and
+  Dropbox disabled with "Not configured in this build". To set them, pass them to `scripts/generate.sh`, which writes
   them into the generated project as build settings; `Inkstead/Info.plist` picks them up:
 
   ```sh
   INKSTEAD_GOOGLE_CLIENT_ID=123-abc.apps.googleusercontent.com \
   INKSTEAD_DROPBOX_APP_KEY=abcdefghijklmno \
+  INKSTEAD_ONEDRIVE_CLIENT_ID=00000000-0000-0000-0000-000000000000 \
   ./scripts/generate.sh
   ```
 
   `xcodebuild ... INKSTEAD_GOOGLE_CLIENT_ID=...` works too. Google: an OAuth client of type iOS with bundle id
   `org.inkstead.app`, scopes `drive.appdata` and `drive.file`; its redirect is the reversed client id
   (`com.googleusercontent.apps.123-abc:/oauth2redirect`), made by the app. Dropbox: an app with "App folder"
-  access; add `db-<app key>://oauth` to its redirect URIs. Either redirect can be overridden with
-  `INKSTEAD_GOOGLE_REDIRECT_URI` or `INKSTEAD_DROPBOX_REDIRECT_URI`.
+  access; add `db-<app key>://oauth` to its redirect URIs. OneDrive (M8): a Microsoft Entra app registration for
+  personal and work or school accounts with the delegated permissions `Files.ReadWrite.AppFolder` and
+  `offline_access`, and an iOS/macOS platform for bundle id `org.inkstead.app`, which gives the redirect
+  `msauth.org.inkstead.app://auth`. Each redirect can be overridden with `INKSTEAD_GOOGLE_REDIRECT_URI`,
+  `INKSTEAD_DROPBOX_REDIRECT_URI` or `INKSTEAD_ONEDRIVE_REDIRECT_URI`.
 - Without the core, the stub fakes both: with LAN sync on, one tablet ("Galaxy Tab S9 FE") is always nearby, and
   a configured provider signs in without a browser.
 
 To check on the Mac and devices: the local network prompt appears on first use and two devices find each other
 (also with the server down); a second advertiser on the same network with another library is ignored by the
-core; sign-in with a real Google and Dropbox client, including cancelling the sheet; joining through the cloud
-while Add a device is open on the other device.
+core; sign-in with a real Google, Dropbox and OneDrive client, including cancelling the sheet; joining through
+the cloud while Add a device is open on the other device.
+
+## Backups to WebDAV and Nextcloud (M8)
+
+Settings › Backup sets up a WebDAV server or Nextcloud for the open library (SYN-19): server address, user name
+and an app password. The core checks the sign-in (a bare Nextcloud address finds the user's files folder) and
+keeps the address and user; the password goes into the Keychain (`org.inkstead.app.webdav`, one entry per server
+and user, this device only, readable after the first unlock so a background backup can read it) and never into
+the core. With a server set up the page shows Back up now with the last backup time and error, Automatic backup
+(Off, Every day, Every week) and Restore.
+
+- `Settings/BackupScheduler.swift` runs a due backup when the app comes to the front, and asks for a
+  `BGProcessingTask` (`org.inkstead.app.backup`, needs a network and power) a few hours later. Test it in the
+  debugger with `e -l objc -- (void)[[BGTaskScheduler sharedScheduler]
+  _simulateLaunchForTaskWithIdentifier:@"org.inkstead.app.backup"]`.
+- Restore lists the backups on the server and restores one as a new library through `LibrarySwitch`: the
+  current library moves to "Earlier libraries" as when joining, nothing comes back into the restored one, and
+  the restored library is connected to the same server.
+- Without the core the stub fakes a server: any password but "wrong" works, and the list starts with two
+  older backups.
+- "Encrypt backup" encrypts the whole backup with the password for encrypted notes
+  (`docs/formats/backup-encryption.md`). Without one yet, the switch opens "Choose a password" first
+  (`PasswordSetupView`, then the recovery code) and turns on once it is set. Encrypted backups have a lock in the
+  restore list; restoring one asks for the password or the recovery code (`BackupPasswordView`), checks it
+  with `checkWebdavBackupPassword` before the library is switched, and restores with
+  `restoreWebdavBackupWithPassword`. The stub takes its own password for encrypted notes or recovery code.
+
+The format and the API are in `docs/formats/webdav-backup.md`.
+
+## Working together (M8, SYN-24 to SYN-26)
+
+Design: [collaboration.md](../docs/collaboration.md). The screens are in `Inkstead/Collaboration/`; the core calls go
+through `CollabBackend` (`Core/CollabTypes.swift`), with `StubCollab.swift` for the stub core.
+
+- Libraries, invites, join requests, roles, sharing a folder or note, and presence (avatars, cursors in a note,
+  pens on a page). LAN between members works without the server; nothing to set up beyond Same Wi-Fi.
+- In a shared library the people button in the editor's bar opens a menu: **Follow** someone (their note or
+  notebook opens, a notebook turns to their page and zooms to the part they see, a note scrolls to their place;
+  dragging or pinching, writing, or the "Following ×" chip stops it) and **Show authors** (each person's text with a
+  wash and an underline in their color, strokes drawn in their color). "Sara following you" shows who follows.
+- Mounts: a folder lists the shared items shown in it (long press: Remove from this folder); tapping one opens its
+  library and the item. The Libraries sheet has **Show in My library** next to each shared library while My library
+  is open.
+- Without a server (sync over Same Wi-Fi only) the share sheet works too
+  ([collaboration.md 3.3](../docs/collaboration.md#33-without-a-server)): it says people join on this Wi-Fi while
+  Inkstead is open here, has no "Ask me before someone joins" (an admin always lets people in), and shows a new
+  invite as a QR code next to the link. The join screen says so for a LAN invite (`CoreBridge.isLanInviteLink`).
+  "Same Wi-Fi" has to be on for this device; otherwise the sheet says sharing needs sync.
+
+Checked here: the app builds with the core linked, and the unit tests pass except
+`BackupTests.testPasswordStaysInTheKeychain`, which needs a signed build for the Keychain (it failed before this
+work too). Clicked through on one iPad simulator against a local server, with a second person played by the core
+test `sara_as_a_peer_for_manual_testing` (`INKSTEAD_PEER_SERVER`, `INKSTEAD_PEER_LINK_FILE`, then
+`cargo test -p inkstead-core --test collab sara_as_a_peer -- --ignored`): joining her library from the link, her
+pen on the page, Follow (the page held her moving part) and stopping it, Show authors in a note with her text and
+this iPad's in their own colors, and Show in My library with the mount opening her library.
+
+Joining over the LAN alone was clicked through on one iPad simulator with two people played by the core test
+`sara_over_the_lan_for_manual_testing` (`INKSTEAD_PEER_LINK_FILE`; `cargo test -p inkstead-core --test lan_join
+sara_over_the_lan -- --ignored --nocapture`): joining her serverless library from the pasted link (the same code on
+both sides, her note and lines arriving), the share sheet's LAN note, an invite made on the iPad as admin with its QR
+code, letting a third person in with the matching code, all three listing all three, and typing on the iPad reaching
+both. Screens: `~/Documents/Inkstead/inkstead-m8-screens/lan-join/ipad`. Opening an `inkstead://join` link while a
+note fills the screen did not show the join sheet (it did from the Libraries sheet); not looked into.
+
+## Custom toolbar, eye comfort and e-ink mode (M9)
+
+- **Toolbar** (`Editor/ToolbarTools.swift`, `Settings/DisplaySettingsView.swift`): Settings › This device › Toolbar,
+  or a long press on the tray (Customize toolbar…, and the position). Add tools, take them off, drag them into
+  order, pick Top, Left, Right or Floating, or go back to the default. More tools always stays, so every tool is
+  still in reach, and it stands for any active tool that is not on the toolbar. On a side the tray is a rail with
+  the tools, the quick colors and the pen box; the eraser's and other tools' options show in a bar at the bottom.
+  The layout is the core's JSON (`Core/DisplayRules.swift`) in `UserDefaults` (`ui.toolbar`), on this device only.
+  The iPhone keeps its fan button.
+- **Eye comfort** (Settings › Appearance): on or off, the strength, and an optional schedule (from, to). The tint
+  is a window of its own above the app (`App/DisplaySettings.swift`, `EyeComfortOverlay`), so sheets and popovers
+  get it too, and it lets every touch through. One timer waits for the next edge of the schedule. Synced as
+  `eyeComfort`, with the local copy in `ui.eyeComfort`.
+- **E-ink mode** (Settings › This device): the e-ink theme of the design tokens (black on white, outlines and
+  secondary text black), no SwiftUI or UIKit animations (`transaction`, `UIView.setAnimationsEnabled`), larger
+  controls and tool buttons (`size.hit-target-eink`, 56 pt), no tray shadow and a black frame around the picked
+  tool. `-ui.eink YES` as a launch argument turns it on. iPads have no e-ink screens, so nothing is detected here.
+- Strings: `Resources/Display.xcstrings` (en, nl, ar), read through `DL`.
+
+## Libraries in cloud folders and iCloud (M8)
+
+Design and the owner's steps: [docs/cloud-folders.md](../docs/cloud-folders.md).
+
+- **Settings › Library location** (`Settings/LibraryLocationView.swift`): open or make a library in a folder picked
+  with the system picker (iCloud Drive, Google Drive, OneDrive or any File Provider app), or go back to the library
+  on this iPad. The folder is kept as a bookmark (`Core/CloudFolderTypes.swift`, `LibraryPlace`); the library opens in
+  the core's cloud folder mode. `Library/CloudFolderWatcher.swift` presents the folder, does a coordinated read
+  before each `rescan()` (on changes, on foreground and every 30 seconds), asks for files not downloaded yet and
+  keeps conflict versions as copies. Joining, recovering and restoring always go to the library on this iPad.
+- **iCloud sync**: a choice under "Your own cloud" next to Google Drive, OneDrive and Dropbox. It needs the iCloud
+  container from the build: `INKSTEAD_ICLOUD_CONTAINER=iCloud.org.inkstead.app scripts/generate.sh` merges
+  `project.icloud.yml` (entitlements) and fills `InksteadICloudContainer` in Info.plist. Without it the option shows
+  "Not configured in this build"; without an iCloud account "Sign in to iCloud in Settings".
+  `Sync/ICloudDownloader.swift` keeps the container's `Sync` folder downloaded.
+- To try iCloud sync in the simulator without an account, Debug builds take `-icloud.testFolder <path>`: a plain
+  folder stands in for the container.
+
+## Tabs, side by side and floating (M9)
+
+Items no longer open one at a time over the library: notes, notebooks, PDFs and ePubs and the M6 files open as
+tabs in the workspace (`Workspace/WorkspaceScreen.swift`), which covers the library where the single editor was.
+
+- The tab strip: Library (the tabs stay; an "N tabs" pill on the library brings them back), a chip per tab with its
+  close button, Open beside, Swap sides and Close split view, and + for the quick switcher. A tab's context menu has
+  Open beside, Float, Close tab and Close other tabs. The editor's own Back closes its tab.
+- Two tabs side by side with a divider to drag (20 to 80 percent, VoiceOver can adjust it); one tab floats in a
+  window above them, moved by its title bar and resized from its corner. At a compact width (iPhone, a narrow
+  window in iPadOS Split View or Stage Manager) only the front tab shows.
+- `Workspace/WorkspaceModel.swift` keeps the tabs and saves every change with `setWorkspace`; the core keeps them
+  per device, follows renames and moves and drops deleted items. On launch the tabs come back on the front tab.
+- Dragging between the sides (`Workspace/WorkspaceDragDrop.swift`): the lasso bar's hand handle drags the
+  selection as its `.inkj` fragment and a PNG. A page takes fragments (pasted at the drop point), images (an image
+  object) and text (a text box). A note takes text as before and images as files next to it, embedded with
+  `![[name]]`.
+- More than one window (`App/InksteadWindows.swift`): the app supports multiple scenes. "Open in New Window" in the
+  item menu and the tab menu, or a tab or an item dragged to the edge of the screen (an `NSUserActivity` of type
+  `org.inkstead.app.window`), opens it in a new window; a tab moves out of the window it came from. Each window has
+  its own tabs, saved with the core's `setWindowWorkspace` under the window's id, which lives in the scene
+  session's `userInfo`, so iPadOS brings every window back with its tabs; the first window keeps the core's main
+  workspace. Closed windows are forgotten (`didDiscardSceneSessions`, and once per launch for windows closed while
+  the app was not running). The windows share one core library; the app lock, the eye comfort tint and the study
+  timer cover each of them.
+- Edits in one window show at once in the others (`Library/WindowSync.swift`): the core sends no event for edits
+  made on this device, so after each change a window posts one, and the others reload their lists, take the note's
+  text as one edit (the cursor stays on its words) or redraw the strokes and objects of the page that changed.
+  PDF and ePub annotations and the M6 files catch up when they are opened again.
+
+## Phone layouts and the Mac (M9)
+
+The iPhone runs the same target at the compact width; the rules are in [design/phone.md](../design/phone.md) and,
+for the code, in `Phone/PhoneLayout.swift`. An iPad window in narrow Split View or Stage Manager follows them too.
+
+- Tab bar with Today, Notes, Study, Tasks and Voice (`Phone/PhoneRootView.swift`). Notes is the sidebar as a list:
+  sync status, Search, Recent, Pinned, All notes, the folders with their color, symbol and pin (and the Pin and
+  Color and symbol menu), Tags and Trash. Library tiles are 104 pt at the least instead of 132.
+- Tabs: one pane; the tab strip scrolls and the library has the "N tabs" pill. No side by side, no floating window.
+- Notebook: the pen button fans out this device's toolbar in its order, at most six tools and then More tools
+  (`PhoneLayout.fanTools`); the pen box button takes the seventh place. The docked top bar or side rail comes
+  back at a regular width, and Settings › Toolbar says so on a phone instead of offering the position. The
+  microphone and the bookmark are in More, so the title keeps room; the recording capsule shows while recording.
+- The page panel, the outline, the note's info panel with the Graph tab, the PDF sidebar, the pen box and More
+  tools are sheets. Today puts Today's note above the capture buttons when they don't fit on one line.
+- Tests: `PhoneLayoutTests` (unit) and `PhoneUITests` (UI, skipped on iPad). Clicked through on an iPhone 17
+  simulator (iOS 26.5): Today, Notes with a pinned folder in a color and symbol, All notes with Pinned, the
+  notebook with the pen button after a change in Settings › Toolbar, a Markdown note in a second tab with the info
+  sheet and the graph, and Settings. Not tried on an iPhone: the PDF and ePub readers, and landscape (the iPhone
+  is portrait only).
+
+On a Mac with Apple silicon the app runs as "Designed for iPad": `project.yml` sets
+`SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD` (and `SUPPORTS_MACCATALYST: NO`) for the app and the widgets, so the same
+binary is offered on the Mac App Store when "iPhone and iPad apps on Mac" is left on in App Store Connect. The
+window gets the iPad layout and falls back to the phone rules when it is made narrow. The build for the
+"My Mac (Designed for iPad)" destination compiles and links (checked without signing and with the stub core:
+`xcodebuild build -destination 'platform=macOS,arch=arm64,variant=Designed for iPad' CODE_SIGNING_ALLOWED=NO`).
+Still to do on a Mac: run it signed with the owner's team (the app id and the app group `group.org.inkstead.app`
+must be registered there), with the core built for `aarch64-apple-ios`, and check drawing with a mouse or
+trackpad (finger drawing stays on while no pencil has been seen), the camera (pairing code, photos on a page),
+iCloud, the widgets and keyboard shortcuts in a resizable Mac window. Mac Catalyst is not planned.
+
+## App lock and locked notebooks (M9)
+
+See [app-lock.md](../docs/formats/app-lock.md). `Encryption/AppLock.swift` holds the system check (`SystemAuth`,
+`LAContext.deviceOwnerAuthentication`), `AppLockController` and its window, the lock screen and Settings › App lock;
+`Core/AppLockTypes.swift` the setting and the rules (the core's with it linked, a stand-in without).
+
+- App lock: a window above every scene (`windowLevel .alert + 2`, above sheets and the eye comfort tint) shows the
+  lock screen when Inkstead starts with the lock on and when it comes back after the chosen time in the background;
+  it asks for Face ID or Touch ID with the passcode as the way back, once when it shows and again from its button.
+  The same window shows a blank screen in the app switcher while the lock is on or a locked notebook is open. A
+  system sheet (the Touch ID prompt, the app switcher) doesn't count as leaving.
+- Quick capture while locked: `inkstead://capture` shows only the new typed note's editor over the lock screen; its
+  Back goes to the lock screen. With the switch off, the capture waits and opens after unlocking. While the lock is
+  on, the Today widget shows "Open Inkstead to see today." instead of tasks and events.
+- Locked notebooks: "Lock notebook" and "Remove lock" in the item menu (a locked notebook offers no Remove
+  encryption), "Lock now" in the notebook's More menu, a shield on the tile. While the core sets `titleHidden`,
+  `LibraryEntry.shownName` and `NoteGraphNode.shownTitle` say "Locked notebook" in the library, Recent, Pinned,
+  the quick switcher, the move sheet, tabs (`LibraryStore.tabTitle`) and the graph, and the menu has no Rename.
+  Settings › Encrypted notes has "Show titles of locked notebooks" (synced, off). `LibraryStore.open` asks the core's
+  `notebookAccess` first, so the library, Recent, search, links and restored tabs all ask; a tab that may not open
+  shows its name and an Unlock button. When "Lock now" or the auto-lock ends a grant, the open notebook closes with
+  "Notebook locked".
+- `-applock.fakeAuth YES` (debug builds) lets the check pass, for UI tests on a simulator without enrolled biometrics.
+- Tests: `AppLockTests` (the rules and the stored setting, the controller, the menu, the stub's locked notebooks and
+  hidden titles).
+  Clicked through on the iPad simulator with the real core and simulated Touch ID.
 
 ## PDF and ePub (M3)
 

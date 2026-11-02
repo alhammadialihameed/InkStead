@@ -68,6 +68,7 @@ struct PhoneRootView: View {
             }
         }
         .libraryChrome(store)
+        .modifier(CollabSheetModifier(store: store))
         // M6: `inkstead://tasks` shows the Tasks tab.
         .onChange(of: KnowledgeActions.shared.tasksRevision) { _, _ in tab = .tasks }
         .onChange(of: store.folderRequest) { _, folder in
@@ -228,6 +229,8 @@ struct NotesHomeView: View {
             }
             Section {
                 row(.recent)
+                // M9: pinned notes, notebooks, files and folders.
+                row(.pinned)
                 NavigationLink(value: LibraryRoute.folder("")) {
                     Label(LibrarySection.allNotes.title, systemImage: LibrarySection.allNotes.systemImage)
                 }
@@ -241,11 +244,21 @@ struct NotesHomeView: View {
                 ForEach(folders) { folder in
                     NavigationLink(value: LibraryRoute.folder(folder.path)) {
                         Label {
-                            Text(verbatim: folder.name)
+                            HStack(spacing: Tokens.Spacing.s1) {
+                                Text(verbatim: folder.name)
+                                if folder.pinned {
+                                    Image(systemName: "pin.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(colors.accent)
+                                        .accessibilityLabel(Text(verbatim: LK.tr("Pinned")))
+                                }
+                            }
                         } icon: {
-                            Image(systemName: "folder")
+                            // M9: the folder's color and symbol.
+                            FolderGlyph(entry: folder, fallback: .accentColor)
                         }
                     }
+                    .contextMenu { LooksMenuItems(entry: folder) }
                     .accessibilityIdentifier("notes.folder")
                 }
             } header: {

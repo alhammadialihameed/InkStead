@@ -17,6 +17,10 @@ pub enum BlockKind {
     Quote,
     /// A small line such as the byline.
     Meta,
+    /// A table row: the cells separated by tabs (Office import, DOC-11).
+    Cells,
+    /// The next block starts a new page (a slide or a sheet).
+    PageBreak,
 }
 
 /// One block of reader text: whitespace collapsed, no markup.
@@ -361,6 +365,11 @@ pub fn to_markdown(page: &WebPage, url: &str) -> String {
             BlockKind::ListItem => out.push_str(&format!("- {}\n", md_escape(&b.text))),
             BlockKind::Quote => out.push_str(&format!("> {}\n\n", md_escape(&b.text))),
             BlockKind::Meta => out.push_str(&format!("*{}*\n\n", md_escape(&b.text))),
+            BlockKind::Cells => {
+                let cells: Vec<String> = b.text.split('\t').map(md_escape).collect();
+                out.push_str(&format!("{}\n\n", cells.join(" · ")));
+            }
+            BlockKind::PageBreak => {}
         }
         prev_list = is_list;
     }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { DisplaySettingsSection } from './DisplaySettingsSection';
 import { bundleManager } from '@kit.AbilityKit';
 import {
   AppSettings,
@@ -17,8 +18,15 @@ import { SyncStatusCard } from '../sync/SyncStatusCard';
 import { KnowledgeSettingsSection } from '../knowledge/KnowledgeSettingsSection';
 import { SpeechSettingsSection } from '../speech/SpeechSettingsSection';
 import { AiSettingsSection } from '../ai/AiSettingsSection';
+import { EncryptionCenter } from '../encryption/EncryptionCenter';
+import { EncryptionView } from '../encryption/EncryptionModel';
+import { lockStateText } from '../encryption/EncryptionSettingsView';
+import { AppLockCenter } from '../encryption/AppLockCenter';
 import { TimerSettingsSection } from '../study/TimerSettingsSection';
 import { InkIcon } from './InkIcon';
+import { LibraryLocation } from '../location/LibraryLocation';
+import { LocationView } from '../location/LocationModel';
+import { locationSummary } from '../location/LocationSettingsView';
 
 function readAppVersion(): string {
   try {
@@ -64,7 +72,10 @@ const LANGUAGES: Choice[] = [
   new Choice('ar', '\u0627\u0644\u0639\u0631\u0628\u064A\u0629')
 ];
 
-/** Settings: Appearance (theme, pages in dark theme), language, Markdown, Sync and devices, and About. */
+/**
+ * Settings: Appearance (theme, pages in dark theme), language, Markdown, Sync and devices,
+ * Backup, and About.
+ */
 @Component
 export struct SettingsView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
@@ -76,7 +87,36 @@ export struct SettingsView {
   };
   onOpenSync: () => void = () => {
   };
+  onOpenBackup: () => void = () => {
+  };
+  onOpenEncryption: () => void = () => {
+  };
+  onOpenAppLock: () => void = () => {
+  };
+  @StorageProp('inkstead.appLockSetting') appLockSetting: number = 0;
+  onOpenLocation: () => void = () => {
+  };
+  @StorageProp('inkstead.locationVersion') @Watch('reloadLocation') locationVersion: number = 0;
+  @State location: LocationView = new LocationView();
+  @StorageProp('inkstead.encryptionVersion') @Watch('reloadEncryption') encryptionVersion: number = 0;
+  @State encryptionAvailable: boolean = false;
+  @State encryption: EncryptionView = new EncryptionView();
   private core: CoreVersion = coreVersion();
+
+  aboutToAppear(): void {
+    this.reloadEncryption();
+    this.reloadLocation();
+  }
+
+  reloadLocation(): void {
+    this.location = LibraryLocation.view(getContext(this));
+  }
+
+  reloadEncryption(): void {
+    this.encryptionAvailable = EncryptionCenter.available();
+    this.encryption = EncryptionCenter.view();
+  }
+
   private appVersion: string = readAppVersion();
 
   build() {
@@ -117,6 +157,9 @@ export struct SettingsView {
           .backgroundColor(this.c().surfaceRaised)
           .id('appearance')
 
+          // M9: eye comfort, the toolbar and e-ink mode.
+          DisplaySettingsSection()
+
           this.groupTitle($r('app.string.language'))
           Column() {
             ForEach(LANGUAGES, (choice: Choice, i: number) => {
@@ -134,6 +177,34 @@ export struct SettingsView {
           this.groupTitle($r('app.string.settings_markdown'))
           Column() {
             this.segmentRow($r('app.string.open_notes_in'), NOTE_VIEWS, this.noteView, 'noteView')
+          }
+          .width('100%')
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surfaceRaised)
+
+          // M8: the library on this tablet or in a folder a cloud provider syncs.
+          this.groupTitle($r('app.string.settings_library_group'))
+          Column() {
+            Row({ space: Spacing.s3 }) {
+              InkIcon({ path: IconPaths.folder, color: this.c().onSurface })
+              Text($r('app.string.loc_title'))
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurface)
+              Text(locationSummary(this.location))
+                .fontSize(TypeSize.body)
+                .fontColor(this.location.inFolder && !this.location.reachable ? this.c().danger :
+                  this.c().onSurfaceMuted)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .textAlign(TextAlign.End)
+                .layoutWeight(1)
+              InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+            }
+            .width('100%')
+            .constraintSize({ minHeight: Size.hitTarget })
+            .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+            .onClick(() => this.onOpenLocation())
+            .id('settingsLocation')
           }
           .width('100%')
           .borderRadius(Radius.l)
@@ -168,6 +239,65 @@ export struct SettingsView {
           .borderRadius(Radius.l)
           .backgroundColor(this.c().surfaceRaised)
           .margin({ top: Spacing.s6 })
+
+          // M8: backups to WebDAV and Nextcloud (SYN-19, SYN-22).
+          this.groupTitle($r('app.string.settings_backup_group'))
+          Column() {
+            Row({ space: Spacing.s3 }) {
+              InkIcon({ path: IconPaths.archive, color: this.c().onSurface })
+              Text($r('app.string.backup_title'))
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurface)
+                .layoutWeight(1)
+              InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+            }
+            .width('100%')
+            .constraintSize({ minHeight: Size.hitTarget })
+            .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+            .onClick(() => this.onOpenBackup())
+            .id('settingsBackup')
+            // M8: encrypted notes (SYN-23), under Backup.
+            if (this.encryptionAvailable) {
+              Divider().color(this.c().outline)
+              Row({ space: Spacing.s3 }) {
+                InkIcon({ path: IconPaths.lock, color: this.c().onSurface })
+                Text($r('app.string.enc_settings_title'))
+                  .fontSize(TypeSize.body)
+                  .fontColor(this.c().onSurface)
+                  .layoutWeight(1)
+                Text(lockStateText(this.encryption.state()))
+                  .fontSize(TypeSize.body)
+                  .fontColor(this.c().onSurfaceMuted)
+                InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+              }
+              .width('100%')
+              .constraintSize({ minHeight: Size.hitTarget })
+              .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+              .onClick(() => this.onOpenEncryption())
+              .id('settingsEncryption')
+            }
+            // M9: the app lock of this device (UI-26).
+            Divider().color(this.c().outline)
+            Row({ space: Spacing.s3 }) {
+              InkIcon({ path: IconPaths.lock, color: this.c().onSurface })
+              Text($r('app.string.applock_title'))
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurface)
+                .layoutWeight(1)
+              Text(this.appLockSetting >= 0 && AppLockCenter.value().on ? $r('app.string.applock_on') : $r('app.string.enc_state_off'))
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurfaceMuted)
+              InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+            }
+            .width('100%')
+            .constraintSize({ minHeight: Size.hitTarget })
+            .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+            .onClick(() => this.onOpenAppLock())
+            .id('settingsAppLock')
+          }
+          .width('100%')
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surfaceRaised)
 
           Text($r('app.string.settings_about'))
             .fontSize(TypeSize.footnote)

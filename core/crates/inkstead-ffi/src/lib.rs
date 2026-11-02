@@ -8,13 +8,24 @@
 use std::sync::{Arc, Mutex, Weak};
 
 mod ai;
+mod applock;
 mod audio;
+mod backup;
 mod canvas;
+mod cloudfolder;
+mod collab;
+mod display;
 mod document;
+mod encryption;
+mod exchange;
+mod graph;
+mod history;
+mod import;
 mod ink;
 mod inkblock;
 mod knowledge;
 mod library;
+mod looks;
 mod math;
 mod planner;
 mod recognize;
@@ -25,11 +36,17 @@ mod study;
 mod sync;
 mod tasks;
 mod transport;
+mod workspace;
 
 pub use ai::*;
 pub use audio::*;
 pub use canvas::*;
+pub use collab::*;
 pub use document::*;
+pub use encryption::*;
+pub use exchange::*;
+pub use graph::*;
+pub use history::*;
 pub use ink::*;
 pub use inkblock::*;
 pub use library::*;
@@ -37,6 +54,7 @@ pub use planner::*;
 pub use recognize::*;
 pub use speech::*;
 pub use sync::*;
+pub use workspace::*;
 
 use inkstead_core as core;
 
@@ -62,6 +80,15 @@ pub enum InksteadError {
     /// pairing or recovery).
     #[error("{detail}")]
     Sync { detail: String },
+    /// An encrypted note was opened while the library is locked (SYN-23).
+    #[error("{detail}")]
+    Locked { detail: String },
+    /// The password or recovery code for encrypted notes is wrong.
+    #[error("{detail}")]
+    WrongPassword { detail: String },
+    /// A new password for encrypted notes is too easy to guess.
+    #[error("{detail}")]
+    WeakPassword { detail: String },
 }
 
 impl From<core::Error> for InksteadError {
@@ -77,6 +104,9 @@ impl From<core::Error> for InksteadError {
             core::Error::InvalidArgument(_) => InksteadError::InvalidArgument { detail },
             core::Error::Crdt { .. } | core::Error::Sync(_) => InksteadError::Sync { detail },
             core::Error::Index(_) => InksteadError::Io { detail },
+            core::Error::Locked => InksteadError::Locked { detail },
+            core::Error::WrongPassword => InksteadError::WrongPassword { detail },
+            core::Error::WeakPassword => InksteadError::WeakPassword { detail },
         }
     }
 }
@@ -145,6 +175,7 @@ pub fn open_library_as_device(
         core::OpenOptions {
             device_id: Some(device),
             app_data_dir: None,
+            ..Default::default()
         },
     )
 }

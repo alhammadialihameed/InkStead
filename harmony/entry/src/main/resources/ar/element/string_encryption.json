@@ -1,0 +1,336 @@
+{
+  "string": [
+    {
+      "name": "enc_encrypt_menu",
+      "value": "تشفير…"
+    },
+    {
+      "name": "enc_remove_menu",
+      "value": "إزالة التشفير"
+    },
+    {
+      "name": "enc_folder_title",
+      "value": "هل تريد تشفير هذا المجلد؟"
+    },
+    {
+      "name": "enc_folder_body",
+      "value": "تُشفَّر الملاحظات والدفاتر فيه، وما تضيفه إليه لاحقًا. تبقى ملفات PDF والملفات الأخرى كما هي."
+    },
+    {
+      "name": "enc_encrypt",
+      "value": "تشفير"
+    },
+    {
+      "name": "enc_encrypting",
+      "value": "جارٍ التشفير…"
+    },
+    {
+      "name": "enc_removing",
+      "value": "جارٍ إزالة التشفير…"
+    },
+    {
+      "name": "enc_remove_title",
+      "value": "هل تريد إزالة التشفير؟"
+    },
+    {
+      "name": "enc_remove_note_body",
+      "value": "تُحفظ الملاحظة نصًا عاديًا من جديد."
+    },
+    {
+      "name": "enc_remove_folder_body",
+      "value": "تُحفظ الملاحظات في هذا المجلد نصًا عاديًا من جديد."
+    },
+    {
+      "name": "enc_encrypted",
+      "value": "مشفّرة"
+    },
+    {
+      "name": "enc_removed",
+      "value": "أُزيل التشفير"
+    },
+    {
+      "name": "enc_setup_title",
+      "value": "اختيار كلمة مرور"
+    },
+    {
+      "name": "enc_setup_intro",
+      "value": "كلمة مرور واحدة تحمي كل ملاحظاتك المشفرة في هذه المكتبة."
+    },
+    {
+      "name": "enc_password",
+      "value": "كلمة المرور"
+    },
+    {
+      "name": "enc_repeat_password",
+      "value": "أعد كتابة كلمة المرور"
+    },
+    {
+      "name": "enc_strength_very_weak",
+      "value": "ضعيفة جدًا"
+    },
+    {
+      "name": "enc_strength_weak",
+      "value": "ضعيفة"
+    },
+    {
+      "name": "enc_strength_fair",
+      "value": "مقبولة"
+    },
+    {
+      "name": "enc_strength_good",
+      "value": "جيدة"
+    },
+    {
+      "name": "enc_strength_strong",
+      "value": "قوية"
+    },
+    {
+      "name": "enc_weak_hint",
+      "value": "اختر كلمة مرور أطول، أو بضع كلمات لا علاقة بينها."
+    },
+    {
+      "name": "enc_weak_error",
+      "value": "كلمة المرور ضعيفة جدًا."
+    },
+    {
+      "name": "enc_mismatch",
+      "value": "كلمتا المرور غير متطابقتين."
+    },
+    {
+      "name": "enc_make_recovery",
+      "value": "إنشاء رمز استرداد"
+    },
+    {
+      "name": "enc_make_recovery_footer",
+      "value": "إذا نسيت كلمة المرور، فرمز الاسترداد هو الطريقة الوحيدة للعودة."
+    },
+    {
+      "name": "enc_warning",
+      "value": "إذا نسيت كلمة المرور هذه، فلن يمكن فتح ملاحظاتك المشفرة. لا من قِبلك، ولا من قِبلنا."
+    },
+    {
+      "name": "enc_save",
+      "value": "حفظ"
+    },
+    {
+      "name": "enc_saving",
+      "value": "جارٍ الحفظ…"
+    },
+    {
+      "name": "enc_code_title",
+      "value": "رمز الاسترداد الخاص بك"
+    },
+    {
+      "name": "enc_code_body",
+      "value": "اكتبه أو احفظه في مدير كلمات المرور. يستطيع كل من يملكه فتح ملاحظاتك المشفرة."
+    },
+    {
+      "name": "enc_copy",
+      "value": "نسخ"
+    },
+    {
+      "name": "enc_code_copied",
+      "value": "نُسخ رمز الاسترداد"
+    },
+    {
+      "name": "enc_done",
+      "value": "تم"
+    },
+    {
+      "name": "enc_making_code",
+      "value": "جارٍ إنشاء رمز الاسترداد…"
+    },
+    {
+      "name": "enc_unlock_title",
+      "value": "الملاحظات المشفرة مقفلة"
+    },
+    {
+      "name": "enc_unlock_message",
+      "value": "أدخل كلمة المرور لفتحها."
+    },
+    {
+      "name": "enc_unlock",
+      "value": "فتح القفل"
+    },
+    {
+      "name": "enc_unlocking",
+      "value": "جارٍ فتح القفل…"
+    },
+    {
+      "name": "enc_wrong_password",
+      "value": "كلمة المرور خاطئة. حاول مرة أخرى."
+    },
+    {
+      "name": "enc_forgot",
+      "value": "هل نسيت كلمة المرور؟"
+    },
+    {
+      "name": "enc_recovery_code",
+      "value": "رمز الاسترداد"
+    },
+    {
+      "name": "enc_new_password",
+      "value": "كلمة المرور الجديدة"
+    },
+    {
+      "name": "enc_repeat_new_password",
+      "value": "أعد كتابة كلمة المرور الجديدة"
+    },
+    {
+      "name": "enc_recover_button",
+      "value": "فتح القفل وتعيين كلمة المرور"
+    },
+    {
+      "name": "enc_settings_title",
+      "value": "الملاحظات المشفرة"
+    },
+    {
+      "name": "enc_state_off",
+      "value": "متوقف"
+    },
+    {
+      "name": "enc_state_locked",
+      "value": "مقفلة"
+    },
+    {
+      "name": "enc_state_unlocked",
+      "value": "غير مقفلة"
+    },
+    {
+      "name": "enc_on",
+      "value": "مُفعّل"
+    },
+    {
+      "name": "enc_settings_intro",
+      "value": "شفّر ملاحظات أو دفاتر ملاحظات أو مجلدات بكلمة مرور. تبقى غير قابلة للقراءة على هذا الجهاز اللوحي وفي النسخ الاحتياطية ومجلدات السحابة حتى تفتح قفلها. لا يمكن تشفير ملفات PDF والملفات الأخرى بعد."
+    },
+    {
+      "name": "enc_needs_core",
+      "value": "لا يستطيع هذا الإصدار من النواة تشفير الملاحظات بعد."
+    },
+    {
+      "name": "enc_status_section",
+      "value": "الحالة"
+    },
+    {
+      "name": "enc_lock_now",
+      "value": "القفل الآن"
+    },
+    {
+      "name": "enc_lock_after",
+      "value": "القفل بعد"
+    },
+    {
+      "name": "enc_lock_leave",
+      "value": "عند مغادرة Inkstead"
+    },
+    {
+      "name": "enc_lock_1",
+      "value": "دقيقة واحدة"
+    },
+    {
+      "name": "enc_lock_5",
+      "value": "5 دقائق"
+    },
+    {
+      "name": "enc_lock_15",
+      "value": "15 دقيقة"
+    },
+    {
+      "name": "enc_lock_60",
+      "value": "ساعة واحدة"
+    },
+    {
+      "name": "enc_lock_after_footer",
+      "value": "تُقفل الملاحظات المشفرة مجددًا إذا لم تستخدمها طوال هذه المدة."
+    },
+    {
+      "name": "enc_change_password",
+      "value": "تغيير كلمة المرور"
+    },
+    {
+      "name": "enc_current_password",
+      "value": "كلمة المرور الحالية"
+    },
+    {
+      "name": "enc_change",
+      "value": "تغيير"
+    },
+    {
+      "name": "enc_recovery_section",
+      "value": "رمز الاسترداد"
+    },
+    {
+      "name": "enc_new_code",
+      "value": "إنشاء رمز استرداد جديد"
+    },
+    {
+      "name": "enc_remove_code",
+      "value": "إزالة رمز الاسترداد"
+    },
+    {
+      "name": "enc_remove_code_title",
+      "value": "هل تريد إزالة رمز الاسترداد؟"
+    },
+    {
+      "name": "enc_remove_code_body",
+      "value": "بدونه لا يمكن استرداد كلمة مرور منسية."
+    },
+    {
+      "name": "enc_recovery_footer",
+      "value": "بدون رمز استرداد، تعني كلمة المرور المنسية ضياع الملاحظات المشفرة."
+    },
+    {
+      "name": "enc_encrypted_section",
+      "value": "المشفّرة"
+    },
+    {
+      "name": "enc_encrypted_footer",
+      "value": "تُكمل الأجهزة الأخرى التشفير عند فتح قفلها."
+    },
+    {
+      "name": "enc_locked_toast",
+      "value": "قُفلت الملاحظات المشفرة"
+    },
+    {
+      "name": "enc_notebook_title",
+      "value": "تشفير هذا الدفتر؟"
+    },
+    {
+      "name": "enc_notebook_body",
+      "value": "تُشفَّر صفحاته وصوره وتسجيلاته."
+    },
+    {
+      "name": "enc_remove_notebook_body",
+      "value": "يُحفظ الدفتر دون تشفير من جديد."
+    },
+    {
+      "name": "enc_bio_toggle",
+      "value": "فتح القفل بالبصمة أو الوجه"
+    },
+    {
+      "name": "enc_bio_footer",
+      "value": "بعد إضافة وجه أو بصمة جديدة ستحتاج إلى كلمة المرور مرة أخرى."
+    },
+    {
+      "name": "enc_bio_unlock_first",
+      "value": "افتح القفل أولًا لتشغيل هذا."
+    },
+    {
+      "name": "enc_bio_use",
+      "value": "استخدام البصمة أو الوجه"
+    },
+    {
+      "name": "enc_bio_reason",
+      "value": "فتح قفل الملاحظات المشفرة"
+    },
+    {
+      "name": "enc_bio_invalidated",
+      "value": "لم يعد بإمكان بصمتك أو وجهك فتح ملاحظاتك المشفرة. أدخل كلمة المرور."
+    },
+    {
+      "name": "permission_biometric",
+      "value": "لفتح قفل ملاحظاتك المشفرة ببصمتك أو وجهك."
+    }
+  ]
+}

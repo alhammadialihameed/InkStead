@@ -11,6 +11,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.rotate
+import org.inkstead.app.display.ToolbarPlacement
+import org.inkstead.app.display.ToolbarSetup
+import org.inkstead.app.ui.LocalAppSettings
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -54,11 +62,13 @@ import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.PenTool
+import org.inkstead.app.ui.PhoneLayout
 
 /**
  * The pen tray (design/app-frame.md, flow 2): floating at the bottom centre. Ballpoint, fountain
  * pen, pencil, highlighter, eraser and lasso, drawn as small objects that rise when picked, then
- * three colors and the button for the pen box.
+ * three colors and the button for the pen box. Since M9 the tools are this device's choice, and
+ * [side] turns the tray into a rail along the left or right edge, the pens pointing at the page.
  */
 @Composable
 fun ToolTray(
@@ -70,19 +80,56 @@ fun ToolTray(
     modifier: Modifier = Modifier,
     /** The tools on the tray; the PDF reader keeps the M1 six. */
     tools: List<EditorTool> = EditorTool.basic,
+    /** Left or Right for a side rail; null for a row. */
+    side: ToolbarPlacement? = null,
 ) {
     val ink = LocalInkColors.current
+    val eink = LocalAppSettings.current?.display?.eink == true
     val trayLabel = stringResource(R.string.tools)
+    val pen = state.lastPen
+    val current = state.styles.getValue(pen).color
     Surface(
         color = ink.surfaceRaised,
         shape = RoundedCornerShape(30.dp),
-        border = BorderStroke(1.dp, ink.outline),
-        shadowElevation = 6.dp,
+        border = BorderStroke(if (eink) 2.dp else 1.dp, ink.outline),
+        // No shadow on e-ink: gray gradients are what the panel shows worst.
+        shadowElevation = if (eink) 0.dp else 6.dp,
         modifier = modifier
-            .height(86.dp)
+            .then(if (side == null) Modifier.height(86.dp) else Modifier.width(86.dp))
             .semantics { contentDescription = trayLabel }
             .testTag("toolTray"),
     ) {
+        if (side != null) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 16.dp),
+            ) {
+                trayTools(tools, state.tool).forEach { tool ->
+                    val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(width = 86.dp, height = 44.dp)) {
+                        ToolButton(
+                            tool, selected = state.tool == tool, color = color, onClick = { onTool(tool) },
+                            modifier = Modifier
+                                .requiredSize(width = 34.dp, height = 78.dp)
+                                .rotate(if (side == ToolbarPlacement.Left) 90f else -90f),
+                        )
+                    }
+                }
+                Box(Modifier.size(width = 44.dp, height = 1.dp).background(ink.outline))
+                if (!compact) PenDefaults.trayColors(pen).forEach { c ->
+                    ColorSwatch(
+                        color = c,
+                        selected = state.tool.pen != null && c.equals(current, ignoreCase = true),
+                        onClick = { onColor(c) },
+                    )
+                }
+                MoreColorsButton(onClick = onOpenPenBox)
+            }
+            return@Surface
+        }
         Row(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
@@ -99,8 +146,6 @@ fun ToolTray(
                     .height(86.dp)
                     .padding(start = 4.dp),
             ) {
-                val pen = state.lastPen
-                val current = state.styles.getValue(pen).color
                 // On phones the colors live in the pen box only, so the tray fits.
                 if (!compact) PenDefaults.trayColors(pen).forEach { c ->
                     ColorSwatch(
@@ -115,8 +160,28 @@ fun ToolTray(
     }
 }
 
+/** The tool's id in the core's toolbar layout (M9). */
+val EditorTool.toolbarId: String
+    get() = when (this) {
+        EditorTool.SoftPaint -> "softpaint"
+        else -> name.lowercase()
+    }
+
+/**
+ * The tray's tools from this device's toolbar layout (M9): without the canvas only the M1 tools
+ * work; phones keep at most seven so the tray fits.
+ */
+fun trayToolsFor(setup: ToolbarSetup?, hasCanvas: Boolean, compact: Boolean): List<EditorTool> {
+    if (setup == null) return if (hasCanvas) canvasTrayTools(compact) else EditorTool.basic
+    val tools = setup.tools
+        .mapNotNull { id -> EditorTool.entries.firstOrNull { it.toolbarId == id } }
+        .filter { hasCanvas || it in EditorTool.basic }
+        .let { if (compact) it.take(PhoneLayout.MAX_TOOLS) else it }
+    return tools.ifEmpty { EditorTool.basic }
+}
+
 @Composable
-private fun ToolButton(tool: EditorTool, selected: Boolean, color: Color, onClick: () -> Unit) {
+private fun ToolButton(tool: EditorTool, selected: Boolean, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val rise by animateDpAsState(
         targetValue = if (selected) 2.dp else 16.dp,
         animationSpec = tween(Motion.medium, easing = Motion.easeOut),
@@ -124,7 +189,7 @@ private fun ToolButton(tool: EditorTool, selected: Boolean, color: Color, onClic
     )
     val label = stringResource(tool.label)
     Box(
-        modifier = Modifier
+        modifier = modifier
             .width(34.dp)
             .height(78.dp)
             .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
@@ -189,7 +254,7 @@ internal val PenTool.label: Int
 @Composable
 fun ColorSwatch(color: String, selected: Boolean, onClick: () -> Unit, size: Dp = InkTokens.Size.swatch) {
     val ink = LocalInkColors.current
-    val label = stringResource(R.string.color_swatch, color.take(7))
+    val label = stringResource(org.inkstead.app.a11y.ColorNames.of(color))
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier

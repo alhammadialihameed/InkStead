@@ -1,0 +1,196 @@
+{
+  "string": [
+    {
+      "name": "looks_pin",
+      "value": "Pin"
+    },
+    {
+      "name": "looks_unpin",
+      "value": "Unpin"
+    },
+    {
+      "name": "looks_color_symbol_menu",
+      "value": "Color and symbol…"
+    },
+    {
+      "name": "looks_color_symbol_title",
+      "value": "Color and symbol"
+    },
+    {
+      "name": "looks_color",
+      "value": "Color"
+    },
+    {
+      "name": "looks_symbol",
+      "value": "Symbol"
+    },
+    {
+      "name": "looks_none",
+      "value": "None"
+    },
+    {
+      "name": "looks_cover_menu",
+      "value": "Cover…"
+    },
+    {
+      "name": "looks_cover_title",
+      "value": "Cover"
+    },
+    {
+      "name": "looks_plain_color",
+      "value": "Plain color"
+    },
+    {
+      "name": "looks_first_page",
+      "value": "First page"
+    },
+    {
+      "name": "looks_covers",
+      "value": "Covers"
+    },
+    {
+      "name": "looks_choose_picture",
+      "value": "Choose a picture…"
+    },
+    {
+      "name": "looks_bad_picture",
+      "value": "This picture can't be used as a cover."
+    },
+    {
+      "name": "looks_color_red",
+      "value": "Red"
+    },
+    {
+      "name": "looks_color_orange",
+      "value": "Orange"
+    },
+    {
+      "name": "looks_color_yellow",
+      "value": "Yellow"
+    },
+    {
+      "name": "looks_color_green",
+      "value": "Green"
+    },
+    {
+      "name": "looks_color_teal",
+      "value": "Teal"
+    },
+    {
+      "name": "looks_color_blue",
+      "value": "Blue"
+    },
+    {
+      "name": "looks_color_purple",
+      "value": "Purple"
+    },
+    {
+      "name": "looks_color_pink",
+      "value": "Pink"
+    },
+    {
+      "name": "looks_color_brown",
+      "value": "Brown"
+    },
+    {
+      "name": "looks_color_gray",
+      "value": "Gray"
+    },
+    {
+      "name": "looks_symbol_star",
+      "value": "Star"
+    },
+    {
+      "name": "looks_symbol_heart",
+      "value": "Heart"
+    },
+    {
+      "name": "looks_symbol_book",
+      "value": "Book"
+    },
+    {
+      "name": "looks_symbol_briefcase",
+      "value": "Briefcase"
+    },
+    {
+      "name": "looks_symbol_school",
+      "value": "School"
+    },
+    {
+      "name": "looks_symbol_science",
+      "value": "Science"
+    },
+    {
+      "name": "looks_symbol_lightbulb",
+      "value": "Light bulb"
+    },
+    {
+      "name": "looks_symbol_music",
+      "value": "Music"
+    },
+    {
+      "name": "looks_symbol_home",
+      "value": "Home"
+    },
+    {
+      "name": "looks_symbol_globe",
+      "value": "Globe"
+    },
+    {
+      "name": "looks_symbol_calendar",
+      "value": "Calendar"
+    },
+    {
+      "name": "looks_symbol_pencil",
+      "value": "Pencil"
+    },
+    {
+      "name": "looks_cover_navy_linen",
+      "value": "Navy linen"
+    },
+    {
+      "name": "looks_cover_forest_linen",
+      "value": "Forest linen"
+    },
+    {
+      "name": "looks_cover_coral_dots",
+      "value": "Coral dots"
+    },
+    {
+      "name": "looks_cover_sand_dots",
+      "value": "Sand dots"
+    },
+    {
+      "name": "looks_cover_ocean_stripes",
+      "value": "Ocean stripes"
+    },
+    {
+      "name": "looks_cover_plum_stripes",
+      "value": "Plum stripes"
+    },
+    {
+      "name": "looks_cover_slate_grid",
+      "value": "Slate grid"
+    },
+    {
+      "name": "looks_cover_teal_waves",
+      "value": "Teal waves"
+    },
+    {
+      "name": "looks_cover_amber_sun",
+      "value": "Amber sun"
+    },
+    {
+      "name": "looks_cover_mint_blocks",
+      "value": "Mint blocks"
+    },
+    {
+      "name": "looks_cover_ink_marble",
+      "value": "Ink marble"
+    },
+    {
+      "name": "looks_cover_kraft",
+      "value": "Kraft"
+    }
+  ]
+}

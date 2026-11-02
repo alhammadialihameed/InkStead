@@ -98,16 +98,26 @@ impl Notebook {
 
     /// The file of an asset `src`. The file may be missing while sync
     /// brings it; the apps then draw a gray box.
+    ///
+    /// In an encrypted notebook it is a decrypted copy in the app's private
+    /// storage, removed when the library locks (SYN-23).
     pub fn asset_path(&self, src: &str) -> Result<PathBuf> {
         if !is_asset_src(src) {
             return Err(Error::InvalidArgument(format!("{src:?} is not an asset")));
         }
-        Ok(self.dir().join(src))
+        let path = self.dir().join(src);
+        if !path.exists()
+            && let Some(vault) = crate::vault::files::sealed_for(&path)
+            && crate::vault::files::age_path(&path).is_file()
+        {
+            return vault.mirror(&path);
+        }
+        Ok(path)
     }
 
     /// The bytes of an asset, if the file is here.
     pub fn asset_bytes(&self, src: &str) -> Option<Vec<u8>> {
-        fs::read(self.asset_path(src).ok()?).ok()
+        crate::vault::files::read(&self.dir().join(src)).ok()
     }
 
     /// Every asset the notebook has on disk, as `src`.
@@ -118,7 +128,12 @@ impl Notebook {
         };
         let mut out: Vec<String> = entries
             .filter_map(|e| e.ok())
-            .filter_map(|e| e.file_name().to_str().map(|n| format!("{DIR}/{n}")))
+            .filter_map(|e| {
+                e.file_name().to_str().map(|n| {
+                    let n = n.strip_suffix(crate::vault::ENCRYPTED_EXT).unwrap_or(n);
+                    format!("{DIR}/{n}")
+                })
+            })
             .filter(|src| is_asset_src(src))
             .collect();
         out.sort();

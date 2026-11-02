@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Sync without a server (M2b part 2) for ArkTS: devices on the same
-//! network (SYN-09) and the person's own Google Drive or Dropbox (SYN-29).
-//! `cloudAuthFinish` and `startJoinFromCloud` return Promises (they wait
-//! for the network on a worker thread). The LAN adapter's methods are
-//! called on the JS thread.
+//! network (SYN-09) and the person's own Google Drive, Dropbox or
+//! OneDrive (SYN-29). `cloudAuthFinish` and `startJoinFromCloud` return
+//! Promises (they wait for the network on a worker thread). The LAN
+//! adapter's methods are called on the JS thread.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -24,6 +24,10 @@ pub enum Transport {
     Lan,
     GoogleDrive,
     Dropbox,
+    OneDrive,
+    /// iCloud: only Apple devices sync through it, but a library this
+    /// device shares may use it.
+    ICloud,
 }
 
 impl From<core::Transport> for Transport {
@@ -33,15 +37,18 @@ impl From<core::Transport> for Transport {
             core::Transport::Lan => Transport::Lan,
             core::Transport::GoogleDrive => Transport::GoogleDrive,
             core::Transport::Dropbox => Transport::Dropbox,
+            core::Transport::OneDrive => Transport::OneDrive,
+            core::Transport::ICloud => Transport::ICloud,
         }
     }
 }
 
-/// `'googledrive' | 'dropbox'`.
+/// `'googledrive' | 'dropbox' | 'onedrive'`.
 #[napi(string_enum = "lowercase")]
 pub enum CloudProvider {
     GoogleDrive,
     Dropbox,
+    OneDrive,
 }
 
 impl From<CloudProvider> for core::CloudProvider {
@@ -49,6 +56,7 @@ impl From<CloudProvider> for core::CloudProvider {
         match p {
             CloudProvider::GoogleDrive => core::CloudProvider::GoogleDrive,
             CloudProvider::Dropbox => core::CloudProvider::Dropbox,
+            CloudProvider::OneDrive => core::CloudProvider::OneDrive,
         }
     }
 }

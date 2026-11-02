@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Tabbladen, de gesplitste weergave en het zwevende venster (M9). -->
+<resources>
+    <string name="ws_library">Bibliotheek</string>
+    <string name="ws_new_tab">Nieuw tabblad</string>
+    <string name="ws_close_tab">Tabblad sluiten</string>
+    <string name="ws_tab_menu">Opties voor tabblad</string>
+    <string name="ws_open_beside">Ernaast openen</string>
+    <string name="ws_float">Zwevend</string>
+    <string name="ws_close">Sluiten</string>
+    <string name="ws_close_others">Andere tabbladen sluiten</string>
+    <string name="ws_new_window">Openen in nieuw venster</string>
+    <string name="ws_swap">Kanten wisselen</string>
+    <string name="ws_close_split">Gesplitste weergave sluiten</string>
+    <string name="ws_bring_front">Naar voren halen</string>
+    <string name="ws_close_window">Venster sluiten</string>
+    <string name="ws_divider">Scheidingslijn tussen de panelen</string>
+    <string name="ws_beside">Ernaast getoond</string>
+    <string name="ws_floating">Zwevend</string>
+    <string name="ws_drag">Slepen</string>
+    <string name="ws_drop_failed">Wat je hebt neergezet, kon niet worden toegevoegd.</string>
+    <!-- The file name of a lasso selection dropped on a note. -->
+    <string name="ws_drop_handwriting_name">Handschrift</string>
+    <plurals name="ws_tabs">
+        <item quantity="one">%d tabblad</item>
+        <item quantity="other">%d tabbladen</item>
+    </plurals>
+</resources>

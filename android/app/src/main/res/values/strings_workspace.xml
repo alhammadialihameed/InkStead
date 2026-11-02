@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Tabs, the split view and the floating window (M9). -->
+<resources>
+    <string name="ws_library">Library</string>
+    <string name="ws_new_tab">New tab</string>
+    <string name="ws_close_tab">Close tab</string>
+    <string name="ws_tab_menu">Tab options</string>
+    <string name="ws_open_beside">Open beside</string>
+    <string name="ws_float">Float</string>
+    <string name="ws_close">Close</string>
+    <string name="ws_close_others">Close other tabs</string>
+    <string name="ws_new_window">Open in new window</string>
+    <string name="ws_swap">Swap sides</string>
+    <string name="ws_close_split">Close split view</string>
+    <string name="ws_bring_front">Bring to front</string>
+    <string name="ws_close_window">Close window</string>
+    <string name="ws_divider">Pane divider</string>
+    <string name="ws_beside">Shown beside</string>
+    <string name="ws_floating">Floating</string>
+    <string name="ws_drag">Drag</string>
+    <string name="ws_drop_failed">What was dropped could not be added.</string>
+    <!-- The file name of a lasso selection dropped on a note. -->
+    <string name="ws_drop_handwriting_name">Handwriting</string>
+    <plurals name="ws_tabs">
+        <item quantity="one">%d tab</item>
+        <item quantity="other">%d tabs</item>
+    </plurals>
+</resources>

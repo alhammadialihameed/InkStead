@@ -3,12 +3,29 @@
     "hit-target": {
       "$type": "dimension",
       "$value": "44px",
-      "$description": "Minimum touch target for anything tappable."
+      "$description": "Minimum touch target for anything tappable: 44pt on iPad and iPhone, 48dp on Android and 48vp on HarmonyOS, each platform's own minimum (design/accessibility.md).",
+      "$extensions": {
+        "org.inkstead.platform": {
+          "android": "48px",
+          "harmony": "48px"
+        }
+      }
+    },
+    "hit-target-eink": {
+      "$type": "dimension",
+      "$value": "56px",
+      "$description": "Minimum touch target in e-ink mode, where a pen or finger lands less precisely on a slow screen."
     },
     "tool-button": {
       "$type": "dimension",
       "$value": "44px",
-      "$description": "Tool buttons in the toolbar."
+      "$description": "Tool buttons in the toolbar. At least the platform's touch target, as hit-target.",
+      "$extensions": {
+        "org.inkstead.platform": {
+          "android": "48px",
+          "harmony": "48px"
+        }
+      }
     },
     "toolbar-height": {
       "$type": "dimension",

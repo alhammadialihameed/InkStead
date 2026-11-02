@@ -793,6 +793,63 @@ fn web_page_to_pdf() {
     assert!((right - (595.28 - 56.0)).abs() < 3.0, "{right}");
 }
 
+/// DOC-11, the core route: Office files become text PDFs with their
+/// origin in the `.pdf.md`, one page per slide or sheet.
+#[test]
+fn office_files_become_text_pdfs() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::open(dir.path()).unwrap();
+    let office = |name: &str| {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/office")
+            .join(name)
+            .to_string_lossy()
+            .into_owned()
+    };
+    let err = lib.import_office(&office("password.docx"), "").unwrap_err();
+    assert!(
+        err.to_string().contains(office::PASSWORD_PROTECTED),
+        "{err}"
+    );
+    assert!(!dir.path().join("password.pdf").exists());
+    // A build with the pdfium feature needs the library to open PDFs.
+    if cfg!(feature = "pdfium") && !engine() {
+        return;
+    }
+    let item = lib.import_office(&office("word.docx"), "").unwrap();
+    assert_eq!(item.path, "word.pdf");
+    let md = md_of(dir.path(), "word.pdf");
+    assert!(md.contains("source-original: \"word.docx\""), "{md}");
+    assert!(md.contains("conversion-method: \"inkstead-text\""), "{md}");
+    let bytes = std::fs::read(dir.path().join("word.pdf")).unwrap();
+    let (pages, streams) = check_pdf_structure(&bytes);
+    assert_eq!(pages, 1);
+    assert!(streams.contains("/CIDInit"));
+    // The PDF's title is the document's own.
+    assert!(String::from_utf8_lossy(&bytes).contains("/Title <FEFF"));
+
+    let item = lib.import_office(&office("slides.pptx"), "").unwrap();
+    let (pages, _) = check_pdf_structure(&std::fs::read(dir.path().join(&item.path)).unwrap());
+    assert_eq!(pages, 2, "one page per shown slide");
+    let item = lib.import_office(&office("sheets.xls"), "").unwrap();
+    assert_eq!(item.path, "sheets.pdf");
+    // A second file of the same name does not overwrite the first.
+    let again = lib.import_office(&office("sheets.xlsx"), "").unwrap();
+    assert_ne!(again.path, "sheets.pdf");
+    let (pages, _) = check_pdf_structure(&std::fs::read(dir.path().join(&again.path)).unwrap());
+    assert_eq!(pages, 2, "one page per shown sheet");
+
+    if !cfg!(feature = "pdfium") {
+        return;
+    }
+    let doc = lib.open_document("word.pdf").unwrap();
+    assert_eq!(doc.search("School gate", 5).unwrap().len(), 1);
+    assert_eq!(doc.search("Grüße", 5).unwrap().len(), 1);
+    let doc = lib.open_document(&again.path).unwrap();
+    assert_eq!(doc.page_count(), 2);
+    assert_eq!(doc.search("receipts", 5).unwrap().len(), 1);
+}
+
 /// DOC-11 and DOC-12 when the app made the PDF itself: the keys go into a
 /// new `File.pdf.md`, with or without PDFium.
 #[test]
@@ -951,6 +1008,7 @@ fn annotations_before_their_pdf() {
         crate::OpenOptions {
             device_id: None,
             app_data_dir: Some(b_data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -1069,6 +1127,7 @@ fn two_devices(
         crate::OpenOptions {
             device_id: None,
             app_data_dir: Some(b_data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();

@@ -4,75 +4,131 @@ import SwiftUI
 
 /// The pen tray (design/app-frame.md): floating at the bottom centre with the
 /// four pens, eraser and lasso, then the quick colors and the color wheel that
-/// opens the pen box.
+/// opens the pen box. Since M9 the tools, their order and the place are this
+/// device's choice: a row along the top, a rail on either side, or floating.
 struct ToolTray: View {
     @Bindable var model: NotebookEditorModel
+    var placement: ToolbarPlacement = .floating
 
     @Environment(\.inkColors) private var colors
     @Environment(\.colorScheme) private var scheme
     /// The row's own width, so the scroll view hugs it.
     @State private var rowWidth: CGFloat = 0
+    /// The rail's own height, so a side rail hugs its tools.
+    @State private var railHeight: CGFloat = 0
+    @State private var showsCustomize = false
+
+    private var display: DisplaySettings { DisplaySettings.shared }
 
     var body: some View {
-        // The row scrolls sideways when it doesn't fit (the page panel open, a
-        // narrow window, the eraser or tape options). With a fixed width it
-        // pushed the whole editor wider than the screen.
-        ScrollView(.horizontal, showsIndicators: false) {
-            row
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+        Group {
+            if placement.isVertical {
+                // The rail scrolls when the window is short.
+                ScrollView(.vertical, showsIndicators: false) {
+                    rail
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { railHeight = $0 }
+                }
+                .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxHeight: railHeight > 0 ? railHeight : nil)
+            } else {
+                // The row scrolls sideways when it doesn't fit (the page panel open, a
+                // narrow window, the eraser or tape options). With a fixed width it
+                // pushed the whole editor wider than the screen.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    row
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+                }
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: rowWidth > 0 ? rowWidth : nil)
+            }
         }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: rowWidth > 0 ? rowWidth : nil)
         .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
         .background(
             RoundedRectangle(cornerRadius: 30, style: .continuous)
                 .fill(colors.surfaceRaised)
-                .shadow(color: .black.opacity(0.10), radius: 18, y: 10)
+                // No shadow on e-ink: gray gradients are what the panel shows worst.
+                .shadow(color: .black.opacity(display.eink ? 0 : 0.10), radius: 18, y: 10)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1)
+                .strokeBorder(colors.outline, lineWidth: display.eink ? 2 : 1)
         )
-        .padding(.horizontal, Tokens.Spacing.s2)
+        .padding(placement.isVertical ? .vertical : .horizontal, Tokens.Spacing.s2)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Tools")
+        .accessibilityIdentifier("toolTray")
+        .contextMenu {
+            Button {
+                showsCustomize = true
+            } label: {
+                Label(DL.tr("Customize toolbar…"), systemImage: "slider.horizontal.3")
+            }
+            Picker(DL.tr("Toolbar position"), selection: Binding(
+                get: { display.toolbar.placement }, set: { display.setToolbarPlacement($0) }
+            )) {
+                ForEach(ToolbarPlacement.allCases) { place in
+                    Text(verbatim: place.title).tag(place)
+                }
+            }
+        }
+        .sheet(isPresented: $showsCustomize) {
+            NavigationStack {
+                ToolbarCustomizeView()
+            }
+            .inkThemed()
+        }
         // On the tray, not the color button, so the pencil can open it with
         // any tool active.
-        .popover(isPresented: $model.showsPenBox, arrowEdge: .bottom) {
+        .popover(isPresented: $model.showsPenBox, arrowEdge: arrowEdge) {
             PenBoxView(model: model)
                 .inkThemed()
         }
     }
 
-    private var row: some View {
-        HStack(alignment: .bottom, spacing: Tokens.Spacing.s3) {
-            ForEach(InkTool.allCases) { pen in
+    private var arrowEdge: Edge {
+        switch placement {
+        case .top: .top
+        case .left: .leading
+        case .right: .trailing
+        case .floating: .bottom
+        }
+    }
+
+    @ViewBuilder
+    private func toolButtons(vertical: Bool) -> some View {
+        ForEach(model.toolbarTools) { item in
+            if item.editorTool == nil {
+                // The editor-specific slot: the M4 pens and tools, and any tool
+                // left off the toolbar (design/app-frame.md).
+                let active = model.toolIsOffBar
                 ToolButton(
-                    icon: InkIcon.forTool(pen), label: pen.name, id: "tool.\(pen.rawValue)",
-                    isSelected: model.tool == .pen(pen),
-                    dot: InkColor(hex: model.styles[pen]?.color ?? "")?.uiColor(scheme: scheme, colors: colors)
+                    icon: active ? model.offBarIcon : .tools, label: item.title, id: item.accessibilityID,
+                    isSelected: active, vertical: vertical,
+                    dot: active ? model.tool.pen.flatMap { InkColor(hex: model.styles[$0]?.color ?? "")?.uiColor(scheme: scheme, colors: colors) } : nil
                 ) {
-                    model.selectTool(.pen(pen))
+                    model.pickToolbarTool(item)
+                }
+                .popover(isPresented: $model.showsMoreTools, arrowEdge: arrowEdge) {
+                    MoreToolsView(model: model) { model.showsMoreTools = false }
+                        .inkThemed()
+                }
+            } else {
+                ToolButton(
+                    icon: item.icon, label: item.title, id: item.accessibilityID,
+                    isSelected: model.tool == item.editorTool, vertical: vertical,
+                    dot: item.editorTool?.pen.flatMap { InkColor(hex: model.styles[$0]?.color ?? "")?.uiColor(scheme: scheme, colors: colors) }
+                ) {
+                    model.pickToolbarTool(item)
                 }
             }
-            ToolButton(icon: .eraser, label: L10n.tr("Eraser"), id: "tool.eraser", isSelected: model.tool == .eraser, dot: nil) {
-                model.selectTool(.eraser)
-            }
-            ToolButton(icon: .lasso, label: L10n.tr("Lasso"), id: "tool.lasso", isSelected: model.tool == .lasso, dot: nil) {
-                model.selectTool(.lasso)
-            }
-            // The editor-specific slot: the M4 pens and tools (design/app-frame.md).
-            ToolButton(
-                icon: model.slotIcon, label: CanvasL10n.tr("More tools"), id: "tool.more", isSelected: model.slotIsActive,
-                dot: model.slotIsActive ? model.tool.pen.flatMap { InkColor(hex: model.styles[$0]?.color ?? "")?.uiColor(scheme: scheme, colors: colors) } : nil
-            ) {
-                model.showsMoreTools.toggle()
-            }
-            .popover(isPresented: $model.showsMoreTools, arrowEdge: .bottom) {
-                MoreToolsView(model: model) { model.showsMoreTools = false }
-                    .inkThemed()
-            }
+        }
+    }
+
+    private var row: some View {
+        HStack(alignment: .bottom, spacing: Tokens.Spacing.s3) {
+            toolButtons(vertical: false)
 
             Rectangle()
                 .fill(colors.outline)
@@ -87,8 +143,40 @@ struct ToolTray: View {
         .frame(height: 86, alignment: .bottom)
     }
 
+    /// The side rail: tools, then the quick colors of the current pen and the
+    /// pen box. The other tools' options show in a bar at the bottom.
+    private var rail: some View {
+        VStack(spacing: Tokens.Spacing.s2) {
+            toolButtons(vertical: true)
+            Rectangle()
+                .fill(colors.outline)
+                .frame(width: 36, height: 1)
+            ForEach(InkPalette.quickColors(for: model.lastPen)) { entry in
+                ColorSwatch(entry: entry, isSelected: model.tool.pen != nil && InkColor.normalized(model.styles[model.lastPen]?.color ?? "") == entry.hex) {
+                    if model.tool == .shape { model.setShapeColor(entry.hex) } else { model.setColor(entry.hex) }
+                }
+            }
+            PenBoxButton(model: model)
+        }
+        .padding(.vertical, Tokens.Spacing.s4)
+        .padding(.horizontal, Tokens.Spacing.s2)
+    }
+
+    private var trailing: some View { ToolOptionsContent(model: model) }
+}
+
+/// The active tool's options: colors, the eraser's mode and sizes, hints.
+private struct ToolOptionsContent: View {
+    @Bindable var model: NotebookEditorModel
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        content
+    }
+
     @ViewBuilder
-    private var trailing: some View {
+    private var content: some View {
         switch model.tool {
         case .eraser:
             EraserOptions(model: model)
@@ -147,6 +235,27 @@ struct ToolTray: View {
     }
 }
 
+/// The options of the active tool while the toolbar is a side rail: the
+/// eraser's mode and sizes, the lasso's hint, tape, nibs. Pens' colors are on
+/// the rail itself.
+struct ToolOptionsBar: View {
+    @Bindable var model: NotebookEditorModel
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        ToolOptionsContent(model: model)
+            .padding(.horizontal, Tokens.Spacing.s4)
+            .frame(height: 60)
+            .background(
+                Capsule().fill(colors.surfaceRaised)
+            )
+            .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("toolOptions")
+    }
+}
+
 /// The phone's compact tool bar: one pen button that fans out into the tools.
 struct PhoneToolBar: View {
     @Bindable var model: NotebookEditorModel
@@ -168,30 +277,19 @@ struct PhoneToolBar: View {
     }
 
     var body: some View {
-        // Seven tools and the fan button are wider than a phone at full hit
+        // Eight buttons and the fan button are wider than a phone at full hit
         // target width, so the tool buttons may narrow a little.
         HStack(spacing: 0) {
             if expanded {
-                ForEach(InkTool.allCases) { pen in
-                    fanButton(icon: InkIcon.forTool(pen), label: pen.name, id: "tool.\(pen.rawValue)", tool: .pen(pen))
+                // M9: the device's own toolbar, in its order (PhoneLayout).
+                let fan = PhoneLayout.fanTools(model.toolbarTools)
+                ForEach(fan) { item in
+                    if item.editorTool == nil {
+                        moreButton(item, offFan: !fan.contains { $0.editorTool == model.tool })
+                    } else {
+                        fanButton(icon: item.icon, label: item.title, id: item.accessibilityID, tool: item)
+                    }
                 }
-                fanButton(icon: .eraser, label: L10n.tr("Eraser"), id: "tool.eraser", tool: .eraser)
-                fanButton(icon: .lasso, label: L10n.tr("Lasso"), id: "tool.lasso", tool: .lasso)
-                Button {
-                    model.showsMoreTools = true
-                    withAnimation(Tokens.Motion.springSnappy.animation) { expanded = false }
-                } label: {
-                    InkIconView(icon: .tools, size: 22)
-                        .foregroundStyle(model.slotIsActive ? colors.onAccentContainer : colors.onSurface)
-                        .frame(width: 36, height: 36)
-                        .background(Circle().fill(model.slotIsActive ? colors.accentContainer : Color.clear))
-                        .frame(minWidth: 36, maxWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(CanvasL10n.tr("More tools"))
-                .accessibilityIdentifier("tool.more")
-                .transition(.scale(scale: 0.4, anchor: .trailing).combined(with: .opacity))
                 PenBoxButton(model: model)
                     .transition(.scale.combined(with: .opacity))
             }
@@ -237,22 +335,43 @@ struct PhoneToolBar: View {
         }
     }
 
-    private func fanButton(icon: InkIcon, label: String, id: String, tool: EditorTool) -> some View {
-        Button {
-            model.selectTool(tool)
+    private func fanButton(icon: InkIcon, label: String, id: String, tool item: ToolbarTool) -> some View {
+        let isActive = model.tool == item.editorTool
+        return Button {
+            model.pickToolbarTool(item)
             withAnimation(Tokens.Motion.springSnappy.animation) { expanded = false }
         } label: {
             InkIconView(icon: icon, size: 22)
-                .foregroundStyle(model.tool == tool ? colors.onAccentContainer : colors.onSurface)
+                .foregroundStyle(isActive ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 36, height: 36)
-                .background(Circle().fill(model.tool == tool ? colors.accentContainer : Color.clear))
+                .background(Circle().fill(isActive ? colors.accentContainer : Color.clear))
                 .frame(minWidth: 36, maxWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
-        .accessibilityAddTraits(model.tool == tool ? .isSelected : [])
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+        .transition(.scale(scale: 0.4, anchor: .trailing).combined(with: .opacity))
+    }
+
+    /// More tools: the tools left off the fan, and the active one when it is
+    /// one of them.
+    private func moreButton(_ item: ToolbarTool, offFan: Bool) -> some View {
+        Button {
+            model.showsMoreTools = true
+            withAnimation(Tokens.Motion.springSnappy.animation) { expanded = false }
+        } label: {
+            InkIconView(icon: offFan ? model.offBarIcon : .tools, size: 22)
+                .foregroundStyle(offFan ? colors.onAccentContainer : colors.onSurface)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(offFan ? colors.accentContainer : Color.clear))
+                .frame(minWidth: 36, maxWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.title)
+        .accessibilityIdentifier(item.accessibilityID)
         .transition(.scale(scale: 0.4, anchor: .trailing).combined(with: .opacity))
     }
 }
@@ -263,8 +382,12 @@ private struct ToolButton: View {
     let label: String
     let id: String
     let isSelected: Bool
+    var vertical = false
     let dot: Color?
     let action: () -> Void
+
+    /// Larger in e-ink mode (M9).
+    private var side: CGFloat { max(Tokens.Size.toolButton, DisplaySettings.shared.hitTarget) }
 
     @Environment(\.inkColors) private var colors
 
@@ -273,16 +396,21 @@ private struct ToolButton: View {
             VStack(spacing: Tokens.Spacing.s1) {
                 InkIconView(icon: icon, size: 26)
                     .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
-                    .frame(width: Tokens.Size.toolButton, height: Tokens.Size.toolButton)
+                    .frame(width: side, height: side)
                     .background(
                         RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                             .fill(isSelected ? colors.accentContainer : Color.clear)
+                    )
+                    .overlay(
+                        // E-ink shows the pick as a black frame rather than a gray fill alone.
+                        RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                            .strokeBorder(isSelected && DisplaySettings.shared.eink ? colors.onSurface : Color.clear, lineWidth: 2)
                     )
                 Capsule()
                     .fill(dot ?? Color.clear)
                     .frame(width: 18, height: 4)
             }
-            .offset(y: isSelected ? -10 : 0)
+            .offset(y: isSelected && !vertical ? -10 : 0)
             .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: isSelected)
             .contentShape(Rectangle())
         }

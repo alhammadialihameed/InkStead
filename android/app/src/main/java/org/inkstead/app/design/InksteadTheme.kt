@@ -23,13 +23,21 @@ import org.inkstead.app.design.InkTokens.TypeSize
 /** The token colors of the current theme, for the roles Material 3 has no slot for. */
 val LocalInkColors = staticCompositionLocalOf { InkTokens.light }
 
-/** Material 3 driven by the generated tokens in [InkTokens]. Light or dark follows the system. */
+/**
+ * Material 3 driven by the generated tokens in [InkTokens]. Light or dark follows the system;
+ * e-ink mode (M9) has its own black and white theme.
+ */
 @Composable
 fun InksteadTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    eink: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val ink = if (darkTheme) InkTokens.dark else InkTokens.light
+    val ink = when {
+        eink -> InkTokens.eink
+        darkTheme -> InkTokens.dark
+        else -> InkTokens.light
+    }
     MaterialTheme(
         colorScheme = ink.toColorScheme(darkTheme),
         typography = InkTypography,
@@ -39,7 +47,8 @@ fun InksteadTheme(
     }
 }
 
-private fun InkTokens.Colors.toColorScheme(dark: Boolean): ColorScheme {
+/** The Material roles from the tokens; internal for the contrast test. */
+internal fun InkTokens.Colors.toColorScheme(dark: Boolean): ColorScheme {
     val base = if (dark) darkColorScheme() else lightColorScheme()
     return base.copy(
         primary = accent,

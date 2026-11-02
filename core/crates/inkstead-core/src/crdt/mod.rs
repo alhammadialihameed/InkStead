@@ -30,6 +30,8 @@ pub mod origin {
     pub const MATERIALIZER: &str = "materializer";
     /// Bringing back an item or a version.
     pub const RESTORE: &str = "restore";
+    /// Versions saved for version history (ORG-12).
+    pub const HISTORY: &str = "history";
     /// Updates from other devices that the sync engine has already written
     /// to the log; they are not written again.
     pub const REMOTE_LOGGED: &str = "remote-logged";
@@ -83,6 +85,24 @@ pub(crate) fn stored_state(log: &CrdtLog, doc_id: &str) -> Result<Option<Vec<u8>
         doc.transact()
             .encode_state_as_update_v1(&StateVector::default())
     }))
+}
+
+/// What to send another device for the whole of a stored document: its
+/// state as one update, or for an encrypted note (SYN-23) its sealed
+/// records one by one under `sealed:<doc>`. Works while locked; plain
+/// records of an encrypted note not sealed yet are not sent.
+pub(crate) fn outgoing_state(log: &CrdtLog, doc_id: &str) -> Result<Vec<(String, Vec<u8>)>> {
+    if log.vault().is_sealed(doc_id) {
+        let wire = format!("{}{doc_id}", crate::vault::SEALED_PREFIX);
+        return Ok(log
+            .sealed_records(doc_id)?
+            .into_iter()
+            .map(|r| (wire.clone(), r))
+            .collect());
+    }
+    Ok(stored_state(log, doc_id)?
+        .map(|s| vec![(doc_id.to_owned(), s)])
+        .unwrap_or_default())
 }
 
 /// A Yrs document together with the updates not yet written to the log.

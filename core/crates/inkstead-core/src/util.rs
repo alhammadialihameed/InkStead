@@ -55,8 +55,25 @@ pub(crate) fn rfc3339_utc(ms: i64) -> String {
 }
 
 /// Writes a file atomically: a temporary file `.<name>.inkstead-tmp` in the
-/// same folder, `fsync`, then a rename over the target.
+/// same folder, `fsync`, then a rename over the target. Inside an encrypted
+/// notebook the file is written as `<path>.age` (see `vault::files`).
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+    if let Some(vault) = crate::vault::files::sealed_for(path) {
+        return crate::vault::files::write_sealed(&vault, path, bytes);
+    }
+    write_atomic_raw(path, bytes)
+}
+
+/// [`write_atomic`] without the encryption of notebook files.
+///
+/// A file that already holds `bytes` is left alone, so a cloud provider
+/// sees no change when two devices write the same content (M8).
+pub(crate) fn write_atomic_raw(path: &Path, bytes: &[u8]) -> Result<()> {
+    if fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() == bytes.len() as u64)
+        && fs::read(path).is_ok_and(|existing| existing == bytes)
+    {
+        return Ok(());
+    }
     let dir = path.parent().unwrap_or(Path::new("."));
     let name = path
         .file_name()
@@ -75,9 +92,17 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 /// Writes the file only when its content differs from `bytes`.
 /// Returns whether it wrote.
 pub(crate) fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<bool> {
+    if let Some(vault) = crate::vault::files::sealed_for(path) {
+        return crate::vault::files::write_sealed_if_changed(&vault, path, bytes);
+    }
+    write_if_changed_raw(path, bytes)
+}
+
+/// [`write_if_changed`] without the encryption of notebook files.
+pub(crate) fn write_if_changed_raw(path: &Path, bytes: &[u8]) -> Result<bool> {
     match fs::read(path) {
         Ok(existing) if existing == bytes => Ok(false),
-        _ => write_atomic(path, bytes).map(|_| true),
+        _ => write_atomic_raw(path, bytes).map(|_| true),
     }
 }
 

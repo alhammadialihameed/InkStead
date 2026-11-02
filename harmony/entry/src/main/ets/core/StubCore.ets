@@ -2,26 +2,52 @@
 
 import {
   Affine,
+  AuthorSpan,
+  CursorRange,
+  FollowTarget,
+  Mount,
+  PageRect,
+  StrokeAuthor,
+  Invite,
+  JoinRequest,
+  Member,
+  MemberRole,
+  PagePoint,
+  Peer,
+  BackupEntry,
+  BackupSchedule,
+  BackupSettings,
   ChangeKind,
   CloudAuthRequest,
+  CloudFolderStatus,
   CloudProvider,
   CoreBytes,
   DeviceInfo,
+  EncryptionStatus,
+  ExportFormat,
   Handoff,
+  ImportReport,
   IndexStatus,
   InkDocument,
   InkLibrary,
+  Workspace,
   InkNote,
   InkNotebook,
+  NoteVersion,
+  PageVersion,
+  DiffSpan,
   InkPage,
   InkPoint,
   JoinPending,
+  GraphOptions,
   LanAdapter,
   LanPeer,
   LibraryChange,
   LibraryItem,
   LibraryObserver,
   LinkRef,
+  LocalGraph,
+  NotebookImport,
   NotebookSummary,
   PageChange,
   PageSummary,
@@ -52,6 +78,7 @@ import {
   SourceHit,
   AiAssistant
 } from 'libinkstead_ohos.so';
+import { closeTabsWhere, copyWorkspace, emptyWorkspace, normalizeWorkspace } from '../workspace/WorkspaceModel';
 import {
   Anchor,
   CanvasLibrary,
@@ -94,6 +121,9 @@ import { fitClosed, outlinePoints } from '../canvas/StubShapes';
 import { alongRuler, mirrorPoints } from '../canvas/ToolsMath';
 import { applyAffine, distanceToSegment, pointInPolygon } from '../editor/InkGeometry';
 import { baseName, StubNode, StubNote, StubTree } from './StubTree';
+import { StubLooks } from './StubLooks';
+import { StubVault } from './StubEncryption';
+import { StubCollab } from './StubCollab';
 import { stubDocument } from './StubDocument';
 import { stubMarkdownHtml } from './StubMarkdown';
 // M6
@@ -128,6 +158,8 @@ import {
   VoiceNoteStart
 } from 'libinkstead_ohos.so';
 import { StubSpeech } from './StubSpeech';
+import { StubHistory } from '../history/HistoryLogic';
+import { stubLocalGraph } from '../graph/GraphLogic';
 // M7 study
 import {
   CardMark,
@@ -2171,6 +2203,27 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
       `<rect width="${w}" height="${h}" fill="#ffffff"/>${boxes.join('')}${paths.join('')}</svg>`;
   }
 
+  // Version history of pages (ORG-12) is the core's; the stub keeps none.
+  pageVersions(): PageVersion[] {
+    return [];
+  }
+
+  pageVersionPng(pageId: string, version: string, scale: number, changes: boolean): CoreBytes {
+    throw new Error('Version history needs the core');
+  }
+
+  restorePageVersion(pageId: string, version: string): void {
+    throw new Error('Version history needs the core');
+  }
+
+  namePageVersion(pageId: string, version: string, name: string): void {
+    throw new Error('Version history needs the core');
+  }
+
+  checkpointPages(): boolean {
+    return false;
+  }
+
   summaryOf(page: StubPageData): PageSummaryM4 {
     const board = page.kind === 'whiteboard';
     return {
@@ -2766,6 +2819,18 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   private docMeta: Map<string, Map<string, string>> = new Map();
   /** When the stub last heard from its LAN peer (lanServiceFound), 0 when never. */
   private peerSeenMs: number = 0;
+  // M8: a pretend WebDAV server that keeps its backups in memory.
+  private backup: BackupSettings = {
+    url: '', user: '', schedule: 'daily', lastBackupMs: 0, lastError: '', encrypt: false
+  };
+  private backupFailedMs: number = 0;
+  private backups: BackupEntry[] = [];
+  // M8: per-file encryption (SYN-23); flags only, see StubEncryption.ets.
+  private vault: StubVault = new StubVault(this.tree, () => this.notifyPath('settings', 'encryption'));
+  // M8: real-time collaboration; the stub is alone in its library, see StubCollab.ets.
+  private collab: StubCollab = new StubCollab((kind: ChangeKind) => this.notify(kind));
+  // M9: folder colors and symbols, covers and pins, see StubLooks.ets.
+  private looks: StubLooks = new StubLooks(this.tree);
 
   /** A stub library with a few notes, folders and a notebook to try the app with. */
   static withSamples(): StubLibrary {
@@ -2818,6 +2883,11 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     if (book === undefined) {
       throw new Error(`no notebook ${id}`);
     }
+    // An encrypted notebook needs the library unlocked, like a note.
+    const node = this.tree.under('').find((n: StubNode) => n.kind === 'notebook' && n.notebookId === id);
+    if (node !== undefined) {
+      this.vault.opening(node);
+    }
     return book;
   }
 
@@ -2837,22 +2907,61 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     return this.tree.toItem(this.tree.get(path));
   }
 
+  // M9: looks and pins; each change is a Tree change, like in the core.
+
+  setFolderColor(path: string, color: string | null): LibraryItem {
+    return this.treeChanged(this.looks.setFolderColor(path, color));
+  }
+
+  setFolderSymbol(path: string, symbol: string | null): LibraryItem {
+    return this.treeChanged(this.looks.setFolderSymbol(path, symbol));
+  }
+
+  setPinned(path: string, pinned: boolean): LibraryItem {
+    return this.treeChanged(this.looks.setPinned(path, pinned));
+  }
+
+  pinnedItems(): LibraryItem[] {
+    return this.looks.pinnedItems();
+  }
+
+  setNotebookCover(path: string, cover: string | null): LibraryItem {
+    return this.treeChanged(this.looks.setNotebookCover(path, cover));
+  }
+
+  setNotebookCoverImage(path: string, bytes: Uint8Array, ext: string): LibraryItem {
+    return this.treeChanged(this.looks.setNotebookCoverImage(path, bytes, ext));
+  }
+
+  notebookCover(path: string, widthPx: number): Uint8Array | null {
+    return this.looks.notebookCover(path, widthPx);
+  }
+
+  private treeChanged(item: LibraryItem): LibraryItem {
+    this.notify('tree');
+    return item;
+  }
+
   createFolder(parent: string, name: string): LibraryItem {
     const node = this.tree.add(new StubNode(this.tree.newPath(parent, name), 'folder'));
     return this.tree.toItem(node);
   }
 
   createNote(parent: string, title: string): LibraryItem {
+    const encrypt = this.vault.encryptsNewNote(parent);
     const node = this.tree.add(new StubNode(this.tree.newPath(parent, `${title.trim()}.md`), 'note'));
+    node.encrypted = encrypt;
     return this.tree.toItem(node);
   }
 
   createNotebookIn(parent: string, title: string): LibraryItem {
+    const encrypt = this.vault.encryptsNewNote(parent);
     const book = new StubNotebook(newId('n'), title, this.seedPages);
     this.books.push(book);
     const node = new StubNode(this.tree.newPath(parent, `${title.trim()}.ink`), 'notebook');
     node.notebookId = book.id();
     node.title = title;
+    node.encrypted = encrypt;
     return this.tree.toItem(this.tree.add(node));
   }
 
@@ -2875,6 +2984,23 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     const node = new StubNode(this.tree.newPath(parent, fileName), isText ? 'note' : 'file');
     node.text = isText ? `Imported from ${name}.\n` : '';
     return this.tree.toItem(this.tree.add(node));
+  }
+
+  // M8: export and import need the core; the app hides them with the stub.
+  exportItem(path: string, format: ExportFormat, destDir: string, dpi: number, withHistory: boolean): string[] {
+    throw new Error('Export needs the core');
+  }
+
+  importArchive(zipPath: string, parent: string): ImportReport {
+    throw new Error('Import needs the core');
+  }
+
+  importFolder(sourcePath: string, parent: string): ImportReport {
+    throw new Error('Import needs the core');
+  }
+
+  importAppExport(path: string, parent: string): ImportReport {
+    throw new Error('Import needs the core');
   }
 
   trashItem(path: string): TrashEntry {
@@ -2906,6 +3032,7 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     if (node.kind !== 'note') {
       throw new Error(`${path} is not a note`);
     }
+    this.vault.opening(node);
     return new StubNote(node);
   }
 
@@ -2961,6 +3088,12 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     return this.tree.itemsWithTag(tag);
   }
 
+  // M9: the local graph (MD-22)
+
+  localGraph(path: string, options: GraphOptions): LocalGraph {
+    return stubLocalGraph(this, path, options);
+  }
+
   // M3: documents
 
   openDocument(path: string): InkDocument {
@@ -2975,6 +3108,16 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
       this.documents.set(path, doc);
     }
     return doc;
+  }
+
+  /** The stub has no notebook importer; the app copies the file instead. */
+  importNotebook(sourcePath: string, parent: string): NotebookImport {
+    throw new Error('Importing notebooks needs the native core');
+  }
+
+  /** The stub has no Office conversion; the app copies the file instead. */
+  importOffice(path: string, parent: string): LibraryItem {
+    throw new Error('Converting Office files needs the native core');
   }
 
   importWebPage(url: string, html: string, parent: string): LibraryItem {
@@ -3305,6 +3448,226 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     }
   }
 
+  // M8: a library in a cloud folder. The stub keeps everything in memory, so a folder
+  // library is never waiting for anything.
+
+  /** Set by the app when the stub stands in for a library in a folder (Settings › Library location). */
+  inCloudFolder: boolean = false;
+
+  isCloudFolder(): boolean {
+    return this.inCloudFolder;
+  }
+
+  rescan(): CloudFolderStatus {
+    return this.cloudFolderStatus();
+  }
+
+  cloudFolderStatus(): CloudFolderStatus {
+    const s: CloudFolderStatus = { notLocal: [], waiting: [] };
+    return s;
+  }
+
+  // M8: WebDAV and Nextcloud backups. Errors carry the core's "sync: " prefix, as the core's do.
+  // The password "wrong" is refused, so the error text can be tried out.
+
+  backupSettings(): BackupSettings {
+    const s: BackupSettings = {
+      url: this.backup.url,
+      user: this.backup.user,
+      schedule: this.backup.schedule,
+      lastBackupMs: this.backup.lastBackupMs,
+      lastError: this.backup.lastError,
+      encrypt: this.backup.encrypt
+    };
+    return s;
+  }
+
+  connectWebdav(url: string, user: string, password: string): Promise<BackupSettings> {
+    const address = url.trim();
+    if (address.length === 0 || user.trim().length === 0) {
+      return Promise.reject(new Error('sync: enter the server address and the user name'));
+    }
+    if (password.length === 0 || password === 'wrong') {
+      return Promise.reject(new Error('sync: the server refused the user name or password (401)'));
+    }
+    const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(address) ? address : `https://${address}`;
+    this.backup.url = withScheme.endsWith('/') ? withScheme : `${withScheme}/`;
+    this.backup.user = user.trim();
+    this.backup.lastError = '';
+    return Promise.resolve(this.backupSettings());
+  }
+
+  disconnectWebdav(): void {
+    this.backup = { url: '', user: '', schedule: 'daily', lastBackupMs: 0, lastError: '', encrypt: false };
+    this.backupFailedMs = 0;
+  }
+
+  setBackupSchedule(schedule: BackupSchedule): void {
+    this.backup.schedule = schedule;
+  }
+
+  setBackupEncryption(on: boolean): void {
+    if (this.backup.url.length === 0) {
+      throw new Error('invalid argument: no backup server is set up');
+    }
+    if (on && !this.vault.status().setUp) {
+      throw new Error('invalid argument: choose a password for encrypted notes first');
+    }
+    this.backup.encrypt = on;
+  }
+
+  backupDue(): boolean {
+    if (this.backup.url.length === 0 || `${this.backup.schedule}` === 'off') {
+      return false;
+    }
+    const hour = 3600 * 1000;
+    const now = Date.now();
+    if (this.backupFailedMs > 0 && now - this.backupFailedMs < hour) {
+      return false;
+    }
+    const every = `${this.backup.schedule}` === 'weekly' ? 7 * 24 * hour : 24 * hour;
+    return now - this.backup.lastBackupMs >= every - hour;
+  }
+
+  backUpNow(password: string): Promise<BackupEntry> {
+    if (this.backup.url.length === 0) {
+      return Promise.reject(new Error('sync: no backup server is set up'));
+    }
+    if (password.length === 0 || password === 'wrong') {
+      this.backup.lastError = 'the server refused the user name or password (401)';
+      this.backupFailedMs = Date.now();
+      return Promise.reject(new Error(`sync: ${this.backup.lastError}`));
+    }
+    return new Promise<BackupEntry>((resolve: (entry: BackupEntry) => void) => {
+      setTimeout(() => {
+        const now = Date.now();
+        const stamp = new Date(now).toISOString().substring(0, 16).replace(':', '');
+        const encrypted = this.backup.encrypt;
+        const entry: BackupEntry = {
+          name: `Inkstead-${this.name()}-${stamp}.zip${encrypted ? '.age' : ''}`, library: this.name(),
+          size: 245760 + this.backups.length * 4096, createdMs: now, encrypted: encrypted
+        };
+        this.backups = [entry].concat(this.backups.filter((b: BackupEntry) => b.name !== entry.name));
+        this.backup.lastBackupMs = now;
+        this.backup.lastError = '';
+        this.backupFailedMs = 0;
+        resolve(entry);
+      }, 400);
+    });
+  }
+
+  listBackups(password: string): Promise<BackupEntry[]> {
+    if (this.backup.url.length === 0) {
+      return Promise.reject(new Error('sync: no backup server is set up'));
+    }
+    if (password.length === 0 || password === 'wrong') {
+      return Promise.reject(new Error('sync: the server refused the user name or password (401)'));
+    }
+    return Promise.resolve(this.backups.slice());
+  }
+
+  // M8: per-file encryption (SYN-23). The slow calls resolve after a short wait, like scrypt.
+
+  encryptionStatus(): EncryptionStatus {
+    return this.vault.status();
+  }
+
+  setUpEncryption(password: string, recoveryCode: boolean): Promise<string | null> {
+    return this.vault.setUpEncryption(password, recoveryCode);
+  }
+
+  unlockEncryption(password: string): Promise<void> {
+    return this.vault.unlock(password);
+  }
+
+  unlockEncryptionWithKey(key: string): Promise<void> {
+    return this.vault.unlockWithKey(key);
+  }
+
+  encryptionKey(): string {
+    return this.vault.encryptionKey();
+  }
+
+  recoverEncryption(code: string, newPassword: string): Promise<void> {
+    return this.vault.recover(code, newPassword);
+  }
+
+  changeEncryptionPassword(oldPassword: string, newPassword: string): Promise<void> {
+    return this.vault.changePassword(oldPassword, newPassword);
+  }
+
+  newEncryptionRecoveryCode(): Promise<string> {
+    return this.vault.newRecoveryCode();
+  }
+
+  removeEncryptionRecoveryCode(): void {
+    this.vault.removeRecoveryCode();
+  }
+
+  setEncryptionAutoLock(minutes: number): void {
+    this.vault.setAutoLock(minutes);
+  }
+
+  lockEncryption(): void {
+    this.vault.lock();
+  }
+
+  lockEncryptionIfIdle(inBackground: boolean): boolean {
+    return this.vault.lockIfIdle(inBackground);
+  }
+
+  isEncrypted(path: string): boolean {
+    return this.vault.isEncrypted(path);
+  }
+
+  encryptItem(path: string): Promise<LibraryItem> {
+    return this.vault.encrypt(path).then((item: LibraryItem) => {
+      this.notify('tree');
+      return item;
+    });
+  }
+
+  decryptItem(path: string): Promise<LibraryItem> {
+    return this.vault.decrypt(path).then((item: LibraryItem) => {
+      this.notify('tree');
+      return item;
+    });
+  }
+
+  // M9: locked notebooks (PAG-25).
+
+  notebookAccess(path: string): 'open' | 'authenticate' | 'unlock' {
+    return this.vault.access(path);
+  }
+
+  grantNotebook(path: string): void {
+    this.vault.grant(path);
+  }
+
+  lockNotebook(path: string): Promise<LibraryItem> {
+    return this.vault.lockNotebook(path).then((item: LibraryItem) => {
+      this.notify('tree');
+      return item;
+    });
+  }
+
+  removeNotebookLock(path: string): Promise<LibraryItem> {
+    return this.vault.removeLock(path).then((item: LibraryItem) => {
+      this.notify('tree');
+      return item;
+    });
+  }
+
+  lockNotebooks(): void {
+    this.vault.lockAll();
+    this.notify('tree');
+  }
+
+  setShowLockedTitles(show: boolean): void {
+    this.vault.setShowTitles(show);
+    this.notify('tree');
+  }
+
   // --- M4 ---
   // Links, whiteboards, stickers, planners and handwriting blocks: the InkLibrary calls of the M4
   // block of index.d.ts.
@@ -3463,11 +3826,15 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   // --- end M4 ---
 
   private notify(kind: ChangeKind): void {
+    this.notifyPath(kind, null);
+  }
+
+  private notifyPath(kind: ChangeKind, path: string | null): void {
     const observer = this.observer;
     if (observer === null) {
       return;
     }
-    const change: LibraryChange = { kind: kind, path: null };
+    const change: LibraryChange = { kind: kind, path: path };
     observer(change);
   }
 
@@ -3490,6 +3857,40 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   // these forward to the same object so the stub stays a complete InkLibrary.
 
   private m6Stub: StubKnowledge | undefined = undefined;
+
+  // M8: version history (ORG-12), in memory.
+  private historyStub: StubHistory | undefined = undefined;
+
+  private history(): StubHistory {
+    if (this.historyStub === undefined) {
+      this.historyStub = new StubHistory((path: string): InkNote => this.openNote(path), () => Date.now());
+    }
+    return this.historyStub as StubHistory;
+  }
+
+  noteVersions(path: string): NoteVersion[] {
+    return this.history().noteVersions(path);
+  }
+
+  versionText(path: string, version: string): string {
+    return this.history().versionText(path, version);
+  }
+
+  versionChanges(path: string, version: string): DiffSpan[] {
+    return this.history().versionChanges(path, version);
+  }
+
+  restoreVersion(path: string, version: string): void {
+    this.history().restoreVersion(path, version);
+  }
+
+  nameVersion(path: string, version: string, name: string): void {
+    this.history().nameVersion(path, version, name);
+  }
+
+  checkpointNote(path: string): boolean {
+    return this.history().checkpointNote(path);
+  }
 
   private m6(): StubKnowledge {
     if (this.m6Stub === undefined) {
@@ -3896,6 +4297,112 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     return '';
   }
 
+  // M8: real-time collaboration (docs/collaboration.md), see StubCollab.ets.
+
+  isShared(): boolean {
+    return this.collab.isShared();
+  }
+
+  displayName(): string {
+    return this.collab.displayName();
+  }
+
+  setDisplayName(name: string): void {
+    this.collab.setDisplayName(name);
+  }
+
+  members(): Member[] {
+    return this.collab.members();
+  }
+
+  myRole(): MemberRole | null {
+    return this.collab.myRole();
+  }
+
+  refreshMembers(): Promise<void> {
+    return this.collab.refreshMembers();
+  }
+
+  createInvite(role: MemberRole, confirm: boolean, validHours: number, maxUses: number): Promise<Invite> {
+    return this.collab.createInvite(role, confirm, validHours, maxUses);
+  }
+
+  invites(): Promise<Invite[]> {
+    return this.collab.invites();
+  }
+
+  revokeInvite(id: string): Promise<void> {
+    return this.collab.revokeInvite(id);
+  }
+
+  joinRequests(): JoinRequest[] {
+    return this.collab.joinRequests();
+  }
+
+  checkJoinRequests(): Promise<void> {
+    return this.collab.checkJoinRequests();
+  }
+
+  answerJoinRequest(id: string, accept: boolean): Promise<void> {
+    return this.collab.answerJoinRequest(id, accept);
+  }
+
+  setMemberRole(personId: string, role: MemberRole): Promise<void> {
+    return this.collab.setMemberRole(personId, role);
+  }
+
+  removeMember(personId: string): Promise<void> {
+    return this.collab.removeMember(personId);
+  }
+
+  /** The item goes to the trash here; the new library is a sample one with sync on. */
+  shareItem(path: string, targetDir: string, personName: string): Promise<InkLibrary> {
+    return new Promise<InkLibrary>((resolve: (lib: InkLibrary) => void, reject: (reason: Error) => void) => {
+      setTimeout(() => {
+        try {
+          this.trashItem(path);
+          const lib = StubLibrary.withSamples();
+          lib.enableSync(this.syncServer.length > 0 ? this.syncServer : 'https://sync.example.com',
+            this.syncDeviceName, this.syncPlatform);
+          lib.setDisplayName(personName);
+          resolve(lib);
+        } catch (e) {
+          reject(e as Error);
+        }
+      }, 300);
+    });
+  }
+
+  presenceView(item: string | null, page: string | null): void {
+    // Nobody else is here to see it.
+  }
+
+  presenceCursor(cursor: CursorRange | null): void {
+  }
+
+  presencePointer(point: PagePoint | null, tool: string | null): void {
+  }
+
+  presenceStrokeBegin(color: number, width: number): void {
+  }
+
+  presenceStrokePoints(points: number[]): void {
+  }
+
+  presenceStrokeEnd(): void {
+  }
+
+  presenceLeave(): void {
+  }
+
+  setPresenceVisible(visible: boolean): void {
+    this.collab.setPresenceVisible(visible);
+  }
+
+  peers(): Peer[] {
+    return this.collab.peers();
+  }
+
   // M7 study: a sample deck in memory (study/StubStudy.ets).
 
   private studyStub: StubStudy = new StubStudy();
@@ -4100,10 +4607,138 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     return this.studyStub.focusStatus();
   }
 
+  presenceViewport(viewport: PageRect | null): void {
+  }
+
+  presenceScroll(top: number | null): void {
+  }
+
+  /** Nobody else is here to follow. */
+  follow(personId: string): void {
+    throw new Error('invalidArgument|That person isn\'t here right now.');
+  }
+
+  unfollow(): void {
+  }
+
+  following(): string | null {
+    return null;
+  }
+
+  followTarget(): FollowTarget | null {
+    return null;
+  }
+
+  followers(): Peer[] {
+    return [];
+  }
+
+  /** All text here is this person's; the core leaves unshared libraries out. */
+  textAuthors(path: string): AuthorSpan[] {
+    return [];
+  }
+
+  strokeAuthors(pageId: string): StrokeAuthor[] {
+    return [];
+  }
+
+  showAuthors(): boolean {
+    return this.collab.showAuthors();
+  }
+
+  setShowAuthors(show: boolean): void {
+    this.collab.setShowAuthors(show);
+  }
+
+  mounts(): Mount[] {
+    return this.collab.mounts();
+  }
+
+  mountsIn(folder: string): Mount[] {
+    return this.collab.mounts().filter((m: Mount) => m.parent === folder);
+  }
+
+  addMount(folder: string, shared: InkLibrary, item: string, name: string | null): Mount {
+    return this.collab.addMount(folder, shared.id(), name ?? shared.name(), item, item.length === 0 ? 'library' : 'folder');
+  }
+
+  addLibraryMount(folder: string, libraryId: string, name: string): Mount {
+    return this.collab.addMount(folder, libraryId, name, '', 'library');
+  }
+
+  moveMount(id: string, folder: string, name: string | null): Mount {
+    return this.collab.moveMount(id, folder, name);
+  }
+
+  removeMount(id: string): void {
+    this.collab.removeMount(id);
+  }
+
   // AI (M5, AUD-15 to AUD-20): the stub has no engines, so the app hides every AI entry point.
 
   aiAssistant(): AiAssistant {
     throw new Error('notAvailable|This build of the core has no AI.');
+  }
+
+  // M9 tabs: kept in memory, repaired like the core does; tabs of deleted items drop out on read.
+
+  private openTabs: Workspace = emptyWorkspace();
+
+  workspace(): Workspace {
+    return normalizeWorkspace(closeTabsWhere(this.openTabs, (path: string) => !this.tree.has(path)));
+  }
+
+  setWorkspace(workspace: Workspace): Workspace {
+    this.openTabs = normalizeWorkspace(workspace);
+    return copyWorkspace(this.openTabs);
+  }
+
+  // M9: the other windows' tabs, by window id; '' is the main window.
+
+  private windowTabs: Map<string, Workspace> = new Map();
+  private windowOrder: string[] = [];
+
+  windowWorkspace(window: string): Workspace {
+    if (window.length === 0) {
+      return this.workspace();
+    }
+    checkWindowId(window);
+    const saved = this.windowTabs.get(window) ?? emptyWorkspace();
+    return normalizeWorkspace(closeTabsWhere(saved, (path: string) => !this.tree.has(path)));
+  }
+
+  setWindowWorkspace(window: string, workspace: Workspace): Workspace {
+    if (window.length === 0) {
+      return this.setWorkspace(workspace);
+    }
+    checkWindowId(window);
+    const saved = normalizeWorkspace(workspace);
+    this.windowTabs.set(window, saved);
+    if (this.windowOrder.indexOf(window) < 0) {
+      this.windowOrder.push(window);
+    }
+    return copyWorkspace(saved);
+  }
+
+  workspaceWindows(): string[] {
+    return this.windowOrder.slice();
+  }
+
+  closeWorkspaceWindow(window: string): void {
+    if (window.length === 0) {
+      this.openTabs = emptyWorkspace();
+      return;
+    }
+    checkWindowId(window);
+    this.windowTabs.delete(window);
+    this.windowOrder = this.windowOrder.filter((w: string) => w !== window);
+  }
+}
+
+/** Window ids as the core takes them: letters, digits, '-' and '_', at most 64. */
+function checkWindowId(window: string): void {
+  if (window.length > 64 || !/^[A-Za-z0-9_-]+$/.test(window)) {
+    throw new Error(`invalidArgument|"${window}" is not a window id`);
   }
 }
 

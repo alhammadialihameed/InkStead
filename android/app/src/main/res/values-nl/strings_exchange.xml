@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M8: export and import (SYN-21, SYN-22, ORG-15, ORG-16). -->
+<resources>
+    <string name="ex_exporting">Exporteren…</string>
+    <string name="ex_importing">Importeren…</string>
+    <string name="ex_export_failed">Het exporteren is niet gelukt</string>
+    <string name="ex_import_failed">Het importeren is niet gelukt. Er is niets toegevoegd.</string>
+    <string name="ex_export_pdf">Exporteren als pdf</string>
+    <string name="ex_export_png">Exporteren als PNG-afbeeldingen</string>
+    <string name="ex_export_markdown">Exporteren als Markdown</string>
+    <string name="ex_export_zip">Exporteren als .zip</string>
+    <string name="ex_import_files">Bestanden…</string>
+    <string name="ex_import_vault">Obsidian-kluis of map…</string>
+    <string name="ex_import_zip">.zip-archief…</string>
+    <string name="ex_export_library">Bibliotheek exporteren als .zip</string>
+    <string name="ex_export_folder">Map exporteren als .zip</string>
+    <string name="ex_report_title">%1$s staat in je bibliotheek</string>
+    <string name="ex_report_from_obsidian">Geïmporteerd uit een Obsidian-kluis in de map %1$s.</string>
+    <string name="ex_report_from_inkstead">Geïmporteerd uit een Inkstead-export in de map %1$s.</string>
+    <string name="ex_report_from_folder">Geïmporteerd in de map %1$s.</string>
+    <string name="ex_stat_notes">Notities</string>
+    <string name="ex_stat_notebooks">Notitieboeken</string>
+    <string name="ex_stat_files">Afbeeldingen en bestanden</string>
+    <string name="ex_stat_relinked">Links bijgewerkt</string>
+    <string name="ex_report_clean">Alles is overgekomen. Er hoeft niets nagekeken te worden.</string>
+    <string name="ex_report_look">Om na te kijken</string>
+    <string name="ex_report_save">Volledig rapport bewaren</string>
+    <string name="ex_report_show">Toon in bibliotheek</string>
+    <string name="ex_report_file">Importrapport</string>
+    <string name="ex_finding_links">Links die nergens heen gaan: %1$d</string>
+    <string name="ex_finding_links_detail">Ze wezen naar notities of bestanden die niet in de import zaten. Tik op zo\'n link om de notitie te maken.</string>
+    <string name="ex_finding_unsafe">Voor de veiligheid weggelaten: %1$d</string>
+    <string name="ex_finding_unsafe_detail">Hun pad wees buiten de map, of het waren koppelingen naar andere plekken op het apparaat.</string>
+    <string name="ex_finding_encrypted">Beveiligd met een wachtwoord: %1$d</string>
+    <string name="ex_finding_encrypted_detail">Pak ze met het wachtwoord uit in een andere app en importeer daarna de map.</string>
+    <string name="ex_finding_encrypted_onenote_detail">Verwijder het wachtwoord in OneNote (Controleren, Wachtwoord) en exporteer de sectie opnieuw.</string>
+    <string name="ex_finding_unreadable">Niet te lezen: %1$d</string>
+    <string name="ex_finding_unreadable_detail">De bestanden zijn misschien beschadigd of worden nog gedownload.</string>
+    <string name="ex_finding_settings">Instellingen van de andere app blijven daar</string>
+    <string name="ex_finding_settings_detail">Inkstead houdt eigen instellingen bij, dus .obsidian en .inkstead zijn niet gekopieerd.</string>
+    <string name="ex_finding_trash">De prullenbak van Obsidian is weggelaten</string>
+    <string name="ex_finding_trash_detail">Notities die je in Obsidian hebt verwijderd, blijven verwijderd.</string>
+    <string name="ex_finding_plugins">Plug-ins die Inkstead niet uitvoert</string>
+    <string name="ex_finding_plugins_detail">%1$s. Hun blokken worden als gewone tekst of code getoond.</string>
+    <!-- ORG-19: other note apps. -->
+    <string name="ex_import_apps">Uit een andere app</string>
+    <string name="ex_import_evernote_hint">Exporteer een notitieboek als .enex</string>
+    <string name="ex_import_onenote_hint">Kies een sectie (.one), een notitieblok (.onepkg) of een webpagina (.mht)</string>
+    <string name="ex_import_niman_hint">Kies de map met Markdown-notities</string>
+    <string name="ex_import_noteful_hint">Exporteer notitieboeken als PDF</string>
+    <string name="ex_import_starnote_hint">Exporteer notities als PDF</string>
+    <string name="ex_report_from_evernote">Uit Evernote geïmporteerd in de map %1$s.</string>
+    <string name="ex_report_from_onenote">Uit OneNote geïmporteerd in de map %1$s.</string>
+    <string name="ex_finding_encrypted_text">Versleutelde tekst weggelaten: %1$d</string>
+    <string name="ex_finding_encrypted_text_detail">Ontsleutel de tekst in Evernote en exporteer de notitie opnieuw om hem mee te nemen.</string>
+    <string name="ex_finding_missing">Afbeeldingen of bestanden die in de export ontbreken: %1$d</string>
+    <string name="ex_finding_missing_detail">De notitie toonde ze, maar ze zaten niet in de export.</string>
+    <string name="ex_finding_unsupported">Ingesloten inhoud weggelaten: %1$d</string>
+    <string name="ex_finding_unsupported_detail">Frames en ingesloten objecten komen niet mee. De rest van de notitie wel.</string>
+    <string name="ex_finding_app_links">Links naar notities buiten de export: %1$d</string>
+    <string name="ex_finding_app_links_detail">Ze openen nog de andere app. Exporteer die notities ook om ze hier te koppelen.</string>
+</resources>

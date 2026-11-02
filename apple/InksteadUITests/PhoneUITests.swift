@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import XCTest
+
+/// Phone layouts (M9) on the sample library, on an iPhone: the Notes tab lists
+/// Pinned and the folders with their menu, and the notebook editor keeps the
+/// pen button with this device's tools and More tools, the bookmark in More.
+final class PhoneUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "the phone layout is checked on an iPhone")
+    }
+
+    private func attach(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    @MainActor
+    func testNotesTabPinsAFolderAndTheEditorFits() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo.seed", "-ui.language", "en", "-AppleLanguages", "(en)"]
+        app.launch()
+
+        // Tabs from an earlier run come back over the library.
+        let library = app.buttons["workspace.library"]
+        if library.waitForExistence(timeout: 3) { library.tap() }
+        app.tabBars.buttons["Notes"].tap()
+        XCTAssertTrue(app.buttons["notes.pinned"].waitForExistence(timeout: 10), "Pinned is not on the Notes tab")
+
+        // Pin a folder from its row's menu; the row shows the pin and Pinned lists it.
+        let folder = app.buttons.matching(identifier: "notes.folder").firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: 10), "no folder rows")
+        // The library stays between runs, so the folder may be pinned already.
+        if !folder.label.contains("Pinned") {
+            folder.press(forDuration: 1.2)
+            let pin = app.buttons["item.pin"].firstMatch
+            XCTAssertTrue(pin.waitForExistence(timeout: 5), "Pin is not in the folder's menu")
+            pin.tap()
+        }
+        let pinnedRow = app.buttons.matching(NSPredicate(format: "identifier == 'notes.folder' AND label CONTAINS 'Pinned'")).firstMatch
+        XCTAssertTrue(pinnedRow.waitForExistence(timeout: 5), "the row shows no pin")
+        attach(app, "notes-home")
+        app.buttons["notes.pinned"].tap()
+        XCTAssertTrue(app.buttons["pinned.item"].firstMatch.waitForExistence(timeout: 10), "Pinned is empty")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // A notebook: the pen button fans out the toolbar with More tools last.
+        app.buttons["notes.allNotes"].tap()
+        let notebook = app.buttons.matching(identifier: "library.notebook").firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
+        notebook.tap()
+        let fan = app.buttons["tool.fan"]
+        XCTAssertTrue(fan.waitForExistence(timeout: 10), "no pen button")
+        XCTAssertFalse(app.buttons["toolTray"].exists, "a docked tray on a phone")
+        XCTAssertFalse(app.buttons["editor.bookmark"].exists, "the bookmark is still in the title bar")
+        fan.tap()
+        XCTAssertTrue(app.buttons["tool.ballpoint"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["tool.more"].exists, "More tools is missing")
+        attach(app, "notebook-fan")
+        fan.tap()
+
+        app.buttons["editor.more"].tap()
+        XCTAssertTrue(app.buttons["editor.bookmark"].waitForExistence(timeout: 5), "the bookmark is not in More")
+    }
+}

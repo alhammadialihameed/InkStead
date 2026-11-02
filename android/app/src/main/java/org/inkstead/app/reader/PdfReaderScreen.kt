@@ -67,6 +67,7 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.editor.CanvasExitCover
 import org.inkstead.app.ui.KeyNavigation
 import org.inkstead.app.ui.guardActivationKeys
+import org.inkstead.app.ui.WidthClass
 import org.inkstead.app.ui.trackKeyNavigation
 import org.inkstead.app.editor.InkSurfaceView
 import org.inkstead.app.editor.rememberCanvasExit
@@ -145,7 +146,7 @@ internal fun ReaderMessage(text: String?, onBack: () -> Unit) {
     }
 }
 
-private enum class Sheet { Export, Margin, GoTo, NotePicker, HideMarginInk }
+private enum class Sheet { Export, Margin, GoTo, NotePicker, HideMarginInk, History }
 
 @Composable
 private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit) {
@@ -290,7 +291,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             .trackKeyNavigation(keyNav)
             .testTag("pdfReader"),
     ) {
-        val compact = maxWidth < 600.dp
+        val compact = WidthClass.of(maxWidth).isCompact
         Column(Modifier.fillMaxSize()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -331,6 +332,13 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 OverflowItem(R.drawable.ic_scissors, R.string.doc_tool_excerpt, checked = session.tool == ReaderTool.Excerpt, tag = "toolExcerpt", onClick = toggleExcerpt),
                                 OverflowItem(R.drawable.ic_margin, R.string.doc_margin_title, tag = "marginButton") { sheet = Sheet.Margin },
                                 OverflowItem(R.drawable.ic_share, R.string.doc_export_title, tag = "exportOpen") { sheet = Sheet.Export },
+                            ) + listOfNotNull(
+                                session.versionHistory?.let {
+                                    OverflowItem(R.drawable.ic_history, R.string.history_menu, tag = "versionHistory") {
+                                        session.save()
+                                        sheet = Sheet.History
+                                    }
+                                },
                             ),
                         )
                     }
@@ -342,6 +350,12 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                     ReaderButton(R.drawable.ic_search, R.string.search, tag = "pdfSearchButton", onClick = openSearch)
                     ReaderButton(R.drawable.ic_margin, R.string.doc_margin_title, tag = "marginButton") { sheet = Sheet.Margin }
                     ReaderButton(R.drawable.ic_share, R.string.doc_export_title, tag = "exportOpen") { sheet = Sheet.Export }
+                    if (session.versionHistory != null) {
+                        ReaderButton(R.drawable.ic_history, R.string.history_menu, tag = "versionHistory") {
+                            session.save()
+                            sheet = Sheet.History
+                        }
+                    }
                 }
             }
             HorizontalDivider(color = ink.outline)
@@ -553,6 +567,16 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 sheet = null
             },
         )
+        Sheet.History -> session.versionHistory?.let { source ->
+            org.inkstead.app.history.VersionHistoryDialog(
+                source = source,
+                onRestored = {
+                    sheet = null
+                    session.versionRestored()
+                },
+                onClose = { sheet = null },
+            )
+        }
         Sheet.GoTo -> GoToPageDialog(session.pageCount, onDismiss = { sheet = null }) { page ->
             sheet = null
             session.goToPage(page)

@@ -73,7 +73,28 @@ pub struct Entry {
     pub trashed_by: Option<String>,
     pub original_parent: Option<ItemId>,
     pub blob: Option<BlobRef>,
+    /// M9: folder color, folder symbol, notebook cover and pin.
+    pub looks: Looks,
 }
+
+/// M9: how an item looks in the library (`crate::looks`). Each is its own
+/// key of the entry, so a color chosen on one device and a pin on another
+/// both apply.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Looks {
+    /// `color`: a palette name for a folder (`blue`).
+    pub color: Option<String>,
+    /// `symbol`: a symbol name for a folder (`star`).
+    pub symbol: Option<String>,
+    /// `cover`: a notebook's cover (`page`, `builtin:<id>`, `image:assets/...`).
+    pub cover: Option<String>,
+    /// `pinned`: hybrid logical clock time of the pin, so pins sort by when
+    /// they were made.
+    pub pinned: Option<String>,
+}
+
+/// The entry keys of [`Looks`].
+pub(crate) const LOOK_KEYS: [&str; 4] = ["color", "symbol", "cover", "pinned"];
 
 impl Entry {
     pub fn new(
@@ -97,6 +118,7 @@ impl Entry {
             trashed_by: None,
             original_parent: None,
             blob: None,
+            looks: Looks::default(),
         }
     }
 }
@@ -138,6 +160,12 @@ fn read_entry<T: ReadTxn>(txn: &T, key: &str, value: Out) -> Option<Entry> {
             .filter(|p| !p.is_empty())
             .and_then(|p| ItemId::parse(&p).ok()),
         blob,
+        looks: Looks {
+            color: get_str(&m, txn, "color").filter(|v| !v.is_empty()),
+            symbol: get_str(&m, txn, "symbol").filter(|v| !v.is_empty()),
+            cover: get_str(&m, txn, "cover").filter(|v| !v.is_empty()),
+            pinned: get_str(&m, txn, "pinned").filter(|v| !v.is_empty()),
+        },
     })
 }
 
@@ -239,6 +267,17 @@ impl Manifest {
             if let Some(blob) = &e.blob {
                 fields.push(("blob", blob_any(blob)));
             }
+            let looks = &e.looks;
+            for (key, value) in LOOK_KEYS.into_iter().zip([
+                &looks.color,
+                &looks.symbol,
+                &looks.cover,
+                &looks.pinned,
+            ]) {
+                if let Some(v) = value {
+                    fields.push((key, any_string(v)));
+                }
+            }
             self.entries.insert(
                 &mut txn,
                 e.id.as_str(),
@@ -303,6 +342,35 @@ impl Manifest {
         self.update(id, origin_name, |m, txn| {
             m.insert(txn, key, any_string(value));
         })
+    }
+
+    /// M9: sets (`Some`) or removes (`None`) one of the [`Looks`] keys.
+    /// False when the entry is missing or the value is already so.
+    pub(crate) fn set_look(
+        &self,
+        id: &ItemId,
+        key: &str,
+        value: Option<&str>,
+        origin_name: &str,
+    ) -> bool {
+        debug_assert!(LOOK_KEYS.contains(&key));
+        let mut changed = false;
+        self.update(id, origin_name, |m, txn| {
+            let now = get_str(m, txn, key).filter(|v| !v.is_empty());
+            if now.as_deref() == value {
+                return;
+            }
+            match value {
+                Some(v) => {
+                    m.insert(txn, key, any_string(v));
+                }
+                None => {
+                    m.remove(txn, key);
+                }
+            }
+            changed = true;
+        });
+        changed
     }
 
     /// M6: reads an extra string field of an entry.
@@ -600,8 +668,12 @@ pub fn disk_name(kind: ItemKind, name: &str) -> String {
     let safe = |s: &str| safe_file_stem(&s.replace(['/', '\\'], "-"));
     match kind {
         ItemKind::Note => {
-            let stem = name.strip_suffix(".md").unwrap_or(name);
-            format!("{}.md", safe(stem))
+            let ext = if crate::vault::is_encrypted_path(name) {
+                ".md.age"
+            } else {
+                ".md"
+            };
+            format!("{}{ext}", safe(crate::tree::note_stem(name)))
         }
         ItemKind::Notebook => {
             let stem = name.strip_suffix(".ink").unwrap_or(name);
@@ -619,6 +691,9 @@ pub(crate) fn numbered(kind: ItemKind, name: &str, n: usize) -> String {
     let (stem, suffix) = match kind {
         ItemKind::Folder => (name, String::new()),
         ItemKind::Notebook => (name.strip_suffix(".ink").unwrap_or(name), ".ink".to_owned()),
+        ItemKind::Note if crate::vault::is_encrypted_path(name) => {
+            (crate::tree::note_stem(name), ".md.age".to_owned())
+        }
         _ => match paths::split_ext(name) {
             (stem, Some(ext)) => (stem, format!(".{ext}")),
             (stem, None) => (stem, String::new()),

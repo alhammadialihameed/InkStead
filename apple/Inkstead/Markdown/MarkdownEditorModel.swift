@@ -35,6 +35,8 @@ final class MarkdownEditorModel {
 
     /// The selection in the text view, in UTF-16 offsets.
     var selection = NSRange(location: 0, length: 0)
+    /// Others see where this cursor is (SYN-26); only while the note shows.
+    @ObservationIgnored var reportsCursor = false
     /// Bumped when the text changed from outside the text view (undo, the
     /// formatting bar, the link picker); the view then syncs from `text`.
     private(set) var externalRevision = 0
@@ -69,6 +71,7 @@ final class MarkdownEditorModel {
     private var saveTask: Task<Void, Never>?
     private var suggestionTask: Task<Void, Never>?
     private var isDirty = false
+    @ObservationIgnored private var windowObserver: NSObjectProtocol?
 
     init(library: LibraryBackend, path: String, line: Int? = nil, heading: String? = nil) throws {
         self.library = library
@@ -82,6 +85,11 @@ final class MarkdownEditorModel {
         restyle()
         refreshUndo()
         refreshCardMarks()
+        // M9: the same note typed into in another window.
+        windowObserver = WindowSync.observe(WindowSync.noteChanged, for: self) { [weak self] info in
+            guard let self, info[WindowSync.pathKey] == self.path else { return }
+            self.followOtherWindow()
+        }
         if let heading, let headingLine = self.line(ofHeading: heading),
            let range = MarkdownText.rangeOfLine(headingLine, in: text as NSString) {
             reveal(range)
@@ -221,6 +229,23 @@ final class MarkdownEditorModel {
         afterChange()
     }
 
+    // MARK: Version history (M8)
+
+    /// Takes the note's text after a version was restored. The core made
+    /// the change and saved it.
+    func takeRestoredText() {
+        syncFromNote()
+        isDirty = false
+    }
+
+    /// Saves a version when the note closes, if it changed (ORG-12).
+    func checkpoint() {
+        let library = library, path = path
+        Task.detached(priority: .utility) {
+            _ = try? library.history?.checkpointNote(path)
+        }
+    }
+
     // MARK: Remote edits (M2b)
 
     /// Applies what other devices typed into this note, keeping the cursor
@@ -229,7 +254,21 @@ final class MarkdownEditorModel {
     func applyRemoteEdits() {
         let edits = note.takeRemoteEdits()
         guard !edits.isEmpty else { return }
-        let result = RemoteEdits.apply(edits, to: text, selection: selection)
+        show(RemoteEdits.apply(edits, to: text, selection: selection))
+        // The core gave the edits to this window only; the others follow.
+        WindowSync.post(WindowSync.noteChanged, from: self, [WindowSync.pathKey: path])
+    }
+
+    /// M9: another window of this library changed the note (the windows
+    /// share the core's note): takes its text, keeping the cursor on the
+    /// same characters.
+    func followOtherWindow() {
+        let coreText = note.text()
+        guard let edit = WindowSync.edit(from: text, to: coreText) else { return }
+        show(RemoteEdits.apply([edit], to: text, selection: selection))
+    }
+
+    private func show(_ result: RemoteEdits.Result) {
         let coreText = note.text()
         if result.text == coreText {
             text = result.text
@@ -255,6 +294,7 @@ final class MarkdownEditorModel {
         restyle()
         refreshUndo()
         scheduleSave()
+        WindowSync.post(WindowSync.noteChanged, from: self, [WindowSync.pathKey: path])
     }
 
     func restyle() {
@@ -444,6 +484,7 @@ final class MarkdownEditorModel {
         do {
             try note.save()
             isDirty = false
+            Announcer.saved()
             refreshCardMarks()
         } catch {
             errorMessage = error.userMessage
@@ -597,5 +638,26 @@ final class MarkdownEditorModel {
             errorMessage = error.userMessage
             return false
         }
+    }
+}
+
+// MARK: - Presence (M8, SYN-26)
+
+extension MarkdownEditorModel {
+    /// Tells others this note is open, with the cursor.
+    func startPresence() {
+        reportsCursor = true
+        library.presenceView(item: path, page: nil)
+        reportCursor()
+    }
+
+    func reportCursor() {
+        guard reportsCursor, mode != .reading else { return }
+        library.presenceCursor(anchor: selection.location, head: selection.location + selection.length)
+    }
+
+    func stopPresence() {
+        reportsCursor = false
+        library.presenceView(item: nil, page: nil)
     }
 }

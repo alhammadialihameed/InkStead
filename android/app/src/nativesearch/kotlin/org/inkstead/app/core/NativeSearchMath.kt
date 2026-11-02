@@ -95,7 +95,7 @@ private fun FfiSearchResults.toApp() = SourceResults(
 
 /**
  * The M5 math and graphs of the bindings (AUD-18, AUD-19) adapted to [MathSupport]. The app has
- * no text recognizer on Android yet (ML Kit is not in the build), so [recognize] returns null
+ * doesn't hand its handwriting recognizer (ML Kit, Play build only) to math yet, so [recognize] returns null
  * and the math sheet asks for the formula to be typed.
  */
 object NativeMath : MathSupport {

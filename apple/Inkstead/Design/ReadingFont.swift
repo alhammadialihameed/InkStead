@@ -69,4 +69,9 @@ extension Font {
     static func reading(size: CGFloat, weight: UIFont.Weight = .regular) -> Font {
         .custom(ReadingFont.postScriptName(weight: weight, italic: false), fixedSize: size)
     }
+
+    /// `size` at the default text size, growing and shrinking with Dynamic Type like `style`.
+    static func reading(size: CGFloat, weight: UIFont.Weight = .regular, relativeTo style: Font.TextStyle) -> Font {
+        .custom(ReadingFont.postScriptName(weight: weight, italic: false), size: size, relativeTo: style)
+    }
 }

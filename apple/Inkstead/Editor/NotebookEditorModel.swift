@@ -105,6 +105,8 @@ final class NotebookEditorModel {
 
     // Page state.
     private(set) var canUndo = false
+    /// "Recognize this page" is running.
+    @ObservationIgnored var isRecognizingPage = false
     private(set) var canRedo = false
     var selection: [String] = []
     var strokeCount = 0
@@ -172,6 +174,8 @@ final class NotebookEditorModel {
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     @ObservationIgnored private var dirty = false
     @ObservationIgnored let thumbnails = ThumbnailCache()
+    @ObservationIgnored private var windowObserver: NSObjectProtocol?
+    @ObservationIgnored private var windowFollow: DispatchWorkItem?
     private static let saveQueue = DispatchQueue(label: "org.inkstead.save", qos: .utility)
 
     init(library: LibraryBackend, notebookID: String) throws {
@@ -200,6 +204,11 @@ final class NotebookEditorModel {
         let remembered = UserDefaults.standard.string(forKey: lastPageKey)
         let start = pages.firstIndex { $0.id == remembered } ?? 0
         try open(index: start)
+        // M9: the same notebook drawn in in another window.
+        windowObserver = WindowSync.observe(WindowSync.pageChanged, for: self) { [weak self] info in
+            guard let self, info[WindowSync.notebookKey] == self.notebookID else { return }
+            self.followOtherWindow(page: info[WindowSync.pageKey] ?? "")
+        }
     }
 
     private var lastPageKey: String { "editor.lastPage.\(notebookID)" }
@@ -225,6 +234,9 @@ final class NotebookEditorModel {
         self.canvas = canvas
         self.appearance = appearance
         canvas.delegate = self
+        canvas.pageView.accessibilityCommands = self
+        // M9: ink, images and text dragged from the other side.
+        installDropTarget(on: canvas)
         canvas.updateFingerMode()
         canvas.pageView.currentShapeKind = shapeKind
         showCurrentPage()
@@ -251,6 +263,7 @@ final class NotebookEditorModel {
         if let canvas, let appearance {
             canvas.show(page: info, strokes: strokes, appearance: appearance, content: content)
             canvas.updateFingerMode()
+            canvas.pageView.describe(number: currentIndex + 1, count: pages.count, recognized: page?.recognizedText())
         }
     }
 
@@ -536,6 +549,39 @@ final class NotebookEditorModel {
     func markEdited() {
         dirty = true
         scheduleSave()
+        shareWithOtherWindows()
+    }
+
+    // MARK: - Other windows (M9)
+
+    /// Tells the other windows of this library that the page changed; they
+    /// show the same core page and redraw it.
+    func shareWithOtherWindows() {
+        WindowSync.post(WindowSync.pageChanged, from: self, [
+            WindowSync.notebookKey: notebookID, WindowSync.pageKey: currentPage?.id ?? "",
+        ])
+    }
+
+    /// Another window changed this notebook; redraws once its edits pause
+    /// for a moment (a stroke sends one change per point batch).
+    func followOtherWindow(page pageID: String) {
+        windowFollow?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.applyOtherWindow(page: pageID) }
+        windowFollow = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
+    }
+
+    private func applyOtherWindow(page pageID: String) {
+        windowFollow = nil
+        if !pageID.isEmpty, pageID == currentPage?.id, let page {
+            let strokes = (try? page.strokes()) ?? []
+            canvas?.follow(strokes: strokes, objects: (try? board?.objects()) ?? [])
+            strokeCount = strokes.count
+            refreshUndoState()
+        }
+        if !pageID.isEmpty { thumbnails.invalidate(pageID) }
+        // Pages added, moved or deleted, the title.
+        pullRemoteChanges()
     }
 
     /// Writes the page 500 ms after the last edit (PEN-01), off the main thread.
@@ -561,6 +607,7 @@ final class NotebookEditorModel {
                 DispatchQueue.main.async {
                     if let pageID { self?.thumbnails.invalidate(pageID) }
                     try? self?.reloadPages()
+                    Announcer.saved()
                 }
             } catch {
                 DispatchQueue.main.async { self?.report(error) }
@@ -576,6 +623,31 @@ final class NotebookEditorModel {
 
     func pageSVG(_ id: String) -> String? {
         try? notebook.pageSVG(pageID: id)
+    }
+
+    // MARK: - Version history (ORG-12)
+
+    /// True when the notebook keeps versions of its pages (the core does).
+    var hasHistory: Bool { notebook.history != nil }
+
+    /// A page was restored from version history: shows it, with the change.
+    func pageRestored(_ id: String?) {
+        guard let id else { return }
+        thumbnails.invalidate(id)
+        try? reloadPages()
+        if currentPage?.id == id {
+            pullRemoteStrokes()
+        } else if let index = pages.firstIndex(where: { $0.id == id }) {
+            saveNow()
+            do { try open(index: index) } catch { report(error) }
+        }
+    }
+
+    /// Saves a version of every page changed since its newest version, after
+    /// the pending writes. Called when the editor closes.
+    func checkpointVersions() {
+        guard let history = notebook.history else { return }
+        Self.saveQueue.async { _ = try? history.checkpointPages() }
     }
 
     // MARK: - Remote changes (M2b)
@@ -594,6 +666,8 @@ final class NotebookEditorModel {
         strokeCount = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
         refreshUndoState()
         if let id = currentPage?.id { thumbnails.invalidate(id) }
+        // The core gave the strokes to this window only; the others follow.
+        shareWithOtherWindows()
     }
 
     func pullRemoteChanges() {
@@ -823,4 +897,32 @@ final class ThumbnailCache {
             DispatchQueue.main.async { done(image) }
         }
     }
+}
+
+// MARK: - Screen reader actions on the page (UI-20)
+
+extension NotebookEditorModel: PageAccessibilityCommands {
+    var canRecognizePage: Bool { page != nil && !isRecognizingPage }
+
+    /// "Recognize this page": the background recognition for search, run
+    /// now. VoiceOver hears "Recognizing page…" and then the result.
+    func recognizePage() {
+        guard let page, !isRecognizingPage else { return }
+        isRecognizingPage = true
+        let box = UncheckedInkPage(page)
+        Task { @MainActor in
+            Announcer.say(AL.tr("Recognizing page…"))
+            let text = await Task.detached(priority: .userInitiated) { try? box.page.recognizePage() }.value
+            isRecognizingPage = false
+            // Still the same page: show the result on it.
+            guard self.page === box.page, let canvas else { return }
+            canvas.pageView.describe(number: currentIndex + 1, count: pages.count, recognized: text)
+            Announcer.say(text.map { AL.tr("Handwriting: \(PageDescription.spoken($0))") } ?? AL.tr("No handwriting recognized"))
+        }
+    }
+}
+
+private struct UncheckedInkPage: @unchecked Sendable {
+    let page: PageBackend
+    init(_ page: PageBackend) { self.page = page }
 }

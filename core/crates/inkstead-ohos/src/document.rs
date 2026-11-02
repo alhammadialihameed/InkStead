@@ -184,6 +184,17 @@ impl InkLibrary {
             .map_err(to_js_error)
     }
 
+    /// DOC-11: a Word, Excel or PowerPoint file (also the 97-2003 formats)
+    /// as a text PDF in Inkstead Text, written without PDFium. Throws a
+    /// message with `office:` for files it cannot convert.
+    #[napi]
+    pub fn import_office(&self, path: String, parent: String) -> Result<LibraryItem> {
+        self.inner
+            .import_office(&path, &parent)
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
     /// Records `source-url`, `saved`, `author`, `published`,
     /// `source-original` or `conversion-method` in `File.pdf.md`.
     #[napi]
@@ -217,7 +228,7 @@ impl InkLibrary {
 #[napi]
 pub struct InkDocument {
     lib: Arc<core::Library>,
-    inner: Arc<doc::Document>,
+    pub(crate) inner: Arc<doc::Document>,
 }
 
 #[napi]

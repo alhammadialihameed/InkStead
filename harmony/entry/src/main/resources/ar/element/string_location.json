@@ -1,0 +1,92 @@
+{
+  "string": [
+    {
+      "name": "settings_library_group",
+      "value": "المكتبة"
+    },
+    {
+      "name": "loc_title",
+      "value": "موقع المكتبة"
+    },
+    {
+      "name": "loc_your_library",
+      "value": "مكتبتك"
+    },
+    {
+      "name": "loc_on_this_tablet",
+      "value": "على هذا الجهاز اللوحي"
+    },
+    {
+      "name": "loc_open_folder",
+      "value": "فتح مكتبة في مجلد…"
+    },
+    {
+      "name": "loc_new_in_folder",
+      "value": "مكتبة جديدة في مجلد…"
+    },
+    {
+      "name": "loc_name",
+      "value": "الاسم"
+    },
+    {
+      "name": "loc_confirm_title",
+      "value": "هل تريد فتح هذه المكتبة؟"
+    },
+    {
+      "name": "loc_confirm_body",
+      "value": "تبقى المكتبة على هذا الجهاز اللوحي كما هي. يمكنك العودة إليها من هنا."
+    },
+    {
+      "name": "loc_open",
+      "value": "فتح"
+    },
+    {
+      "name": "loc_up_to_date",
+      "value": "محدّثة"
+    },
+    {
+      "name": "loc_check_now",
+      "value": "التحقق الآن"
+    },
+    {
+      "name": "loc_checking_now",
+      "value": "جارٍ التحقق…"
+    },
+    {
+      "name": "loc_use_device",
+      "value": "استخدام المكتبة على هذا الجهاز اللوحي"
+    },
+    {
+      "name": "loc_footer",
+      "value": "تفتح الأجهزة الأخرى المجلد نفسه لمشاركة هذه المكتبة. تُدمج التعديلات من كل جهاز، وعندما يتغيّر ملف في مكانين يُحتفظ بالنسختين."
+    },
+    {
+      "name": "loc_lost",
+      "value": "لم يعد بإمكان Inkstead الوصول إلى هذا المجلد."
+    },
+    {
+      "name": "loc_pick_again",
+      "value": "اختره مرة أخرى"
+    },
+    {
+      "name": "loc_until_close",
+      "value": "يمكن لـ Inkstead فتح هذا المجلد حتى إغلاق التطبيق."
+    },
+    {
+      "name": "loc_not_a_folder",
+      "value": "اختر مجلدًا."
+    },
+    {
+      "name": "loc_failed",
+      "value": "تعذّر فتح المكتبة: %s"
+    },
+    {
+      "name": "loc_opened_toast",
+      "value": "تم فتح %s"
+    },
+    {
+      "name": "loc_device_toast",
+      "value": "يتم استخدام المكتبة على هذا الجهاز اللوحي"
+    }
+  ]
+}

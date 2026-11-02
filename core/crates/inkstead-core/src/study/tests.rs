@@ -17,6 +17,7 @@ fn lib() -> (tempfile::TempDir, tempfile::TempDir, Library) {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.path().to_owned()),
+            ..OpenOptions::default()
         },
     )
     .unwrap();
@@ -402,6 +403,7 @@ fn history_comes_back_from_the_files() {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.path().to_owned()),
+            ..OpenOptions::default()
         },
     )
     .unwrap();

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M8: export and import (SYN-21, SYN-22, ORG-15, ORG-16). -->
+<resources>
+    <string name="ex_exporting">جارٍ التصدير…</string>
+    <string name="ex_importing">جارٍ الاستيراد…</string>
+    <string name="ex_export_failed">تعذّر التصدير</string>
+    <string name="ex_import_failed">تعذّر الاستيراد. لم يُضف أي شيء.</string>
+    <string name="ex_export_pdf">تصدير بصيغة PDF</string>
+    <string name="ex_export_png">تصدير كصور PNG</string>
+    <string name="ex_export_markdown">تصدير بصيغة Markdown</string>
+    <string name="ex_export_zip">تصدير بصيغة ‎.zip</string>
+    <string name="ex_import_files">ملفات…</string>
+    <string name="ex_import_vault">خزنة Obsidian أو مجلد…</string>
+    <string name="ex_import_zip">أرشيف ‎.zip…</string>
+    <string name="ex_export_library">تصدير المكتبة بصيغة ‎.zip</string>
+    <string name="ex_export_folder">تصدير المجلد بصيغة ‎.zip</string>
+    <string name="ex_report_title">‏%1$s موجود الآن في مكتبتك</string>
+    <string name="ex_report_from_obsidian">استُورد من خزنة Obsidian إلى المجلد %1$s.</string>
+    <string name="ex_report_from_inkstead">استُورد من ملف تصدير Inkstead إلى المجلد %1$s.</string>
+    <string name="ex_report_from_folder">استُورد إلى المجلد %1$s.</string>
+    <string name="ex_stat_notes">الملاحظات</string>
+    <string name="ex_stat_notebooks">الدفاتر</string>
+    <string name="ex_stat_files">الصور والملفات</string>
+    <string name="ex_stat_relinked">روابط محدَّثة</string>
+    <string name="ex_report_clean">نُقل كل شيء. لا شيء يحتاج إلى مراجعة.</string>
+    <string name="ex_report_look">أمور تحتاج إلى مراجعة</string>
+    <string name="ex_report_save">حفظ التقرير كاملًا</string>
+    <string name="ex_report_show">عرض في المكتبة</string>
+    <string name="ex_report_file">تقرير الاستيراد</string>
+    <string name="ex_finding_links">روابط لا تؤدي إلى شيء: %1$d</string>
+    <string name="ex_finding_links_detail">كانت تشير إلى ملاحظات أو ملفات لم تكن ضمن الاستيراد. اضغط على أحدها لإنشاء الملاحظة.</string>
+    <string name="ex_finding_unsafe">حُذفت حفاظًا على الأمان: %1$d</string>
+    <string name="ex_finding_unsafe_detail">كان مسارها يشير إلى خارج المجلد، أو كانت روابط إلى أماكن أخرى على الجهاز.</string>
+    <string name="ex_finding_encrypted">محمية بكلمة مرور: %1$d</string>
+    <string name="ex_finding_encrypted_detail">فك ضغطها بكلمة المرور في تطبيق آخر، ثم استورد المجلد.</string>
+    <string name="ex_finding_encrypted_onenote_detail">أزل كلمة المرور في OneNote (مراجعة، كلمة المرور)، ثم صدّر القسم مرة أخرى.</string>
+    <string name="ex_finding_unreadable">تعذّرت قراءتها: %1$d</string>
+    <string name="ex_finding_unreadable_detail">ربما تكون الملفات تالفة أو ما زالت قيد التنزيل.</string>
+    <string name="ex_finding_settings">إعدادات التطبيق الآخر تبقى فيه</string>
+    <string name="ex_finding_settings_detail">يحتفظ Inkstead بإعداداته الخاصة، لذلك لم يُنسخ ‎.obsidian و‎.inkstead.</string>
+    <string name="ex_finding_trash">تُركت سلة مهملات Obsidian</string>
+    <string name="ex_finding_trash_detail">تبقى الملاحظات التي حذفتها في Obsidian محذوفة.</string>
+    <string name="ex_finding_plugins">إضافات لا يشغّلها Inkstead</string>
+    <string name="ex_finding_plugins_detail">‏%1$s. تظهر كتلها كنص عادي أو كرمز.</string>
+    <!-- ORG-19: other note apps. -->
+    <string name="ex_import_apps">من تطبيق آخر</string>
+    <string name="ex_import_evernote_hint">صدّر دفترًا بصيغة ‎.enex</string>
+    <string name="ex_import_onenote_hint">اختر قسمًا (‎.one) أو دفترًا (‎.onepkg) أو صفحة ويب (‎.mht)</string>
+    <string name="ex_import_niman_hint">اختر مجلد ملاحظات Markdown</string>
+    <string name="ex_import_noteful_hint">صدّر الدفاتر بصيغة PDF</string>
+    <string name="ex_import_starnote_hint">صدّر الملاحظات بصيغة PDF</string>
+    <string name="ex_report_from_evernote">استُورد من Evernote إلى المجلد %1$s.</string>
+    <string name="ex_report_from_onenote">استُورد من OneNote إلى المجلد %1$s.</string>
+    <string name="ex_finding_encrypted_text">نص مشفّر لم يُستورد: %1$d</string>
+    <string name="ex_finding_encrypted_text_detail">فُكّ تشفير النص في Evernote ثم صدّر الملاحظة من جديد لنقله.</string>
+    <string name="ex_finding_missing">صور أو ملفات غير موجودة في التصدير: %1$d</string>
+    <string name="ex_finding_missing_detail">كانت الملاحظة تعرضها، لكن التصدير لم يتضمنها.</string>
+    <string name="ex_finding_unsupported">محتوى مضمَّن لم يُستورد: %1$d</string>
+    <string name="ex_finding_unsupported_detail">الإطارات والكائنات المضمَّنة لا تُنقل. بقية الملاحظة تُنقل.</string>
+    <string name="ex_finding_app_links">روابط إلى ملاحظات خارج التصدير: %1$d</string>
+    <string name="ex_finding_app_links_detail">ما زالت تفتح التطبيق الآخر. صدّر تلك الملاحظات أيضًا لربطها هنا.</string>
+</resources>

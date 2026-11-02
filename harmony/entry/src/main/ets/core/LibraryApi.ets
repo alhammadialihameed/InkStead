@@ -2,9 +2,11 @@
 
 import { common } from '@kit.AbilityKit';
 import {
+  GraphOptions,
   InkLibrary,
   LibraryItem,
   LinkRef,
+  LocalGraph,
   Rect,
   SearchHit,
   SearchResults,
@@ -14,6 +16,7 @@ import {
   TrashEntry
 } from 'libinkstead_ohos.so';
 import { appLibrary, itemKindOf } from './CoreBridge';
+import { GRAPH_SETTING, graphOptionsFrom, graphSettingJson, normGraph } from '../graph/GraphLogic';
 
 // Library calls for the screens. Records from the native module are copied into plain objects
 // with normalized kinds (the napi enums are lowercase strings, but older or newer builds might
@@ -30,7 +33,12 @@ export function normItem(i: LibraryItem): LibraryItem {
     createdMs: Number(i.createdMs),
     size: Number(i.size),
     childCount: Number(i.childCount),
-    notebookId: id === undefined || id === null ? undefined : id
+    notebookId: id === undefined || id === null ? undefined : id,
+    encrypted: i.encrypted === true,
+    color: optStr(i.color),
+    symbol: optStr(i.symbol),
+    cover: optStr(i.cover),
+    pinned: i.pinned === true
   };
 }
 
@@ -108,6 +116,49 @@ export class LibraryApi {
   find(path: string): LibraryItem | undefined {
     try {
       return this.item(path);
+    } catch (e) {
+      return undefined;
+    }
+  }
+
+  // M9: folder colors and symbols, notebook covers, pins. Check libraryHasLooks first.
+
+  setFolderColor(path: string, color: string | null): LibraryItem {
+    return normItem(this.lib.setFolderColor(path, color));
+  }
+
+  setFolderSymbol(path: string, symbol: string | null): LibraryItem {
+    return normItem(this.lib.setFolderSymbol(path, symbol));
+  }
+
+  setPinned(path: string, pinned: boolean): LibraryItem {
+    return normItem(this.lib.setPinned(path, pinned));
+  }
+
+  /** The pinned items in the order they were pinned; empty on a core without pins. */
+  pinnedItems(): LibraryItem[] {
+    if (typeof this.lib.pinnedItems !== 'function') {
+      return [];
+    }
+    return normItems(this.lib.pinnedItems());
+  }
+
+  setNotebookCover(path: string, cover: string | null): LibraryItem {
+    return normItem(this.lib.setNotebookCover(path, cover));
+  }
+
+  setNotebookCoverImage(path: string, bytes: Uint8Array, ext: string): LibraryItem {
+    return normItem(this.lib.setNotebookCoverImage(path, bytes, ext));
+  }
+
+  /** The encoded cover picture, or undefined for the default cover (and on any failure). */
+  notebookCover(path: string, widthPx: number): Uint8Array | undefined {
+    if (typeof this.lib.notebookCover !== 'function') {
+      return undefined;
+    }
+    try {
+      const bytes = this.lib.notebookCover(path, Math.round(widthPx));
+      return bytes === undefined || bytes === null || bytes.byteLength === 0 ? undefined : bytes;
     } catch (e) {
       return undefined;
     }
@@ -236,6 +287,28 @@ export class LibraryApi {
 
   unlinkedMentions(path: string): LinkRef[] {
     return this.lib.unlinkedMentions(path);
+  }
+
+  /** M9: the note's local graph (MD-22), laid out by the core. */
+  localGraph(path: string, options: GraphOptions): LocalGraph {
+    return normGraph(this.lib.localGraph(path, options));
+  }
+
+  /** Depth and dead links of the graph, from the synced setting. */
+  graphOptions(): GraphOptions {
+    try {
+      return graphOptionsFrom(this.lib.setting(GRAPH_SETTING));
+    } catch (e) {
+      return graphOptionsFrom(null);
+    }
+  }
+
+  saveGraphOptions(options: GraphOptions): void {
+    try {
+      this.lib.setSetting(GRAPH_SETTING, graphSettingJson(options));
+    } catch (e) {
+      // A preference; the graph works without it.
+    }
   }
 
   /** Path of the item a link points to, or '' when it is missing. */

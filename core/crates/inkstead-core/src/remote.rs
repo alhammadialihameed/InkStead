@@ -18,7 +18,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::crdt::log::RecordKind;
 use crate::doc::note::Note;
 use crate::doc::notebook::{BOOK_FILE, Notebook};
 use crate::error::Result;
@@ -56,24 +55,79 @@ fn group(updates: &[(String, Vec<u8>)]) -> Vec<(String, Vec<u8>)> {
 impl Library {
     /// Applies updates (Yrs v1) from other devices. See the module notes.
     pub(crate) fn apply_remote_batch(&self, updates: &[(String, Vec<u8>)]) -> Result<()> {
+        self.apply_batch(updates, false)
+    }
+
+    /// Applies updates that other devices wrote to their own log folders
+    /// in a cloud folder (see [`crate::cloudfolder`]). They are in the log
+    /// already, so nothing is appended; the log's index is refreshed once
+    /// the notes' earlier states were taken.
+    pub(crate) fn apply_shared_batch(&self, updates: &[(String, Vec<u8>)]) -> Result<()> {
+        if updates.is_empty() {
+            return self.log().refresh();
+        }
+        self.apply_batch(updates, true)
+    }
+
+    fn apply_batch(&self, updates: &[(String, Vec<u8>)], shared: bool) -> Result<()> {
         if updates.is_empty() {
             return Ok(());
         }
-        let updates = group(updates);
+        // Records of encrypted notes (SYN-23) come sealed, one by one; they
+        // are stored as they came and opened when the library is unlocked.
+        let (sealed, plain): (Vec<_>, Vec<_>) = updates
+            .iter()
+            .cloned()
+            .partition(|(doc, _)| doc.starts_with(crate::vault::SEALED_PREFIX));
+        let mut updates = group(&plain);
         let _guard = self.lock_tree();
+        let vault = Arc::clone(self.log().vault());
         // What each note knew before, to find lines typed at the same place
         // on two devices (MD-12).
         let mut known: HashMap<String, yrs::StateVector> = HashMap::new();
-        for (doc, _) in &updates {
-            if doc.starts_with("md:") {
-                known.insert(
-                    doc.clone(),
-                    crate::crdt::stored_state_vector(self.log(), doc)?,
-                );
+        let sealed_docs = sealed
+            .iter()
+            .filter_map(|(d, _)| d.strip_prefix(crate::vault::SEALED_PREFIX));
+        for doc in updates.iter().map(|(d, _)| d.as_str()).chain(sealed_docs) {
+            if doc.starts_with("md:") && !known.contains_key(doc) {
+                match crate::crdt::stored_state_vector(self.log(), doc) {
+                    Ok(sv) => {
+                        known.insert(doc.to_owned(), sv);
+                    }
+                    Err(crate::error::Error::Locked) => {}
+                    Err(e) => return Err(e),
+                }
             }
         }
-        for (doc, data) in &updates {
-            self.log().append(RecordKind::Update, doc, data)?;
+        if shared {
+            self.log().refresh()?;
+        }
+        for (doc, data) in updates.iter().filter(|_| !shared) {
+            self.log().append_remote(doc, data)?;
+        }
+        for (wire, data) in &sealed {
+            let doc = &wire[crate::vault::SEALED_PREFIX.len()..];
+            if !shared {
+                self.log().append_sealed(doc, data)?;
+            }
+            match vault.open_update(doc, data) {
+                Ok(update) => updates.push((doc.to_owned(), update)),
+                Err(crate::error::Error::Locked) => vault.mark_pending(doc),
+                // A record that doesn't open is skipped; the log keeps it.
+                Err(_) => {}
+            }
+        }
+        // An encrypted note can't be written while locked: it waits for
+        // the next unlock.
+        if !vault.is_unlocked() {
+            updates.retain(|(doc, _)| {
+                if vault.is_sealed(doc) {
+                    vault.mark_pending(doc);
+                    false
+                } else {
+                    true
+                }
+            });
         }
         // Files left behind by notes and pages closed since.
         self.write_dirty()?;
@@ -231,7 +285,7 @@ impl Library {
             return f(&book, true).map(Some);
         }
         let dir = paths::fs_path(self.root(), path);
-        if !dir.join(BOOK_FILE).is_file() {
+        if !crate::vault::files::file_exists(&dir.join(BOOK_FILE)) {
             return Ok(None);
         }
         let book = Notebook::open(Arc::clone(self.log()), dir)?;
@@ -347,9 +401,10 @@ impl Library {
         let tree = self.tree();
         let mut pages: Option<HashMap<PageId, NotebookId>> = None;
         let mut done: Vec<String> = Vec::new();
+        let vault = Arc::clone(self.log().vault());
         for doc in docs {
             if let Some(item) = doc.strip_prefix("md:") {
-                if open_notes.contains(&doc) {
+                if open_notes.contains(&doc) || (vault.is_sealed(&doc) && !vault.is_unlocked()) {
                     continue;
                 }
                 if let Ok(id) = ItemId::parse(item)

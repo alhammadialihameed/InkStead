@@ -28,6 +28,24 @@ struct LibraryEntry: Identifiable, Hashable {
     var childCount: Int
     /// Notebooks only, for opening them with `openNotebook(id:)`.
     var notebookID: String?
+    /// An encrypted note or folder (M8, SYN-23).
+    var encrypted = false
+    /// M9: a folder's color and symbol, by the core's names.
+    var color: String?
+    var symbol: String?
+    /// M9: a notebook's cover (`page`, `builtin:<id>`, `image:...`).
+    var cover: String?
+    /// M9: pinned to the top of its folder and to Pinned.
+    var pinned = false
+    /// M9: a locked notebook (PAG-25), encrypted too. Opening it asks for
+    /// Face ID or the passcode; see `LibraryStore.open`.
+    var locked = false
+    /// M9: a locked notebook that may not open now, while titles of locked
+    /// notebooks are hidden (the core decides): show `shownName`.
+    var titleHidden = false
+
+    /// The name to show: "Locked notebook" while the title is hidden.
+    var shownName: String { titleHidden ? EL.tr("Locked notebook") : name }
 
     var id: String { path }
     var modified: Date { Date(timeIntervalSince1970: Double(modifiedMs) / 1000) }
@@ -262,9 +280,13 @@ enum LibraryPath {
         folder.isEmpty || path == folder || path.hasPrefix(folder + "/")
     }
 
-    /// The file stem: "Cells" for "Courses/Cells.md".
+    /// The file stem: "Cells" for "Courses/Cells.md", and for an encrypted
+    /// note's "Courses/Cells.md.age".
     static func stem(_ path: String) -> String {
         let name = lastComponent(path)
+        if name.lowercased().hasSuffix(".md.age"), name.count > 7 {
+            return String(name.dropLast(7))
+        }
         guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return name }
         return String(name[..<dot])
     }

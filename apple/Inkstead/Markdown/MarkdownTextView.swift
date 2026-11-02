@@ -18,12 +18,40 @@ struct MarkdownTextView: UIViewRepresentable {
     var onOpenBase: (String) -> Void = { _ in }
     /// Opens a library path from an overlay (a diagram link, a database row).
     var onOpenPath: (String) -> Void = { _ in }
+    /// Other people's cursors in this note (SYN-26).
+    var remoteCursors: [RemoteCursor] = []
+    /// "Show authors": who wrote which part, empty when off.
+    var authorSpans: [CollabAuthorSpan] = []
+    /// While following someone: the first place they see (UTF-16).
+    var followTop: Int? = nil
+    /// The person scrolled by hand (ends following).
+    var onUserScroll: () -> Void = {}
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
 
     func makeCoordinator() -> Coordinator {
         Coordinator(model: model)
+    }
+
+    /// The Headings rotor (UI-20 item 9): VoiceOver jumps from heading to
+    /// heading in the source text. The reading view is a web page, which
+    /// has its own.
+    private static func headingRotor(_ view: MarkdownUITextView, model: MarkdownEditorModel) -> UIAccessibilityCustomRotor {
+        UIAccessibilityCustomRotor(systemType: .heading) { [weak view, weak model] predicate in
+            guard let view, let model else { return nil }
+            var current: Int?
+            if predicate.currentItem.targetElement === view, let range = predicate.currentItem.targetRange {
+                current = view.offset(from: view.beginningOfDocument, to: range.start)
+            }
+            guard let found = RotorSearch.next(after: current, forward: predicate.searchDirection == .next, in: model.outline.map(\.range)),
+                  let start = view.position(from: view.beginningOfDocument, offset: found.location),
+                  let end = view.position(from: start, offset: found.length),
+                  let range = view.textRange(from: start, to: end)
+            else { return nil }
+            view.scrollRangeToVisible(found)
+            return UIAccessibilityCustomRotorItemResult(targetElement: view, targetRange: range)
+        }
     }
 
     func makeUIView(context: Context) -> MarkdownUITextView {
@@ -38,9 +66,13 @@ struct MarkdownTextView: UIViewRepresentable {
         view.textContainerInset = UIEdgeInsets(top: 16, left: 0, bottom: 120, right: 0)
         view.adjustsFontForContentSizeCategory = false
         view.accessibilityIdentifier = "markdown.text"
+        view.accessibilityCustomRotors = [Self.headingRotor(view, model: model)]
         view.text = model.text
         view.commands = context.coordinator
         context.coordinator.textView = view
+        // M9: images dropped or pasted become files embedded in the note.
+        view.pasteConfiguration = MarkdownImageDrops.pasteConfiguration
+        view.pasteDelegate = context.coordinator.imageDrops
 
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
         tap.delegate = context.coordinator
@@ -77,7 +109,16 @@ struct MarkdownTextView: UIViewRepresentable {
             coordinator.restyle()
         }
         coordinator.revealIfNeeded()
+        coordinator.onUserScroll = onUserScroll
+        view.showAuthorSpans(authorSpans)
+        view.showRemoteCursors(remoteCursors)
         coordinator.showCards(context.coordinator.model.cardMarks)
+        if let followTop, followTop != coordinator.followedTop {
+            coordinator.followedTop = followTop
+            coordinator.scroll(toOffset: followTop)
+        } else if followTop == nil {
+            coordinator.followedTop = nil
+        }
     }
 
     private var scale: CGFloat {
@@ -96,6 +137,11 @@ struct MarkdownTextView: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate, MarkdownCommands, BlockOverlayHostDelegate {
         let model: MarkdownEditorModel
         weak var textView: MarkdownUITextView?
+        /// Follow (SYN-26): the place shown for the person followed, and
+        /// what ends following.
+        var followedTop: Int?
+        var onUserScroll: () -> Void = {}
+        private var followScrolling = false
         var mode: MarkdownMode = .live
         var themeKey = ""
         private var theme = MarkdownTheme(colors: Tokens.light)
@@ -105,6 +151,7 @@ struct MarkdownTextView: UIViewRepresentable {
         private var cursorLineAtTouch: NSRange?
         private var isSyncing = false
         let layoutDelegate = RichLayoutDelegate()
+        lazy var imageDrops = MarkdownImageDrops(model: model)
         let overlayHost = BlockOverlayHost()
         /// Inline formulas drawn as pictures in live view (MD-13).
         let inlineMathHost = InlineMathHost()
@@ -259,12 +306,45 @@ struct MarkdownTextView: UIViewRepresentable {
             restyle()
             model.selection = textView.selectedRange
             model.updateLinkQuery()
+            model.reportCursor()
+        }
+
+        // MARK: Follow (SYN-26)
+
+        /// Shows the place another person sees at the top.
+        func scroll(toOffset offset: Int) {
+            guard let textView else { return }
+            let length = (textView.text as NSString).length
+            guard let position = textView.position(from: textView.beginningOfDocument, offset: min(max(offset, 0), length)) else { return }
+            let caret = textView.caretRect(for: position)
+            guard caret.minY.isFinite else { return }
+            let maxY = max(textView.contentSize.height - textView.bounds.height + textView.adjustedContentInset.bottom, -textView.adjustedContentInset.top)
+            let y = min(max(caret.minY - textView.textContainerInset.top, -textView.adjustedContentInset.top), maxY)
+            followScrolling = true
+            textView.setContentOffset(CGPoint(x: 0, y: y), animated: true)
+        }
+
+        func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+            followScrolling = false
+            onUserScroll()
+        }
+
+        func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+            followScrolling = false
+        }
+
+        func scrollViewDidScroll(_ scrollView: UIScrollView) {
+            guard let textView, !followScrolling else { return }
+            let point = CGPoint(x: textView.textContainerInset.left + 4, y: textView.contentOffset.y + textView.adjustedContentInset.top + textView.textContainerInset.top)
+            guard let position = textView.closestPosition(to: point) else { return }
+            model.library.presenceScroll(top: textView.offset(from: textView.beginningOfDocument, to: position))
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
             guard !isSyncing else { return }
             model.selection = textView.selectedRange
             model.updateLinkQuery()
+            model.reportCursor()
             guard mode == .live else { return }
             // Moving into or out of a block switches it between source and its rendering.
             let active = RichBlockStyler.activeIndex(model.blocks, selection: textView.selectedRange)
@@ -475,6 +555,44 @@ final class MarkdownUITextView: UITextView {
         super.layoutSubviews()
         overlayHost?.layout()
         inlineMathHost?.layout()
+        if let remoteCursorOverlay, remoteCursorOverlay.frame.size != contentSize {
+            remoteCursorOverlay.layout(in: self)
+        }
+        if let authorOverlay, authorOverlay.frame.size != contentSize {
+            authorOverlay.layout(in: self)
+        }
+    }
+
+    private var authorOverlay: AuthorTintOverlay?
+    private var shownAuthorSpans: [CollabAuthorSpan]?
+
+    func showAuthorSpans(_ spans: [CollabAuthorSpan]) {
+        guard spans != (shownAuthorSpans ?? []) else { return }
+        shownAuthorSpans = spans
+        if authorOverlay == nil, !spans.isEmpty {
+            let overlay = AuthorTintOverlay(frame: .zero)
+            insertSubview(overlay, at: 0)
+            authorOverlay = overlay
+        }
+        authorOverlay?.show(spans, in: self)
+    }
+
+    /// Other people's cursors (SYN-26), over the text. Optional: this view
+    /// comes from `init(usingTextLayoutManager:)`, which skips Swift's
+    /// property initial values.
+    private var remoteCursorOverlay: RemoteCursorOverlay?
+    private var shownRemoteCursors: [RemoteCursor]?
+
+    func showRemoteCursors(_ cursors: [RemoteCursor]) {
+        guard cursors != (shownRemoteCursors ?? []) || (!cursors.isEmpty && remoteCursorOverlay?.frame.size != contentSize) else { return }
+        shownRemoteCursors = cursors
+        if remoteCursorOverlay == nil, !cursors.isEmpty {
+            let overlay = RemoteCursorOverlay(frame: .zero)
+            addSubview(overlay)
+            remoteCursorOverlay = overlay
+        }
+        remoteCursorOverlay?.show(cursors, in: self)
+        if let remoteCursorOverlay { bringSubviewToFront(remoteCursorOverlay) }
     }
 
     /// UIKit's own undo stack is off; the core keeps the history (MD-01 step 9).

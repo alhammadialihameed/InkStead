@@ -140,6 +140,7 @@ extension LibraryStore {
         beginFirstConnect()
         refreshSyncStatus()
         refreshHandoff()
+        refreshCollab()
     }
 
     /// How long a connection attempt after launch or coming back may take
@@ -169,6 +170,10 @@ extension LibraryStore {
         syncInfo = .off
         pairingRequest = nil
         handoff = nil
+        members = []
+        joinRequests = []
+        peers = []
+        isShared = false
     }
 
     // MARK: Events
@@ -179,10 +184,15 @@ extension LibraryStore {
             scheduleTreeRefresh()
         case .document:
             remoteDocument = RemoteDocumentChange(path: event.path)
+            if showAuthors { authorsRevision += 1 }
             scheduleTreeRefresh()
         case .status:
             refreshSyncStatus()
         case .settings:
+            if event.path == "encryption" {
+                refreshEncryption()
+                return
+            }
             if event.path == "study" {
                 studyRevision += 1
             } else {
@@ -191,12 +201,16 @@ extension LibraryStore {
             }
         case .handoff:
             refreshHandoff()
+        case .presence:
+            schedulePeersRefresh()
+        case .members:
+            refreshCollab()
         }
     }
 
     /// Lists reload at most a few times a second while changes stream in,
     /// and the search index catches up once they settle.
-    private func scheduleTreeRefresh() {
+    func scheduleTreeRefresh() {
         if treeRefresh == nil {
             treeRefresh = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(150))
@@ -325,6 +339,7 @@ extension LibraryStore {
         Self.coreQueue.async {
             Perf.measure("resumeSync") { box.value.resumeSync() }
         }
+        folderWatcher?.scheduleRescan(after: 0)
         beginFirstConnect()
         refreshSyncStatus()
         refreshHandoff()

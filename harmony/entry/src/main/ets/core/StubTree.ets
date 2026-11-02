@@ -34,6 +34,18 @@ export class StubNode {
   /** Notebook title (notebooks keep a title separate from their folder name). */
   title: string = '';
   bytes: number = 0;
+  /** M8: an encrypted note or folder (SYN-23). The stub keeps the path; the core adds .age. */
+  encrypted: boolean = false;
+  /** M9: a folder's color and symbol, a notebook's cover ('' when unset), see StubLooks.ets. */
+  color: string = '';
+  symbol: string = '';
+  cover: string = '';
+  /** M9: the picture of an 'image:' cover. */
+  coverBytes: Uint8Array | null = null;
+  /** M9: when it was pinned (a counter), 0 when not pinned. */
+  pinnedAt: number = 0;
+  /** M9: a locked notebook (PAG-25), see StubEncryption.ets. */
+  locked: boolean = false;
 
   constructor(path: string, kind: ItemKind) {
     this.path = path;
@@ -256,6 +268,8 @@ class StubQuery {
 }
 
 export class StubTree {
+  /** M9: a closed locked notebook whose title is hidden; set by the stub's encryption. */
+  hidesTitle: (path: string) => boolean = (path: string): boolean => false;
   private nodes: Map<string, StubNode> = new Map();
   private trash: StubTrashed[] = [];
   private recents: string[] = [];
@@ -305,6 +319,17 @@ export class StubTree {
     return join(parent, this.uniqueName(parent, clean));
   }
 
+  /** The item at `path` and everything inside it; every item for ''. */
+  under(path: string): StubNode[] {
+    const list: StubNode[] = [];
+    this.nodes.forEach((n: StubNode) => {
+      if (path.length === 0 || n.path === path || n.path.startsWith(path + '/')) {
+        list.push(n);
+      }
+    });
+    return list;
+  }
+
   notebookNodes(): StubNode[] {
     const list: StubNode[] = [];
     this.nodes.forEach((n: StubNode) => {
@@ -339,7 +364,14 @@ export class StubTree {
       createdMs: node.createdMs,
       size: size,
       childCount: children,
-      notebookId: node.kind === 'notebook' ? node.notebookId : undefined
+      notebookId: node.kind === 'notebook' ? node.notebookId : undefined,
+      encrypted: node.encrypted,
+      color: node.color.length > 0 ? node.color : undefined,
+      symbol: node.symbol.length > 0 ? node.symbol : undefined,
+      cover: node.cover.length > 0 ? node.cover : undefined,
+      pinned: node.pinnedAt > 0,
+      locked: node.locked,
+      titleHidden: node.kind === 'notebook' && this.hidesTitle(node.path)
     };
   }
 
@@ -355,7 +387,10 @@ export class StubTree {
         items.push(this.toItem(n));
       }
     });
-    return sortItems(items, sort);
+    // Pinned items first (M9), each group in the chosen order, like the core.
+    const sorted = sortItems(items, sort);
+    return sorted.filter((i: LibraryItem) => i.pinned === true)
+      .concat(sorted.filter((i: LibraryItem) => i.pinned !== true));
   }
 
   rename(path: string, newName: string): LibraryItem {
@@ -528,6 +563,10 @@ export class StubTree {
         return;
       }
       const item = this.toItem(n);
+      if (item.titleHidden === true) {
+        // As in the core: a hidden title isn't found by its name either.
+        return;
+      }
       const title = item.name.toLowerCase();
       const body = n.text.toLowerCase();
       const all = `${title}\n${body}`;
@@ -565,6 +604,9 @@ export class StubTree {
         return;
       }
       const item = this.toItem(n);
+      if (item.titleHidden === true) {
+        return;
+      }
       const score = fuzzyScore(item.name.toLowerCase(), q);
       if (score > 0) {
         const recentBonus = this.recents.indexOf(n.path) >= 0 ? 5 : 0;

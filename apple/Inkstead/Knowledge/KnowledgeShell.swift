@@ -136,27 +136,44 @@ struct TodayKnowledgeView: View {
         }
     }
 
+    private var dailyButton: some View {
+        Button { KnowledgeActions.shared.request = .daily } label: {
+            KLabel("Today's note", systemImage: "calendar.day.timeline.leading")
+        }
+        .buttonStyle(.inkProminent)
+    }
+
+    @ViewBuilder
+    private var captureButtons: some View {
+        Button { KnowledgeActions.shared.request = .capture(kind: "note", via: "app") } label: {
+            KLabel("Type", systemImage: "keyboard")
+        }
+        .buttonStyle(.bordered)
+        Button { KnowledgeActions.shared.request = .capture(kind: "notebook", via: "app") } label: {
+            KLabel("Write", systemImage: "pencil.tip")
+        }
+        .buttonStyle(.bordered)
+        if CameraPicker.isAvailable {
+            Button { showsCamera = true } label: {
+                KLabel("Photo", systemImage: "camera")
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("today.capturePhoto")
+        }
+    }
+
     private var content: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-                HStack(spacing: Tokens.Spacing.s3) {
-                    Button { KnowledgeActions.shared.request = .daily } label: {
-                        KLabel("Today's note", systemImage: "calendar.day.timeline.leading")
+                // On a phone the buttons don't fit on one line (M9): Today's note
+                // goes above the capture buttons instead of wrapping its words.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        dailyButton
+                        captureButtons
                     }
-                    .buttonStyle(.borderedProminent)
-                    Button { KnowledgeActions.shared.request = .capture(kind: "note", via: "app") } label: {
-                        KLabel("Type", systemImage: "keyboard")
-                    }
-                    .buttonStyle(.bordered)
-                    Button { KnowledgeActions.shared.request = .capture(kind: "notebook", via: "app") } label: {
-                        KLabel("Write", systemImage: "pencil.tip")
-                    }
-                    .buttonStyle(.bordered)
-                    if CameraPicker.isAvailable {
-                        Button { showsCamera = true } label: {
-                            KLabel("Photo", systemImage: "camera")
-                        }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("today.capturePhoto")
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                        dailyButton
+                        HStack(spacing: Tokens.Spacing.s3) { captureButtons }
                     }
                 }
                 .fullScreenCover(isPresented: $showsCamera) {
@@ -432,9 +449,20 @@ private struct KnowledgeChrome: ViewModifier {
                 store.changed()
                 store.open(entry, from: KL.tr("Today"))
             case .capture(let kind, let via):
-                let entry = try knowledge.quickCapture(kind: kind, via: via)
+                // M9: while the app lock is on, the capture shows its note
+                // alone over the lock screen, or waits for the unlock.
+                let lock = AppLockController.shared
+                if lock.isLocked && !lock.capturesWhileLocked {
+                    lock.afterUnlock = { KnowledgeActions.shared.request = request }
+                    return
+                }
+                let entry = try knowledge.quickCapture(kind: lock.isLocked ? "note" : kind, via: via)
                 store.changed()
-                store.open(entry, from: KL.tr("Quick note"))
+                if lock.isLocked {
+                    lock.capture = entry
+                } else {
+                    store.open(entry, from: KL.tr("Quick note"))
+                }
             case .newFromTemplate(let parent):
                 templatePreselected = nil
                 templateParent = parent
@@ -525,7 +553,7 @@ private struct MissedRemindersSheet: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: reminder.title)
                         Text(verbatim: reminder.fireAt.formatted(date: .abbreviated, time: .shortened) + " · " + reminder.body)
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(.inkMuted)
                     }
                 }
             }
@@ -547,6 +575,14 @@ enum WidgetSnapshot {
     static func write(library: LibraryBackend) async {
         guard let knowledge = library.knowledge else { return }
         let today = DayString.today
+        // M9: nothing of the library on the home screen while the app lock is on.
+        if AppLockController.shared.value.on {
+            let hidden = CaptureShared.TodaySnapshot(date: today, items: [], openCount: 0, locked: true)
+            guard hidden != CaptureShared.readToday() else { return }
+            CaptureShared.writeToday(hidden)
+            WidgetCenter.shared.reloadTimelines(ofKind: CaptureShared.todayKind)
+            return
+        }
         let snapshot = await Task.detached { () -> CaptureShared.TodaySnapshot in
             let open = ((try? knowledge.tasks(TaskQuery())) ?? []).filter { !$0.done }
             let due = open.filter { task in (task.due ?? task.scheduled ?? task.start).map { $0 <= today } ?? false }

@@ -128,8 +128,12 @@ final class CoreLibraryBackend: LibraryBackend {
 
     /// Opens the library with the device id and the folder for device keys
     /// the app keeps in its private storage (never inside the library).
-    convenience init(path: String, appDataDir: String, deviceID: String) throws {
-        let library = try InksteadCore.openLibraryWith(path: path, appDataDir: appDataDir, deviceId: deviceID)
+    /// With `cloudFolder` the library sits in a folder a provider syncs (M8):
+    /// other devices' changes come in with `rescan()`.
+    convenience init(path: String, appDataDir: String, deviceID: String, cloudFolder: Bool = false) throws {
+        let library = cloudFolder
+            ? try InksteadCore.openLibraryInCloudFolder(path: path, appDataDir: appDataDir, deviceId: deviceID)
+            : try InksteadCore.openLibraryWith(path: path, appDataDir: appDataDir, deviceId: deviceID)
         self.init(library: library, path: path)
     }
 
@@ -290,6 +294,19 @@ final class CorePageBackend: PageBackend {
     func takeRemoteChange() -> InkPageChange {
         (try? InkPageChange(page.takeRemoteChange())) ?? InkPageChange()
     }
+
+    func recognizedText() -> String? {
+        guard let text = try? page.recognizedText(ignoreMarks: true), text.current else { return nil }
+        return text.text
+    }
+
+    func recognizePage() throws -> String? {
+        let settings = RecognizeSettings(
+            langs: VisionTextReader.preferredLanguages, ignoreMarks: true, coreOnly: false, context: nil
+        )
+        let text = try page.recognizeForSearch(platform: VisionTextReader(), settings: settings)
+        return text.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text.text
+    }
 }
 // MARK: - Library, Markdown and search (M2)
 
@@ -324,7 +341,9 @@ extension LibraryEntry {
         self.init(
             path: item.path, name: item.name, kind: EntryKind(item.kind), parent: item.parent,
             modifiedMs: item.modifiedMs, createdMs: item.createdMs, size: item.size,
-            childCount: Int(item.childCount), notebookID: item.notebookId
+            childCount: Int(item.childCount), notebookID: item.notebookId, encrypted: item.encrypted,
+            color: item.color, symbol: item.symbol, cover: item.cover, pinned: item.pinned,
+            locked: item.locked, titleHidden: item.titleHidden
         )
     }
 }
@@ -633,6 +652,8 @@ extension LibraryEvent {
         case .status: kind = .status
         case .settings: kind = .settings
         case .handoff: kind = .handoff
+        case .presence: kind = .presence
+        case .members: kind = .members
         }
         self.init(kind: kind, path: change.path)
     }

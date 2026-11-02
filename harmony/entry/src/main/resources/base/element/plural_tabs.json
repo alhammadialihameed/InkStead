@@ -1,0 +1,17 @@
+{
+  "plural": [
+    {
+      "name": "tabs_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d tab"
+        },
+        {
+          "quantity": "other",
+          "value": "%d tabs"
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { WindowSync } from '../common/WindowSync';
 import { common, abilityAccessCtrl } from '@kit.AbilityKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { fileIo as fs, picker } from '@kit.CoreFileKit';
@@ -20,8 +21,11 @@ import {
   ReplayMode,
   ReplaySettings,
   StampedItem,
-  AiPassage
+  AiPassage,
+  NoteVersion
 } from 'libinkstead_ohos.so';
+import { HistoryPanel } from '../history/HistoryPanel';
+import { PartVersion } from '../history/HistoryLogic';
 import {
   CanvasLibrary, CanvasNotebook, CanvasObject, EraseFilter, LayerInfo, LineStyle, MirrorAxis,
   OutlineItem, PageSummaryM4, Sticker, StickerPack
@@ -48,6 +52,8 @@ import { aiIsOn, aiOf } from '../ai/AiDevice';
 import { parentOf, SourceTarget, targetOf } from '../ai/AiModel';
 import { AiPanel } from '../ai/AiPanel';
 import { SyncCenter } from '../core/SyncCenter';
+import { CollabCenter } from '../collab/CollabCenter';
+import { PeerAvatars } from '../collab/PeerAvatars';
 import { concerns } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -60,7 +66,7 @@ import { GraphSheet, MathSheet } from '../math/MathSheets';
 import { hasNativeMath, MathPrefs, newFormulaJson, newGraphJson } from '../math/MathModel';
 import { readFormula } from '../math/MathReader';
 import { takeSearchJump } from '../search/SearchModel';
-import { EditorController } from './EditorController';
+import { EditorController, windowKey } from './EditorController';
 import { PageOverview, PaperSheet } from './PageOverview';
 import { PageCanvas } from './PageCanvas';
 import {
@@ -72,11 +78,13 @@ import {
   PEN_TOOLS,
   penIndex
 } from './PenState';
+import { DisplaySettings } from '../common/DisplaySettings';
 import { EraserPanel, PenBox, ToolTray } from './ToolTray';
 import { AudioRecorder } from '../audio/AudioRecorder';
 import { AudioPlayer } from '../audio/AudioPlayer';
 import { RecordingCapsule } from '../audio/RecordingCapsule';
 import { AudioPanel } from '../audio/AudioPanel';
+import { AppLockCenter } from '../encryption/AppLockCenter';
 import {
   audioTimeLink,
   DEFAULT_BITRATE,
@@ -86,6 +94,7 @@ import {
   leadInMs
 } from '../audio/AudioModel';
 import { formatDateTime, lastSegment } from '../common/Format';
+import { Announcer } from '../common/Accessibility';
 import { FlashcardPanel } from '../study/FlashcardPanel';
 import { CardDraft, NotebookCards, OcclusionDraft } from '../study/NotebookCards';
 import { OcclusionEditor } from '../study/OcclusionEditor';
@@ -122,6 +131,10 @@ function titleOfAudio(name: string): string {
 export struct NotebookEditor {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @StorageProp('inkstead.toolbar') toolbarJson: string = '';
+  // M8: Follow (SYN-26): turn to the page the person followed has open; PageCanvas shows the part
+  // of it they see.
+  @StorageProp('inkstead.presenceVersion') @Watch('onFollow') presenceVersion: number = 0;
   @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
   @StorageProp('inkstead.settingsVersion') @Watch('reloadPresets') settingsVersion: number = 0;
   @Prop notebookId: string = '';
@@ -185,6 +198,7 @@ export struct NotebookEditor {
   @State sideTab: string = 'pages';
   @State overviewSheet: boolean = false;
   @State paperSheet: boolean = false;
+  @State historySheet: boolean = false;
   @State paperAdding: boolean = true;
   @State paperTemplate: string = 'lined';
   /** sticker, link, linkedFrom, pdf, table or calendar */
@@ -260,6 +274,8 @@ export struct NotebookEditor {
   private library: InkLibrary | undefined = undefined;
   private controller: EditorController | undefined = undefined;
   private remoteListener: number = -1;
+  private windowListener: number = -1;
+  private windowTimer: number = -1;
   private remotePoll: number = -1;
   private reportedPage: string = '';
 
@@ -270,6 +286,7 @@ export struct NotebookEditor {
     const c = new EditorController(this.library, context.cacheDir);
     c.onStateChanged = () => this.syncState();
     c.onError = (message: string) => this.toast(message);
+    c.onSaved = () => Announcer.saved(getContext(this));
     this.controller = c;
     this.cards = new NotebookCards(Study.of(context), new EditorCardsHost(c, this.handle, this.notebookId));
     // Opened from a search hit (AUD-14): its page, or its recording once audio is ready.
@@ -285,6 +302,19 @@ export struct NotebookEditor {
       this.toggleAudioPanel();
       this.openRecording(jump.rec, jump.atMs);
     }
+    // M9: the same notebook drawn in in another window; redrawn once its edits pause.
+    this.windowListener = WindowSync.add((key: string, from: number) => {
+      const c = this.controller;
+      if (c === undefined || from === c.token || key !== windowKey(c.notebookId)) {
+        return;
+      }
+      clearTimeout(this.windowTimer);
+      this.windowTimer = setTimeout(() => {
+        this.windowTimer = -1;
+        this.controller?.followOtherWindow();
+        this.canvasRev++;
+      }, 150);
+    });
     this.remoteListener = SyncCenter.addDocumentListener((path: string) => {
       if (concerns(path, this.notebookPath)) {
         this.controller?.pullRemote();
@@ -304,7 +334,11 @@ export struct NotebookEditor {
 
   aboutToDisappear(): void {
     SyncCenter.removeDocumentListener(this.remoteListener);
+    WindowSync.remove(this.windowListener);
+    clearTimeout(this.windowTimer);
     clearInterval(this.remotePoll);
+    // M8: others no longer see this device in the notebook.
+    CollabCenter.view(null, null);
     // A recording keeps going with the continuous task; the notebook closing only releases the
     // editor-side player, not the recorder (it may be bound to a recovered notebook elsewhere).
     this.player?.close();
@@ -774,6 +808,8 @@ export struct NotebookEditor {
         if (!this.focus) {
           this.titleBar()
           Divider().color(this.c().outline)
+          // M8: who else has this notebook open.
+          PeerAvatars({ item: this.notebookPath })
         }
 
         if (this.recording) {
@@ -890,21 +926,29 @@ export struct NotebookEditor {
             if (!this.readMode) {
               Column({ space: Spacing.s3 }) {
                 this.toolPanels()
-                ToolTray({
-                  tool: this.tool,
-                  penColors: this.penColors,
-                  compact: this.breakpoint === Breakpoints.SM,
-                  canvasTools: this.canvasTools,
-                  artPen: this.artPen,
-                  rulerOn: this.rulerOn,
-                  onPick: (t: string) => this.pickTool(t),
-                  onColor: (color: string) => this.setColor(color),
-                  onRuler: () => this.toggleRuler(),
-                  onTools: () => this.togglePanel('tools')
-                })
+                if (this.trayPosition() === 'floating') {
+                  this.tray(false)
+                }
               }
               .alignItems(HorizontalAlign.Center)
               .margin({ bottom: Spacing.s6, left: Spacing.s3, right: Spacing.s3 })
+
+              // M9: the toolbar docked along the top or on a side.
+              if (this.trayPosition() !== 'floating') {
+                Column() {
+                  this.tray(this.trayPosition() !== 'top')
+                }
+                .position({
+                  x: this.trayPosition() === 'left' ? Spacing.s3 : this.trayPosition() === 'right' ? '100%' : '50%',
+                  y: this.trayPosition() === 'top' ? Spacing.s3 : '50%'
+                })
+                .markAnchor({
+                  x: this.trayPosition() === 'left' ? 0 : this.trayPosition() === 'right' ? '100%' : '50%',
+                  y: this.trayPosition() === 'top' ? 0 : '50%'
+                })
+                .margin({ right: this.trayPosition() === 'right' ? Spacing.s3 : 0 })
+                .constraintSize({ maxHeight: '90%', maxWidth: '96%' })
+              }
             }
           }
           .layoutWeight(1)
@@ -971,6 +1015,16 @@ export struct NotebookEditor {
         backgroundColor: this.c().surfaceRaised,
         onDisappear: () => {
           this.paperSheet = false;
+        }
+      })
+      .bindSheet($$this.historySheet, this.historySheetContent(), {
+        height: SheetSize.LARGE,
+        width: '92%',
+        dragBar: true,
+        backgroundColor: this.c().surface,
+        title: { title: $r('app.string.history_title') },
+        onDisappear: () => {
+          this.historySheet = false;
         }
       })
 
@@ -1272,8 +1326,37 @@ export struct NotebookEditor {
   }
 
   @Builder
+  historySheetContent() {
+    if (this.historySheet && this.controller !== undefined) {
+      HistoryPanel({
+        source: this.controller.versionSource(),
+        onRestored: (version: NoteVersion) => {
+          this.historySheet = false;
+          this.controller?.pageRestored((version as PartVersion).pageId);
+        }
+      })
+    }
+  }
+
+  @Builder
   moreMenu() {
     Menu() {
+      MenuItem({ content: $r('app.string.history_menu') })
+        .onClick(() => {
+          this.controller?.saveNow();
+          this.historySheet = true;
+        })
+        .id('versionHistory')
+      // M9: "Lock now" in a locked notebook (PAG-25); it closes and asks again next time.
+      if (AppLockCenter.lockedPaths().indexOf(this.notebookPath) >= 0) {
+        MenuItem({ content: $r('app.string.applock_lock_now') })
+          .onClick(() => {
+            this.controller?.saveNow();
+            AppLockCenter.lockNow();
+            Announcer.say(getContext(this).resourceManager.getStringSync($r('app.string.a11y_notebook_locked').id));
+          })
+          .id('lockNow')
+      }
       MenuItem({ content: $r('app.string.change_paper') })
         .onClick(() => this.openChangePaper(this.currentPageId()))
       MenuItem({ content: $r('app.string.duplicate_page') })
@@ -1742,6 +1825,28 @@ export struct NotebookEditor {
   }
 
   // Tools
+
+  @Builder
+  tray(vertical: boolean) {
+    ToolTray({
+      tool: this.tool,
+      penColors: this.penColors,
+      compact: this.breakpoint === Breakpoints.SM,
+      canvasTools: this.canvasTools,
+      artPen: this.artPen,
+      rulerOn: this.rulerOn,
+      vertical: vertical,
+      onPick: (t: string) => this.pickTool(t),
+      onColor: (color: string) => this.setColor(color),
+      onRuler: () => this.toggleRuler(),
+      onTools: () => this.togglePanel('tools')
+    })
+  }
+
+  /** Where this device keeps the toolbar (M9); phones keep the floating tray. */
+  private trayPosition(): string {
+    return Breakpoints.toolbarPosition(this.breakpoint, DisplaySettings.parseToolbar(this.toolbarJson).position);
+  }
 
   private pickTool(t: string): void {
     if (t === this.tool && isPenTool(t)) {
@@ -2329,6 +2434,16 @@ export struct NotebookEditor {
     return page !== undefined && page.bookmarked;
   }
 
+  onFollow(): void {
+    const t = CollabCenter.followTarget();
+    if (t === null || t.item !== this.notebookPath || t.page === null || t.page === this.currentPageId()) {
+      return;
+    }
+    if (this.pages.some((p: PageSummary) => p.id === t.page)) {
+      this.controller?.openPageById(t.page);
+    }
+  }
+
   private currentPageId(): string {
     const page = this.pages[this.pageIndex];
     return page === undefined ? '' : page.id;
@@ -2405,6 +2520,8 @@ export struct NotebookEditor {
       this.reportedPage = page.id;
       this.refreshCardMarks();
       SyncCenter.setPosition(this.notebookPath, page.id);
+      // M8: other people in a shared library see who is on which page.
+      CollabCenter.view(this.notebookPath, page.id);
       this.reportPageTurn();
       if (this.audioPanelOpen) {
         this.refreshStamped();

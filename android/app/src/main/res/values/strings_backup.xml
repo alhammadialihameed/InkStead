@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Backups to WebDAV and Nextcloud (M8, SYN-19 and SYN-22). -->
+<resources>
+    <string name="backup_title">Backup</string>
+    <string name="backup_intro">Back up this library to your own WebDAV server or Nextcloud. Each backup is one .zip with your notes and their history.</string>
+    <string name="backup_server_label">Server address</string>
+    <string name="backup_server_placeholder" translatable="false">https://cloud.example.org</string>
+    <string name="backup_user_label">User name</string>
+    <string name="backup_password_label">App password</string>
+    <string name="backup_password_footer">On Nextcloud, make an app password under Settings › Security. It stays encrypted on this tablet.</string>
+    <string name="backup_connect">Connect</string>
+    <string name="backup_connecting">Connecting…</string>
+    <string name="backup_server_section">Server</string>
+    <string name="backup_now">Back up now</string>
+    <string name="backup_backing_up">Backing up…</string>
+    <string name="backup_last">Last backup: %1$s</string>
+    <string name="backup_none_yet">No backup yet</string>
+    <string name="backup_schedule_title">Automatic backup</string>
+    <string name="backup_schedule_off">Off</string>
+    <string name="backup_schedule_daily">Every day</string>
+    <string name="backup_schedule_weekly">Every week</string>
+    <string name="backup_schedule_footer">Keeps the last 7 daily, 4 weekly and 12 monthly backups.</string>
+    <string name="backup_restore_section">Restore</string>
+    <string name="backup_restore_open">Restore from a backup</string>
+    <string name="backup_restore_loading">Looking for backups…</string>
+    <string name="backup_restore_empty">There are no backups on this server yet.</string>
+    <string name="backup_restore_confirm_title">Restore this backup?</string>
+    <string name="backup_restore_confirm_text">It opens as a new library. The library on this tablet is kept aside, as when joining another library.</string>
+    <string name="backup_restore_confirm">Restore</string>
+    <string name="backup_restoring">Restoring…</string>
+    <string name="backup_retry">Try again</string>
+    <string name="backup_disconnect">Disconnect</string>
+    <string name="backup_disconnect_title">Disconnect from the server?</string>
+    <string name="backup_disconnect_text">The backups on it stay.</string>
+    <string name="backup_no_password">The app password is no longer on this tablet. Disconnect, then connect again.</string>
+    <string name="backup_encrypt">Encrypt backup</string>
+    <string name="backup_encrypt_footer">Backups are encrypted with the password for your encrypted notes. Restoring one asks for it, or for the recovery code. Backups made before stay as they are.</string>
+    <string name="backup_encrypt_footer_setup">Backups are encrypted with the password for encrypted notes. You choose it when you turn this on.</string>
+    <string name="backup_encrypted">Encrypted</string>
+    <string name="backup_password_title">This backup is encrypted</string>
+    <string name="backup_password_text">Enter the password for encrypted notes of the library it came from, or its recovery code.</string>
+    <string name="backup_password_field">Password</string>
+    <string name="backup_password_checking">Checking…</string>
+</resources>

@@ -6,6 +6,8 @@ import { i18n } from '@kit.LocalizationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { SortField, SortOrder } from 'libinkstead_ohos.so';
 import { jsonString } from '../core/SyncModel';
+import { EINK_COLOR_MODE } from '../design/Theme';
+import { DisplayRemote, DisplaySettings } from './DisplaySettings';
 import { AppKeys } from './Breakpoints';
 
 /** UI-07 `ui.theme`, without Paper until M9. */
@@ -42,9 +44,7 @@ export class FolderView {
 }
 
 /** Synced settings (SYN-10) as AppSettings sees them: JSON strings by key. */
-export interface SettingsRemote {
-  get(key: string): string | undefined;
-  set(key: string, value: string): void;
+export interface SettingsRemote extends DisplayRemote {
 }
 
 /** Keys in the synced settings document, shared with the iPad and Android apps. */
@@ -104,6 +104,8 @@ export class AppSettings {
       hilog.warn(0x0000, 'Inkstead', 'app preferences unavailable: %{public}s', JSON.stringify(e));
     }
     AppStorage.setOrCreate<boolean>(AppKeys.TINTED_PAGES, AppSettings.darkPagesChoice === 'tinted');
+    // M9: e-ink mode has its own black and white theme over the choice.
+    DisplaySettings.onEinkChanged = () => AppSettings.applyTheme();
     AppSettings.applyTheme();
     AppSettings.applyLanguage();
   }
@@ -123,6 +125,9 @@ export class AppSettings {
 
   /** The color mode the app shows: the forced one, or the system's. */
   static effectiveColorMode(systemMode: number): number {
+    if (DisplaySettings.eink()) {
+      return EINK_COLOR_MODE;
+    }
     switch (AppSettings.themeChoice) {
       case 'light':
         return ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
@@ -136,7 +141,7 @@ export class AppSettings {
   private static applyTheme(): void {
     const ctx = AppSettings.appContext;
     let mode = ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET;
-    if (AppSettings.themeChoice === 'light') {
+    if (AppSettings.themeChoice === 'light' || DisplaySettings.eink()) {
       mode = ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
     } else if (AppSettings.themeChoice === 'dark') {
       mode = ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
@@ -146,7 +151,9 @@ export class AppSettings {
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'setColorMode failed: %{public}s', JSON.stringify(e));
     }
-    if (mode !== ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET) {
+    if (DisplaySettings.eink()) {
+      AppStorage.setOrCreate<number>(AppKeys.COLOR_MODE, EINK_COLOR_MODE);
+    } else if (mode !== ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET) {
       AppStorage.setOrCreate<number>(AppKeys.COLOR_MODE, mode);
     } else {
       const system = AppStorage.get<number>(AppKeys.SYSTEM_COLOR_MODE);
@@ -302,6 +309,14 @@ export class AppSettings {
       AppSettings.applyLanguage();
       AppStorage.setOrCreate<number>(AppKeys.LANGUAGE_EPOCH, (AppStorage.get<number>(AppKeys.LANGUAGE_EPOCH) ?? 0) + 1);
     }
+    if (AppSettings.remote !== undefined) {
+      DisplaySettings.applyRemote(AppSettings.remote);
+    }
+  }
+
+  /** The synced settings while the library syncs, for eye comfort (M9). */
+  static syncedRemote(): SettingsRemote | undefined {
+    return AppSettings.remote;
   }
 
   /** Writes every local value to the synced settings that has none there yet (first device). */
@@ -310,6 +325,9 @@ export class AppSettings {
     AppSettings.pushIfMissing(SyncedKeys.DARK_PAGES, AppSettings.darkPagesChoice);
     AppSettings.pushIfMissing(SyncedKeys.NOTE_VIEW, AppSettings.noteView);
     AppSettings.pushIfMissing(SyncedKeys.LANGUAGE, AppSettings.languageChoice);
+    if (AppSettings.remote !== undefined) {
+      DisplaySettings.applyRemote(AppSettings.remote);
+    }
   }
 
   private static remoteValue(key: string): string {

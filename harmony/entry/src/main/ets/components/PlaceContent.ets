@@ -4,7 +4,7 @@ import { LibraryItem } from 'libinkstead_ohos.so';
 import { showsLibrary } from '../common/Destinations';
 import { LibraryView } from './LibraryView';
 import { PlaceholderView } from './Overlays';
-import { RecentView, TagsView, TrashView } from './Places';
+import { PinnedView, RecentView, TagsView, TrashView } from './Places';
 import { SearchView } from './SearchView';
 import { TodayView } from '../knowledge/TodayView';
 import { CalendarView } from '../tasks/CalendarView';
@@ -31,6 +31,8 @@ export struct PlaceContent {
         LibraryView({ folderPath: $folderPath, columns: this.columns, onOpenItem: this.onOpenItem })
       } else if (this.place === 'recent') {
         RecentView({ onOpenItem: this.onOpenItem })
+      } else if (this.place === 'pinned') {
+        PinnedView({ onOpenItem: this.onOpenItem })
       } else if (this.place === 'tags') {
         TagsView({ selectedTag: $selectedTag, onOpenItem: this.onOpenItem })
       } else if (this.place === 'trash') {

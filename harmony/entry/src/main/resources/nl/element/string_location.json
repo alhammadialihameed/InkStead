@@ -1,0 +1,92 @@
+{
+  "string": [
+    {
+      "name": "settings_library_group",
+      "value": "Bibliotheek"
+    },
+    {
+      "name": "loc_title",
+      "value": "Locatie van de bibliotheek"
+    },
+    {
+      "name": "loc_your_library",
+      "value": "Je bibliotheek staat"
+    },
+    {
+      "name": "loc_on_this_tablet",
+      "value": "Op deze tablet"
+    },
+    {
+      "name": "loc_open_folder",
+      "value": "Bibliotheek in een map openen…"
+    },
+    {
+      "name": "loc_new_in_folder",
+      "value": "Nieuwe bibliotheek in een map…"
+    },
+    {
+      "name": "loc_name",
+      "value": "Naam"
+    },
+    {
+      "name": "loc_confirm_title",
+      "value": "Deze bibliotheek openen?"
+    },
+    {
+      "name": "loc_confirm_body",
+      "value": "De bibliotheek op deze tablet blijft zoals hij is. Je kunt hier terugschakelen."
+    },
+    {
+      "name": "loc_open",
+      "value": "Openen"
+    },
+    {
+      "name": "loc_up_to_date",
+      "value": "Bijgewerkt"
+    },
+    {
+      "name": "loc_check_now",
+      "value": "Nu controleren"
+    },
+    {
+      "name": "loc_checking_now",
+      "value": "Controleren…"
+    },
+    {
+      "name": "loc_use_device",
+      "value": "De bibliotheek op deze tablet gebruiken"
+    },
+    {
+      "name": "loc_footer",
+      "value": "Andere apparaten openen dezelfde map om deze bibliotheek te delen. Wijzigingen van elk apparaat worden samengevoegd; als een bestand op twee plaatsen is gewijzigd, blijven beide versies bewaard."
+    },
+    {
+      "name": "loc_lost",
+      "value": "Inkstead kan deze map niet meer bereiken."
+    },
+    {
+      "name": "loc_pick_again",
+      "value": "Opnieuw kiezen"
+    },
+    {
+      "name": "loc_until_close",
+      "value": "Inkstead kan deze map openen tot de app sluit."
+    },
+    {
+      "name": "loc_not_a_folder",
+      "value": "Kies een map."
+    },
+    {
+      "name": "loc_failed",
+      "value": "Kan de bibliotheek niet openen: %s"
+    },
+    {
+      "name": "loc_opened_toast",
+      "value": "%s geopend"
+    },
+    {
+      "name": "loc_device_toast",
+      "value": "De bibliotheek op deze tablet wordt gebruikt"
+    }
+  ]
+}

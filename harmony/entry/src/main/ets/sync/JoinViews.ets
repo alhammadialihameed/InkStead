@@ -23,7 +23,7 @@ import { CloudJoinCard } from './TransportViews';
 
 /** A labelled text field in the style of the settings cards. */
 @Component
-struct SyncField {
+export struct SyncField {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop label: ResourceStr = '';
   @Prop placeholder: ResourceStr = '';
@@ -245,7 +245,7 @@ export struct JoinView {
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
 
-      // SYN-29: no server, the other tablet syncs through Dropbox or Google Drive.
+      // SYN-29: no server, the other tablet syncs through OneDrive, Dropbox or Google Drive.
       CloudJoinCard({ deviceName: this.deviceName })
     }
     .width('100%')

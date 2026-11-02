@@ -37,7 +37,7 @@ export class SyncView {
   lastSyncedMs: number = 0;
   deviceCount: number = 0;
   message: string = '';
-  /** Active now, normalized: 'server', 'lan', 'dropbox', 'googledrive' (see LanModel). */
+  /** Active now, normalized: 'server', 'lan', 'onedrive', 'dropbox', 'googledrive' (see LanModel). */
   transports: string[] = [];
   lanPeers: number = 0;
 
@@ -118,7 +118,8 @@ export function changeFrom(first: LibraryChange | null | undefined, second?: Lib
     return undefined;
   }
   const k = norm(`${c.kind}`);
-  if (k !== 'tree' && k !== 'document' && k !== 'status' && k !== 'settings' && k !== 'handoff') {
+  if (k !== 'tree' && k !== 'document' && k !== 'status' && k !== 'settings' && k !== 'handoff' &&
+    k !== 'presence' && k !== 'members') {
     return undefined;
   }
   return new ChangeView(k as ChangeKind, text(c.path));

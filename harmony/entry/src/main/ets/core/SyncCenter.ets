@@ -15,6 +15,7 @@ import {
   PairingRequest,
   SyncStatus
 } from 'libinkstead_ohos.so';
+import { Announcer } from '../common/Accessibility';
 import { AppSettings, SettingsRemote } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
 import { DeviceSettings } from '../common/DeviceSettings';
@@ -31,12 +32,18 @@ import {
   normPairingRequest,
   PLATFORM,
   SETTINGS_VERSION_KEY,
+  statusKind,
   SYNC_VERSION_KEY,
   SyncView
 } from './SyncModel';
+import { EncryptionCenter } from '../encryption/EncryptionCenter';
+import { ENCRYPTION_SETTING } from '../encryption/EncryptionModel';
+import { MEMBERS_VERSION_KEY, PRESENCE_VERSION_KEY } from '../collab/CollabModel';
 
 /** Lists reload at most this often while content streams in from another device. */
 const TREE_DEBOUNCE_MS = 150;
+/** Other people's cursors and pens redraw at most this often (the core sends up to 30 per second). */
+const PRESENCE_DEBOUNCE_MS = 30;
 
 /** Listener for document changes from other devices; receives the changed path. */
 export type DocumentListener = (path: string) => void;
@@ -85,8 +92,10 @@ export class SyncCenter {
   private static listeners: Listener[] = [];
   private static nextListener: number = 1;
   private static treeTimer: number = -1;
+  private static presenceTimer: number = -1;
   private static net: connection.NetConnection | undefined = undefined;
   private static lan: MdnsLanAdapter | undefined = undefined;
+  private static context: common.Context | undefined = undefined;
 
   /** Sync is set up on this device (whatever the connection is doing). */
   static isOn(): boolean {
@@ -96,6 +105,7 @@ export class SyncCenter {
   /** Starts sync for the app's library. Safe to call more than once. */
   static start(context: common.Context): void {
     const lib = appLibrary(context);
+    SyncCenter.context = context.getApplicationContext();
     if (SyncCenter.lib === lib) {
       return;
     }
@@ -133,6 +143,10 @@ export class SyncCenter {
       }
     }
     bump(SYNC_VERSION_KEY);
+    if (SyncCenter.context !== undefined) {
+      // The screen reader hears going offline, a problem, and the way back (UI-20).
+      Announcer.sync(SyncCenter.context, statusKind(SyncCenter.view), SyncCenter.view.message);
+    }
     return SyncCenter.view;
   }
 
@@ -253,7 +267,7 @@ export class SyncCenter {
 
   // Your own cloud (SYN-29)
 
-  /** The library can sync through Google Drive or Dropbox. */
+  /** The library can sync through OneDrive, Dropbox or Google Drive. */
   static hasCloud(): boolean {
     return SyncCenter.lib !== undefined && libraryHasCloud(SyncCenter.lib);
   }
@@ -470,14 +484,37 @@ export class SyncCenter {
         SyncCenter.refreshStatus();
         break;
       case 'settings':
-        SyncCenter.pullSettings();
+        // Encrypted notes (SYN-23) report a lock, an unlock or a change of their setting here.
+        if (change.path === ENCRYPTION_SETTING) {
+          EncryptionCenter.onChange();
+        } else {
+          SyncCenter.pullSettings();
+        }
         break;
       case 'handoff':
         bump(HANDOFF_VERSION_KEY);
         break;
+      case 'presence':
+        // M8: other people moved, typed or wrote; the screens read peers().
+        SyncCenter.schedulePresence();
+        break;
+      case 'members':
+        // M8: members or join requests changed; the share sheet reads them again.
+        bump(MEMBERS_VERSION_KEY);
+        break;
       default:
         break;
     }
+  }
+
+  private static schedulePresence(): void {
+    if (SyncCenter.presenceTimer >= 0) {
+      return;
+    }
+    SyncCenter.presenceTimer = setTimeout(() => {
+      SyncCenter.presenceTimer = -1;
+      bump(PRESENCE_VERSION_KEY);
+    }, PRESENCE_DEBOUNCE_MS);
   }
 
   private static scheduleTreeReload(): void {

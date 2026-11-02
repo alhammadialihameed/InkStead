@@ -174,8 +174,10 @@ enum Units {
 
 /// The library the app works in. Implemented by the core adapter and by the stub.
 /// The folder, Markdown and search part is in LibraryTypes.swift, sync in
-/// SyncTypes.swift, the other ways to sync in SyncTransports.swift.
-protocol LibraryBackend: FolderBackend, SyncBackend, SyncTransportBackend {
+/// SyncTypes.swift, the other ways to sync in SyncTransports.swift, backups in
+/// BackupTypes.swift, encryption in EncryptionTypes.swift, folder looks and
+/// pins in LooksTypes.swift.
+protocol LibraryBackend: FolderBackend, SyncBackend, SyncTransportBackend, BackupBackend, EncryptionBackend, LockedNotebookBackend, CollabBackend, WorkspaceBackend, LooksBackend {
     var isStub: Bool { get }
     func listNotebooks() throws -> [NotebookItem]
     func createNotebook(title: String) throws -> NotebookItem
@@ -203,6 +205,10 @@ protocol NotebookBackend: AnyObject {
 }
 
 protocol PageBackend: AnyObject {
+    func recognizedText() -> String?
+    /// Recognizes the whole page and stores the result next to it, as the
+    /// background recognition for search does. Slow: call off the main thread.
+    func recognizePage() throws -> String?
     func summary() throws -> InkPageInfo
     func strokes() throws -> [InkStroke]
     func addStroke(style: InkStyle, points: [InkSample]) throws -> InkStroke
@@ -218,4 +224,11 @@ protocol PageBackend: AnyObject {
     func save() throws
     /// Strokes other devices added or removed since the last call (M2b).
     func takeRemoteChange() -> InkPageChange
+}
+
+extension PageBackend {
+    /// The handwriting the core recognized on this page (AUD-12), when it
+    /// is still current; nil when nothing was recognized.
+    func recognizedText() -> String? { nil }
+    func recognizePage() throws -> String? { nil }
 }

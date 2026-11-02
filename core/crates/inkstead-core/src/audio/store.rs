@@ -114,8 +114,21 @@ impl Notebook {
             .ok_or_else(|| Error::NotFound(format!("recording {id}")))
     }
 
-    /// The folder of the recordings, `<Name>.ink/audio/`.
+    /// The folder of the recordings, `<Name>.ink/audio/`. For an encrypted
+    /// notebook it is a decrypted copy in the app's private storage, made
+    /// for playback and removed when the library locks (SYN-23).
     pub fn audio_dir(&self) -> PathBuf {
+        let dir = self.dir().join(DIR);
+        if let Some(vault) = crate::vault::files::sealed_for(&dir.join("x"))
+            && let Ok(mirror) = vault.mirror_dir(&dir)
+        {
+            return mirror;
+        }
+        dir
+    }
+
+    /// The recordings folder inside the notebook, never a copy.
+    pub(crate) fn audio_dir_on_disk(&self) -> PathBuf {
         self.dir().join(DIR)
     }
 
@@ -213,16 +226,12 @@ impl Notebook {
         if entries.is_empty() {
             return Ok(());
         }
-        let dir = self.audio_dir();
+        let dir = self.audio_dir_on_disk();
         for (r, deleted) in entries {
             let json = dir.join(format!("{}.json", r.id));
             if deleted.is_some() {
                 for path in [json, dir.join(&r.file)] {
-                    match fs::remove_file(&path) {
-                        Ok(()) => {}
-                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                        Err(e) => return Err(e).at(&path),
-                    }
+                    crate::vault::files::remove_file(&path)?;
                 }
                 continue;
             }
@@ -237,7 +246,7 @@ impl Notebook {
     /// Reads `audio/r_<ULID>.json` files the document does not know (a
     /// notebook copied in from elsewhere). Called when the notebook opens.
     pub(crate) fn import_recordings(&self) {
-        let Ok(files) = fs::read_dir(self.audio_dir()) else {
+        let Ok(files) = fs::read_dir(self.audio_dir_on_disk()) else {
             return;
         };
         let known: Vec<String> = {
@@ -268,7 +277,7 @@ impl Notebook {
 
     /// The recordings with the size of their file on this device.
     pub fn recording_sizes(&self) -> Vec<RecordingSize> {
-        let dir = self.audio_dir();
+        let dir = self.audio_dir_on_disk();
         self.recordings()
             .into_iter()
             .map(|recording| {
@@ -426,7 +435,7 @@ impl Library {
         let trash_id = format!("a-{}", &rec[2..]);
         let into = self.trash_dir().join(&trash_id);
         fs::create_dir_all(&into).at(&into)?;
-        let dir = book.audio_dir();
+        let dir = book.audio_dir_on_disk();
         let mut kept = Vec::new();
         let names = [
             r.file.clone(),
@@ -492,7 +501,7 @@ impl Library {
         let book = self.open_notebook_shared(&notebook)?;
         let book = book.lock().unwrap_or_else(|e| e.into_inner());
         let from = self.trash_dir().join(trash_id);
-        let dir = book.audio_dir();
+        let dir = book.audio_dir_on_disk();
         fs::create_dir_all(&dir).at(&dir)?;
         let mut file = None;
         for entry in fs::read_dir(&from).at(&from)?.filter_map(|e| e.ok()) {

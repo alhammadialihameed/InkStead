@@ -33,6 +33,8 @@
 # loaded by JNA by library name; R8 does not touch jniLibs.
 -keep class org.inkstead.app.core.NativeCore { *; }
 -keep class org.inkstead.app.core.NativeDocuments { *; }
+# M8: NotebookImportBridge loads the notebook importer by name.
+-keep class org.inkstead.app.core.NativeNotebookImport { *; }
 -keep class org.inkstead.app.core.NativeCanvas { *; }
 # AudioBridge and SpeechBridge (M5) load theirs the same way.
 -keep class org.inkstead.app.core.NativeAudio { *; }
@@ -44,6 +46,17 @@
 
 # AiBridge loads the M5 AI adapter the same way.
 -keep class org.inkstead.app.core.NativeAi { *; }
+# BackupBridge loads the M8 backup adapter the same way.
+-keep class org.inkstead.app.core.NativeBackup { *; }
+# EncryptionBridge loads the M8 encryption adapter the same way.
+-keep class org.inkstead.app.core.NativeEncryption { *; }
+# AppLockBridge loads the M9 app lock adapter the same way.
+-keep class org.inkstead.app.core.NativeAppLock { *; }
+
+# HistoryBridge loads the M8 version history adapter the same way.
+-keep class org.inkstead.app.history.NativeHistory { *; }
+# GraphBridge loads the M9 local graph adapter the same way.
+-keep class org.inkstead.app.graph.NativeGraph { *; }
 -keep class org.inkstead.app.core.** implements org.inkstead.app.ink.InkCore { *; }
 -keep class org.inkstead.app.core.** implements org.inkstead.app.document.DocumentSupport { *; }
 

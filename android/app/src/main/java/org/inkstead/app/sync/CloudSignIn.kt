@@ -15,6 +15,7 @@ import org.inkstead.app.library.TransportText
 object CloudConfig {
     fun clientId(provider: CloudProvider): String = when (provider) {
         CloudProvider.GoogleDrive -> BuildConfig.GOOGLE_DRIVE_CLIENT_ID
+        CloudProvider.OneDrive -> BuildConfig.ONEDRIVE_CLIENT_ID
         CloudProvider.Dropbox -> BuildConfig.DROPBOX_CLIENT_ID
     }
 

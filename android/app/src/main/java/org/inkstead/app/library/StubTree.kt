@@ -17,6 +17,13 @@ class StubTree(private val clock: () -> Long = System::currentTimeMillis) {
         var text: String = "",
         var size: Long = 0,
         val notebookId: String? = null,
+        /** M8: set by the stub's encryption on notes, notebooks and folders. */
+        var encrypted: Boolean = false,
+        /** M9: folder color and symbol, notebook cover, and when it was pinned (null: not pinned). */
+        var color: String? = null,
+        var symbol: String? = null,
+        var cover: String? = null,
+        var pinnedAt: Long? = null,
     )
 
     private class Trashed(val entry: TrashEntry, val nodes: List<Node>)
@@ -57,7 +64,57 @@ class StubTree(private val clock: () -> Long = System::currentTimeMillis) {
         size = if (n.kind == ItemKind.Note) n.text.toByteArray().size.toLong() else n.size,
         childCount = if (n.kind == ItemKind.Folder) children(n.path).size else 0,
         notebookId = n.notebookId,
+        encrypted = isEncrypted(n),
+        color = n.color,
+        symbol = n.symbol,
+        cover = n.cover,
+        pinned = n.pinnedAt != null,
+        titleHidden = n.kind == ItemKind.Notebook && StubLockedTitles.hidden(n.path),
     )
+
+    private var pinCounter = 0L
+
+    /** M9: pins or unpins; the pinned items keep the order they were pinned in. */
+    fun setPinned(path: String, pinned: Boolean): Node {
+        val n = node(path)
+        n.pinnedAt = if (pinned) n.pinnedAt ?: ++pinCounter else null
+        return n
+    }
+
+    /** M9: the pinned items (not in the trash), in the order they were pinned. */
+    fun pinned(): List<Node> = nodes.values.filter { it.pinnedAt != null }.sortedBy { it.pinnedAt }
+
+    /**
+     * A note or notebook is encrypted on its own or by a folder above it, as the core does for
+     * new ones.
+     */
+    fun isEncrypted(n: Node): Boolean = when (n.kind) {
+        ItemKind.Folder -> n.encrypted
+        ItemKind.Note, ItemKind.Notebook ->
+            n.encrypted || LibraryPaths.ancestry(LibraryPaths.parentOf(n.path)).any { find(it)?.encrypted == true }
+        else -> false
+    }
+
+    /** The paths of the encrypted items of [kind]. */
+    fun encryptedPaths(kind: ItemKind): List<String> = nodes.values.filter { it.kind == kind && isEncrypted(it) }.map { it.path }
+
+    /**
+     * Encrypts or decrypts a note, a notebook, or a folder with the notes and notebooks in it.
+     * PDFs and other files stay as they are.
+     */
+    fun setEncrypted(path: String, encrypted: Boolean): Node {
+        val n = node(path)
+        require(n.kind == ItemKind.Note || n.kind == ItemKind.Notebook || n.kind == ItemKind.Folder) {
+            "Only notes, notebooks and folders can be encrypted."
+        }
+        n.encrypted = encrypted
+        if (n.kind == ItemKind.Folder) {
+            nodes.values
+                .filter { (it.kind == ItemKind.Note || it.kind == ItemKind.Notebook) && LibraryPaths.isInside(it.path, n.path) }
+                .forEach { it.encrypted = encrypted }
+        }
+        return n
+    }
 
     fun find(path: String): Node? = nodes[LibraryPaths.nfc(path)]
 
@@ -76,7 +133,8 @@ class StubTree(private val clock: () -> Long = System::currentTimeMillis) {
         }
         val ordered = if (sort.ascending) byField else byField.reversed()
         val withFolders = if (sort.foldersFirst) compareBy<Node> { if (it.kind == ItemKind.Folder) 0 else 1 }.then(ordered) else ordered
-        return all.sortedWith(withFolders)
+        // M9: pinned items come first, each group in the chosen order, as in the core.
+        return all.sortedWith(compareBy<Node> { if (it.pinnedAt != null) 0 else 1 }.then(withFolders))
     }
 
     private fun fileNameFor(kind: ItemKind, name: String): String = when (kind) {
@@ -249,4 +307,9 @@ class StubTree(private val clock: () -> Long = System::currentTimeMillis) {
         const val DAY_MS = 24L * 60 * 60 * 1000
         const val MAX_RECENTS = 200
     }
+}
+
+/** The stub's stand-in for the core's hidden titles of locked notebooks (PAG-25), set by StubAppLock. */
+object StubLockedTitles {
+    @Volatile var hidden: (String) -> Boolean = { false }
 }

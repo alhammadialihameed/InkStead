@@ -51,6 +51,11 @@ object NativeDocuments : DocumentSupport {
         return library.item(item.path)
     }
 
+    override fun importOffice(library: InkLibraryHandle, sourcePath: String, parent: String): LibraryItem {
+        val item = ffi(library).importOffice(sourcePath, parent)
+        return library.item(item.path)
+    }
+
     override fun setDocumentMeta(library: InkLibraryHandle, path: String, meta: Map<String, String>) {
         if (meta.isEmpty()) return
         val entries = meta.entries.toList()
@@ -58,7 +63,7 @@ object NativeDocuments : DocumentSupport {
     }
 }
 
-private class NativeDocument(override val path: String, private val doc: InkDocument) : DocumentHandle {
+internal class NativeDocument(override val path: String, internal val doc: InkDocument) : DocumentHandle {
     override fun kind(): DocKind = when (doc.kind()) {
         FfiDocKind.PDF -> DocKind.Pdf
         FfiDocKind.EPUB -> DocKind.Epub

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Libraries syncing through a cloud folder (SYN-29), against an in-test
-//! fake of the Google Drive and Dropbox HTTP APIs: OAuth with PKCE, the
+//! fake of the Google Drive, Dropbox and OneDrive (Microsoft Graph) HTTP
+//! APIs: OAuth with PKCE, the
 //! files the core reads and writes, and the change feeds.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -12,9 +13,9 @@ use std::time::{Duration, Instant};
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{any, get, post};
 use inkstead_core::{CloudProvider, Library, OpenOptions, Transport};
 use serde_json::{Value, json};
 
@@ -38,6 +39,8 @@ struct Fake {
     verifiers: Mutex<u64>,
     /// Downloads per file name.
     gets: Mutex<HashMap<String, u32>>,
+    /// The fake's own address, for the links it hands out.
+    base: Mutex<String>,
 }
 
 type S = State<Arc<Fake>>;
@@ -448,6 +451,138 @@ async fn dropbox_delete(State(fake): S, headers: HeaderMap, body: Bytes) -> Resp
     }
 }
 
+// OneDrive (Microsoft Graph). Folders have the id `d:<path>`, files the
+// fake's own ids.
+
+const APPROOT: &str = "approot-id";
+
+fn folder_id(path: &str) -> String {
+    if path.is_empty() {
+        APPROOT.to_owned()
+    } else {
+        format!("d:{path}")
+    }
+}
+
+/// The delta items for one file: the file first and then its folders, so
+/// the core has to cope with parents that come later.
+fn graph_items(id: &str, name: &str, removed: bool, out: &mut Vec<Value>) {
+    if removed {
+        out.push(json!({ "id": id, "deleted": { "state": "deleted" } }));
+        return;
+    }
+    let (dir, file) = name.rsplit_once('/').unwrap_or(("", name));
+    out.push(json!({
+        "id": id, "name": file, "file": {}, "parentReference": { "id": folder_id(dir) }
+    }));
+    let mut at = dir;
+    while !at.is_empty() {
+        let (parent, own) = at.rsplit_once('/').unwrap_or(("", at));
+        out.push(json!({
+            "id": folder_id(at), "name": own, "folder": {}, "parentReference": { "id": folder_id(parent) }
+        }));
+        at = parent;
+    }
+}
+
+async fn graph(
+    State(fake): S,
+    method: Method,
+    headers: HeaderMap,
+    Path(rest): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+    body: Bytes,
+) -> Response {
+    if !fake.authorized(&headers) {
+        return unauthorized();
+    }
+    let base = fake.base.lock().unwrap().clone();
+    if rest == "approot" {
+        return json_ok(json!({ "id": APPROOT, "name": "Inkstead" }));
+    }
+    if rest == "approot/delta" {
+        // Everything on the first call, in pages of three items; the log
+        // from `token` on after that.
+        let from: Option<usize> = q.get("token").and_then(|t| t.parse().ok());
+        let skip: usize = q.get("skip").and_then(|t| t.parse().ok()).unwrap_or(0);
+        let (items, end) = {
+            let files = fake.files.lock().unwrap();
+            let mut items = Vec::new();
+            match from {
+                None => {
+                    for (id, (name, _)) in &files.files {
+                        graph_items(id, name, false, &mut items);
+                    }
+                }
+                Some(from) => {
+                    for (id, name, removed) in files.log.iter().skip(from) {
+                        graph_items(id, name, *removed, &mut items);
+                    }
+                }
+            }
+            (items, files.log.len())
+        };
+        let page: Vec<Value> = items.iter().skip(skip).take(3).cloned().collect();
+        let mut v = json!({ "value": page });
+        if skip + 3 < items.len() {
+            let token = from.map(|f| format!("&token={f}")).unwrap_or_default();
+            v["@odata.nextLink"] = json!(format!(
+                "{base}/me/drive/special/approot/delta?skip={}{token}",
+                skip + 3
+            ));
+        } else {
+            v["@odata.deltaLink"] =
+                json!(format!("{base}/me/drive/special/approot/delta?token={end}"));
+        }
+        return json_ok(v);
+    }
+    let Some(item) = rest.strip_prefix("approot:/") else {
+        return (StatusCode::NOT_FOUND, "{}").into_response();
+    };
+    if let Some(name) = item.strip_suffix(":/content") {
+        if method == Method::PUT {
+            let id = fake.put(name, body.to_vec());
+            return (StatusCode::CREATED, json!({ "id": id }).to_string()).into_response();
+        }
+        *fake
+            .gets
+            .lock()
+            .unwrap()
+            .entry(name.to_owned())
+            .or_default() += 1;
+        // Graph sends the download elsewhere.
+        return match fake.id_of(name) {
+            Some(id) => (
+                StatusCode::FOUND,
+                [("location", format!("{base}/graph-download/{id}"))],
+            )
+                .into_response(),
+            None => (
+                StatusCode::NOT_FOUND,
+                "{\"error\":{\"code\":\"itemNotFound\"}}",
+            )
+                .into_response(),
+        };
+    }
+    let name = item.strip_suffix(':').unwrap_or(item);
+    assert_eq!(method, Method::DELETE);
+    match fake.id_of(name) {
+        Some(id) => {
+            fake.remove(&id);
+            StatusCode::NO_CONTENT.into_response()
+        }
+        None => (StatusCode::NOT_FOUND, "{}").into_response(),
+    }
+}
+
+/// The pre-signed download URL: no token needed.
+async fn graph_download(State(fake): S, Path(id): Path<String>) -> Response {
+    match fake.files.lock().unwrap().files.get(&id) {
+        Some((_, bytes)) => (StatusCode::OK, bytes.clone()).into_response(),
+        None => (StatusCode::NOT_FOUND, "{}").into_response(),
+    }
+}
+
 /// Starts the fake on a free port; returns its state and base URL.
 fn start_fake() -> (Arc<Fake>, String) {
     let fake = Arc::new(Fake::default());
@@ -468,11 +603,14 @@ fn start_fake() -> (Arc<Fake>, String) {
         .route("/2/files/download", post(dropbox_download))
         .route("/2/files/upload", post(dropbox_upload))
         .route("/2/files/delete_v2", post(dropbox_delete))
+        .route("/me/drive/special/{*rest}", any(graph))
+        .route("/graph-download/{id}", get(graph_download))
         .layer(axum::extract::DefaultBodyLimit::disable())
         .with_state(Arc::clone(&fake));
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let port = listener.local_addr().unwrap().port();
+    *fake.base.lock().unwrap() = format!("http://127.0.0.1:{port}");
     std::thread::spawn(move || {
         let rt = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
@@ -527,6 +665,7 @@ fn first_device(provider: CloudProvider) -> Device {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -550,6 +689,8 @@ fn first_device(provider: CloudProvider) -> Device {
     let transport = match provider {
         CloudProvider::GoogleDrive => Transport::GoogleDrive,
         CloudProvider::Dropbox => Transport::Dropbox,
+        CloudProvider::OneDrive => Transport::OneDrive,
+        CloudProvider::ICloud => Transport::ICloud,
     };
     wait_until("the first upload", 15_000, || {
         device.lib.sync_status().transports.contains(&transport)
@@ -726,7 +867,7 @@ fn two_devices_sync(provider: CloudProvider, fake: &Fake) {
         fs::read(b.lib.root().join(&rel)).ok().as_deref()
             == Some(include_bytes!("fixtures/tone.aac").as_slice())
     });
-    if provider == CloudProvider::Dropbox {
+    if provider != CloudProvider::GoogleDrive {
         big_file_resumes(&a, &b, fake);
     }
 
@@ -799,8 +940,99 @@ fn dropbox_two_devices_and_token_refresh() {
 }
 
 #[test]
+fn onedrive_two_devices_and_token_refresh() {
+    let (fake, base) = start_fake();
+    inkstead_core::set_cloud_endpoints_for_test(CloudProvider::OneDrive, &base);
+    two_devices_sync(CloudProvider::OneDrive, &fake);
+}
+
+#[test]
 fn sign_in_needs_a_client_id() {
     let req = inkstead_core::cloud_auth_start_for_join(CloudProvider::Dropbox, "", REDIRECT);
     let err = req.unwrap_err().to_string();
     assert!(err.contains("not configured"), "{err}");
+}
+
+/// iCloud (M8): the mailbox is a folder that iCloud syncs; here both
+/// devices use the same folder, as iCloud would make it look.
+#[test]
+fn icloud_folder_two_devices() {
+    let container = tempfile::tempdir().unwrap();
+    let folder = container.path().join("Sync");
+    let folder = folder.to_str().unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let a = Library::open_shared(
+        root.path(),
+        OpenOptions {
+            app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    a.set_lan_enabled(false).unwrap();
+    a.create_note("", "Cells").unwrap();
+    // No sign-in for a folder provider.
+    assert!(
+        a.cloud_auth_start(CloudProvider::ICloud, "x", REDIRECT)
+            .is_err()
+    );
+    assert!(
+        a.enable_folder_sync(CloudProvider::GoogleDrive, folder, "iPad", "ipados")
+            .is_err()
+    );
+    a.enable_folder_sync(CloudProvider::ICloud, folder, "Study iPad", "ipados")
+        .unwrap();
+    // Again on the next launch: nothing changes.
+    a.enable_folder_sync(CloudProvider::ICloud, folder, "Study iPad", "ipados")
+        .unwrap();
+    wait_until("the first upload", 15_000, || {
+        a.sync_status().transports.contains(&Transport::ICloud)
+    });
+    let a = Device {
+        lib: a,
+        _root: root,
+        data,
+    };
+    assert!(a.cloud_json().contains("\"icloud\""));
+
+    // A file iCloud has not downloaded yet is left alone.
+    fs::write(container.path().join("Sync/.later.bin.icloud"), b"stand-in").unwrap();
+
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let pending = inkstead_core::start_join_from_folder(
+        CloudProvider::ICloud,
+        folder,
+        root.path().to_str().unwrap(),
+        data.path().to_str().unwrap(),
+        "iPhone",
+        "ios",
+    )
+    .unwrap();
+    wait_until("the request on A", 20_000, || {
+        a.lib.pairing_request().is_some()
+    });
+    assert_eq!(
+        a.lib.pairing_request().unwrap().confirm_code,
+        pending.confirm_code()
+    );
+    a.lib.answer_pairing(true).unwrap();
+    let b = Device {
+        lib: pending.finish().unwrap(),
+        _root: root,
+        data,
+    };
+    wait_until("the note on B", 20_000, || {
+        b.read("Cells.md").as_deref() == Some("# Cells\n")
+    });
+    let note = b.lib.open_note("Cells.md").unwrap();
+    note.replace(8, 0, "Nucleus\n").unwrap();
+    note.save().unwrap();
+    wait_until("B's edit on A", 20_000, || {
+        a.read("Cells.md").as_deref() == Some("# Cells\nNucleus\n")
+    });
+    assert!(b.cloud_json().contains("Sync"));
+    b.lib.disable_cloud_sync(CloudProvider::ICloud).unwrap();
+    assert!(!b.cloud_json().contains("icloud"));
 }

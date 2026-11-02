@@ -25,6 +25,13 @@ val hasCoreBindings: Boolean = providers
         }
     } == true
 
+/**
+ * The F-Droid build (`-Pinkstead.fdroid=true`) carries no Google code: no ML Kit, so no
+ * handwriting recognizer until the core engine comes (AUD-12). The Play build reads handwriting
+ * with ML Kit Digital Ink (src/mlkit).
+ */
+val fdroidBuild: Boolean = providers.gradleProperty("inkstead.fdroid").orNull == "true"
+
 /** A Gradle property as a Java string literal for BuildConfig; "" when it is not set. */
 fun buildConfigString(property: String): String {
     val value = providers.gradleProperty(property).orNull.orEmpty().trim()
@@ -37,10 +44,18 @@ fun buildConfigString(property: String): String {
 val hasDocumentBindings: Boolean = hasCoreBindings && providers
     .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
     .asText.orNull?.let { bindings ->
-        listOf("openDocument", "renderTile", "pageText", "importWebPage", "epubPosition").all { name ->
+        listOf("openDocument", "renderTile", "pageText", "importWebPage", "importOffice", "epubPosition").all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }
     } == true
+
+/**
+ * True when the bindings also carry the M8 notebook import (InkLibrary.importNotebook).
+ * NativeNotebookImport then compiles; without it, Goodnotes and Notability files are copied.
+ */
+val hasImportBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.contains(Regex("fun `?importNotebook`?\\(")) == true
 
 /**
  * True when the bindings also carry the M6 knowledge API (rich blocks, templates, bases, tasks,
@@ -118,6 +133,22 @@ val hasAiBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the M8 backup API (WebDAV and Nextcloud, SYN-19 and SYN-22)
+ * with encrypted backups. NativeBackup then compiles; without it Settings has no Backup row
+ * (BackupBridge.support is null).
+ */
+val hasBackupBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf(
+            "webdavCheck", "listWebdavBackups", "restoreWebdavBackup", "connectWebdav", "backUpNow", "backupDue",
+            "setBackupEncryption", "checkWebdavBackupPassword", "restoreWebdavBackupWithPassword",
+        ).all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * True when the bindings also carry the M7 study API (flashcards, the FSRS schedule, quizzes and
  * the study timer). NativeStudy then compiles; without it, StudyBridge uses the stub.
  */
@@ -127,6 +158,154 @@ val hasStudyBindings: Boolean = hasCoreBindings && providers
         listOf("studyOverview", "studyRate", "cardMarks", "quizFromDeck", "timerTick").all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }
+    } == true
+
+/**
+ * True when the bindings also carry version history per note (M8, ORG-12). NativeHistory then
+ * compiles; without it HistoryBridge falls back to its in-memory stub.
+ */
+val hasHistoryBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("noteVersions", "versionChanges", "restoreVersion", "checkpointNote").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
+ * True when the bindings also carry version history of notebook pages and of PDF annotations and
+ * ink (M8, ORG-12). NativePageHistory then compiles; without it notebooks and documents show no
+ * version history.
+ */
+val hasPageHistoryBindings: Boolean = hasHistoryBindings && hasDocumentBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("pageVersions", "pageVersionPng", "checkpointPages", "annotationsVersionText").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
+ * True when the bindings also carry the M9 local graph (MD-22). NativeGraph then compiles; without
+ * it GraphBridge falls back to its stub, which walks the links in the app.
+ */
+val hasGraphBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings -> bindings.contains(Regex("fun `?localGraph`?\\(")) } == true
+
+/**
+ * True when the bindings also carry the M8 export and import API. NativeExchange then compiles;
+ * without it the Export menu and the vault and .zip imports stay hidden (ExchangeBridge.support
+ * is null).
+ */
+val hasExchangeBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("exportItem", "importArchive", "importFolder", "exportFormats").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
+ * True when the bindings also carry the M8 per-file encryption API (SYN-23), with the key calls
+ * the biometric unlock uses. NativeEncryption then compiles, and NativeCore reads the encrypted flag of library items; without it the item
+ * menu offers no encryption and Settings has no Encrypted notes row (EncryptionBridge.support is
+ * null).
+ */
+val hasEncryptionBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf(
+            "passwordStrength", "encryptionStatus", "setUpEncryption", "unlockEncryption", "lockEncryptionIfIdle",
+            "encryptItem", "decryptItem", "encryptionKey", "unlockEncryptionWithKey",
+        ).all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
+ * True when the bindings also carry libraries in cloud folders (M8, docs/cloud-folders.md).
+ * NativeCloudFolder then compiles; without it Settings has no Library location row
+ * (CloudFolderBridge.support is null).
+ */
+val hasCloudFolderBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("openLibraryInCloudFolder", "mirrorPlan", "mirrorDone", "rescan", "cloudFolderStatus").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
+ * True when the bindings also carry the M8 collaboration API (SYN-24 to SYN-26: members, invites,
+ * sharing and presence). NativeCollab then compiles; without it the app offers no sharing
+ * (CollabBridge.support is null).
+ */
+val hasCollabBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("startInviteJoin", "librariesIn", "parseInviteLink", "createInvite", "answerJoinRequest", "shareItem", "presenceView", "presenceStrokePoints").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
+ * True when the bindings also carry this device's tabs (M9: `workspace`, `setWorkspace`).
+ * NativeWorkspace then compiles; without it the tabs last for one run (WorkspaceBridge).
+ */
+val hasWorkspaceBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("workspace", "setWorkspace").all { name -> bindings.contains(Regex("fun `?$name`?\\(")) }
+    } == true
+
+/**
+ * True when the bindings also carry the M9 display API (the custom toolbar, eye comfort and e-ink
+ * detection). NativeDisplay then compiles; without it DisplayBridge uses PlainDisplayRules.
+ */
+val hasDisplayBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("toolbarLayoutParse", "toolbarLayoutClean", "eyeComfortTint", "eyeComfortParse", "looksLikeEink").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
+ * True when the bindings also carry the M9 folder colors and symbols, notebook covers and pins.
+ * NativeLooks then compiles, and NativeCore reads the looks of library items; without it the app
+ * shows no colors, covers or pins (LooksBridge.support is null).
+ */
+val hasLooksBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("folderColors", "folderSymbols", "builtinCoverPng", "setFolderColor", "setPinned", "pinnedItems", "setNotebookCover", "notebookCover").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
+ * True when the bindings also carry the M9 app lock rules and locked notebooks (UI-26, PAG-25).
+ * NativeAppLock then compiles; without it the app lock uses PlainAppLockRules and the app offers
+ * no locked notebooks (AppLockBridge.support is null).
+ */
+val hasAppLockBindings: Boolean = hasEncryptionBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("appLockParse", "appLockLocksOnReturn", "notebookAccess", "grantNotebook", "lockNotebook", "removeNotebookLock", "lockNotebooks").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
+ * True when the bindings also say which locked notebooks hide their titles (M9, PAG-25:
+ * `titleHidden`, `setShowLockedTitles`). NativeLockedTitles then compiles; without it every title
+ * shows (PlainLockedTitles).
+ */
+val hasLockedTitleBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        bindings.contains(Regex("fun `?setShowLockedTitles`?\\(")) && bindings.contains("titleHidden")
     } == true
 
 /**
@@ -156,6 +335,7 @@ android {
         // Own cloud sync (SYN-29) and Inkstead Sync. Empty means the option shows as "Not
         // configured in this build". Set them in ~/.gradle/gradle.properties (see README).
         buildConfigField("String", "GOOGLE_DRIVE_CLIENT_ID", buildConfigString("inkstead.googleDriveClientId"))
+        buildConfigField("String", "ONEDRIVE_CLIENT_ID", buildConfigString("inkstead.onedriveClientId"))
         buildConfigField("String", "DROPBOX_CLIENT_ID", buildConfigString("inkstead.dropboxClientId"))
         buildConfigField("String", "INKSTEAD_SYNC_URL", buildConfigString("inkstead.syncUrl"))
     }
@@ -199,6 +379,8 @@ android {
             if (hasCoreBindings) kotlin.directories += "src/native/kotlin"
             // NativeDocuments adapts the M3 document API (DocumentBridge loads it by name).
             if (hasDocumentBindings) kotlin.directories += "src/nativedoc/kotlin"
+            // NativeNotebookImport adapts the M8 notebook import (NotebookImportBridge).
+            if (hasImportBindings) kotlin.directories += "src/nativeimport/kotlin"
             // NativeKnowledge adapts the M6 API (KnowledgeBridge loads it by name).
             if (hasKnowledgeBindings) kotlin.directories += "src/nativeknowledge/kotlin"
             // NativeCanvas adapts the M4 canvas API (CanvasBridge loads it by name).
@@ -208,11 +390,59 @@ android {
             // NativeSpeech adapts the M5 speech API (SpeechBridge loads it by name).
             if (hasSpeechBindings) kotlin.directories += "src/nativespeech/kotlin"
             // NativeSourceSearch and NativeMath adapt the M5 search and math API (SearchMathBridge).
-            if (hasSearchMathBindings) kotlin.directories += "src/nativesearch/kotlin"
+            if (hasSearchMathBindings) {
+                kotlin.directories += "src/nativesearch/kotlin"
+            } else if (hasCoreBindings) {
+                // Older bindings: no recognized handwriting for the page description (UI-20).
+                kotlin.directories += "src/nativenosearch/kotlin"
+            }
             // NativeAi adapts the M5 AI API (AiBridge loads it by name).
             if (hasAiBindings) kotlin.directories += "src/nativeai/kotlin"
+            // NativeBackup adapts the M8 backup API (BackupBridge loads it by name).
+            if (hasBackupBindings) kotlin.directories += "src/nativebackup/kotlin"
+            // NativeHistory adapts the M8 version history API (HistoryBridge loads it by name).
+            if (hasHistoryBindings) kotlin.directories += "src/nativehistory/kotlin"
+            // NativePageHistory adapts the version history of notebooks and documents (PageHistoryBridge).
+            if (hasPageHistoryBindings) kotlin.directories += "src/nativepagehistory/kotlin"
+            // NativeExchange adapts the M8 export and import API (ExchangeBridge loads it by name).
+            if (hasExchangeBindings) kotlin.directories += "src/nativeexchange/kotlin"
+            // NativeEncryption adapts the M8 encryption API (EncryptionBridge loads it by name).
+            // Older bindings get PlainItems instead: library items without the encrypted flag.
+            if (hasEncryptionBindings) {
+                kotlin.directories += "src/nativeencryption/kotlin"
+            } else if (hasCoreBindings) {
+                kotlin.directories += "src/nativeplain/kotlin"
+            }
+            // NativeCloudFolder adapts the M8 cloud folder API (CloudFolderBridge loads it by name).
+            if (hasCloudFolderBindings) kotlin.directories += "src/nativecloudfolder/kotlin"
+            // NativeCollab adapts the M8 collaboration API (CollabBridge loads it by name).
+            if (hasCollabBindings) kotlin.directories += "src/nativecollab/kotlin"
+            // NativeWorkspace adapts the M9 tabs API (WorkspaceBridge loads it by name).
+            if (hasWorkspaceBindings) kotlin.directories += "src/nativeworkspace/kotlin"
+            // NativeGraph adapts the M9 local graph (GraphBridge loads it by name).
+            if (hasGraphBindings) kotlin.directories += "src/nativegraph/kotlin"
+            // NativeDisplay adapts the M9 display API (DisplayBridge loads it by name).
+            if (hasDisplayBindings) kotlin.directories += "src/nativedisplay/kotlin"
+            // NativeLooks adapts the M9 looks API (LooksBridge loads it by name). Older bindings get
+            // PlainLooks instead: library items without colors, covers or pins.
+            if (hasLooksBindings) {
+                kotlin.directories += "src/nativelooks/kotlin"
+            } else if (hasCoreBindings) {
+                kotlin.directories += "src/nativenolooks/kotlin"
+            }
+            // NativeAppLock adapts the M9 app lock and locked notebooks (AppLockBridge loads it by name).
+            if (hasAppLockBindings) kotlin.directories += "src/nativeapplock/kotlin"
+            // NativeLockedTitles reads the hidden titles of locked notebooks; older bindings get
+            // PlainLockedTitles instead, where every title shows.
+            if (hasLockedTitleBindings) {
+                kotlin.directories += "src/nativelockedtitles/kotlin"
+            } else if (hasCoreBindings) {
+                kotlin.directories += "src/nativenolockedtitles/kotlin"
+            }
             // NativeStudy adapts the M7 study API (StudyBridge loads it by name).
             if (hasStudyBindings) kotlin.directories += "src/nativestudy/kotlin"
+            // MlKitInkReader reads handwriting for the core (HandwritingReaders loads it by name).
+            if (!fdroidBuild) kotlin.directories += "src/mlkit/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }
@@ -250,7 +480,7 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.core)
     implementation(libs.androidx.biometric)
-    // Signing in to Google Drive and Dropbox (SYN-29).
+    // Signing in to Google Drive, OneDrive and Dropbox (SYN-29).
     implementation(libs.androidx.browser)
     // EPUB reader (DOC-08). PDFs render through pdfium in the core instead.
     implementation(libs.readium.shared)
@@ -271,6 +501,9 @@ dependencies {
     // notification, the lock screen and headset buttons (AUD-05).
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
+
+    // Handwriting to text (AUD-12) in the Play build; the F-Droid build leaves it out.
+    if (!fdroidBuild) implementation(libs.mlkit.digital.ink)
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)

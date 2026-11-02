@@ -19,13 +19,24 @@
 use std::sync::{Arc, Mutex, Weak};
 
 mod ai;
+mod applock;
 mod audio;
+mod backup;
 mod canvas;
+mod cloudfolder;
+mod collab;
+mod display;
 mod document;
+mod encryption;
+mod exchange;
+mod graph;
+mod history;
+mod import;
 mod ink;
 mod inkblock;
 mod knowledge;
 mod library;
+mod looks;
 mod math;
 mod planner;
 mod recognize;
@@ -36,19 +47,25 @@ mod study;
 mod sync;
 mod tasks;
 mod transport;
+mod workspace;
 
 pub use ai::*;
+pub use applock::*;
 pub use audio::*;
 pub use canvas::*;
+pub use collab::*;
 pub use document::*;
+pub use exchange::*;
 pub use ink::*;
 pub use inkblock::*;
 pub use library::*;
+pub use looks::*;
 pub use planner::*;
 pub use recognize::*;
 pub use speech::*;
 pub use sync::*;
 pub use transport::*;
+pub use workspace::*;
 
 use inkstead_core as core;
 use napi_derive_ohos::napi;
@@ -129,6 +146,7 @@ pub fn open_library_as_device(path: String, device_id: String) -> Result<InkLibr
         core::OpenOptions {
             device_id: Some(device),
             app_data_dir: None,
+            ..Default::default()
         },
     )
 }

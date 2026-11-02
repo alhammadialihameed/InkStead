@@ -4,19 +4,27 @@ import { common } from '@kit.AbilityKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import inkstead, {
+  AppLock,
   CloudAuthRequest,
   CloudProvider,
   IndexStatus,
   InkLibrary,
   InkPoint,
+  InviteJoin,
+  InviteLink,
   ItemKind,
   JoinPending,
+  LibraryFolder,
   MdSpan,
   NoteProperty,
   StrokeStyle
 } from 'libinkstead_ohos.so';
 import { DeviceSettings } from '../common/DeviceSettings';
+import { StubInviteJoin } from './StubCollab';
+import { indexDirName } from '../location/LocationModel';
 import { StubJoinPending, StubLibrary, stubOutline } from './StubCore';
+import { stubPasswordStrength } from './StubEncryption';
+import { AppLockRules, PlainAppLockRules } from '../encryption/AppLockModel';
 import { stubMarkdownHtml, stubMarkdownSpans, stubNoteProperties } from './StubMarkdown';
 
 /** The core version, and whether it came from the native library. */
@@ -69,11 +77,18 @@ export const TRASH_RETENTION_DAYS: number = 30;
 let library: InkLibrary | undefined = undefined;
 let nativeLibrary: boolean = false;
 let rootPath: string = '';
+/** Libraries opened before and switched away from (M8), by folder. */
+const openLibraries: Map<string, InkLibrary> = new Map();
 
 /** True when the packaged library has the M2b sync API (open with keys, join, recover). */
 export function hasNativeSync(): boolean {
   return hasNativeLibrary() && typeof inkstead.openLibraryWith === 'function' &&
     typeof inkstead.startJoin === 'function' && typeof inkstead.recoverLibrary === 'function';
+}
+
+/** True when the packaged library can open a library in a cloud folder (M8). */
+export function hasNativeCloudFolder(): boolean {
+  return hasNativeSync() && typeof inkstead.openLibraryInCloudFolder === 'function';
 }
 
 /** True when the packaged library can join a library through a cloud folder (M2b part 2). */
@@ -94,6 +109,65 @@ export function libraryHasCloud(lib: InkLibrary): boolean {
     typeof lib.cloudAuthFinish === 'function';
 }
 
+/** Whether this library object can back up to WebDAV or Nextcloud (M8); the stub can. */
+export function libraryHasBackup(lib: InkLibrary): boolean {
+  return typeof lib.backupSettings === 'function' && typeof lib.connectWebdav === 'function' &&
+    typeof lib.backUpNow === 'function' && typeof lib.listBackups === 'function';
+}
+
+/** Whether this library object can encrypt single notes and folders (M8, SYN-23); the stub can. */
+export function libraryHasEncryption(lib: InkLibrary): boolean {
+  return typeof lib.encryptionStatus === 'function' && typeof lib.setUpEncryption === 'function' &&
+    typeof lib.encryptItem === 'function' && typeof lib.lockEncryptionIfIdle === 'function';
+}
+
+/** How strong a new password for encrypted notes is, 0 to 4 (zxcvbn in the core). */
+export function passwordStrength(password: string): number {
+  if (isNativeCore() && typeof inkstead.passwordStrength === 'function') {
+    try {
+      return Number(inkstead.passwordStrength(password));
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'core: passwordStrength failed: %{public}s', JSON.stringify(e));
+    }
+  }
+  return stubPasswordStrength(password);
+}
+
+/** The app lock rules (M9): the core's with a native core that has them, else the plain ones. */
+export function appLockRules(): AppLockRules {
+  if (isNativeCore() && typeof inkstead.appLockParse === 'function' && typeof inkstead.appLockLocksOnReturn === 'function') {
+    return new NativeAppLockRules();
+  }
+  return new PlainAppLockRules();
+}
+
+class NativeAppLockRules implements AppLockRules {
+  parse(json: string | null): AppLock {
+    return inkstead.appLockParse(json);
+  }
+
+  json(lock: AppLock): string {
+    return inkstead.appLockJson(lock);
+  }
+
+  locksOnReturn(lock: AppLock, leftAtMs: number | null, nowMs: number): boolean {
+    return inkstead.appLockLocksOnReturn(lock, leftAtMs, nowMs);
+  }
+
+  capturesWhileLocked(lock: AppLock): boolean {
+    return inkstead.appLockCapturesWhileLocked(lock);
+  }
+
+  hidesInAppSwitcher(lock: AppLock, lockedNotebookOpen: boolean): boolean {
+    return inkstead.appLockHidesInAppSwitcher(lock, lockedNotebookOpen);
+  }
+}
+
+/** Whether this library has locked notebooks (M9): a native core from M9 on, or the stub. */
+export function libraryHasLocks(lib: InkLibrary): boolean {
+  return typeof lib.notebookAccess === 'function' && typeof lib.lockNotebook === 'function';
+}
+
 /** Whether this library object has the sync methods (the stub always has them). */
 export function librarySyncs(lib: InkLibrary): boolean {
   return typeof lib.syncStatus === 'function' && typeof lib.setObserver === 'function';
@@ -104,25 +178,55 @@ export class LibraryDirs {
   library: string;
   index: string;
   keys: string;
+  /** M8: a folder the person picked, opened in cloud folder mode. */
+  cloudFolder: boolean;
 
-  constructor(library: string, index: string, keys: string) {
+  constructor(library: string, index: string, keys: string, cloudFolder: boolean = false) {
     this.library = library;
     this.index = index;
     this.keys = keys;
+    this.cloudFolder = cloudFolder;
   }
 }
 
+/** M8: the library's folder could not be opened at start; the library on this tablet stands in. */
+let folderUnreachable: boolean = false;
+
+/** Whether the picked folder could not be opened at start (Settings › Library location says so). */
+export function libraryFolderUnreachable(): boolean {
+  return folderUnreachable;
+}
+
+/** Set before the first open when the folder's permission could not be activated. */
+export function setLibraryFolderUnreachable(unreachable: boolean): void {
+  folderUnreachable = unreachable;
+}
+
+/** The library on this tablet: filesDir/library with its index in filesDir/index. */
+export function deviceLibraryDirs(context: common.Context): LibraryDirs {
+  return new LibraryDirs(`${context.filesDir}/library`, `${context.filesDir}/index`, `${context.filesDir}/keys`);
+}
+
 /**
- * The folders for the app's library: filesDir/library by default, or the folder a joined or
- * recovered library went to (DeviceSettings.libraryPath). Each library gets its own index
- * folder. Device keys live in filesDir/keys, which is app-private and outside every library.
+ * The folders for the app's library: filesDir/library by default, the folder a joined or
+ * recovered library went to (DeviceSettings.libraryPath), or a folder the person picked in
+ * Settings › Library location (M8, a cloud folder). Each library gets its own index folder.
+ * Device keys live in filesDir/keys, which is app-private and outside every library.
  */
 export function libraryDirs(context: common.Context): LibraryDirs {
   const chosen = DeviceSettings.libraryPath();
-  const path = chosen.length > 0 ? chosen : `${context.filesDir}/library`;
-  const leaf = path.substring(path.lastIndexOf('/') + 1);
-  const index = chosen.length > 0 ? `${context.filesDir}/index-${leaf}` : `${context.filesDir}/index`;
-  return new LibraryDirs(path, index, `${context.filesDir}/keys`);
+  if (chosen.length === 0) {
+    return deviceLibraryDirs(context);
+  }
+  const keys = `${context.filesDir}/keys`;
+  if (DeviceSettings.libraryInCloudFolder()) {
+    if (folderUnreachable) {
+      return deviceLibraryDirs(context);
+    }
+    return new LibraryDirs(chosen, `${context.filesDir}/${indexDirName(chosen)}`, keys, true);
+  }
+  const leaf = chosen.substring(chosen.lastIndexOf('/') + 1);
+  return new LibraryDirs(chosen, `${context.filesDir}/index-${leaf}`, keys);
 }
 
 /** A new, empty folder for a library that comes in from another device. */
@@ -185,7 +289,10 @@ export function openInkLibrary(dirs: LibraryDirs): InkLibrary {
     try {
       let lib: InkLibrary;
       const deviceId = hasNativeSync() ? deviceIdForOpen() : '';
-      if (deviceId.length > 0) {
+      if (dirs.cloudFolder && hasNativeCloudFolder()) {
+        ensureDir(dirs.keys);
+        lib = inkstead.openLibraryInCloudFolder(dirs.library, dirs.keys, deviceId.length > 0 ? deviceId : null);
+      } else if (deviceId.length > 0) {
         ensureDir(dirs.keys);
         lib = inkstead.openLibraryWith(dirs.library, dirs.keys, deviceId);
       } else {
@@ -198,11 +305,21 @@ export function openInkLibrary(dirs: LibraryDirs): InkLibrary {
       return lib;
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'core: openLibrary failed: %{public}s', JSON.stringify(e));
+      if (dirs.cloudFolder) {
+        // The folder is out of reach (permission gone, folder removed): the library on this
+        // tablet stands in, and Settings › Library location offers to pick the folder again.
+        folderUnreachable = true;
+        const filesDir = dirs.keys.substring(0, dirs.keys.lastIndexOf('/'));
+        return openInkLibrary(new LibraryDirs(`${filesDir}/library`, `${filesDir}/index`, dirs.keys));
+      }
     }
   }
-  library = StubLibrary.withSamples();
+  const stub = StubLibrary.withSamples();
+  stub.inCloudFolder = dirs.cloudFolder;
+  library = stub;
   return library;
 }
+
 
 /** The library in the app's files folder (see libraryDirs). */
 export function appLibrary(context: common.Context): InkLibrary {
@@ -218,7 +335,8 @@ export function isLibraryOpen(): boolean {
  * Makes a library that came from a join or recoverLibrary the app's library. The old
  * library's folder stays on disk untouched.
  */
-function adopt(context: common.Context, lib: InkLibrary, path: string, native: boolean): InkLibrary {
+function adopt(context: common.Context, lib: InkLibrary, path: string, native: boolean,
+  folderUri: string = '', cloudFolder: boolean = false): InkLibrary {
   const old = library;
   if (old !== undefined && librarySyncs(old)) {
     try {
@@ -231,11 +349,23 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
       hilog.warn(0x0000, 'Inkstead', 'core: closing the old library failed: %{public}s', JSON.stringify(e));
     }
   }
+  if (old !== undefined && old !== lib && nativeLibrary && rootPath.length > 0) {
+    // Kept open, so switching back to it (M8, shared libraries) does not open the folder twice.
+    openLibraries.set(rootPath, old);
+  }
   library = lib;
   nativeLibrary = native;
   rootPath = native ? path : '';
+  folderUnreachable = false;
   if (native) {
-    DeviceSettings.setLibraryPath(path);
+    // The default folder keeps its own setting (''), and with it the index folder it always had.
+    DeviceSettings.setLibraryPath(path === defaultLibraryDir(context) ? '' : path);
+    if (!isSharedLibraryPath(context, path)) {
+      // The person's own library, on this tablet or in a cloud folder (M8). A shared library
+      // never opens in cloud folder mode and leaves the cloud folder setting alone.
+      DeviceSettings.setHomeLibraryPath(path);
+      DeviceSettings.setLibraryFolder(folderUri, cloudFolder);
+    }
     // The next start opens this library with openLibraryWith, under the id the core gave it.
     try {
       DeviceSettings.setDeviceId(lib.deviceId());
@@ -245,6 +375,40 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
     prepare(lib, libraryDirs(context).index);
   }
   return lib;
+}
+
+/**
+ * M8, Settings › Library location: makes the library in `path` the app's library. A folder the
+ * person picked (`cloudFolder`) opens in cloud folder mode, and `folderUri` is kept so the
+ * permission can be activated at the next start; path '' goes back to the library on this
+ * tablet. Nothing is copied or deleted; the library that was open stays in its folder. The stub
+ * brings a fresh sample library that knows whether it stands in for a folder.
+ */
+export function switchInkLibrary(context: common.Context, path: string, folderUri: string,
+  cloudFolder: boolean): InkLibrary {
+  const inFolder = cloudFolder && path.length > 0;
+  if (hasNativeSync()) {
+    if (inFolder && !hasNativeCloudFolder()) {
+      throw new Error('This build of the core cannot open a library in a folder.');
+    }
+    const device = deviceLibraryDirs(context);
+    const dir = path.length > 0 ? path : device.library;
+    ensureDir(dir);
+    ensureDir(device.keys);
+    const deviceId = deviceIdForOpen();
+    const lib: InkLibrary = inFolder ?
+      inkstead.openLibraryInCloudFolder(dir, device.keys, deviceId.length > 0 ? deviceId : null) :
+      inkstead.openLibraryWith(dir, device.keys, deviceId);
+    const adopted = adopt(context, lib, path, true, folderUri, inFolder);
+    rootPath = dir;
+    return adopted;
+  }
+  if (isNativeLibrary()) {
+    throw new Error('This build of the core cannot open a library in a folder.');
+  }
+  const stub = StubLibrary.withSamples();
+  stub.inCloudFolder = inFolder;
+  return adopt(context, stub, '', false);
 }
 
 /**
@@ -358,6 +522,270 @@ export async function recoverInkLibrary(context: common.Context, recoveryCode: s
   const stub = StubLibrary.withSamples();
   stub.enableSync(serverUrl.trim(), deviceName, platform);
   return adopt(context, stub, '', false);
+}
+
+/**
+ * Restores a WebDAV or Nextcloud backup into a new folder and makes it the app's library, like
+ * a join: the library that was open stays in its folder (SYN-22). The restored library has a
+ * new id and sync off. An encrypted backup needs `backupPassword`. The stub brings a sample
+ * library instead.
+ */
+export async function restoreInkBackup(context: common.Context, url: string, user: string, password: string,
+  name: string, backupPassword: string | null): Promise<InkLibrary> {
+  if (hasNativeSync() && typeof inkstead.restoreWebdavBackup === 'function') {
+    const dir = newLibraryDir(context);
+    ensureDir(dir);
+    if (backupPassword !== null && typeof inkstead.restoreWebdavBackupWithPassword === 'function') {
+      await inkstead.restoreWebdavBackupWithPassword(url, user, password, name, backupPassword, dir);
+    } else {
+      await inkstead.restoreWebdavBackup(url, user, password, name, dir);
+    }
+    const keys = libraryDirs(context).keys;
+    ensureDir(keys);
+    const lib: InkLibrary = inkstead.openLibraryWith(dir, keys, deviceIdForOpen());
+    return adopt(context, lib, dir, true);
+  }
+  if (isNativeLibrary()) {
+    throw new Error('This build of the core cannot restore backups.');
+  }
+  if (name.endsWith('.zip.age')) {
+    await stubCheckBackupPassword(backupPassword);
+  }
+  return adopt(context, StubLibrary.withSamples(), '', false);
+}
+
+/**
+ * Checks an encrypted backup's password or recovery code without downloading it. The stub
+ * refuses an empty password and "wrong", as the core's `wrong password`.
+ */
+export async function checkInkBackupPassword(url: string, user: string, password: string, name: string,
+  backupPassword: string): Promise<void> {
+  if (hasNativeSync() && typeof inkstead.checkWebdavBackupPassword === 'function') {
+    await inkstead.checkWebdavBackupPassword(url, user, password, name, backupPassword);
+    return;
+  }
+  if (isNativeLibrary()) {
+    throw new Error('This build of the core cannot restore encrypted backups.');
+  }
+  if (name.endsWith('.zip.age')) {
+    await stubCheckBackupPassword(backupPassword);
+  }
+}
+
+function stubCheckBackupPassword(backupPassword: string | null): Promise<void> {
+  if (backupPassword === null || backupPassword.length === 0 || backupPassword === 'wrong') {
+    return Promise.reject(new Error('wrong password'));
+  }
+  return Promise.resolve();
+}
+
+// M8: real-time collaboration (docs/collaboration.md). Libraries other people share with this
+// device live in filesDir/shared-libraries/<folder>; the person's own library stays where it was.
+
+/** True when the packaged library has the M8 collaboration API (invites, members, presence). */
+export function hasNativeCollab(): boolean {
+  return hasNativeSync() && typeof inkstead.startInviteJoin === 'function' &&
+    typeof inkstead.librariesIn === 'function' && typeof inkstead.parseInviteLink === 'function';
+}
+
+/** Whether this library object can be shared and show who else is here; the stub can. */
+export function libraryHasCollab(lib: InkLibrary): boolean {
+  return librarySyncs(lib) && typeof lib.members === 'function' && typeof lib.createInvite === 'function' &&
+    typeof lib.peers === 'function' && typeof lib.presenceView === 'function' && typeof lib.shareItem === 'function';
+}
+
+/** The folder of the libraries shared with this device. */
+export function sharedLibrariesDir(context: common.Context): string {
+  return `${context.filesDir}/shared-libraries`;
+}
+
+export function isSharedLibraryPath(context: common.Context, path: string): boolean {
+  return path.startsWith(`${sharedLibrariesDir(context)}/`);
+}
+
+/** filesDir/library, where the app's first library lives. */
+export function defaultLibraryDir(context: common.Context): string {
+  return `${context.filesDir}/library`;
+}
+
+/** The folder of "My library": the person's own library, whichever library is open now. */
+export function homeLibraryPath(context: common.Context): string {
+  const home = DeviceSettings.homeLibraryPath();
+  if (home.length > 0) {
+    return home;
+  }
+  const current = DeviceSettings.libraryPath();
+  if (current.length > 0 && !isSharedLibraryPath(context, current)) {
+    return current;
+  }
+  return defaultLibraryDir(context);
+}
+
+/** A new, empty folder for a library that comes from an invite link or from sharing an item. */
+export function newSharedLibraryDir(context: common.Context): string {
+  const dir = `${sharedLibrariesDir(context)}/${Date.now().toString(36)}`;
+  ensureDir(dir);
+  return dir;
+}
+
+/** The libraries shared with this device, by name. The stub has none. */
+export function sharedLibraries(context: common.Context): LibraryFolder[] {
+  if (!hasNativeCollab()) {
+    return [];
+  }
+  const dir = sharedLibrariesDir(context);
+  try {
+    if (!fs.accessSync(dir)) {
+      return [];
+    }
+    return inkstead.librariesIn(dir);
+  } catch (e) {
+    hilog.warn(0x0000, 'Inkstead', 'core: librariesIn failed: %{public}s', JSON.stringify(e));
+    return [];
+  }
+}
+
+/** What an invite link names, or null for anything else. */
+export function parseInvite(link: string): InviteLink | null {
+  const value = link.trim();
+  if (hasNativeCollab()) {
+    try {
+      return inkstead.parseInviteLink(value);
+    } catch (e) {
+      return null;
+    }
+  }
+  if (!value.startsWith('inkstead://join?')) {
+    return null;
+  }
+  const m = /[?&]n=([^&]*)/.exec(value);
+  let name = 'Library';
+  try {
+    name = m !== null ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : name;
+  } catch (e) {
+    // A broken name: keep the default.
+  }
+  return { serverUrl: '', libraryName: name, overLan: /[?&]s=lan(&|$)/.test(value) };
+}
+
+/**
+ * Makes the library in `path` the app's library, without moving any folder; the one open now
+ * stays in its folder. The next start opens `path` again. The stub has only its one library.
+ */
+export function switchLibrary(context: common.Context, path: string): InkLibrary {
+  if (!nativeLibrary || !hasNativeSync()) {
+    throw new Error('This build of the core has only one library.');
+  }
+  const current = library;
+  if (current !== undefined && path === rootPath) {
+    return current;
+  }
+  if (!isSharedLibraryPath(context, rootPath) && rootPath.length > 0) {
+    DeviceSettings.setHomeLibraryPath(rootPath);
+  }
+  // "My library" in a cloud folder opens in cloud folder mode again.
+  if (!isSharedLibraryPath(context, path) && DeviceSettings.homeInCloudFolder()) {
+    const cached = openLibraries.get(path);
+    if (cached !== undefined) {
+      openLibraries.delete(path);
+      return adopt(context, cached, path, true, DeviceSettings.libraryUri(), true);
+    }
+    return switchInkLibrary(context, path, DeviceSettings.libraryUri(), true);
+  }
+  let lib = openLibraries.get(path);
+  if (lib !== undefined) {
+    openLibraries.delete(path);
+    try {
+      if (librarySyncs(lib)) {
+        lib.resume();
+      }
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'core: resume failed: %{public}s', JSON.stringify(e));
+    }
+  } else {
+    ensureDir(path);
+    const keys = libraryDirs(context).keys;
+    ensureDir(keys);
+    // null keeps the device id the library already has.
+    lib = inkstead.openLibraryWith(path, keys, null);
+  }
+  return adopt(context, lib, path, true);
+}
+
+/**
+ * Joining someone else's library with an invite link: show confirmCode() while the other person
+ * compares it, call wait() until it resolves with the library (which is then the app's library),
+ * or cancel().
+ */
+export class CollabJoin {
+  private join: InviteJoin;
+  private dir: string;
+  private native: boolean;
+
+  constructor(join: InviteJoin, dir: string, native: boolean) {
+    this.join = join;
+    this.dir = dir;
+    this.native = native;
+  }
+
+  confirmCode(): string {
+    return this.join.confirmCode();
+  }
+
+  libraryName(): string {
+    return this.join.libraryName();
+  }
+
+  /** The library once the other person let this one in, or null after timeoutMs. */
+  async wait(context: common.Context, timeoutMs: number): Promise<InkLibrary | null> {
+    const lib: InkLibrary | null = await this.join.wait(timeoutMs);
+    if (lib === null || lib === undefined) {
+      return null;
+    }
+    return adopt(context, lib, this.dir, this.native);
+  }
+
+  cancel(): void {
+    this.join.cancel();
+  }
+}
+
+/** Opens an invite link into a new folder under shared-libraries and asks to join. */
+export async function startCollabJoin(context: common.Context, link: string, personName: string,
+  deviceName: string, platform: string): Promise<CollabJoin> {
+  if (hasNativeCollab()) {
+    const dir = newSharedLibraryDir(context);
+    const keys = libraryDirs(context).keys;
+    ensureDir(keys);
+    const join: InviteJoin = await inkstead.startInviteJoin(link.trim(), dir, keys, personName, deviceName,
+      platform);
+    return new CollabJoin(join, dir, true);
+  }
+  if (isNativeLibrary()) {
+    throw new Error('This build of the core cannot join shared libraries.');
+  }
+  const invite = parseInvite(link);
+  if (invite === null) {
+    throw new Error('This is not an invite link.');
+  }
+  return new CollabJoin(new StubInviteJoin(invite.libraryName, () => {
+    const stub = StubLibrary.withSamples();
+    stub.enableSync('https://sync.example.com', deviceName, platform);
+    stub.setDisplayName(personName);
+    return stub;
+  }), '', false);
+}
+
+/**
+ * Makes a new library of a folder or note of the open library, shared from here (the item goes
+ * to the trash), and makes it the app's library.
+ */
+export async function shareItemAsLibrary(context: common.Context, lib: InkLibrary, path: string,
+  personName: string): Promise<InkLibrary> {
+  const native = nativeLibrary;
+  const dir = native ? newSharedLibraryDir(context) : '';
+  const shared: InkLibrary = await lib.shareItem(path, dir, personName);
+  return adopt(context, shared, dir, native);
 }
 
 /** Whether the library is the native one (files on disk) or the in-memory stub. */

@@ -15,7 +15,6 @@
 //!   (see [`crate::objects::store`]). M1 documents hold whole objects as
 //!   one value; those are converted on their first edit.
 
-use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -78,7 +77,7 @@ impl Page {
         let page = Self::load(log, id, path)?;
         if page.state.is_new() {
             let path = page.path();
-            match fs::read(&path) {
+            match crate::vault::files::read(&path) {
                 Ok(bytes) => {
                     let file = InkjFile::parse(&bytes, &path)?;
                     if file.page.id != page.id {
@@ -104,6 +103,11 @@ impl Page {
         width: Option<f64>,
         height: Option<f64>,
     ) -> Result<Self> {
+        // A page made in an encrypted notebook is sealed from its first
+        // record (SYN-23).
+        if crate::vault::files::sealed_for(&path).is_some() {
+            log.vault().add_sealed_book_key(id.as_str());
+        }
         let page = Self::load(log, id, path)?;
         page.import(&InkjFile::new(page.id.clone(), width, height));
         Ok(page)
@@ -112,6 +116,9 @@ impl Page {
     /// Creates a page document from a file's header and content (M4: a
     /// handwriting block with its paper).
     pub(crate) fn create_from(log: Arc<CrdtLog>, file: &InkjFile, path: PathBuf) -> Result<Self> {
+        if crate::vault::files::sealed_for(&path).is_some() {
+            log.vault().add_sealed_book_key(file.page.id.as_str());
+        }
         let page = Self::load(log, file.page.id.clone(), path)?;
         page.import(file);
         Ok(page)
@@ -468,12 +475,24 @@ impl Page {
     /// Writes new changes to this device's log, then rewrites the `.inkj`
     /// file if its content changed.
     pub fn save(&self) -> Result<()> {
+        self.save_inkj().map(drop)
+    }
+
+    /// [`Page::save`], returning the `.inkj` text.
+    pub(crate) fn save_inkj(&self) -> Result<String> {
         self.state.flush(&self.log)?;
         let json = self.to_inkj().to_json();
         let path = self.path();
         write_if_changed(&path, json.as_bytes())?;
         self.log.wrote_file(&path, json.as_bytes());
-        Ok(())
+        Ok(json)
+    }
+
+    /// Sets the paper size if it differs (a restored version).
+    pub(crate) fn set_size_if_changed(&self, width: Option<f64>, height: Option<f64>) {
+        if self.width() != width || self.height() != height {
+            self.set_size(width, height);
+        }
     }
 
     /// State vector for sync (Yrs v1 encoding).

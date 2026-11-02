@@ -1,0 +1,33 @@
+{
+  "plural": [
+    {
+      "name": "collab_here_count",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا أحد غيرك هنا"
+        },
+        {
+          "quantity": "one",
+          "value": "شخص آخر هنا"
+        },
+        {
+          "quantity": "two",
+          "value": "شخصان آخران هنا"
+        },
+        {
+          "quantity": "few",
+          "value": "%d أشخاص آخرين هنا"
+        },
+        {
+          "quantity": "many",
+          "value": "%d شخصًا آخر هنا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d شخص آخر هنا"
+        }
+      ]
+    }
+  ]
+}

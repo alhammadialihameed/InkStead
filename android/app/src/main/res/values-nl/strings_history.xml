@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Version history per note (M8, ORG-12). -->
+<resources>
+    <string name="history_title">Versiegeschiedenis</string>
+    <string name="history_menu">Versiegeschiedenis</string>
+    <string name="history_empty">Nog geen versies</string>
+    <string name="history_empty_hint">Versies worden bewaard terwijl je schrijft en als je de notitie sluit.</string>
+    <string name="history_choose">Kies een versie om die te bekijken.</string>
+    <string name="history_today">Vandaag</string>
+    <string name="history_yesterday">Gisteren</string>
+    <string name="history_first">Eerste versie</string>
+    <string name="history_edited">Bewerkt</string>
+    <string name="history_before_change">Voor een grote wijziging</string>
+    <string name="history_external">Gewijzigd buiten Inkstead</string>
+    <string name="history_restored_from">Hersteld van %1$s</string>
+    <string name="history_restored">Hersteld</string>
+    <string name="history_this_device">Dit apparaat</string>
+    <string name="history_other_device">Een ander apparaat</string>
+    <string name="history_restore_title">Deze versie terugzetten?</string>
+    <string name="history_restore_text">De tekst van de notitie wordt deze versie. De huidige tekst blijft bewaard als versie, en met Ongedaan maken draai je het terugzetten terug.</string>
+    <string name="history_restore">Terugzetten</string>
+    <string name="history_restore_version">Deze versie terugzetten</string>
+    <string name="history_name_version">Versie een naam geven</string>
+    <string name="history_name">Naam</string>
+    <string name="history_save">Bewaren</string>
+    <string name="history_name_hint">Versies met een naam blijven bewaard tot je de notitie verwijdert.</string>
+    <string name="history_show_changes">Wijzigingen tonen</string>
+    <string name="history_restored_toast">Versie van %1$s teruggezet</string>
+    <string name="history_failed">Er ging iets mis</string>
+    <string name="history_empty_hint_notebook">Van elke pagina worden versies bewaard terwijl je schrijft en wanneer je het notitieboek sluit.</string>
+    <string name="history_empty_hint_document">Versies worden bewaard terwijl je aantekeningen maakt en wanneer je het document sluit.</string>
+    <string name="history_page">Pagina %1$d</string>
+    <string name="history_page_plain">Pagina</string>
+    <string name="history_annotations">Aantekeningen</string>
+    <string name="history_restore_text_page">De pagina wordt deze versie. Wat er nu op staat, wordt als versie bewaard, en Ongedaan maken draait het herstellen terug.</string>
+    <string name="history_restore_text_annotations">De markeringen, notities en bladwijzers worden deze versie. Hoe ze nu zijn, wordt als versie bewaard.</string>
+    <string name="history_name_hint_item">Versies met een naam blijven bewaard tot je het verwijdert.</string>
+    <string name="history_page_image">De pagina zoals hij was</string>
+</resources>

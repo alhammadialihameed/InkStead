@@ -157,7 +157,7 @@ fn kind_of(name: &str) -> core::docann::AnnKind {
 #[derive(uniffi::Object)]
 pub struct InkDocument {
     lib: Arc<core::Library>,
-    inner: Arc<doc::Document>,
+    pub(crate) inner: Arc<doc::Document>,
 }
 
 #[uniffi::export]
@@ -181,6 +181,19 @@ impl InkLibrary {
         parent: String,
     ) -> Result<LibraryItem, InksteadError> {
         Ok(self.inner.import_web_page(&url, &html, &parent)?.into())
+    }
+
+    /// Converts a Word, Excel or PowerPoint file (also the 97-2003 formats)
+    /// to a text PDF in `parent` (DOC-11, the route on Android), with its
+    /// origin in `Name.pdf.md`. The original is not copied. Files that
+    /// cannot be converted fail with a message that starts with `office:`
+    /// (password protected, not supported, damaged, no text).
+    pub fn import_office(
+        &self,
+        path: String,
+        parent: String,
+    ) -> Result<LibraryItem, InksteadError> {
+        Ok(self.inner.import_office(&path, &parent)?.into())
     }
 
     /// After the app imported a PDF it made itself (web view print, Office

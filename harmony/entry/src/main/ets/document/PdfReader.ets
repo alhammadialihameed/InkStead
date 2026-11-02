@@ -3,7 +3,8 @@
 import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { DocHit, DocRect, FormField, Highlight, OutlineEntry, PenPreset } from 'libinkstead_ohos.so';
+import { DocHit, DocRect, FormField, Highlight, NoteVersion, OutlineEntry, PenPreset } from 'libinkstead_ohos.so';
+import { HistoryPanel } from '../history/HistoryPanel';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
 import { snippetRuns, SnippetRun } from '../common/TextUtil';
@@ -15,6 +16,7 @@ import { SyncCenter } from '../core/SyncCenter';
 import { DocIcons } from '../design/DocIcons';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { MIN_TOUCH, touchArea } from '../common/A11yRules';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { DEFAULT_PEN_COLORS, DEFAULT_PEN_WIDTHS, ERASER_RADII, isPenTool, PEN_TOOLS, penIndex } from '../editor/PenState';
 import { EraserPanel, PenBox, ToolTray } from '../editor/ToolTray';
@@ -109,6 +111,7 @@ export struct PdfReader {
   @State marginFraction: number = MARGIN_DEFAULT_FRACTION;
   @State marginAll: boolean = false;
   @State exportSheet: boolean = false;
+  @State historySheet: boolean = false;
   @State exportFlatten: boolean = true;
   @State exporting: boolean = false;
 
@@ -279,6 +282,16 @@ export struct PdfReader {
         this.exportSheet = false;
       }
     })
+    .bindSheet($$this.historySheet, this.historySheetContent(), {
+      height: SheetSize.LARGE,
+      width: '92%',
+      dragBar: true,
+      backgroundColor: this.c().surface,
+      title: { title: $r('app.string.history_title') },
+      onDisappear: () => {
+        this.historySheet = false;
+      }
+    })
     .keyboardShortcut('f', [ModifierKey.CTRL], () => {
       this.searchOpen = true;
     })
@@ -356,8 +369,28 @@ export struct PdfReader {
   }
 
   @Builder
+  historySheetContent() {
+    if (this.historySheet && this.session !== undefined) {
+      HistoryPanel({
+        source: this.session.versionSource(),
+        onRestored: (version: NoteVersion) => {
+          this.historySheet = false;
+          this.session?.pullRemote();
+          this.refreshAnnotations();
+        }
+      })
+    }
+  }
+
+  @Builder
   moreMenu() {
     Menu() {
+      MenuItem({ content: $r('app.string.history_menu') })
+        .onClick(() => {
+          this.session?.saveNow();
+          this.historySheet = true;
+        })
+        .id('versionHistory')
       MenuItem({ content: $r('app.string.doc_extra_margin') })
         .onClick(() => this.openMargin())
       MenuItem({ content: $r('app.string.doc_export') })
@@ -599,11 +632,13 @@ export struct PdfReader {
 
   @Builder
   colorRow(pick: (color: string) => void) {
-    Row({ space: Spacing.s2 }) {
+    // 26 vp swatches with 48 vp touch areas that do not overlap.
+    Row({ space: MIN_TOUCH - 26 }) {
       ForEach(HIGHLIGHT_COLORS, (color: string, i: number) => {
         Circle()
           .width(26)
           .height(26)
+          .responseRegion(touchArea(26, 26))
           .fill(arkColor(color))
           .stroke(this.popup === Popup.Highlight && this.editColor === color ? this.c().onSurface : this.c().outline)
           .strokeWidth(this.popup === Popup.Highlight && this.editColor === color ? 2 : 1)

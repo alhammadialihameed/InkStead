@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Libraries in cloud folders (M8, docs/cloud-folders.md). -->
+<resources>
+    <string name="location_title">موقع المكتبة</string>
+    <string name="location_your_library">مكتبتك موجودة</string>
+    <string name="location_on_device">على هذا الجهاز اللوحي</string>
+    <string name="location_open_folder">فتح مكتبة في مجلد…</string>
+    <string name="location_new_folder">مكتبة جديدة في مجلد…</string>
+    <string name="location_name_label">الاسم</string>
+    <string name="location_confirm_title">فتح هذه المكتبة؟</string>
+    <string name="location_confirm_text">تبقى المكتبة الموجودة على هذا الجهاز اللوحي كما هي. يمكنك العودة إليها من هنا.</string>
+    <string name="location_open">فتح</string>
+    <string name="location_opening">جارٍ الفتح…</string>
+    <string name="location_open_failed">تعذّر على Inkstead فتح مكتبة في هذا المجلد.</string>
+    <string name="location_up_to_date">محدَّثة</string>
+    <plurals name="location_files">
+        <item quantity="zero">%d ملف</item>
+        <item quantity="one">ملف واحد</item>
+        <item quantity="two">ملفين</item>
+        <item quantity="few">%d ملفات</item>
+        <item quantity="many">%d ملفًا</item>
+        <item quantity="other">%d ملف</item>
+    </plurals>
+    <string name="location_waiting_from">في انتظار %1$s من %2$s</string>
+    <string name="location_waiting">في انتظار %1$s</string>
+    <plurals name="location_checking">
+        <item quantity="zero">جارٍ التحقق من %d تغيير</item>
+        <item quantity="one">جارٍ التحقق من تغيير واحد</item>
+        <item quantity="two">جارٍ التحقق من تغييرين</item>
+        <item quantity="few">جارٍ التحقق من %d تغييرات</item>
+        <item quantity="many">جارٍ التحقق من %d تغييرًا</item>
+        <item quantity="other">جارٍ التحقق من %d تغيير</item>
+    </plurals>
+    <string name="location_check_now">التحقق الآن</string>
+    <string name="location_use_device">استخدام المكتبة الموجودة على هذا الجهاز اللوحي</string>
+    <string name="location_unreachable">لم يعد بإمكان Inkstead الوصول إلى هذا المجلد.</string>
+    <string name="location_pick_again">اختره مرة أخرى</string>
+    <string name="location_footer">تفتح الأجهزة الأخرى المجلد نفسه لمشاركة هذه المكتبة. تُدمج التعديلات من كل جهاز، وعندما يتغيّر ملف في مكانين يُحتفظ بالنسختين.</string>
+    <string name="location_footer_android">يحتفظ Android بنسخة عمل على هذا الجهاز اللوحي وينسخ التغييرات في الاتجاهين كل دقيقة. لا يتيح Google Drive وOneDrive المجلدات للتطبيقات الأخرى على Android؛ استخدم المزامنة عبرهما بدلًا من ذلك.</string>
+</resources>

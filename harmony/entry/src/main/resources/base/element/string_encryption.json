@@ -1,0 +1,336 @@
+{
+  "string": [
+    {
+      "name": "enc_encrypt_menu",
+      "value": "Encrypt…"
+    },
+    {
+      "name": "enc_remove_menu",
+      "value": "Remove encryption"
+    },
+    {
+      "name": "enc_folder_title",
+      "value": "Encrypt this folder?"
+    },
+    {
+      "name": "enc_folder_body",
+      "value": "Its notes and notebooks, and those you add later, are encrypted. PDFs and other files stay as they are."
+    },
+    {
+      "name": "enc_encrypt",
+      "value": "Encrypt"
+    },
+    {
+      "name": "enc_encrypting",
+      "value": "Encrypting…"
+    },
+    {
+      "name": "enc_removing",
+      "value": "Removing encryption…"
+    },
+    {
+      "name": "enc_remove_title",
+      "value": "Remove encryption?"
+    },
+    {
+      "name": "enc_remove_note_body",
+      "value": "The note is stored as plain text again."
+    },
+    {
+      "name": "enc_remove_folder_body",
+      "value": "The notes in this folder are stored as plain text again."
+    },
+    {
+      "name": "enc_encrypted",
+      "value": "Encrypted"
+    },
+    {
+      "name": "enc_removed",
+      "value": "Encryption removed"
+    },
+    {
+      "name": "enc_setup_title",
+      "value": "Choose a password"
+    },
+    {
+      "name": "enc_setup_intro",
+      "value": "One password protects all your encrypted notes in this library."
+    },
+    {
+      "name": "enc_password",
+      "value": "Password"
+    },
+    {
+      "name": "enc_repeat_password",
+      "value": "Repeat password"
+    },
+    {
+      "name": "enc_strength_very_weak",
+      "value": "Very weak"
+    },
+    {
+      "name": "enc_strength_weak",
+      "value": "Weak"
+    },
+    {
+      "name": "enc_strength_fair",
+      "value": "Fair"
+    },
+    {
+      "name": "enc_strength_good",
+      "value": "Good"
+    },
+    {
+      "name": "enc_strength_strong",
+      "value": "Strong"
+    },
+    {
+      "name": "enc_weak_hint",
+      "value": "Choose a longer password, or a few unrelated words."
+    },
+    {
+      "name": "enc_weak_error",
+      "value": "The password is too weak."
+    },
+    {
+      "name": "enc_mismatch",
+      "value": "The passwords don't match."
+    },
+    {
+      "name": "enc_make_recovery",
+      "value": "Make a recovery code"
+    },
+    {
+      "name": "enc_make_recovery_footer",
+      "value": "If you forget your password, the recovery code is the only way back in."
+    },
+    {
+      "name": "enc_warning",
+      "value": "If you forget this password, your encrypted notes can't be opened. Not by you, and not by us."
+    },
+    {
+      "name": "enc_save",
+      "value": "Save"
+    },
+    {
+      "name": "enc_saving",
+      "value": "Saving…"
+    },
+    {
+      "name": "enc_code_title",
+      "value": "Your recovery code"
+    },
+    {
+      "name": "enc_code_body",
+      "value": "Write it down or keep it in a password manager. Anyone who has it can open your encrypted notes."
+    },
+    {
+      "name": "enc_copy",
+      "value": "Copy"
+    },
+    {
+      "name": "enc_code_copied",
+      "value": "Recovery code copied"
+    },
+    {
+      "name": "enc_done",
+      "value": "Done"
+    },
+    {
+      "name": "enc_making_code",
+      "value": "Making a recovery code…"
+    },
+    {
+      "name": "enc_unlock_title",
+      "value": "Encrypted notes are locked"
+    },
+    {
+      "name": "enc_unlock_message",
+      "value": "Enter your password to open them."
+    },
+    {
+      "name": "enc_unlock",
+      "value": "Unlock"
+    },
+    {
+      "name": "enc_unlocking",
+      "value": "Unlocking…"
+    },
+    {
+      "name": "enc_wrong_password",
+      "value": "Wrong password. Try again."
+    },
+    {
+      "name": "enc_forgot",
+      "value": "Forgot your password?"
+    },
+    {
+      "name": "enc_recovery_code",
+      "value": "Recovery code"
+    },
+    {
+      "name": "enc_new_password",
+      "value": "New password"
+    },
+    {
+      "name": "enc_repeat_new_password",
+      "value": "Repeat new password"
+    },
+    {
+      "name": "enc_recover_button",
+      "value": "Unlock and set password"
+    },
+    {
+      "name": "enc_settings_title",
+      "value": "Encrypted notes"
+    },
+    {
+      "name": "enc_state_off",
+      "value": "Off"
+    },
+    {
+      "name": "enc_state_locked",
+      "value": "Locked"
+    },
+    {
+      "name": "enc_state_unlocked",
+      "value": "Unlocked"
+    },
+    {
+      "name": "enc_on",
+      "value": "On"
+    },
+    {
+      "name": "enc_settings_intro",
+      "value": "Encrypt notes, notebooks or folders with a password. They stay unreadable on this tablet, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet."
+    },
+    {
+      "name": "enc_needs_core",
+      "value": "This build of the core cannot encrypt notes yet."
+    },
+    {
+      "name": "enc_status_section",
+      "value": "Status"
+    },
+    {
+      "name": "enc_lock_now",
+      "value": "Lock now"
+    },
+    {
+      "name": "enc_lock_after",
+      "value": "Lock after"
+    },
+    {
+      "name": "enc_lock_leave",
+      "value": "When you leave Inkstead"
+    },
+    {
+      "name": "enc_lock_1",
+      "value": "1 minute"
+    },
+    {
+      "name": "enc_lock_5",
+      "value": "5 minutes"
+    },
+    {
+      "name": "enc_lock_15",
+      "value": "15 minutes"
+    },
+    {
+      "name": "enc_lock_60",
+      "value": "1 hour"
+    },
+    {
+      "name": "enc_lock_after_footer",
+      "value": "Encrypted notes lock again when you haven't used them for this long."
+    },
+    {
+      "name": "enc_change_password",
+      "value": "Change password"
+    },
+    {
+      "name": "enc_current_password",
+      "value": "Current password"
+    },
+    {
+      "name": "enc_change",
+      "value": "Change"
+    },
+    {
+      "name": "enc_recovery_section",
+      "value": "Recovery code"
+    },
+    {
+      "name": "enc_new_code",
+      "value": "Make a new recovery code"
+    },
+    {
+      "name": "enc_remove_code",
+      "value": "Remove recovery code"
+    },
+    {
+      "name": "enc_remove_code_title",
+      "value": "Remove the recovery code?"
+    },
+    {
+      "name": "enc_remove_code_body",
+      "value": "Without it, a forgotten password can't be recovered."
+    },
+    {
+      "name": "enc_recovery_footer",
+      "value": "Without a recovery code, a forgotten password means the encrypted notes are lost."
+    },
+    {
+      "name": "enc_encrypted_section",
+      "value": "Encrypted"
+    },
+    {
+      "name": "enc_encrypted_footer",
+      "value": "Other devices finish encrypting when they unlock."
+    },
+    {
+      "name": "enc_locked_toast",
+      "value": "Encrypted notes locked"
+    },
+    {
+      "name": "enc_notebook_title",
+      "value": "Encrypt this notebook?"
+    },
+    {
+      "name": "enc_notebook_body",
+      "value": "Its pages, images and recordings are encrypted."
+    },
+    {
+      "name": "enc_remove_notebook_body",
+      "value": "The notebook is stored unencrypted again."
+    },
+    {
+      "name": "enc_bio_toggle",
+      "value": "Unlock with fingerprint or face"
+    },
+    {
+      "name": "enc_bio_footer",
+      "value": "Your password is still needed after a new face or fingerprint is added."
+    },
+    {
+      "name": "enc_bio_unlock_first",
+      "value": "Unlock first to turn this on."
+    },
+    {
+      "name": "enc_bio_use",
+      "value": "Use fingerprint or face"
+    },
+    {
+      "name": "enc_bio_reason",
+      "value": "Unlock encrypted notes"
+    },
+    {
+      "name": "enc_bio_invalidated",
+      "value": "Your fingerprint or face can no longer open your encrypted notes. Enter your password."
+    },
+    {
+      "name": "permission_biometric",
+      "value": "To unlock your encrypted notes with your fingerprint or face."
+    }
+  ]
+}

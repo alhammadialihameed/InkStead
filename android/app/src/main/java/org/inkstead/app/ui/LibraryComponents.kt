@@ -8,6 +8,7 @@ import android.text.format.Formatter
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +58,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import org.inkstead.app.a11y.ItemA11yAction
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -71,6 +76,9 @@ import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.document.DocFiles
 import org.inkstead.app.document.DocKind
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.encryption.EncryptionMenuEntry
+import org.inkstead.app.encryption.EncryptionText
+import org.inkstead.app.encryption.LocalEncryption
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
@@ -145,15 +153,94 @@ class ItemActions(
     val onRename: (LibraryItem) -> Unit,
     val onMove: (LibraryItem) -> Unit,
     val onTrash: (LibraryItem) -> Unit,
+    /** M8: export in a format; null hides Export. */
+    val onExport: ((LibraryItem, org.inkstead.app.exchange.ExportFormat) -> Unit)? = null,
 )
+
+/** The menu's main actions as TalkBack actions (UI-20 item 4): open, pin, rename, move, delete. */
+@Composable
+private fun Modifier.itemActions(item: LibraryItem, actions: ItemActions?): Modifier {
+    if (actions == null) return this
+    val looks = org.inkstead.app.looks.LocalLooks.current
+    val labels = ItemA11yAction.entries.associateWith { stringResource(it.label) }
+    return semantics {
+        customActions = ItemA11yAction.forItem(item.pinned, canPin = looks != null).map { action ->
+            CustomAccessibilityAction(labels.getValue(action)) {
+                when (action) {
+                    ItemA11yAction.Open -> actions.onOpen(item)
+                    ItemA11yAction.Pin, ItemA11yAction.Unpin -> looks?.togglePin(item)
+                    ItemA11yAction.Rename -> actions.onRename(item)
+                    ItemA11yAction.Move -> actions.onMove(item)
+                    ItemA11yAction.Delete -> actions.onTrash(item)
+                }
+                true
+            }
+        }
+    }
+}
 
 @Composable
 private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean, onDismiss: () -> Unit) {
     if (actions == null) return
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuItem(text = { Text(stringResource(R.string.action_open)) }, onClick = { onDismiss(); actions.onOpen(item) })
-        DropdownMenuItem(text = { Text(stringResource(R.string.action_rename)) }, onClick = { onDismiss(); actions.onRename(item) })
+        // A hidden title isn't shown in the rename field either.
+        if (!item.titleHidden) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.action_rename)) }, onClick = { onDismiss(); actions.onRename(item) })
+        }
         DropdownMenuItem(text = { Text(stringResource(R.string.action_move)) }, onClick = { onDismiss(); actions.onMove(item) })
+        // M9: Pin or Unpin, Color and symbol… on folders, Cover… on notebooks.
+        org.inkstead.app.looks.LooksMenuItems(item, onDismiss)
+        actions.onExport?.let { export ->
+            ExportMenuItems(item.kind) { format -> onDismiss(); export(item, format) }
+        }
+        // M8: Encrypt… and Remove encryption on Markdown notes, notebooks and folders (SYN-23).
+        val encryption = LocalEncryption.current
+        val lockedNotebook = encryption != null && org.inkstead.app.encryption.LockedNotebookText.isLocked(item, encryption.model.status)
+        when (if (lockedNotebook) null else EncryptionText.menuEntry(item, encryption != null && encryption.model.available)) {
+            EncryptionMenuEntry.Encrypt -> DropdownMenuItem(
+                text = { Text(stringResource(R.string.enc_encrypt_action)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
+                onClick = { onDismiss(); encryption?.encrypt(item) },
+                modifier = Modifier.testTag("menuEncrypt"),
+            )
+            EncryptionMenuEntry.RemoveEncryption -> DropdownMenuItem(
+                text = { Text(stringResource(R.string.enc_remove_action)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_cv_unlock), contentDescription = null) },
+                onClick = { onDismiss(); encryption?.decrypt(item) },
+                modifier = Modifier.testTag("menuDecrypt"),
+            )
+            null -> Unit
+        }
+        // M9: Lock notebook and Remove lock (PAG-25).
+        val lockEntry = encryption?.let {
+            org.inkstead.app.encryption.LockedNotebookText.menuEntry(item, it.model.status, it.model.locksAvailable)
+        }
+        when (lockEntry) {
+            org.inkstead.app.encryption.LockMenuEntry.Lock -> DropdownMenuItem(
+                text = { Text(stringResource(R.string.applock_lock_notebook)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
+                onClick = { onDismiss(); encryption?.lock(item) },
+                modifier = Modifier.testTag("menuLockNotebook"),
+            )
+            org.inkstead.app.encryption.LockMenuEntry.RemoveLock -> DropdownMenuItem(
+                text = { Text(stringResource(R.string.applock_remove_lock)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_cv_unlock), contentDescription = null) },
+                onClick = { onDismiss(); encryption?.removeLock(item) },
+                modifier = Modifier.testTag("menuRemoveLock"),
+            )
+            null -> Unit
+        }
+        // M8: a folder, note or notebook becomes a shared library of its own (SYN-24).
+        val collab = org.inkstead.app.collab.LocalCollab.current
+        if (collab != null && org.inkstead.app.collab.CollabText.canShareItem(item)) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.collab_share_item)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
+                onClick = { onDismiss(); collab.share(item) },
+                modifier = Modifier.testTag("menuShareWithPeople"),
+            )
+        }
         HorizontalDivider(color = LocalInkColors.current.outline)
         DropdownMenuItem(
             text = { Text(stringResource(R.string.action_trash), color = LocalInkColors.current.danger) },
@@ -169,24 +256,43 @@ private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean
 fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val lockedNotebook = isLockedNotebook(item)
     var menu by remember { mutableStateOf(false) }
     val showMenu by rememberUpdatedState { if (actions != null) menu = true }
     Column(
         modifier = modifier
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = { showMenu() })
             .onSecondaryClick { showMenu() }
+            .itemActions(item, actions)
             .testTag("item-${item.name}"),
     ) {
         Box {
+            // M9: a colored folder's tile is tinted in its color, with a border in it.
+            val folderColors = org.inkstead.app.looks.folderTileColors(item, ink.surfaceRaised)
             Surface(
-                color = ink.surfaceRaised,
+                color = folderColors?.first ?: ink.surfaceRaised,
                 shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.dp, ink.outline),
+                border = BorderStroke(1.dp, folderColors?.second ?: ink.outline),
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(3f / 4f),
             ) {
                 Box(contentAlignment = Alignment.Center) {
+                    // An encrypted note shows no preview: a lock and "Encrypted" (SYN-23).
+                    if (item.encrypted && item.kind == ItemKind.Note) {
+                        EncryptedTile()
+                        return@Box
+                    }
+                    // An encrypted notebook shows no page: a plain cover with a lock, a locked
+                    // notebook (PAG-25) a shield lock.
+                    if (item.encrypted && item.kind == ItemKind.Notebook) {
+                        EncryptedNotebookCover(locked = lockedNotebook)
+                        return@Box
+                    }
+                    if (item.kind == ItemKind.Folder) {
+                        org.inkstead.app.looks.FolderArt(item.color, item.symbol)
+                        return@Box
+                    }
                     val icon: @Composable () -> Unit = {
                         Icon(
                             painterResource(iconFor(item.kind, item.path)),
@@ -199,21 +305,27 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
                     // PDFs show their first page and EPUBs their cover (DOC-14).
                     if (item.kind == ItemKind.File && DocFiles.isDocument(item.path) && repository != null && repository.core.isNative) {
                         DocumentThumbnail(repository, item, fallback = icon)
+                    } else if (item.kind == ItemKind.Notebook) {
+                        // M9: the notebook's cover from the core; the plain look without one.
+                        org.inkstead.app.looks.NotebookCover(item, fallback = icon)
                     } else {
                         icon()
                     }
                 }
             }
+            if (item.pinned) org.inkstead.app.looks.PinBadge(Modifier.align(Alignment.TopStart).padding(Spacing.s2))
             ItemMenu(item, actions, menu) { menu = false }
         }
-        Text(
-            text = item.name,
-            style = MaterialTheme.typography.titleSmall.copy(fontFamily = ReadingFont),
-            color = ink.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = Spacing.s2),
-        )
+        Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = Spacing.s2)) {
+            if (item.encrypted) LockBadge(Modifier.padding(top = 3.dp, end = Spacing.s1))
+            Text(
+                text = shownName(item),
+                style = MaterialTheme.typography.titleSmall.copy(fontFamily = ReadingFont),
+                color = ink.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Text(
             text = if (item.kind == ItemKind.Folder) {
                 pluralStringResource(R.plurals.item_count, item.childCount, item.childCount)
@@ -226,6 +338,65 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
         )
     }
 }
+
+/** The small lock next to the name of an encrypted note, notebook or folder (SYN-23). */
+@Composable
+fun LockBadge(modifier: Modifier = Modifier) {
+    Icon(
+        painterResource(R.drawable.ic_lock),
+        contentDescription = stringResource(R.string.enc_encrypted_label),
+        tint = LocalInkColors.current.onSurfaceMuted,
+        modifier = modifier.size(14.dp).testTag("lockBadge"),
+    )
+}
+
+/** The card of an encrypted note: no text preview, a lock and "Encrypted". */
+@Composable
+private fun EncryptedTile() {
+    val ink = LocalInkColors.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.testTag("encryptedTile")) {
+        Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = ink.outlineStrong, modifier = Modifier.size(40.dp))
+        Text(
+            stringResource(R.string.enc_encrypted_label),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.onSurfaceMuted,
+            modifier = Modifier.padding(top = Spacing.s2),
+        )
+    }
+}
+
+/** The card of an encrypted notebook: the cover colour and a lock, no page preview. */
+@Composable
+private fun EncryptedNotebookCover(locked: Boolean = false) {
+    val ink = LocalInkColors.current
+    val description = if (locked) stringResource(R.string.applock_locked_notebook) else null
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ink.accentContainer)
+            .testTag(if (locked) "lockedNotebookCover" else "encryptedNotebookCover"),
+    ) {
+        Icon(
+            painterResource(if (locked) R.drawable.ic_lock_shield else R.drawable.ic_lock),
+            contentDescription = description,
+            tint = ink.accent,
+            modifier = Modifier.size(40.dp),
+        )
+    }
+}
+
+/** A locked notebook (PAG-25), by the encryption status. */
+@Composable
+private fun isLockedNotebook(item: LibraryItem): Boolean {
+    val encryption = LocalEncryption.current ?: return item.titleHidden
+    return item.titleHidden || org.inkstead.app.encryption.LockedNotebookText.isLocked(item, encryption.model.status)
+}
+
+/** The item's name, or "Locked notebook" while the core hides a locked notebook's title. */
+@Composable
+fun shownName(item: LibraryItem): String =
+    if (item.titleHidden) stringResource(R.string.applock_locked_notebook) else item.name
 
 /** A row in the list view: icon, name, kind and folder or date, size. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -250,17 +421,31 @@ fun ItemRow(
                 .fillMaxWidth()
                 .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = { showMenu() })
                 .onSecondaryClick { showMenu() }
+                .itemActions(item, actions)
                 .heightIn(min = 56.dp)
                 .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
                 .testTag("item-${item.name}"),
         ) {
-            Icon(
-                painterResource(iconFor(item.kind, item.path)),
-                contentDescription = null,
-                tint = if (item.kind == ItemKind.Folder) ink.accent else ink.onSurfaceMuted,
+            // M9: a folder's symbol and color, a notebook in its built-in cover's color.
+            val (rowIcon, rowTint) = org.inkstead.app.looks.smallIconFor(
+                item,
+                iconFor(item.kind, item.path),
+                if (item.kind == ItemKind.Folder) ink.accent else ink.onSurfaceMuted,
             )
+            Icon(painterResource(rowIcon), contentDescription = null, tint = rowTint)
             Column(Modifier.weight(1f)) {
-                Text(item.name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (item.encrypted) LockBadge(Modifier.padding(end = Spacing.s1))
+                    Text(
+                        shownName(item),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = ink.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (item.pinned) org.inkstead.app.looks.PinMark(Modifier.padding(start = Spacing.s1))
+                }
                 val detail = buildList {
                     add(kindLabel(context, item.kind))
                     if (showFolder) add(folderLabel(context, item.parent))
@@ -355,6 +540,8 @@ fun ConfirmDialog(
     title: String,
     text: String,
     confirmLabel: String,
+    /** False for a confirm that loses nothing, such as "Encrypt this folder?". */
+    destructive: Boolean = true,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
@@ -364,7 +551,7 @@ fun ConfirmDialog(
         text = { Text(text) },
         confirmButton = {
             TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm")) {
-                Text(confirmLabel, color = LocalInkColors.current.danger)
+                Text(confirmLabel, color = if (destructive) LocalInkColors.current.danger else LocalInkColors.current.accent)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
@@ -392,7 +579,7 @@ fun MoveDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.move_title, isolate(item.name))) },
+        title = { Text(stringResource(R.string.move_title, isolate(shownName(item)))) },
         text = {
             Column {
                 Text(
@@ -408,7 +595,8 @@ fun MoveDialog(
                         }
                     }
                     items(folders, key = { it.path }) { f ->
-                        PickerRow(R.drawable.ic_folder, f.name) { folder = f.path }
+                        val (icon, tint) = org.inkstead.app.looks.smallIconFor(f, R.drawable.ic_folder, LocalInkColors.current.onSurfaceMuted)
+                        PickerRow(icon, f.name, tint) { folder = f.path }
                     }
                 }
                 if (folders.isEmpty() && folder.isEmpty()) {
@@ -426,7 +614,12 @@ fun MoveDialog(
 }
 
 @Composable
-private fun PickerRow(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+private fun PickerRow(
+    @DrawableRes icon: Int,
+    label: String,
+    tint: androidx.compose.ui.graphics.Color = LocalInkColors.current.onSurfaceMuted,
+    onClick: () -> Unit,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
@@ -436,7 +629,7 @@ private fun PickerRow(@DrawableRes icon: Int, label: String, onClick: () -> Unit
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = Spacing.s2),
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = LocalInkColors.current.onSurfaceMuted)
+        Icon(painterResource(icon), contentDescription = null, tint = tint)
         Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.weight(1f))
     }

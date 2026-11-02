@@ -15,6 +15,8 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { InkIcon } from './InkIcon';
 import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
+import { ItemGlyph, PinMark } from '../looks/LooksViews';
+import { shownName } from '../encryption/AppLockView';
 
 const RECENT_LIMIT = 50;
 
@@ -30,13 +32,19 @@ export struct ItemRow {
 
   build() {
     Row({ space: Spacing.s3 }) {
-      InkIcon({ path: iconForKind(this.item.kind), color: this.c().onSurfaceMuted })
+      ItemGlyph({ item: this.item, fallback: this.c().onSurfaceMuted })
       Column() {
-        Text(this.item.name)
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurface)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Row({ space: Spacing.s1 }) {
+          Text(shownName(this.item))
+            .fontSize(TypeSize.body)
+            .fontColor(this.c().onSurface)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .flexShrink(1)
+          if (this.item.pinned === true) {
+            PinMark()
+          }
+        }
         Text(this.item.parent.length > 0 ?
           `${isolate(this.item.parent)} · ${formatDate(this.item.modifiedMs, AppSettings.localeTag())}` :
           formatDate(this.item.modifiedMs, AppSettings.localeTag()))
@@ -96,6 +104,51 @@ export struct RecentView {
         .layoutWeight(1)
         .divider({ strokeWidth: 1, color: inkColors(this.colorMode).outline, startMargin: Spacing.s4 })
         .id('recentList')
+      }
+    }
+    .width('100%')
+    .layoutWeight(1)
+  }
+}
+
+/** M9: the sidebar's Pinned place, the pinned items in the order they were pinned. */
+@Component
+export struct PinnedView {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.libraryVersion') @Watch('reload') libraryVersion: number = 0;
+  @State items: LibraryItem[] = [];
+  onOpenItem: (item: LibraryItem) => void = () => {
+  };
+
+  aboutToAppear(): void {
+    this.reload();
+  }
+
+  reload(): void {
+    try {
+      this.items = LibraryApi.of(getContext(this)).pinnedItems();
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'pinnedItems failed: %{public}s', errorText(e));
+      this.items = [];
+    }
+  }
+
+  build() {
+    Column() {
+      if (this.items.length === 0) {
+        EmptyState({ icon: IconPaths.pin, message: $r('app.string.placeholder_empty') })
+      } else {
+        List() {
+          ForEach(this.items, (item: LibraryItem) => {
+            ListItem() {
+              ItemRow({ item: item, onTap: () => this.onOpenItem(item) })
+            }
+          }, (item: LibraryItem) => `${item.path}|${item.modifiedMs}|${item.color ?? ''}|${item.symbol ?? ''}|${item.cover ?? ''}`)
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .divider({ strokeWidth: 1, color: inkColors(this.colorMode).outline, startMargin: Spacing.s4 })
+        .id('pinnedList')
       }
     }
     .width('100%')

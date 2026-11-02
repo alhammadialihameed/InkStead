@@ -32,6 +32,29 @@ export class InkLibrary {
   listFolder(path: string, sort: SortOrder): LibraryItem[];
   /** Throws when the item is not there. */
   item(path: string): LibraryItem;
+  // M9: folder colors and symbols, notebook covers, pins (stored in the manifest, synced).
+  /** A name from folderColors(), or null to remove it. Throws for anything but a folder. */
+  setFolderColor(path: string, color: string | null): LibraryItem;
+  /** A name from folderSymbols(), or null to remove it. */
+  setFolderSymbol(path: string, symbol: string | null): LibraryItem;
+  /** Pins a note, notebook, file or folder to the top of its folder and the home screen. */
+  setPinned(path: string, pinned: boolean): LibraryItem;
+  /** The pinned items, in the order they were pinned. */
+  pinnedItems(): LibraryItem[];
+  /** M9: locked notebooks (PAG-25). */
+  notebookAccess(path: string): 'open' | 'authenticate' | 'unlock';
+  grantNotebook(path: string): void;
+  lockNotebook(path: string): Promise<LibraryItem>;
+  removeNotebookLock(path: string): Promise<LibraryItem>;
+  lockNotebooks(): void;
+  /** Show the titles of locked notebooks that may not open now (synced; see EncryptionStatus). */
+  setShowLockedTitles(show: boolean): void;
+  /** 'page', 'builtin:<id>' or null for the default. Throws for an encrypted notebook. */
+  setNotebookCover(path: string, cover: string | null): LibraryItem;
+  /** PNG, JPEG or WebP, at most 8 MB; ext may be ''. */
+  setNotebookCoverImage(path: string, bytes: Uint8Array, ext: string): LibraryItem;
+  /** The cover as PNG (or the stored JPEG/WebP); null for the default cover or an encrypted notebook. */
+  notebookCover(path: string, widthPx: number): Uint8Array | null;
   createFolder(parent: string, name: string): LibraryItem;
   /** A new note '<title>.md' that starts with '# <title>'. */
   createNote(parent: string, title: string): LibraryItem;
@@ -95,6 +118,11 @@ export class InkLibrary {
   /** App comes back: picks up outside changes and reconnects. */
   resume(): void;
   syncNow(): void;
+  // M8: a library in a cloud folder (docs/cloud-folders.md).
+  isCloudFolder(): boolean;
+  /** Reads other devices' log records, then the folder. */
+  rescan(): CloudFolderStatus;
+  cloudFolderStatus(): CloudFolderStatus;
   /** A synced setting as a JSON string, or null. */
   setting(key: string): string | null;
   setSetting(key: string, value: string): void;
@@ -115,6 +143,20 @@ export class InkLibrary {
   /** Turns sync on (no server) when it was off. */
   cloudAuthFinish(redirectUrl: string, deviceName: string, platform: string): Promise<SyncStatus>;
   disableCloudSync(provider: CloudProvider): void;
+  // M8: WebDAV and Nextcloud backups
+  backupSettings(): BackupSettings;
+  /** Checks the sign-in, makes the Inkstead folder, keeps the address and user (not the password). */
+  connectWebdav(url: string, user: string, password: string): Promise<BackupSettings>;
+  /** Forgets the server; the backups on it stay. */
+  disconnectWebdav(): void;
+  /** "Encrypt backup"; turning it on throws until the password for encrypted notes is set up. */
+  setBackupEncryption(on: boolean): void;
+  setBackupSchedule(schedule: BackupSchedule): void;
+  /** A scheduled backup should run now. */
+  backupDue(): boolean;
+  backUpNow(password: string): Promise<BackupEntry>;
+  /** Backups on the server, newest first. */
+  listBackups(password: string): Promise<BackupEntry[]>;
   /** The device waiting to be added (server, LAN or cloud), if any. */
   pairingRequest(): PairingRequest | null;
   answerPairing(accept: boolean): void;
@@ -124,6 +166,13 @@ export class InkLibrary {
   openDocument(path: string): InkDocument;
   /** DOC-12 core route: a text-only PDF in Inkstead Text (Arabic shaped), written without PDFium; works on HarmonyOS. */
   importWebPage(url: string, html: string, parent: string): LibraryItem;
+  /**
+   * DOC-11: a Word, Excel or PowerPoint file (.docx, .xlsx, .pptx and the 97-2003 .doc, .xls,
+   * .ppt) as a text PDF in `parent`, with source-original and conversion-method in its
+   * `.pdf.md`. The original is not copied. Throws a message containing `office:` when the
+   * file is password protected, not supported, damaged or has no text.
+   */
+  importOffice(path: string, parent: string): LibraryItem;
   /**
    * Front matter of `File.pdf.md` for a PDF the app made itself (creates the file).
    * Keys: source-url, saved, author, published (web pages), source-original,
@@ -189,7 +238,7 @@ export interface TextEdit {
   text: string;
 }
 
-export type ChangeKind = 'tree' | 'document' | 'status' | 'settings' | 'handoff';
+export type ChangeKind = 'tree' | 'document' | 'status' | 'settings' | 'handoff' | 'presence' | 'members';
 
 export interface LibraryChange {
   kind: ChangeKind;
@@ -203,6 +252,17 @@ export const openLibrary: (path: string) => InkLibrary;
 export const openLibraryAsDevice: (path: string, deviceId: string) => InkLibrary;
 /** M2b. appDataDir is app-private storage (cache, sync keys); deviceId null keeps the library's. */
 export const openLibraryWith: (path: string, appDataDir: string, deviceId: string | null) => InkLibrary;
+/** M8. A library in a folder a cloud provider syncs (a folder picked with the DocumentViewPicker). */
+export const openLibraryInCloudFolder: (path: string, appDataDir: string, deviceId: string | null) => InkLibrary;
+/** M8. `Notes/Diagram (conflict Tablet 2026-10-31 1405).png`. */
+export const conflictCopyName: (path: string, deviceName: string, atMs: number) => string;
+
+export interface CloudFolderStatus {
+  /** Items the provider has not brought to this device yet. */
+  notLocal: string[];
+  /** Items that changed outside and wait to settle. */
+  waiting: string[];
+}
 export const recoverLibrary: (recoveryCode: string, serverUrl: string, targetDir: string, appDataDir: string,
   deviceName: string, platform: string) => Promise<InkLibrary>;
 
@@ -331,6 +391,19 @@ export class InkPage {
 export const strokeOutline: (style: StrokeStyle, points: InkPoint[]) => number[];
 /** 'blank', 'lined', 'dotted', 'grid' */
 export const builtinTemplates: () => string[];
+/** M9: folder colors as palette names. */
+export const folderColors: () => string[];
+/** M9: folder symbols. */
+export const folderSymbols: () => string[];
+/** M9: one built-in notebook cover; color is '#RRGGBB'. */
+export interface BuiltinCover {
+  id: string;
+  name: string;
+  color: string;
+}
+export const builtinCovers: () => BuiltinCover[];
+/** M9: a built-in cover as PNG, widthPx wide; empty for an unknown id. */
+export const builtinCoverPng: (id: string, widthPx: number) => Uint8Array;
 
 // M2: the library tree, trash, Markdown notes and search.
 
@@ -349,6 +422,20 @@ export interface LibraryItem {
   childCount: number;
   /** Set for notebooks. */
   notebookId?: string;
+  /** An encrypted note, notebook or folder (SYN-23). */
+  encrypted: boolean;
+  /** M9: a folder's color, a name from folderColors(). */
+  color?: string | null;
+  /** M9: a folder's symbol, a name from folderSymbols(). */
+  symbol?: string | null;
+  /** M9: a notebook's cover: 'page', 'builtin:<id>' or 'image:assets/...'; null for the default. */
+  cover?: string | null;
+  /** M9: pinned to the top of its folder and the home screen. */
+  pinned?: boolean;
+  /** M9: a locked notebook (PAG-25), encrypted too. */
+  locked?: boolean;
+  /** M9: a closed locked notebook while titles are hidden: show "Locked notebook" instead of name. */
+  titleHidden?: boolean;
 }
 
 export type SortField = 'name' | 'modified' | 'created' | 'size' | 'kind';
@@ -444,8 +531,8 @@ export const noteProperties: (text: string) => NoteProperty[];
 // M2b part 2: sync without a server (LAN, SYN-09) and through the
 // person's own cloud folder (SYN-29).
 
-export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox';
-export type CloudProvider = 'googledrive' | 'dropbox';
+export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox' | 'onedrive' | 'icloud';
+export type CloudProvider = 'googledrive' | 'dropbox' | 'onedrive';
 
 export interface CloudAuthRequest {
   /** Open in the browser; the provider sends the person back to the redirect URI. */
@@ -2133,6 +2220,442 @@ export interface InkLibrary {
 export const aiEstimateTokens: (text: string) => number;
 export const aiDefaultEngine: (ramBytes: number, localAvailable: boolean) => AiEngineKind;
 // --- end M5 AI ---
+
+// M8: backups to WebDAV and Nextcloud (SYN-19) and restoring them (SYN-22). The app keeps the
+// app password in the Asset Store and passes it to each call; the core never stores it.
+
+export type BackupSchedule = 'off' | 'daily' | 'weekly';
+
+export interface BackupSettings {
+  /** The WebDAV folder; empty when no server is set up. */
+  url: string;
+  user: string;
+  schedule: BackupSchedule;
+  /** Unix milliseconds; 0 for never. */
+  lastBackupMs: number;
+  /** Why the last attempt failed; empty after a success. */
+  lastError: string;
+  /** Backups are encrypted with the password for encrypted notes. */
+  encrypt: boolean;
+}
+
+export interface BackupEntry {
+  /** Inkstead-<library>-<YYYY-MM-DDTHHMM>.zip (UTC), or .zip.age when encrypted. */
+  name: string;
+  library: string;
+  size: number;
+  createdMs: number;
+  /** Restoring it needs the password for encrypted notes (or the recovery code). */
+  encrypted: boolean;
+}
+
+/** Checks a WebDAV or Nextcloud address and sign-in; resolves to the WebDAV folder that answered. */
+export const webdavCheck: (url: string, user: string, password: string) => Promise<string>;
+/** Every backup on the server, newest first. */
+export const listWebdavBackups: (url: string, user: string, password: string) => Promise<BackupEntry[]>;
+/** Unpacks a backup into the empty folder targetDir as a new library (new id, sync off); resolves to its name. */
+export const restoreWebdavBackup: (url: string, user: string, password: string, name: string,
+  targetDir: string) => Promise<string>;
+/** Checks an encrypted backup's password or recovery code without downloading it; rejects with 'wrong password'. */
+export const checkWebdavBackupPassword: (url: string, user: string, password: string, name: string,
+  backupPassword: string) => Promise<void>;
+/**
+ * Restores a backup that may be encrypted; backupPassword is the password for encrypted notes of
+ * the library it came from, or its recovery code. Rejects with 'wrong password', or the core's
+ * message ("The backup is damaged …") when it was changed or cut off; targetDir is left empty.
+ */
+export const restoreWebdavBackupWithPassword: (url: string, user: string, password: string,
+  name: string, backupPassword: string, targetDir: string) => Promise<string>;
+
+// --- M8 version history (ORG-12) ---
+export type VersionReason = 'first' | 'edited' | 'before-change' | 'restored' | 'external';
+
+export interface NoteVersion {
+  id: string;
+  timeMs: number;
+  deviceId: string;
+  /** The device's sync name; empty when it had none. */
+  deviceName: string;
+  thisDevice: boolean;
+  reason: VersionReason;
+  name: string | null;
+  /** For a restore: the time of the version brought back. */
+  restoredFromMs: number | null;
+  /** Length of the text in UTF-16 code units. */
+  length: number;
+}
+
+export type DiffKind = 'same' | 'added' | 'removed';
+
+export interface DiffSpan {
+  kind: DiffKind;
+  text: string;
+}
+
+export interface InkLibrary {
+  /** Newest first. */
+  noteVersions(path: string): NoteVersion[];
+  versionText(path: string, version: string): string;
+  /** What changed against the version before it, word by word. */
+  versionChanges(path: string, version: string): DiffSpan[];
+  /** A normal edit that syncs and can be undone; an open editor reads the text again. */
+  restoreVersion(path: string, version: string): void;
+  /** An empty name clears it. Named versions are never pruned. */
+  nameVersion(path: string, version: string, name: string): void;
+  /** Call when a note is closed. True when a version was saved. */
+  checkpointNote(path: string): boolean;
+}
+
+/** A version of a notebook page, or (pageId null) of a document's annotations. */
+export interface PageVersion {
+  pageId: string | null;
+  /** Position among the notebook's pages, or the PDF page of a document's ink, from 0. */
+  page: number | null;
+  version: NoteVersion;
+}
+
+export interface InkNotebook {
+  /** The versions of every page, newest first. */
+  pageVersions(): PageVersion[];
+  /** PNG of the page as it was; with changes, added strokes green and removed ones red. */
+  pageVersionPng(pageId: string, version: string, scale: number, changes: boolean): Uint8Array;
+  /** A normal edit that syncs; an open page gets it from takeRemoteChange. */
+  restorePageVersion(pageId: string, version: string): void;
+  namePageVersion(pageId: string, version: string, name: string): void;
+  /** Call when the notebook is closed. True when a version was saved. */
+  checkpointPages(): boolean;
+}
+
+export interface InkDocument {
+  /** Annotation and ink versions, newest first; closeDocument saves the last ones. */
+  versions(): PageVersion[];
+  /** The annotations as they were, as Markdown text. */
+  annotationsVersionText(version: string): string;
+  annotationsVersionChanges(version: string): DiffSpan[];
+  /** PNG of an ink page as it was, on its PDF page when the core can draw PDFs. */
+  pageVersionPng(pageId: string, version: string, scale: number, changes: boolean): Uint8Array;
+  /** pageId null restores the annotations. Read highlights and ink again afterwards. */
+  restoreVersion(pageId: string | null, version: string): void;
+  nameVersion(pageId: string | null, version: string, name: string): void;
+}
+// --- end M8 version history ---
+
+// --- M8 real-time collaboration (docs/collaboration.md) ---
+
+export type MemberRole = 'owner' | 'admin' | 'editor' | 'reader';
+
+export interface Member {
+  personId: string;
+  name: string;
+  /** ARGB. */
+  color: number;
+  role: MemberRole;
+  thisPerson: boolean;
+  online: boolean;
+}
+
+export interface Invite {
+  id: string;
+  /** The link to send; empty when this device doesn't know it. */
+  link: string;
+  role: MemberRole;
+  expiresMs: number;
+  maxUses: number;
+  uses: number;
+  confirm: boolean;
+}
+
+export interface JoinRequest {
+  id: string;
+  name: string;
+  platform: string;
+  role: MemberRole;
+  /** 6 digits; the person who asks sees the same. */
+  confirmCode: string;
+  createdMs: number;
+}
+
+export interface InviteLink {
+  /** Empty for an invite over the local network. */
+  serverUrl: string;
+  libraryName: string;
+  /** A library without a server: joining needs the inviting device on the same network. */
+  overLan: boolean;
+}
+
+export interface LibraryFolder {
+  path: string;
+  id: string;
+  name: string;
+}
+
+/** UTF-16 offsets. */
+export interface CursorRange {
+  anchor: number;
+  head: number;
+}
+
+/** Page coordinates. */
+export interface PagePoint {
+  x: number;
+  y: number;
+}
+
+/** Page coordinates. */
+export interface PageRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface LiveStroke {
+  /** ARGB. */
+  color: number;
+  width: number;
+  /** x, y, pressure, x, y, pressure, ... */
+  points: number[];
+}
+
+export interface Peer {
+  personId: string;
+  name: string;
+  color: number;
+  item: string | null;
+  page: string | null;
+  cursor: CursorRange | null;
+  pointer: PagePoint | null;
+  tool: string;
+  stroke: LiveStroke | null;
+  /** The part of the notebook page on their screen. */
+  viewport: PageRect | null;
+  /** The first visible place in a Markdown note (UTF-16). */
+  top: number | null;
+  /** The person they follow. */
+  following: string | null;
+  lastSeenMs: number;
+}
+
+/** What the person followed shows. */
+export interface FollowTarget {
+  personId: string;
+  name: string;
+  color: number;
+  item: string | null;
+  page: string | null;
+  viewport: PageRect | null;
+  top: number | null;
+}
+
+/** A run of text by one person, UTF-16 units, start..end. */
+export interface AuthorSpan {
+  start: number;
+  end: number;
+  personId: string;
+  name: string;
+  /** ARGB. */
+  color: number;
+}
+
+export interface StrokeAuthor {
+  strokeId: string;
+  personId: string;
+  name: string;
+  color: number;
+}
+
+/** A shared item shown in this library's tree. */
+export interface Mount {
+  id: string;
+  /** The folder it is in ('' for the root). */
+  parent: string;
+  name: string;
+  libraryId: string;
+  /** The item inside the shared library ('' for all of it). */
+  item: string;
+  kind: 'library' | 'folder' | 'note' | 'notebook';
+}
+
+export declare class InviteJoin {
+  confirmCode(): string;
+  libraryName(): string;
+  role(): MemberRole;
+  /** The library once the other person said yes, or null after timeoutMs. */
+  wait(timeoutMs: number): Promise<InkLibrary | null>;
+  cancel(): void;
+}
+
+export const parseInviteLink: (link: string) => InviteLink | null;
+export const librariesIn: (dir: string) => LibraryFolder[];
+/** The folder of a mount's library on this device, or null. */
+export const resolveMount: (mount: Mount, librariesDir: string) => string | null;
+export const startInviteJoin: (link: string, targetDir: string, appDataDir: string, personName: string,
+  deviceName: string, platform: string) => Promise<InviteJoin>;
+
+export interface InkLibrary {
+  isShared(): boolean;
+  displayName(): string;
+  setDisplayName(name: string): void;
+  members(): Member[];
+  myRole(): MemberRole | null;
+  refreshMembers(): Promise<void>;
+  createInvite(role: MemberRole, confirm: boolean, validHours: number, maxUses: number): Promise<Invite>;
+  invites(): Promise<Invite[]>;
+  revokeInvite(id: string): Promise<void>;
+  joinRequests(): JoinRequest[];
+  checkJoinRequests(): Promise<void>;
+  answerJoinRequest(id: string, accept: boolean): Promise<void>;
+  setMemberRole(personId: string, role: MemberRole): Promise<void>;
+  /** Gives everyone else a new library key. */
+  removeMember(personId: string): Promise<void>;
+  /** A new library from a folder or note in the empty folder targetDir; the item goes to the trash
+   * and a mount of the shared copy takes its place. */
+  shareItem(path: string, targetDir: string, personName: string): Promise<InkLibrary>;
+  presenceView(item: string | null, page: string | null): void;
+  presenceCursor(cursor: CursorRange | null): void;
+  presencePointer(point: PagePoint | null, tool: string | null): void;
+  presenceStrokeBegin(color: number, width: number): void;
+  /** Every sample may be passed: x, y, pressure, ... */
+  presenceStrokePoints(points: number[]): void;
+  presenceStrokeEnd(): void;
+  presenceLeave(): void;
+  setPresenceVisible(visible: boolean): void;
+  peers(): Peer[];
+  presenceViewport(viewport: PageRect | null): void;
+  presenceScroll(top: number | null): void;
+  /** Follows a person who is here now; throws for oneself or someone not here. */
+  follow(personId: string): void;
+  unfollow(): void;
+  following(): string | null;
+  /** null when following nobody, or when the person left (which ends following). */
+  followTarget(): FollowTarget | null;
+  followers(): Peer[];
+  textAuthors(path: string): AuthorSpan[];
+  strokeAuthors(pageId: string): StrokeAuthor[];
+  showAuthors(): boolean;
+  setShowAuthors(show: boolean): void;
+  mounts(): Mount[];
+  mountsIn(folder: string): Mount[];
+  /** Shows item of the shared library ('' for all of it) in folder. */
+  addMount(folder: string, shared: InkLibrary, item: string, name: string | null): Mount;
+  /** Shows a whole shared library, by its id and name (from librariesIn), in folder. */
+  addLibraryMount(folder: string, libraryId: string, name: string): Mount;
+  moveMount(id: string, folder: string, name: string | null): Mount;
+  removeMount(id: string): void;
+}
+// --- end M8 real-time collaboration ---
+
+// --- M9 tabs, split view and picture-in-picture ---
+export interface WorkspaceTab {
+  path: string;
+  /** The notebook page (or PDF page index) to show, when known. */
+  page: string | null;
+}
+
+/** This device's open tabs; kept in the private cache, not synced. */
+export interface Workspace {
+  tabs: WorkspaceTab[];
+  /** The tab in front (the first pane of a split view). */
+  active: number;
+  /** The tab in the second pane of a split view, if split. */
+  split: number | null;
+  /** The share of the width of the first pane, from 0.2 to 0.8. */
+  splitRatio: number;
+  /** The tab in the floating picture-in-picture window, if any. */
+  pip: number | null;
+}
+
+export interface InkLibrary {
+  /** As last saved, at the items' current paths; tabs of deleted items are left out. */
+  workspace(): Workspace;
+  /** Repeated tabs are merged, bad indices reset, the ratio clamped; returns what was saved. */
+  setWorkspace(workspace: Workspace): Workspace;
+  /** The tabs of one window (a second window); '' is the main window, the same as workspace(). */
+  windowWorkspace(window: string): Workspace;
+  /** Saves the tabs of one window; a window other than the main one is listed by workspaceWindows(). */
+  setWindowWorkspace(window: string, workspace: Workspace): Workspace;
+  /** The windows besides the main one with saved tabs, oldest first. */
+  workspaceWindows(): string[];
+  /** Forgets a window the person closed. Window ids: letters, digits, '-' and '_', at most 64. */
+  closeWorkspaceWindow(window: string): void;
+}
+// --- end M9 tabs ---
+
+// --- M9 local graph of a note ---
+export interface GraphOptions {
+  /** Links away from the note, 1 to 3. */
+  depth: number;
+  /** Show links to notes that don't exist yet. */
+  showMissing: boolean;
+  /** Only items with one of these tags (or below); empty for all. */
+  tags: string[];
+  /** Only items in one of these folders (or below); empty for all. */
+  folders: string[];
+  /** Most nodes; 300 when left out. */
+  maxNodes?: number;
+}
+
+export type GraphNodeKind = 'note' | 'notebook' | 'file' | 'missing';
+
+export interface GraphNode {
+  /** Item path; for a missing note the link target. */
+  path: string;
+  title: string;
+  kind: GraphNodeKind;
+  /** 0 for the note itself. */
+  depth: number;
+  encrypted: boolean;
+  /** Encrypted and locked: its links are not shown. */
+  locked: boolean;
+  /** A locked notebook whose title is hidden: show "Locked notebook". */
+  titleHidden?: boolean;
+  /** Edges at this node. */
+  links: number;
+  /** The note is at (0, 0); about one vp per unit. */
+  x: number;
+  y: number;
+}
+
+export interface GraphEdge {
+  from: number;
+  to: number;
+  /** The two link to each other. */
+  both: boolean;
+}
+
+export interface LocalGraph {
+  /** The note first. */
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  /** For the filter menu, before filtering. */
+  tags: string[];
+  /** For the filter menu, before filtering; '' is the root. */
+  folders: string[];
+  truncated: boolean;
+  /** Nodes left out by the node limit. */
+  hidden: number;
+}
+
+export interface InkLibrary {
+  /** The note's links both ways, laid out the same way every time. */
+  localGraph(path: string, options: GraphOptions): LocalGraph;
+}
+// --- end M9 local graph ---
+
+// M9: the app lock (UI-26), stored by the app on this device.
+export interface AppLock {
+  on: boolean;
+  /** 0, 1, 5 or 15. */
+  afterMinutes: number;
+  quickCapture: boolean;
+}
+export function appLockKey(): string;
+export function appLockAfterChoices(): number[];
+export function appLockParse(json: string | null): AppLock;
+export function appLockJson(lock: AppLock): string;
+export function appLockLocksOnReturn(lock: AppLock, leftAtMs: number | null, nowMs: number): boolean;
+export function appLockCapturesWhileLocked(lock: AppLock): boolean;
+export function appLockHidesInAppSwitcher(lock: AppLock, lockedNotebookOpen: boolean): boolean;
 
 // --- M7 study ---
 // Flashcards written in Markdown (LRN-03), spaced repetition with FSRS (LRN-04), study sessions

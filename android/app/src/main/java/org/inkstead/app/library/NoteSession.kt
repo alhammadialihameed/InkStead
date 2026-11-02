@@ -34,6 +34,10 @@ class NoteSession(
 
     val canRedo: Boolean get() = note.canRedo()
 
+    /** Called on the save thread after each save, for TalkBack's "Saved" (UI-20). */
+    @Volatile
+    var onSaved: () -> Unit = {}
+
     /** True after an edit until the next save has run. */
     @Volatile
     var dirty: Boolean = false
@@ -91,11 +95,19 @@ class NoteSession(
         saver.schedule(note.path(), saveDelayMs) { saveNow() }
     }
 
+    /** Takes the note's text again after the core changed it (a restored version, ORG-12). */
+    fun reload(): String {
+        text = note.text()
+        dirty = false
+        return text
+    }
+
     /** Saves on the calling thread. */
     fun saveNow() {
         try {
             note.save()
             dirty = false
+            onSaved()
         } catch (e: Exception) {
             onSaveFailed(e)
         }

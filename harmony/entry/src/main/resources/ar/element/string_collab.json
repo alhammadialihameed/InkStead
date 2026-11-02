@@ -1,0 +1,364 @@
+{
+  "string": [
+    {
+      "name": "collab_group",
+      "value": "المكتبات المشتركة"
+    },
+    {
+      "name": "collab_libraries",
+      "value": "المكتبات"
+    },
+    {
+      "name": "collab_libraries_hint",
+      "value": "مكتبتك والمكتبات التي شاركها معك آخرون"
+    },
+    {
+      "name": "collab_libraries_body",
+      "value": "اضغط على مكتبة لفتحها. لا يُنقل شيء: تبقى كل مكتبة في مجلدها الخاص على هذا الجهاز."
+    },
+    {
+      "name": "collab_my_library",
+      "value": "مكتبتي"
+    },
+    {
+      "name": "collab_shared_with_you",
+      "value": "مُشارَكة معك"
+    },
+    {
+      "name": "collab_library_open",
+      "value": "مفتوحة الآن"
+    },
+    {
+      "name": "collab_join_entry",
+      "value": "الانضمام برابط"
+    },
+    {
+      "name": "collab_join_entry_body",
+      "value": "افتح مكتبة دعاك إليها شخص ما"
+    },
+    {
+      "name": "collab_share_entry",
+      "value": "مشاركة المكتبة…"
+    },
+    {
+      "name": "collab_share_entry_body",
+      "value": "ادعُ أشخاصًا واعرف من يمكنه الوصول"
+    },
+    {
+      "name": "collab_share_title",
+      "value": "مشاركة المكتبة"
+    },
+    {
+      "name": "collab_needs_sync",
+      "value": "تتطلب مشاركة مكتبة المزامنة مع خادم. فعّل المزامنة مع خادمك أولًا."
+    },
+    {
+      "name": "collab_your_name",
+      "value": "اسمك"
+    },
+    {
+      "name": "collab_your_name_hint",
+      "value": "الاسم الذي يراه الآخرون"
+    },
+    {
+      "name": "collab_save_name",
+      "value": "حفظ الاسم"
+    },
+    {
+      "name": "collab_name_saved",
+      "value": "تم حفظ الاسم"
+    },
+    {
+      "name": "collab_members",
+      "value": "الأشخاص"
+    },
+    {
+      "name": "collab_you",
+      "value": "أنت"
+    },
+    {
+      "name": "collab_member_menu",
+      "value": "خيارات %s"
+    },
+    {
+      "name": "collab_change_role",
+      "value": "تغيير الدور"
+    },
+    {
+      "name": "collab_role_owner",
+      "value": "المالك"
+    },
+    {
+      "name": "collab_role_admin",
+      "value": "مشرف"
+    },
+    {
+      "name": "collab_role_editor",
+      "value": "يمكنه التعديل"
+    },
+    {
+      "name": "collab_role_reader",
+      "value": "يمكنه العرض"
+    },
+    {
+      "name": "collab_role_title",
+      "value": "تغيير دور %s؟"
+    },
+    {
+      "name": "collab_role_body",
+      "value": "الدور الجديد: %s."
+    },
+    {
+      "name": "collab_change",
+      "value": "تغيير"
+    },
+    {
+      "name": "collab_remove",
+      "value": "إزالة من المكتبة"
+    },
+    {
+      "name": "collab_remove_title",
+      "value": "إزالة %s؟"
+    },
+    {
+      "name": "collab_remove_body",
+      "value": "لن تصله التغييرات بعد الآن، وسيحصل الجميع على مفتاح جديد للمكتبة. ما لديه على أجهزته يبقى عليها."
+    },
+    {
+      "name": "collab_removed",
+      "value": "تمت إزالة %s"
+    },
+    {
+      "name": "collab_requests",
+      "value": "بانتظار الانضمام"
+    },
+    {
+      "name": "collab_request_wants",
+      "value": "يطلب الانضمام · %s"
+    },
+    {
+      "name": "collab_request_compare",
+      "value": "تأكد من أنه يرى الرمز نفسه:"
+    },
+    {
+      "name": "collab_accept",
+      "value": "قبول"
+    },
+    {
+      "name": "collab_decline",
+      "value": "رفض"
+    },
+    {
+      "name": "collab_accepted",
+      "value": "يمكن لـ %s الآن فتح المكتبة"
+    },
+    {
+      "name": "collab_invite_title",
+      "value": "دعوة أشخاص"
+    },
+    {
+      "name": "collab_invite_role",
+      "value": "صلاحياتهم"
+    },
+    {
+      "name": "collab_ask_first",
+      "value": "اسألني قبل أن ينضم أحد"
+    },
+    {
+      "name": "collab_ask_first_hint",
+      "value": "تقارن رمزًا من 6 أرقام ثم تسمح له بالدخول."
+    },
+    {
+      "name": "collab_create_invite",
+      "value": "إنشاء رابط دعوة"
+    },
+    {
+      "name": "collab_copy",
+      "value": "نسخ"
+    },
+    {
+      "name": "collab_share",
+      "value": "مشاركة"
+    },
+    {
+      "name": "collab_copied",
+      "value": "تم نسخ الرابط"
+    },
+    {
+      "name": "collab_link_note",
+      "value": "يمكن لأي شخص لديه هذا الرابط أن يطلب الانضمام. أرسله فقط إلى من تقصدهم."
+    },
+    {
+      "name": "collab_open_invites",
+      "value": "الدعوات المفتوحة"
+    },
+    {
+      "name": "collab_invite_asks",
+      "value": "تسمح لكل شخص بالدخول بنفسك"
+    },
+    {
+      "name": "collab_invite_open",
+      "value": "ينضم الأشخاص دون سؤالك"
+    },
+    {
+      "name": "collab_revoke",
+      "value": "إلغاء"
+    },
+    {
+      "name": "collab_revoked",
+      "value": "تم إلغاء الدعوة"
+    },
+    {
+      "name": "collab_reader_note",
+      "value": "يمكن للمالكين والمشرفين فقط دعوة الأشخاص."
+    },
+    {
+      "name": "collab_failed",
+      "value": "لم ينجح ذلك: %s"
+    },
+    {
+      "name": "collab_join_title",
+      "value": "الانضمام إلى مكتبة"
+    },
+    {
+      "name": "collab_join_body",
+      "value": "الصق رابط الدعوة الذي أُرسل إليك، أو افتح الرابط على هذا الجهاز."
+    },
+    {
+      "name": "collab_join_link",
+      "value": "رابط الدعوة"
+    },
+    {
+      "name": "collab_join_library",
+      "value": "المكتبة: %s"
+    },
+    {
+      "name": "collab_join_not_link",
+      "value": "هذا ليس رابط دعوة."
+    },
+    {
+      "name": "collab_join_note",
+      "value": "تصل المكتبة إلى مجلد خاص بها. تبقى مكتبتك كما هي."
+    },
+    {
+      "name": "collab_join_button",
+      "value": "طلب الانضمام"
+    },
+    {
+      "name": "collab_join_check_title",
+      "value": "تحقق من الرمز"
+    },
+    {
+      "name": "collab_join_check_body",
+      "value": "يرى الشخص الذي دعاك الرمز نفسه. أخبره بأنه مطابق."
+    },
+    {
+      "name": "collab_join_waiting",
+      "value": "بانتظار السماح لك بالدخول…"
+    },
+    {
+      "name": "collab_joined",
+      "value": "انضممت إلى %s"
+    },
+    {
+      "name": "collab_share_item_menu",
+      "value": "مشاركة مع أشخاص…"
+    },
+    {
+      "name": "collab_share_item_title",
+      "value": "مشاركة «%s» مع أشخاص؟"
+    },
+    {
+      "name": "collab_share_item_body",
+      "value": "يصبح مكتبة مستقلة يمكنك دعوة أشخاص إليها، ويُنقل هنا إلى سلة المهملات."
+    },
+    {
+      "name": "collab_continue",
+      "value": "متابعة"
+    },
+    {
+      "name": "collab_share_item_button",
+      "value": "مشاركة"
+    },
+    {
+      "name": "collab_sharing",
+      "value": "جارٍ إنشاء المكتبة المشتركة…"
+    },
+    {
+      "name": "collab_here_line",
+      "value": "%1$s هنا، السطر %2$d"
+    },
+    {
+      "name": "collab_people_menu",
+      "value": "الأشخاص"
+    },
+    {
+      "name": "collab_follow",
+      "value": "متابعة %s"
+    },
+    {
+      "name": "collab_stop_following",
+      "value": "إيقاف المتابعة"
+    },
+    {
+      "name": "collab_following",
+      "value": "تتابع %s  ×"
+    },
+    {
+      "name": "collab_followers",
+      "value": "%s يتابعك"
+    },
+    {
+      "name": "collab_show_authors",
+      "value": "إظهار الكتّاب"
+    },
+    {
+      "name": "collab_author_lines",
+      "value": "%1$s، الأسطر %2$d إلى %3$d"
+    },
+    {
+      "name": "collab_mount_shared",
+      "value": "مشترك"
+    },
+    {
+      "name": "collab_mount_not_here",
+      "value": "مشترك، ليس على هذا الجهاز"
+    },
+    {
+      "name": "collab_mount_remove",
+      "value": "إزالة من هذا المجلد"
+    },
+    {
+      "name": "collab_mount_in_mine",
+      "value": "إظهار في مكتبتي"
+    },
+    {
+      "name": "collab_mount_added",
+      "value": "«%s» الآن في مكتبتي"
+    },
+    {
+      "name": "collab_mount_elsewhere",
+      "value": "«%s» مشترك معك على جهاز آخر. انضم إليه هنا بدعوة."
+    },
+    {
+      "name": "collab_join_intro_lan",
+      "value": "لا خادم لهذه المكتبة. تنضم عبر الشبكة المحلية: كن على شبكة Wi-Fi نفسها مع من دعاك، وInkstead مفتوح على جهازه."
+    },
+    {
+      "name": "collab_join_wait_lan",
+      "value": "ابقَ على شبكة Wi-Fi هذه وأبقِ هذه الشاشة مفتوحة حتى تنضم."
+    },
+    {
+      "name": "collab_over_lan_note",
+      "value": "لا خادم لهذه المكتبة: ينضم الآخرون وهم على شبكة Wi-Fi نفسها مع هذا الجهاز وInkstead مفتوح هنا، وتنتقل التغييرات عبر هذه الشبكة فقط."
+    },
+    {
+      "name": "collab_invite_ready_lan",
+      "value": "أرسل هذا الرابط أو دعهم يمسحون الرمز. يعمل 7 أيام، على هذه الشبكة، ما دام Inkstead مفتوحًا هنا."
+    },
+    {
+      "name": "collab_invite_qr",
+      "value": "رمز QR للدعوة"
+    }
+  ]
+}

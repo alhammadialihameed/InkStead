@@ -9,10 +9,15 @@ package org.inkstead.app.library
  */
 
 /** A way a library syncs. [SyncStatus.transports] lists the ones that are active now. */
-enum class Transport { Server, Lan, GoogleDrive, Dropbox }
+enum class Transport {
+    Server, Lan, GoogleDrive, OneDrive, Dropbox,
 
-/** Cloud storage a library can sync through (SYN-29). OneDrive and iCloud come later. */
-enum class CloudProvider { GoogleDrive, Dropbox }
+    /** The iCloud container of Apple devices (M8). Never offered here; shown as "iCloud". */
+    ICloud,
+}
+
+/** Cloud storage a library can sync through (SYN-29), in the order the screens list them. */
+enum class CloudProvider { GoogleDrive, OneDrive, Dropbox }
 
 /** A device of this library on the same network. */
 data class LanPeer(val deviceId: String, val name: String, val connected: Boolean)
@@ -95,18 +100,21 @@ object TransportText {
     /** Product names stay the same in every language. */
     fun providerName(provider: CloudProvider): String = when (provider) {
         CloudProvider.GoogleDrive -> "Google Drive"
+        CloudProvider.OneDrive -> "OneDrive"
         CloudProvider.Dropbox -> "Dropbox"
     }
 
     fun transportOf(provider: CloudProvider): Transport = when (provider) {
         CloudProvider.GoogleDrive -> Transport.GoogleDrive
+        CloudProvider.OneDrive -> Transport.OneDrive
         CloudProvider.Dropbox -> Transport.Dropbox
     }
 
     fun providerOf(transport: Transport): CloudProvider? = when (transport) {
         Transport.GoogleDrive -> CloudProvider.GoogleDrive
+        Transport.OneDrive -> CloudProvider.OneDrive
         Transport.Dropbox -> CloudProvider.Dropbox
-        Transport.Server, Transport.Lan -> null
+        Transport.Server, Transport.Lan, Transport.ICloud -> null
     }
 
     /** The active transports in a fixed order, without repeats. */

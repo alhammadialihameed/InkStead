@@ -1,32 +1,65 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { WindowCenter } from '../workspace/WindowCenter';
 import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { fileIo as fs, picker } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { LibraryItem, SortField, TrashEntry } from 'libinkstead_ohos.so';
+import { ExportFormat, ImportReport, LibraryFolder, LibraryItem, Mount, SortField, TrashEntry } from 'libinkstead_ohos.so';
 import { AppSettings, FolderView } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
 import { edges, formatDate, formatSize, lastSegment } from '../common/Format';
-import { errorText } from '../core/CoreBridge';
+import { errorText, shareItemAsLibrary, sharedLibraries, switchLibrary } from '../core/CoreBridge';
+import {
+  exportFormatsOf, importFindings, ImportFinding, libraryExchanges, libraryImportsAppExports, ONENOTE_SUFFIXES
+} from '../core/ExchangeBridge';
+import { freshCacheDir, pickFile, pickFolder, pickZip, removeDir, saveExports, writeTextFile } from '../core/ExchangeFiles';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { ReadingFont } from '../design/ReadingFont';
+import {
+  importNotebook,
+  isNotebookName,
+  libraryImportsNotebooks,
+  NOTEBOOK_IMPORT_SUFFIXES,
+  notebookSummary
+} from '../core/NotebookImport';
 import { DOC_IMPORT_SUFFIXES, isDocPath, normalizeWebUrl, WebImportFailure, withoutDocSiblings } from '../document/DocModel';
 import { DocThumb } from '../document/DocThumb';
+import {
+  importOffice, isOfficeName, libraryImportsOffice, OFFICE_IMPORT_SUFFIXES, officeFailureOf, OfficeOutcome, officeSummary
+} from '../document/OfficeImport';
 import { WebPageImport } from '../document/WebPageImport';
 import { KnowledgeNewItem } from '../knowledge/KnowledgeNewItem';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { InkIcon } from './InkIcon';
 import { ItemSource, itemKey } from './ItemSource';
+import { ExchangeProgress, findingTitle, ImportReportView } from './ImportReportView';
 import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
 import { PlannerSpec } from '../canvas/CanvasApi';
 import { PlannerBuilder } from '../planner/PlannerBuilder';
+import { AppLockCenter } from '../encryption/AppLockCenter';
+import { lockActionFor } from '../encryption/AppLockModel';
+import { EncryptionCenter } from '../encryption/EncryptionCenter';
+import {
+  encryptionActionFor,
+  encryptionConfirmFor,
+  encryptionErrorKind,
+  ItemEncryptionAction
+} from '../encryption/EncryptionModel';
+import { CollabCenter } from '../collab/CollabCenter';
+import { libraryHasLooks } from '../looks/LooksBridge';
+import { folderColorHex, looksMenuFor, showsCover, withAlpha } from '../looks/LooksModel';
+import { ColorSymbolSheet, CoverSheet } from '../looks/LooksSheets';
+import { FolderArt, isDark, ItemGlyph, NotebookCover, PinBadge, PinMark } from '../looks/LooksViews';
+import { shownName, shownNameText } from '../encryption/AppLockView';
 
 const UNDO_MS = 10000;
+/** Width of a tile in the Pinned section on the library home (M9). */
+const PINNED_TILE_WIDTH = 120;
 const IMPORT_SUFFIXES: string[] = ['.md', '.markdown', '.txt', '.png', '.jpg', '.jpeg', '.heic', '.webp'];
 
 /** A crumb of the breadcrumb: the folder path and its label. */
@@ -76,6 +109,9 @@ export function badgeFor(item: LibraryItem): string {
 export struct LibraryView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.libraryVersion') @Watch('reload') libraryVersion: number = 0;
+  /** M8: lock badges and the item menu follow encryption changes (SYN-23). */
+  @StorageProp('inkstead.encryptionVersion') @Watch('onEncryptionChange') encryptionVersion: number = 0;
+  @State encryptionAvailable: boolean = false;
   @Link @Watch('onFolderChange') folderPath: string;
   @Prop columns: number = 2;
   onOpenItem: (item: LibraryItem) => void = () => {
@@ -104,6 +140,17 @@ export struct LibraryView {
   @State webImportFull: boolean = false;
   /** M6 "+" entries: 'checklist', 'template' or 'base' while its sheet is open. */
   @State knowledgeAction: string = '';
+  /** M8: the progress card's message while an export or import runs, and the last import's report. */
+  @State exchangeBusy: ResourceStr = '';
+  @State importReport: ImportReport | null = null;
+  /** M9: folder colors, covers and pins (a core from M9 on); the pinned items on the library home. */
+  @State looksAvailable: boolean = false;
+  @State pinned: LibraryItem[] = [];
+  /** M8: shared items shown in this folder. */
+  @State private mounts: Mount[] = [];
+  /** M9: the folder whose "Color and symbol" sheet is open, the notebook whose "Cover" sheet is open. */
+  @State colorSheetItem: LibraryItem | null = null;
+  @State coverSheetItem: LibraryItem | null = null;
 
   private source: ItemSource = new ItemSource();
   private items: LibraryItem[] = [];
@@ -112,7 +159,12 @@ export struct LibraryView {
   private undoTimer: number = -1;
 
   aboutToAppear(): void {
+    this.encryptionAvailable = EncryptionCenter.available();
     this.onFolderChange();
+  }
+
+  onEncryptionChange(): void {
+    this.encryptionAvailable = EncryptionCenter.available();
   }
 
   aboutToDisappear(): void {
@@ -150,13 +202,108 @@ export struct LibraryView {
     this.source.setItems(this.items);
     this.itemCount = this.items.length;
     this.crumbs = this.buildCrumbs();
+    this.reloadPinned(api);
+    this.mounts = CollabCenter.mountsIn(this.folderPath);
+  }
+
+  /** M8: shared items shown in this folder (mounts). */
+  @Builder
+  mountSection() {
+    Column({ space: Spacing.s2 }) {
+      ForEach(this.mounts, (m: Mount) => {
+        Row({ space: Spacing.s3 }) {
+          InkIcon({ path: IconPaths.folder, color: this.c().accent })
+          Column({ space: 2 }) {
+            Text(m.name)
+              .fontSize(TypeSize.body)
+              .fontColor(this.c().onSurface)
+              .maxLines(1)
+            Text(this.mountPath(m).length > 0 ? $r('app.string.collab_mount_shared') : $r('app.string.collab_mount_not_here'))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+        }
+        .width('100%')
+        .padding(Spacing.s3)
+        .borderRadius(Radius.m)
+        .backgroundColor(this.c().surfaceSunken)
+        .onClick(() => this.openMount(m))
+        .bindContextMenu(this.mountMenu(m), ResponseType.LongPress)
+        .id(`mount-${m.name}`)
+      }, (m: Mount) => `${m.id}|${m.name}`)
+    }
+    .width('100%')
+    .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
+  }
+
+  @Builder
+  mountMenu(m: Mount) {
+    Menu() {
+      MenuItem({ content: $r('app.string.collab_mount_remove') })
+        .onClick(() => {
+          CollabCenter.removeMount(m.id);
+          this.reload();
+        })
+    }
+  }
+
+  /** The shared library of a mount on this device, '' when it never joined it. */
+  private mountPath(m: Mount): string {
+    const found = sharedLibraries(getContext(this)).find((f: LibraryFolder) => f.id === m.libraryId);
+    return found === undefined ? '' : found.path;
+  }
+
+  /** Opens a mount's library; a folder in it opens too. */
+  private openMount(m: Mount): void {
+    const path = this.mountPath(m);
+    if (path.length === 0) {
+      try {
+        promptAction.showToast({ message: $r('app.string.collab_mount_elsewhere', m.name), duration: 3000 });
+      } catch (e) {
+        // Toasts are best effort.
+      }
+      return;
+    }
+    const context = getContext(this);
+    try {
+      switchLibrary(context, path);
+      CollabCenter.librarySwitched(context);
+      if (m.kind === 'folder' && m.item.length > 0) {
+        this.folderPath = m.item;
+      }
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'opening a mount failed: %{public}s', errorText(e));
+    }
+  }
+
+  /** M9: the Pinned section above the items, on the library home only. */
+  private reloadPinned(api: LibraryApi): void {
+    this.looksAvailable = libraryHasLooks(api.raw());
+    if (!this.looksAvailable || this.folderPath.length > 0) {
+      this.pinned = [];
+      return;
+    }
+    try {
+      this.pinned = withoutDocSiblings(api.pinnedItems());
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'pinnedItems failed: %{public}s', errorText(e));
+      this.pinned = [];
+    }
   }
 
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
         this.toolbarRow()
-        if (this.itemCount === 0) {
+        if (this.pinned.length > 0 && this.folderPath.length === 0) {
+          this.pinnedSection()
+        }
+        if (this.mounts.length > 0) {
+          this.mountSection()
+        }
+        if (this.itemCount === 0 && this.mounts.length === 0) {
           if (this.folderPath.length === 0) {
             EmptyState({
               icon: IconPaths.notebook,
@@ -195,9 +342,11 @@ export struct LibraryView {
 
       if (this.promptMode.length > 0) {
         NamePrompt({
-          heading: this.promptMode === 'rename' ? $r('app.string.rename') : $r('app.string.new_folder'),
+          heading: this.promptMode === 'rename' ? $r('app.string.rename') :
+            this.promptMode === 'share' ? $r('app.string.collab_your_name') : $r('app.string.new_folder'),
           initial: this.promptInitial,
-          confirmLabel: this.promptMode === 'rename' ? $r('app.string.rename') : $r('app.string.create'),
+          confirmLabel: this.promptMode === 'rename' ? $r('app.string.rename') :
+            this.promptMode === 'share' ? $r('app.string.collab_share_item_button') : $r('app.string.create'),
           onDone: (name: string) => this.finishPrompt(name),
           onCancel: () => {
             this.promptMode = '';
@@ -260,6 +409,42 @@ export struct LibraryView {
           },
           onCancel: () => {
             this.webImportUrl = '';
+          }
+        })
+      }
+
+      if (this.importReport !== null) {
+        ImportReportView({
+          report: this.importReport,
+          onClose: () => {
+            this.importReport = null;
+          },
+          onShow: (folder: string) => {
+            this.importReport = null;
+            this.folderPath = folder;
+          },
+          onSave: () => this.saveReport()
+        })
+      }
+
+      if (this.exchangeBusy !== '') {
+        ExchangeProgress({ message: this.exchangeBusy })
+      }
+
+      if (this.colorSheetItem !== null) {
+        ColorSymbolSheet({
+          item: this.colorSheetItem,
+          onDone: () => {
+            this.colorSheetItem = null;
+          }
+        })
+      }
+
+      if (this.coverSheetItem !== null) {
+        CoverSheet({
+          item: this.coverSheetItem,
+          onDone: () => {
+            this.coverSheetItem = null;
           }
         })
       }
@@ -398,6 +583,36 @@ export struct LibraryView {
         .onClick(() => this.startPrompt('newFolder', '', this.newFolderName()))
       MenuItem({ content: $r('app.string.import'), labelInfo: $r('app.string.import_hint') })
         .onClick(() => this.importFiles())
+      if (this.exchanges()) {
+        MenuItem({ content: $r('app.string.ex_import_vault') })
+          .onClick(() => this.importFromFolder())
+          .id('importVault')
+        MenuItem({ content: $r('app.string.ex_import_zip') })
+          .onClick(() => this.importFromZip())
+          .id('importZip')
+        if (this.importsAppExports()) {
+          MenuItemGroup({ header: $r('app.string.ex_import_apps') }) {
+            MenuItem({ content: 'Evernote', labelInfo: $r('app.string.ex_import_evernote_hint') })
+              .onClick(() => this.importAppExport(['.enex']))
+              .id('importEvernote')
+            MenuItem({ content: 'OneNote', labelInfo: $r('app.string.ex_import_onenote_hint') })
+              .onClick(() => this.importAppExport(ONENOTE_SUFFIXES))
+              .id('importOneNote')
+            MenuItem({ content: 'Niman', labelInfo: $r('app.string.ex_import_niman_hint') })
+              .onClick(() => this.importFromFolder())
+              .id('importNiman')
+            MenuItem({ content: 'Noteful', labelInfo: $r('app.string.ex_import_noteful_hint') })
+              .onClick(() => this.importFiles(['.pdf']))
+              .id('importNoteful')
+            MenuItem({ content: 'StarNote', labelInfo: $r('app.string.ex_import_starnote_hint') })
+              .onClick(() => this.importFiles(['.pdf']))
+              .id('importStarNote')
+          }
+        }
+        MenuItem({ content: this.folderPath.length === 0 ? $r('app.string.ex_export_library') : $r('app.string.ex_export_folder') })
+          .onClick(() => this.exportItem(this.folderPath, 'zip'))
+          .id('exportFolder')
+      }
       MenuItem({ content: $r('app.string.web_import'), labelInfo: $r('app.string.web_import_hint') })
         .onClick(() => {
           this.webImportFull = false;
@@ -425,6 +640,39 @@ export struct LibraryView {
 
   // Grid and list
 
+  /** M9: the pinned items in pin order, the same tiles as the grid, scrolling sideways. */
+  @Builder
+  pinnedSection() {
+    Column({ space: Spacing.s2 }) {
+      Text($r('app.string.pinned'))
+        .fontSize(TypeSize.footnote)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurfaceMuted)
+        .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
+      Scroll() {
+        Row({ space: Spacing.s4 }) {
+          ForEach(this.pinned, (item: LibraryItem) => {
+            Column() {
+              this.tile(item)
+            }
+            .width(PINNED_TILE_WIDTH)
+          }, (item: LibraryItem) => `pin|${itemKey(item)}`)
+        }
+        .alignItems(VerticalAlign.Top)
+        .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .width('100%')
+      .align(Alignment.Start)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding({ top: Spacing.s2 })
+    .border({ width: { bottom: 1 }, color: this.c().outline })
+    .id('pinnedSection')
+  }
+
   @Builder
   gridView() {
     Grid() {
@@ -447,47 +695,109 @@ export struct LibraryView {
   @Builder
   tile(item: LibraryItem) {
     Column() {
-      Stack({ alignContent: Alignment.BottomStart }) {
-        Column() {
-          InkIcon({ path: iconForKind(item.kind), color: this.c().outlineStrong, iconSize: 32 })
+      Stack({ alignContent: Alignment.TopStart }) {
+        Stack({ alignContent: Alignment.BottomStart }) {
+          if (item.kind === 'note' && item.encrypted === true) {
+            // No preview for an encrypted note: a lock and "Encrypted".
+            Column({ space: Spacing.s2 }) {
+              InkIcon({ path: IconPaths.lock, color: this.c().outlineStrong, iconSize: 32 })
+              Text($r('app.string.enc_encrypted'))
+                .fontSize(TypeSize.caption)
+                .fontWeight(FontWeights.caption)
+                .fontColor(this.c().onSurfaceMuted)
+            }
+            .width('100%')
+            .height('100%')
+            .justifyContent(FlexAlign.Center)
+          } else if (item.kind === 'notebook' && item.encrypted === true) {
+            // No cover or page preview for an encrypted notebook: a plain cover colour with a lock,
+            // a shield lock for a locked notebook (PAG-25).
+            Column() {
+              InkIcon({
+                path: item.locked === true ? IconPaths.lockShield : IconPaths.lock,
+                color: this.c().onAccentContainer,
+                iconSize: 32
+              })
+                .accessibilityText(item.locked === true ? $r('app.string.applock_locked_notebook') : $r('app.string.enc_encrypted'))
+            }
+            .width('100%')
+            .height('100%')
+            .justifyContent(FlexAlign.Center)
+            .backgroundColor(this.c().accentContainer)
+            .borderRadius(Radius.m)
+            .id(`lockedCover-${item.path}`)
+          } else if (item.kind === 'folder') {
+            // M9: the folder in its color, with its symbol.
+            Column() {
+              FolderArt({ color: item.color ?? '', symbol: item.symbol ?? '', artSize: 48 })
+            }
+            .width('100%')
+            .height('100%')
+            .justifyContent(FlexAlign.Center)
+          } else {
+            Column() {
+              InkIcon({ path: iconForKind(item.kind), color: this.c().outlineStrong, iconSize: 32 })
+            }
+            .width('100%')
+            .height('100%')
+            .justifyContent(FlexAlign.Center)
+          }
+          if (showsCover(item)) {
+            // M9: the notebook's cover over the plain tile, once it is drawn.
+            NotebookCover({ item: item })
+          }
+          if (item.kind === 'file' && isDocPath(item.path)) {
+            DocThumb({ path: item.path, modifiedMs: item.modifiedMs })
+          }
+          if (badgeFor(item).length > 0) {
+            Text(badgeFor(item))
+              .fontSize(TypeSize.caption)
+              .fontWeight(FontWeights.caption)
+              .fontColor(this.c().onSurfaceMuted)
+              .padding(edges(Spacing.s1, Spacing.s1, 2, 2))
+              .margin(Spacing.s2)
+              .borderRadius(Radius.s)
+              .backgroundColor(this.c().surfaceSunken)
+          }
         }
         .width('100%')
-        .height('100%')
-        .justifyContent(FlexAlign.Center)
-        if (item.kind === 'file' && isDocPath(item.path)) {
-          DocThumb({ path: item.path, modifiedMs: item.modifiedMs })
-        }
-        if (badgeFor(item).length > 0) {
-          Text(badgeFor(item))
-            .fontSize(TypeSize.caption)
-            .fontWeight(FontWeights.caption)
-            .fontColor(this.c().onSurfaceMuted)
-            .padding(edges(Spacing.s1, Spacing.s1, 2, 2))
-            .margin(Spacing.s2)
-            .borderRadius(Radius.s)
-            .backgroundColor(this.c().surfaceSunken)
+        .aspectRatio(item.kind === 'folder' ? 1.2 : 0.75)
+        .borderRadius(Radius.m)
+        .border({ width: 1, color: this.tileBorder(item) })
+        .backgroundColor(this.tileBackground(item))
+        if (item.pinned === true) {
+          PinBadge()
+            .margin(Spacing.s1 + 2)
         }
       }
       .width('100%')
-      .aspectRatio(item.kind === 'folder' ? 1.2 : 0.75)
-      .borderRadius(Radius.m)
-      .border({ width: 1, color: this.c().outline })
-      .backgroundColor(item.kind === 'folder' ? this.c().surfaceSunken : this.c().surfaceRaised)
 
-      Text(item.name)
-        .fontSize(TypeSize.subhead)
-        .fontWeight(FontWeights.headline)
-        .fontFamily(ReadingFont.family(FontWeights.headline, false))
-        .fontColor(this.c().onSurface)
-        .maxLines(2)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .margin({ top: Spacing.s2 })
+      Row({ space: Spacing.s1 }) {
+        if (item.encrypted === true) {
+          InkIcon({ path: IconPaths.lock, iconSize: 14, color: this.c().onSurfaceMuted })
+            .margin({ top: 2 })
+            .accessibilityText($r('app.string.enc_encrypted'))
+        }
+        Text(shownName(item))
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.headline)
+          .fontFamily(ReadingFont.family(FontWeights.headline, false))
+          .fontColor(this.c().onSurface)
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Top)
+      .margin({ top: Spacing.s2 })
       this.metaText(item)
     }
     .alignItems(HorizontalAlign.Start)
     .onClick(() => this.onOpenItem(item))
     .bindContextMenu(this.itemMenu(item), ResponseType.LongPress)
-    .accessibilityText(item.name)
+    .accessibilityText(shownNameText(getContext(this), item))
+    // ArkUI has no named screen reader actions: say where the menu is (UI-20 item 4).
+    .accessibilityDescription($r('app.string.a11y_item_actions'))
     .id(`item-${item.path}`)
   }
 
@@ -524,13 +834,23 @@ export struct LibraryView {
   @Builder
   listRow(item: LibraryItem) {
     Row({ space: Spacing.s3 }) {
-      InkIcon({ path: iconForKind(item.kind), color: this.c().onSurfaceMuted })
+      ItemGlyph({ item: item, fallback: this.c().onSurfaceMuted })
       Column() {
-        Text(item.name)
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurface)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Row({ space: Spacing.s1 }) {
+          Text(shownName(item))
+            .fontSize(TypeSize.body)
+            .fontColor(this.c().onSurface)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .flexShrink(1)
+          if (item.pinned === true) {
+            PinMark()
+          }
+          if (item.encrypted === true) {
+            InkIcon({ path: IconPaths.lock, iconSize: 14, color: this.c().onSurfaceMuted })
+              .accessibilityText($r('app.string.enc_encrypted'))
+          }
+        }
         this.metaText(item)
       }
       .alignItems(HorizontalAlign.Start)
@@ -547,6 +867,7 @@ export struct LibraryView {
     .backgroundColor(this.c().surface)
     .onClick(() => this.onOpenItem(item))
     .bindContextMenu(this.itemMenu(item), ResponseType.LongPress)
+    .accessibilityDescription($r('app.string.a11y_item_actions'))
     .id(`row-${item.path}`)
   }
 
@@ -566,16 +887,129 @@ export struct LibraryView {
     Menu() {
       MenuItem({ content: $r('app.string.open') })
         .onClick(() => this.onOpenItem(item))
-      MenuItem({ content: $r('app.string.rename') })
-        .onClick(() => this.startPrompt('rename', item.path, item.name))
+      // M9: a window of its own, on tablets and 2-in-1 devices.
+      if (item.kind !== 'folder' && WindowCenter.canOpen()) {
+        MenuItem({ content: $r('app.string.tabs_new_window') })
+          .onClick(() => {
+            WindowCenter.open(getContext(this) as common.UIAbilityContext, item.path);
+          })
+          .id('itemNewWindow')
+      }
+      // A hidden title isn't shown in the rename field either (PAG-25).
+      if (item.titleHidden !== true) {
+        MenuItem({ content: $r('app.string.rename') })
+          .onClick(() => this.startPrompt('rename', item.path, item.name))
+      }
       MenuItem({ content: $r('app.string.move_to_ellipsis') })
         .onClick(() => this.startMove(item))
+      if (this.looksAvailable) {
+        MenuItem((): void => this.symbolMenuRow($r('sys.symbol.pin_fill'),
+          looksMenuFor(item).pinLabel === 'unpin' ? $r('app.string.looks_unpin') : $r('app.string.looks_pin')))
+          .onClick(() => this.togglePin(item))
+          .id('pinItem')
+        if (looksMenuFor(item).colorAndSymbol) {
+          MenuItem((): void => this.symbolMenuRow($r('sys.symbol.paintpalette'), $r('app.string.looks_color_symbol_menu')))
+            .onClick(() => {
+              this.colorSheetItem = item;
+            })
+            .id('colorSymbolItem')
+        }
+        if (looksMenuFor(item).cover) {
+          MenuItem((): void => this.symbolMenuRow($r('sys.symbol.book_pages'), $r('app.string.looks_cover_menu')))
+            .onClick(() => {
+              this.coverSheetItem = item;
+            })
+            .id('coverItem')
+        }
+      }
+      if (this.exchanges()) {
+        ForEach(exportFormatsOf(item.kind), (format: ExportFormat) => {
+          MenuItem({ content: exportLabel(format) })
+            .onClick(() => this.exportItem(item.path, format))
+            .id(`export-${format}`)
+        }, (format: ExportFormat) => format)
+      }
+      if (this.encryptionAvailable && this.encryptionAction(item) === 'encrypt') {
+        MenuItem((): void => this.iconMenuRow(IconPaths.lock, $r('app.string.enc_encrypt_menu')))
+          .onClick(() => this.startEncrypt(item))
+          .id('encryptItem')
+      } else if (this.encryptionAvailable && this.encryptionAction(item) === 'decrypt') {
+        MenuItem((): void => this.iconMenuRow(IconPaths.lockOpen, $r('app.string.enc_remove_menu')))
+          .onClick(() => this.startDecrypt(item))
+          .id('decryptItem')
+      }
+      // M9: Lock notebook and Remove lock (PAG-25).
+      if (this.encryptionAvailable && AppLockCenter.lib() !== undefined && lockActionFor(item) === 'lock') {
+        MenuItem((): void => this.iconMenuRow(IconPaths.lock, $r('app.string.applock_lock_notebook')))
+          .onClick(() => this.startLock(item))
+          .id('lockNotebook')
+      } else if (this.encryptionAvailable && AppLockCenter.lib() !== undefined && lockActionFor(item) === 'removeLock') {
+        MenuItem((): void => this.iconMenuRow(IconPaths.lockOpen, $r('app.string.applock_remove_lock')))
+          .onClick(() => this.startRemoveLock(item))
+          .id('removeLock')
+      }
+      if (this.canShareItem(item)) {
+        MenuItem((): void => this.iconMenuRow(IconPaths.link, $r('app.string.collab_share_item_menu')))
+          .onClick(() => this.confirmShareItem(item))
+          .id('shareItem')
+      }
       MenuItem({ content: $r('app.string.move_to_trash') })
         .onClick(() => this.moveToTrash(item))
     }
   }
 
+  /** A menu entry with one of the app's line icons, which plain MenuItems can't tint. */
+  @Builder
+  iconMenuRow(icon: string, label: Resource) {
+    Row({ space: Spacing.s3 }) {
+      InkIcon({ path: icon, iconSize: 20, color: this.c().onSurface })
+      Text(label)
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().onSurface)
+    }
+    .constraintSize({ minWidth: 160, minHeight: 48 })
+    .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
+  }
+
+  /** A menu entry with a system symbol (M9). */
+  @Builder
+  symbolMenuRow(symbol: Resource, label: Resource) {
+    Row({ space: Spacing.s3 }) {
+      SymbolGlyph(symbol)
+        .fontSize(20)
+        .fontColor([this.c().onSurface])
+      Text(label)
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().onSurface)
+    }
+    .constraintSize({ minWidth: 160, minHeight: 48 })
+    .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
+  }
+
   // Actions
+
+  private togglePin(item: LibraryItem): void {
+    try {
+      this.api().setPinned(item.path, item.pinned !== true);
+      bumpLibrary();
+    } catch (e) {
+      this.fail('setPinned', e);
+    }
+  }
+
+  /** M9: a colored folder's tile is tinted with its color at 15% and has a border in it. */
+  private tileBackground(item: LibraryItem): string {
+    if (item.kind !== 'folder') {
+      return this.c().surfaceRaised;
+    }
+    const color = folderColorHex(item.color, isDark(this.colorMode));
+    return color === undefined ? this.c().surfaceSunken : withAlpha(color, 0.15);
+  }
+
+  private tileBorder(item: LibraryItem): string {
+    const color = item.kind === 'folder' ? folderColorHex(item.color, isDark(this.colorMode)) : undefined;
+    return color ?? this.c().outline;
+  }
 
   private setSort(field: SortField, ascending: boolean, foldersFirst: boolean): void {
     this.sortField = field;
@@ -637,6 +1071,11 @@ export struct LibraryView {
       bumpLibrary();
       this.onOpenItem(item);
     } catch (e) {
+      // A note in an encrypted folder is encrypted at once, which needs the key (SYN-23).
+      if (this.encryptionAvailable && encryptionErrorKind(errorText(e)) === 'locked') {
+        EncryptionCenter.ask('unlock', 'encrypt', () => this.newNote());
+        return;
+      }
       this.fail('createNote', e);
     }
   }
@@ -654,6 +1093,10 @@ export struct LibraryView {
   private finishPrompt(name: string): void {
     const mode = this.promptMode;
     this.promptMode = '';
+    if (mode === 'share') {
+      this.shareItem(this.promptPath, name.trim());
+      return;
+    }
     const api = this.api();
     try {
       if (mode === 'rename') {
@@ -735,15 +1178,19 @@ export struct LibraryView {
   }
 
   /** ORG-15 single files: copies each picked file into the app cache, then into this folder. */
-  private importFiles(): void {
+  /** `suffixes` narrows the picker, for example to the PDF exports of Noteful and StarNote. */
+  private importFiles(suffixes?: string[]): void {
     const context = getContext(this) as common.UIAbilityContext;
     const options = new picker.DocumentSelectOptions();
     options.maxSelectNumber = 20;
-    options.fileSuffixFilters = IMPORT_SUFFIXES.concat(DOC_IMPORT_SUFFIXES);
+    options.fileSuffixFilters = suffixes ??
+      IMPORT_SUFFIXES.concat(DOC_IMPORT_SUFFIXES).concat(NOTEBOOK_IMPORT_SUFFIXES).concat(OFFICE_IMPORT_SUFFIXES);
     const documentPicker = new picker.DocumentViewPicker(context);
     documentPicker.select(options).then((uris: string[]) => {
       let imported = 0;
       const api = this.api();
+      const summaries: string[] = [];
+      const office: OfficeOutcome[] = [];
       const tmpDir = `${context.cacheDir}/import`;
       try {
         if (!fs.accessSync(tmpDir)) {
@@ -759,7 +1206,24 @@ export struct LibraryView {
           const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
           fs.copyFileSync(file.fd, tmp);
           fs.closeSync(file);
-          api.importFile(tmp, this.folderPath);
+          if (isNotebookName(name) && libraryImportsNotebooks(api.raw())) {
+            // M8: Goodnotes and Notability notebooks are converted, with the ink as strokes.
+            const report = importNotebook(api.raw(), tmp, this.folderPath);
+            summaries.push(notebookSummary(context.resourceManager, report));
+          } else if (isOfficeName(name) && libraryImportsOffice(api.raw())) {
+            // DOC-11: a text PDF from the core, with the original next to it.
+            try {
+              importOffice(api.raw(), tmp, this.folderPath);
+              office.push({ name: name, failure: '' });
+            } catch (e) {
+              const message = errorText(e);
+              hilog.warn(0x0000, 'Inkstead', 'office import of %{public}s: %{public}s', name, message);
+              office.push({ name: name, failure: officeFailureOf(message) });
+            }
+            api.importFile(tmp, this.folderPath);
+          } else {
+            api.importFile(tmp, this.folderPath);
+          }
           imported++;
         } catch (e) {
           hilog.error(0x0000, 'Inkstead', 'import of %{public}s failed: %{public}s', name, errorText(e));
@@ -770,14 +1234,368 @@ export struct LibraryView {
           // Already gone.
         }
       }
+      const officeFailed = office.some((o: OfficeOutcome) => o.failure !== '');
       if (uris.length > 0) {
         bumpLibrary();
-        this.toast(imported === uris.length ? $r('app.plural.files_imported', imported, imported) :
-          $r('app.string.import_partial', imported, uris.length));
+        if (imported === uris.length && office.length > 0 && !officeFailed) {
+          this.toast($r('app.string.office_converted'));
+        } else {
+          this.toast(imported === uris.length ? $r('app.plural.files_imported', imported, imported) :
+            $r('app.string.import_partial', imported, uris.length));
+        }
+      }
+      if (officeFailed) {
+        promptAction.showDialog({
+          title: $r('app.string.office_title'),
+          message: officeSummary(context.resourceManager, office),
+          buttons: [{ text: $r('app.string.done'), color: this.c().accent }]
+        }).catch(() => {
+        });
+      }
+      if (summaries.length > 0) {
+        promptAction.showDialog({
+          title: $r('app.string.nbi_title'),
+          message: summaries.join('\n\n'),
+          buttons: [{ text: $r('app.string.done'), color: this.c().accent }]
+        }).catch(() => {
+        });
       }
     }).catch((e: Error) => {
       hilog.warn(0x0000, 'Inkstead', 'document picker failed: %{public}s', e.message);
     });
+  }
+
+  // M8: encrypted notes, notebooks and folders (SYN-23)
+
+  private encryptionAction(item: LibraryItem): ItemEncryptionAction {
+    // M9: a locked notebook loses its encryption with its lock ("Remove lock").
+    if (item.locked === true) {
+      return 'none';
+    }
+    // Files that belong to a PDF (File.pdf.md) are never shown; the rest follows the model.
+    return isDocPath(item.path) ? 'none' : encryptionActionFor(item);
+  }
+
+  /** Set-up sheet when there is no password yet, the unlock screen when locked, then encrypt. */
+  // M8: "Share with people…" makes a new library of a folder, note or notebook, shared from here.
+
+  private canShareItem(item: LibraryItem): boolean {
+    return (item.kind === 'folder' || item.kind === 'note' || item.kind === 'notebook') && item.encrypted !== true &&
+      CollabCenter.canShare();
+  }
+
+  private confirmShareItem(item: LibraryItem): void {
+    promptAction.showDialog({
+      title: $r('app.string.collab_share_item_title', item.name),
+      message: $r('app.string.collab_share_item_body'),
+      buttons: [
+        { text: $r('app.string.cancel'), color: this.c().accent },
+        { text: $r('app.string.collab_continue'), color: this.c().accent }
+      ]
+    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+      if (result.index === 1) {
+        this.startPrompt('share', item.path, CollabCenter.displayName());
+      }
+    }).catch(() => {
+      // Dismissed.
+    });
+  }
+
+  private shareItem(path: string, name: string): void {
+    const lib = CollabCenter.library();
+    if (lib === undefined || name.length === 0) {
+      return;
+    }
+    const context = getContext(this);
+    this.exchangeBusy = $r('app.string.collab_sharing');
+    shareItemAsLibrary(context, lib, path, name).then(() => {
+      this.exchangeBusy = '';
+      this.folderPath = '';
+      CollabCenter.librarySwitched(context);
+      CollabCenter.openShareSheet();
+    }).catch((e: Error) => {
+      this.exchangeBusy = '';
+      hilog.error(0x0000, 'Inkstead', 'shareItem failed: %{public}s', errorText(e));
+      this.toast($r('app.string.collab_failed', errorText(e)));
+    });
+  }
+
+  private startEncrypt(item: LibraryItem): void {
+    const v = EncryptionCenter.view();
+    const go = () => this.confirmEncrypt(item);
+    if (!v.setUp) {
+      EncryptionCenter.ask('setup', 'encrypt', go);
+    } else if (!v.unlocked) {
+      EncryptionCenter.ask('unlock', 'encrypt', go);
+    } else {
+      go();
+    }
+  }
+
+  /** A note is encrypted at once; a notebook or a folder asks first. */
+  private confirmEncrypt(item: LibraryItem): void {
+    const confirm = encryptionConfirmFor(item);
+    if (confirm === 'note') {
+      this.runEncryption(item, true);
+      return;
+    }
+    promptAction.showDialog({
+      title: confirm === 'folder' ? $r('app.string.enc_folder_title') : $r('app.string.enc_notebook_title'),
+      message: confirm === 'folder' ? $r('app.string.enc_folder_body') : $r('app.string.enc_notebook_body'),
+      buttons: [
+        { text: $r('app.string.cancel'), color: this.c().accent },
+        { text: $r('app.string.enc_encrypt'), color: this.c().accent }
+      ]
+    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+      if (result.index === 1) {
+        this.runEncryption(item, true);
+      }
+    }).catch(() => {
+      // Dismissed.
+    });
+  }
+
+  /** "Lock notebook": a password first if there is none, then the warning. */
+  private startLock(item: LibraryItem): void {
+    const v = EncryptionCenter.view();
+    const go = () => this.confirmLock(item);
+    if (!v.setUp) {
+      EncryptionCenter.ask('setup', 'encrypt', go);
+    } else if (!v.unlocked) {
+      EncryptionCenter.ask('unlock', 'encrypt', go);
+    } else {
+      go();
+    }
+  }
+
+  private confirmLock(item: LibraryItem): void {
+    promptAction.showDialog({
+      title: $r('app.string.applock_lock_confirm_title'),
+      message: $r('app.string.applock_lock_confirm_text'),
+      buttons: [
+        { text: $r('app.string.cancel'), color: this.c().accent },
+        { text: $r('app.string.applock_lock'), color: this.c().accent }
+      ]
+    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+      if (result.index === 1) {
+        this.runLock(item, true);
+      }
+    }).catch(() => {
+      // Dismissed.
+    });
+  }
+
+  /** "Remove lock": the face, finger or PIN (or the password while locked), then the confirm. */
+  private startRemoveLock(item: LibraryItem): void {
+    const reason = getContext(this).resourceManager.getStringSync($r('app.string.applock_check_remove').id);
+    if (AppLockCenter.openLocked(item, reason, () => this.confirmRemoveLock(item))) {
+      this.confirmRemoveLock(item);
+    }
+  }
+
+  private confirmRemoveLock(item: LibraryItem): void {
+    promptAction.showDialog({
+      title: $r('app.string.applock_remove_confirm_title'),
+      message: $r('app.string.applock_remove_confirm_text'),
+      buttons: [
+        { text: $r('app.string.cancel'), color: this.c().accent },
+        { text: $r('app.string.applock_remove_lock'), color: this.c().danger }
+      ]
+    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+      if (result.index === 1) {
+        this.runLock(item, false);
+      }
+    }).catch(() => {
+      // Dismissed.
+    });
+  }
+
+  private runLock(item: LibraryItem, lock: boolean): void {
+    this.exchangeBusy = lock ? $r('app.string.enc_encrypting') : $r('app.string.enc_removing');
+    const call = lock ? AppLockCenter.lockNotebook(item.path) : AppLockCenter.removeLock(item.path);
+    call.then(() => {
+      this.exchangeBusy = '';
+      bumpLibrary();
+      this.toast(lock ? $r('app.string.applock_toast_locked') : $r('app.string.applock_toast_removed'));
+    }).catch((e: Error) => {
+      this.exchangeBusy = '';
+      hilog.warn(0x0000, 'Inkstead', 'app lock: %{public}s', errorText(e));
+      this.toast($r('app.string.toast_failed'));
+    });
+  }
+
+  private startDecrypt(item: LibraryItem): void {
+    EncryptionCenter.whenUnlocked('encrypt', () => this.confirmDecrypt(item));
+  }
+
+  private confirmDecrypt(item: LibraryItem): void {
+    promptAction.showDialog({
+      title: $r('app.string.enc_remove_title'),
+      message: this.removeBody(item),
+      buttons: [
+        { text: $r('app.string.cancel'), color: this.c().accent },
+        { text: $r('app.string.enc_remove_menu'), color: this.c().danger }
+      ]
+    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+      if (result.index === 1) {
+        this.runEncryption(item, false);
+      }
+    }).catch(() => {
+      // Dismissed.
+    });
+  }
+
+  private removeBody(item: LibraryItem): Resource {
+    switch (encryptionConfirmFor(item)) {
+      case 'folder':
+        return $r('app.string.enc_remove_folder_body');
+      case 'notebook':
+        return $r('app.string.enc_remove_notebook_body');
+      default:
+        return $r('app.string.enc_remove_note_body');
+    }
+  }
+
+  /** Encrypts or decrypts with the progress card; a lock in between asks to unlock and tries again. */
+  private runEncryption(item: LibraryItem, encrypt: boolean): void {
+    this.exchangeBusy = encrypt ? $r('app.string.enc_encrypting') : $r('app.string.enc_removing');
+    const call = encrypt ? EncryptionCenter.encrypt(item.path) : EncryptionCenter.decrypt(item.path);
+    call.then(() => {
+      this.exchangeBusy = '';
+      bumpLibrary();
+      this.toast(encrypt ? $r('app.string.enc_encrypted') : $r('app.string.enc_removed'));
+    }).catch((e: Error) => {
+      this.exchangeBusy = '';
+      if (encryptionErrorKind(e.message) === 'locked') {
+        EncryptionCenter.ask('unlock', 'encrypt', () => this.runEncryption(item, encrypt));
+        return;
+      }
+      this.fail(encrypt ? 'encryptItem' : 'decryptItem', e);
+    });
+  }
+
+  // M8: export and import (SYN-21, SYN-22, ORG-15, ORG-16)
+
+  private importsAppExports(): boolean {
+    return libraryImportsAppExports(this.api().raw());
+  }
+
+  private exchanges(): boolean {
+    return libraryExchanges(this.api().raw());
+  }
+
+  /** Writes the export into the cache, then lets the user save it (DocumentViewPicker.save). */
+  private exportItem(path: string, format: ExportFormat): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    this.exchangeBusy = $r('app.string.ex_exporting');
+    // The core call blocks; the next frame shows the progress card first.
+    setTimeout(() => {
+      let dir = '';
+      let files: string[] = [];
+      try {
+        dir = freshCacheDir(context, 'export');
+        files = this.api().raw().exportItem(path, format, dir, 300, false);
+      } catch (e) {
+        this.exchangeBusy = '';
+        this.fail('exportItem', e);
+        return;
+      }
+      this.exchangeBusy = '';
+      saveExports(context, files).catch((e: Error) => {
+        hilog.warn(0x0000, 'Inkstead', 'save picker failed: %{public}s', e.message);
+      }).finally(() => removeDir(dir));
+    }, 50);
+  }
+
+  private importFromZip(): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    const dir = freshCacheDir(context, 'import');
+    pickZip(context, dir).then((zip: string | undefined) => {
+      if (zip !== undefined) {
+        this.runImport(dir, () => this.api().raw().importArchive(zip, this.folderPath));
+      } else {
+        removeDir(dir);
+      }
+    }).catch((e: Error) => {
+      removeDir(dir);
+      this.fail('importArchive', e);
+    });
+  }
+
+  /** An Evernote `.enex` or a OneNote `.one`, `.onepkg` or `.mht` (ORG-19). */
+  private importAppExport(suffixes: string[]): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    const dir = freshCacheDir(context, 'import');
+    pickFile(context, dir, suffixes).then((file: string | undefined) => {
+      if (file !== undefined) {
+        this.runImport(dir, () => this.api().raw().importAppExport(file, this.folderPath));
+      } else {
+        removeDir(dir);
+      }
+    }).catch((e: Error) => {
+      removeDir(dir);
+      this.fail('importAppExport', e);
+    });
+  }
+
+  private importFromFolder(): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    const dir = freshCacheDir(context, 'import');
+    pickFolder(context, dir).then((folder: string | undefined) => {
+      if (folder !== undefined) {
+        this.runImport(dir, () => this.api().raw().importFolder(folder, this.folderPath));
+      } else {
+        removeDir(dir);
+      }
+    }).catch((e: Error) => {
+      removeDir(dir);
+      this.fail('importFolder', e);
+    });
+  }
+
+  private runImport(dir: string, call: () => ImportReport): void {
+    this.exchangeBusy = $r('app.string.ex_importing');
+    setTimeout(() => {
+      try {
+        this.importReport = call();
+        bumpLibrary();
+      } catch (e) {
+        this.fail('import', e);
+      }
+      this.exchangeBusy = '';
+      removeDir(dir);
+    }, 50);
+  }
+
+  /** The report as a text file, saved where the user picks. */
+  private saveReport(): void {
+    const report = this.importReport;
+    if (report === null) {
+      return;
+    }
+    const context = getContext(this) as common.UIAbilityContext;
+    const res = context.resourceManager;
+    const name = report.folder.substring(report.folder.lastIndexOf('/') + 1);
+    const lines: string[] = [res.getStringSync($r('app.string.ex_report_title').id, name), ''];
+    lines.push(`${res.getStringSync($r('app.string.ex_stat_notes').id)}: ${report.notes}`);
+    lines.push(`${res.getStringSync($r('app.string.ex_stat_notebooks').id)}: ${report.notebooks}`);
+    lines.push(`${res.getStringSync($r('app.string.ex_stat_files').id)}: ${report.files}`);
+    lines.push(`${res.getStringSync($r('app.string.ex_stat_relinked').id)}: ${report.relinked}`);
+    importFindings(report).forEach((f: ImportFinding) => {
+      lines.push('');
+      const title = findingTitle(f);
+      lines.push(f.count > 0 && (f.id === 'links' || f.id === 'unsafe' || f.id === 'encrypted' || f.id === 'unreadable' ||
+        f.id === 'encryptedText' || f.id === 'missing' || f.id === 'unsupported' || f.id === 'appLinks') ?
+        res.getStringSync(title.id, f.count) : res.getStringSync(title.id));
+      f.entries.forEach((e: string) => lines.push(`  ${e}`));
+    });
+    try {
+      const dir = freshCacheDir(context, 'export');
+      const file = writeTextFile(dir, `${res.getStringSync($r('app.string.ex_report_file').id)} ${name}.txt`, lines.join('\n'));
+      saveExports(context, [file]).finally(() => removeDir(dir));
+    } catch (e) {
+      this.fail('saveReport', e);
+    }
   }
 
   /** DOC-12: checks the address, then saves the page as a PDF in this folder. */
@@ -841,5 +1659,18 @@ export struct LibraryView {
 
   private c(): ThemeColors {
     return inkColors(this.colorMode);
+  }
+}
+
+function exportLabel(format: ExportFormat): Resource {
+  switch (format) {
+    case 'pdf':
+      return $r('app.string.ex_export_pdf');
+    case 'png':
+      return $r('app.string.ex_export_png');
+    case 'markdown':
+      return $r('app.string.ex_export_markdown');
+    default:
+      return $r('app.string.ex_export_zip');
   }
 }

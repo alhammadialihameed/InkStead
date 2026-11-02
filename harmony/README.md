@@ -53,8 +53,8 @@ M2b adds live sync through an inkstead-sync server (flow 7, style A):
 M2b part 2 adds LAN sync and free sync through your own cloud (flow 7, style A):
 
 - "Choose how to sync" replaces the server form while sync is off: Inkstead Sync (shown, not
-  offered yet), your own cloud (Dropbox, then Google Drive), your own server, or the same Wi-Fi
-  only. A provider without an OAuth client id in this build is shown disabled with "Not
+  offered yet), your own cloud (OneDrive, Dropbox, then Google Drive; OneDrive since M8), your
+  own server, or the same Wi-Fi only. A provider without an OAuth client id in this build is shown disabled with "Not
   configured in this build".
 - LAN sync (SYN-09): `core/LanMdns.ets` is the core's `LanAdapter` on `@ohos.net.mdns`. It
   advertises `_inkstead._tcp` with the port and TXT record the core gives it (only the
@@ -91,7 +91,11 @@ entry/
   src/main/module.json5
   src/main/ets/
     entryability/EntryAbility.ets   settings, color mode and breakpoint into AppStorage
-    pages/Index.ets                 frame, open note or notebook, language rebuild, back handling
+    windowability/WindowAbility.ets M9: an extra window (tablets, 2-in-1), launch type "specified"
+    abilitystage/AppStage.ets       picks the WindowAbility instance for a window id
+    pages/WindowPage.ets            the extra window: its own tabs, lock screen, tint and study timer
+    common/WindowSync.ets           edits in one window shown at once in the others
+    pages/Index.ets                 frame, open items as tabs, language rebuild, back handling
     components/                     the app frame and library screens:
       TabletFrame, PhoneFrame, FrameHeader, Sidebar   frame, sidebar with folder tree and tags
       PlaceContent.ets                picks the view for the selected place
@@ -147,6 +151,21 @@ entry/
       AiSettingsSection.ets           Settings › Speech and AI, with the log sheet
       AiDevice.ets                    the library's assistant, API keys in the Asset Store
       AiModel.ets                     failures, insert position, right to left, sources (pure, tested)
+    backup/                         Settings › Backup to WebDAV or Nextcloud (M8):
+      BackupSettingsView.ets          the page: connect, back up now, schedule, restore, disconnect
+      BackupCenter.ets                core calls, app passwords in the Asset Store, scheduled backups
+      BackupModel.ets                 settings, error text, server line, schedules (pure, tested)
+    location/                       Settings › Library location: a library in a cloud folder (M8):
+      LocationSettingsView.ets        the page: where the library is, open or create one in a folder
+      LibraryLocation.ets             folder picker, permissions, switching, rescans every 30 s
+      LocationModel.ets               picker paths, new library names, provider, status line (pure, tested)
+    workspace/                      tabs, split view and picture-in-picture (M9):
+      WorkspaceView.ets               tab strip, one or two panes with the divider, the floating window, "N tabs"
+      TabPane.ets                     the editor or reader for one tab
+      WorkspaceModel.ets              open, close, split, float, the window frame (pure, tested)
+      WorkspaceStore.ets              workspace(), setWorkspace() and the per-window calls of the core
+      WindowCenter.ets                a second window (M9): opens, restores and keys WindowAbility instances
+      PaneDrop.ets                    drag data between the panes: .inkj fragments, text, images
   src/main/resources/{base,nl,ar}/element/   string.json and plural.json (English, Dutch, Arabic)
   src/main/cpp/types/libinkstead_ohos/   type declarations for the native module
   src/test/                       local unit tests (hypium)
@@ -198,17 +217,22 @@ checked with `typeof` like the other APIs, so a core without them hides the swit
 "This build of the core cannot sync through a cloud yet". The `LanAdapter` handed to the core is
 an object with the four methods of the contract, called on the UI thread. Transport and provider
 names are normalized like item kinds (`GoogleDrive`, `google_drive` and `googledrive` are the
-same); the app passes providers as `'googledrive'` and `'dropbox'`. `cloudAuthFinish` may return
+same); the app passes providers as `'onedrive'`, `'dropbox'` and `'googledrive'`. `cloudAuthFinish` may return
 the status or a Promise of it. "Same Wi-Fi only" turns sync on with `enableSync('', name,
 'harmonyos')` and LAN on. The stub fakes one tablet nearby once an adapter is set (it never
 puts anything on the real network) and finishes a cloud sign-in without a network.
 
 ## Sync through your own cloud: OAuth client ids
 
-The client ids are not in the repository. Until they are set, both providers show "Not
+The client ids are not in the repository. Until they are set, the providers show "Not
 configured in this build". To set them, edit `entry/src/main/ets/common/BuildConfig.ets`
 (keep your changes out of commits, or patch the file in the release pipeline):
 
+- OneDrive: in the Microsoft Entra admin center (App registrations) register an app for
+  "personal Microsoft accounts" (or any account type), add the public client redirect URI
+  `org.inkstead.app:/oauth` under "Mobile and desktop applications", add the delegated Microsoft
+  Graph permissions `Files.ReadWrite.AppFolder` and `offline_access`, and put the application
+  (client) id in `ONEDRIVE_CLIENT_ID`. No client secret is used (PKCE).
 - Dropbox: create an app at dropbox.com/developers with the "App folder" access type, add
   `org.inkstead.app:/oauth` as a redirect URI, allow PKCE (no app secret is used), and put the
   app key in `DROPBOX_CLIENT_ID`.
@@ -368,7 +392,7 @@ Check:
    is sync or async.
 3. Two devices on the same Wi-Fi find each other (the services show in `hdc shell` logs with the
    `lan:` prefix), with and without a server, and the peer appears under "Ways to sync".
-4. The browser opens for Dropbox and Google Drive, and the redirect comes back to the app both
+4. The browser opens for OneDrive, Dropbox and Google Drive, and the redirect comes back to the app both
    when it is running (`onNewWant`) and after it was closed (`onCreate`, the sign-in is then lost
    and has to start again).
 5. Joining through a cloud on a second tablet, with the approval on the first.
@@ -378,7 +402,13 @@ Check:
 ## PDF and EPUB (M3)
 
 PDFs and EPUBs are plain files in the library. Import them with "+" › Import (the picker now
-offers `.pdf` and `.epub`) or save a web page as a PDF with "+" › Web page. Tapping one opens
+offers `.pdf` and `.epub`) or save a web page as a PDF with "+" › Web page. Word, Excel and
+PowerPoint files (`.docx`, `.xlsx`, `.pptx` and the 97-2003 `.doc`, `.xls`, `.ppt`) picked
+there become text PDFs (DOC-11, `document/OfficeImport.ets`): the core reads their text and
+writes the PDF without PDFium (see `core/README.md`), and the original goes in next to it. The
+PDF opens in the PDF reader and its text can be searched; the layout, pictures and charts of
+the original are not kept. Files the core cannot convert (password protected, OpenDocument,
+damaged, without text) are copied as they are, and a dialog says why for each one. Tapping one opens
 `document/DocumentView`, which picks the PDF or the EPUB reader. `File.pdf.md`, `Book.epub.md`
 and `File.pdf.ink/` are hidden in the list next to their document (`withoutDocSiblings`), and the
 grid shows the first page or the cover (`DocThumb`).
@@ -406,8 +436,7 @@ grid shows the first page or the cover (`DocThumb`).
   built without PDFium here (the core's cargo feature is off for OHOS). The app then uses PDF Kit
   (`PdfKitEngine`, `PdfKitDuck.ts`) for page images, text, search and flattened export. Every
   PDF Kit call goes through `PdfKitDuck.ts`, so a renamed API only needs fixing there. Export with
-  separate annotation layers needs the core. Office files are not converted on HarmonyOS (no
-  reasonable route without a native converter); import them as files.
+  separate annotation layers needs the core.
 - **readium-css** is fetched, not committed: run `scripts/fetch-readium-css.sh` once (pinned
   `@readium/css` 2.0.5, sha256 checked). It writes `entry/src/main/resources/rawfile/readium-css/`.
   Without it the reader uses `reader/reader-fallback.css`.
@@ -439,6 +468,9 @@ Written without a compiler or a device. The pure files (`DocModel`, `PdfText`, `
    Arabic book), taps and swipes turn pages, highlights reappear after reopening, and a position
    written on the iPad or Android opens at the same spot.
 7. Web page to PDF: the hidden web view loads the page, and the core writes the PDF.
+   Office files: import a `.docx`, `.xlsx` and `.pptx`; each gives a PDF next to the original,
+   and a password protected file gives the dialog. Not tried on a device yet (the emulator image
+   only runs in mainland China).
 8. Arabic: the readers' bars, sheets and sidebar mirror; page canvases do not.
 9. Tests: the Document suite next to the others.
 
@@ -567,6 +599,244 @@ in both editors, the Asset Store calls (`asset.addSync`, `querySync`, `removeSyn
 `Tag.ALIAS`, `Tag.SECRET`, `Accessibility.DEVICE_FIRST_UNLOCKED`, `SyncType.THIS_DEVICE`), the
 `onText` callback of `AiPlan.run` updating the sheet while text streams, and that the napi names
 match the M5 AI block of `index.d.ts`.
+
+## Backups to WebDAV and Nextcloud (M8, SYN-19 and SYN-22)
+
+The `backup/` folder, Settings › Backup (under "Backup and export"). The core does the work
+(`docs/formats/webdav-backup.md`); the calls come from the "M8" blocks of `index.d.ts` and are
+checked with `typeof`, so a core without them shows "This build of the core cannot make backups
+yet".
+
+- Not set up: server address, user name and app password; Connect calls `connectWebdav`. The
+  core keeps the address and the user; `BackupPasswords` keeps the app password in the Asset
+  Store under `backup-webdav-<library id>` (`DEVICE_FIRST_UNLOCKED`, this device only), never in
+  a file or a log, and hands it to each call.
+- Set up: the server and user, "Back up now" (`backUpNow`) with the last backup time and the
+  last error, the automatic backup picker (Off, Every day, Every week; `setBackupSchedule`),
+  Restore and Disconnect. Disconnect calls `disconnectWebdav` and removes the password; the
+  backups on the server stay.
+- Scheduled backups run only while the app is open: on start and whenever it comes back to the
+  foreground, Index asks `backupDue()` and then calls `backUpNow`. There is no WorkScheduler
+  extension for it yet.
+- Restore lists the backups (`listBackups`, newest first). After the confirmation,
+  `restoreInkBackup` in `CoreBridge.ets` unpacks the backup into a new folder under
+  `filesDir/libraries/` with `restoreWebdavBackup`, opens it and makes it the app's library the
+  same way as a join; the library that was open stays in its folder.
+- "Encrypt backup" (`setBackupEncryption`) encrypts the whole backup with the password for
+  encrypted notes (`docs/formats/backup-encryption.md`). Without one yet, the row asks
+  `EncryptionCenter` for the "Choose a password" sheet and turns on once it is set. Encrypted
+  backups show a lock in the list; restoring one asks for the password or the recovery code in
+  a card above the list, checks it with `checkWebdavBackupPassword` before the library is
+  switched, and restores with `restoreWebdavBackupWithPassword`.
+- Errors from the core start with "sync: "; the page shows the message without it.
+- The stub keeps a pretend server in memory; the password `wrong` is refused, so the error text
+  can be tried out.
+- Strings: `resources/{base,nl,ar}/element/string_backup.json`.
+- Tests: the Backup suite (error text, schedules, the server line, the settings record, the
+  stub's backups) and the OneDrive cases in the Lan suite.
+- Not checked on a device yet: the page in light and dark, Arabic and Dutch, a real Nextcloud,
+  restoring a large backup and switching to it.
+
+## Working together (M8, SYN-24 to SYN-26)
+
+Design: [collaboration.md](../docs/collaboration.md). `collab/` holds the screens (`LibrariesView`, `ShareSheet`,
+`PeerAvatars`) and `CollabCenter`, which every editor goes through so a failing call never takes one down.
+
+- Libraries, invites, join requests, roles, sharing a folder or note, presence (avatars, "Sara is here, line 12",
+  pens on a page) as before. LAN between members works without the server (nothing to set up in the app).
+- Without a server (sync over the same Wi-Fi only) the share sheet works too
+  ([collaboration.md 3.3](../docs/collaboration.md#33-without-a-server)): a note that people join on this network
+  while the app is open, no "Ask me before someone joins" (an admin always lets people in), and the new invite as a
+  `QRCode` next to the link. The join view says so for a LAN invite (`InviteLink.overLan`; `isLanInvite` and
+  `sharesOverLan` in `CollabModel`).
+- The people row of a shared library has **People**: **Follow** someone (a notebook turns to their page and shows
+  their part; moving the page by hand, writing or tapping "Following ×" stops it) and **Show authors** (strokes
+  drawn again in each person's color). The note editor (RichEditor) can't color text or scroll to an offset yet, so
+  a note lists who wrote which lines, follows the leader's place by moving the caret, and reports no place of its
+  own to people who follow.
+- Mounts: a folder lists the shared items shown in it; a long press removes one. The Libraries page has "Show in My
+  library" for each shared library while My library is open.
+
+Checked here: `assembleHap` and the hypium tests (`Collab.test.ets`: viewport and follow arithmetic, what the
+core sends, author runs, LAN invites). The emulator is China-only, so nothing ran on a device.
+
+## Custom toolbar, eye comfort and e-ink mode (M9)
+
+`common/DisplaySettings.ets` keeps the state in the `display` preferences and calls the core's display
+functions (`toolbarLayoutParse`, `eyeComfortTint`, `looksLikeEink`, ...); without the native library small
+stand-ins do the same. Settings shows `components/DisplaySettingsSection.ets`.
+
+- **Toolbar**: Settings › This device › Toolbar opens a sheet: the position (Top, Left, Right, Floating), the
+  tools on the toolbar (long-press and drag in the list, or the arrow buttons), the tools to add, and Back to
+  the default toolbar. "More" is the tools button and always stays. `ToolTray` reads the layout from
+  AppStorage (`inkstead.toolbar`); `vertical` turns it into a rail. Phones keep the floating tray.
+- **Eye comfort**: on or off, the strength, and a schedule with `TimePickerDialog`. Index lays the tint over
+  the app (`hitTestBehavior(HitTestMode.None)`, so touches go through); sheets and dialogs are not tinted.
+  A timer waits for the next edge of the schedule; returning to the app checks again. Synced as
+  `eyeComfort` through `AppSettings.applyRemote` and `pushAll`.
+- **E-ink mode**: AppStorage's color mode becomes `EINK_COLOR_MODE`, so `inkColors` gives the e-ink tokens to
+  every screen and nothing is drawn dark; the system color mode is light. No toast fade, no tray shadow,
+  larger tool buttons.
+- **Offered on e-ink devices**: on a device the core recognises from `deviceInfo` (such as a Huawei MatePad
+  Paper), Index offers e-ink mode once.
+- Strings: `resources/{base,nl,ar}/element/string_display.json`. Tests: the Display suite.
+- Not checked on a device yet.
+
+## Libraries in cloud folders (M8)
+
+Settings › Library location opens or creates a library in a folder picked with
+`DocumentViewPicker` (`selectMode: FOLDER`), such as one Huawei Drive syncs, and opens it directly
+with `openLibraryInCloudFolder` (`docs/cloud-folders.md`). The picker URI becomes a path through
+`fileUri.FileUri`; "New library in a folder…" makes a subfolder with the typed name.
+`DeviceSettings` keeps the path, the URI and that it is a cloud folder.
+
+- Permission: the app tries `fileShare.persistPermission` after picking and
+  `fileShare.activatePermission` at each start, before Index opens the library. Both need
+  `ohos.permission.FILE_ACCESS_PERSIST`, which only AppGallery Connect grants, so it is not in
+  `module.json5`. Without it the page says "Inkstead can open this folder until the app closes.",
+  and after a restart the library on this tablet stands in while the page offers "Pick it again".
+- `rescan()` runs when the app comes to the foreground, every 30 seconds while it is there, and on
+  "Check now". The binding is synchronous and a library object cannot go to a worker, so it runs on
+  the UI thread after a `setTimeout`.
+- Folder selection is documented for 2-in-1 devices (`SystemCapability.FileManagement.
+  UserFileService.FolderSelection`). The app asks for a folder anyway and says "Pick a folder." when
+  the picker gives something else.
+- Strings: `resources/{base,nl,ar}/element/string_location.json` and `plural_location.json`.
+- Tests: the Location suite and the iCloud case in the Lan suite.
+- Not checked on a device yet: the picker on a tablet, Huawei Drive folders, the permission
+  without FILE_ACCESS_PERSIST, two devices sharing one folder, the page in light and dark, Arabic
+  and Dutch.
+
+## Tabs, split view and picture-in-picture (M9)
+
+Opening a note, notebook, PDF or EPUB, or a knowledge file from anywhere opens it as a tab in the
+workspace (`workspace/`) that covers the library, or brings its tab to the front. The core keeps
+the tabs per device (`workspace()` and `setWorkspace()`, the "M9 tabs" block of `index.d.ts`);
+every change is saved through `setWorkspace` and the app keeps what it returns. On launch the
+workspace comes back on the tab that was in front. The stub keeps the tabs in memory and repairs
+them the way the core does (`normalizeWorkspace`).
+
+- Tab strip: Library (the tabs stay; a "N tabs" pill at the bottom trailing corner of the library
+  brings them back), one chip per tab with its kind and a close button, + for the quick switcher.
+  Long press or right click on a chip: Open beside, Float, Close, Close other tabs. An editor's
+  own close button and Back close its tab; the neighbour on the right, else on the left, comes to
+  the front.
+- At the large breakpoint: two panes with a divider (drag the grip, 0.2 to 0.8, saved), swap and
+  close-split buttons in the strip; the floating window (320×420 vp, drag by its title bar, resize
+  from the corner, kept inside the workspace) with bring to front and close. Below it: one pane,
+  no split and no window, but the tabs work the same.
+- Drag and drop between the panes: the lasso bar has a grip (hold and drag) that carries the
+  selection as `application/x-inkstead-inkj` (the `copy` fragment), its text boxes as plain text
+  and its SVG picture as an image. On another page it is pasted at the drop point (`paste`); on a
+  note it is drawn into a PNG, imported next to the note and embedded (`![[…]]`). Text dropped on a
+  page becomes a text box, an image an image object; on a note, text goes in at the caret and an
+  image is imported and embedded.
+- Open in new window (tab menu and the library's item menu, on tablets and 2-in-1 devices): the
+  item opens in an extra window, a tab moves out of the window it was in. Each extra window is an
+  instance of `WindowAbility` with the launch type `specified`; `abilitystage/AppStage.ets` keys
+  the instances by window id. Chosen over a sub-window (`createSubWindow`): a sub-window floats
+  inside the app's own window and goes away with it, while a UIAbility instance is a window of its
+  own to the system (split screen on a tablet, a free window on a 2-in-1, its own entry in the task
+  view). The abilities share one process and one ArkTS engine, so the open library, AppStorage
+  (theme, eye comfort tint, the app lock state) and the study timer are shared; the window id and
+  the item to open travel in a `LocalStorage` per window (`pages/WindowPage.ets`).
+- Each window keeps its own tabs in the core (`windowWorkspace` and `setWindowWorkspace`); the main
+  window keeps `workspace()`. The windows that were open come back when the app starts again
+  (`WindowCenter.restore`). Closing an extra window while the app stays open, or closing its last
+  tab, forgets it (`closeWorkspaceWindow`). The app lock covers every window: the lock screen in
+  each, the task view's privacy mode on each window (`AppLockCenter.setWindow`).
+- Edits in one window show at once in the others (`common/WindowSync.ets`): the windows share the
+  core's note and page objects but each editor draws its own copy, so after each edit an editor
+  posts, and the others take the note's text as one edit or read the page's strokes again.
+- The extra window has no library of its own: Library and tags bring the main window to the front.
+  Its layout follows the main window's breakpoint (AppStorage is shared). Dragging a tab out to
+  make a window is not offered (no such gesture on HarmonyOS). Tab
+  pages are not followed while you turn pages (a tab reopens where its editor saved its place).
+- Strings: `resources/{base,nl,ar}/element/string_tabs.json` and `plural_tabs.json`.
+- Tests: the Workspace suites (tab logic, split and window moves, the window frame, drop helpers,
+  the stub) and the Window suites (per-window tabs, moving a tab out, forgetting a window, the
+  edit between two windows).
+- Not checked on a device yet: extra windows (the emulator is China-only), the panes and the floating window with real editors side by side
+  (the notebook editor picks its layout from the window's breakpoint, not the pane's width), the
+  drag grip and drops (whether the Markdown editor's own text drop also runs next to ours), right
+  to left, light and dark.
+
+## Phone layouts (M9)
+
+The rules are in [design/phone.md](../design/phone.md); on HarmonyOS they hang off the `sm` breakpoint and live
+in `common/Breakpoints.ets` (`isPhone`, `toolbarPosition`, `trayTools`).
+
+- `PhoneFrame`: Today, Notes, Study, Tasks and Voice in the bottom tab bar. The Notes tab shows the library; its
+  places menu has Recent, Pinned (new), Tags and Trash, and the library home has the pinned items above the rest
+  as on a tablet. The grid has two columns.
+- Tabs: one pane, no split view and no floating window (below the large breakpoint, `WorkspaceView.wide`).
+- Notebook: the toolbar floats on a phone whatever this device chose (`Breakpoints.toolbarPosition`), and the
+  tray shows the first seven tools of this device's toolbar (`Breakpoints.trayTools`); the tools button stays.
+  Settings › Toolbar shows a line about this on a phone instead of the position buttons
+  (`display_phone_toolbar`). Page overview, pen box, paper picker, the note's info with the graph and the PDF
+  sidebar open as sheets or full width, as before.
+- Tests: the Breakpoints suite (the phone bound, the floating toolbar, seven tools in order, Pinned in the Notes
+  menu).
+- Not run on a phone: DevEco's phone and tablet emulator images can only be downloaded from mainland China, so
+  the phone layout builds and passes its hypium tests but has not been seen on a screen. To check on a phone: the tab bar and the places menu, the floating tray with
+  a custom toolbar of more than seven tools, the notebook title bar at 360 vp, the sheets, and right to left.
+
+## Folder colors, covers and pinned items (M9)
+
+`looks/` holds the screens' side of the core's M9 calls (see `core/README.md`, "API added in M9"):
+
+- `LooksModel.ets` (pure, tested): palette names to the light and dark colors, symbol names to
+  HarmonyOS system symbols (`sys.symbol.*`, the closest ones: star_fill, heart_fill,
+  book_pages_fill, briefcase_fill, graduationcap_fill, laboratories, lightbulb_fill, music_fill,
+  house_fill, map for the globe, calendar, square_and_pencil; pin_fill for pins), cover values,
+  cache keys, the picture size and the item menu entries.
+- `LooksBridge.ets`: `libraryHasLooks`, the free functions with the stub's answers, the photo
+  picker (scaled to 1200 px on the long side, JPEG quality 85) and an in-memory cache of decoded
+  covers keyed by path, cover, modified time and width. `notebookCover` is synchronous in the
+  binding and a library object cannot go to a worker, so it runs after a `setTimeout`; decoding is
+  asynchronous in Image Kit.
+- `LooksViews.ets`: the folder art of a tile (a filled folder in the color with the symbol in white),
+  the small icon of list rows, the sidebar and the folder picker, a notebook's cover over its tile,
+  and the pin badges.
+- `LooksSheets.ets`: "Color and symbol" and "Cover", overlays like the folder picker; changes apply
+  at once.
+- The library home shows a Pinned shelf above the items; the sidebar's Pinned place lists them.
+  The item menu gains Pin/Unpin, "Color and symbol…" (folders) and "Cover…" (open notebooks) when
+  the core has the calls. The stub keeps the looks on its nodes (`core/StubLooks.ets`) and draws no
+  pictures, so built-in covers show their color.
+- Strings: `resources/{base,nl,ar}/element/string_looks.json`.
+- Tests: the Looks suite (LooksModel and StubLooks).
+- Not checked on a device yet: the symbols' look, the sheets in light and dark, Arabic and Dutch,
+  the photo picker, and covers drawn by the real core.
+
+## App lock and locked notebooks (M9)
+
+See `docs/formats/app-lock.md`. `encryption/AppLockModel.ets` (pure, tested) holds the setting and
+the rules (`PlainAppLockRules`; `CoreBridge.appLockRules` uses the core's when it has them), the menu
+entry and the tab check. `encryption/AppLockCenter.ets` keeps the setting in preferences
+(`inkstead-privacy`), the locked state, the system check (User Authentication Kit with PIN, face and
+fingerprint at ATL1), the window's privacy mode and the locked notebook calls;
+`encryption/AppLockView.ets` the lock screen and Settings › App lock.
+
+- App lock: `EntryAbility` starts it and passes the background and foreground; Index lays the lock
+  screen over everything and closes its own sheets when it locks. `setWindowPrivacyMode(true)` while
+  the lock is on or a locked notebook is open.
+- Quick capture while locked: with the switch on, a capture (service card, shortcut, link) makes a
+  typed note and Index shows only its editor over the lock screen; Back goes to the lock screen, and
+  the system prompt is taken away while it shows. With the switch off, and for any other launch, the
+  intent waits and runs after unlocking (`lockedIntent` in `AppLockModel.ets`).
+- Locked notebooks: "Lock notebook" and "Remove lock" in the item menu, "Lock now" in the notebook's
+  More menu, a shield lock on the tile; Index and TabPane ask `notebookAccess` before opening, and a
+  tab whose lock came back closes (or shows a shield and Unlock when it is restored). While the core
+  sets `titleHidden`, the library, Recent, Pinned, the quick switcher, tabs and the graph say "Locked
+  notebook" (`shownName` in `AppLockView.ets`) and the menu has no Rename; Settings › Encrypted notes
+  has "Show titles of locked notebooks" (synced, off). The stub (`core/StubEncryption.ets`) follows
+  the core's rules.
+- Strings: `resources/{base,nl,ar}/element/string_applock.json`.
+- Tests: the AppLockModel and StubLockedNotebooks suites (rules, captures while locked, hidden titles).
+- Builds and passes the hypium tests; not run on a device yet (the phone and tablet emulator images
+  are China-only). Not checked: the system prompt, cancelling it for a capture, and the privacy mode
+  in the task view.
 
 ## Flashcards and review sessions (M7, LRN-03 to LRN-05)
 

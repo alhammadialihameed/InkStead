@@ -113,4 +113,21 @@ export class IconPaths {
   static readonly flag: string = 'M 6 20.5 L 6 3.5 M 6 4 L 16 4 L 14 8 L 16 12 L 6 12';
   // stand-in
   static readonly skipForward: string = 'M 20 12 C 20 7.582 16.418 4 12 4 C 7.582 4 4 7.582 4 12 C 4 16.418 7.582 20 12 20 M 20 4 L 20 9 M 20 8 L 15 8';
+  // design/icons/lock-shield.svg: a locked notebook (PAG-25)
+  static readonly lockShield: string = 'M 12 3.25 L 19 6 L 19 11.5 C 19 15.7 16.1 19.1 12 20.75 C 7.9 19.1 5 15.7 5 11.5 L 5 6 Z M 9.5 12 L 14.5 12 L 14.5 16 L 9.5 16 Z M 10.5 12 L 10.5 10.75 C 10.5 9.92 11.17 9.25 12 9.25 C 12.83 9.25 13.5 9.92 13.5 10.75 L 13.5 12';
+  static readonly lock: string = 'M 6.5 10.5 L 17.5 10.5 L 17.5 19.5 L 6.5 19.5 Z M 8.5 10.5 L 8.5 8 C 8.5 6.067 10.067 4.5 12 4.5 C 13.933 4.5 15.5 6.067 15.5 8 L 15.5 10.5';
+  // stand-in: design/icons/lock.svg with the shackle open
+  static readonly lockOpen: string = 'M 6.5 10.5 L 17.5 10.5 L 17.5 19.5 L 6.5 19.5 Z M 8.5 10.5 L 8.5 6.5 C 8.5 4.567 10.067 3 12 3 C 13.933 3 15.5 4.567 15.5 6.5 L 15.5 7';
+  // stand-in
+  static readonly fingerprint: string = 'M 7 9.5 C 7.9 6.9 10.1 5.5 12 5.5 C 15 5.5 17 7.8 17 11 L 17 13 M 9.5 19 C 10.2 17.4 10.5 15.6 10.5 13.5 L 10.5 11.5 C 10.5 10.7 11.2 10 12 10 C 12.8 10 13.5 10.7 13.5 11.5 L 13.5 13.5 C 13.5 15.8 13 17.8 12.2 19.5 M 7 12.5 L 7 13.5 C 7 15 6.7 16.4 6.2 17.6 M 16.6 16 C 16.4 17 16.1 18 15.7 18.9';
+  // stand-in
+  static readonly archive: string = 'M 3.5 4.5 L 20.5 4.5 L 20.5 8.5 L 3.5 8.5 Z M 5 8.5 L 5 19.5 L 19 19.5 L 19 8.5 M 10 12 L 14 12';
+  // stand-in: three linked nodes (MD-22)
+  static readonly graph: string = 'M 12 2.5 C 13.381 2.5 14.5 3.619 14.5 5 C 14.5 6.381 13.381 7.5 12 7.5 C 10.619 7.5 9.5 6.381 9.5 5 C 9.5 3.619 10.619 2.5 12 2.5 Z M 5.5 16.5 C 6.881 16.5 8 17.619 8 19 C 8 20.381 6.881 21.5 5.5 21.5 C 4.119 21.5 3 20.381 3 19 C 3 17.619 4.119 16.5 5.5 16.5 Z M 18.5 16.5 C 19.881 16.5 21 17.619 21 19 C 21 20.381 19.881 21.5 18.5 21.5 C 17.119 21.5 16 20.381 16 19 C 16 17.619 17.119 16.5 18.5 16.5 Z M 10.8 7.2 L 6.8 16.8 M 13.2 7.2 L 17.2 16.8 M 8 19 L 16 19';
+  // stand-in
+  static readonly filter: string = 'M 4 6 L 20 6 M 7 12 L 17 12 M 10 18 L 14 18';
+  // stand-in
+  static readonly fit: string = 'M 4 9 L 4 4 L 9 4 M 15 4 L 20 4 L 20 9 M 20 15 L 20 20 L 15 20 M 9 20 L 4 20 L 4 15';
+  // stand-in
+  static readonly expand: string = 'M 14 4 L 20 4 L 20 10 M 20 4 L 13 11 M 10 20 L 4 20 L 4 14 M 4 20 L 11 13';
 }

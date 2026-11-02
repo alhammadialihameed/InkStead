@@ -1,0 +1,124 @@
+{
+  "string": [
+    {
+      "name": "display_eye_comfort",
+      "value": "Eye comfort"
+    },
+    {
+      "name": "display_schedule",
+      "value": "On a schedule"
+    },
+    {
+      "name": "display_from",
+      "value": "From"
+    },
+    {
+      "name": "display_to",
+      "value": "To"
+    },
+    {
+      "name": "display_strength",
+      "value": "Strength"
+    },
+    {
+      "name": "display_eye_comfort_hint",
+      "value": "A warm tint over the app with less blue light, easier on the eyes in the evening. Follows you to your other devices when sync is on."
+    },
+    {
+      "name": "display_this_device",
+      "value": "This device"
+    },
+    {
+      "name": "display_toolbar",
+      "value": "Toolbar"
+    },
+    {
+      "name": "display_eink",
+      "value": "E-ink mode"
+    },
+    {
+      "name": "display_eink_hint",
+      "value": "No animations, black on white and larger buttons, for e-paper screens. The toolbar and e-ink mode are kept on this device only."
+    },
+    {
+      "name": "display_top",
+      "value": "Top"
+    },
+    {
+      "name": "display_left",
+      "value": "Left"
+    },
+    {
+      "name": "display_right",
+      "value": "Right"
+    },
+    {
+      "name": "display_floating",
+      "value": "Floating"
+    },
+    {
+      "name": "display_customize_toolbar",
+      "value": "Customize toolbar"
+    },
+    {
+      "name": "display_done",
+      "value": "Done"
+    },
+    {
+      "name": "display_position",
+      "value": "Position"
+    },
+    {
+      "name": "display_on_toolbar",
+      "value": "On the toolbar"
+    },
+    {
+      "name": "display_add_tool",
+      "value": "Add a tool"
+    },
+    {
+      "name": "display_move_up",
+      "value": "Move up"
+    },
+    {
+      "name": "display_move_down",
+      "value": "Move down"
+    },
+    {
+      "name": "display_remove",
+      "value": "Remove"
+    },
+    {
+      "name": "display_more_tools",
+      "value": "More tools"
+    },
+    {
+      "name": "display_reset_toolbar",
+      "value": "Back to the default toolbar"
+    },
+    {
+      "name": "display_toolbar_hint",
+      "value": "Long-press and drag a tool to change the order. More tools always stays, so every tool is still in reach. The toolbar is kept on this device only."
+    },
+    {
+      "name": "eink_offer_title",
+      "value": "This looks like an e-ink device"
+    },
+    {
+      "name": "eink_offer_body",
+      "value": "Turn on e-ink mode for no animations, black on white and larger buttons? You can change it later in Settings."
+    },
+    {
+      "name": "eink_offer_on",
+      "value": "Turn on"
+    },
+    {
+      "name": "eink_offer_not_now",
+      "value": "Not now"
+    },
+    {
+      "name": "display_phone_toolbar",
+      "value": "On a phone the toolbar floats at the bottom and shows its first %d tools."
+    }
+  ]
+}

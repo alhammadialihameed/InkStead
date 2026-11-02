@@ -6,132 +6,19 @@
 //! advertisements, as Bonjour or NSD would on one network. The sessions
 //! themselves are real TCP connections with the Noise handshake.
 
-use std::collections::HashMap;
 use std::fs;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
-use inkstead_core::{LanAdapter, Library, OpenOptions, Transport};
+use inkstead_core::{Library, OpenOptions, Transport};
 
-// The fake network.
+#[path = "common/fake_lan.rs"]
+mod fake_lan;
 
-/// A service on the network: port, TXT and the adapter that advertises it.
-type Advertised = (u16, HashMap<String, String>, usize);
-
-#[derive(Default)]
-struct Net {
-    /// service name to (port, TXT, the advertising adapter).
-    services: Mutex<HashMap<String, Advertised>>,
-    browsers: Mutex<Vec<(usize, Weak<Library>)>>,
-    next: Mutex<usize>,
-}
-
-struct FakeAdapter {
-    net: Arc<Net>,
-    id: usize,
-    lib: Weak<Library>,
-    mine: Mutex<Option<String>>,
-}
-
-impl Net {
-    fn adapter(self: &Arc<Self>, lib: &Arc<Library>) -> Arc<dyn LanAdapter> {
-        let id = {
-            let mut n = self.next.lock().unwrap();
-            *n += 1;
-            *n
-        };
-        Arc::new(FakeAdapter {
-            net: Arc::clone(self),
-            id,
-            lib: Arc::downgrade(lib),
-            mine: Mutex::new(None),
-        })
-    }
-
-    /// Tells each browsing library except `from` (later, on another
-    /// thread, as a real browser would).
-    fn tell(&self, from: usize, f: impl Fn(&Library) + Send + 'static) {
-        let targets: Vec<Weak<Library>> = self
-            .browsers
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|(id, _)| *id != from)
-            .map(|(_, l)| l.clone())
-            .collect();
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(20));
-            for t in targets {
-                if let Some(lib) = t.upgrade() {
-                    f(&lib);
-                }
-            }
-        });
-    }
-}
-
-impl LanAdapter for FakeAdapter {
-    fn start_advertising(&self, service_name: &str, port: u16, txt: &HashMap<String, String>) {
-        assert_eq!(txt.get("v").map(String::as_str), Some("1"));
-        assert_eq!(txt.len(), 2, "only v and h: {txt:?}");
-        *self.mine.lock().unwrap() = Some(service_name.to_owned());
-        self.net
-            .services
-            .lock()
-            .unwrap()
-            .insert(service_name.to_owned(), (port, txt.clone(), self.id));
-        let (name, txt) = (service_name.to_owned(), txt.clone());
-        self.net.tell(self.id, move |lib| {
-            lib.lan_service_found(&name, "127.0.0.1", port, &txt)
-        });
-    }
-
-    fn stop_advertising(&self) {
-        let Some(name) = self.mine.lock().unwrap().take() else {
-            return;
-        };
-        self.net.services.lock().unwrap().remove(&name);
-        self.net
-            .tell(self.id, move |lib| lib.lan_service_lost(&name));
-    }
-
-    fn start_browsing(&self) {
-        {
-            let mut b = self.net.browsers.lock().unwrap();
-            b.retain(|(id, _)| *id != self.id);
-            b.push((self.id, self.lib.clone()));
-        }
-        let found: Vec<(String, u16, HashMap<String, String>)> = self
-            .net
-            .services
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|(_, (_, _, owner))| *owner != self.id)
-            .map(|(n, (p, t, _))| (n.clone(), *p, t.clone()))
-            .collect();
-        let lib = self.lib.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(20));
-            if let Some(lib) = lib.upgrade() {
-                for (n, p, t) in found {
-                    lib.lan_service_found(&n, "127.0.0.1", p, &t);
-                }
-            }
-        });
-    }
-
-    fn stop_browsing(&self) {
-        self.net
-            .browsers
-            .lock()
-            .unwrap()
-            .retain(|(id, _)| *id != self.id);
-    }
-}
+use fake_lan::Net;
 
 // Devices.
 
@@ -155,6 +42,7 @@ fn new_library() -> (Arc<Library>, tempfile::TempDir, tempfile::TempDir) {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -747,4 +635,48 @@ fn files_with_server_and_lan_download_once() {
         fs::read(c.root().join("text.pdf")).ok().as_deref() == Some(want.as_slice())
     });
     assert!(c.blob_stats_for_test().0 >= 1);
+}
+
+/// M9: folder colors and symbols, covers and pins reach the other device,
+/// and changes made on both devices at once all apply.
+#[test]
+fn folder_looks_and_pins_travel_over_the_lan() {
+    let net = Arc::new(Net::default());
+    let a = first_device(&net, "");
+    a.lib.create_folder("", "Biology").unwrap();
+    a.lib.create_note("", "Plan").unwrap();
+    let book = a.lib.create_notebook_in("", "Lab").unwrap();
+    let b = join(&net, &a, "Galaxy Tab");
+    wait_until("the folder on B", 10_000, || b.lib.item("Biology").is_ok());
+    wait_until("the notebook on B", 10_000, || {
+        b.lib.item(&book.path).is_ok()
+    });
+
+    a.lib.set_folder_color("Biology", Some("orange")).unwrap();
+    a.lib.set_pinned("Plan.md", true).unwrap();
+    b.lib.set_folder_symbol("Biology", Some("science")).unwrap();
+    let picture: Vec<u8> = [b"\x89PNG\r\n\x1a\n".as_slice(), &[5u8; 4000]].concat();
+    b.lib
+        .set_notebook_cover_image(&book.path, &picture, "png")
+        .unwrap();
+    a.lib.sync_now();
+    b.lib.sync_now();
+
+    for (name, lib) in [("A", &a.lib), ("B", &b.lib)] {
+        wait_until(&format!("the folder looks on {name}"), 20_000, || {
+            let folder = lib.item("Biology").unwrap();
+            folder.color.as_deref() == Some("orange") && folder.symbol.as_deref() == Some("science")
+        });
+        wait_until(&format!("the pin on {name}"), 20_000, || {
+            lib.pinned_items()
+                .unwrap()
+                .iter()
+                .map(|i| i.path.clone())
+                .collect::<Vec<_>>()
+                == ["Plan.md"]
+        });
+        wait_until(&format!("the cover on {name}"), 20_000, || {
+            lib.notebook_cover(&book.path, 300).as_deref() == Some(picture.as_slice())
+        });
+    }
 }

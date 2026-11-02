@@ -1,0 +1,124 @@
+{
+  "string": [
+    {
+      "name": "display_eye_comfort",
+      "value": "Oogcomfort"
+    },
+    {
+      "name": "display_schedule",
+      "value": "Volgens schema"
+    },
+    {
+      "name": "display_from",
+      "value": "Van"
+    },
+    {
+      "name": "display_to",
+      "value": "Tot"
+    },
+    {
+      "name": "display_strength",
+      "value": "Sterkte"
+    },
+    {
+      "name": "display_eye_comfort_hint",
+      "value": "Een warme tint over de app met minder blauw licht, prettiger voor de ogen in de avond. Gaat mee naar je andere apparaten als synchronisatie aanstaat."
+    },
+    {
+      "name": "display_this_device",
+      "value": "Dit apparaat"
+    },
+    {
+      "name": "display_toolbar",
+      "value": "Werkbalk"
+    },
+    {
+      "name": "display_eink",
+      "value": "E-inkmodus"
+    },
+    {
+      "name": "display_eink_hint",
+      "value": "Geen animaties, zwart op wit en grotere knoppen, voor e-paperschermen. De werkbalk en e-inkmodus worden alleen op dit apparaat bewaard."
+    },
+    {
+      "name": "display_top",
+      "value": "Boven"
+    },
+    {
+      "name": "display_left",
+      "value": "Links"
+    },
+    {
+      "name": "display_right",
+      "value": "Rechts"
+    },
+    {
+      "name": "display_floating",
+      "value": "Zwevend"
+    },
+    {
+      "name": "display_customize_toolbar",
+      "value": "Werkbalk aanpassen"
+    },
+    {
+      "name": "display_done",
+      "value": "Klaar"
+    },
+    {
+      "name": "display_position",
+      "value": "Positie"
+    },
+    {
+      "name": "display_on_toolbar",
+      "value": "Op de werkbalk"
+    },
+    {
+      "name": "display_add_tool",
+      "value": "Gereedschap toevoegen"
+    },
+    {
+      "name": "display_move_up",
+      "value": "Omhoog"
+    },
+    {
+      "name": "display_move_down",
+      "value": "Omlaag"
+    },
+    {
+      "name": "display_remove",
+      "value": "Weghalen"
+    },
+    {
+      "name": "display_more_tools",
+      "value": "Meer gereedschap"
+    },
+    {
+      "name": "display_reset_toolbar",
+      "value": "Terug naar de standaardwerkbalk"
+    },
+    {
+      "name": "display_toolbar_hint",
+      "value": "Houd een gereedschap ingedrukt en sleep om de volgorde te wijzigen. Meer gereedschap blijft altijd staan, zodat elk gereedschap bereikbaar blijft. De werkbalk wordt alleen op dit apparaat bewaard."
+    },
+    {
+      "name": "eink_offer_title",
+      "value": "Dit lijkt een e-inkapparaat"
+    },
+    {
+      "name": "eink_offer_body",
+      "value": "E-inkmodus aanzetten voor geen animaties, zwart op wit en grotere knoppen? Je kunt dit later wijzigen in Instellingen."
+    },
+    {
+      "name": "eink_offer_on",
+      "value": "Aanzetten"
+    },
+    {
+      "name": "eink_offer_not_now",
+      "value": "Niet nu"
+    },
+    {
+      "name": "display_phone_toolbar",
+      "value": "Op een telefoon zweeft de werkbalk onderaan en toont hij de eerste %d gereedschappen."
+    }
+  ]
+}

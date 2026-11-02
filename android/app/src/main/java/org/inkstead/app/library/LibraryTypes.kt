@@ -31,6 +31,21 @@ data class LibraryItem(
     val childCount: Int = 0,
     /** Notebooks only, for opening them in the notebook editor. */
     val notebookId: String? = null,
+    /** M8: an encrypted note (`X.md.age`, [name] without the ending) or folder (SYN-23). */
+    val encrypted: Boolean = false,
+    /** M9: a folder's color, a palette name from the core (`red` … `gray`); null for none. */
+    val color: String? = null,
+    /** M9: a folder's symbol (`star` … `pencil`); null for none. */
+    val symbol: String? = null,
+    /** M9: a notebook's cover: `page`, `builtin:<id>` or `image:assets/…`; null for the default. */
+    val cover: String? = null,
+    /** M9: pinned to the top of its folder and to the home screen. */
+    val pinned: Boolean = false,
+    /**
+     * M9: a locked notebook that may not open now, while titles of locked notebooks are hidden
+     * (the core decides, PAG-25): show "Locked notebook" instead of [name].
+     */
+    val titleHidden: Boolean = false,
 )
 
 enum class SortField { Name, Modified, Created, Size, Kind }

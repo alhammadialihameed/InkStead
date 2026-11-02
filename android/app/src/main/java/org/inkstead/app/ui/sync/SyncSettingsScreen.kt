@@ -103,6 +103,8 @@ fun SyncSettingsScreen(
     onLibraryChanged: () -> Unit,
     startPage: SyncPage = SyncPage.Main,
     openAddDevice: Boolean = false,
+    /** M8: opens the share sheet of this library; null when this build has no sharing. */
+    onShareLibrary: (() -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
@@ -179,6 +181,7 @@ fun SyncSettingsScreen(
                             onDiagnostics = { diagnostics = true },
                             onRevoked = { name -> scope.launch { snackbar.showSnackbar(context.getString(R.string.sync_revoked, isolate(name))) } },
                             onFailed = ::failed,
+                            onShareLibrary = onShareLibrary,
                         )
                     } else {
                         SyncOff(
@@ -308,6 +311,7 @@ private fun SyncOn(
     onDiagnostics: () -> Unit,
     onRevoked: (String) -> Unit,
     onFailed: (Throwable) -> Unit,
+    onShareLibrary: (() -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
@@ -352,6 +356,20 @@ private fun SyncOn(
     }
 
     TransportsSection(repository, onFailed)
+
+    // M8: other people in this library (SYN-24).
+    if (onShareLibrary != null) {
+        Spacer(Modifier.height(Spacing.s4))
+        Card {
+            NavRow(
+                icon = R.drawable.ic_share,
+                title = stringResource(R.string.collab_share_library),
+                detail = stringResource(R.string.collab_share_library_detail),
+                onClick = onShareLibrary,
+                tag = "syncShareLibrary",
+            )
+        }
+    }
 
     SectionTitle(stringResource(R.string.sync_devices))
     Card {

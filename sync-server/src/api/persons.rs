@@ -42,6 +42,8 @@ pub fn record_json(r: &SignedRecord) -> Value {
 pub struct CreatePerson {
     identity_pk: String,
     invite: Option<String>,
+    /// An open space invite id (collaboration).
+    space_invite: Option<String>,
     device_entry: RecordJson,
     challenge: String,
     time_ms: i64,
@@ -128,6 +130,10 @@ pub async fn create(
                 device_pk: device_pk.clone(),
                 box_pk: entry.box_pk,
                 invite_hash: req.invite.as_deref().map(secret_hash),
+                space_invite: match req.space_invite.as_deref() {
+                    Some(id) => Some(decode(id, 16, "space_invite")?),
+                    None => None,
+                },
                 require_invite,
                 max_persons: state.cfg.max_persons,
             },

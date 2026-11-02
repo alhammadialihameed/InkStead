@@ -106,23 +106,39 @@ struct EntryTile: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
             ZStack {
                 switch entry.kind {
+                case .notebook where entry.encrypted:
+                    // No cover colour from the notebook: just the lock (SYN-23).
+                    coverShape.fill(colors.accentContainer)
+                        .overlay {
+                            Image(systemName: entry.locked ? "lock.shield.fill" : "lock.fill")
+                                .font(.system(size: 30, weight: .semibold))
+                                .foregroundStyle(colors.onAccentContainer)
+                        }
+                case .notebook where entry.cover != nil:
+                    NotebookCoverArt(entry: entry)
                 case .notebook:
                     coverShape.fill(CoverColor.color(for: entry.notebookID ?? entry.path))
                 case .note:
                     NoteCard(entry: entry)
                 case .folder:
-                    FolderArt(isTarget: isDropTarget)
+                    FolderTileArt(entry: entry, isTarget: isDropTarget)
                 case .file:
                     FileArt(entry: entry)
                 }
             }
             .aspectRatio(0.75, contentMode: .fit)
+            .overlay(alignment: .topTrailing) {
+                if entry.encrypted { EncryptedBadge(locked: entry.locked).padding(Tokens.Spacing.s2) }
+            }
+            .overlay(alignment: .topLeading) {
+                if entry.pinned { PinBadge().padding(Tokens.Spacing.s2) }
+            }
             .padding(.bottom, Tokens.Spacing.s1)
 
-            Text(entry.name)
+            Text(verbatim: entry.shownName)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
-                .lineLimit(2)
+                .lineLimit(wrappingAtLargeSizes: 2)
             EntryMeta(entry: entry)
                 .font(.caption)
                 .foregroundStyle(colors.onSurfaceMuted)
@@ -150,10 +166,16 @@ private struct NoteCard: View {
             )
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                    Text(entry.name)
+                    Text(verbatim: entry.shownName)
                         .font(.reading(.subheadline, weight: .semibold))
                         .foregroundStyle(colors.onSurface)
                         .lineLimit(2)
+                    if entry.encrypted {
+                        // No preview: the text stays encrypted (SYN-23).
+                        Label(EL.tr("Encrypted"), systemImage: "lock.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                         Text(verbatim: line)
                             .font(.system(size: 10))
@@ -164,38 +186,22 @@ private struct NoteCard: View {
                         Text(verbatim: tags.joined(separator: " "))
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(colors.accent)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                     }
                 }
                 .padding(Tokens.Spacing.s3)
             }
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
             .task(id: "\(entry.path)#\(entry.modifiedMs)") {
-                guard let backend = store.backend else { return }
+                guard let backend = store.backend, !entry.encrypted else {
+                    lines = []
+                    tags = []
+                    return
+                }
                 let path = entry.path
                 let text = await Task.detached(priority: .utility) { backend.preview(of: path) }.value ?? ""
                 lines = MarkdownPreview.lines(text, count: 3, title: entry.name)
                 tags = MarkdownPreview.tags(text, count: 2)
-            }
-    }
-}
-
-private struct FolderArt: View {
-    var isTarget: Bool
-
-    @Environment(\.inkColors) private var colors
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-            .fill(isTarget ? colors.accentContainer : colors.surfaceSunken)
-            .overlay(
-                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                    .strokeBorder(isTarget ? colors.accent : colors.outline, lineWidth: isTarget ? 2 : 1)
-            )
-            .overlay {
-                Image(systemName: "folder.fill")
-                    .font(.system(size: 44))
-                    .foregroundStyle(isTarget ? colors.accent : colors.onSurfaceMuted.opacity(0.6))
             }
     }
 }
@@ -266,15 +272,35 @@ struct EntryRow: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Image(systemName: entry.kind == .folder && isDropTarget ? "folder.fill" : entry.kind.systemImage)
-                .font(.body)
-                .foregroundStyle(entry.kind == .notebook ? CoverColor.color(for: entry.notebookID ?? entry.path) : colors.accent)
-                .frame(width: 28)
+            Group {
+                if entry.kind == .folder {
+                    FolderGlyph(entry: entry, filled: isDropTarget, fallback: colors.accent)
+                } else {
+                    Image(systemName: entry.kind.systemImage)
+                        .foregroundStyle(entry.kind == .notebook ? notebookTint : colors.accent)
+                }
+            }
+            .font(.body)
+            .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.name)
-                    .font(.body)
-                    .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
+                HStack(spacing: Tokens.Spacing.s1) {
+                    Text(verbatim: entry.shownName)
+                        .font(.body)
+                        .foregroundStyle(colors.onSurface)
+                        .lineLimit(wrappingAtLargeSizes: 1)
+                    if entry.encrypted {
+                        Image(systemName: "lock.fill")
+                            .font(.caption)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityLabel(Text(verbatim: EL.tr("Encrypted")))
+                    }
+                    if entry.pinned {
+                        Image(systemName: "pin.fill")
+                            .font(.caption)
+                            .foregroundStyle(colors.accent)
+                            .accessibilityLabel(Text(verbatim: LK.tr("Pinned")))
+                    }
+                }
                 HStack(spacing: Tokens.Spacing.s1) {
                     Text(entry.kind.title)
                     Text(verbatim: "·")
@@ -290,7 +316,7 @@ struct EntryRow: View {
                 }
                 .font(.caption)
                 .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
             }
             Spacer(minLength: 0)
             if entry.kind == .folder {
@@ -303,6 +329,14 @@ struct EntryRow: View {
         .contentShape(Rectangle())
         .background(isDropTarget ? colors.accentContainer.opacity(0.6) : Color.clear)
         .accessibilityElement(children: .combine)
+    }
+
+    /// A built-in cover's color, or the notebook's plain cover color.
+    private var notebookTint: Color {
+        if case .builtin(let id) = entry.notebookCover, let cover = BuiltinCoverInfo.known.first(where: { $0.id == id }) {
+            return cover.swatch
+        }
+        return CoverColor.color(for: entry.notebookID ?? entry.path)
     }
 }
 
@@ -325,10 +359,18 @@ struct RecentTile: View {
             }
             .frame(width: 44, height: 58)
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.name)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
+                HStack(spacing: Tokens.Spacing.s1) {
+                    Text(verbatim: entry.shownName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .lineLimit(wrappingAtLargeSizes: 1)
+                    if entry.encrypted {
+                        Image(systemName: "lock.fill")
+                            .font(.caption2)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityLabel(Text(verbatim: EL.tr("Encrypted")))
+                    }
+                }
                 // When it was opened or edited here, not the file's date (item
                 // C2); the same label as the tiles and rows.
                 ActivityText(entry: entry)
@@ -354,6 +396,23 @@ struct RecentTile: View {
         formatter.dateTimeStyle = .named
         formatter.locale = locale
         return formatter.localizedString(for: min(date, now), relativeTo: now)
+    }
+}
+
+/// The small lock on the tile of an encrypted note or folder (SYN-23).
+struct EncryptedBadge: View {
+    /// M9: a locked notebook, which asks for Face ID each time (PAG-25).
+    var locked = false
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Image(systemName: locked ? "lock.shield.fill" : "lock.fill")
+            .font(.system(size: 11, weight: .bold))
+            .foregroundStyle(colors.onAccentContainer)
+            .frame(width: 24, height: 24)
+            .background(Circle().fill(colors.accentContainer))
+            .accessibilityLabel(Text(verbatim: locked ? EL.tr("Locked notebook") : EL.tr("Encrypted")))
     }
 }
 

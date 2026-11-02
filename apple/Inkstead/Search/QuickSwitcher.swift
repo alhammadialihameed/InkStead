@@ -141,7 +141,7 @@ private struct SwitcherRow: View {
             Image(systemName: entry.kind.systemImage)
                 .foregroundStyle(entry.kind == .notebook ? CoverColor.color(for: entry.notebookID ?? entry.path) : colors.accent)
                 .frame(width: 24)
-            Text(verbatim: entry.name)
+            Text(verbatim: entry.shownName)
                 .foregroundStyle(colors.onSurface)
                 .lineLimit(1)
             Spacer(minLength: Tokens.Spacing.s2)

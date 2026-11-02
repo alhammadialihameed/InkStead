@@ -24,6 +24,25 @@ export class Breakpoints {
     return breakpoint === Breakpoints.LG;
   }
 
+  /** A phone (M9, design/phone.md): one pane, panels as sheets, the floating tray. */
+  static isPhone(breakpoint: string): boolean {
+    return breakpoint === Breakpoints.SM;
+  }
+
+  /** How many tools a phone's tray shows; the tools button (More tools) is always there. */
+  static readonly PHONE_TRAY_TOOLS: number = 7;
+
+  /** Where the toolbar goes: a phone has no room beside the page, so it floats. */
+  static toolbarPosition(breakpoint: string, chosen: string): string {
+    return Breakpoints.isPhone(breakpoint) ? 'floating' : chosen;
+  }
+
+  /** The tray's tools from this device's toolbar, without "more"; a phone keeps the first seven. */
+  static trayTools(tools: string[], compact: boolean): string[] {
+    const own = tools.filter((t: string) => t !== 'more');
+    return compact ? own.slice(0, Breakpoints.PHONE_TRAY_TOOLS) : own;
+  }
+
   /** Columns of the library grid. */
   static gridColumns(breakpoint: string): number {
     if (breakpoint === Breakpoints.LG) {

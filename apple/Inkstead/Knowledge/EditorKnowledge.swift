@@ -323,7 +323,7 @@ struct DailyNoteBar: View {
                             .foregroundStyle(colors.onSurfaceMuted)
                     }
                     Button { open(DayString.make(picked)) } label: { Text(k: "Open") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.inkProminent)
                 }
                 .padding()
                 .frame(minWidth: 320)

@@ -44,6 +44,10 @@ png = "=0.18.1"
 zip = { version = "=9.1.2", default-features = false, features = ["deflate-flate2"] }
 flate2 = { version = "=1.1.10", default-features = false, features = ["rust_backend"] }
 roxmltree = "=0.21.2"
+quick-xml = "=0.42.0"
+md-5 = "=0.11.0"
+# M8: Notability notebooks are binary property lists (MIT).
+plist = { version = "=1.10.3", default-features = false }
 sha2 = "=0.11.1"
 rustybuzz = "=0.20.1"
 unicode-bidi = "=0.3.18"
@@ -59,8 +63,17 @@ rstar = "=0.13.0"
 cc = "=1.10.0"
 # M4 planners: ISO weeks and the Hijri Umm al-Qura calendar (Unicode-3.0).
 icu_calendar = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+# M8: per-file encryption in the age format (MIT or Apache-2.0) and the
+# password strength meter (MIT).
+age = { version = "=0.11.2", default-features = false, features = ["armor"] }
+zxcvbn = { version = "=3.1.1", default-features = false }
 # M7 study: FSRS-6 scheduling and on-device training (BSD-3-Clause).
 fsrs = { version = "=6.6.2", default-features = false }
+# M9: OneNote sections (.one, MS-ONESTORE and MS-ONE, MPL-2.0) and the
+# cabinet archives of OneNote packages (.onepkg, MIT).
+onenote_parser = { version = "=2.1.0", default-features = false, features = ["native-fs"] }
+cab = "=0.6.0"
+typed-path = { version = "=0.12.4", default-features = false, features = ["std"] }
 
 [profile.release]
 lto = true

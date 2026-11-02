@@ -468,6 +468,24 @@ impl Library {
         if tree.entry(&item).is_none_or(|e| e.trashed_at.is_none()) {
             return Ok(());
         }
+        // Deleted for good: the versions of its notes go too.
+        for doc in self.docs_of(&tree, &item)? {
+            self.history().forget(&doc)?;
+        }
+        // And the versions of the annotations and ink of its documents.
+        for sub in tree.subtree(&item) {
+            if tree
+                .entry(&sub)
+                .is_some_and(|e| e.kind == crate::tree::ItemKind::File)
+            {
+                self.history().forget(&crate::docann::ann_doc_id(&sub))?;
+                let ink = crate::document::ink_notebook_id(&sub);
+                for page in self.notebook_page_ids(&ink)? {
+                    self.history()
+                        .forget(&crate::doc::page::page_doc_id(&page))?;
+                }
+            }
+        }
         self.manifest
             .remove(&tree.subtree(&item), crate::crdt::origin::LOCAL_UI);
         self.commit_manifest()?;

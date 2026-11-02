@@ -812,6 +812,29 @@
         }
       }
     },
+    "A backup opens as a new library. Sync is off in it until you turn it on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A backup opens as a new library. Sync is off in it until you turn it on."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een reservekopie opent als nieuwe bibliotheek. Synchronisatie staat daarin uit tot je die aanzet."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُفتح النسخة الاحتياطية كمكتبة جديدة. تبقى المزامنة فيها متوقفة حتى تشغّلها."
+          }
+        }
+      }
+    },
     "A4" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1265,6 +1288,29 @@
         }
       }
     },
+    "App password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App password"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-wachtwoord"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كلمة مرور التطبيق"
+          }
+        }
+      }
+    },
     "Appearance" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1396,6 +1442,29 @@
         }
       }
     },
+    "Automatic backup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic backup"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatische reservekopie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النسخ الاحتياطي التلقائي"
+          }
+        }
+      }
+    },
     "Away from home, a personal hotspot from your phone is a network as well." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1449,6 +1518,121 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "العودة إلى كل الملاحظات"
+          }
+        }
+      }
+    },
+    "Back up now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back up now"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak nu een reservekopie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انسخ احتياطيًا الآن"
+          }
+        }
+      }
+    },
+    "Back up this library to your own WebDAV server or Nextcloud. Each backup is one .zip with your notes and their history." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back up this library to your own WebDAV server or Nextcloud. Each backup is one .zip with your notes and their history."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak een reservekopie van deze bibliotheek op je eigen WebDAV-server of Nextcloud. Elke reservekopie is één .zip met je notities en hun geschiedenis."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انسخ هذه المكتبة احتياطيًا إلى خادم WebDAV الخاص بك أو إلى Nextcloud. كل نسخة احتياطية ملف ‎.zip واحد فيه ملاحظاتك وسجلّها."
+          }
+        }
+      }
+    },
+    "Back up to your own server" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back up to your own server"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservekopie op je eigen server"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انسخ احتياطيًا إلى خادمك الخاص"
+          }
+        }
+      }
+    },
+    "Backing up…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backing up…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservekopie maken…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ النسخ الاحتياطي…"
+          }
+        }
+      }
+    },
+    "Backup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservekopie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النسخ الاحتياطي"
           }
         }
       }
@@ -2098,6 +2282,29 @@
         }
       }
     },
+    "Connect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbind"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اتصال"
+          }
+        }
+      }
+    },
     "Connect to your server" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2602,6 +2809,29 @@
         }
       }
     },
+    "Decrypt the text in Evernote and export the note again to bring it over." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decrypt the text in Evernote and export the note again to bring it over."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontsleutel de tekst in Evernote en exporteer de notitie opnieuw om hem mee te nemen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فُكّ تشفير النص في Evernote ثم صدّر الملاحظة من جديد لنقله."
+          }
+        }
+      }
+    },
     "Delete" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2899,6 +3129,29 @@
         }
       }
     },
+    "Disconnect from the server?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect from the server?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loskoppelen van de server?"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قطع الاتصال بالخادم؟"
+          }
+        }
+      }
+    },
     "Dismiss" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3139,6 +3392,29 @@
         }
       }
     },
+    "Embedded content left out: %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Embedded content left out: %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingesloten inhoud weggelaten: %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "محتوى مضمَّن لم يُستورد: %lld"
+          }
+        }
+      }
+    },
     "Empty the trash?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3196,6 +3472,29 @@
         }
       }
     },
+    "Encrypted text left out: %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypted text left out: %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versleutelde tekst weggelaten: %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نص مشفّر لم يُستورد: %lld"
+          }
+        }
+      }
+    },
     "English" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3209,6 +3508,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "English"
+          }
+        }
+      }
+    },
+    "Enter the app password again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the app password again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vul het app-wachtwoord opnieuw in."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل كلمة مرور التطبيق مرة أخرى."
           }
         }
       }
@@ -3287,6 +3609,29 @@
         }
       }
     },
+    "Every day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every day"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elke dag"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل يوم"
+          }
+        }
+      }
+    },
     "Every option is end-to-end encrypted. Nobody, including us, can read your notes." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3306,6 +3651,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "كل خيار مشفّر من طرف إلى طرف. لا أحد يستطيع قراءة ملاحظاتك، ولا نحن."
+          }
+        }
+      }
+    },
+    "Every week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every week"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elke week"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل أسبوع"
           }
         }
       }
@@ -3565,6 +3933,29 @@
         }
       }
     },
+    "Export a notebook as .enex" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export a notebook as .enex"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporteer een notitieboek als .enex"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صدّر دفترًا بصيغة ‎.enex"
+          }
+        }
+      }
+    },
     "Export as PDF" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3607,6 +3998,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تصدير سجل التشخيص"
+          }
+        }
+      }
+    },
+    "Export notebooks as PDF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export notebooks as PDF"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporteer notitieboeken als PDF"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صدّر الدفاتر بصيغة PDF"
+          }
+        }
+      }
+    },
+    "Export notes as PDF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export notes as PDF"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporteer notities als PDF"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صدّر الملاحظات بصيغة PDF"
           }
         }
       }
@@ -3799,25 +4236,25 @@
         }
       }
     },
-    "For a library that syncs through Google Drive or Dropbox. Your notes, pens and settings come over from your other device." : {
+    "For a library that syncs through Google Drive, OneDrive or Dropbox. Your notes, pens and settings come over from your other device." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For a library that syncs through Google Drive or Dropbox. Your notes, pens and settings come over from your other device."
+            "value" : "For a library that syncs through Google Drive, OneDrive or Dropbox. Your notes, pens and settings come over from your other device."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voor een bibliotheek die via Google Drive of Dropbox synchroniseert. Je notities, pennen en instellingen komen van je andere apparaat."
+            "value" : "Voor een bibliotheek die via Google Drive, OneDrive of Dropbox synchroniseert. Je notities, pennen en instellingen komen van je andere apparaat."
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لمكتبة تُزامَن عبر Google Drive أو Dropbox. تنتقل ملاحظاتك وأقلامك وإعداداتك من جهازك الآخر."
+            "value" : "لمكتبة تُزامَن عبر Google Drive أو OneDrive أو Dropbox. تنتقل ملاحظاتك وأقلامك وإعداداتك من جهازك الآخر."
           }
         }
       }
@@ -3852,6 +4289,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "قلم حبر"
+          }
+        }
+      }
+    },
+    "Frames and embedded objects do not come over. The rest of the note does." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frames and embedded objects do not come over. The rest of the note does."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frames en ingesloten objecten komen niet mee. De rest van de notitie wel."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإطارات والكائنات المضمَّنة لا تُنقل. بقية الملاحظة تُنقل."
           }
         }
       }
@@ -3955,6 +4415,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "من كل الملاحظات"
+          }
+        }
+      }
+    },
+    "From another app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From another app"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uit een andere app"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "من تطبيق آخر"
           }
         }
       }
@@ -4683,6 +5166,52 @@
         }
       }
     },
+    "Imported from Evernote into the folder %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imported from Evernote into the folder %@."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uit Evernote geïmporteerd in de map %@."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استُورد من Evernote إلى المجلد %@."
+          }
+        }
+      }
+    },
+    "Imported from OneNote into the folder %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imported from OneNote into the folder %@."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uit OneNote geïmporteerd in de map %@."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استُورد من OneNote إلى المجلد %@."
+          }
+        }
+      }
+    },
     "Indent" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4947,6 +5476,29 @@
         }
       }
     },
+    "It opens as a new library. The library on this iPad is kept aside, as when joining another library." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It opens as a new library. The library on this iPad is kept aside, as when joining another library."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hij opent als nieuwe bibliotheek. De bibliotheek op deze iPad wordt apart bewaard, zoals bij het aansluiten op een andere bibliotheek."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُفتح كمكتبة جديدة. تُحفظ المكتبة الموجودة على هذا الـ iPad جانبًا، كما عند الانضمام إلى مكتبة أخرى."
+          }
+        }
+      }
+    },
     "Italic" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5142,6 +5694,29 @@
         }
       }
     },
+    "Keeps the last 7 daily, 4 weekly and 12 monthly backups." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keeps the last 7 daily, 4 weekly and 12 monthly backups."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewaart de laatste 7 dagelijkse, 4 wekelijkse en 12 maandelijkse reservekopieën."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتفظ بآخر 7 نسخ يومية و4 أسبوعية و12 شهرية."
+          }
+        }
+      }
+    },
     "Kind" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5212,6 +5787,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "التحديد الحر"
+          }
+        }
+      }
+    },
+    "Last backup: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last backup: %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laatste reservekopie: %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "آخر نسخة احتياطية: %@"
           }
         }
       }
@@ -5446,6 +6044,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الروابط الصادرة"
+          }
+        }
+      }
+    },
+    "Links to notes outside the export: %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links to notes outside the export: %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links naar notities buiten de export: %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "روابط إلى ملاحظات خارج التصدير: %lld"
           }
         }
       }
@@ -5896,6 +6517,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لم يستجب الخادم خلال 10 ثوانٍ."
+          }
+        }
+      }
+    },
+    "No backup yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No backup yet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen reservekopie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد نسخة احتياطية بعد"
+          }
+        }
+      }
+    },
+    "No backups on this server yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No backups on this server yet."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen reservekopieën op deze server."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد نسخ احتياطية على هذا الخادم بعد."
           }
         }
       }
@@ -6621,6 +7288,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "زيتوني"
+          }
+        }
+      }
+    },
+    "On Nextcloud, make an app password under Settings › Security. It stays in the Keychain on this iPad." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On Nextcloud, make an app password under Settings › Security. It stays in the Keychain on this iPad."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak in Nextcloud een app-wachtwoord onder Instellingen › Beveiliging. Het blijft in de sleutelhanger op deze iPad."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في Nextcloud، أنشئ كلمة مرور للتطبيق من الإعدادات › الأمان. تبقى في سلسلة المفاتيح على هذا الـ iPad."
           }
         }
       }
@@ -7432,6 +8122,75 @@
         }
       }
     },
+    "Pick a section (.one), a notebook (.onepkg) or a web page (.mht)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a section (.one), a notebook (.onepkg) or a web page (.mht)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een sectie (.one), een notitieblok (.onepkg) of een webpagina (.mht)"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر قسمًا (‎.one) أو دفترًا (‎.onepkg) أو صفحة ويب (‎.mht)"
+          }
+        }
+      }
+    },
+    "Pick its folder of Markdown notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick its folder of Markdown notes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies de map met Markdown-notities"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر مجلد ملاحظات Markdown"
+          }
+        }
+      }
+    },
+    "Pictures or files missing from the export: %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pictures or files missing from the export: %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afbeeldingen of bestanden die in de export ontbreken: %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صور أو ملفات غير موجودة في التصدير: %lld"
+          }
+        }
+      }
+    },
     "Pin a note to keep it here." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7888,6 +8647,29 @@
         }
       }
     },
+    "Remove access any time in your Microsoft account, under Privacy › App access." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove access any time in your Microsoft account, under Privacy › App access."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trek de toegang altijd in in je Microsoft-account, onder Privacy › App-toegang."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أزِل الوصول في أي وقت من حساب Microsoft، ضمن الخصوصية › وصول التطبيقات."
+          }
+        }
+      }
+    },
     "Remove access any time on dropbox.com, under Settings › Connected apps." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7947,6 +8729,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إزالة الهامش"
+          }
+        }
+      }
+    },
+    "Remove the password in OneNote (Review, Password), then export the section again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the password in OneNote (Review, Password), then export the section again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwijder het wachtwoord in OneNote (Controleren, Wachtwoord) en exporteer de sectie opnieuw."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أزل كلمة المرور في OneNote (مراجعة، كلمة المرور)، ثم صدّر القسم مرة أخرى."
           }
         }
       }
@@ -8019,6 +8824,29 @@
         }
       }
     },
+    "Restore from a backup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore from a backup"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zet een reservekopie terug"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استعادة من نسخة احتياطية"
+          }
+        }
+      }
+    },
     "Restore library" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8038,6 +8866,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استعادة المكتبة"
+          }
+        }
+      }
+    },
+    "Restore this backup?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore this backup?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze reservekopie terugzetten?"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استعادة هذه النسخة الاحتياطية؟"
           }
         }
       }
@@ -8101,6 +8952,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تعذّرت الاستعادة"
+          }
+        }
+      }
+    },
+    "Restoring…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restoring…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terugzetten…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الاستعادة…"
           }
         }
       }
@@ -9819,6 +10693,29 @@
         }
       }
     },
+    "The note showed them, but the export did not contain them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The note showed them, but the export did not contain them."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De notitie toonde ze, maar ze zaten niet in de export."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كانت الملاحظة تعرضها، لكن التصدير لم يتضمنها."
+          }
+        }
+      }
+    },
     "The PDF as it came in, without your notes." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9878,6 +10775,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تتغير لغة التطبيق فورًا، أما قوائم النظام فتتبعها بعد التشغيل التالي."
+          }
+        }
+      }
+    },
+    "The backups on it stay." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The backups on it stay."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De reservekopieën erop blijven staan."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى النسخ الاحتياطية عليه."
           }
         }
       }
@@ -10060,6 +10980,29 @@
         }
       }
     },
+    "The server refused the user name or app password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server refused the user name or app password."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De server weigerde de gebruikersnaam of het app-wachtwoord."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رفض الخادم اسم المستخدم أو كلمة مرور التطبيق."
+          }
+        }
+      }
+    },
     "The sign-in page could not be opened." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10228,6 +11171,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تُنقل إلى مجلد باسم «%@» في المكتبة التي تنضم إليها وتُزامَن مع أجهزتك الأخرى."
+          }
+        }
+      }
+    },
+    "They still open the other app. Export those notes too to link them here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They still open the other app. Export those notes too to link them here."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze openen nog de andere app. Exporteer die notities ook om ze hier te koppelen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما زالت تفتح التطبيق الآخر. صدّر تلك الملاحظات أيضًا لربطها هنا."
           }
         }
       }
@@ -11493,6 +12459,29 @@
         }
       }
     },
+    "User name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User name"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebruikersnaam"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسم المستخدم"
+          }
+        }
+      }
+    },
     "Uses your own inkstead-sync server. Free and open source." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11695,6 +12684,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "صفحة ويب بصيغة PDF"
+          }
+        }
+      }
+    },
+    "WebDAV or Nextcloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebDAV or Nextcloud"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebDAV of Nextcloud"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebDAV أو Nextcloud"
           }
         }
       }
@@ -12354,6 +13366,1980 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "فُتحت أو عُدّلت اليوم"
+          }
+        }
+      }
+    },
+    "Exporting…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporting…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporteren…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ التصدير…"
+          }
+        }
+      }
+    },
+    "Importing…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importing…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importeren…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الاستيراد…"
+          }
+        }
+      }
+    },
+    "PDF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF"
+          }
+        }
+      }
+    },
+    "PNG images" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNG images"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNG-afbeeldingen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صور PNG"
+          }
+        }
+      }
+    },
+    "Markdown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markdown"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markdown"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markdown"
+          }
+        }
+      }
+    },
+    ".zip archive" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".zip archive"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".zip-archief"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أرشيف ‎.zip"
+          }
+        }
+      }
+    },
+    "Files…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestanden…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملفات…"
+          }
+        }
+      }
+    },
+    "Obsidian vault or folder…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obsidian vault or folder…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obsidian-kluis of map…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خزنة Obsidian أو مجلد…"
+          }
+        }
+      }
+    },
+    ".zip archive…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".zip archive…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".zip-archief…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أرشيف ‎.zip…"
+          }
+        }
+      }
+    },
+    "Export library as .zip" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export library as .zip"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bibliotheek exporteren als .zip"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصدير المكتبة بصيغة ‎.zip"
+          }
+        }
+      }
+    },
+    "Export folder as .zip" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export folder as .zip"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map exporteren als .zip"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصدير المجلد بصيغة ‎.zip"
+          }
+        }
+      }
+    },
+    "%@ is in your library" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is in your library"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ staat in je bibliotheek"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‏%@ موجود الآن في مكتبتك"
+          }
+        }
+      }
+    },
+    "Imported from an Obsidian vault into the folder %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imported from an Obsidian vault into the folder %@."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geïmporteerd uit een Obsidian-kluis in de map %@."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استُورد من خزنة Obsidian إلى المجلد %@."
+          }
+        }
+      }
+    },
+    "Imported from an Inkstead export into the folder %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imported from an Inkstead export into the folder %@."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geïmporteerd uit een Inkstead-export in de map %@."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استُورد من ملف تصدير Inkstead إلى المجلد %@."
+          }
+        }
+      }
+    },
+    "Imported into the folder %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imported into the folder %@."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geïmporteerd in de map %@."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استُورد إلى المجلد %@."
+          }
+        }
+      }
+    },
+    "Pictures and files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pictures and files"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afbeeldingen en bestanden"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصور والملفات"
+          }
+        }
+      }
+    },
+    "Links updated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links updated"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links bijgewerkt"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "روابط محدَّثة"
+          }
+        }
+      }
+    },
+    "Everything came over. Nothing needs a look." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything came over. Nothing needs a look."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles is overgekomen. Er hoeft niets nagekeken te worden."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نُقل كل شيء. لا شيء يحتاج إلى مراجعة."
+          }
+        }
+      }
+    },
+    "Things to look at" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Things to look at"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Om na te kijken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أمور تحتاج إلى مراجعة"
+          }
+        }
+      }
+    },
+    "Save full report" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save full report"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volledig rapport bewaren"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ التقرير كاملًا"
+          }
+        }
+      }
+    },
+    "Show in library" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in library"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toon in bibliotheek"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض في المكتبة"
+          }
+        }
+      }
+    },
+    "Import report" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import report"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importrapport"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تقرير الاستيراد"
+          }
+        }
+      }
+    },
+    "Links that reach nothing: %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links that reach nothing: %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links die nergens heen gaan: %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "روابط لا تؤدي إلى شيء: %lld"
+          }
+        }
+      }
+    },
+    "They pointed at notes or files that were not in the import. Tapping one creates the note." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They pointed at notes or files that were not in the import. Tapping one creates the note."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze wezen naar notities of bestanden die niet in de import zaten. Tik op zo'n link om de notitie te maken."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كانت تشير إلى ملاحظات أو ملفات لم تكن ضمن الاستيراد. اضغط على أحدها لإنشاء الملاحظة."
+          }
+        }
+      }
+    },
+    "Left out for safety: %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left out for safety: %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voor de veiligheid weggelaten: %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُذفت حفاظًا على الأمان: %lld"
+          }
+        }
+      }
+    },
+    "Their path pointed outside the folder, or they were links to other places on the device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Their path pointed outside the folder, or they were links to other places on the device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hun pad wees buiten de map, of het waren koppelingen naar andere plekken op het apparaat."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كان مسارها يشير إلى خارج المجلد، أو كانت روابط إلى أماكن أخرى على الجهاز."
+          }
+        }
+      }
+    },
+    "Protected with a password: %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protected with a password: %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beveiligd met een wachtwoord: %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "محمية بكلمة مرور: %lld"
+          }
+        }
+      }
+    },
+    "Unzip them with the password in another app, then import the folder." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unzip them with the password in another app, then import the folder."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pak ze met het wachtwoord uit in een andere app en importeer daarna de map."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فك ضغطها بكلمة المرور في تطبيق آخر، ثم استورد المجلد."
+          }
+        }
+      }
+    },
+    "Could not be read: %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not be read: %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet te lezen: %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت قراءتها: %lld"
+          }
+        }
+      }
+    },
+    "The files may be damaged or still downloading." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The files may be damaged or still downloading."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De bestanden zijn misschien beschadigd of worden nog gedownload."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ربما تكون الملفات تالفة أو ما زالت قيد التنزيل."
+          }
+        }
+      }
+    },
+    "Settings of the other app stay there" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings of the other app stay there"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instellingen van de andere app blijven daar"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعدادات التطبيق الآخر تبقى فيه"
+          }
+        }
+      }
+    },
+    "Inkstead keeps its own settings, so .obsidian and .inkstead were not copied." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead keeps its own settings, so .obsidian and .inkstead were not copied."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead houdt eigen instellingen bij, dus .obsidian en .inkstead zijn niet gekopieerd."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتفظ Inkstead بإعداداته الخاصة، لذلك لم يُنسخ ‎.obsidian و‎.inkstead."
+          }
+        }
+      }
+    },
+    "Obsidian's trash was left out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obsidian's trash was left out"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De prullenbak van Obsidian is weggelaten"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُرك سلة مهملات Obsidian"
+          }
+        }
+      }
+    },
+    "Notes you deleted in Obsidian stay deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes you deleted in Obsidian stay deleted."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notities die je in Obsidian hebt verwijderd, blijven verwijderd."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى الملاحظات التي حذفتها في Obsidian محذوفة."
+          }
+        }
+      }
+    },
+    "Plugins Inkstead does not run" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugins Inkstead does not run"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plug-ins die Inkstead niet uitvoert"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافات لا يشغّلها Inkstead"
+          }
+        }
+      }
+    },
+    "%@. Their blocks show as plain text or code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Their blocks show as plain text or code."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Hun blokken worden als gewone tekst of code getoond."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‏%@. تظهر كتلها كنص عادي أو كرمز."
+          }
+        }
+      }
+    },
+    "A few seconds · Free" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A few seconds · Free"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een paar seconden · Gratis"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بضع ثوانٍ · مجانًا"
+          }
+        }
+      }
+    },
+    "A hidden app folder in your iCloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A hidden app folder in your iCloud"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een verborgen app-map in je iCloud"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مجلد تطبيق مخفي في iCloud لديك"
+          }
+        }
+      }
+    },
+    "Check now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check now"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu controleren"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحقّق الآن"
+          }
+        }
+      }
+    },
+    "Changes to check: %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes to check: %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te controleren wijzigingen: %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغييرات قيد الفحص: %lld"
+          }
+        }
+      }
+    },
+    "Create" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إنشاء"
+          }
+        }
+      }
+    },
+    "Files shows it under On My iPad › Inkstead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files shows it under On My iPad › Inkstead."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestanden toont hem onder Op mijn iPad › Inkstead."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعرضها تطبيق الملفات ضمن «على iPad الخاص بي» › Inkstead."
+          }
+        }
+      }
+    },
+    "Inkstead can't open a library in this folder." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead can't open a library in this folder."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead kan in deze map geen bibliotheek openen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يستطيع Inkstead فتح مكتبة في هذا المجلد."
+          }
+        }
+      }
+    },
+    "Inkstead can't reach this folder any more." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead can't reach this folder any more."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead kan deze map niet meer bereiken."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يعد بإمكان Inkstead الوصول إلى هذا المجلد."
+          }
+        }
+      }
+    },
+    "Inkstead makes a folder with this name for the library." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead makes a folder with this name for the library."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead maakt een map met deze naam voor de bibliotheek."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ينشئ Inkstead مجلدًا بهذا الاسم للمكتبة."
+          }
+        }
+      }
+    },
+    "Library location" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library location"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locatie van de bibliotheek"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "موقع المكتبة"
+          }
+        }
+      }
+    },
+    "New library" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New library"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe bibliotheek"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مكتبة جديدة"
+          }
+        }
+      }
+    },
+    "New library in a folder…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New library in a folder…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe bibliotheek in een map…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مكتبة جديدة في مجلد…"
+          }
+        }
+      }
+    },
+    "Open a library in a folder…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open a library in a folder…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een bibliotheek in een map openen…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح مكتبة في مجلد…"
+          }
+        }
+      }
+    },
+    "Open this library?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open this library?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze bibliotheek openen?"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح هذه المكتبة؟"
+          }
+        }
+      }
+    },
+    "Other devices open the same folder to share this library. Edits from each device are merged; when a file was changed in two places, both versions are kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other devices open the same folder to share this library. Edits from each device are merged; when a file was changed in two places, both versions are kept."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere apparaten openen dezelfde map om deze bibliotheek te delen. Wijzigingen van elk apparaat worden samengevoegd; als een bestand op twee plekken is gewijzigd, blijven beide versies bewaard."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تفتح الأجهزة الأخرى المجلد نفسه لمشاركة هذه المكتبة. تُدمج التعديلات من كل جهاز، وإذا تغيّر ملف في مكانين يُحتفظ بالنسختين."
+          }
+        }
+      }
+    },
+    "Pick it again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick it again"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies hem opnieuw"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختره مرة أخرى"
+          }
+        }
+      }
+    },
+    "Sign in to iCloud in Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to iCloud in Settings"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log in bij iCloud in Instellingen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل الدخول إلى iCloud من الإعدادات"
+          }
+        }
+      }
+    },
+    "The library on this iPad stays as it is. You can switch back here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The library on this iPad stays as it is. You can switch back here."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De bibliotheek op deze iPad blijft zoals hij is. Je kunt hier terugwisselen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى المكتبة على جهاز iPad هذا كما هي. يمكنك الرجوع إليها من هنا."
+          }
+        }
+      }
+    },
+    "The library on this iPhone stays as it is. You can switch back here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The library on this iPhone stays as it is. You can switch back here."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De bibliotheek op deze iPhone blijft zoals hij is. Je kunt hier terugwisselen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى المكتبة على جهاز iPhone هذا كما هي. يمكنك الرجوع إليها من هنا."
+          }
+        }
+      }
+    },
+    "Turn it off any time in Settings › your name › iCloud, under the apps that use iCloud." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn it off any time in Settings › your name › iCloud, under the apps that use iCloud."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zet het altijd uit in Instellingen › je naam › iCloud, bij de apps die iCloud gebruiken."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أوقفه متى شئت من الإعدادات › اسمك › iCloud، ضمن التطبيقات التي تستخدم iCloud."
+          }
+        }
+      }
+    },
+    "Use %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gebruiken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدام %@"
+          }
+        }
+      }
+    },
+    "Use the library on this iPad" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the library on this iPad"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De bibliotheek op deze iPad gebruiken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدام المكتبة على جهاز iPad هذا"
+          }
+        }
+      }
+    },
+    "Use the library on this iPhone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the library on this iPhone"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De bibliotheek op deze iPhone gebruiken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدام المكتبة على جهاز iPhone هذا"
+          }
+        }
+      }
+    },
+    "Uses the iCloud account on this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uses the iCloud account on this device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebruikt het iCloud-account op dit apparaat"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يستخدم حساب iCloud على هذا الجهاز"
+          }
+        }
+      }
+    },
+    "Uses the iCloud account on this iPad. Only your iPad, iPhone and Mac can sync through iCloud." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uses the iCloud account on this iPad. Only your iPad, iPhone and Mac can sync through iCloud."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebruikt het iCloud-account op deze iPad. Alleen je iPad, iPhone en Mac kunnen via iCloud synchroniseren."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يستخدم حساب iCloud على جهاز iPad هذا. لا يمكن المزامنة عبر iCloud إلا لأجهزة iPad وiPhone وMac الخاصة بك."
+          }
+        }
+      }
+    },
+    "Files still to come from %@: %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files still to come from %1$@: %2$lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestanden die nog van %1$@ komen: %2$lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملفات لم تصل بعد من %1$@: %2$lld"
+          }
+        }
+      }
+    },
+    "Your library is" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your library is"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je bibliotheek staat"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مكان مكتبتك"
+          }
+        }
+      }
+    },
+    "iCloud isn't available. Check that you're signed in to iCloud in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud isn't available. Check that you're signed in to iCloud in Settings."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud is niet beschikbaar. Kijk of je bent ingelogd bij iCloud in Instellingen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud غير متاح. تأكّد من تسجيل دخولك إلى iCloud في الإعدادات."
+          }
+        }
+      }
+    },
+    "the provider" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the provider"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "de aanbieder"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزوّد"
+          }
+        }
+      }
+    },
+    "In a synced folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In a synced folder"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In een gesynchroniseerde map"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في مجلد تجري مزامنته"
+          }
+        }
+      }
+    },
+    "Depth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diepte"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العمق"
+          }
+        }
+      }
+    },
+    "%lld more not shown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog %lld niet getoond"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld أخرى غير معروضة"
+          }
+        }
+      }
+    },
+    "Fit graph" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graaf passend maken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملاءمة المخطط"
+          }
+        }
+      }
+    },
+    "Full screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volledig scherm"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملء الشاشة"
+          }
+        }
+      }
+    },
+    "Notes that don't exist yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notities die nog niet bestaan"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملاحظات غير موجودة بعد"
+          }
+        }
+      }
+    },
+    "Top level" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bovenste niveau"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المستوى الأعلى"
+          }
+        }
+      }
+    },
+    "Clear filters" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filters wissen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسح عوامل التصفية"
+          }
+        }
+      }
+    },
+    "Filter graph" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graaf filteren"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصفية المخطط"
+          }
+        }
+      }
+    },
+    "No links yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen links"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد روابط بعد"
+          }
+        }
+      }
+    },
+    "1 link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 link"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رابط واحد"
+          }
+        }
+      }
+    },
+    "%lld links" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld links"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld روابط"
+          }
+        }
+      }
+    },
+    "Create note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notitie maken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إنشاء ملاحظة"
+          }
+        }
+      }
+    },
+    "Doesn't exist yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestaat nog niet"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير موجودة بعد"
+          }
+        }
+      }
+    },
+    "Locked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendeld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مقفلة"
+          }
+        }
+      }
+    },
+    "Graph" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graaf"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المخطط"
+          }
+        }
+      }
+    },
+    "Info" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Info"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "معلومات"
+          }
+        }
+      }
+    },
+    "Encrypt backup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypt backup"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservekopie versleutelen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشفير النسخة الاحتياطية"
+          }
+        }
+      }
+    },
+    "Backups are encrypted with the password for your encrypted notes. Restoring one asks for it, or for the recovery code. Backups made before stay as they are." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups are encrypted with the password for your encrypted notes. Restoring one asks for it, or for the recovery code. Backups made before stay as they are."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservekopieën worden versleuteld met het wachtwoord van je versleutelde notities. Bij het terugzetten wordt erom gevraagd, of om de herstelcode. Eerder gemaakte reservekopieën blijven zoals ze zijn."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُشفَّر النسخ الاحتياطية بكلمة مرور ملاحظاتك المشفرة. عند الاستعادة تُطلب كلمة المرور أو رمز الاسترداد. تبقى النسخ التي أُنشئت من قبل كما هي."
+          }
+        }
+      }
+    },
+    "Backups are encrypted with the password for encrypted notes. You choose it when you turn this on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups are encrypted with the password for encrypted notes. You choose it when you turn this on."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservekopieën worden versleuteld met het wachtwoord voor versleutelde notities. Je kiest het als je dit aanzet."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُشفَّر النسخ الاحتياطية بكلمة مرور الملاحظات المشفرة. تختارها عند تشغيل هذا الخيار."
+          }
+        }
+      }
+    },
+    "Encrypted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypted"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versleuteld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مشفرة"
+          }
+        }
+      }
+    },
+    "This backup is encrypted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This backup is encrypted"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze reservekopie is versleuteld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذه النسخة الاحتياطية مشفرة"
+          }
+        }
+      }
+    },
+    "Enter the password for encrypted notes of the library it came from, or its recovery code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the password for encrypted notes of the library it came from, or its recovery code."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voer het wachtwoord voor versleutelde notities in van de bibliotheek waar hij vandaan komt, of de herstelcode."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل كلمة مرور الملاحظات المشفرة للمكتبة التي جاءت منها، أو رمز الاسترداد."
+          }
+        }
+      }
+    },
+    "Encrypted backup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypted backup"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versleutelde reservekopie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نسخة احتياطية مشفرة"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleren…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ التحقق…"
           }
         }
       }

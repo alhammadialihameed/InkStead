@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Office files converted to PDF (DOC-11). -->
+<resources>
+    <string name="office_title">ملفات Office</string>
+    <string name="office_converted">تم التحويل إلى PDF. قد يختلف التنسيق عن الأصل؛ الملف الأصلي موجود بجانب ملف PDF.</string>
+    <string name="office_failed_password">«%1$s» محمي بكلمة مرور. أزل كلمة المرور في Office ثم استورده مرة أخرى.</string>
+    <string name="office_failed_unsupported">لا يمكن تحويل «%1$s» إلى PDF. احفظه بصيغة ‎.docx أو ‎.xlsx أو ‎.pptx ثم استورده مرة أخرى.</string>
+    <string name="office_failed_damaged">تعذرت قراءة «%1$s». قد يكون الملف تالفًا.</string>
+    <string name="office_failed_empty">لا يحتوي «%1$s» على نص لتحويله.</string>
+    <string name="office_original_kept">أُضيف الملف الأصلي كما هو.</string>
+</resources>

@@ -17,6 +17,10 @@ include:
   # PDFium for the core's PDF code (M3), from scripts/fetch-pdfium.sh.
   - path: project.pdfium.yml
     enable: ${INKSTEAD_PDFIUM}
+  # M8: iCloud sync, only when the build names an iCloud container
+  # (INKSTEAD_ICLOUD_CONTAINER); see docs/cloud-folders.md, "For the owner".
+  - path: project.icloud.yml
+    enable: ${INKSTEAD_ICLOUD}
 
 options:
   bundleIdPrefix: org.inkstead
@@ -81,6 +85,11 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: org.inkstead.app
         PRODUCT_NAME: Inkstead
         TARGETED_DEVICE_FAMILY: "1,2"
+        # M9: on Apple silicon Macs the iPad app runs as "Designed for iPad" (the
+        # same binary, from the Mac App Store). Not Mac Catalyst: that would be a
+        # second build with its own UIKit differences. README.md, "Mac".
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
+        SUPPORTS_MACCATALYST: NO
         GENERATE_INFOPLIST_FILE: YES
         # Holds only CFBundleLocalizations; the other keys are generated below.
         INFOPLIST_FILE: Inkstead/Info.plist
@@ -98,7 +107,7 @@ targets:
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
         # Permission prompts; translated in Resources/InfoPlist.xcstrings.
         INFOPLIST_KEY_NSCameraUsageDescription: "Inkstead uses the camera to take photos for your pages and to read the pairing code shown on your other device."
-        INFOPLIST_KEY_NSFaceIDUsageDescription: "Inkstead asks for Face ID before showing your recovery code or revoking a device."
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "Inkstead asks for Face ID before showing your recovery code or revoking a device, to unlock encrypted notes and locked notebooks, and for the app lock."
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Inkstead finds your other devices and your own sync server on your local network."
         # NSBonjourServices (_inkstead._tcp, for same Wi-Fi sync) is an array, so it lives in Inkstead/Info.plist.
         # OAuth clients for sync through your own cloud (SYN-29), taken from the environment when
@@ -114,6 +123,10 @@ targets:
         INKSTEAD_GOOGLE_REDIRECT_URI: "${INKSTEAD_GOOGLE_REDIRECT_URI}"
         INKSTEAD_DROPBOX_APP_KEY: "${INKSTEAD_DROPBOX_APP_KEY}"
         INKSTEAD_DROPBOX_REDIRECT_URI: "${INKSTEAD_DROPBOX_REDIRECT_URI}"
+        INKSTEAD_ONEDRIVE_CLIENT_ID: "${INKSTEAD_ONEDRIVE_CLIENT_ID}"
+        INKSTEAD_ONEDRIVE_REDIRECT_URI: "${INKSTEAD_ONEDRIVE_REDIRECT_URI}"
+        # M8: the iCloud container for iCloud sync, empty unless set (README.md, "iCloud").
+        INKSTEAD_ICLOUD_CONTAINER: "${INKSTEAD_ICLOUD_CONTAINER}"
         # All UI strings live in Resources/Localizable.xcstrings (en, nl, ar).
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         SWIFT_EMIT_LOC_STRINGS: YES
@@ -139,6 +152,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: org.inkstead.app.widgets
         PRODUCT_NAME: InksteadWidgets
         TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
+        SUPPORTS_MACCATALYST: NO
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: InksteadWidgets/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Inkstead

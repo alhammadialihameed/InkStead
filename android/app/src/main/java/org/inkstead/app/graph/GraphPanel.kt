@@ -1,0 +1,478 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.graph
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/**
+ * The local graph of a note (MD-22): the note in the middle, what it links to and what links to it
+ * around it. Tap a node to open it, long-press for its title and links, pinch to zoom, drag to pan,
+ * double-tap to fit. Depth and filters sit above the graph.
+ */
+@Composable
+fun GraphPanel(
+    repository: InkRepository,
+    path: String,
+    onOpen: (GraphNode) -> Unit,
+    modifier: Modifier = Modifier,
+    onExpand: (() -> Unit)? = null,
+) {
+    val ink = LocalInkColors.current
+    val api = remember(repository.library) { GraphBridge.of(repository.library) }
+    var options by remember { mutableStateOf<GraphOptions?>(null) }
+    var graph by remember { mutableStateOf<NoteGraph?>(null) }
+    var view by remember { mutableStateOf(ViewState()) }
+    val scope = rememberCoroutineScope()
+    val lockedNotebook = stringResource(R.string.applock_locked_notebook)
+    LaunchedEffect(Unit) {
+        options = GraphOptions.fromJson(runCatching { repository.io { setting(GraphOptions.SETTING_KEY) } }.getOrNull())
+    }
+    val current = options
+    LaunchedEffect(path, repository.revision, current) {
+        if (current == null) return@LaunchedEffect
+        val next = runCatching { repository.io { api.localGraph(path, current) } }.getOrDefault(NoteGraph())
+            .let { g -> g.copy(nodes = g.nodes.map { if (it.titleHidden) it.copy(title = lockedNotebook) else it }) }
+        if (next.nodes.map { it.path } != graph?.nodes?.map { it.path }) view = ViewState()
+        graph = next
+    }
+    fun change(next: GraphOptions, synced: Boolean) {
+        options = next
+        if (synced) scope.launch { runCatching { repository.io { setSetting(GraphOptions.SETTING_KEY, next.toJson()) } } }
+    }
+
+    Column(modifier.testTag("graphPanel")) {
+        if (current != null) {
+            GraphControls(
+                options = current,
+                graph = graph,
+                onOptions = ::change,
+                onFit = { view = ViewState() },
+                onExpand = onExpand,
+            )
+        }
+        HorizontalDivider(color = ink.outline)
+        BoxWithConstraints(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .background(ink.surfaceSunken)
+                .clipToBounds(),
+        ) {
+            val g = graph
+            if (g == null) {
+                CircularProgressIndicator(Modifier.align(Alignment.Center))
+            } else {
+                val density = LocalDensity.current.density
+                val w = constraints.maxWidth.toFloat()
+                val h = constraints.maxHeight.toFloat()
+                val viewport = GraphViewport.of(g.nodes, w, h, density).copy(zoom = view.zoom, panX = view.panX, panY = view.panY)
+                GraphCanvas(
+                    graph = g,
+                    viewport = viewport,
+                    onOpen = onOpen,
+                    onTransform = { centroid, pan, zoom ->
+                        val next = viewport.zoomed(zoom, centroid.x, centroid.y)
+                        view = ViewState(next.zoom, next.panX + pan.x, next.panY + pan.y)
+                    },
+                    onFit = { view = ViewState() },
+                )
+                if (g.nodes.size <= 1) {
+                    Text(
+                        stringResource(R.string.graph_no_links),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.align(Alignment.Center).offset(y = 48.dp).testTag("graphEmpty"),
+                    )
+                }
+            }
+        }
+        val hidden = graph?.hidden ?: 0
+        if (hidden > 0) {
+            Text(
+                pluralStringResource(R.plurals.graph_hidden, hidden, hidden),
+                style = MaterialTheme.typography.labelSmall,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.padding(Spacing.s2).align(Alignment.CenterHorizontally).testTag("graphHidden"),
+            )
+        }
+    }
+}
+
+private data class ViewState(val zoom: Float = 1f, val panX: Float = 0f, val panY: Float = 0f)
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun GraphControls(
+    options: GraphOptions,
+    graph: NoteGraph?,
+    onOptions: (GraphOptions, Boolean) -> Unit,
+    onFit: () -> Unit,
+    onExpand: (() -> Unit)?,
+) {
+    val ink = LocalInkColors.current
+    var filterMenu by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s3, vertical = Spacing.s1),
+    ) {
+        Text(stringResource(R.string.graph_depth), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
+        SingleChoiceSegmentedButtonRow(Modifier.width(120.dp).testTag("graphDepth")) {
+            (1..3).forEach { d ->
+                SegmentedButton(
+                    selected = options.depth == d,
+                    onClick = { onOptions(options.copy(depth = d), true) },
+                    shape = SegmentedButtonDefaults.itemShape(d - 1, 3),
+                    icon = {},
+                    modifier = Modifier.testTag("graphDepth$d"),
+                ) { Text("$d") }
+            }
+        }
+        Box(Modifier.weight(1f))
+        Box {
+            val filtering = options.tags.isNotEmpty() || options.folders.isNotEmpty() || !options.showMissing
+            IconButton(onClick = { filterMenu = true }, modifier = Modifier.size(40.dp).testTag("graphFilter")) {
+                Icon(
+                    painterResource(R.drawable.ic_sliders),
+                    contentDescription = stringResource(R.string.graph_filter),
+                    tint = if (filtering) ink.accent else ink.onSurface,
+                )
+            }
+            DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
+                CheckItem(stringResource(R.string.graph_show_missing), options.showMissing, "graphMissing") {
+                    onOptions(options.copy(showMissing = it), true)
+                }
+                val tags = graph?.tags.orEmpty()
+                if (tags.isNotEmpty()) {
+                    MenuLabel(stringResource(R.string.tags))
+                    tags.forEach { tag ->
+                        CheckItem("#$tag", tag in options.tags, "graphTag-$tag") { on ->
+                            onOptions(options.copy(tags = if (on) options.tags + tag else options.tags - tag), false)
+                        }
+                    }
+                }
+                val folders = graph?.folders.orEmpty()
+                if (folders.isNotEmpty()) {
+                    MenuLabel(stringResource(R.string.graph_folders))
+                    folders.forEach { folder ->
+                        val label = if (folder.isEmpty()) stringResource(R.string.graph_top_level) else folder.replace("/", " › ")
+                        CheckItem(label, folder in options.folders, "graphFolder-$folder") { on ->
+                            onOptions(options.copy(folders = if (on) options.folders + folder else options.folders - folder), false)
+                        }
+                    }
+                }
+                if (options.tags.isNotEmpty() || options.folders.isNotEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.graph_clear_filters)) },
+                        onClick = { onOptions(options.copy(tags = emptyList(), folders = emptyList()), false) },
+                    )
+                }
+            }
+        }
+        IconButton(onClick = onFit, modifier = Modifier.size(40.dp).testTag("graphFit")) {
+            Icon(painterResource(R.drawable.ic_cv_fit), contentDescription = stringResource(R.string.graph_fit), tint = ink.onSurface)
+        }
+        if (onExpand != null) {
+            IconButton(onClick = onExpand, modifier = Modifier.size(40.dp).testTag("graphExpand")) {
+                Icon(painterResource(R.drawable.ic_expand), contentDescription = stringResource(R.string.graph_full_screen), tint = ink.onSurface)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = LocalInkColors.current.onSurfaceMuted,
+        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s1),
+    )
+}
+
+@Composable
+private fun CheckItem(text: String, checked: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+    DropdownMenuItem(
+        text = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = { Checkbox(checked = checked, onCheckedChange = null) },
+        onClick = { onChange(!checked) },
+        modifier = Modifier.testTag(tag),
+    )
+}
+
+private const val LABEL_WIDTH = 140f
+
+private fun radiusDp(node: GraphNode): Float = if (node.depth == 0) 14f else 6f + minOf(node.links, 12) * 0.6f
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GraphCanvas(
+    graph: NoteGraph,
+    viewport: GraphViewport,
+    onOpen: (GraphNode) -> Unit,
+    onTransform: (Offset, Offset, Float) -> Unit,
+    onFit: () -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val density = LocalDensity.current
+    val showLabels = graph.nodes.size <= 40 || viewport.scale >= 0.9f * density.density
+    val transform by rememberUpdatedState(onTransform)
+    val fit by rememberUpdatedState(onFit)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                detectTransformGestures { centroid, pan, zoom, _ -> transform(centroid, pan, zoom) }
+            }
+            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { fit() }) },
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            for (edge in graph.edges) {
+                val a = graph.nodes.getOrNull(edge.from) ?: continue
+                val b = graph.nodes.getOrNull(edge.to) ?: continue
+                val central = a.depth == 0 || b.depth == 0
+                drawEdge(
+                    Offset(viewport.x(a.x), viewport.y(a.y)),
+                    Offset(viewport.x(b.x), viewport.y(b.y)),
+                    radiusDp(a) * density.density,
+                    radiusDp(b) * density.density,
+                    edge.both,
+                    (if (central) ink.accent else ink.outlineStrong).copy(alpha = 0.7f),
+                )
+            }
+        }
+        graph.nodes.forEach { node ->
+            androidx.compose.runtime.key(node.path) {
+                NodeView(
+                    node = node,
+                    showLabel = showLabels || node.depth <= 1,
+                    x = viewport.x(node.x),
+                    y = viewport.y(node.y),
+                    onOpen = { onOpen(node) },
+                )
+            }
+        }
+    }
+}
+
+/** A line between two nodes, ending at their rims, with an arrowhead at the linked node. */
+private fun DrawScope.drawEdge(p: Offset, q: Offset, r0: Float, r1: Float, both: Boolean, color: Color) {
+    val dx = q.x - p.x
+    val dy = q.y - p.y
+    val length = sqrt(dx * dx + dy * dy)
+    if (length <= r0 + r1 + 2) return
+    val ux = dx / length
+    val uy = dy / length
+    val start = Offset(p.x + ux * (r0 + 1), p.y + uy * (r0 + 1))
+    val end = Offset(q.x - ux * (r1 + 1), q.y - uy * (r1 + 1))
+    val stroke = 1.2f * density
+    drawLine(color, start, end, strokeWidth = stroke)
+    fun head(tip: Offset, x: Float, y: Float) {
+        val s = 7f * density
+        val path = Path().apply {
+            moveTo(tip.x, tip.y)
+            lineTo(tip.x - x * s - y * s * 0.5f, tip.y - y * s + x * s * 0.5f)
+            lineTo(tip.x - x * s + y * s * 0.5f, tip.y - y * s - x * s * 0.5f)
+            close()
+        }
+        drawPath(path, color)
+    }
+    head(end, ux, uy)
+    if (both) head(start, -ux, -uy)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NodeView(node: GraphNode, showLabel: Boolean, x: Float, y: Float, onOpen: () -> Unit) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val r = radiusDp(node)
+    val hit = maxOf(2 * r, 32f)
+    var details by remember { mutableStateOf(false) }
+    val density = LocalDensity.current.density
+    // The column is LABEL_WIDTH wide with the circle at its top centre, on the node's point.
+    val links = context.resources.getQuantityString(R.plurals.graph_links, node.links, node.links)
+    val state = when {
+        node.kind == GraphNodeKind.Missing -> context.getString(R.string.graph_missing) + ", " + links
+        node.locked -> context.getString(R.string.graph_locked) + ", " + links
+        else -> links
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .offset { IntOffset((x - LABEL_WIDTH * density / 2).roundToInt(), (y - hit * density / 2).roundToInt()) }
+            .width(LABEL_WIDTH.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(hit.dp)
+                .clip(CircleShape)
+                .combinedClickable(role = Role.Button, onLongClick = { details = true }, onClick = onOpen)
+                .semantics {
+                    contentDescription = node.title
+                    stateDescription = state
+                }
+                .testTag(if (node.depth == 0) "graphCenter" else "graphNode-${node.title}"),
+        ) {
+            Canvas(Modifier.size((2 * r).dp)) { drawNode(node, ink.accent, ink.outlineStrong, ink.onSurfaceMuted, ink.surface, ink.surfaceRaised) }
+            val icon = when {
+                node.kind == GraphNodeKind.Notebook -> R.drawable.ic_notebook
+                node.kind == GraphNodeKind.File -> R.drawable.ic_file
+                node.encrypted -> R.drawable.ic_lock
+                else -> null
+            }
+            if (icon != null) {
+                Icon(
+                    painterResource(icon),
+                    contentDescription = null,
+                    tint = if (node.kind == GraphNodeKind.Note) (if (node.depth == 0) ink.onAccent else ink.surface) else ink.onSurfaceMuted,
+                    modifier = Modifier.size((r * 1.1f).coerceAtLeast(8f).dp),
+                )
+            }
+            DropdownMenu(expanded = details, onDismissRequest = { details = false }) {
+                Text(node.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s1))
+                Text(links, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.padding(horizontal = Spacing.s4))
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (node.kind == GraphNodeKind.Missing) R.string.graph_create_note else R.string.graph_open)) },
+                    onClick = {
+                        details = false
+                        onOpen()
+                    },
+                )
+            }
+        }
+        if (showLabel) {
+            Text(
+                node.title,
+                style = if (node.depth == 0) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall,
+                color = if (node.kind == GraphNodeKind.Missing) ink.onSurfaceMuted else ink.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 140.dp),
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawNode(node: GraphNode, accent: Color, strong: Color, muted: Color, surface: Color, raised: Color) {
+    val r = size.minDimension / 2
+    when (node.kind) {
+        GraphNodeKind.Missing -> {
+            drawCircle(surface, r)
+            drawCircle(muted, r - density, style = Stroke(1.5f * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3 * density, 2 * density))))
+        }
+        GraphNodeKind.Notebook, GraphNodeKind.File -> {
+            drawCircle(raised, r)
+            drawCircle(strong, r - density, style = Stroke(1.5f * density))
+        }
+        GraphNodeKind.Note -> drawCircle(if (node.depth == 0) accent else strong, r)
+    }
+}
+
+/** Set when a note is opened from the graph, so the next note shows its graph too. */
+object GraphFollow {
+    @Volatile
+    var pending = false
+}
+
+/** The graph full screen, with the note's title and a close button. */
+@Composable
+fun GraphDialog(repository: InkRepository, path: String, title: String, onOpen: (GraphNode) -> Unit, onClose: () -> Unit) {
+    val ink = LocalInkColors.current
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(color = ink.surface, modifier = Modifier.fillMaxSize().testTag("graphDialog")) {
+            Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s3, vertical = Spacing.s1),
+                ) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = ink.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onClose, modifier = Modifier.testTag("graphClose")) {
+                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
+                    }
+                }
+                GraphPanel(repository, path, onOpen = onOpen, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}

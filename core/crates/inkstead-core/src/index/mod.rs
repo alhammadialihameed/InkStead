@@ -221,6 +221,28 @@ impl Row {
             size: self.size,
             child_count: 0,
             notebook_id: self.notebook_id.clone(),
+            encrypted: crate::vault::is_encrypted_path(&self.path),
+            color: None,
+            symbol: None,
+            cover: None,
+            pinned: false,
+            locked: false,
+            title_hidden: false,
+        }
+    }
+}
+
+impl Row {
+    /// The row an item would have, for one not indexed yet.
+    pub fn of(item: &LibraryItem) -> Row {
+        Row {
+            path: item.path.clone(),
+            name: item.name.clone(),
+            kind: item.kind,
+            size: item.size,
+            mtime: item.modified_ms,
+            created: item.created_ms,
+            notebook_id: item.notebook_id.clone(),
         }
     }
 }
@@ -516,6 +538,23 @@ impl Index {
         Ok(())
     }
 
+    /// Makes removed text unreadable in the database file, after a note
+    /// was encrypted (SYN-23): FTS5 keeps removed words in its segments
+    /// until they are merged, and SQLite keeps freed pages as they were.
+    pub fn scrub(&mut self) -> Result<()> {
+        self.conn.pragma_update(None, "secure_delete", "ON")?;
+        for table in ["fts", "chunks_fts", "chunks_tri"] {
+            self.conn.execute(
+                &format!("INSERT INTO {table}({table}) VALUES('optimize')"),
+                [],
+            )?;
+        }
+        self.conn.execute_batch("VACUUM")?;
+        self.conn
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        Ok(())
+    }
+
     /// Removes one item.
     pub fn remove(&mut self, path: &str) -> Result<()> {
         if let Some(id) = self
@@ -542,6 +581,13 @@ impl Index {
             self.resolver = Some(Resolver::new(paths));
         }
         Ok(self.resolver.get_or_insert_with(Resolver::default))
+    }
+
+    /// The index with its resolver, both to read.
+    pub fn with_resolver(&mut self) -> Result<(&Index, &Resolver)> {
+        self.resolver()?;
+        let this: &Index = self;
+        Ok((this, this.resolver.as_ref().expect("built above")))
     }
 
     pub fn names(&mut self) -> Result<&[NameEntry]> {
@@ -821,6 +867,47 @@ impl Index {
             }
         }
         Ok(out)
+    }
+
+    /// The row of the item at `path`, if it is indexed.
+    pub fn row(&self, path: &str) -> Result<Option<Row>> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {ROW_COLUMNS} FROM items i WHERE i.path = ?1"
+        ))?;
+        Ok(stmt.query_row([path], read_row).optional()?)
+    }
+
+    /// The links written in the item at `path`: target as written and
+    /// whether it is an embed, in file order (local graph, M9).
+    pub fn links_from(&self, path: &str) -> Result<Vec<(String, bool)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT l.target, l.embed FROM links l JOIN items i ON i.id = l.item
+             WHERE i.path = ?1 ORDER BY l.line",
+        )?;
+        let rows = stmt.query_map([path], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? != 0)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The items with a link whose target ends in `key` (see [`link_key`]),
+    /// with the target as written; without their text, unlike
+    /// [`Index::links_to`].
+    pub fn linkers(&self, key: &str) -> Result<Vec<(Row, String)>> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {ROW_COLUMNS}, l.target FROM links l JOIN items i ON i.id = l.item
+             WHERE l.target_key = ?1 ORDER BY i.path, l.line"
+        ))?;
+        let rows = stmt.query_map([key], |r| Ok((read_row(r)?, r.get::<_, String>(7)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The tag spellings of the item at `path`.
+    pub fn tags_of(&self, path: &str) -> Result<Vec<String>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT t.display FROM tags t JOIN items i ON i.id = t.item WHERE i.path = ?1
+             ORDER BY t.tag",
+        )?;
+        let rows = stmt.query_map([path], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Every (tag key, spelling, item id).

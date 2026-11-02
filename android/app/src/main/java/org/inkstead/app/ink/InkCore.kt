@@ -266,4 +266,20 @@ interface InkPageHandle {
 
     /** Writes the `.inkj` and the SVG preview. */
     fun save()
+
+    /** The handwriting the core recognized on this page (AUD-12), while it is current; null otherwise. */
+    fun recognizedText(): String? = null
+
+    /**
+     * True when [recognizePage] has a text recognizer to use: ML Kit Digital Ink in the Play build.
+     * The F-Droid build has none until the core engine comes (AUD-12).
+     */
+    val canRecognize: Boolean get() = false
+
+    /**
+     * Recognizes the whole page and stores the result, as background recognition does: the text,
+     * or null when there is no handwriting to read. Throws when the recognizer fails. Off the main
+     * thread; it may download the language model first.
+     */
+    fun recognizePage(): String? = null
 }

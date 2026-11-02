@@ -42,7 +42,7 @@ use super::{DeviceInfo, PairingRequest, SyncState};
 use crate::error::{Error, Result};
 use crate::util::{b64_encode, now_ms};
 
-const ROSTER_KEY: &str = "roster";
+pub(crate) const ROSTER_KEY: &str = "roster";
 const BASELINE_KEY: &str = "baseline";
 pub(crate) const LAN_ENABLED_KEY: &str = "lan_enabled";
 /// Local updates that arrive within this time are sealed together and go
@@ -221,12 +221,15 @@ impl Mesh {
             .collect()
     }
 
-    /// The device whose box key is `box_pk`, if it is an active member.
+    /// The device whose box key is `box_pk`, if it is an active device of
+    /// this person or of another member of a shared library (checked from
+    /// the membership log, `docs/collaboration.md` 5).
     pub(crate) fn device_by_box(&self, engine: &Engine, box_pk: &[u8]) -> Option<Vec<u8>> {
         self.active_members(engine)
             .into_values()
             .find(|m| m.box_pk == box_pk)
             .map(|m| m.device_pk)
+            .or_else(|| engine.collab.device_by_box(box_pk))
     }
 
     /// Makes sure this device is in the roster.
@@ -268,6 +271,7 @@ impl Mesh {
         self.edit_roster(|r| changed = r.merge(other, &person))?;
         if changed {
             self.open_keys(engine)?;
+            super::collab::lan_roster_changed(engine);
             engine.notify_status_change();
         }
         let me = cfg.device().public.to_vec();
@@ -340,7 +344,9 @@ impl Mesh {
             for (epoch, sealed) in &boxes {
                 r.add_keybox(&identity, *epoch, device_pk, sealed);
             }
-        })
+        })?;
+        super::collab::lan_roster_changed(engine);
+        Ok(())
     }
 
     /// Removes a device without a server: a `REMOVE` entry and a new key
@@ -374,6 +380,7 @@ impl Mesh {
             }
         })?;
         engine.update_config(|c| c.shared.set_key(epoch, &key))?;
+        super::collab::lan_roster_changed(engine);
         if let Some(lan) = self.lan() {
             lan.drop_peer(device_pk);
         }
@@ -408,13 +415,12 @@ impl Mesh {
             if doc.starts_with("md:") && !doc.starts_with("md:i-") {
                 continue;
             }
-            let Some(state) = crate::crdt::stored_state(lib.log(), &doc)? else {
-                continue;
-            };
-            let msg = engine.next_msg_id()?;
-            if let Ok(mut env) = engine.envelope(&cfg, &doc, &state, msg) {
-                env.seq = 0;
-                self.store.insert(&me, msg, true, &env.encode_to_vec())?;
+            for (wire, state) in crate::crdt::outgoing_state(lib.log(), &doc)? {
+                let msg = engine.next_msg_id()?;
+                if let Ok(mut env) = engine.envelope(&cfg, &wire, &state, msg) {
+                    env.seq = 0;
+                    self.store.insert(&me, msg, true, &env.encode_to_vec())?;
+                }
             }
         }
         self.store.set(BASELINE_KEY, b"1")?;
@@ -623,6 +629,9 @@ pub(crate) fn open_envelope(cfg: &SyncConfig, env: &pb::Envelope) -> Option<(Str
     if doc_tag(&tag_key, &doc).as_slice() != env.doc_tag.as_slice() {
         return None;
     }
+    if doc.starts_with(crate::vault::SEALED_PREFIX) {
+        return Some((doc, update_v2));
+    }
     let update = yrs::Update::decode_v2(&update_v2).ok()?;
     Some((doc, update.encode_v1()))
 }
@@ -655,6 +664,14 @@ pub(crate) fn seal(engine: &Engine) -> Result<usize> {
         let Some((group_ids, updates, created)) = groups.remove(&doc) else {
             continue;
         };
+        if doc.starts_with(crate::vault::SEALED_PREFIX) {
+            // Sealed records (SYN-23) can't be merged; each goes alone.
+            ids.extend(group_ids);
+            for data in updates {
+                merged.push((doc.clone(), data, created));
+            }
+            continue;
+        }
         let data = if updates.len() == 1 {
             updates.into_iter().next().unwrap_or_default()
         } else {
@@ -671,6 +688,12 @@ pub(crate) fn seal(engine: &Engine) -> Result<usize> {
     let mut msgs = Vec::with_capacity(merged.len());
     for (doc, data, created) in &merged {
         let msg = engine.next_msg_id()?;
+        if !doc.starts_with(crate::vault::SEALED_PREFIX) {
+            // This device's own changes (author colors).
+            let _ = engine
+                .cache
+                .add_authors(&super::authors::clients_of(data), &me);
+        }
         if let Ok(mut env) = engine.envelope(&cfg, doc, data, msg) {
             env.seq = 0;
             mesh.store.insert(&me, msg, true, &env.encode_to_vec())?;
@@ -716,7 +739,10 @@ pub(crate) async fn ingest(engine: &Engine, envs: Vec<pb::Envelope>, via: &str) 
         if !matches!(kind, Kind::Update | Kind::Snapshot) {
             continue;
         }
-        if !members.contains_key(&env.sender_device) {
+        // This person's devices, and other people's devices whose role
+        // lets them write (a reader's changes are dropped).
+        if !members.contains_key(&env.sender_device) && !engine.collab.may_write(&env.sender_device)
+        {
             continue;
         }
         if !verify(
@@ -793,6 +819,12 @@ pub(crate) async fn ingest_opened(
             ))
         })?;
     let took = applying.elapsed();
+    let learned: Vec<(&pb::Envelope, &[u8])> = fresh
+        .iter()
+        .filter(|o| !o.doc.starts_with(crate::vault::SEALED_PREFIX))
+        .map(|o| (&o.env, o.update.as_slice()))
+        .collect();
+    super::authors::learn(engine, &learned);
     for o in &fresh {
         trace::event(
             "apply",
@@ -834,6 +866,7 @@ pub(crate) fn start(engine: &Arc<Engine>) {
     {
         engine.set_state_message(SyncState::Error, Some(e.to_string()));
     }
+    super::collab::load_lan(engine);
     // The sealer: local updates become envelopes and go to every link.
     let task = Arc::clone(engine);
     super::runtime().spawn(async move {

@@ -14,6 +14,14 @@ import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.os.Bundle
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
+import org.inkstead.app.R
+import org.inkstead.app.a11y.Announcer
+import org.inkstead.app.a11y.PageDescription
+import org.inkstead.app.a11y.PageObjectA11y
 import androidx.graphics.lowlatency.CanvasFrontBufferedRenderer
 import androidx.graphics.surface.SurfaceControlCompat
 import android.view.HapticFeedbackConstants
@@ -26,6 +34,7 @@ import org.inkstead.app.canvas.WhiteboardMath
 import org.inkstead.app.ink.Affine
 import org.inkstead.app.ink.CanvasObject
 import org.inkstead.app.ink.EditorController
+import org.inkstead.app.ink.PageRecognition
 import org.inkstead.app.ink.EditorState
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.EraserMode
@@ -199,6 +208,13 @@ class InkSurfaceView(
     /** Extra things the screen draws on the dry layer (the zoom window's frame). */
     var extraGuides: (() -> Overlay)? = null
 
+    /** Where the pen is and the stroke being written, for other people in a shared library (M8). */
+    var presence: org.inkstead.app.collab.PenPresence? = null
+
+    /** A stroke in progress was announced to [presence], and how many of its points went. */
+    private var presenceStroke = false
+    private var presenceSent = 0
+
     private var hover: Overlay? = null
     private var sideButtonDownAt = 0L
     private var rulerDrag = false
@@ -206,20 +222,22 @@ class InkSurfaceView(
 
     private val sceneListener: () -> Unit = { onSceneChanged() }
     private val stateListener: (EditorState) -> Unit = { onStateChanged() }
+    private val recognitionListener: (PageRecognition) -> Unit = { onRecognition(it) }
 
     init {
         holder.addCallback(this)
         isFocusable = true
-        contentDescription = "Page"
     }
 
     fun bind(controller: EditorController?) {
         if (this.controller === controller) return
         this.controller?.removeSceneListener(sceneListener)
         this.controller?.removeStateListener(stateListener)
+        this.controller?.removeRecognitionListener(recognitionListener)
         this.controller = controller
         controller?.addSceneListener(sceneListener)
         controller?.addStateListener(stateListener)
+        controller?.addRecognitionListener(recognitionListener)
         fittedFor = null
         pathCache.clear()
         builtVersion = -1
@@ -303,6 +321,7 @@ class InkSurfaceView(
         frontRenderer = null
         controller?.removeSceneListener(sceneListener)
         controller?.removeStateListener(stateListener)
+        controller?.removeRecognitionListener(recognitionListener)
         canvasController?.removeListener(canvasListener)
         images?.shutdown()
         removeCallbacks(holdCheck)
@@ -464,11 +483,148 @@ class InkSurfaceView(
         // Remote changes come through here, also the arrival of a picture's file.
         val retry = images?.retryMissing() == true
         rebuildDry(force = retry)
+        describe()
     }
 
     private fun onStateChanged() {
         // The selection box is part of the dry layer.
         rebuildDry(force = true)
+        describe()
+    }
+
+    // The page for TalkBack (UI-20): its number, and the handwriting the core recognized.
+    private fun describe() {
+        val c = controller ?: return
+        val state = c.state
+        val label = PageDescription.label(context, state.currentIndex + 1, state.pages.size)
+        val what = PageDescription.state(context, c.scene.size, c.recognizedText())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            contentDescription = label
+            stateDescription = what
+        } else {
+            contentDescription = "$label, $what"
+        }
+        describeObjects(c)
+    }
+
+    // Text boxes and images as their own TalkBack elements, after the page; and the page's
+    // actions: Recognize this page, Undo, Redo (UI-20 items 8 and 10).
+    private var pageObjects: List<Pair<InkRect, PageObjectA11y>> = emptyList()
+    private var focusedObject = NO_OBJECT
+    private val recognizeAction by lazy { generateViewId() }
+    private val undoAction by lazy { generateViewId() }
+    private val redoAction by lazy { generateViewId() }
+    private val nodeProvider by lazy { PageNodeProvider() }
+
+    override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider = nodeProvider
+
+    private fun describeObjects(c: EditorController) {
+        val items = c.scene.objects().mapNotNull { o -> PageObjectA11y.of(o.kind, o.json)?.let { o.visualBounds to it } }
+        val order = PageObjectA11y.readingOrder(items.map { it.first }, layoutDirection == LAYOUT_DIRECTION_RTL)
+        val next = order.map { items[it] }
+        if (next != pageObjects) {
+            pageObjects = next
+            if (focusedObject >= next.size) focusedObject = NO_OBJECT
+            sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+        }
+    }
+
+    private fun pageActions(): List<Pair<Int, String>> {
+        val c = controller ?: return emptyList()
+        return buildList {
+            if (c.canRecognizePage) add(recognizeAction to context.getString(R.string.a11y_recognize_page))
+            if (c.state.canUndo) add(undoAction to context.getString(R.string.undo))
+            if (c.state.canRedo) add(redoAction to context.getString(R.string.redo))
+        }
+    }
+
+    private fun performPageAction(id: Int): Boolean {
+        val c = controller ?: return false
+        when (id) {
+            undoAction -> c.undo()
+            redoAction -> c.redo()
+            recognizeAction -> c.recognizePage()
+            else -> return false
+        }
+        return true
+    }
+
+    /** "Recognize this page", from TalkBack or the menu: says that it runs, then what it found. */
+    private fun onRecognition(event: PageRecognition) {
+        val c = controller ?: return
+        if (event !is PageRecognition.Started) {
+            if (event.pageId != c.state.currentPage.id) return
+            describe()
+        }
+        Announcer.say(this, PageDescription.recognition(context, event))
+    }
+
+    /** The page node, with the objects as virtual children. */
+    private inner class PageNodeProvider : AccessibilityNodeProvider() {
+        @Suppress("DEPRECATION") // obtain() is the call that works on API 29.
+        override fun createAccessibilityNodeInfo(virtualViewId: Int): AccessibilityNodeInfo? {
+            val view = this@InkSurfaceView
+            if (virtualViewId == AccessibilityNodeProvider.HOST_VIEW_ID) {
+                val info = AccessibilityNodeInfo.obtain(view)
+                onInitializeAccessibilityNodeInfo(info)
+                pageObjects.indices.forEach { info.addChild(view, it) }
+                pageActions().forEach { (id, label) -> info.addAction(AccessibilityNodeInfo.AccessibilityAction(id, label)) }
+                return info
+            }
+            val (rect, item) = pageObjects.getOrNull(virtualViewId) ?: return null
+            val info = AccessibilityNodeInfo.obtain(view, virtualViewId)
+            info.setParent(view)
+            info.packageName = context.packageName
+            info.className = if (item.isImage) "android.widget.ImageView" else "android.widget.TextView"
+            info.contentDescription = when {
+                !item.isImage -> context.getString(R.string.a11y_text_box, item.text)
+                item.text.isEmpty() -> context.getString(R.string.a11y_image_no_alt)
+                else -> context.getString(R.string.a11y_image, item.text)
+            }
+            val local = Rect(
+                transform.toScreenX(rect.x).toInt(), transform.toScreenY(rect.y).toInt(),
+                transform.toScreenX(rect.right).toInt(), transform.toScreenY(rect.bottom).toInt(),
+            )
+            val shown = local.intersect(0, 0, width, height)
+            info.isVisibleToUser = shown
+            val origin = IntArray(2).also { getLocationOnScreen(it) }
+            local.offset(origin[0], origin[1])
+            info.setBoundsInScreen(local)
+            info.isEnabled = true
+            info.isAccessibilityFocused = focusedObject == virtualViewId
+            info.addAction(
+                if (focusedObject == virtualViewId) AccessibilityNodeInfo.AccessibilityAction.ACTION_CLEAR_ACCESSIBILITY_FOCUS
+                else AccessibilityNodeInfo.AccessibilityAction.ACTION_ACCESSIBILITY_FOCUS,
+            )
+            return info
+        }
+
+        override fun performAction(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean {
+            val view = this@InkSurfaceView
+            if (virtualViewId == AccessibilityNodeProvider.HOST_VIEW_ID) return performPageAction(action) || view.performAccessibilityAction(action, arguments)
+            if (virtualViewId !in pageObjects.indices) return false
+            return when (action) {
+                AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS -> {
+                    focusedObject = virtualViewId
+                    sendObjectEvent(virtualViewId, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED)
+                    true
+                }
+                AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS -> {
+                    if (focusedObject == virtualViewId) focusedObject = NO_OBJECT
+                    sendObjectEvent(virtualViewId, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED)
+                    true
+                }
+                else -> false
+            }
+        }
+
+        @Suppress("DEPRECATION")
+        private fun sendObjectEvent(virtualViewId: Int, type: Int) {
+            val event = AccessibilityEvent.obtain(type)
+            event.packageName = context.packageName
+            event.setSource(this@InkSurfaceView, virtualViewId)
+            parent?.requestSendAccessibilityEvent(this@InkSurfaceView, event)
+        }
     }
 
     private fun rebuildDry(force: Boolean) {
@@ -557,6 +713,7 @@ class InkSurfaceView(
         if (!isPen(e.getToolType(0))) return super.onHoverEvent(e)
         when (e.actionMasked) {
             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
+                if (penPointerId == NO_POINTER) presence?.pointer(pageX(e.x), pageY(e.y), presenceTool(c.state.tool))
                 val cc = canvasController
                 val showTip = cc?.state?.prefs?.hoverPreview == true && c.state.tool.pen != null && !cc.state.readMode
                 if (showTip && penPointerId == NO_POINTER) {
@@ -567,6 +724,9 @@ class InkSurfaceView(
                     renderWet(WetFrame(transform, colors = colors, density = density, overlay = hover))
                 }
             }
+            MotionEvent.ACTION_HOVER_EXIT -> if (penPointerId == NO_POINTER) presence?.pointerGone()
+        }
+        when (e.actionMasked) {
             MotionEvent.ACTION_HOVER_EXIT -> if (hover != null) {
                 hover = null
                 if (penPointerId == NO_POINTER) clearWet()
@@ -798,6 +958,12 @@ class InkSurfaceView(
                 eraseTrail = null
                 addSample(e, i, -1)
                 if (mode == Mode.Ink) {
+                    presence?.let { p ->
+                        val style = c.state.penStyle
+                        p.strokeBegin(InkColor.toArgb(style.color), style.width)
+                        presenceStroke = true
+                        presenceSent = 0
+                    }
                     gestures?.inkDown(pageX(sx), pageY(sy), e.eventTime)
                     holdStartAt = e.eventTime
                     removeCallbacks(holdCheck)
@@ -806,6 +972,7 @@ class InkSurfaceView(
                     removeCallbacks(fingerHold)
                     if (isFinger && onFingerLongPress != null) postDelayed(fingerHold, LONG_PRESS_MS)
                 }
+                reportPresence(c)
                 updateWet(c)
             }
             Mode.Canvas -> {
@@ -867,6 +1034,7 @@ class InkSurfaceView(
             Mode.Ink, Mode.Erase, Mode.Lasso -> {
                 for (h in 0 until e.historySize) addSample(e, i, h)
                 addSample(e, i, -1)
+                reportPresence(c)
                 updateWet(c)
             }
             Mode.MoveSelection -> {
@@ -928,6 +1096,8 @@ class InkSurfaceView(
             }
         }
         val points = input.snapshot()
+        reportPresence(c)
+        endPresenceStroke()
         val finished = mode
         // The palm grace only follows a stylus; in finger writing it would drop quick strokes.
         if (!penIsFinger) penUpAt = SystemClock.uptimeMillis()
@@ -1001,8 +1171,44 @@ class InkSurfaceView(
         eraseHidden = HashSet()
         eraseTrail = null
         input.clear()
+        endPresenceStroke()
         clearWet()
         rebuildDry(force = true)
+    }
+
+    /** The pen position, and the new points of a stroke in progress, to [presence]. */
+    private fun reportPresence(c: EditorController) {
+        val p = presence ?: return
+        val pts = input.points
+        val last = pts.lastOrNull() ?: return
+        p.pointer(last.x, last.y, presenceTool(c.state.tool))
+        if (!presenceStroke || pts.size <= presenceSent) return
+        val from = presenceSent.coerceAtMost(pts.size)
+        val out = FloatArray((pts.size - from) * 3)
+        for (k in from until pts.size) {
+            val q = pts[k]
+            val o = (k - from) * 3
+            out[o] = q.x
+            out[o + 1] = q.y
+            out[o + 2] = q.pressure.takeUnless { it.isNaN() } ?: 0.5f
+        }
+        presenceSent = pts.size
+        p.strokePoints(out)
+    }
+
+    private fun endPresenceStroke() {
+        if (!presenceStroke) return
+        presenceStroke = false
+        presenceSent = 0
+        presence?.strokeEnd()
+    }
+
+    /** The tool name others see next to the pen (docs/collaboration.md 6.1). */
+    private fun presenceTool(tool: EditorTool): String = when (tool) {
+        EditorTool.Eraser -> "eraser"
+        EditorTool.Lasso -> "lasso"
+        EditorTool.Highlighter -> "highlighter"
+        else -> if (tool.pen != null) "pen" else tool.name.lowercase()
     }
 
     private fun updateWet(c: EditorController) {
@@ -1195,6 +1401,11 @@ class InkSurfaceView(
         setTransform(ViewTransform(transform.scale, width / 2f - x * transform.scale, height / 2f - y * transform.scale))
     }
 
+    /** Shows the page under [t] (Follow, SYN-26: the part another person sees). */
+    fun showTransform(t: ViewTransform) {
+        setTransform(t)
+    }
+
     /** Fits all content of a whiteboard on screen ("Fit content", PAG-13). */
     fun fitContent() {
         val c = controller ?: return
@@ -1208,6 +1419,7 @@ class InkSurfaceView(
     companion object {
         private const val TAG = "InkSurfaceView"
         private const val NO_POINTER = -1
+        private const val NO_OBJECT = -1
         private const val PEN_GRACE_MS = 300L
         private const val DRY_TIMEOUT_MS = 1000L
         private const val TAP_TIMEOUT_MS = 250L

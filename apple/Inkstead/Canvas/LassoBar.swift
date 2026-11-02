@@ -32,6 +32,7 @@ struct LassoBar: View {
                 } else {
                     colorMenu
                     copyMenu
+                    SelectionDragHandle(model: model)
                     arrangeMenu
                     tidyMenu
                     objectMenu

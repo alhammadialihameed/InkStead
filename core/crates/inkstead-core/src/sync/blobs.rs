@@ -256,7 +256,9 @@ pub(crate) fn wanted(lib: &Library) -> Vec<BlobRef> {
             if !asset_ref_ok(src, blob) || out.contains_key(&blob.id) {
                 continue;
             }
-            if book.dir.join(src).is_file() || lib.blob_file(&blob.id).is_some() {
+            if crate::vault::files::file_exists(&book.dir.join(src))
+                || lib.blob_file(&blob.id).is_some()
+            {
                 continue;
             }
             out.insert(blob.id.clone(), blob.clone());
@@ -340,7 +342,7 @@ pub(crate) fn source(lib: &Library, keys: &Keys, id: &str) -> Option<Vec<u8>> {
             if blob.id != id || !is_notebook_blob(src) {
                 continue;
             }
-            if let Ok(bytes) = fs::read(book.dir.join(src))
+            if let Ok(bytes) = crate::vault::files::read(&book.dir.join(src))
                 && blob_id(keys, &bytes) == id
             {
                 return Some(bytes);
@@ -396,6 +398,11 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
                 let Some(name) = file.file_name().to_str().map(str::to_owned) else {
                     continue;
                 };
+                // In an encrypted notebook the reference is to the plain name.
+                let name = name
+                    .strip_suffix(crate::vault::ENCRYPTED_EXT)
+                    .map(str::to_owned)
+                    .unwrap_or(name);
                 let src = format!("{folder}/{name}");
                 if !is_notebook_blob(&src)
                     || book.refs.contains_key(&src)
@@ -407,7 +414,7 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
                 if !meta.is_file() || meta.len() == 0 || meta.len() > MAX_BLOB {
                     continue;
                 }
-                let Ok(bytes) = fs::read(file.path()) else {
+                let Ok(bytes) = crate::vault::files::read(&book.dir.join(&src)) else {
                     continue;
                 };
                 new_refs.push((
@@ -539,17 +546,26 @@ pub(crate) async fn arrived(lib: Arc<Library>) {
     .await;
 }
 
+/// Images, which other notebooks share; recordings are only fetched.
+fn is_image(src: &str) -> bool {
+    src.starts_with(&format!("{}/", crate::assets::DIR))
+}
+
 /// Copies arrived notebook assets from the blobs folder into their
 /// notebooks, and tells the apps, which drew a gray box until now.
 pub(crate) fn place_assets(lib: &Library) {
+    place(lib, |_| true);
+}
+
+fn place(lib: &Library, wanted: impl Fn(&str) -> bool) {
     for book in lib.notebook_assets() {
         let mut placed = false;
         for (src, blob) in &book.refs {
-            if !asset_ref_ok(src, blob) {
+            if !asset_ref_ok(src, blob) || !wanted(src) {
                 continue;
             }
             let dest = book.dir.join(src);
-            if dest.is_file() {
+            if crate::vault::files::file_exists(&dest) {
                 continue;
             }
             let Some(from) = lib.blob_file(&blob.id) else {
@@ -610,6 +626,11 @@ pub(crate) async fn pass(engine: &Arc<Engine>) -> Result<()> {
     if engine.has_server() {
         server_pass(engine, &lib, &cfg, &keys).await?;
     }
+    // A notebook can arrive after the blob of its image, when the same
+    // bytes came for another notebook: nothing is fetched, but the image
+    // still has to be copied in.
+    let l = Arc::clone(&lib);
+    let _ = tokio::task::spawn_blocking(move || place(&l, is_image)).await;
     blobs.bump();
     Ok(())
 }

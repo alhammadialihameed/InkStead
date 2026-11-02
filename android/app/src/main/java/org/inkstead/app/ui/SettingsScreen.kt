@@ -44,12 +44,21 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 
 /**
- * Settings (UI-03): General (language), Appearance (theme), Sync and devices, and About with the
- * core version. Changes apply at once; there is no Save button.
+ * Settings (UI-03): General (language), Appearance (theme), Sync and devices, Backup, and About
+ * with the core version. Changes apply at once; there is no Save button.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: AppSettings, coreVersion: CoreBridge.Version, onBack: () -> Unit, onOpenSync: () -> Unit = {}) {
+fun SettingsScreen(
+    settings: AppSettings,
+    coreVersion: CoreBridge.Version,
+    onBack: () -> Unit,
+    onOpenSync: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
+    onOpenEncryption: () -> Unit = {},
+    onOpenAppLock: () -> Unit = {},
+    onOpenLocation: () -> Unit = {},
+) {
     val ink = LocalInkColors.current
     Scaffold(
         topBar = {
@@ -141,6 +150,8 @@ fun SettingsScreen(settings: AppSettings, coreVersion: CoreBridge.Version, onBac
                         )
                     }
                 }
+                // M9: eye comfort, the toolbar and e-ink mode.
+                org.inkstead.app.display.DisplaySettingsSection(settings.display)
                 // M6: blocks, templates and daily notes, tasks, todo.txt and calendar.txt, slides, capture.
                 org.inkstead.app.knowledge.KnowledgeSettingsSection()
                 Group(title = null) {
@@ -149,6 +160,51 @@ fun SettingsScreen(settings: AppSettings, coreVersion: CoreBridge.Version, onBac
                         value = null,
                         modifier = Modifier.clickable(role = Role.Button, onClick = onOpenSync).testTag("settingsSync"),
                         chevron = true,
+                    )
+                    // M8: libraries in cloud folders. Not offered by a core without them.
+                    if (org.inkstead.app.cloudfolder.CloudFolderSync.available) {
+                        HorizontalDivider(color = ink.outline)
+                        val location = org.inkstead.app.cloudfolder.CloudFolderSync.location
+                        SettingRow(
+                            R.string.location_title,
+                            value = location?.name?.let { "⁨$it⁩" } ?: stringResource(R.string.location_on_device),
+                            modifier = Modifier.clickable(role = Role.Button, onClick = onOpenLocation).testTag("settingsLocation"),
+                            chevron = true,
+                            icon = R.drawable.ic_folder,
+                        )
+                    }
+                    // M8: backups to WebDAV or Nextcloud (SYN-19). Not offered by a core without them.
+                    if (org.inkstead.app.backup.BackupBridge.support != null) {
+                        HorizontalDivider(color = ink.outline)
+                        SettingRow(
+                            R.string.backup_title,
+                            value = null,
+                            modifier = Modifier.clickable(role = Role.Button, onClick = onOpenBackup).testTag("settingsBackup"),
+                            chevron = true,
+                        )
+                    }
+                    // M8: encrypted notes (SYN-23). Not offered by a core without them.
+                    val encryption = org.inkstead.app.encryption.LocalEncryption.current
+                    if (encryption != null && encryption.model.available) {
+                        HorizontalDivider(color = ink.outline)
+                        SettingRow(
+                            R.string.enc_settings_title,
+                            value = stringResource(org.inkstead.app.encryption.encryptionValue(encryption.model.status)),
+                            modifier = Modifier.clickable(role = Role.Button, onClick = onOpenEncryption).testTag("settingsEncryption"),
+                            chevron = true,
+                            icon = R.drawable.ic_lock,
+                        )
+                    }
+                    // M9: the app lock of this device (UI-26).
+                    HorizontalDivider(color = ink.outline)
+                    val appContext = androidx.compose.ui.platform.LocalContext.current
+                    val appLock = androidx.compose.runtime.remember { org.inkstead.app.encryption.AppLockController.of(appContext) }
+                    SettingRow(
+                        R.string.applock_title,
+                        value = stringResource(if (appLock.settings.on) R.string.enc_on else R.string.enc_value_off),
+                        modifier = Modifier.clickable(role = Role.Button, onClick = onOpenAppLock).testTag("settingsAppLock"),
+                        chevron = true,
+                        icon = R.drawable.ic_lock,
                     )
                 }
                 org.inkstead.app.canvas.CanvasSettingsSection()
@@ -243,7 +299,13 @@ private fun Group(title: String?, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SettingRow(@StringRes label: Int, value: String?, modifier: Modifier = Modifier, chevron: Boolean = false) {
+private fun SettingRow(
+    @StringRes label: Int,
+    value: String?,
+    modifier: Modifier = Modifier,
+    chevron: Boolean = false,
+    @androidx.annotation.DrawableRes icon: Int? = null,
+) {
     val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -253,6 +315,9 @@ private fun SettingRow(@StringRes label: Int, value: String?, modifier: Modifier
             .heightIn(min = Size.hitTarget)
             .padding(horizontal = Spacing.s4, vertical = Spacing.s3),
     ) {
+        if (icon != null) {
+            Icon(painterResource(icon), contentDescription = null, tint = ink.accent, modifier = Modifier.padding(end = Spacing.s3).size(22.dp))
+        }
         Text(
             text = stringResource(label),
             style = MaterialTheme.typography.bodyLarge,

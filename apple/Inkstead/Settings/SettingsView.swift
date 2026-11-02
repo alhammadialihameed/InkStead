@@ -8,7 +8,8 @@ enum SettingsPage: Hashable {
     case sync
 }
 
-/// The settings sheet: language, theme, sync and devices, and About.
+/// The settings sheet: language, theme, sync and devices, backup, encrypted
+/// notes, and About.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -21,6 +22,13 @@ struct SettingsView: View {
     }
 
     private var settings: AppSettings { AppSettings.shared }
+
+    /// "Off", or the server's host.
+    private var backupStatus: String {
+        _ = BackupScheduler.shared.revision
+        guard let config = store.backend?.backupConfig(), config.isSetUp else { return L10n.tr("Off") }
+        return URL(string: config.url)?.host() ?? config.url
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -57,10 +65,37 @@ struct SettingsView: View {
                         Label("Dark pages in dark mode", systemImage: "doc.richtext")
                     }
                     .accessibilityIdentifier("settings.darkPages")
+                    NavigationLink {
+                        EyeComfortSettingsView()
+                    } label: {
+                        HStack {
+                            Label { Text(display: "Eye comfort") } icon: { Image(systemName: "sun.haze") }
+                            Spacer()
+                            Text(verbatim: settings.eyeComfort.on ? DL.tr("On") : DL.tr("Off"))
+                                .foregroundStyle(.inkMuted)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.eyeComfort")
                 } header: {
                     Text("Appearance")
                 } footer: {
-                    Text("Theme, language and dark pages follow you to your other devices when sync is on.")
+                    Text(display: "Theme, language, dark pages and eye comfort follow you to your other devices when sync is on.")
+                }
+                Section {
+                    NavigationLink {
+                        ToolbarCustomizeView()
+                    } label: {
+                        Label { Text(display: "Toolbar") } icon: { Image(systemName: "slider.horizontal.3") }
+                    }
+                    .accessibilityIdentifier("settings.toolbar")
+                    Toggle(isOn: Binding(get: { DisplaySettings.shared.eink }, set: { DisplaySettings.shared.setEink($0) })) {
+                        Label { Text(display: "E-ink mode") } icon: { Image(systemName: "circle.righthalf.filled") }
+                    }
+                    .accessibilityIdentifier("settings.eink")
+                } header: {
+                    Text(display: "This device")
+                } footer: {
+                    Text(display: "E-ink mode turns off animations and shows black on white with larger buttons, for e-paper screens. The toolbar and e-ink mode are kept on this device only.")
                 }
                 Section {
                     NavigationLink(value: SettingsPage.sync) {
@@ -68,10 +103,54 @@ struct SettingsView: View {
                             Label("Sync and devices", systemImage: "arrow.triangle.2.circlepath")
                             Spacer()
                             Text(verbatim: store.syncInfo.isEnabled ? store.syncInfo.health.title : L10n.tr("Off"))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.inkMuted)
                         }
                     }
                     .accessibilityIdentifier("settings.sync")
+                    NavigationLink {
+                        LibraryLocationView()
+                    } label: {
+                        HStack {
+                            Label("Library location", systemImage: "folder")
+                            Spacer()
+                            Text(verbatim: LibraryStore.isInFolder ? (LibraryPlace.folder?.name ?? "") : LibraryLocationView.onThisDevice)
+                                .foregroundStyle(.inkMuted)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.location")
+                    NavigationLink {
+                        BackupSettingsView()
+                    } label: {
+                        HStack {
+                            Label("Backup", systemImage: "archivebox")
+                            Spacer()
+                            Text(verbatim: backupStatus)
+                                .foregroundStyle(.inkMuted)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.backup")
+                    NavigationLink {
+                        EncryptionSettingsView()
+                    } label: {
+                        HStack {
+                            Label(EL.tr("Encrypted notes"), systemImage: "lock")
+                            Spacer()
+                            Text(verbatim: store.encryption.summary)
+                                .foregroundStyle(.inkMuted)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.encryption")
+                    NavigationLink {
+                        AppLockSettingsView()
+                    } label: {
+                        HStack {
+                            Label(EL.tr("App lock"), systemImage: "lock.iphone")
+                            Spacer()
+                            Text(verbatim: AppLockController.shared.value.on ? EL.tr("On") : EL.tr("Off"))
+                                .foregroundStyle(.inkMuted)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.appLock")
                 }
                 KnowledgeSettingsSection()
                 CanvasSettingsSection()
@@ -123,7 +202,7 @@ struct AboutView: View {
             Section {
                 Text("Inkstead is free software, licensed under the GNU General Public License, version 3 or later.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.inkMuted)
             }
         }
         .navigationTitle("About")
@@ -134,7 +213,7 @@ struct AboutView: View {
             Text(title)
             Spacer()
             Text(verbatim: value)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.inkMuted)
                 .textSelection(.enabled)
                 .accessibilityIdentifier(identifier)
         }

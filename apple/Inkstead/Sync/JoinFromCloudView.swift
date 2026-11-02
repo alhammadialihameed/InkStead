@@ -57,7 +57,7 @@ struct JoinFromCloudView: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             Text("Join through your own cloud")
                 .font(.title2.weight(.semibold))
-            Text("For a library that syncs through Google Drive or Dropbox. Your notes, pens and settings come over from your other device.")
+            Text("For a library that syncs through Google Drive, OneDrive or Dropbox. Your notes, pens and settings come over from your other device.")
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
             PairingStep(number: 1, title: "On your other device, open Settings › Sync and devices", detail: "Tap Add a device and keep that screen open.")
@@ -75,7 +75,8 @@ struct JoinFromCloudView: View {
                     HStack(spacing: Tokens.Spacing.s3) {
                         SyncOptionRow(
                             verbatimTitle: service.name,
-                            detail: service.isConfigured ? "Sign in with your browser" : "Not configured in this build",
+                            verbatimDetail: !service.isConfigured ? service.unavailableText
+                                : service.isFolder ? L10n.tr("Uses the iCloud account on this device") : L10n.tr("Sign in with your browser"),
                             systemImage: service.transport.systemImage
                         )
                         Spacer(minLength: Tokens.Spacing.s2)
@@ -97,6 +98,10 @@ struct JoinFromCloudView: View {
     }
 
     private func start(_ service: CloudService) {
+        if service.isFolder {
+            flow.request(.folder(service: service), store: store)
+            return
+        }
         signingIn = service
         Task {
             defer { signingIn = nil }

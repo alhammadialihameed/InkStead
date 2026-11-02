@@ -97,6 +97,31 @@ class StubTransportsTest {
     }
 
     @Test
+    fun oneDriveSignInSyncsThroughOneDrive() {
+        val sync = StubSync()
+        val request = sync.cloudAuthStart(CloudProvider.OneDrive, "client", redirect)
+        assertTrue(request.url.contains("OneDrive"))
+        val status = sync.cloudAuthFinish("$redirect?code=c&state=${request.state}", "Tab", "android")
+        assertEquals(listOf(Transport.Lan, Transport.OneDrive), status.transports)
+        // A second cloud next to it; the order is the app's, not the order of signing in.
+        val drive = sync.cloudAuthStart(CloudProvider.GoogleDrive, "client", redirect)
+        sync.cloudAuthFinish("$redirect?code=c&state=${drive.state}", "Tab", "android")
+        assertEquals(listOf(Transport.Lan, Transport.GoogleDrive, Transport.OneDrive), TransportText.active(sync.syncStatus()))
+        sync.disableCloudSync(CloudProvider.OneDrive)
+        assertEquals(listOf(Transport.Lan, Transport.GoogleDrive), sync.syncStatus().transports)
+    }
+
+    @Test
+    fun joinThroughOneDrive() {
+        val core = StubCore(joinDelayMs = 0)
+        val request = core.cloudAuthStartForJoin(CloudProvider.OneDrive, "client", redirect)
+        val join = core.startJoinFromCloud(
+            CloudProvider.OneDrive, "client", "$redirect?code=c&state=${request.state}", "/tmp/x", "/tmp/keys", "Tab", "android",
+        )
+        assertTrue(Transport.OneDrive in join.finish().syncStatus().transports)
+    }
+
+    @Test
     fun cloudNextToAServer() {
         val sync = StubSync()
         sync.enableSync("https://sync.example.org", "Tab", "android")

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Eye comfort, the custom toolbar and e-ink mode (M9). -->
+<resources>
+    <string name="display_eye_comfort">راحة العين</string>
+    <string name="display_schedule">حسب جدول</string>
+    <string name="display_from">من</string>
+    <string name="display_to">إلى</string>
+    <string name="display_strength">الشدة</string>
+    <string name="display_eye_comfort_hint">صبغة دافئة فوق التطبيق بضوء أزرق أقل، أريح للعينين في المساء. تنتقل معك إلى أجهزتك الأخرى عند تشغيل المزامنة.</string>
+    <string name="display_this_device">هذا الجهاز</string>
+    <string name="display_toolbar">شريط الأدوات</string>
+    <string name="display_eink">وضع الحبر الإلكتروني</string>
+    <string name="display_eink_hint">بلا حركات، أسود على أبيض وأزرار أكبر، لشاشات الورق الإلكتروني. يُحفظ شريط الأدوات ووضع الحبر الإلكتروني على هذا الجهاز فقط.</string>
+    <string name="display_top">أعلى</string>
+    <string name="display_left">يسار</string>
+    <string name="display_right">يمين</string>
+    <string name="display_floating">عائم</string>
+    <string name="display_customize_toolbar">تخصيص شريط الأدوات</string>
+    <string name="display_done">تم</string>
+    <string name="display_position">الموضع</string>
+    <string name="display_on_toolbar">على شريط الأدوات</string>
+    <string name="display_add_tool">إضافة أداة</string>
+    <string name="display_drag">اسحب %1$s</string>
+    <string name="display_remove">إزالة %1$s</string>
+    <string name="display_reset_toolbar">العودة إلى شريط الأدوات الافتراضي</string>
+    <string name="display_toolbar_hint">اسحب الأداة من مقبضها لتغيير الترتيب. يُحفظ شريط الأدوات على هذا الجهاز فقط.</string>
+    <string name="eink_offer_title">يبدو أن هذا جهاز حبر إلكتروني</string>
+    <string name="eink_offer_body">هل تريد تشغيل وضع الحبر الإلكتروني لإيقاف الحركات وعرض الأسود على الأبيض وأزرار أكبر؟ يمكنك تغييره لاحقًا من الإعدادات.</string>
+    <string name="eink_offer_on">تشغيل</string>
+    <string name="eink_offer_not_now">ليس الآن</string>
+    <string name="display_phone_toolbar">على الهاتف يطفو شريط الأدوات في الأسفل ويعرض أول %1$d أدوات.</string>
+</resources>

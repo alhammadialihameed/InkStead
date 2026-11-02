@@ -10,6 +10,7 @@ import { laterTimes } from '../tasks/TaskLine';
 import { ReminderScheduler } from '../tasks/ReminderScheduler';
 import { KnowledgeDefaults, KnowledgeKeys, settingString } from '../knowledge/KnowledgeSettings';
 import { captureFromParams, CaptureRequest } from './CaptureLogic';
+import { looksLikeInvite } from '../collab/CollabModel';
 
 /** AppStorage key Index watches: "kind|value|via|time". */
 export const INTENT_KEY = 'inkstead.intent';
@@ -24,7 +25,7 @@ function text(params: Record<string, Object> | undefined, key: string): string {
 
 /** What the launch asked for, after EntryAbility read it. */
 export class AppIntent {
-  /** 'note', 'notebook', 'daily', 'tasks', 'reminder' or ''. */
+  /** 'note', 'notebook', 'daily', 'tasks', 'reminder', 'join' (M8, value is the link) or ''. */
   kind: string = '';
   /** Reminder: the action ('done', 'open'); otherwise ''. */
   action: string = '';
@@ -48,15 +49,20 @@ export function decodeIntent(s: string): AppIntent {
 }
 
 /**
- * Reads quick capture (service card, shortcuts, inkstead:// links, ORG-14) and reminder actions
- * (LRN-02) from a launch and hands them to the UI through AppStorage.
+ * Reads quick capture (service card, shortcuts, inkstead:// links, ORG-14), reminder actions
+ * (LRN-02) and invite links (M8) from a launch and hands them to the UI through AppStorage.
  */
 export class IntentRouter {
   static handle(want: Want): void {
     const params = want.parameters;
     const intent = new AppIntent();
     const action = text(params, 'inksteadReminderAction');
-    if (action.length > 0) {
+    const uri = want.uri ?? '';
+    if (looksLikeInvite(uri)) {
+      // M8: an invite to someone else's library, inkstead://join?v=1&s=…&k=…&n=…
+      intent.kind = 'join';
+      intent.value = uri.trim();
+    } else if (action.length > 0) {
       intent.kind = 'reminder';
       intent.action = action;
       intent.value = text(params, 'inksteadReminderTask');
@@ -86,10 +92,19 @@ export class IntentRouter {
   }
 }
 
+/** The same intent as a typed note: while locked a capture is always a blank Markdown note (UI-26). */
+export function asTypedCapture(raw: string): string {
+  const i = decodeIntent(raw);
+  i.kind = 'note';
+  return encodeIntent(i);
+}
+
 /** Where the UI goes for an intent: an item to open, or a place. */
 export class IntentOutcome {
   item: LibraryItem | undefined = undefined;
   place: string = '';
+  /** M8: an invite link to open in "Join with a link". */
+  joinLink: string = '';
 }
 
 /** Carries out an intent (creates the capture, marks a task done) and says what to show. */
@@ -113,6 +128,9 @@ export function runIntent(context: common.UIAbilityContext, raw: string): Intent
         break;
       case 'tasks':
         out.place = 'tasks';
+        break;
+      case 'join':
+        out.joinLink = intent.value;
         break;
       case 'reminder': {
         if (intent.reminderId.length > 0) {

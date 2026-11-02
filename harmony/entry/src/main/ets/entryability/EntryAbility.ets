@@ -9,17 +9,26 @@ import { AppKeys, Breakpoints } from '../common/Breakpoints';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { CloudAuth } from '../core/CloudAuth';
 import { SyncCenter } from '../core/SyncCenter';
+import { AppLockCenter } from '../encryption/AppLockCenter';
+import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { IntentRouter } from '../capture/IntentRouter';
 import { InkBlockSetup } from '../inkblock/InkBlockSetup';
+import { DisplaySettings } from '../common/DisplaySettings';
+import { LibraryLocation } from '../location/LibraryLocation';
 import { ReminderScheduler } from '../tasks/ReminderScheduler';
+import { WindowCenter } from '../workspace/WindowCenter';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    // M9: the extra windows know the main one is open (WindowAbility.onDestroy).
+    WindowCenter.mainAlive = true;
     AppStorage.setOrCreate<number>(AppKeys.SYSTEM_COLOR_MODE,
       this.context.config.colorMode ?? ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
+    // M9: before the theme, which e-ink mode overrides.
+    DisplaySettings.init(this.context);
     AppSettings.init(this.context);
     this.storeColorMode(this.context.config.colorMode);
     DeviceSettings.init(this.context);
@@ -28,6 +37,12 @@ export default class EntryAbility extends UIAbility {
     IntentRouter.handle(want);
     // M4: handwriting blocks in Markdown notes (MD-18).
     InkBlockSetup.register(this.context);
+    // M9: with the app lock on, Inkstead starts locked (UI-26).
+    AppLockCenter.start(this.context);
+  }
+
+  onDestroy(): void {
+    WindowCenter.mainAlive = false;
   }
 
   /** The browser comes back with the OAuth redirect (SYN-29) while the app is running. */
@@ -40,6 +55,11 @@ export default class EntryAbility extends UIAbility {
   onBackground(): void {
     AppStorage.setOrCreate<number>(AppKeys.BACKGROUND_AT, Date.now());
     SyncCenter.onBackground();
+    LibraryLocation.onBackground();
+    // After the editors saved: "When you leave Inkstead" locks encrypted notes now (SYN-23).
+    EncryptionCenter.onBackground();
+    // M9: the app lock counts the time away (UI-26).
+    AppLockCenter.onBackground();
   }
 
   /**
@@ -48,6 +68,10 @@ export default class EntryAbility extends UIAbility {
    */
   onForeground(): void {
     SyncCenter.onForeground();
+    EncryptionCenter.onForeground();
+    AppLockCenter.onForeground();
+    // M8: a library in a cloud folder reads what the provider brought, now and every 30 s.
+    LibraryLocation.onForeground(this.context);
     AppStorage.setOrCreate<number>(AppKeys.FOREGROUND_AT, Date.now());
     // M6: tasks may have changed on another device; keep the next 25 reminders in step.
     ReminderScheduler.sync(this.context);
@@ -59,6 +83,8 @@ export default class EntryAbility extends UIAbility {
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
     windowStage.getMainWindow().then((win: window.Window) => {
+      // M9: the task view hides the window while the app lock is on (UI-26).
+      AppLockCenter.setWindow(win);
       this.storeBreakpoint(win.getWindowProperties().windowRect.width);
       win.on('windowSizeChange', (size: window.Size) => {
         this.storeBreakpoint(size.width);
@@ -67,10 +93,13 @@ export default class EntryAbility extends UIAbility {
       hilog.error(DOMAIN, TAG, 'getMainWindow failed: %{public}s', JSON.stringify(err));
     });
 
-    windowStage.loadContent('pages/Index', (err: BusinessError) => {
-      if (err.code) {
-        hilog.error(DOMAIN, TAG, 'loadContent failed: %{public}s', JSON.stringify(err));
-      }
+    // M8: a library in a picked folder needs its permission before Index opens the library.
+    LibraryLocation.activateAtStart().finally(() => {
+      windowStage.loadContent('pages/Index', (err: BusinessError) => {
+        if (err.code) {
+          hilog.error(DOMAIN, TAG, 'loadContent failed: %{public}s', JSON.stringify(err));
+        }
+      });
     });
   }
 

@@ -19,7 +19,7 @@
 //! The core's own writes are recorded as they happen, so they never look
 //! like changes made outside Inkstead.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -202,17 +202,33 @@ impl Library {
     /// children.
     pub(crate) fn scan_disk(&self) -> Vec<(String, ItemKind)> {
         let mut out = Vec::new();
+        // Cloud folder mode: files the provider has not brought yet.
+        let mut not_local = self.cloud().map(|_| BTreeSet::new());
         let mut stack = vec![String::new()];
         while let Some(rel) = stack.pop() {
             let Ok(children) = self.read_folder(&rel) else {
                 continue;
             };
-            for (child, _, kind) in children {
+            for (child, abs, kind) in children {
                 if kind == ItemKind::Folder {
                     stack.push(child.clone());
                 }
+                if let Some(not_local) = not_local.as_mut() {
+                    if abs
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(crate::cloudfolder::is_placeholder_name)
+                    {
+                        not_local.insert(child.clone());
+                    } else if kind == ItemKind::Notebook {
+                        stand_ins_within(&abs, &child, not_local);
+                    }
+                }
                 out.push((child, kind));
             }
+        }
+        if let (Some(cf), Some(not_local)) = (self.cloud(), not_local) {
+            cf.set_not_local(not_local);
         }
         out.sort_by(|a, b| depth(&a.0).cmp(&depth(&b.0)).then_with(|| a.0.cmp(&b.0)));
         out
@@ -279,10 +295,7 @@ impl Library {
     /// file.
     pub(crate) fn adopt_note_file(&self, id: &ItemId, rel: &str, file_wins: bool) -> Result<()> {
         let abs = paths::fs_path(self.root(), rel);
-        let Some(bytes) = read_bytes(&abs) else {
-            return Ok(());
-        };
-        let Ok(text) = String::from_utf8(bytes) else {
+        let Ok(Some(text)) = crate::vault::read_note_file(self.log().vault(), &abs) else {
             return Ok(());
         };
         let note = match self.open_note_if_live(rel) {
@@ -370,6 +383,35 @@ impl Library {
             .map(|(id, r)| (id.clone(), r.clone()))
             .collect();
         removed.sort_by_key(|a| depth(&a.1.path));
+        if let Some(cf) = self.cloud() {
+            // A new item that is not on the device yet waits until it is.
+            added.retain(|(rel, _)| paths::fs_path(self.root(), rel).exists());
+            // New and missing items settle together, so a rename made
+            // elsewhere is seen as one.
+            let log_pending = self.log().others_pending();
+            let mut keys = HashSet::new();
+            let mut all = true;
+            for (rel, _) in &added {
+                let (size, mtime) = fingerprint(&paths::fs_path(self.root(), rel));
+                let key = format!("add:{rel}");
+                all &= cf.settled(&key, size, mtime, log_pending);
+                keys.insert(key);
+            }
+            for (_, rec) in &removed {
+                let key = format!("del:{}", rec.path);
+                all &= cf.settled(&key, 0, 0, log_pending);
+                keys.insert(key);
+            }
+            cf.retain_pending(|k| {
+                !(k.starts_with("add:") || k.starts_with("del:")) || keys.contains(k)
+            });
+            if all {
+                cf.retain_pending(|k| !keys.contains(k));
+            } else {
+                added.clear();
+                removed.clear();
+            }
+        }
         if added.is_empty() && removed.is_empty() {
             return Ok(report);
         }
@@ -551,6 +593,24 @@ impl Library {
     pub(crate) fn check_content(&self, id: &ItemId, rel: &str, kind: ItemKind) -> Result<Report> {
         let mut report = Report::default();
         let abs = paths::fs_path(self.root(), rel);
+        if let Some(cf) = self.cloud()
+            && !matches!(kind, ItemKind::Folder | ItemKind::Notebook)
+            && let Ok(meta) = fs::metadata(&abs)
+        {
+            // Cloud folder mode: a changed file waits until it settles and
+            // the log had its chance to explain it.
+            let key = format!("chg:{rel}");
+            let known = self
+                .cache
+                .file(rel)
+                .is_some_and(|r| r.size == meta.len() && r.mtime == mtime_ms(&meta));
+            let fp = (meta.len(), mtime_ms(&meta));
+            if known || cf.settled(&key, fp.0, fp.1, self.log().others_pending()) {
+                cf.forget(&key);
+            } else {
+                return Ok(report);
+            }
+        }
         match kind {
             ItemKind::Folder => {}
             ItemKind::Note | ItemKind::Text => {
@@ -681,7 +741,17 @@ impl Library {
 
     /// Three-way merge of a note edited outside Inkstead (SYN-02).
     fn merge_note(&self, id: &ItemId, rel: &str, abs: &Path, bytes: Vec<u8>) -> Result<()> {
-        let Ok(external) = String::from_utf8(bytes) else {
+        let external = if crate::vault::is_encrypted_path(rel) {
+            // An encrypted note (SYN-23) changed with `age`: merged once
+            // unlocked; until then the change waits on disk.
+            match self.log().vault().decrypt_file(&bytes, abs) {
+                Ok(plain) => String::from_utf8(plain).ok(),
+                Err(_) => None,
+            }
+        } else {
+            String::from_utf8(bytes).ok()
+        };
+        let Some(external) = external else {
             return Ok(());
         };
         let base = self.cache.file(rel).and_then(|r| r.base);
@@ -701,10 +771,19 @@ impl Library {
             fresh.save()?;
             return Ok(());
         }
+        // The note as it was, and as it is after the change made outside
+        // Inkstead, both become versions (ORG-12).
+        let doc = note_doc_id(id);
+        let _ =
+            self.history()
+                .checkpoint(&doc, &internal, crate::history::VersionReason::BeforeChange);
         let before = fresh.state_vector();
         fresh.apply_edits(edits, origin::IMPORT)?;
         let update = fresh.encode_since(&before)?;
         fresh.save()?;
+        let _ =
+            self.history()
+                .checkpoint(&doc, &fresh.text(), crate::history::VersionReason::External);
         if let Some(open) = self.open_note_if_live(rel) {
             open.queue_remote(update);
             self.notify(ChangeKind::Document, Some(rel.to_owned()));
@@ -717,7 +796,10 @@ impl Library {
     pub(crate) fn trash_state_vectors(&self, tree: &Tree, id: &ItemId) -> Result<String> {
         let mut map = serde_json::Map::new();
         for doc in self.docs_of(tree, id)? {
-            let sv = stored_state_vector(self.log(), &doc)?;
+            let sv = match stored_state_vector(self.log(), &doc) {
+                Err(crate::error::Error::Locked) => continue,
+                other => other?,
+            };
             map.insert(
                 doc,
                 serde_json::Value::String(b64_encode(&yrs::updates::encoder::Encode::encode_v1(
@@ -1109,6 +1191,10 @@ impl Library {
             };
             let abs = paths::fs_path(self.root(), p);
             match entry.kind {
+                ItemKind::Note | ItemKind::Text
+                    if abs.is_file()
+                        && self.log().vault().is_sealed(&note_doc_id(id))
+                        && !self.log().vault().is_unlocked() => {}
                 ItemKind::Note | ItemKind::Text if abs.is_file() => {
                     let note = Note::open(
                         Arc::clone(self.log()),
@@ -1119,7 +1205,7 @@ impl Library {
                     )?;
                     note.save()?;
                 }
-                ItemKind::Notebook if abs.join(BOOK_FILE).is_file() => {
+                ItemKind::Notebook if crate::vault::files::file_exists(&abs.join(BOOK_FILE)) => {
                     let book = Notebook::open(Arc::clone(self.log()), abs)?;
                     book.save()?;
                     book.write_pages()?;
@@ -1203,6 +1289,7 @@ impl Library {
             fs::rename(&from, &to).at(&to)?;
         }
         crate::document::move_companions(&from, &to)?;
+        self.switch_note_file(from_rel, to_rel, &to)?;
         let lower = from_rel.to_lowercase();
         if lower.ends_with(".pdf") || lower.ends_with(".epub") {
             // What the core last wrote to `File.pdf.md` goes along, so an
@@ -1290,6 +1377,12 @@ impl Library {
             ItemKind::Note | ItemKind::Text => {
                 let doc = note_doc_id(&entry.id);
                 if !self.log().has_doc(&doc)? {
+                    return Ok(false);
+                }
+                let vault = self.log().vault();
+                if vault.is_sealed(&doc) && !vault.is_unlocked() {
+                    // Written at the next unlock.
+                    vault.mark_pending(&doc);
                     return Ok(false);
                 }
                 if let Some(parent) = target.parent() {
@@ -1515,4 +1608,29 @@ fn records_path_id(records: &HashMap<ItemId, ItemRecord>, path: &str) -> Option<
         .iter()
         .find(|(_, r)| !r.trashed && r.path == path)
         .map(|(id, _)| id.clone())
+}
+
+/// Stand-ins for files not on the device inside a notebook, as library
+/// paths.
+fn stand_ins_within(abs: &Path, rel: &str, out: &mut BTreeSet<String>) {
+    for entry in fs::read_dir(abs).into_iter().flatten().flatten() {
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        let child = paths::join(rel, &name);
+        if entry.file_type().is_ok_and(|t| t.is_dir()) {
+            stand_ins_within(&entry.path(), &child, out);
+        } else if let Some(target) = crate::cloudfolder::placeholder_target(&name) {
+            out.insert(paths::join(rel, target));
+        }
+    }
+}
+
+/// Size and modification time of a file, `(0, 0)` for a folder or nothing.
+fn fingerprint(abs: &Path) -> (u64, i64) {
+    match fs::metadata(abs) {
+        Ok(m) if m.is_file() => (m.len(), mtime_ms(&m)),
+        Ok(m) => (0, mtime_ms(&m)),
+        Err(_) => (0, 0),
+    }
 }

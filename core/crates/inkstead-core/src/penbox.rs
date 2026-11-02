@@ -188,6 +188,20 @@ impl Settings {
         get_str(&self.values, &self.state.doc.transact(), key)
     }
 
+    /// Every setting whose name starts with `prefix`, set and not empty.
+    pub fn values_with_prefix(&self, prefix: &str) -> Vec<(String, String)> {
+        let txn = self.state.doc.transact();
+        let mut out: Vec<(String, String)> = self
+            .values
+            .iter(&txn)
+            .filter(|(k, _)| k.starts_with(prefix))
+            .filter_map(|(k, _)| Some((k.to_owned(), get_str(&self.values, &txn, k)?)))
+            .filter(|(_, v)| !v.is_empty())
+            .collect();
+        out.sort();
+        out
+    }
+
     pub fn set_value(&self, log: &CrdtLog, key: &str, value: &str) -> Result<()> {
         if key.is_empty() || key.len() > 128 {
             return Err(Error::InvalidArgument(format!(

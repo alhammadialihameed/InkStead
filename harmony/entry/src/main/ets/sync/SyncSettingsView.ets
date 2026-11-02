@@ -18,6 +18,8 @@ import { JoinView, RecoverView } from './JoinViews';
 import { DiagnosticsPanel, ltr, PairingPanel, RecoveryCodePanel } from './SyncPanels';
 import { relativeTime, stateLabel, statusColor, statusDetail, statusIcon, statusTitleOf } from './SyncText';
 import { TransportChips, TransportsSection } from './TransportViews';
+import { JoinLinkView, LibrariesView } from '../collab/LibrariesView';
+import { CollabCenter } from '../collab/CollabCenter';
 
 /**
  * Settings › Sync and devices (flow 7, style A). With sync off: choose how to sync (your own
@@ -33,7 +35,10 @@ export struct SyncSettingsView {
   @StorageProp('inkstead.cloudAuthVersion') @Watch('cloudAuthChanged') cloudAuthVersion: number = 0;
   @State view: SyncView = new SyncView();
   @State devices: DeviceInfo[] = [];
-  /** 'main', 'join' or 'recover'; Index owns it so the system Back key steps back too. */
+  /**
+   * 'main', 'join', 'recover', and (M8) 'libraries' or 'joinLink'; Index owns it so the system Back
+   * key steps back too.
+   */
   @Link page: string;
   @State recoveryCode: string = '';
   @State recoveryOpen: boolean = false;
@@ -68,7 +73,8 @@ export struct SyncSettingsView {
         .accessibilityText($r('app.string.back'))
         .onClick(() => this.back())
         .id('syncBack')
-        Text($r('app.string.sync_title'))
+        Text(this.page === 'libraries' || this.page === 'joinLink' ? $r('app.string.collab_libraries') :
+          $r('app.string.sync_title'))
           .fontSize(TypeSize.title)
           .fontWeight(FontWeights.title)
           .fontColor(this.c().onSurface)
@@ -88,7 +94,16 @@ export struct SyncSettingsView {
 
       Scroll() {
         Column() {
-          if (this.page === 'join') {
+          if (this.page === 'libraries') {
+            LibrariesView({
+              onJoin: () => {
+                this.page = 'joinLink';
+              },
+              onSwitched: () => this.libraryChanged()
+            })
+          } else if (this.page === 'joinLink') {
+            JoinLinkView({ onJoined: () => this.libraryChanged() })
+          } else if (this.page === 'join') {
             JoinView({ onJoined: () => this.libraryChanged() })
           } else if (this.page === 'recover') {
             RecoverView({ onRecovered: () => this.libraryChanged() })
@@ -152,6 +167,11 @@ export struct SyncSettingsView {
       this.linkRow(IconPaths.key, $r('app.string.sync_recover_entry'), $r('app.string.sync_recover_entry_body'),
         'syncRecover', () => {
           this.page = 'recover';
+        })
+      Divider().color(this.c().outline)
+      this.linkRow(IconPaths.folder, $r('app.string.collab_libraries'), $r('app.string.collab_libraries_hint'),
+        'syncLibraries', () => {
+          this.page = 'libraries';
         })
     }
     .width('100%')
@@ -253,6 +273,22 @@ export struct SyncSettingsView {
         this.pairOpen = true;
       })
       .id('syncAddDevice')
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+
+    this.groupTitle($r('app.string.collab_group'))
+    Column() {
+      this.linkRow(IconPaths.folder, $r('app.string.collab_libraries'), $r('app.string.collab_libraries_hint'),
+        'syncLibraries', () => {
+          this.page = 'libraries';
+        })
+      if (CollabCenter.available()) {
+        Divider().color(this.c().outline)
+        this.linkRow(IconPaths.link, $r('app.string.collab_share_entry'), $r('app.string.collab_share_entry_body'),
+          'syncShareLibrary', () => CollabCenter.openShareSheet())
+      }
     }
     .width('100%')
     .borderRadius(Radius.l)
@@ -505,6 +541,10 @@ export struct SyncSettingsView {
   }
 
   private back(): void {
+    if (this.page === 'joinLink') {
+      this.page = 'libraries';
+      return;
+    }
     if (this.page !== 'main') {
       this.page = 'main';
       return;

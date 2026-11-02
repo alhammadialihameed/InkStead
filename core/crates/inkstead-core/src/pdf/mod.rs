@@ -619,6 +619,13 @@ pub(crate) fn text_pdf(title: &str, blocks: &[crate::document::web::Block]) -> R
     layout::text_pdf(title, blocks)
 }
 
+/// A PDF of Office text (DOC-11, the core route): the blocks' own headings,
+/// tables in columns and a new page per slide or sheet. `title` is only
+/// the PDF's `/Title`.
+pub(crate) fn blocks_pdf(title: &str, blocks: &[crate::document::web::Block]) -> Result<Vec<u8>> {
+    layout::blocks_pdf(title, blocks)
+}
+
 mod font;
 mod layout;
 pub mod notebook;

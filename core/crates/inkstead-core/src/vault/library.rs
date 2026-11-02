@@ -1,0 +1,913 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The library's side of per-file encryption: setting up, unlocking and
+//! locking, and encrypting and decrypting notes and folders.
+
+use std::collections::HashSet;
+use std::fs;
+use std::path::Path;
+
+use age::secrecy::ExposeSecret;
+
+use super::{
+    AUTO_LOCK_CHOICES, DEFAULT_AUTO_LOCK, ENCRYPTED_EXT, IDENTITY_FILE, KEYS_DIR, MIN_STRENGTH,
+    RECOVERY_FILE, SEALED_PREFIX, SETTING, Setting, is_encrypted_path, new_recovery_code,
+    normalize_recovery_code, parse_identity, password_strength, unwrap, wrap,
+};
+use crate::crdt::origin;
+use crate::doc::note::note_doc_id;
+use crate::doc::notebook::BOOK_FILE;
+use crate::error::{Error, IoContext, Result};
+use crate::ids::ItemId;
+use crate::library::{ChangeKind, INKSTEAD_DIR, Library};
+use crate::paths;
+use crate::tree::{ItemKind, LibraryItem};
+use crate::util::{now_ms, write_atomic};
+
+/// What the apps show in the encryption settings and before opening an
+/// encrypted note.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EncryptionStatus {
+    /// A password has been chosen for this library.
+    pub set_up: bool,
+    pub unlocked: bool,
+    pub has_recovery_code: bool,
+    /// 1, 5, 15 or 60, or 0 for "when you leave Inkstead".
+    pub auto_lock_minutes: u32,
+    /// Item paths of the encrypted notes.
+    pub encrypted_notes: Vec<String>,
+    /// Item paths of the encrypted folders.
+    pub encrypted_folders: Vec<String>,
+    /// Item paths of the encrypted notebooks.
+    pub encrypted_notebooks: Vec<String>,
+    /// M9: item paths of the locked notebooks (PAG-25), also listed in
+    /// `encrypted_notebooks`.
+    pub locked_notebooks: Vec<String>,
+    /// M9: titles of locked notebooks show while they may not open
+    /// ("Show titles of locked notebooks"); off by default.
+    pub show_locked_titles: bool,
+}
+
+impl Library {
+    pub(super) fn encryption_setting(&self) -> Result<Option<Setting>> {
+        Ok(self.setting(SETTING)?.as_deref().and_then(Setting::parse))
+    }
+
+    /// What an encrypted backup needs (`backup/`): the recipient to
+    /// encrypt to and the identity wrapped with the password and, if there
+    /// is one, with the recovery code. `None` while encryption is not set
+    /// up. Needs no unlocking.
+    pub(crate) fn backup_keys(
+        &self,
+    ) -> Result<Option<(age::x25519::Recipient, String, Option<String>)>> {
+        let Some(setting) = self.encryption_setting()? else {
+            return Ok(None);
+        };
+        let recipient = setting
+            .recipient
+            .parse::<age::x25519::Recipient>()
+            .map_err(|e| Error::Format {
+                path: Default::default(),
+                message: format!("encryption recipient: {e}"),
+            })?;
+        Ok(Some((recipient, setting.identity, setting.recovery)))
+    }
+
+    pub(super) fn save_encryption_setting(&self, setting: &Setting) -> Result<()> {
+        self.set_setting(SETTING, &setting.to_json())?;
+        self.write_key_files(setting)
+    }
+
+    /// Writes `.inkstead/keys/identity.age` and `recovery.age`, so the
+    /// library folder alone is enough to open the notes with `age`.
+    fn write_key_files(&self, setting: &Setting) -> Result<()> {
+        let dir = self.root().join(INKSTEAD_DIR).join(KEYS_DIR);
+        fs::create_dir_all(&dir).at(&dir)?;
+        crate::util::write_if_changed(&dir.join(IDENTITY_FILE), setting.identity.as_bytes())?;
+        let recovery = dir.join(RECOVERY_FILE);
+        match &setting.recovery {
+            Some(r) => {
+                crate::util::write_if_changed(&recovery, r.as_bytes())?;
+            }
+            None => match fs::remove_file(&recovery) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e).at(&recovery),
+            },
+        }
+        Ok(())
+    }
+
+    /// Reads the synced setting into the vault: at open and when another
+    /// device changed it.
+    pub(crate) fn load_encryption(&self) -> Result<()> {
+        let setting = self.encryption_setting()?;
+        let vault = self.log().vault();
+        let recipient = setting
+            .as_ref()
+            .and_then(|s| s.recipient.parse::<age::x25519::Recipient>().ok());
+        vault.set_recipient(recipient);
+        vault.set_notebooks(
+            setting
+                .as_ref()
+                .map(|s| s.notebooks.iter().cloned().collect())
+                .unwrap_or_default(),
+        );
+        vault.set_locked_books(
+            setting
+                .as_ref()
+                .map(|s| s.locked.iter().cloned().collect())
+                .unwrap_or_default(),
+        );
+        vault.set_show_locked_titles(setting.as_ref().is_some_and(|s| s.show_locked_titles));
+        self.refresh_sealed_notebooks(&self.tree());
+        if let Some(setting) = &setting {
+            // Best effort: a read-only library folder still works.
+            let _ = self.write_key_files(setting);
+            let _ = self.sync_notebook_folders();
+        }
+        Ok(())
+    }
+
+    /// Item ids of the encrypted notes in `tree`, for the vault's sealed
+    /// set.
+    pub(crate) fn sealed_items(tree: &crate::manifest::Tree) -> HashSet<String> {
+        tree.paths
+            .iter()
+            .filter(|(_, p)| is_encrypted_path(p))
+            .map(|(id, _)| id.to_string())
+            .collect()
+    }
+
+    pub fn encryption_status(&self) -> Result<EncryptionStatus> {
+        let setting = self.encryption_setting()?;
+        let tree = self.tree();
+        let mut notes: Vec<String> = tree
+            .paths
+            .values()
+            .filter(|p| is_encrypted_path(p))
+            .cloned()
+            .collect();
+        notes.sort();
+        let mut folders: Vec<String> = setting
+            .as_ref()
+            .map(|s| {
+                s.folders
+                    .iter()
+                    .filter_map(|id| ItemId::parse(id).ok())
+                    .filter_map(|id| tree.path(&id).map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        folders.sort();
+        let ids = self.log().vault().notebooks();
+        let mut notebooks: Vec<String> = tree
+            .paths
+            .iter()
+            .filter(|(item, _)| {
+                tree.entry(item)
+                    .and_then(|e| e.notebook.as_ref())
+                    .is_some_and(|nb| ids.contains(nb))
+            })
+            .map(|(_, p)| p.clone())
+            .collect();
+        notebooks.sort();
+        let locked = self.locked_notebook_paths(false);
+        Ok(EncryptionStatus {
+            set_up: setting.is_some(),
+            unlocked: self.log().vault().is_unlocked(),
+            has_recovery_code: setting.as_ref().is_some_and(|s| s.recovery.is_some()),
+            auto_lock_minutes: setting
+                .as_ref()
+                .map_or(DEFAULT_AUTO_LOCK, |s| s.auto_lock_minutes),
+            encrypted_notes: notes,
+            encrypted_folders: folders,
+            encrypted_notebooks: notebooks,
+            locked_notebooks: locked,
+            show_locked_titles: setting.as_ref().is_some_and(|s| s.show_locked_titles),
+        })
+    }
+
+    /// Chooses the password for this library's encrypted notes and unlocks
+    /// it. With `recovery_code` a recovery code is made too and returned;
+    /// it is shown once. Refused when a password is set already, and with
+    /// `WeakPassword` below "fair".
+    pub fn set_up_encryption(&self, password: &str, recovery_code: bool) -> Result<Option<String>> {
+        if self.encryption_setting()?.is_some() {
+            return Err(Error::InvalidArgument(
+                "encryption is set up already".into(),
+            ));
+        }
+        if password_strength(password) < MIN_STRENGTH {
+            return Err(Error::WeakPassword);
+        }
+        let identity = age::x25519::Identity::generate();
+        let code = recovery_code.then(new_recovery_code);
+        let setting = Setting {
+            v: 1,
+            recipient: identity.to_public().to_string(),
+            identity: wrap(&identity, password)?,
+            recovery: match &code {
+                Some(c) => Some(wrap(&identity, &normalize_recovery_code(c))?),
+                None => None,
+            },
+            auto_lock_minutes: DEFAULT_AUTO_LOCK,
+            folders: Vec::new(),
+            notebooks: Vec::new(),
+            locked: Vec::new(),
+            show_locked_titles: false,
+        };
+        self.save_encryption_setting(&setting)?;
+        self.log().vault().unlock(identity)?;
+        self.notify_encryption();
+        Ok(code)
+    }
+
+    pub(super) fn require_setting(&self) -> Result<Setting> {
+        self.encryption_setting()?
+            .ok_or_else(|| Error::InvalidArgument("encryption is not set up".into()))
+    }
+
+    /// Unlocks the encrypted notes with the password.
+    pub fn unlock_encryption(&self, password: &str) -> Result<()> {
+        let setting = self.require_setting()?;
+        let identity = unwrap(&setting.identity, password)?;
+        self.finish_unlock(identity)
+    }
+
+    /// Unlocks with the key the app kept in the system keystore (see
+    /// [`Library::encryption_key`]).
+    pub fn unlock_encryption_with_key(&self, key: &str) -> Result<()> {
+        self.require_setting()?;
+        let identity = parse_identity(key.as_bytes()).map_err(|_| Error::WrongPassword)?;
+        self.finish_unlock(identity)
+    }
+
+    /// The library's key, for the app to keep behind biometrics. Only while
+    /// unlocked.
+    pub fn encryption_key(&self) -> Result<String> {
+        Ok(self
+            .log()
+            .vault()
+            .identity_text()?
+            .expose_secret()
+            .to_owned())
+    }
+
+    fn finish_unlock(&self, identity: age::x25519::Identity) -> Result<()> {
+        self.log().vault().unlock(identity)?;
+        self.after_unlock()?;
+        self.notify_encryption();
+        Ok(())
+    }
+
+    /// Seals what this device still holds in the clear and writes the files
+    /// of encrypted notes that changed while locked.
+    fn after_unlock(&self) -> Result<()> {
+        let _guard = self.lock_tree();
+        let vault = self.log().vault();
+        vault.set_sealed(Self::sealed_items(&self.tree()));
+        if self.log().needs_reseal()? {
+            let drop = crate::history::pruned_docs(self.log())?;
+            self.log().reseal(&drop)?;
+            self.index_scrub();
+            self.cache.scrub()?;
+        }
+        let pending = vault.take_pending();
+        if !pending.is_empty() {
+            self.dirty
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .extend(pending);
+        }
+        self.write_dirty()?;
+        self.sync_notebook_folders()?;
+        // A note moved to `.md.age` by another device before this one had
+        // the key may still be in the clear.
+        for path in self.tree().paths.values() {
+            if !is_encrypted_path(path) {
+                continue;
+            }
+            let abs = paths::fs_path(self.root(), path);
+            if let Ok(bytes) = fs::read(&abs)
+                && !super::looks_like_age(&bytes)
+            {
+                let sealed = vault.encrypt_file(&bytes)?;
+                write_atomic(&abs, &sealed)?;
+                self.log().wrote_file(&abs, &sealed);
+            }
+        }
+        Ok(())
+    }
+
+    /// Unlocks with the recovery code and sets a new password.
+    pub fn recover_encryption(&self, code: &str, new_password: &str) -> Result<()> {
+        let mut setting = self.require_setting()?;
+        let recovery = setting.recovery.clone().ok_or(Error::WrongPassword)?;
+        if password_strength(new_password) < MIN_STRENGTH {
+            return Err(Error::WeakPassword);
+        }
+        let identity = unwrap(&recovery, &normalize_recovery_code(code))?;
+        setting.identity = wrap(&identity, new_password)?;
+        self.save_encryption_setting(&setting)?;
+        self.finish_unlock(identity)
+    }
+
+    /// Changes the password. The notes are not encrypted again.
+    pub fn change_encryption_password(&self, old: &str, new: &str) -> Result<()> {
+        let mut setting = self.require_setting()?;
+        let identity = unwrap(&setting.identity, old)?;
+        if password_strength(new) < MIN_STRENGTH {
+            return Err(Error::WeakPassword);
+        }
+        setting.identity = wrap(&identity, new)?;
+        self.save_encryption_setting(&setting)?;
+        self.finish_unlock(identity)
+    }
+
+    /// Makes a new recovery code, replacing any earlier one. Only while
+    /// unlocked.
+    pub fn new_encryption_recovery_code(&self) -> Result<String> {
+        let mut setting = self.require_setting()?;
+        let text = self.log().vault().identity_text()?;
+        let identity = parse_identity(text.expose_secret().as_bytes())?;
+        let code = new_recovery_code();
+        setting.recovery = Some(wrap(&identity, &normalize_recovery_code(&code))?);
+        self.save_encryption_setting(&setting)?;
+        self.notify_encryption();
+        Ok(code)
+    }
+
+    /// Removes the recovery code. Only while unlocked.
+    pub fn remove_encryption_recovery_code(&self) -> Result<()> {
+        let mut setting = self.require_setting()?;
+        self.log().vault().identity_text()?;
+        setting.recovery = None;
+        self.save_encryption_setting(&setting)?;
+        self.notify_encryption();
+        Ok(())
+    }
+
+    /// Sets the auto-lock time: 1, 5, 15 or 60 minutes, or 0 for when the
+    /// app goes to the background.
+    pub fn set_encryption_auto_lock(&self, minutes: u32) -> Result<()> {
+        if !AUTO_LOCK_CHOICES.contains(&minutes) {
+            return Err(Error::InvalidArgument(format!(
+                "auto-lock after {minutes} minutes is not offered"
+            )));
+        }
+        let mut setting = self.require_setting()?;
+        setting.auto_lock_minutes = minutes;
+        self.save_encryption_setting(&setting)?;
+        self.notify_encryption();
+        Ok(())
+    }
+
+    /// Whether the library, Recent, search, tabs and the graph show the
+    /// titles of locked notebooks that may not open now (PAG-25 "Show title
+    /// in library"). Synced, so every device hides them alike.
+    pub fn set_show_locked_titles(&self, show: bool) -> Result<()> {
+        let mut setting = self.require_setting()?;
+        setting.show_locked_titles = show;
+        self.save_encryption_setting(&setting)?;
+        self.log().vault().set_show_locked_titles(show);
+        self.notify(ChangeKind::Tree, None);
+        self.notify_encryption();
+        Ok(())
+    }
+
+    /// Locks the encrypted notes: open ones are saved and closed, and the
+    /// keys are dropped.
+    pub fn lock_encryption(&self) -> Result<()> {
+        let vault = self.log().vault();
+        if !vault.is_unlocked() {
+            return Ok(());
+        }
+        let mut result = Ok(());
+        for (path, note) in self.open_notes() {
+            if vault.is_sealed(&note.doc_id()) {
+                if let Err(e) = note.save() {
+                    result = Err(e);
+                }
+                self.forget_note(&path);
+            }
+        }
+        for book in self.open_notebooks() {
+            let book = book.lock().unwrap_or_else(|e| e.into_inner());
+            if vault.is_sealed(&crate::doc::notebook::book_doc_id(book.id())) {
+                if let Err(e) = book.save_open_editors().and_then(|_| book.save()) {
+                    result = Err(e);
+                }
+                self.forget_notebook(book.id());
+            }
+        }
+        let titles_hide = !vault.grants().is_empty() && !vault.shows_locked_titles();
+        vault.lock();
+        if titles_hide {
+            self.notify(ChangeKind::Tree, None);
+        }
+        self.notify_encryption();
+        result
+    }
+
+    /// Locks when nothing encrypted was used for the auto-lock time, or,
+    /// with auto-lock 0, when the app is in the background. The apps call it
+    /// every 30 seconds and when they come back. True when it locked.
+    pub fn lock_encryption_if_idle(&self, in_background: bool) -> Result<bool> {
+        let vault = self.log().vault();
+        if !vault.is_unlocked() {
+            return Ok(false);
+        }
+        let minutes = self
+            .encryption_setting()?
+            .map_or(DEFAULT_AUTO_LOCK, |s| s.auto_lock_minutes);
+        let due = if minutes == 0 {
+            in_background
+        } else {
+            vault.idle().as_secs() >= u64::from(minutes) * 60
+        };
+        if due {
+            self.lock_encryption()?;
+        } else {
+            self.expire_notebook_grants(in_background, minutes)?;
+        }
+        Ok(due)
+    }
+
+    pub(super) fn notify_encryption(&self) {
+        self.notify(ChangeKind::Settings, Some(SETTING.to_owned()));
+    }
+
+    /// True for an encrypted note and for an encrypted folder.
+    pub fn is_encrypted(&self, path: &str) -> Result<bool> {
+        let rel = paths::normalize(path)?;
+        if is_encrypted_path(&rel) {
+            return Ok(true);
+        }
+        Ok(self.encrypted_folder_ids()?.iter().any(|id| {
+            ItemId::parse(id)
+                .ok()
+                .and_then(|id| self.tree().path(&id).map(|p| p == rel))
+                .unwrap_or(false)
+        }))
+    }
+
+    fn encrypted_folder_ids(&self) -> Result<Vec<String>> {
+        Ok(self
+            .encryption_setting()?
+            .map(|s| s.folders)
+            .unwrap_or_default())
+    }
+
+    /// True when `rel` is inside an encrypted folder (or is one).
+    pub(crate) fn in_encrypted_folder(&self, rel: &str) -> bool {
+        let Ok(ids) = self.encrypted_folder_ids() else {
+            return false;
+        };
+        if ids.is_empty() {
+            return false;
+        }
+        let tree = self.tree();
+        ids.iter()
+            .filter_map(|id| ItemId::parse(id).ok())
+            .filter_map(|id| tree.path(&id))
+            .any(|folder| paths::is_within(rel, folder))
+    }
+
+    /// Encrypts a Markdown note, or every Markdown note in a folder (and
+    /// notes created in it later). Needs the library to be unlocked.
+    /// Returns the item as it is now.
+    pub fn encrypt_item(&self, path: &str) -> Result<LibraryItem> {
+        let rel = paths::normalize(path)?;
+        self.require_setting()?;
+        if !self.log().vault().is_unlocked() {
+            return Err(Error::Locked);
+        }
+        let item = self.item(&rel)?;
+        let _guard = self.lock_tree();
+        let target = match item.kind {
+            ItemKind::Note if is_encrypted_path(&rel) => rel,
+            ItemKind::Note => self.encrypt_note_locked(&rel)?,
+            ItemKind::Notebook => {
+                if !item.encrypted {
+                    self.switch_notebook(&rel, true)?;
+                }
+                rel
+            }
+            ItemKind::Folder if !rel.is_empty() => {
+                let id = self
+                    .id_locked(&rel)
+                    .ok_or_else(|| Error::NotFound(format!("folder {rel}")))?;
+                let notes: Vec<String> = self
+                    .tree()
+                    .within(&rel)
+                    .into_iter()
+                    .filter(|(id, p)| {
+                        p.ends_with(".md")
+                            && self
+                                .tree()
+                                .entry(id)
+                                .is_some_and(|e| e.kind == ItemKind::Note)
+                    })
+                    .map(|(_, p)| p.to_owned())
+                    .collect();
+                for note in notes {
+                    self.encrypt_note_locked(&note)?;
+                }
+                for book in self.notebooks_within(&rel, false) {
+                    self.switch_notebook(&book, true)?;
+                }
+                let mut setting = self.require_setting()?;
+                if !setting.folders.contains(&id.to_string()) {
+                    setting.folders.push(id.to_string());
+                    self.save_encryption_setting(&setting)?;
+                }
+                rel
+            }
+            _ => {
+                return Err(Error::InvalidArgument(format!(
+                    "{rel} is not a Markdown note, a notebook or a folder"
+                )));
+            }
+        };
+        self.reseal_log()?;
+        self.index_scrub();
+        self.cache.scrub()?;
+        self.notify(ChangeKind::Tree, None);
+        self.notify_encryption();
+        self.item(&target)
+    }
+
+    /// Removes the encryption from a note, or from a folder and every note
+    /// in it. Needs the library to be unlocked.
+    pub fn decrypt_item(&self, path: &str) -> Result<LibraryItem> {
+        let rel = paths::normalize(path)?;
+        self.require_setting()?;
+        if !self.log().vault().is_unlocked() {
+            return Err(Error::Locked);
+        }
+        let item = self.item(&rel)?;
+        let _guard = self.lock_tree();
+        let target = match item.kind {
+            ItemKind::Note if is_encrypted_path(&rel) => self.decrypt_note_locked(&rel)?,
+            ItemKind::Note => rel,
+            ItemKind::Notebook => {
+                if item.locked && self.notebook_closed(&item) {
+                    return Err(Error::Locked);
+                }
+                if item.encrypted {
+                    self.switch_notebook(&rel, false)?;
+                }
+                rel
+            }
+            ItemKind::Folder => {
+                let notes: Vec<String> = self
+                    .tree()
+                    .within(&rel)
+                    .into_iter()
+                    .filter(|(_, p)| is_encrypted_path(p))
+                    .map(|(_, p)| p.to_owned())
+                    .collect();
+                for note in notes {
+                    self.decrypt_note_locked(&note)?;
+                }
+                // A locked notebook keeps its own lock (and so its
+                // encryption) until it is removed on its own.
+                for book in self.notebooks_within(&rel, true) {
+                    let locked = self
+                        .notebook_id_at(&book)
+                        .is_some_and(|nb| self.log().vault().is_locked_book(&nb));
+                    if !locked {
+                        self.switch_notebook(&book, false)?;
+                    }
+                }
+                if let Some(id) = self.id_locked(&rel) {
+                    let mut setting = self.require_setting()?;
+                    let before = setting.folders.len();
+                    setting.folders.retain(|f| *f != id.to_string());
+                    if setting.folders.len() != before {
+                        self.save_encryption_setting(&setting)?;
+                    }
+                }
+                rel
+            }
+            _ => {
+                return Err(Error::InvalidArgument(format!(
+                    "{rel} is not a Markdown note, a notebook or a folder"
+                )));
+            }
+        };
+        self.reseal_log()?;
+        self.notify(ChangeKind::Tree, None);
+        self.notify_encryption();
+        self.item(&target)
+    }
+
+    fn reseal_log(&self) -> Result<()> {
+        let drop = crate::history::pruned_docs(self.log())?;
+        self.log().reseal(&drop)?;
+        Ok(())
+    }
+
+    /// The documents of a note: its own and its version history.
+    fn note_docs(&self, id: &ItemId) -> Result<Vec<String>> {
+        let hist = format!("hist:{id}");
+        let mut docs: Vec<String> = self
+            .log()
+            .doc_ids()?
+            .into_iter()
+            .filter(|d| *d == hist || d.starts_with(&format!("{hist}:")))
+            .collect();
+        docs.sort();
+        docs.insert(0, note_doc_id(id));
+        Ok(docs)
+    }
+
+    /// Encrypts one note; the tree lock is held. Returns its new path.
+    fn encrypt_note_locked(&self, rel: &str) -> Result<String> {
+        let target = format!("{rel}{ENCRYPTED_EXT}");
+        self.switch_note(rel, &target, true)?;
+        Ok(target)
+    }
+
+    fn decrypt_note_locked(&self, rel: &str) -> Result<String> {
+        let target = rel
+            .strip_suffix(ENCRYPTED_EXT)
+            .ok_or_else(|| Error::InvalidArgument(format!("{rel} is not encrypted")))?
+            .to_owned();
+        self.switch_note(rel, &target, false)?;
+        Ok(target)
+    }
+
+    /// Moves a note between `X.md` and `X.md.age`: the file is written in
+    /// its new form, the item renamed, and the note's documents marked as
+    /// sealed or not. The log itself is resealed by the caller.
+    fn switch_note(&self, rel: &str, target: &str, encrypt: bool) -> Result<()> {
+        let id = self
+            .id_locked(rel)
+            .ok_or_else(|| Error::NotFound(format!("note {rel}")))?;
+        let new_abs = paths::fs_path(self.root(), target);
+        if new_abs.exists() {
+            return Err(Error::InvalidArgument(format!(
+                "{} already exists in this folder",
+                paths::name(target)
+            )));
+        }
+        let note = self
+            .load_note(rel)?
+            .ok_or_else(|| Error::NotFound(format!("note {rel}")))?;
+        note.save()?;
+        let text = note.text();
+        let vault = self.log().vault();
+        if encrypt {
+            vault.add_sealed(id.as_str());
+        } else {
+            vault.remove_sealed(id.as_str());
+        }
+        let bytes = if encrypt {
+            vault.encrypt_file(text.as_bytes())?
+        } else {
+            text.clone().into_bytes()
+        };
+        write_atomic(&new_abs, &bytes)?;
+        let old_abs = paths::fs_path(self.root(), rel);
+        fs::remove_file(&old_abs).at(&old_abs)?;
+        self.manifest
+            .set_name(&id, paths::name(target), origin::LOCAL_UI);
+        self.commit_manifest()?;
+        self.cache.move_items(rel, target)?;
+        self.cache.move_files(rel, target)?;
+        self.log().wrote_file(&new_abs, &bytes);
+        self.follow_move(rel, target);
+        // What waits to be sent goes in its new form: sealed records under
+        // `sealed:<doc>`, or the whole state in the clear.
+        self.requeue(self.note_docs(&id)?, encrypt)?;
+        self.index_refresh(&[rel, target]);
+        self.rename_recents(rel, target);
+        Ok(())
+    }
+
+    /// What waits to be sent for `docs` goes in its new form: sealed
+    /// records under `sealed:<doc>`, or the whole state in the clear.
+    fn requeue(&self, docs: Vec<String>, encrypt: bool) -> Result<()> {
+        let vault = self.log().vault();
+        let now = now_ms();
+        for doc in docs {
+            let sealed_doc = format!("{SEALED_PREFIX}{doc}");
+            let (from, to) = if encrypt {
+                (doc.as_str(), sealed_doc.as_str())
+            } else {
+                (sealed_doc.as_str(), doc.as_str())
+            };
+            self.cache.remove_unsent_outbox(from)?;
+            if !self.hub.outbox_on.load(std::sync::atomic::Ordering::SeqCst) {
+                continue;
+            }
+            let Some(state) = crate::crdt::stored_state(self.log(), &doc)? else {
+                continue;
+            };
+            let data = if encrypt {
+                vault.seal(&doc, crate::crdt::log::RecordKind::Snapshot as u8, &state)?
+            } else {
+                state
+            };
+            self.cache.push_outbox(to, &data, now)?;
+        }
+        self.hub.outbox_wake.notify_one();
+        Ok(())
+    }
+
+    /// A note renamed by another device between `X.md` and `X.md.age`: its
+    /// file, just moved, is encrypted (which needs only the recipient) or
+    /// decrypted (when unlocked; otherwise the plain state that device
+    /// sent writes it).
+    pub(crate) fn switch_note_file(&self, from_rel: &str, to_rel: &str, abs: &Path) -> Result<()> {
+        let (from_enc, to_enc) = (is_encrypted_path(from_rel), is_encrypted_path(to_rel));
+        if from_enc == to_enc || !abs.is_file() {
+            return Ok(());
+        }
+        let vault = self.log().vault();
+        let bytes = fs::read(abs).at(abs)?;
+        let out = if to_enc {
+            if super::looks_like_age(&bytes) || !vault.is_set_up() {
+                return Ok(());
+            }
+            vault.encrypt_file(&bytes)?
+        } else {
+            match vault.decrypt_file(&bytes, abs) {
+                Ok(plain) => plain,
+                Err(_) => return Ok(()),
+            }
+        };
+        write_atomic(abs, &out)?;
+        self.log().wrote_file(abs, &out);
+        if to_enc {
+            // The note's last text, kept for merging outside edits, goes.
+            self.cache.scrub()?;
+        }
+        Ok(())
+    }
+
+    /// The sealed set and folders of encrypted notebooks, from the tree:
+    /// the notebook id and its page ids (from the file names, so they are
+    /// known while locked too). Keys added since (a new page) are kept.
+    pub(crate) fn refresh_sealed_notebooks(&self, tree: &crate::manifest::Tree) {
+        let vault = self.log().vault();
+        let ids = vault.notebooks();
+        let mut keys: HashSet<String> = HashSet::new();
+        let mut dirs: HashSet<std::path::PathBuf> = HashSet::new();
+        if !ids.is_empty() {
+            for (item, path) in &tree.paths {
+                let Some(nb) = tree
+                    .entry(item)
+                    .filter(|e| e.kind == ItemKind::Notebook)
+                    .and_then(|e| e.notebook.clone())
+                else {
+                    continue;
+                };
+                if !ids.contains(&nb) {
+                    continue;
+                }
+                let dir = paths::fs_path(self.root(), path);
+                keys.extend(page_ids_on_disk(&dir));
+                keys.insert(nb);
+                dirs.insert(dir);
+            }
+        }
+        vault.set_sealed_dirs(dirs);
+        vault.set_sealed_books(keys);
+    }
+
+    /// Brings notebook folders in line with the setting after another
+    /// device encrypted or decrypted a notebook: an encrypted one's files
+    /// are encrypted at once (that needs only the recipient), a decrypted
+    /// one's when this device is unlocked.
+    pub(crate) fn sync_notebook_folders(&self) -> Result<()> {
+        let vault = self.log().vault();
+        let ids = vault.notebooks();
+        let tree = self.tree();
+        for (item, path) in &tree.paths {
+            let Some(nb) = tree
+                .entry(item)
+                .filter(|e| e.kind == ItemKind::Notebook)
+                .and_then(|e| e.notebook.clone())
+            else {
+                continue;
+            };
+            let dir = paths::fs_path(self.root(), path);
+            let sealed_files = super::files::folder_is_sealed(&dir);
+            if ids.contains(&nb)
+                && !sealed_files
+                && dir.join(BOOK_FILE).is_file()
+                && vault.is_set_up()
+            {
+                super::files::seal_folder(vault, &dir)?;
+            } else if !ids.contains(&nb) && sealed_files && vault.is_unlocked() {
+                super::files::open_folder(vault, &dir)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Encrypts or decrypts one notebook; the tree lock is held.
+    fn switch_notebook(&self, rel: &str, encrypt: bool) -> Result<()> {
+        let id = self
+            .id_locked(rel)
+            .ok_or_else(|| Error::NotFound(format!("notebook {rel}")))?;
+        let nb = self
+            .tree()
+            .entry(&id)
+            .and_then(|e| e.notebook.clone())
+            .ok_or_else(|| Error::NotFound(format!("notebook {rel}")))?;
+        let nb_id = crate::ids::NotebookId::parse(&nb)
+            .map_err(|e| Error::InvalidArgument(e.to_string()))?;
+        // Unsaved edits go to disk first, in the form they had.
+        if let Some(book) = self.open_notebook_if_live(&nb_id) {
+            let book = book.lock().unwrap_or_else(|e| e.into_inner());
+            book.save_open_editors()?;
+            book.save()?;
+        }
+        let pages = self.notebook_page_ids(&nb_id)?;
+        let dir = paths::fs_path(self.root(), rel);
+        let vault = self.log().vault();
+        let mut setting = self.require_setting()?;
+        setting.notebooks.retain(|n| *n != nb);
+        if encrypt {
+            setting.notebooks.push(nb.clone());
+        } else if setting.locked.contains(&nb) {
+            // A notebook without encryption can't stay locked.
+            setting.locked.retain(|n| *n != nb);
+            vault.set_locked_books(setting.locked.iter().cloned().collect());
+        }
+        let mut ids = vault.notebooks();
+        if encrypt {
+            ids.insert(nb.clone());
+            vault.set_notebooks(ids);
+            vault.add_sealed_book_key(&nb);
+            for p in &pages {
+                vault.add_sealed_book_key(p.as_str());
+            }
+            vault.add_sealed_dir(&dir);
+            super::files::seal_folder(vault, &dir)?;
+        } else {
+            ids.remove(&nb);
+            vault.set_notebooks(ids);
+            vault.remove_sealed_dir(&dir);
+            super::files::open_folder(vault, &dir)?;
+            self.refresh_sealed_notebooks(&self.tree());
+        }
+        self.save_encryption_setting(&setting)?;
+        let mut docs = vec![crate::doc::notebook::book_doc_id(&nb_id)];
+        docs.extend(pages.iter().map(crate::doc::page::page_doc_id));
+        self.requeue(docs, encrypt)?;
+        self.index_refresh(&[rel]);
+        Ok(())
+    }
+
+    /// Paths of the notebooks at and below `rel` that are encrypted (or,
+    /// with `encrypted` false, that are not).
+    fn notebooks_within(&self, rel: &str, encrypted: bool) -> Vec<String> {
+        let tree = self.tree();
+        let mut out: Vec<String> = tree
+            .within(rel)
+            .into_iter()
+            .filter(|(id, p)| {
+                tree.entry(id).is_some_and(|e| e.kind == ItemKind::Notebook)
+                    && super::files::folder_is_sealed(&paths::fs_path(self.root(), p)) == encrypted
+            })
+            .map(|(_, p)| p.to_owned())
+            .collect();
+        out.sort();
+        out
+    }
+
+    /// Notes created in an encrypted folder are encrypted at once.
+    pub(crate) fn encrypt_if_in_folder(&self, rel: &str) -> Result<String> {
+        if !self.in_encrypted_folder(rel) || is_encrypted_path(rel) || !rel.ends_with(".md") {
+            return Ok(rel.to_owned());
+        }
+        let target = self.encrypt_note_locked(rel)?;
+        self.reseal_log()?;
+        Ok(target)
+    }
+}
+
+/// Page ids from the file names in a notebook folder, `p-<id>.inkj` or
+/// `p-<id>.inkj.age`.
+fn page_ids_on_disk(dir: &Path) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter_map(|e| e.file_name().to_str().map(str::to_owned))
+        .filter_map(|n| {
+            let n = n
+                .strip_suffix(super::ENCRYPTED_EXT)
+                .unwrap_or(&n)
+                .to_owned();
+            n.strip_suffix(".inkj").map(str::to_owned)
+        })
+        .filter(|n| n.starts_with("p-"))
+        .collect()
+}

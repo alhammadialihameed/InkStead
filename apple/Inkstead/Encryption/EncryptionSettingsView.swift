@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+/// Settings › Encrypted notes (SYN-23): the password, auto-lock and the
+/// recovery code. It presents its own sheets, since the library's prompts
+/// can't show over the settings sheet.
+struct EncryptionSettingsView: View {
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+
+    private enum Sheet: Identifiable {
+        case setUp, unlock, recover, change, code(String)
+
+        var id: String {
+            switch self {
+            case .setUp: "setUp"
+            case .unlock: "unlock"
+            case .recover: "recover"
+            case .change: "change"
+            case .code: "code"
+            }
+        }
+    }
+
+    @State private var sheet: Sheet?
+    @State private var biometricsOn = false
+    @State private var confirmsRemoveCode = false
+    @State private var error: String?
+
+    private var info: EncryptionInfo { store.encryption }
+
+    var body: some View {
+        List {
+            if !info.isSetUp {
+                Section {
+                    Text(verbatim: EL.tr("Encrypt notes, notebooks or folders with a password. They stay unreadable on this iPad, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet."))
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                    Button(EL.tr("Choose a password")) { sheet = .setUp }
+                        .accessibilityIdentifier("encryption.choose")
+                }
+            } else {
+                Section(EL.tr("Status")) {
+                    HStack {
+                        Label(
+                            info.isUnlocked ? EL.tr("Unlocked") : EL.tr("Locked"),
+                            systemImage: info.isUnlocked ? "lock.open" : "lock.fill"
+                        )
+                        Spacer()
+                        if info.isUnlocked {
+                            Button(EL.tr("Lock now")) { store.lockEncryptionNow() }
+                                .accessibilityIdentifier("encryption.lockNow")
+                        } else {
+                            Button(EL.tr("Unlock")) { sheet = .unlock }
+                                .accessibilityIdentifier("encryption.unlock")
+                        }
+                    }
+                }
+                Section {
+                    Picker(EL.tr("Lock after"), selection: Binding(
+                        get: { AutoLock(rawValue: info.autoLockMinutes) ?? .fiveMinutes },
+                        set: { choice in
+                            run { try store.backend?.setEncryptionAutoLock(minutes: choice.rawValue) }
+                        }
+                    )) {
+                        ForEach(AutoLock.allCases) { Text(verbatim: $0.title).tag($0) }
+                    }
+                    .accessibilityIdentifier("encryption.autoLock")
+                    Button(EL.tr("Change password")) { sheet = .change }
+                } footer: {
+                    Text(verbatim: EL.tr("Encrypted notes lock again when you haven't used them for this long."))
+                }
+                Section {
+                    Toggle(EL.tr("Show titles of locked notebooks"), isOn: Binding(
+                        get: { info.showLockedTitles },
+                        set: { on in run { try store.backend?.setShowLockedTitles(on) } }
+                    ))
+                    .accessibilityIdentifier("encryption.showLockedTitles")
+                } footer: {
+                    Text(verbatim: EL.tr("Off: a locked notebook shows as “Locked notebook” in the library, Recent, search, tabs and the graph until it is opened. This applies on all your devices."))
+                }
+                if BiometricKey.kind != nil {
+                    Section {
+                        Toggle(EL.tr("Unlock with \(BiometricKey.name)"), isOn: Binding(
+                            get: { biometricsOn },
+                            set: { on in Task { await setBiometrics(on) } }
+                        ))
+                        .disabled(!info.isUnlocked && !biometricsOn)
+                        .accessibilityIdentifier("encryption.biometric")
+                    } footer: {
+                        Text(verbatim: info.isUnlocked || biometricsOn
+                            ? EL.tr("Your password is still needed after a new face or fingerprint is added.")
+                            : EL.tr("Unlock first to turn this on."))
+                    }
+                }
+                Section {
+                    HStack {
+                        Text(verbatim: EL.tr("Recovery code"))
+                        Spacer()
+                        Text(verbatim: info.hasRecoveryCode ? EL.tr("On") : EL.tr("Off"))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                    Button(EL.tr("Make a new recovery code")) { newCode() }
+                        .disabled(!info.isUnlocked)
+                    if info.hasRecoveryCode {
+                        Button(EL.tr("Remove recovery code"), role: .destructive) { confirmsRemoveCode = true }
+                            .disabled(!info.isUnlocked)
+                    }
+                } header: {
+                    Text(verbatim: EL.tr("Recovery code"))
+                } footer: {
+                    Text(verbatim: EL.tr("Without a recovery code, a forgotten password means the encrypted notes are lost."))
+                }
+                Section {
+                    Text(verbatim: notesCount)
+                    if !info.encryptedNotebooks.isEmpty {
+                        Text(verbatim: notebooksCount)
+                    }
+                    ForEach(info.encryptedFolders, id: \.self) { folder in
+                        Label(LibraryPath.lastComponent(folder), systemImage: "folder")
+                    }
+                } header: {
+                    Text(verbatim: EL.tr("Encrypted"))
+                } footer: {
+                    Text(verbatim: EL.tr("Other devices finish encrypting when they unlock."))
+                }
+            }
+            if let error {
+                Section { Text(verbatim: error).foregroundStyle(colors.danger) }
+            }
+        }
+        .navigationTitle(Text(verbatim: EL.tr("Encrypted notes")))
+        .onAppear {
+            store.refreshEncryption()
+            if let id = store.backend?.encryptionLibraryID { biometricsOn = BiometricKey.isEnabled(libraryID: id) }
+        }
+        .sheet(item: $sheet) { sheet in
+            Group {
+                if let backend = store.backend { content(sheet, backend: backend) }
+            }
+            .environment(store)
+            .inkThemed()
+        }
+        .alert(Text(verbatim: EL.tr("Remove the recovery code?")), isPresented: $confirmsRemoveCode) {
+            Button(EL.tr("Remove recovery code"), role: .destructive) {
+                run { try store.backend?.removeEncryptionRecoveryCode() }
+            }
+            Button(EL.tr("Cancel"), role: .cancel) {}
+        } message: {
+            Text(verbatim: EL.tr("Without it, a forgotten password can't be recovered."))
+        }
+    }
+
+    private var notebooksCount: String {
+        let n = info.encryptedNotebooks.count
+        return n == 1 ? EL.tr("1 notebook") : EL.tr("\(n) notebooks")
+    }
+
+    private var notesCount: String {
+        let n = info.encryptedNotes.count
+        return n == 1 ? EL.tr("1 note") : EL.tr("\(n) notes")
+    }
+
+    @ViewBuilder
+    private func content(_ sheet: Sheet, backend: LibraryBackend) -> some View {
+        switch sheet {
+        case .setUp:
+            PasswordSetupView(backend: backend, actionTitle: EL.tr("Save"), busyTitle: EL.tr("Saving…")) { code in
+                store.refreshEncryption()
+                self.sheet = code.map { .code($0) }
+            } onCancel: {
+                self.sheet = nil
+            }
+        case .code(let code):
+            EncryptionRecoveryCodeView(code: code) {
+                self.sheet = nil
+                store.refreshEncryption()
+            }
+        case .unlock:
+            EncryptionUnlockScreen(backend: backend, hasRecoveryCode: info.hasRecoveryCode) {
+                self.sheet = nil
+                store.refreshEncryption()
+            } onForgot: {
+                self.sheet = .recover
+            } onCancel: {
+                self.sheet = nil
+            }
+        case .recover:
+            RecoverPasswordView(backend: backend) {
+                self.sheet = nil
+                store.refreshEncryption()
+            } onCancel: {
+                self.sheet = nil
+            }
+        case .change:
+            ChangePasswordView(backend: backend) { store.refreshEncryption() }
+        }
+    }
+
+    private func newCode() {
+        guard let backend = store.backend else { return }
+        Task {
+            do {
+                let code = try await Task.detached { try backend.newEncryptionRecoveryCode() }.value
+                store.refreshEncryption()
+                sheet = .code(code)
+            } catch {
+                self.error = EncryptionFailure(error).message
+            }
+        }
+    }
+
+    /// Keeps the key behind Face ID, or forgets it. Turning it on needs the
+    /// library unlocked, since the core gives the key out only then.
+    private func setBiometrics(_ on: Bool) async {
+        guard let backend = store.backend else { return }
+        let id = backend.encryptionLibraryID
+        if !on {
+            BiometricKey.remove(libraryID: id)
+            biometricsOn = false
+            return
+        }
+        do {
+            let key = try backend.encryptionKey()
+            biometricsOn = await BiometricKey.save(key, libraryID: id, reason: EL.tr("Unlock encrypted notes"))
+            error = biometricsOn ? nil : EL.tr("\(BiometricKey.name) could not be turned on.")
+        } catch {
+            self.error = EncryptionFailure(error).message
+        }
+    }
+
+    private func run(_ body: () throws -> Void) {
+        do {
+            try body()
+            error = nil
+        } catch {
+            self.error = EncryptionFailure(error).message
+        }
+        store.refreshEncryption()
+    }
+}
+
+extension EncryptionInfo {
+    /// The value next to the settings row.
+    var summary: String {
+        guard isSetUp else { return EL.tr("Off") }
+        return isUnlocked ? EL.tr("Unlocked") : EL.tr("Locked")
+    }
+}

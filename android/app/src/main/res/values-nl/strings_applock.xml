@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The app lock and locked notebooks (M9, UI-26 and PAG-25). -->
+<resources>
+    <string name="applock_title">App-vergrendeling</string>
+    <string name="applock_toggle">Inkstead vergrendelen</string>
+    <string name="applock_footer">Inkstead vraagt om je vingerafdruk, gezicht of schermvergrendeling als de app opent. Je bestanden blijven zoals ze zijn; vergrendel een notitieboek om het onleesbaar te houden.</string>
+    <string name="applock_no_screen_lock">Stel een schermvergrendeling (pincode, patroon of wachtwoord) in voor deze tablet om de app-vergrendeling te gebruiken.</string>
+    <string name="applock_immediately">Direct</string>
+    <string name="applock_after_footer">Hoe lang Inkstead van het scherm weg mag zijn voordat de app vergrendelt.</string>
+    <string name="applock_quick_capture">Snel noteren als vergrendeld</string>
+    <string name="applock_quick_capture_footer">Een widget of snelkoppeling opent een lege notitie zonder te ontgrendelen. Verder is niets te zien tot je ontgrendelt.</string>
+    <string name="applock_locked_title">Inkstead is vergrendeld</string>
+    <string name="applock_locked_message">Ontgrendel met je vingerafdruk, gezicht of schermvergrendeling om je notities te zien.</string>
+    <string name="applock_check_app">Inkstead ontgrendelen</string>
+    <string name="applock_check_turn_on">App-vergrendeling aanzetten</string>
+    <string name="applock_check_open">Vergrendeld notitieboek openen</string>
+    <string name="applock_check_remove">Vergrendeling verwijderen</string>
+    <string name="applock_lock_notebook">Notitieboek vergrendelen</string>
+    <string name="applock_remove_lock">Vergrendeling verwijderen</string>
+    <string name="applock_lock">Vergrendelen</string>
+    <string name="applock_lock_confirm_title">Dit notitieboek vergrendelen?</string>
+    <string name="applock_lock_confirm_text">Het wordt versleuteld, en openen vraagt elke keer om je vingerafdruk, gezicht of schermvergrendeling, ook op je andere apparaten. Als je het wachtwoord vergeet en geen herstelcode hebt, kan het niet meer worden geopend.</string>
+    <string name="applock_remove_confirm_title">Vergrendeling verwijderen?</string>
+    <string name="applock_remove_confirm_text">Het notitieboek wordt weer als gewone bestanden bewaard.</string>
+    <string name="applock_toast_locked">Notitieboek vergrendeld</string>
+    <string name="applock_toast_removed">Vergrendeling verwijderd</string>
+    <string name="applock_locked_notebook">Vergrendeld notitieboek</string>
+    <string name="applock_show_titles">Titels van vergrendelde notitieboeken tonen</string>
+    <string name="applock_show_titles_footer">Uit: een vergrendeld notitieboek heet ‘Vergrendeld notitieboek’ in de bibliotheek, Recent, zoeken, tabbladen en de grafiek tot het geopend is. Dit geldt op al je apparaten.</string>
+</resources>

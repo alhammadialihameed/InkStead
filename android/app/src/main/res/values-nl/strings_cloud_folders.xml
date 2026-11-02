@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Libraries in cloud folders (M8, docs/cloud-folders.md). -->
+<resources>
+    <string name="location_title">Locatie van de bibliotheek</string>
+    <string name="location_your_library">Je bibliotheek staat</string>
+    <string name="location_on_device">Op deze tablet</string>
+    <string name="location_open_folder">Bibliotheek in een map openen…</string>
+    <string name="location_new_folder">Nieuwe bibliotheek in een map…</string>
+    <string name="location_name_label">Naam</string>
+    <string name="location_confirm_title">Deze bibliotheek openen?</string>
+    <string name="location_confirm_text">De bibliotheek op deze tablet blijft zoals ze is. Je kunt hier terugschakelen.</string>
+    <string name="location_open">Openen</string>
+    <string name="location_opening">Openen…</string>
+    <string name="location_open_failed">Inkstead kon in deze map geen bibliotheek openen.</string>
+    <string name="location_up_to_date">Bijgewerkt</string>
+    <plurals name="location_files">
+        <item quantity="one">%d bestand</item>
+        <item quantity="other">%d bestanden</item>
+    </plurals>
+    <string name="location_waiting_from">Wacht op %1$s van %2$s</string>
+    <string name="location_waiting">Wacht op %1$s</string>
+    <plurals name="location_checking">
+        <item quantity="one">%d wijziging wordt gecontroleerd</item>
+        <item quantity="other">%d wijzigingen worden gecontroleerd</item>
+    </plurals>
+    <string name="location_check_now">Nu controleren</string>
+    <string name="location_use_device">De bibliotheek op deze tablet gebruiken</string>
+    <string name="location_unreachable">Inkstead kan deze map niet meer bereiken.</string>
+    <string name="location_pick_again">Opnieuw kiezen</string>
+    <string name="location_footer">Andere apparaten openen dezelfde map om deze bibliotheek te delen. Bewerkingen van elk apparaat worden samengevoegd; als een bestand op twee plaatsen is gewijzigd, blijven beide versies bewaard.</string>
+    <string name="location_footer_android">Android houdt een werkkopie op deze tablet en kopieert wijzigingen elke minuut in beide richtingen. Google Drive en OneDrive bieden op Android geen mappen aan andere apps aan; gebruik daarvoor synchronisatie via die diensten.</string>
+</resources>

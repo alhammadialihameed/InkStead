@@ -15,7 +15,7 @@ function bump(): void {
 }
 
 /**
- * Signing in to Google Drive or Dropbox (SYN-29). The core builds the URL (OAuth 2 with PKCE)
+ * Signing in to OneDrive, Dropbox or Google Drive (SYN-29). The core builds the URL (OAuth 2 with PKCE)
  * and later exchanges the code and refreshes tokens itself; the app only opens the system
  * browser and passes the redirect back. The redirect URI (BuildConfig.OAUTH_REDIRECT_URI) is
  * routed to EntryAbility by module.json5, which calls handleUri.

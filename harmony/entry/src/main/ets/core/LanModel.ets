@@ -17,10 +17,14 @@ function norm(value: string): string {
   return value.replace(/[_\-\s]/g, '').toLowerCase();
 }
 
-/** 'server', 'lan', 'googledrive' or 'dropbox'; '' for anything else. */
+/**
+ * 'server', 'lan', 'onedrive', 'dropbox', 'googledrive' or 'icloud'; '' for anything else. iCloud
+ * comes only from Apple devices in the same library: it is shown, never offered here.
+ */
 export function normTransport(value: string): string {
   const t = norm(value);
-  return t === 'server' || t === 'lan' || t === 'googledrive' || t === 'dropbox' ? t : '';
+  return t === 'server' || t === 'lan' || t === 'onedrive' || t === 'dropbox' || t === 'googledrive' ||
+    t === 'icloud' ? t : '';
 }
 
 /** The transports in a status, normalized, known ones only, each once, in a fixed order. */
@@ -29,7 +33,7 @@ export function transportsFrom(list: Transport[] | null | undefined): string[] {
     return [];
   }
   const seen: string[] = list.map((t: Transport) => normTransport(`${t}`));
-  return ['server', 'lan', 'dropbox', 'googledrive'].filter((t: string) => seen.indexOf(t) >= 0);
+  return ['server', 'lan', 'onedrive', 'dropbox', 'googledrive', 'icloud'].filter((t: string) => seen.indexOf(t) >= 0);
 }
 
 export function normPeer(p: LanPeer): LanPeer {
@@ -55,11 +59,12 @@ export class CloudOption {
 }
 
 /**
- * The providers, Dropbox first: Google services are unreachable in some regions where
- * HarmonyOS devices are sold (SYN-29 platform notes). OneDrive comes in M8.
+ * The providers, OneDrive and Dropbox before Google Drive: Google services are unreachable in
+ * some regions where HarmonyOS devices are sold (SYN-29 platform notes).
  */
 export function cloudOptions(): CloudOption[] {
   return [
+    new CloudOption('onedrive', 'OneDrive', BuildConfig.ONEDRIVE_CLIENT_ID),
     new CloudOption('dropbox', 'Dropbox', BuildConfig.DROPBOX_CLIENT_ID),
     new CloudOption('googledrive', 'Google Drive', BuildConfig.GOOGLE_DRIVE_CLIENT_ID)
   ];
@@ -70,8 +75,11 @@ export function cloudOption(provider: string): CloudOption | undefined {
   return cloudOptions().find((o: CloudOption) => o.provider === p);
 }
 
-/** "Dropbox", "Google Drive"; product names are not translated. */
+/** "OneDrive", "Dropbox", "Google Drive", "iCloud"; product names are not translated. */
 export function providerName(provider: string): string {
+  if (normTransport(provider) === 'icloud') {
+    return 'iCloud';
+  }
   const o = cloudOption(provider);
   return o === undefined ? provider : o.name;
 }

@@ -218,4 +218,89 @@ class EditorControllerTest {
         assertEquals(1, c.state.pages.size)
         assertTrue(c.state.currentPage.id != gone)
     }
+
+    /** A notebook whose pages have a recognizer that answers [answer], or throws when it is null. */
+    private class RecognizingNotebook(inner: InkNotebookHandle) : InkNotebookHandle by inner {
+        var answer: (() -> String?)? = { "Shopping list\nmilk" }
+        var recognized = 0
+        private val base = inner
+
+        override fun openPage(pageId: String): InkPageHandle = object : InkPageHandle by base.openPage(pageId) {
+            override val canRecognize = true
+            override fun recognizePage(): String? {
+                recognized++
+                return (answer ?: error("no model"))()
+            }
+        }
+    }
+
+    /** Runs background work only when asked, so a test can look while recognition runs. */
+    private class ManualBackground : java.util.concurrent.Executor {
+        val pending = ArrayList<Runnable>()
+        override fun execute(r: Runnable) { pending += r }
+        fun run() { val p = pending.toList(); pending.clear(); p.forEach { it.run() } }
+    }
+
+    @Test
+    fun recognizeThisPageRunsOnceAndKeepsTheText() {
+        val core = StubCore()
+        val lib = core.openLibrary("rec", null)
+        val nb = RecognizingNotebook(lib.openNotebook(lib.createNotebook("Notes").id))
+        val background = ManualBackground()
+        val c = EditorController(core, lib, nb, ManualSaver(), { it.run() }, background = background)
+        val events = ArrayList<PageRecognition>()
+        c.addRecognitionListener { events += it }
+
+        // An empty page has nothing to read.
+        assertFalse(c.canRecognizePage)
+        c.recognizePage()
+        assertTrue(events.isEmpty())
+
+        c.commitStroke(line(50f))
+        assertTrue(c.canRecognizePage)
+        c.recognizePage()
+        val page = c.state.currentPage.id
+        assertEquals(listOf<PageRecognition>(PageRecognition.Started(page)), events)
+        // Not offered twice while it runs.
+        assertFalse(c.canRecognizePage)
+        c.recognizePage()
+        assertEquals(1, background.pending.size)
+
+        background.run()
+        assertEquals(PageRecognition.Finished(page, "Shopping list\nmilk"), events.last())
+        assertEquals("Shopping list\nmilk", c.recognizedText())
+        // Recognized: no longer offered.
+        assertFalse(c.canRecognizePage)
+        assertEquals(1, nb.recognized)
+    }
+
+    @Test
+    fun recognizeThisPageSaysWhenItFindsNothingOrFails() {
+        val core = StubCore()
+        val lib = core.openLibrary("rec2", null)
+        val nb = RecognizingNotebook(lib.openNotebook(lib.createNotebook("Notes").id))
+        val c = EditorController(core, lib, nb, ManualSaver(), { it.run() }, background = { it.run() })
+        val events = ArrayList<PageRecognition>()
+        c.addRecognitionListener { events += it }
+        c.commitStroke(line(50f))
+        val page = c.state.currentPage.id
+
+        nb.answer = { "  " }
+        c.recognizePage()
+        assertEquals(PageRecognition.Finished(page, null), events.last())
+        // Nothing found: it can be tried again.
+        assertTrue(c.canRecognizePage)
+
+        nb.answer = null
+        c.recognizePage()
+        assertEquals(PageRecognition.Failed(page), events.last())
+        assertTrue(c.canRecognizePage)
+    }
+
+    @Test
+    fun recognizeThisPageNeedsARecognizer() {
+        // The stub's pages, like the F-Droid build, have none.
+        controller.commitStroke(line(50f))
+        assertFalse(controller.canRecognizePage)
+    }
 }

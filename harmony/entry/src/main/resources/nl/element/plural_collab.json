@@ -1,0 +1,17 @@
+{
+  "plural": [
+    {
+      "name": "collab_here_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Er is hier nog %d persoon"
+        },
+        {
+          "quantity": "other",
+          "value": "Er zijn hier nog %d mensen"
+        }
+      ]
+    }
+  ]
+}

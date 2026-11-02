@@ -3,10 +3,16 @@
 import SwiftUI
 
 /// The note's info panel (MD-08, MD-10): properties, tags, linked and
-/// unlinked mentions, and details. An inspector on iPad, a sheet on iPhone.
+/// unlinked mentions, and details; and the local graph (MD-22, M9) on its
+/// own tab. An inspector on iPad, a sheet on iPhone.
 struct NoteInfoPanel: View {
+    enum Tab: String { case info, graph }
+
     let model: MarkdownEditorModel
+    @Binding var tab: Tab
     let onOpenNote: (String, Int?, String?) -> Void
+    let onOpenGraphNode: (NoteGraphNode) -> Void
+    let onExpandGraph: () -> Void
     let onClose: () -> Void
 
     @Environment(LibraryStore.self) private var store
@@ -19,19 +25,36 @@ struct NoteInfoPanel: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                propertiesSection
-                tagsSection
-                mentionsSection
-                unlinkedSection
-                detailsSection
+            Group {
+                if tab == .graph {
+                    NoteGraphPanel(path: model.path, onOpen: onOpenGraphNode, onExpand: onExpandGraph)
+                } else {
+                    List {
+                        propertiesSection
+                        tagsSection
+                        mentionsSection
+                        unlinkedSection
+                        detailsSection
+                    }
+                    .listStyle(.insetGrouped)
+                    .scrollContentBackground(.hidden)
+                }
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
             .background(colors.surface)
-            .navigationTitle(Text("Note info"))
+            .navigationTitle(tab == .graph ? Text("Graph") : Text("Note info"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Picker(selection: $tab) {
+                        Text("Info").tag(Tab.info)
+                        Text("Graph").tag(Tab.graph)
+                    } label: {
+                        Text("Show")
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 160)
+                    .accessibilityIdentifier("info.tab")
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", action: onClose)
                         .accessibilityIdentifier("info.done")
@@ -257,7 +280,7 @@ private struct MentionRow: View {
             Text(verbatim: mention.sourceTitle)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
             Text(verbatim: mention.context.trimmingCharacters(in: .whitespaces))
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)

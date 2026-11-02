@@ -1,0 +1,140 @@
+{
+  "string": [
+    {
+      "name": "history_title",
+      "value": "Versiegeschiedenis"
+    },
+    {
+      "name": "history_menu",
+      "value": "Versiegeschiedenis"
+    },
+    {
+      "name": "history_empty",
+      "value": "Nog geen versies"
+    },
+    {
+      "name": "history_empty_hint",
+      "value": "Versies worden bewaard terwijl je schrijft en als je de notitie sluit."
+    },
+    {
+      "name": "history_choose",
+      "value": "Kies een versie om die te bekijken."
+    },
+    {
+      "name": "history_today",
+      "value": "Vandaag"
+    },
+    {
+      "name": "history_yesterday",
+      "value": "Gisteren"
+    },
+    {
+      "name": "history_first",
+      "value": "Eerste versie"
+    },
+    {
+      "name": "history_edited",
+      "value": "Bewerkt"
+    },
+    {
+      "name": "history_before_change",
+      "value": "Voor een grote wijziging"
+    },
+    {
+      "name": "history_external",
+      "value": "Gewijzigd buiten Inkstead"
+    },
+    {
+      "name": "history_restored_from",
+      "value": "Hersteld van %s"
+    },
+    {
+      "name": "history_restored",
+      "value": "Hersteld"
+    },
+    {
+      "name": "history_this_device",
+      "value": "Dit apparaat"
+    },
+    {
+      "name": "history_other_device",
+      "value": "Een ander apparaat"
+    },
+    {
+      "name": "history_restore_title",
+      "value": "Deze versie terugzetten?"
+    },
+    {
+      "name": "history_restore_text",
+      "value": "De tekst van de notitie wordt deze versie. De huidige tekst blijft bewaard als versie, en met Ongedaan maken draai je het terugzetten terug."
+    },
+    {
+      "name": "history_restore",
+      "value": "Terugzetten"
+    },
+    {
+      "name": "history_restore_version",
+      "value": "Deze versie terugzetten"
+    },
+    {
+      "name": "history_name_version",
+      "value": "Versie een naam geven"
+    },
+    {
+      "name": "history_name",
+      "value": "Naam"
+    },
+    {
+      "name": "history_save",
+      "value": "Bewaren"
+    },
+    {
+      "name": "history_name_hint",
+      "value": "Versies met een naam blijven bewaard tot je de notitie verwijdert."
+    },
+    {
+      "name": "history_show_changes",
+      "value": "Wijzigingen tonen"
+    },
+    {
+      "name": "history_restored_toast",
+      "value": "Versie van %s teruggezet"
+    },
+    {
+      "name": "history_cancel",
+      "value": "Annuleren"
+    },
+    {
+      "name": "history_empty_hint_notebook",
+      "value": "Van elke pagina worden versies bewaard terwijl je schrijft en wanneer je het notitieboek sluit."
+    },
+    {
+      "name": "history_empty_hint_document",
+      "value": "Versies worden bewaard terwijl je aantekeningen maakt en wanneer je het document sluit."
+    },
+    {
+      "name": "history_page",
+      "value": "Pagina %d"
+    },
+    {
+      "name": "history_page_plain",
+      "value": "Pagina"
+    },
+    {
+      "name": "history_annotations",
+      "value": "Aantekeningen"
+    },
+    {
+      "name": "history_restore_text_page",
+      "value": "De pagina wordt deze versie. Wat er nu op staat, wordt als versie bewaard, en Ongedaan maken draait het herstellen terug."
+    },
+    {
+      "name": "history_restore_text_annotations",
+      "value": "De markeringen, notities en bladwijzers worden deze versie. Hoe ze nu zijn, wordt als versie bewaard."
+    },
+    {
+      "name": "history_page_image",
+      "value": "De pagina zoals hij was"
+    }
+  ]
+}

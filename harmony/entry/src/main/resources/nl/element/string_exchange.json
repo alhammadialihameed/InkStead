@@ -1,0 +1,232 @@
+{
+  "string": [
+    {
+      "name": "ex_exporting",
+      "value": "Exporteren…"
+    },
+    {
+      "name": "ex_importing",
+      "value": "Importeren…"
+    },
+    {
+      "name": "ex_export_failed",
+      "value": "Het exporteren is niet gelukt"
+    },
+    {
+      "name": "ex_import_failed",
+      "value": "Het importeren is niet gelukt. Er is niets toegevoegd."
+    },
+    {
+      "name": "ex_export_pdf",
+      "value": "Exporteren als pdf"
+    },
+    {
+      "name": "ex_export_png",
+      "value": "Exporteren als PNG-afbeeldingen"
+    },
+    {
+      "name": "ex_export_markdown",
+      "value": "Exporteren als Markdown"
+    },
+    {
+      "name": "ex_export_zip",
+      "value": "Exporteren als .zip"
+    },
+    {
+      "name": "ex_import_files",
+      "value": "Bestanden…"
+    },
+    {
+      "name": "ex_import_vault",
+      "value": "Obsidian-kluis of map…"
+    },
+    {
+      "name": "ex_import_zip",
+      "value": ".zip-archief…"
+    },
+    {
+      "name": "ex_export_library",
+      "value": "Bibliotheek exporteren als .zip"
+    },
+    {
+      "name": "ex_export_folder",
+      "value": "Map exporteren als .zip"
+    },
+    {
+      "name": "ex_report_title",
+      "value": "%s staat in je bibliotheek"
+    },
+    {
+      "name": "ex_report_from_obsidian",
+      "value": "Geïmporteerd uit een Obsidian-kluis in de map %s."
+    },
+    {
+      "name": "ex_report_from_inkstead",
+      "value": "Geïmporteerd uit een Inkstead-export in de map %s."
+    },
+    {
+      "name": "ex_report_from_folder",
+      "value": "Geïmporteerd in de map %s."
+    },
+    {
+      "name": "ex_stat_notes",
+      "value": "Notities"
+    },
+    {
+      "name": "ex_stat_notebooks",
+      "value": "Notitieboeken"
+    },
+    {
+      "name": "ex_stat_files",
+      "value": "Afbeeldingen en bestanden"
+    },
+    {
+      "name": "ex_stat_relinked",
+      "value": "Links bijgewerkt"
+    },
+    {
+      "name": "ex_report_clean",
+      "value": "Alles is overgekomen. Er hoeft niets nagekeken te worden."
+    },
+    {
+      "name": "ex_report_look",
+      "value": "Om na te kijken"
+    },
+    {
+      "name": "ex_report_save",
+      "value": "Volledig rapport bewaren"
+    },
+    {
+      "name": "ex_report_show",
+      "value": "Toon in bibliotheek"
+    },
+    {
+      "name": "ex_report_file",
+      "value": "Importrapport"
+    },
+    {
+      "name": "ex_finding_links",
+      "value": "Links die nergens heen gaan: %d"
+    },
+    {
+      "name": "ex_finding_links_detail",
+      "value": "Ze wezen naar notities of bestanden die niet in de import zaten. Tik op zo'n link om de notitie te maken."
+    },
+    {
+      "name": "ex_finding_unsafe",
+      "value": "Voor de veiligheid weggelaten: %d"
+    },
+    {
+      "name": "ex_finding_unsafe_detail",
+      "value": "Hun pad wees buiten de map, of het waren koppelingen naar andere plekken op het apparaat."
+    },
+    {
+      "name": "ex_finding_encrypted",
+      "value": "Beveiligd met een wachtwoord: %d"
+    },
+    {
+      "name": "ex_finding_encrypted_detail",
+      "value": "Pak ze met het wachtwoord uit in een andere app en importeer daarna de map."
+    },
+    {
+      "name": "ex_finding_encrypted_onenote_detail",
+      "value": "Verwijder het wachtwoord in OneNote (Controleren, Wachtwoord) en exporteer de sectie opnieuw."
+    },
+    {
+      "name": "ex_finding_unreadable",
+      "value": "Niet te lezen: %d"
+    },
+    {
+      "name": "ex_finding_unreadable_detail",
+      "value": "De bestanden zijn misschien beschadigd of worden nog gedownload."
+    },
+    {
+      "name": "ex_finding_settings",
+      "value": "Instellingen van de andere app blijven daar"
+    },
+    {
+      "name": "ex_finding_settings_detail",
+      "value": "Inkstead houdt eigen instellingen bij, dus .obsidian en .inkstead zijn niet gekopieerd."
+    },
+    {
+      "name": "ex_finding_trash",
+      "value": "De prullenbak van Obsidian is weggelaten"
+    },
+    {
+      "name": "ex_finding_trash_detail",
+      "value": "Notities die je in Obsidian hebt verwijderd, blijven verwijderd."
+    },
+    {
+      "name": "ex_finding_plugins",
+      "value": "Plug-ins die Inkstead niet uitvoert"
+    },
+    {
+      "name": "ex_finding_plugins_detail",
+      "value": "%s. Hun blokken worden als gewone tekst of code getoond."
+    },
+    {
+      "name": "ex_import_apps",
+      "value": "Uit een andere app"
+    },
+    {
+      "name": "ex_import_evernote_hint",
+      "value": "Exporteer een notitieboek als .enex"
+    },
+    {
+      "name": "ex_import_onenote_hint",
+      "value": "Kies een sectie (.one), een notitieblok (.onepkg) of een webpagina (.mht)"
+    },
+    {
+      "name": "ex_import_niman_hint",
+      "value": "Kies de map met Markdown-notities"
+    },
+    {
+      "name": "ex_import_noteful_hint",
+      "value": "Exporteer notitieboeken als PDF"
+    },
+    {
+      "name": "ex_import_starnote_hint",
+      "value": "Exporteer notities als PDF"
+    },
+    {
+      "name": "ex_report_from_evernote",
+      "value": "Uit Evernote geïmporteerd in de map %s."
+    },
+    {
+      "name": "ex_report_from_onenote",
+      "value": "Uit OneNote geïmporteerd in de map %s."
+    },
+    {
+      "name": "ex_finding_encrypted_text",
+      "value": "Versleutelde tekst weggelaten: %d"
+    },
+    {
+      "name": "ex_finding_encrypted_text_detail",
+      "value": "Ontsleutel de tekst in Evernote en exporteer de notitie opnieuw om hem mee te nemen."
+    },
+    {
+      "name": "ex_finding_missing",
+      "value": "Afbeeldingen of bestanden die in de export ontbreken: %d"
+    },
+    {
+      "name": "ex_finding_missing_detail",
+      "value": "De notitie toonde ze, maar ze zaten niet in de export."
+    },
+    {
+      "name": "ex_finding_unsupported",
+      "value": "Ingesloten inhoud weggelaten: %d"
+    },
+    {
+      "name": "ex_finding_unsupported_detail",
+      "value": "Frames en ingesloten objecten komen niet mee. De rest van de notitie wel."
+    },
+    {
+      "name": "ex_finding_app_links",
+      "value": "Links naar notities buiten de export: %d"
+    },
+    {
+      "name": "ex_finding_app_links_detail",
+      "value": "Ze openen nog de andere app. Exporteer die notities ook om ze hier te koppelen."
+    }
+  ]
+}

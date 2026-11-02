@@ -9,6 +9,7 @@
 //! Everything here can be rebuilt: deleting the file loses no notes. A
 //! library opened without an app data folder keeps the cache in memory.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
@@ -99,6 +100,10 @@ impl Cache {
             .map_err(sql)?;
         conn.pragma_update(None, "synchronous", "NORMAL")
             .map_err(sql)?;
+        // The base text of a note that gets encrypted must not stay behind
+        // in freed pages (SYN-23).
+        conn.pragma_update(None, "secure_delete", "ON")
+            .map_err(sql)?;
         let version: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .map_err(sql)?;
@@ -121,7 +126,9 @@ impl Cache {
                  hash BLOB NOT NULL, base BLOB);
              CREATE TABLE IF NOT EXISTS outbox (
                  id INTEGER PRIMARY KEY AUTOINCREMENT, doc TEXT NOT NULL, data BLOB NOT NULL,
-                 created INTEGER NOT NULL, msg INTEGER NOT NULL DEFAULT 0);",
+                 created INTEGER NOT NULL, msg INTEGER NOT NULL DEFAULT 0);
+             CREATE TABLE IF NOT EXISTS authors (
+                 client INTEGER PRIMARY KEY, device BLOB NOT NULL);",
         )
         .map_err(sql)?;
         conn.pragma_update(None, "user_version", SCHEMA)
@@ -176,6 +183,41 @@ impl Cache {
 
     pub fn set_i64(&self, key: &str, value: i64) -> Result<()> {
         self.set(key, value.to_string().as_bytes())
+    }
+
+    // Authors: which device made the changes of a Yrs client id.
+
+    /// Records that `device` made the changes of these client ids. The
+    /// first device recorded for a client id stays.
+    pub fn add_authors(&self, clients: &[u64], device: &[u8]) -> Result<()> {
+        if clients.is_empty() {
+            return Ok(());
+        }
+        let mut conn = self.conn();
+        let tx = conn.transaction().map_err(sql)?;
+        for client in clients {
+            tx.execute(
+                "INSERT OR IGNORE INTO authors (client, device) VALUES (?1, ?2)",
+                params![*client as i64, device],
+            )
+            .map_err(sql)?;
+        }
+        tx.commit().map_err(sql)?;
+        Ok(())
+    }
+
+    /// The device that made the changes of each client id it knows.
+    pub fn authors(&self) -> Result<HashMap<u64, Vec<u8>>> {
+        let conn = self.conn();
+        let mut stmt = conn
+            .prepare("SELECT client, device FROM authors")
+            .map_err(sql)?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok((r.get::<_, i64>(0)? as u64, r.get::<_, Vec<u8>>(1)?))
+            })
+            .map_err(sql)?;
+        rows.collect::<std::result::Result<_, _>>().map_err(sql)
     }
 
     // Materialized files.
@@ -251,6 +293,13 @@ impl Cache {
             [to],
         )
         .map_err(sql)?;
+        if crate::vault::is_encrypted_path(from) != crate::vault::is_encrypted_path(to) {
+            // A note that was encrypted or decrypted (SYN-23): its record,
+            // with the last plain text, doesn't fit the new file.
+            conn.execute("DELETE FROM mat_files WHERE path = ?1", [from])
+                .map_err(sql)?;
+            return Ok(());
+        }
         conn.execute(
             "UPDATE mat_files SET path = ?2 || substr(path, length(?1) + 1)
              WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/'",
@@ -355,6 +404,27 @@ impl Cache {
         )
         .map_err(sql)?;
         Ok(conn.last_insert_rowid())
+    }
+
+    /// Writes the log out and empties it, so text replaced since (the base
+    /// of a note that was just encrypted, SYN-23) is gone from the files.
+    /// Deleted rows are zeroed as they go (`secure_delete`).
+    pub fn scrub(&self) -> Result<()> {
+        self.conn()
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+            .map_err(sql)?;
+        Ok(())
+    }
+
+    /// Drops the entries for `doc` not sent yet.
+    pub fn remove_unsent_outbox(&self, doc: &str) -> Result<()> {
+        self.conn()
+            .execute(
+                "DELETE FROM outbox WHERE doc = ?1 AND msg = 0",
+                params![doc],
+            )
+            .map_err(sql)?;
+        Ok(())
     }
 
     /// The oldest entries, at most `limit`.

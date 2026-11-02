@@ -42,7 +42,7 @@ struct ChooseSyncView: View {
                     } label: {
                         SyncOptionRow(
                             verbatimTitle: service.name,
-                            detail: service.isConfigured ? "A few seconds · Free" : "Not configured in this build",
+                            verbatimDetail: service.isConfigured ? L10n.tr("A few seconds · Free") : service.unavailableText,
                             systemImage: service.transport.systemImage
                         )
                     }
@@ -84,7 +84,7 @@ struct ChooseSyncView: View {
 /// One way to sync: icon, name, and speed and price in a few words.
 struct SyncOptionRow: View {
     private let title: Text
-    private let detail: LocalizedStringKey
+    private let detail: Text
     private let systemImage: String
 
     @Environment(\.inkColors) private var colors
@@ -92,13 +92,19 @@ struct SyncOptionRow: View {
 
     init(title: LocalizedStringKey, detail: LocalizedStringKey, systemImage: String) {
         self.title = Text(title)
-        self.detail = detail
+        self.detail = Text(detail)
         self.systemImage = systemImage
     }
 
     init(verbatimTitle: String, detail: LocalizedStringKey, systemImage: String) {
         self.title = Text(verbatim: verbatimTitle)
-        self.detail = detail
+        self.detail = Text(detail)
+        self.systemImage = systemImage
+    }
+
+    init(verbatimTitle: String, verbatimDetail: String, systemImage: String) {
+        self.title = Text(verbatim: verbatimTitle)
+        self.detail = Text(verbatim: verbatimDetail)
         self.systemImage = systemImage
     }
 
@@ -114,7 +120,7 @@ struct SyncOptionRow: View {
                 title
                     .font(.body.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
-                Text(detail)
+                detail
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
             }
@@ -155,7 +161,7 @@ struct SyncSetupPoint: View {
 
 // MARK: - Own cloud
 
-/// "Use your Google Drive" or "Use your Dropbox" (SYN-29): what Inkstead may
+/// "Use your Google Drive", "Use your OneDrive" or "Use your Dropbox" (SYN-29): what Inkstead may
 /// do there, then sign-in in the system browser. On the first device this
 /// turns on sync and shows the recovery code; with sync already on, the
 /// cloud is added next to the other ways.
@@ -232,7 +238,7 @@ struct CloudSyncSetupView: View {
             Section {
                 Button(action: start) {
                     HStack {
-                        Text(verbatim: L10n.tr("Sign in to \(service.name)"))
+                        Text(verbatim: service.isFolder ? L10n.tr("Use \(service.name)") : L10n.tr("Sign in to \(service.name)"))
                         Spacer()
                         if isWorking { ProgressView() }
                     }
@@ -241,10 +247,12 @@ struct CloudSyncSetupView: View {
                 .accessibilityIdentifier("sync.cloud.signIn")
             } footer: {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                    if service.isConfigured {
-                        Text("Opens your browser. Inkstead never sees your password.")
+                    if !service.isConfigured {
+                        Text(verbatim: service.unavailableText)
+                    } else if service.isFolder {
+                        Text("Uses the iCloud account on this iPad. Only your iPad, iPhone and Mac can sync through iCloud.")
                     } else {
-                        Text("Not configured in this build")
+                        Text("Opens your browser. Inkstead never sees your password.")
                     }
                     Text(verbatim: service.revokeHint)
                 }

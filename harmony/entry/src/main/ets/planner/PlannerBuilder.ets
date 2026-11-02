@@ -3,6 +3,7 @@
 import { LengthMetrics } from '@kit.ArkUI';
 import { AppSettings } from '../common/AppSettings';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { MIN_TOUCH, touchArea } from '../common/A11yRules';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { PlannerSpec } from '../canvas/CanvasApi';
 import { SheetHeader } from '../canvas/InsertSheets';
@@ -130,6 +131,8 @@ export struct PlannerBuilder {
       .fontColor(on ? this.c().onAccent : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
       .height(32)
+      // 48 vp of touch area above and below the 32 vp chip (design/accessibility.md).
+      .responseRegion({ x: 0, y: (32 - MIN_TOUCH) / 2, width: '100%', height: MIN_TOUCH })
       .borderRadius(Radius.full)
       .backgroundColor(on ? this.c().accent : this.c().surface)
       .border({ width: 1, color: on ? this.c().accent : this.c().outline })
@@ -142,6 +145,7 @@ export struct PlannerBuilder {
       Button('‹', { type: ButtonType.Circle })
         .width(32)
         .height(32)
+        .responseRegion(touchArea(32, 32))
         .onClick(() => this.step(start, -1))
       Text(this.monthText(this.v, start))
         .fontSize(TypeSize.body)
@@ -152,6 +156,7 @@ export struct PlannerBuilder {
       Button('›', { type: ButtonType.Circle })
         .width(32)
         .height(32)
+        .responseRegion(touchArea(32, 32))
         .onClick(() => this.step(start, 1))
     }
     .direction(Direction.Ltr)

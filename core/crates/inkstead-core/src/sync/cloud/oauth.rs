@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! OAuth 2 with PKCE for Google Drive and Dropbox (SYN-29). The app opens
+//! OAuth 2 with PKCE for Google Drive, Dropbox and OneDrive (SYN-29). The app opens
 //! the URL from [`start`] in the browser and hands the redirect back; the
 //! core exchanges the code and refreshes tokens itself.
 
@@ -19,7 +19,7 @@ use crate::sync::transport::{CloudAuthRequest, CloudProvider};
 use crate::util::{b64_encode, now_ms};
 
 /// Where a provider's endpoints are.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Endpoints {
     pub auth: String,
     pub token: String,
@@ -43,6 +43,22 @@ fn defaults(provider: CloudProvider) -> Endpoints {
             api: "https://api.dropboxapi.com".into(),
             content: "https://content.dropboxapi.com".into(),
             notify: "https://notify.dropboxapi.com".into(),
+        },
+        // The `common` tenant takes personal and work or school accounts.
+        CloudProvider::OneDrive => Endpoints {
+            auth: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize".into(),
+            token: "https://login.microsoftonline.com/common/oauth2/v2.0/token".into(),
+            api: "https://graph.microsoft.com/v1.0".into(),
+            content: "https://graph.microsoft.com/v1.0".into(),
+            notify: String::new(),
+        },
+        // A folder: no web endpoints.
+        CloudProvider::ICloud => Endpoints {
+            auth: String::new(),
+            token: String::new(),
+            api: String::new(),
+            content: String::new(),
+            notify: String::new(),
         },
     }
 }
@@ -125,6 +141,12 @@ pub(crate) fn start(
     redirect_uri: &str,
     library: Option<String>,
 ) -> Result<CloudAuthRequest> {
+    if provider.is_folder() {
+        return Err(Error::InvalidArgument(format!(
+            "{} needs no sign-in; turn it on with its folder",
+            provider.label()
+        )));
+    }
     let client_id = client_id.trim();
     if client_id.is_empty() {
         return Err(Error::InvalidArgument(format!(
@@ -156,6 +178,12 @@ pub(crate) fn start(
             params.push(("prompt", "consent"));
         }
         CloudProvider::Dropbox => params.push(("token_access_type", "offline")),
+        // The app folder only (Apps/Inkstead); `offline_access` brings the
+        // refresh token.
+        CloudProvider::OneDrive => {
+            params.push(("scope", "Files.ReadWrite.AppFolder offline_access"));
+        }
+        CloudProvider::ICloud => {}
     }
     let url = format!("{}?{}", ep.auth, query_encode(&params));
     let mut map = pending().lock().unwrap_or_else(|e| e.into_inner());
@@ -362,5 +390,14 @@ mod tests {
         let req = start(CloudProvider::GoogleDrive, "id", "x:/y", None).unwrap();
         assert!(req.url.contains("drive.appdata"));
         assert!(take(&format!("x:/y?error=access_denied&state={}", req.state)).is_err());
+        let req = start(CloudProvider::OneDrive, "id", "x:/y", None).unwrap();
+        assert!(
+            req.url
+                .starts_with("https://login.microsoftonline.com/common/oauth2/v2.0/")
+        );
+        assert!(
+            req.url
+                .contains("scope=Files.ReadWrite.AppFolder%20offline_access")
+        );
     }
 }

@@ -50,6 +50,8 @@ enum CaptureShared {
         var date: String
         var items: [TodayItem]
         var openCount: Int
+        /// M9: the app lock is on; the widget shows no tasks or events.
+        var locked: Bool? = nil
     }
 
     private static let todayKey = "today.snapshot"

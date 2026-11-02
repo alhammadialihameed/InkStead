@@ -71,14 +71,27 @@ struct NotebookEditorView: View {
     @State private var paperSheet: PaperSheet?
     // M5: summaries and questions (AUD-16, AUD-17).
     @State private var aiSheet: AISheet?
+    @State private var showsHistory = false
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
     /// Absent in previews.
     @Environment(LibraryStore.self) private var store: LibraryStore?
+    /// The tab this editor shows, in the workspace (M9).
+    @Environment(\.workspacePane) private var pane
 
     private var isCompact: Bool { sizeClass == .compact }
+
+    /// "Lock now" for a locked notebook (M9, PAG-25); nil for the others.
+    private var lockNow: (() -> Void)? {
+        guard let store, let path = pane?.path ?? store.presentedPath,
+              store.encryption.lockedNotebooks.contains(path) else { return nil }
+        return {
+            model.flushSaves()
+            store.lockNotebooksNow()
+        }
+    }
 
     /// Focus mode (LRN-10): the title bar and the page panel go.
     private var focused: Bool { FocusMode.shared.isActive }
@@ -94,7 +107,12 @@ struct NotebookEditorView: View {
                 onChangePaper: { if let id = model.currentPage?.id { paperSheet = .change(id) } },
                 aiService: aiService,
                 onSummarize: { openAI(ask: false) },
-                onAsk: { openAI(ask: true) }
+                onAsk: { openAI(ask: true) },
+                onHistory: {
+                    model.flushSaves()
+                    showsHistory = true
+                },
+                onLockNow: lockNow
             )
             }
             HStack(spacing: 0) {
@@ -131,6 +149,14 @@ struct NotebookEditorView: View {
                 .environment(store)
                 .inkThemed()
         }
+        .sheet(isPresented: $showsHistory) {
+            if let source = NotebookVersionSource(notebook: model.notebook) {
+                VersionHistorySheet(source: source) { version in
+                    model.pageRestored(version.part.pageID)
+                }
+                .inkThemed()
+            }
+        }
         .alert(
             "Something went wrong",
             isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
@@ -143,15 +169,38 @@ struct NotebookEditorView: View {
             if phase != .active { model.saveNow() }
         }
         .onDisappear {
+            model.library.presenceView(item: nil, page: nil)
             model.saveNow()
+            model.checkpointVersions()
             model.audioEditorClosed()
         }
         .modifier(EditorAudioModifiers(model: model))
         .onChange(of: model.currentPage?.id, initial: true) { _, id in
-            store?.notePosition(pageID: id)
+            if let pane {
+                pane.onPage(id)
+            } else {
+                store?.notePosition(pageID: id)
+            }
+            model.reportPresence()
+        }
+        .onChange(of: store?.peers ?? [], initial: true) { _, peers in
+            model.showPeers(peers)
+        }
+        // Follow (SYN-26): the page and the part of it the other person sees.
+        .onChange(of: store?.followTarget, initial: true) { _, target in
+            if let target { model.follow(target) }
+        }
+        .onChange(of: "\(store?.showAuthors ?? false)|\(store?.authorsRevision ?? 0)|\(model.currentPage?.id ?? "")", initial: true) { _, _ in
+            model.showAuthors(store?.showAuthors ?? false)
+        }
+        .onAppear {
+            model.canvas?.onViewportChanged = { [weak model] rect in model?.reportViewport(rect) }
+            model.canvas?.onUserMove = { [weak store] in
+                if store?.followTarget != nil { store?.unfollow() }
+            }
         }
         .onChange(of: store?.remoteDocument) { _, change in
-            guard let change, change.concerns(store?.presentedPath) else { return }
+            guard let change, change.concerns(pane?.path ?? store?.presentedPath) else { return }
             model.pullRemoteChanges()
         }
         // While sync is on, strokes from other devices also show without a
@@ -194,7 +243,8 @@ struct NotebookEditorView: View {
                 .inkThemed()
         }
         .onAppear {
-            model.notebookPath = store?.presentedPath ?? ""
+            model.notebookPath = pane?.path ?? store?.presentedPath ?? ""
+            model.reportPresence()
             model.refreshBacklinks()
             model.reloadRecordings()
             model.refreshAudioMarks()
@@ -206,6 +256,11 @@ struct NotebookEditorView: View {
             model.flushSaves()
             store?.open(path: request.path, from: model.title, pageID: request.pageID)
         }
+    }
+
+    /// Where this device keeps the toolbar (M9); it floats on a phone.
+    private var placement: ToolbarPlacement {
+        PhoneLayout.placement(DisplaySettings.shared.toolbar.placement, isCompact: isCompact)
     }
 
     private var pageArea: some View {
@@ -220,6 +275,16 @@ struct NotebookEditorView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
             EditorAudioOverlay(model: model, isCompact: isCompact)
+            // M9: the toolbar docked at the top or on a side.
+            if !model.isReadOnly, placement != .floating {
+                ToolTray(model: model, placement: placement)
+                    .padding(placement == .top ? .top : placement == .left ? .leading : .trailing, Tokens.Spacing.s3)
+                    .padding(.vertical, placement.isVertical ? Tokens.Spacing.s3 : 0)
+                    .frame(
+                        maxWidth: .infinity, maxHeight: .infinity,
+                        alignment: placement == .top ? .top : placement == .left ? .leading : .trailing
+                    )
+            }
             if model.isPlanner {
                 PlannerTodayButton(model: model)
                     .padding(Tokens.Spacing.s3)
@@ -256,8 +321,10 @@ struct NotebookEditorView: View {
                     ReadModeBar(model: model)
                 } else if isCompact {
                     PhoneToolBar(model: model)
-                } else {
+                } else if placement == .floating {
                     ToolTray(model: model)
+                } else if placement.isVertical, model.hasRailOptions {
+                    ToolOptionsBar(model: model)
                 }
             }
             .padding(.bottom, Tokens.Spacing.s4)
@@ -352,6 +419,10 @@ private struct EditorTitleBar: View {
     let aiService: AIService?
     let onSummarize: () -> Void
     let onAsk: () -> Void
+    // M8
+    let onHistory: () -> Void
+    // M9
+    let onLockNow: (() -> Void)?
 
     @Environment(\.inkColors) private var colors
 
@@ -369,14 +440,21 @@ private struct EditorTitleBar: View {
                     .monospacedDigit()
                     .foregroundStyle(colors.onSurfaceMuted)
                     .accessibilityIdentifier("editor.pageNumber")
+                // The bar doesn't grow: a long title ends in "…", and
+                // VoiceOver reads it whole.
                 Text(model.title)
                     .font(.reading(.headline))
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(1)
+                    .accessibilityIdentifier("editor.title")
             }
             .padding(.leading, Tokens.Spacing.s1)
+            .layoutPriority(1)
 
             Spacer(minLength: Tokens.Spacing.s2)
+
+            PresenceBar(path: model.notebookPath)
+                .padding(.trailing, Tokens.Spacing.s2)
 
             if model.hasAudio, recorder.isRecording(in: model.notebookID) {
                 RecordingCapsule(recorder: recorder, compact: isCompact) { model.audio.showsRecordingCard.toggle() }
@@ -415,8 +493,9 @@ private struct EditorTitleBar: View {
             .keyboardShortcut("z", modifiers: [.command, .shift])
             if !isCompact { divider }
             if model.hasAudio {
-                // On a phone the capsule stands in for the microphone while recording.
-                if !(isCompact && recorder.isRecording(in: model.notebookID)) {
+                // On a phone the microphone is in More and the capsule shows while
+                // recording, so the title keeps some room (M9).
+                if !isCompact {
                     recordButton
                 }
                 if !isCompact {
@@ -425,13 +504,16 @@ private struct EditorTitleBar: View {
                     }
                 }
             }
-            BarButton(
-                label: model.currentPage?.bookmarked == true ? "Remove bookmark" : "Bookmark page",
-                id: "editor.bookmark", isOn: model.currentPage?.bookmarked == true,
-                action: { if let id = model.currentPage?.id { model.toggleBookmark(id) } }
-            ) {
-                Image(systemName: model.currentPage?.bookmarked == true ? "bookmark.fill" : "bookmark")
-                    .foregroundStyle(model.currentPage?.bookmarked == true ? Tokens.Ink.inkRed : colors.onSurface)
+            // On a phone the bookmark goes into More, so the title keeps some room (M9).
+            if !isCompact {
+                BarButton(
+                    label: model.currentPage?.bookmarked == true ? "Remove bookmark" : "Bookmark page",
+                    id: "editor.bookmark", isOn: model.currentPage?.bookmarked == true,
+                    action: { if let id = model.currentPage?.id { model.toggleBookmark(id) } }
+                ) {
+                    Image(systemName: model.currentPage?.bookmarked == true ? "bookmark.fill" : "bookmark")
+                        .foregroundStyle(model.currentPage?.bookmarked == true ? Tokens.Ink.inkRed : colors.onSurface)
+                }
             }
             moreMenu
         }
@@ -490,6 +572,10 @@ private struct EditorTitleBar: View {
     private var moreMenu: some View {
         Menu {
             if isCompact, model.hasAudio {
+                if !recorder.isRecording(in: model.notebookID) {
+                    Button(AudioL10n.tr("Record"), systemImage: "mic") { Task { await model.startRecording() } }
+                        .accessibilityIdentifier("editor.record")
+                }
                 Button(AudioL10n.tr(model.audio.panelOpen ? "Hide player" : "Recordings"), systemImage: "waveform", action: model.toggleAudioPanel)
                     .accessibilityIdentifier("editor.audio")
                 Divider()
@@ -501,10 +587,25 @@ private struct EditorTitleBar: View {
                     .accessibilityIdentifier("editor.ask")
                 Divider()
             }
+            if isCompact, let page = model.currentPage {
+                Button(page.bookmarked ? LocalizedStringKey("Remove bookmark") : LocalizedStringKey("Bookmark page"),
+                       systemImage: page.bookmarked ? "bookmark.slash" : "bookmark") { model.toggleBookmark(page.id) }
+                    .accessibilityIdentifier("editor.bookmark")
+            }
             Button("Add page", systemImage: "plus", action: onAddPage)
                 .accessibilityIdentifier("editor.addPage")
             if model.hasCanvas {
                 Button(CanvasL10n.tr("Add whiteboard page"), systemImage: "square.dashed") { model.addWhiteboardPage() }
+            }
+            if let onLockNow {
+                Button(EL.tr("Lock now"), systemImage: "lock.shield", action: onLockNow)
+                    .accessibilityIdentifier("editor.lockNow")
+            }
+            if model.hasHistory {
+                Button(action: onHistory) {
+                    Label { Text(history: "Version history") } icon: { Image(systemName: "clock.arrow.circlepath") }
+                }
+                .accessibilityIdentifier("editor.history")
             }
             if let page = model.currentPage {
                 Button("Duplicate page", systemImage: "plus.square.on.square") { model.duplicatePage(page.id) }

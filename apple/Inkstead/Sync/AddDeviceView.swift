@@ -95,7 +95,7 @@ struct AddDeviceView: View {
                             } label: {
                                 Label("Show a new code", systemImage: "arrow.clockwise")
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.inkProminent)
                         }
                     }
                     .frame(width: 260, height: 260)
@@ -224,7 +224,7 @@ struct AddDeviceView: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.inkProminent)
                 .controlSize(.large)
                 .accessibilityIdentifier("sync.acceptDevice")
                 Button {
@@ -258,7 +258,7 @@ struct AddDeviceView: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .multilineTextAlignment(.center)
                 Button("Done") { dismiss() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.inkProminent)
                     .controlSize(.large)
             } else {
                 Text("It did not get your notes or keys. This code no longer works; show a new one to add a device.")
@@ -272,7 +272,7 @@ struct AddDeviceView: View {
                 } label: {
                     Label("Show a new code", systemImage: "arrow.clockwise")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.inkProminent)
                 .controlSize(.large)
                 .accessibilityIdentifier("sync.newCode")
             }
@@ -294,7 +294,7 @@ struct AddDeviceView: View {
                 .foregroundStyle(colors.onSurfaceMuted)
                 .multilineTextAlignment(.center)
             Button("Done") { dismiss() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.inkProminent)
                 .controlSize(.large)
         }
         .padding(.top, Tokens.Spacing.s12)
@@ -398,7 +398,7 @@ struct QRCodeImage: View {
             Image(systemName: "qrcode")
                 .resizable()
                 .scaledToFit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.inkMuted)
         }
     }
 }

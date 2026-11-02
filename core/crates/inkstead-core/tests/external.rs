@@ -15,6 +15,7 @@ fn open(root: &Path, data: &Path) -> Arc<Library> {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.to_path_buf()),
+            ..Default::default()
         },
     )
     .unwrap()

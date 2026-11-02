@@ -120,6 +120,8 @@ export struct TextBoxEditor {
           .fontColor(this.c().accent)
       }
       .height(36)
+      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
       .padding({ left: Spacing.s3, right: Spacing.s3 })
       .backgroundColor(Color.Transparent)
       .id('textBoxDone')
@@ -140,6 +142,8 @@ export struct TextBoxEditor {
     }
     .width(36)
     .height(36)
+    // A 48 vp touch target around the smaller visual (design/accessibility.md).
+    .responseRegion({ x: -6, y: -6, width: 48, height: 48 })
     .borderRadius(Radius.s)
     .backgroundColor(Color.Transparent)
     .accessibilityText(label)
@@ -172,6 +176,8 @@ export struct TextBoxEditor {
       .fontColor(this.c().onSurface)
       .backgroundColor(Color.Transparent)
       .height(36)
+      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
       .onClick(action)
   }
 

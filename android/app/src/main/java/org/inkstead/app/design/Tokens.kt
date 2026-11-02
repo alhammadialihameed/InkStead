@@ -197,10 +197,10 @@ object InkTokens {
         surface = Color(0xFFFFFFFF),
         surfaceRaised = Color(0xFFFFFFFF),
         surfaceSunken = Color(0xFFD0D0D0),
-        outline = Color(0xFF8C8C8C),
+        outline = Color(0xFF000000),
         outlineStrong = Color(0xFF000000),
         onSurface = Color(0xFF000000),
-        onSurfaceMuted = Color(0xFF4A4A4A),
+        onSurfaceMuted = Color(0xFF000000),
         accent = Color(0xFF000000),
         onAccent = Color(0xFFFFFFFF),
         accentContainer = Color(0xFFD0D0D0),
@@ -282,8 +282,9 @@ object InkTokens {
     }
 
     object Size {
-        val hitTarget = 44.dp
-        val toolButton = 44.dp
+        val hitTarget = 48.dp
+        val hitTargetEink = 56.dp
+        val toolButton = 48.dp
         val toolbarHeight = 56.dp
         val tabHeight = 40.dp
         val swatch = 28.dp

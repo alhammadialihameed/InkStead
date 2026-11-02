@@ -48,6 +48,7 @@ enum ImportTypes {
         var types: [UTType] = [.plainText, .text, .image]
         if let markdown = UTType("net.daringfireball.markdown") { types.insert(markdown, at: 0) }
         types.append(contentsOf: DocumentFileTypes.importable)
+        types.append(contentsOf: NotebookFileTypes.pickerTypes)
         return types
     }
 }
@@ -64,6 +65,10 @@ struct FolderScreen: View {
 
     @State private var items: [LibraryEntry] = []
     @State private var recents: [LibraryEntry] = []
+    /// M9: pinned items, on the library home.
+    @State private var pinned: [LibraryEntry] = []
+    /// M8: shared items shown in this folder (mounts).
+    @State private var mounts: [CollabMount] = []
     /// When each recent item was opened or edited here, read with the list
     /// so a tile is redrawn when its time changes.
     /// Bumped when this device opens or edits an item, to reload Recent.
@@ -74,11 +79,18 @@ struct FolderScreen: View {
     @State private var renameText = ""
     @State private var moving: LibraryEntry?
     @State private var importing = false
+    /// The picker shows only PDFs: an export of Noteful or StarNote.
+    @State private var importingPDF = false
     @State private var savingWebPage = false
     @State private var savedWebPage: LibraryEntry?
     @State private var dropTarget: String?
     // M5: questions about the folder or the library (AUD-17).
     @State private var asking: AISheet?
+    // M8: export and import (SYN-21, SYN-22).
+    @State private var exchange = ExchangeController()
+    /// The open picker is for a vault or archive, not for files; kept until
+    /// its result arrives, after the picker clears its flags.
+    @State private var pickerIsExchange = false
 
     init(path: String) {
         self.path = path
@@ -90,23 +102,75 @@ struct FolderScreen: View {
     }
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: sizeClass == .compact ? 104 : 132, maximum: 180), spacing: Tokens.Spacing.s6, alignment: .top)]
+        [GridItem(.adaptive(minimum: PhoneLayout.tileMinimum(isCompact: sizeClass == .compact), maximum: 180), spacing: Tokens.Spacing.s6, alignment: .top)]
+    }
+
+    /// Import from other note apps (ORG-19), each with what to export
+    /// there first.
+    private var fromAnotherApp: some View {
+        Menu {
+            Button { exchange.pick(.evernote, into: path) } label: {
+                Text(verbatim: "Evernote")
+                Text("Export a notebook as .enex")
+            }
+            .accessibilityIdentifier("import.evernote")
+            Button { exchange.pick(.onenote, into: path) } label: {
+                Text(verbatim: "OneNote")
+                Text("Pick a section (.one), a notebook (.onepkg) or a web page (.mht)")
+            }
+            .accessibilityIdentifier("import.onenote")
+            Button { exchange.pick(.niman, into: path) } label: {
+                Text(verbatim: "Niman")
+                Text("Pick its folder of Markdown notes")
+            }
+            .accessibilityIdentifier("import.niman")
+            Button { importingPDF = true; importing = true } label: {
+                Text(verbatim: "Noteful")
+                Text("Export notebooks as PDF")
+            }
+            .accessibilityIdentifier("import.noteful")
+            Button { importingPDF = true; importing = true } label: {
+                Text(verbatim: "StarNote")
+                Text("Export notes as PDF")
+            }
+            .accessibilityIdentifier("import.starnote")
+        } label: {
+            Label("From another app", systemImage: "arrow.down.app")
+        }
+        .accessibilityIdentifier("import.apps")
     }
 
     var body: some View {
         content
             .background(colors.surface)
+            .background { ExchangeHost(controller: exchange) }
             .navigationTitle(title)
             .toolbar { toolbar }
             .task(id: "\(store.revision)|\(recentActivity)|\(path)|\(options.sort.key.rawValue)|\(options.sort.ascending)|\(options.sort.foldersFirst)") {
                 await load()
             }
             .onChange(of: options) { _, new in new.save(for: path) }
+            .onChange(of: importing) { _, on in
+                if on { pickerIsExchange = false } else { importingPDF = false }
+            }
+            .onChange(of: exchange.picking) { _, kind in if kind != nil { pickerIsExchange = true } }
             .onReceive(NotificationCenter.default.publisher(for: RecentActivity.changedNotification).receive(on: RunLoop.main)) { _ in
                 if path.isEmpty { recentActivity += 1 }
             }
-            .fileImporter(isPresented: $importing, allowedContentTypes: ImportTypes.all, allowsMultipleSelection: true) { result in
-                if case .success(let urls) = result {
+            // One picker for files, vaults and archives: SwiftUI shows only one
+            // fileImporter per screen.
+            .fileImporter(
+                isPresented: Binding(
+                    get: { importing || exchange.picking != nil },
+                    set: { if !$0 { importing = false; exchange.picking = nil } }
+                ),
+                allowedContentTypes: exchange.picking.map(ExchangeController.contentTypes) ?? (importingPDF ? [.pdf] : ImportTypes.all),
+                allowsMultipleSelection: exchange.picking == nil
+            ) { result in
+                guard case .success(let urls) = result else { return }
+                if pickerIsExchange, let url = urls.first {
+                    exchange.picked(url, store: store)
+                } else {
                     store.importDocuments(urls, into: path)
                 }
             }
@@ -169,7 +233,8 @@ struct FolderScreen: View {
                         }
                     }
                     .contextMenu { menu(for: entry) }
-                    .draggable(entry.path)
+                    .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
+                    .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true) }
                     .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
                     .accessibilityIdentifier("library.\(entry.kind.rawValue)")
                 }
@@ -187,7 +252,8 @@ struct FolderScreen: View {
                             }
                             .buttonStyle(.plain)
                             .contextMenu { menu(for: entry) }
-                            .draggable(entry.path)
+                            .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
+                            .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true) }
                             .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
                             .accessibilityIdentifier("library.\(entry.kind.rawValue)")
                         }
@@ -207,6 +273,9 @@ struct FolderScreen: View {
                 Breadcrumb(path: path) { navigator.goToFolder($0) }
             }
             IndexBanner()
+            if path.isEmpty, !pinned.isEmpty {
+                PinnedStrip(items: pinned) { activate($0) }
+            }
             if path.isEmpty, !recents.isEmpty {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                     Text("Recent")
@@ -223,7 +292,20 @@ struct FolderScreen: View {
                     }
                 }
             }
-            if isLoaded, items.isEmpty {
+            if !mounts.isEmpty {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    ForEach(mounts) { mount in
+                        MountRow(mount: mount, isHere: store.library(of: mount) != nil) { store.openMount(mount) }
+                            .contextMenu {
+                                Button(CLB.tr("Remove from this folder"), systemImage: "minus.circle") {
+                                    store.removeMount(mount)
+                                    mounts.removeAll { $0.id == mount.id }
+                                }
+                            }
+                    }
+                }
+            }
+            if isLoaded, items.isEmpty, mounts.isEmpty {
                 EmptyFolder(
                     onNotebook: { newNotebook() },
                     onNote: { newNote() },
@@ -286,11 +368,29 @@ struct FolderScreen: View {
             }
             .accessibilityIdentifier("library.layout")
 
-            Button {
-                importing = true
+            Menu {
+                Button { importing = true } label: { Label("Files…", systemImage: "doc.on.doc") }
+                    .accessibilityIdentifier("import.files")
+                if store.backend is ExchangeBackend {
+                    Button { exchange.pick(.vault, into: path) } label: { Label("Obsidian vault or folder…", systemImage: "folder") }
+                        .accessibilityIdentifier("import.vault")
+                    Button { exchange.pick(.archive, into: path) } label: { Label(".zip archive…", systemImage: "doc.zipper") }
+                        .accessibilityIdentifier("import.zip")
+                    fromAnotherApp
+                    Divider()
+                    Button { exchange.export(path, as: .zip, store: store) } label: {
+                        if path.isEmpty {
+                            Label("Export library as .zip", systemImage: "square.and.arrow.up")
+                        } else {
+                            Label("Export folder as .zip", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                    .accessibilityIdentifier("export.folder")
+                }
             } label: {
                 Label("Import", systemImage: "square.and.arrow.down")
             }
+            .disabled(store.backend == nil)
             .accessibilityIdentifier("library.import")
 
             Menu {
@@ -318,15 +418,55 @@ struct FolderScreen: View {
     @ViewBuilder
     private func menu(for entry: LibraryEntry) -> some View {
         Button { activate(entry) } label: { Label("Open", systemImage: "arrow.up.right.square") }
-        Button {
-            renameText = entry.name
-            renaming = entry
-        } label: {
-            Label("Rename", systemImage: "pencil")
+        if InksteadWindows.canOpen, PresentedItem(entry: entry) != nil {
+            Button { InksteadWindows.open(path: entry.path) } label: {
+                Label(WSL.tr("Open in New Window"), systemImage: "macwindow.badge.plus")
+            }
+            .accessibilityIdentifier("item.newWindow")
+        }
+        // A hidden title isn't shown in the rename field either (PAG-25).
+        if !entry.titleHidden {
+            Button {
+                renameText = entry.name
+                renaming = entry
+            } label: {
+                Label("Rename", systemImage: "pencil")
+            }
         }
         Button { moving = entry } label: { Label("Move to…", systemImage: "folder") }
+        LooksMenuItems(entry: entry)
+        switch EncryptionMenu.entry(for: entry) {
+        case .encrypt:
+            Button { store.requestEncrypt(entry) } label: { Label(EL.tr("Encrypt…"), systemImage: "lock") }
+        case .decrypt:
+            Button { store.requestDecrypt(entry) } label: { Label(EL.tr("Remove encryption"), systemImage: "lock.open") }
+        case .none:
+            EmptyView()
+        }
+        switch NotebookLockMenu.entry(for: entry) {
+        case .lock:
+            Button { store.requestLock(entry) } label: { Label(EL.tr("Lock notebook"), systemImage: "lock.shield") }
+                .accessibilityIdentifier("item.lockNotebook")
+        case .removeLock:
+            Button { store.requestRemoveLock(entry) } label: { Label(EL.tr("Remove lock"), systemImage: "lock.open") }
+                .accessibilityIdentifier("item.removeLock")
+        case .none:
+            EmptyView()
+        }
+        ExportMenu(path: entry.path, kind: entry.kind, controller: exchange)
+        if store.syncInfo.isEnabled && (store.syncInfo.server != nil || LanPreference.isEnabled) {
+            Button { store.collabSheet = .shareItem(entry) } label: {
+                Label(CLB.tr("Share with people…"), systemImage: "person.crop.circle.badge.plus")
+            }
+            .accessibilityIdentifier("item.shareWithPeople")
+        }
         Divider()
         Button(role: .destructive) { store.trash(entry) } label: { Label("Delete", systemImage: "trash") }
+    }
+
+    private func startRename(_ entry: LibraryEntry) {
+        renameText = entry.name
+        renaming = entry
     }
 
     private func activate(_ entry: LibraryEntry) {
@@ -373,15 +513,18 @@ struct FolderScreen: View {
         let path = path
         let sort = options.sort
         let isRoot = path.isEmpty
-        let result = await Task.detached(priority: .userInitiated) { () -> ([LibraryEntry], [LibraryEntry]) in
+        let result = await Task.detached(priority: .userInitiated) { () -> ([LibraryEntry], [LibraryEntry], [LibraryEntry]) in
             let items = (try? backend.listFolder(path, sort: sort)) ?? []
             // Ordered by when they were opened or edited here (item C2),
             // so ask for all and keep the first few.
             let recents = isRoot ? Array(RecentActivity.ordered((try? backend.recent(limit: 50)) ?? []).prefix(8)) : []
-            return (items, recents)
+            let pinned = isRoot ? ((try? backend.pinnedItems()) ?? []) : []
+            return (items, recents, pinned)
         }.value
         items = result.0
         recents = result.1
+        pinned = result.2
+        mounts = store.mounts(in: path)
         isLoaded = true
     }
 }
@@ -498,5 +641,25 @@ private struct EmptyFolder: View {
         Button(action: onNotebook) { Label("Create notebook", systemImage: "book.closed") }
         Button(action: onNote) { Label("Create markdown note", systemImage: "doc.text") }
         Button(action: onImport) { Label("Import files", systemImage: "square.and.arrow.down") }
+    }
+}
+
+/// The item menu's main actions as screen reader actions (UI-20 item 4), so
+/// they are not only behind a long press: open, pin, rename, move, delete.
+struct ItemActions: ViewModifier {
+    let entry: LibraryEntry
+    let open: (LibraryEntry) -> Void
+    let rename: (LibraryEntry) -> Void
+    let move: (LibraryEntry) -> Void
+
+    @Environment(LibraryStore.self) private var store
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityAction(named: Text("Open")) { open(entry) }
+            .accessibilityAction(named: Text(verbatim: LK.tr(entry.pinned ? "Unpin" : "Pin"))) { store.togglePin(entry) }
+            .accessibilityAction(named: Text("Rename")) { rename(entry) }
+            .accessibilityAction(named: Text("Move to…")) { move(entry) }
+            .accessibilityAction(named: Text("Delete")) { store.trash(entry) }
     }
 }

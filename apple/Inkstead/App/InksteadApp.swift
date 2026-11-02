@@ -13,6 +13,8 @@ struct InksteadApp: App {
         ReminderScheduler.shared.install()
         // M4: handwriting blocks in Markdown notes (MD-18).
         InkBlockSetup.register()
+        // M8: scheduled backups to WebDAV (SYN-19).
+        BackupScheduler.shared.install()
     }
 
     var body: some Scene {

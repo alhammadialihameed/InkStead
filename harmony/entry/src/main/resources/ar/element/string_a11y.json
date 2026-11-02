@@ -1,0 +1,148 @@
+{
+  "string": [
+    {
+      "name": "a11y_page_of",
+      "value": "الصفحة %d من %d"
+    },
+    {
+      "name": "a11y_page",
+      "value": "الصفحة %d"
+    },
+    {
+      "name": "a11y_page_empty",
+      "value": "صفحة فارغة"
+    },
+    {
+      "name": "a11y_page_handwriting",
+      "value": "%s. الكتابة اليدوية: %s"
+    },
+    {
+      "name": "a11y_saved",
+      "value": "تم الحفظ"
+    },
+    {
+      "name": "a11y_notebook_locked",
+      "value": "تم قفل الدفتر"
+    },
+    {
+      "name": "a11y_encryption_locked",
+      "value": "تم قفل الملاحظات المشفرة"
+    },
+    {
+      "name": "a11y_app_locked",
+      "value": "Inkstead مقفل"
+    },
+    {
+      "name": "a11y_sync_up_to_date",
+      "value": "المزامنة: محدَّثة"
+    },
+    {
+      "name": "a11y_sync_offline",
+      "value": "المزامنة: غير متصل"
+    },
+    {
+      "name": "a11y_sync_attention",
+      "value": "المزامنة تحتاج إلى انتباه"
+    },
+    {
+      "name": "a11y_sync_attention_detail",
+      "value": "المزامنة تحتاج إلى انتباه: %s"
+    },
+    {
+      "name": "a11y_color_black",
+      "value": "أسود"
+    },
+    {
+      "name": "a11y_color_gray",
+      "value": "رمادي"
+    },
+    {
+      "name": "a11y_color_blue",
+      "value": "أزرق"
+    },
+    {
+      "name": "a11y_color_light_blue",
+      "value": "أزرق فاتح"
+    },
+    {
+      "name": "a11y_color_red",
+      "value": "أحمر"
+    },
+    {
+      "name": "a11y_color_pink",
+      "value": "وردي"
+    },
+    {
+      "name": "a11y_color_green",
+      "value": "أخضر"
+    },
+    {
+      "name": "a11y_color_olive",
+      "value": "زيتوني"
+    },
+    {
+      "name": "a11y_color_orange",
+      "value": "برتقالي"
+    },
+    {
+      "name": "a11y_color_brown",
+      "value": "بني"
+    },
+    {
+      "name": "a11y_color_purple",
+      "value": "بنفسجي"
+    },
+    {
+      "name": "a11y_color_white",
+      "value": "أبيض"
+    },
+    {
+      "name": "a11y_color_yellow",
+      "value": "أصفر"
+    },
+    {
+      "name": "a11y_color_light_green",
+      "value": "أخضر فاتح"
+    },
+    {
+      "name": "a11y_color_light_pink",
+      "value": "وردي فاتح"
+    },
+    {
+      "name": "a11y_text_box",
+      "value": "مربع نص: %s"
+    },
+    {
+      "name": "a11y_image",
+      "value": "صورة: %s"
+    },
+    {
+      "name": "a11y_image_no_alt",
+      "value": "صورة، بلا وصف"
+    },
+    {
+      "name": "a11y_recognize_page",
+      "value": "التعرّف على هذه الصفحة"
+    },
+    {
+      "name": "a11y_recognizing_page",
+      "value": "جارٍ التعرّف على الصفحة…"
+    },
+    {
+      "name": "a11y_page_recognized",
+      "value": "الكتابة اليدوية: %s"
+    },
+    {
+      "name": "a11y_no_handwriting",
+      "value": "لم يُتعرَّف على كتابة يدوية"
+    },
+    {
+      "name": "a11y_item_actions",
+      "value": "اضغط مطولًا للفتح أو التثبيت أو إعادة التسمية أو النقل أو الحذف"
+    },
+    {
+      "name": "a11y_tab_actions",
+      "value": "اضغط مطولًا للفتح بجانبه أو التعويم أو الإغلاق"
+    }
+  ]
+}

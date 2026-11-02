@@ -16,6 +16,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -96,6 +99,30 @@ fun OutlinePanel(headings: List<MarkdownEditing.Heading>, onJump: (Int) -> Unit,
                     .heightIn(min = 40.dp)
                     .padding(start = (16 + (h.level - 1) * 14).dp, end = Spacing.s4, top = Spacing.s2, bottom = Spacing.s2),
             )
+        }
+    }
+}
+
+/** The info panel's tabs: the note's info, and its local graph (MD-22, M9). */
+enum class InfoTab { Info, Graph }
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun InfoTabs(tab: InfoTab, onTab: (InfoTab) -> Unit) {
+    SingleChoiceSegmentedButtonRow(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.s3, vertical = Spacing.s2)
+            .testTag("infoTabs"),
+    ) {
+        listOf(InfoTab.Info to R.string.graph_info_tab, InfoTab.Graph to R.string.graph).forEachIndexed { i, (value, label) ->
+            SegmentedButton(
+                selected = tab == value,
+                onClick = { onTab(value) },
+                shape = SegmentedButtonDefaults.itemShape(i, 2),
+                icon = {},
+                modifier = Modifier.testTag("infoTab-${value.name}"),
+            ) { Text(stringResource(label)) }
         }
     }
 }

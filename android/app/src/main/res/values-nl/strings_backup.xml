@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Backups to WebDAV and Nextcloud (M8, SYN-19 and SYN-22). -->
+<resources>
+    <string name="backup_title">Reservekopie</string>
+    <string name="backup_intro">Maak een reservekopie van deze bibliotheek op je eigen WebDAV-server of Nextcloud. Elke reservekopie is één .zip met je notities en hun geschiedenis.</string>
+    <string name="backup_server_label">Serveradres</string>
+    <string name="backup_user_label">Gebruikersnaam</string>
+    <string name="backup_password_label">App-wachtwoord</string>
+    <string name="backup_password_footer">Maak in Nextcloud een app-wachtwoord aan onder Instellingen › Beveiliging. Het blijft versleuteld op deze tablet.</string>
+    <string name="backup_connect">Verbinden</string>
+    <string name="backup_connecting">Verbinden…</string>
+    <string name="backup_server_section">Server</string>
+    <string name="backup_now">Nu reservekopie maken</string>
+    <string name="backup_backing_up">Reservekopie maken…</string>
+    <string name="backup_last">Laatste reservekopie: %1$s</string>
+    <string name="backup_none_yet">Nog geen reservekopie</string>
+    <string name="backup_schedule_title">Automatische reservekopie</string>
+    <string name="backup_schedule_off">Uit</string>
+    <string name="backup_schedule_daily">Elke dag</string>
+    <string name="backup_schedule_weekly">Elke week</string>
+    <string name="backup_schedule_footer">Bewaart de laatste 7 dagelijkse, 4 wekelijkse en 12 maandelijkse reservekopieën.</string>
+    <string name="backup_restore_section">Terugzetten</string>
+    <string name="backup_restore_open">Terugzetten uit een reservekopie</string>
+    <string name="backup_restore_loading">Reservekopieën zoeken…</string>
+    <string name="backup_restore_empty">Er staan nog geen reservekopieën op deze server.</string>
+    <string name="backup_restore_confirm_title">Deze reservekopie terugzetten?</string>
+    <string name="backup_restore_confirm_text">Ze opent als een nieuwe bibliotheek. De bibliotheek op deze tablet wordt apart bewaard, zoals bij het aansluiten bij een andere bibliotheek.</string>
+    <string name="backup_restore_confirm">Terugzetten</string>
+    <string name="backup_restoring">Terugzetten…</string>
+    <string name="backup_retry">Opnieuw proberen</string>
+    <string name="backup_disconnect">Verbinding verbreken</string>
+    <string name="backup_disconnect_title">Verbinding met de server verbreken?</string>
+    <string name="backup_disconnect_text">De reservekopieën erop blijven staan.</string>
+    <string name="backup_no_password">Het app-wachtwoord staat niet meer op deze tablet. Verbreek de verbinding en maak opnieuw verbinding.</string>
+    <string name="backup_encrypt">Reservekopie versleutelen</string>
+    <string name="backup_encrypt_footer">Reservekopieën worden versleuteld met het wachtwoord van je versleutelde notities. Bij het terugzetten wordt erom gevraagd, of om de herstelcode. Eerder gemaakte reservekopieën blijven zoals ze zijn.</string>
+    <string name="backup_encrypt_footer_setup">Reservekopieën worden versleuteld met het wachtwoord voor versleutelde notities. Je kiest het als je dit aanzet.</string>
+    <string name="backup_encrypted">Versleuteld</string>
+    <string name="backup_password_title">Deze reservekopie is versleuteld</string>
+    <string name="backup_password_text">Voer het wachtwoord voor versleutelde notities in van de bibliotheek waar hij vandaan komt, of de herstelcode.</string>
+    <string name="backup_password_field">Wachtwoord</string>
+    <string name="backup_password_checking">Controleren…</string>
+</resources>

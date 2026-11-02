@@ -163,6 +163,10 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   redirect and its parameters, service types and TXT records) and `StubTransportsTest` (the
   stub's peer nearby, LAN on and off, signing in to a cloud, a cloud next to a server, joining
   through a cloud); `AppFrameTest` turns on Same Wi-Fi only and switches LAN off and on.
+- M8 libraries in cloud folders: `FolderMirrorTest` (a mirror run against a folder in memory:
+  pull, push, deletes and folders on both sides, keep both, a failing step, a folder that can't
+  be reached, the first copy into an empty working copy, status lines) and
+  `StubCloudFolderTest` (the stub's cloud folder library).
 - Compose UI (`app/src/androidTest`): `AppFrameTest` (frames, settings, turning on sync with the
   stub, recovery code, add a device, a new notebook opens
   the ink editor, a new note opens the Markdown editor, trash and restore, search finds a note,
@@ -236,10 +240,10 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
 ## LAN and own cloud sync (M2b part 2)
 
 - Settings › Sync and devices with sync off is now "Choose how to sync" (flow 7): Inkstead Sync,
-  your own cloud (Google Drive, Dropbox), your own server (the M2b form) and Same Wi-Fi only.
+  your own cloud (Google Drive, OneDrive, Dropbox), your own server (the M2b form) and Same Wi-Fi only.
   Same Wi-Fi only calls `enableSync("lan", ...)`: no server, as in the QR payload `s=lan`.
-- With sync on, "How this library syncs" lists the server (reachable or not), Google Drive and
-  Dropbox with Connect and Disconnect, and Same Wi-Fi with an on/off switch and the devices
+- With sync on, "How this library syncs" lists the server (reachable or not), Google Drive,
+  OneDrive and Dropbox with Connect and Disconnect, and Same Wi-Fi with an on/off switch and the devices
   found nearby (`lanPeers`). The switch is kept per device in shared preferences and passed to
   `setLanEnabled` whenever a library opens. The status card in the sidebar and its details show
   the active transports (`SyncStatus.transports`).
@@ -261,14 +265,29 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   tokens. With the stub core the redirect is made up at once, so the screens can be tried
   without an account.
 
+### Play and F-Droid builds
+
+The Play build reads handwriting with ML Kit Digital Ink (`src/mlkit`, AUD-12): "Recognize this
+page" downloads a language's model (about 20 MB) the first time and stores the recognized text
+next to the page, as the core's background recognition does on iPad and HarmonyOS. An F-Droid
+build carries no Google code; build it with
+
+```sh
+./gradlew assembleRelease -Pinkstead.fdroid=true
+```
+
+It leaves out both the ML Kit dependency and `src/mlkit`, so it has no handwriting recognizer
+and "Recognize this page" stays hidden until the core engine comes.
+
 ### OAuth client ids and Inkstead Sync
 
-The ids are not part of the source. Without them Google Drive and Dropbox show "Not configured in
-this build" and cannot be picked; Inkstead Sync does the same without an address. Set them in
+The ids are not part of the source. Without them Google Drive, OneDrive and Dropbox show "Not
+configured in this build" and cannot be picked; Inkstead Sync does the same without an address. Set them in
 `~/.gradle/gradle.properties` (or pass `-P...` to Gradle); they end up in `BuildConfig`:
 
 ```properties
 inkstead.googleDriveClientId=1234567890-abc.apps.googleusercontent.com
+inkstead.onedriveClientId=00000000-0000-0000-0000-000000000000
 inkstead.dropboxClientId=abcdefghijklmno
 inkstead.syncUrl=https://sync.example.org
 ```
@@ -277,6 +296,11 @@ inkstead.syncUrl=https://sync.example.org
   `org.inkstead.app` with the SHA-1 of your signing key, enable the Drive API, and add the
   `drive.file` and `drive.appdata` scopes to the consent screen. Android clients accept the
   package name as the redirect scheme (`org.inkstead.app:/oauth`).
+- OneDrive (M8): in the Microsoft Entra admin center register an app for accounts in any
+  directory and personal Microsoft accounts, add a "Mobile and desktop applications" platform
+  with the redirect URI `org.inkstead.app:/oauth` (no client secret), and add the delegated
+  Microsoft Graph permissions `Files.ReadWrite.AppFolder` and `offline_access`. The library
+  lives in OneDrive › Apps › Inkstead.
 - Dropbox: in the App Console make an app with "App folder" access, allow PKCE (no secret is
   used), and add `org.inkstead.app:/oauth` as a redirect URI.
 
@@ -295,11 +319,206 @@ inkstead.syncUrl=https://sync.example.org
   and the peer leaves the list when one device turns LAN sync off. Also check Wi-Fi with client
   isolation (nothing found, server sync keeps working) and whether Android 16 asks for a local
   network permission for this target SDK.
-- With client ids set: signing in to Google Drive and Dropbox in a Custom Tab returns to the
+- With client ids set: signing in to Google Drive, OneDrive and Dropbox in a Custom Tab returns to the
   app, the redirect is caught on Chrome and on a non-Chrome browser (Huawei), cancelling shows
   the core's message, and a second device joins through the same account.
 - Background polling with WorkManager (SYN-29) is not done yet: the cloud is only polled while
   the app is open.
+
+## Backups to WebDAV and Nextcloud (M8, SYN-19 and SYN-22)
+
+The format and the calls are in `docs/formats/webdav-backup.md`. `backup/` holds the screen
+and its state (`BackupModel`), `src/nativebackup/kotlin/NativeBackup` adapts the bindings and is
+compiled only when they have `connectWebdav`, `backUpNow` and the rest; with an older native
+core Settings has no Backup row. The stub core has a made-up server in memory, so the screen
+can be tried without one.
+
+- Settings › Backup, not set up: server address, user name and app password, then Connect
+  (`connectWebdav`). The app password is kept only encrypted with an AES key from the Android
+  Keystore (`BackupPasswords`, the same `KeystoreSecrets` as the AI keys), under the library id;
+  never in the core, the preferences in plain text or the log. It is passed to every call that
+  reaches the server, always off the main thread.
+- Set up: the host and user, Back up now (`backUpNow`) with the last backup time and the last
+  error (the core's text without its "sync: " prefix, as for sync errors), Automatic backup
+  (Off, Every day, Every week; `setBackupSchedule`), Restore from a backup and Disconnect
+  (`disconnectWebdav`, which also removes the stored password).
+- Scheduled backups: when the app comes to the foreground (`AppSync`), and in a WorkManager job
+  every 12 hours on an unmetered network (`BackupWorker`). Both ask `backupDue()` before
+  `backUpNow`. The job is started or stopped with the schedule and checked again whenever the
+  app comes to the foreground, since a join or a restore can open another library.
+- Restore lists the backups on the server (`listBackups`), newest first, and after a confirm
+  unpacks the chosen one with `restoreWebdavBackup` into a new folder `files/Library-<time>`,
+  which then opens as the library (`InkRepository.openRestored`, the same switch as a join). The
+  previous library stays on disk; the restored one has no sync and no backup set up.
+- "Encrypt backup" (`setBackupEncryption`) encrypts the whole backup with the password for
+  encrypted notes (`docs/formats/backup-encryption.md`). Without one yet, the switch opens the
+  app frame's "Choose a password" sheet and turns on once it is set. Encrypted backups show a
+  lock in the restore list; restoring one asks for the password or the recovery code in a
+  dialog, checks it with `checkWebdavBackupPassword` before the library is switched, and
+  restores with `restoreWebdavBackupWithPassword`. The stub's password is "correct horse
+  battery".
+
+### Check on the Mac (M8 backups)
+
+- Against a Nextcloud: connect with an app password, a backup over 10 MiB (chunked upload),
+  pruning after several days, and a refused password showing the server's message.
+- The WorkManager job on a device left on Wi-Fi overnight, and that it does not run on mobile
+  data.
+
+## Working together (M8, SYN-24 to SYN-26)
+
+Design: [collaboration.md](../docs/collaboration.md). The screens are in `collab/` (`SharingScreens.kt`,
+`PresenceUi.kt`); `NativeCollab` (in `src/nativecollab`) adapts the bindings and compiles only when they carry the
+collaboration API.
+
+- Libraries, invites, join requests, roles and sharing a folder or note: the Libraries screen and the share sheet.
+- Presence: avatars of who has the note or notebook open, their cursors in a note, their pens on a page.
+- LAN: members of a shared library on the same network keep editing and seeing each other when the server is gone;
+  this needs nothing in the app beyond the LAN switch of sync.
+- Without a server (sync over the same Wi-Fi only) the share sheet works too
+  ([collaboration.md 3.3](../docs/collaboration.md#33-without-a-server)): it says people join on this network while
+  the app is open, has no "Ask me before someone joins" (an admin always lets people in), and shows a new invite as
+  a QR code (`QrImage`) next to the link. The join screen says so for a LAN invite (`CollabText.isLanInvite`,
+  `InviteLinkInfo.overLan`).
+- In a shared library the people bar opens a menu: **Follow** someone (the notebook turns to their page and shows
+  the part they see; a note scrolls to their place; scrolling or zooming by hand, writing, or the "Following ×"
+  chip stops it), and **Show authors** (each person's text tinted and underlined, their strokes drawn again in
+  their color). Someone who follows you shows as "Sara following you".
+- Mounts: a folder lists the shared items shown in it; tapping one opens its library (and the item), a long press
+  removes it from the folder. The Libraries screen has "Show in My library" for each shared library while My
+  library is open.
+
+Checked here: `:app:compileDebugKotlin` with the bindings and `:app:testDebugUnitTest` (`CollabTextTest` covers the
+viewport and follow arithmetic, hand moves, author runs and telling LAN invites apart). Not run on an emulator with
+two people.
+
+## Custom toolbar, eye comfort and e-ink mode (M9)
+
+The rules come from the core through `NativeDisplay` (`src/nativedisplay`, compiled with bindings that have
+the M9 display API); `PlainDisplayRules` stands in without them and in the unit tests. `DisplaySettings`
+(`display/`) keeps the state; `AppSettings.display` holds it, and Settings shows `DisplaySettingsSection`.
+
+- **Toolbar**: Settings › This device › Toolbar opens the editor: Top, Left, Right or Floating, the tools on
+  the toolbar (drag by the handle, or the arrow buttons, or take a tool off), the tools to add, and Back to
+  the default toolbar. `trayToolsFor` turns the layout into the tray's tools; without the canvas only the M1
+  tools show, and phones keep the floating tray with at most seven tools. On a side the tray is a rail whose
+  pens point at the page. The layout is the core's JSON in the `inkstead.settings` preferences (`ui.toolbar`).
+- **Eye comfort**: on or off, the strength, and a schedule with two time pickers. The tint is the foreground
+  of the activity's root view (`EyeComfortLayer`), which takes no touches, and changes when the schedule
+  starts or ends or the app comes back. Synced as `eyeComfort` through `AppSettings.applySynced`.
+- **E-ink mode**: `InksteadTheme(eink = true)` uses the e-ink tokens; the activity's content runs on a
+  recomposer whose `MotionDurationScale` is 0 in e-ink mode (`einkAwareRecomposer`), so every Compose
+  animation ends at once, dialogs included; no ripples (`LocalRippleConfiguration`), 56 dp touch targets
+  (`LocalMinimumInteractiveComponentSize`), no tray shadow.
+- **Offered on e-ink devices**: on the first launch on a device the core recognises from `Build.MANUFACTURER`,
+  `BRAND`, `MODEL` and `DEVICE` (Onyx Boox, reMarkable, Kobo, PocketBook, Bigme, Supernote and the like), a
+  dialog offers e-ink mode once (`EinkOffer`).
+- Strings: `res/values{,-nl,-ar}/strings_display.xml`. Tests: `display/DisplaySettingsTest.kt`.
+
+## Libraries in cloud folders (M8)
+
+Settings › Library location opens or makes a library in a folder picked with
+`ACTION_OPEN_DOCUMENT_TREE` (any provider that offers document trees: device storage, SD
+cards, Nextcloud and others), as in `docs/cloud-folders.md`, "Android". Android gives no path for
+such a folder, so the library lives in a working copy in `files/libraries/<name>`, opened with
+`openLibraryInCloudFolder`, and `FolderMirror` copies changes both ways through
+`SafFolderTree` (DocumentsContract): list the folder, `mirrorPlan`, each step with `mirrorDone`,
+then `rescan`. `CloudFolderSync` runs it when the library opens, when the app comes to the
+foreground, every 60 seconds in front, about 4 seconds after a change and on "Check now". The
+tree URI (with a persisted permission), the working copy and the names are kept in the
+`inkstead` preferences; on launch that library opens instead of the one on the device. "Use the
+library on this tablet" opens the device library again; nothing is copied or deleted. A lost
+permission shows "Inkstead can't reach this folder any more." with "Pick it again".
+`NativeCloudFolder` (`src/nativecloudfolder`) compiles only with bindings that have the API;
+without it Settings has no Library location row. The stub opens such libraries in memory.
+
+## Encrypted notes (M8, SYN-23)
+
+The format is in `docs/formats/encryption.md`. `encryption/` holds the types, the stub
+(`StubEncryption`), the state and flows (`EncryptionModel`), the sheets and Settings ›
+Encrypted notes. `src/nativeencryption/kotlin/NativeEncryption` adapts the bindings and is
+compiled only when they have `setUpEncryption`, `lockEncryptionIfIdle` and the rest; it also
+gives NativeCore the `encrypted` flag of library items (older bindings get
+`src/nativeplain/kotlin`, which reports every item as plain). With an older native core the
+item menu has no encryption and Settings has no Encrypted notes row.
+
+- Library: a lock next to the name of an encrypted note, notebook or folder; an encrypted note's
+  tile shows a lock and "Encrypted" instead of a preview, an encrypted notebook's a plain cover
+  with a lock.
+- Item menu: "Encrypt…" on a Markdown note, notebook or folder (not on PDFs, EPUBs or other
+  files), "Remove encryption" on an encrypted one, with the confirms from the spec. Without a password yet the set-up sheet comes first; while
+  locked, the lock screen (`ui/LockScreen`, kept generic for the M9 app lock).
+- Opening an encrypted note or notebook while locked shows the lock screen; it opens after
+  unlocking. A notebook opened from a search hit, a handoff or an ink link goes the same way,
+  and then opens where it was left rather than at that page.
+- Auto-lock: `AppSync` calls `lockEncryptionIfIdle(false)` every 30 seconds while the app is in
+  front and `lockEncryptionIfIdle(true)` when it goes to the background. When the library
+  locks (also reported by the core as a Settings change with the path `encryption`), an open
+  encrypted note or notebook closes and "Encrypted notes locked" shows. The status lists no
+  notebooks, so the frame asks the item whether the open notebook is encrypted.
+- Unlock with fingerprint or face: Settings › Encrypted notes has the toggle when the device has
+  a strong biometric (`BiometricManager`, `BIOMETRIC_STRONG`). Turning it on needs the library
+  unlocked; the core's `encryptionKey()` is encrypted with an AES-GCM key in the Android Keystore
+  (`setUserAuthenticationRequired(true)`, `setInvalidatedByBiometricEnrollment(true)`, strong
+  biometric for every use) through `BiometricPrompt.CryptoObject`, and the ciphertext and IV go
+  to the private preferences `inkstead-encryption-biometric` under the library id. The lock
+  screen asks once when it opens and offers "Use fingerprint or face"; the key goes to
+  `unlockEncryptionWithKey`. A key the Keystore invalidated, or one the core refuses, is deleted
+  and the lock screen asks for the password. `encryption/BiometricApi.kt` has the flow without
+  Android imports (tested on the JVM); `BiometricKeystore.kt` the Keystore, prompt and
+  preferences.
+
+## Folder colors, covers and pinned notes (M9)
+
+The format is in `docs/formats/library-format.md` (Folder colors, covers and pins). `looks/` holds
+the types, the stub (`StubLooks`, fields on the stub tree), the palette and icon mapping
+(`LooksPalette`) and the UI (`LooksUi`: tile art, cover loading and cache, pin badge, the two
+sheets). `src/nativelooks/kotlin/NativeLooks` adapts the bindings and is compiled only when they
+have `folderColors`, `setFolderColor`, `setNotebookCover`, `notebookCover`, `pinnedItems` and the
+rest; it also gives NativeCore the looks of library items (older bindings get
+`src/nativenolooks/kotlin`, which reports none).
+
+- Folders: a colored folder's tile is tinted in its color (about 15 %) with a border and the
+  folder in the color; a symbol is drawn in white over it. List rows, the sidebar tree and Move
+  to… show the symbol (or the folder) in the color.
+- Notebooks: a cover (first page, built-in or a picture) fills the tile, loaded off the main
+  thread and kept in memory by path, cover and modified time. List rows tint the notebook icon
+  with a built-in cover's color. Encrypted notebooks keep the lock tile.
+- Pins: a pin badge on tiles and after the name in rows; pinned items come first in their folder,
+  in a Pinned section on All notes (above the rest) and on the sidebar's Pinned page.
+- Item menu: Pin or Unpin, Color and symbol… (folders), Cover… (notebooks that are not
+  encrypted). Pictures are scaled to 1200 px on the long side and stored as JPEG (quality 85).
+
+## App lock and locked notebooks (M9)
+
+See `docs/formats/app-lock.md`. `encryption/AppLockApi.kt` (no Android imports, tested on the JVM) holds the
+setting, the rules (`PlainAppLockRules` without the core), `LockedNotebookService` and the stub's
+`StubAppLock`; `encryption/AppLockUi.kt` the system check (`DeviceAuth`: BiometricPrompt with
+`BIOMETRIC_STRONG or DEVICE_CREDENTIAL`, `BIOMETRIC_WEAK or DEVICE_CREDENTIAL` on Android 10),
+`AppLockController`, the lock screen and Settings › App lock. `src/nativeapplock/kotlin/NativeAppLock`
+adapts the bindings and is compiled only when they have `appLockParse`, `notebookAccess`,
+`lockNotebook` and the rest.
+
+- App lock: `AppLockGate` in `MainActivity` shows a full-screen dialog (above the app's own sheets;
+  touches and the pen stop there, Back leaves the app) when Inkstead starts with the lock on and when
+  it comes back after the chosen time (`ON_STOP` to `ON_START`). It asks once when it shows. While the
+  lock is on or a locked notebook is open, the recents screenshot is turned off
+  (`setRecentsScreenshotEnabled(false)` from Android 13, `FLAG_SECURE` before).
+- Quick capture: `QuickCaptureActivity` works as before while locked; with "Quick capture while locked"
+  off it hands over to Inkstead's lock screen instead.
+- Locked notebooks: "Lock notebook" and "Remove lock" in the item menu, "Lock now" in the notebook's
+  More menu, a shield lock on the tile with "Locked notebook" for TalkBack. `EncryptionModel` asks the
+  system (`SystemCheck`) before a locked notebook opens, or for the password while the library is
+  locked, and the app frame closes a locked notebook's tab when its grant ends, also tabs restored at
+  launch.
+- Hidden titles: while the core sets `titleHidden`, the library, Recent, Pinned, the quick switcher, the
+  move sheet and the graph say "Locked notebook" (`shownName` in `ui/LibraryComponents.kt`) and the
+  menu has no Rename. Settings › Encrypted notes has "Show titles of locked notebooks" (synced, off).
+  `src/nativelockedtitles/kotlin/NativeLockedTitles` reads the fields and compiles only when the
+  bindings have `setShowLockedTitles`; `src/nativenolockedtitles` stands in otherwise. The stub hides
+  titles the same way (`StubLockedTitles`).
+- Tests: `AppLockTest` (rules, controller, menu, the model's flows and hidden titles on the stub).
+  Clicked through on the tablet emulator (Android 16) with the real core and a screen lock PIN.
 
 ## Audio recorded with the pen (M5, AUD-01 to AUD-06)
 
@@ -458,6 +677,86 @@ shows it. The format is in `docs/formats/ai-format.md`.
   available on this device), a system model, the embedding model (the question index uses
   keywords only, and the sheet says so), summaries of a selection or page range from the UI,
   and voice input for questions.
+
+## Tabs, split view and the floating window (M9)
+
+Opening a note, notebook, PDF, EPUB or M6 file opens it as a tab in the workspace, the screen
+that covers the library where the single editor was (or brings its tab to the front). The UX is
+the shared one in the M9 split-tabs spec; iPad and HarmonyOS follow the same.
+
+- `workspace/Workspace.kt`: the tabs as plain data with the moves (open, activate, close and its
+  neighbour, close others, open beside, float, swap, bring to front, ratio, page) and the
+  core's normalization for the stub. No Android imports; `WorkspaceTest` covers it.
+- `workspace/WorkspaceBridge.kt` and `src/nativeworkspace/kotlin/NativeWorkspace`: the core's
+  `workspace()` / `setWorkspace()`, compiled only when the bindings have them. Every change is
+  saved there and the app goes on with what it returns. The stub core keeps tabs in memory.
+- `workspace/WorkspaceScreen.kt`: the tab strip (Library, the chips with ×, swap and close split,
+  New tab with the quick switcher), one or two panes with a draggable divider (0.2 to 0.8, saved),
+  the floating window (drag by the title bar, resize from the corner, kept on screen; bring to
+  front, close), the tab menu (Open beside, Float, Close, Close other tabs, Open in new window)
+  and the "N tabs" pill on the library. A tab that moves between the panes and the window opens
+  its editor again there (a moved notebook SurfaceView kept its old size). The tabs come back at
+  launch.
+- Open in new window starts another `MainActivity` task next to this one
+  (`FLAG_ACTIVITY_LAUNCH_ADJACENT`) with the item in `WorkspaceWindow.EXTRA_PATH`; that window
+  shows only its own tabs and does not save them.
+- `workspace/PaneDrag.kt`: drag and drop between the sides. A Drag handle sits on a lasso
+  selection and, in a note, on the formatting bar while text is selected (long press, then drag).
+  The clip has `application/x-inkstead-inkj` with `text/plain`. On a page a fragment is pasted at
+  the drop point (canvas `paste`), text becomes a text box and images (also from other apps)
+  image objects; on a note text goes in at the cursor, images are added to the note's folder and
+  embedded, and a lasso selection is embedded as its SVG (`fragmentSvg`).
+- Phones (narrower than 600dp): one pane; no split and no floating window. Tabs work.
+- Strings: `res/values*/strings_workspace.xml`.
+- Not done yet: `image/png` on the clip (a lasso drag carries the SVG inside the app only),
+  dragging an image out of a note, and dropping text at the drop point in a note (it goes in at
+  the cursor).
+
+## Phone layouts (M9)
+
+The rules are in [design/phone.md](../design/phone.md); on Android they live in `ui/WindowWidth.kt`:
+`WidthClass` (compact below 600dp, medium to 840dp, expanded above) for every screen that lays itself out by
+width, and `PhoneLayout.MAX_TOOLS` for the tray.
+
+- Frame: below 840dp the bottom bar with Today, Notes, Study, Tasks and Voice; on Notes the sidebar opens as a
+  drawer (Search, Recent, Pinned, All notes, the folders with their color and symbol, Tags, Voice notes, Study,
+  Tasks, Today, todo.txt, calendar.txt, Trash, sync status and the settings gear). The library home has Pinned
+  above the rest.
+- Tabs: below 600dp one pane, no split and no floating window; the "N tabs" pill brings the tabs back.
+- Notebook: the tray floats whatever this device chose and shows the first seven tools of its toolbar
+  (`trayToolsFor`, compact); the customize toolbar dialog says so on a phone instead of showing the position
+  chips. The title bar keeps back, pages, the title, the canvas Insert menu, undo, redo and More with no gaps
+  between them; the microphone (when not recording), the bookmark and Add page are in More.
+- Note: back, the title, undo, redo (once there is something to redo), the view menu (which also opens the
+  outline), info and More. The outline and the info (with the Graph tab) are bottom sheets; the info sheet opens
+  fully so the graph fits, and the graph has its full screen view.
+- PDF and EPUB readers: the sidebar covers the page as a full-width panel below 600dp (unchanged).
+- Tests: `ui/WidthClassTest` (the bounds, the phone tray) and in `AppFrameTest` the phone title bars
+  (`phoneNotebookTitleBarKeepsRoomForTheTitle`, `phoneNoteTitleBarKeepsRoomForTheTitle`, skipped on a tablet)
+  and `phoneShowsBottomBarWithFiveTabs`. Run them on the `Inkstead_Phone` AVD.
+- Clicked through on the `Inkstead_Phone` emulator (Pixel 8 profile, Android 16, 411dp wide): the library, the drawer, a
+  folder's color and symbol and its pin, the notebook with the tray and More, Settings › Toolbar, a note in a
+  second tab with the info sheet and the graph (also full screen), and Today. Not tried on a phone: the PDF and
+  EPUB readers, voice notes and recording, landscape, and right to left.
+
+## Office files as PDF (M3, DOC-11)
+
+Library › Import also takes Word, Excel and PowerPoint files (`.docx`, `.xlsx`, `.pptx` and the
+97-2003 `.doc`, `.xls`, `.ppt`). The core reads their text and writes a text PDF next to the
+original (`document/OfficeImport.kt`, `InkLibrary.importOffice`; how and why in
+`core/README.md`). The PDF opens in the PDF reader and can be searched and highlighted; the
+layout, pictures and charts of the original are not kept, so the original stays in the folder.
+
+- Files the core cannot convert (password protected, OpenDocument or RTF, damaged, no text) are
+  copied as they are, and a dialog says why for each one. All converted: a snackbar says so.
+- Only with the native core (`DocumentBridge.documents.isNative`); the stub copies the file.
+- Tests: `document/OfficeImportTest` (messages, original kept, which files convert). The
+  conversion itself is tested in the core with the files in
+  `core/crates/inkstead-core/tests/fixtures/office/`.
+- Clicked through on the `Inkstead_Tablet_MI` emulator: five files picked at once (`.docx`,
+  `.xlsx`, `.pptx`, `.ppt` and a password protected `.docx`) gave four PDFs next to the
+  originals and the dialog for the protected file; `word.pdf` opened in the PDF reader with
+  its title, and search found "School" in a table cell.
 
 ## Notes
 

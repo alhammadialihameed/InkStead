@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import org.inkstead.app.backup.BackupRunner
 import org.inkstead.app.editor.InkRepository
 
 /**
@@ -28,6 +29,8 @@ import org.inkstead.app.editor.InkRepository
  * the repository's state.
  */
 object AppSync {
+    private const val AUTO_LOCK_CHECK_MS = 30_000L
+
     /** Work that must not end with a composition: preparing and reopening the library. */
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -47,9 +50,11 @@ object AppSync {
         }
         if (attached === repository) return
         attached = repository
-        ProcessLifecycleOwner.get().lifecycle.addObserver(Foreground(repository))
+        ProcessLifecycleOwner.get().lifecycle.addObserver(Foreground(app, repository))
         monitor?.stop()
         monitor = NetworkMonitor(app) { online -> repository.setOnline(online) }.also { it.start() }
+        // M8: a library in a cloud folder is mirrored while the app runs.
+        org.inkstead.app.cloudfolder.CloudFolderSync.attach(app, repository)
     }
 
     /**
@@ -87,9 +92,12 @@ object AppSync {
     }
 
     /** The app (not an activity) went to the background or came back. */
-    private class Foreground(private val repository: InkRepository) : DefaultLifecycleObserver {
+    private class Foreground(private val app: Context, private val repository: InkRepository) : DefaultLifecycleObserver {
         // The first start is the app opening; the library starts syncing when it opens.
         private var started = false
+
+        // M8: asks the core every 30 seconds in front whether encrypted notes should lock (SYN-23).
+        private var autoLock: kotlinx.coroutines.Job? = null
 
         override fun onStart(owner: LifecycleOwner) {
             if (started) {
@@ -97,10 +105,30 @@ object AppSync {
                 scope.launch { repository.prepare(firstTime = false) }
             }
             started = true
+            // M8: a library in a cloud folder is mirrored now and every minute in front.
+            org.inkstead.app.cloudfolder.CloudFolderSync.foreground()
+            // M8: a scheduled backup that is due runs now (SYN-19), also when the app opens.
+            scope.launch { runCatching { BackupRunner.runIfDue(app, repository, updateSchedule = true) } }
+            autoLock?.cancel()
+            autoLock = org.inkstead.app.encryption.EncryptionModels.of(repository)?.let { model ->
+                scope.launch {
+                    while (true) {
+                        model.lockIfIdle(inBackground = false)
+                        kotlinx.coroutines.delay(AUTO_LOCK_CHECK_MS)
+                    }
+                }
+            }
         }
 
         override fun onStop(owner: LifecycleOwner) {
             repository.pause()
+            org.inkstead.app.cloudfolder.CloudFolderSync.background()
+            autoLock?.cancel()
+            autoLock = null
+            // "When you leave Inkstead" locks now; the other choices count from the last use.
+            org.inkstead.app.encryption.EncryptionModels.of(repository)?.let { model ->
+                scope.launch { model.lockIfIdle(inBackground = true) }
+            }
         }
     }
 }

@@ -3,26 +3,69 @@
 import QuickLook
 import SwiftUI
 
-/// What every shell (iPad and iPhone) puts around the library: the editors
-/// full screen over it, Quick Look for other files, the quick switcher,
+/// What every shell (iPad and iPhone) puts around the library: the open
+/// items full screen over it as tabs (M9), Quick Look for other files, the quick switcher,
 /// errors, a device asking to be added, and a reindex when the app comes back. The toast is placed by each
 /// shell and editor, above their bottom bars.
 private struct LibraryChrome: ViewModifier {
     @Bindable var store: LibraryStore
 
     @Environment(\.scenePhase) private var scenePhase
+    /// M9: the window this is; each window keeps its own tabs.
+    @Environment(\.inksteadWindow) private var window
     /// What the quick switcher chose; opened once its sheet is gone, since
     /// a full screen editor can't be presented while the sheet dismisses.
     @State private var switcherChoice: LibraryEntry?
 
-    private var editorItem: Binding<PresentedItem?> {
+    /// The tabs of this device (M9).
+    @State private var workspace = WorkspaceModel()
+    @State private var restoredWorkspace = false
+
+    private var showsWorkspace: Binding<Bool> {
         Binding(
             get: {
-                if case .file = store.presented { return nil }
-                return store.presented
+                if case .file = store.presented { return false }
+                return store.presented != nil
             },
-            set: { store.presented = $0 }
+            set: { if !$0 { store.closePresented() } }
         )
+    }
+
+    /// Brings back the tabs saved when the app last ran, on their front tab.
+    private func restoreWorkspace(loaded: Bool) {
+        guard loaded else {
+            restoredWorkspace = false
+            workspace = WorkspaceModel()
+            return
+        }
+        guard !restoredWorkspace, let backend = store.backend else { return }
+        restoredWorkspace = true
+        InksteadWindows.prune(backend)
+        workspace.window = window.id
+        workspace.restore(from: backend) { path in
+            (try? backend.item(path)).flatMap(PresentedItem.init(entry:))
+        }
+        if let request = window.request {
+            // A window opened for an item (M9) starts on it.
+            store.open(path: request.path, pageID: request.page)
+        } else if let tab = workspace.active {
+            store.open(path: tab.path, pageID: tab.page)
+        } else if window.id != WorkspaceState.mainWindow {
+            // Saved now, so the window is known to the core before its first tab.
+            backend.setWorkspace(workspace.state, window: window.id)
+        }
+    }
+
+    /// M9: a tab of this window was dragged into a new window.
+    private func tabMovedOut(_ request: InksteadWindows.Request) {
+        guard request.from == window.id, let tab = workspace.tabs.first(where: { $0.path == request.path }) else { return }
+        if !workspace.close(tab.id) { store.closePresented() }
+    }
+
+    /// A tab shows a locked notebook (PAG-25).
+    private var lockedTabOpen: Bool {
+        let locked = store.encryption.lockedNotebooks
+        return store.presented != nil && workspace.tabs.contains { locked.contains($0.path) }
     }
 
     private var fileURL: Binding<URL?> {
@@ -43,46 +86,72 @@ private struct LibraryChrome: ViewModifier {
             .onChange(of: store.studyRevision) { _, _ in StudyTimer.shared.refresh() }
             .handoffBanner(store)
             .environment(store)
-            .task { store.load() }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active { store.reindex() }
+            .task {
+                store.load()
+                AppLockController.shared.store = store
+                BackupScheduler.shared.store = store
+                BackupScheduler.shared.runIfDue()
             }
-            .fullScreenCover(item: editorItem, onDismiss: { store.changed(); FocusMode.shared.isActive = false }) { item in
-                Group {
-                    switch item {
-                    case .note(let path, let line):
-                        MarkdownEditorScreen(path: path, line: line, origin: store.presentedOrigin) { store.closePresented() }
-                    case .notebook(let notebook):
-                        if let backend = store.backend {
-                            NotebookEditorScreen(
-                                notebook: notebook, library: backend, origin: store.presentedOrigin,
-                                startPageID: store.requestedPageID, searchBoxes: store.requestedSearchBoxes
-                            ) {
-                                store.closePresented()
-                            }
-                            .libraryToast(store)
-                        }
-                    case .document(let path):
-                        if let backend = store.backend {
-                            DocumentReaderScreen(
-                                path: path, library: backend, origin: store.presentedOrigin,
-                                startPosition: store.requestedPageID
-                            ) {
-                                store.closePresented()
-                            }
-                            .libraryToast(store)
-                        }
-                    case .knowledge(let path):
-                        KnowledgeFileScreen(path: path) { store.closePresented() }
-                            .libraryToast(store)
-                    case .file:
-                        EmptyView()
-                    }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    store.reindex()
+                    BackupScheduler.shared.runIfDue()
                 }
-                .environment(store)
-                .studyTimerOverlay()
-                .inkThemed()
-                .pairingRequestPrompt(store, isCovering: true)
+                // Auto-lock for encrypted notes (SYN-23).
+                store.lockEncryptionIfIdle(inBackground: phase == .background)
+            }
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(30))
+                    store.lockEncryptionIfIdle(inBackground: false)
+                }
+            }
+            .encryptionPrompts(store)
+            .looksSheets(store)
+            // M9: the open items as tabs, side by side and floating.
+            .fullScreenCover(isPresented: showsWorkspace, onDismiss: { store.changed(); FocusMode.shared.isActive = false }) {
+                WorkspaceScreen(workspace: workspace, onLibrary: store.closePresented, onEmpty: store.closePresented)
+                    .environment(store)
+                    .studyTimerOverlay()
+                    .inkThemed()
+                    .pairingRequestPrompt(store, isCovering: true)
+            }
+            .onChange(of: store.presented) { _, item in
+                guard let item, item.id != workspace.active?.item.id else { return }
+                if case .file = item { return }
+                workspace.backend = store.backend
+                var line: Int?
+                if case .note(_, let at) = item { line = at }
+                workspace.open(
+                    item, path: store.presentedPath ?? "", page: store.requestedPageID, line: line,
+                    origin: store.presentedOrigin, searchBoxes: store.requestedSearchBoxes
+                )
+            }
+            .onChange(of: store.isLoaded, initial: true) { _, loaded in
+                restoreWorkspace(loaded: loaded)
+            }
+            // M9: the app switcher shows a blank screen while a locked notebook is open.
+            .onChange(of: lockedTabOpen, initial: true) { _, open in
+                AppLockController.shared.lockedNotebookOpen = open
+            }
+            .onReceive(NotificationCenter.default.publisher(for: InksteadWindows.tabMovedOut)) { note in
+                if let request = note.object as? InksteadWindows.Request { tabMovedOut(request) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: InksteadWindows.windowsClosed)) { note in
+                guard let closed = note.object as? [String], let backend = store.backend else { return }
+                for id in closed where id != window.id { backend.closeWorkspaceWindow(id) }
+            }
+            .onChange(of: store.lastMove) { _, move in
+                if let move { workspace.moved(from: move.from, to: move.to) }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if store.presented == nil, let tab = workspace.active {
+                    WorkspaceTabsPill(count: workspace.tabs.count) {
+                        store.open(path: tab.path, pageID: tab.page)
+                    }
+                    .padding(Tokens.Spacing.s4)
+                    .padding(.bottom, UIDevice.current.userInterfaceIdiom == .phone ? Tokens.Spacing.s12 : 0)
+                }
             }
             .quickLookPreview(fileURL)
             .sheet(isPresented: $store.showsQuickSwitcher, onDismiss: {
@@ -104,6 +173,17 @@ private struct LibraryChrome: ViewModifier {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(verbatim: store.errorMessage ?? "")
+            }
+            .alert(
+                Text(verbatim: NotebookImportL10n.tr("Notebook imported")),
+                isPresented: Binding(
+                    get: { store.notebookImportSummary != nil && store.errorMessage == nil },
+                    set: { if !$0 { store.notebookImportSummary = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(verbatim: store.notebookImportSummary ?? "")
             }
     }
 }

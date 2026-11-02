@@ -307,7 +307,7 @@ struct TasksScreen: View {
                 .buttonStyle(.bordered)
                 .disabled(model.filter.isEmpty && savedView == nil)
             Button { adding = true } label: { KLabel("New task", systemImage: "plus") }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.inkProminent)
                 .accessibilityIdentifier("tasks.new")
         }
         .padding(.horizontal, Tokens.Spacing.s6)
@@ -574,7 +574,7 @@ struct SaveTaskViewSheet: View {
                     Toggle(isOn: $morningSummary) {
                         VStack(alignment: .leading) {
                             Text(k: "Remind me each morning")
-                            Text(k: "A summary of this view at 9:00").font(.caption).foregroundStyle(.secondary)
+                            Text(k: "A summary of this view at 9:00").font(.caption).foregroundStyle(.inkMuted)
                         }
                     }
                 } footer: {

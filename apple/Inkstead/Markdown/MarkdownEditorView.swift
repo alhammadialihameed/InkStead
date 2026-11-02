@@ -138,10 +138,22 @@ struct MarkdownEditorView: View {
     @State private var showsTaskDate = false
     @State private var presenting = false
     @State private var baseSource: String?
+    /// "Show authors" (SYN-26): who wrote which part.
+    @State private var authorSpans: [CollabAuthorSpan] = []
     /// Bumped when the render service filled the cache, so the reading view is built again.
     @State private var renderRevision = 0
     // M5: summaries and questions (AUD-16, AUD-17).
     @State private var aiSheet: AISheet?
+    // M8: version history (ORG-12).
+    @State private var showsHistory = false
+    // M8: Export (SYN-21).
+    @State private var exchange = ExchangeController()
+    // M9: the local graph (MD-22).
+    @State private var infoTab: NoteInfoPanel.Tab = .info
+    @State private var showsGraphSheet = false
+    /// Set when a note is opened from the graph, so the next note shows its
+    /// graph too.
+    @SceneStorage("markdown.graphFollows") private var graphFollows = false
 
     private var isCompact: Bool { sizeClass == .compact }
 
@@ -157,9 +169,12 @@ struct MarkdownEditorView: View {
                 onDelete: deleteNote,
                 onPresent: { model.saveNow(); presenting = true },
                 onTemplate: { showsTemplates = true },
+                onHistory: { model.saveNow(); showsHistory = true },
+                onGraph: { infoTab = .graph; showsInfo = true },
                 aiService: aiService,
                 onSummarize: { openAI(ask: false) },
-                onAsk: { openAI(ask: true) }
+                onAsk: { openAI(ask: true) },
+                exchange: exchange
             )
             HStack(spacing: 0) {
                 if showsOutline && !isCompact {
@@ -172,8 +187,12 @@ struct MarkdownEditorView: View {
             }
         }
         .background(colors.surface)
+        .background { ExchangeHost(controller: exchange) }
         .inspector(isPresented: $showsInfo) {
-            NoteInfoPanel(model: model, onOpenNote: onOpenNote, onClose: { showsInfo = false })
+            NoteInfoPanel(
+                model: model, tab: $infoTab, onOpenNote: onOpenNote, onOpenGraphNode: openGraphNode,
+                onExpandGraph: { showsGraphSheet = true }, onClose: { showsInfo = false }
+            )
                 .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
         }
         .sheet(isPresented: Binding(get: { showsOutline && isCompact }, set: { if !$0 { showsOutline = false } })) {
@@ -266,13 +285,23 @@ struct MarkdownEditorView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
         }
+        .sheet(isPresented: $showsHistory) {
+            VersionHistorySheet(library: model.library, path: model.path) { version in
+                model.takeRestoredText()
+                store.show(HL.tr("Restored the version from \(version.time.formatted(.dateTime.day().month(.abbreviated).hour().minute()))"), undo: { model.undo() })
+            }
+            .presentationSizing(.page)
+            .inkThemed()
+        }
         .sheet(item: $aiSheet) { sheet in
             AISheetHost(sheet: sheet, insertInEditor: insertSummary, onOpen: openSource)
                 .environment(store)
                 .inkThemed()
         }
         .onDisappear {
+            model.stopPresence()
             model.saveNow()
+            model.checkpoint()
             store.nameFromHeading(model.path)
         }
         .onChange(of: store.remoteDocument) { _, change in
@@ -281,6 +310,33 @@ struct MarkdownEditorView: View {
         }
         .task(id: model.path) {
             store.notePosition(path: model.path)
+            model.startPresence()
+        }
+        .onAppear {
+            if graphFollows {
+                graphFollows = false
+                infoTab = .graph
+                showsInfo = true
+            }
+        }
+        .fullScreenCover(isPresented: $showsGraphSheet) {
+            NavigationStack {
+                NoteGraphPanel(path: model.path, expanded: true) { node in
+                    showsGraphSheet = false
+                    openGraphNode(node)
+                }
+                .background(colors.surface)
+                .navigationTitle(Text(verbatim: model.title))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showsGraphSheet = false }
+                            .accessibilityIdentifier("graph.done")
+                    }
+                }
+            }
+            .environment(store)
+            .inkThemed()
         }
     }
 
@@ -343,8 +399,25 @@ struct MarkdownEditorView: View {
                         colors: colors,
                         onOpenLink: open,
                         onOpenBase: { baseSource = $0 },
-                        onOpenPath: { openPath($0, heading: nil) }
+                        onOpenPath: { openPath($0, heading: nil) },
+                        remoteCursors: store.peers(on: model.path).compactMap { peer in
+                            peer.cursor.map { RemoteCursor(name: peer.name, color: peer.color, anchor: $0.anchor, head: $0.head) }
+                        },
+                        authorSpans: store.showAuthors ? authorSpans : [],
+                        followTop: store.followTarget?.item == model.path ? store.followTarget?.top : nil,
+                        onUserScroll: { if store.followTarget != nil { store.unfollow() } }
                     )
+                    .task(id: "\(store.showAuthors)|\(store.authorsRevision)|\(model.text.utf16.count)") {
+                        guard store.showAuthors else { return }
+                        // Typing changes the text often; who wrote it is read
+                        // once it rests.
+                        try? await Task.sleep(for: .milliseconds(800))
+                        guard !Task.isCancelled else { return }
+                        let library = UncheckedSendable(model.library), path = model.path
+                        authorSpans = await Task.detached(priority: .utility) {
+                            library.value.textAuthors(path: path)
+                        }.value
+                    }
                     .padding(.horizontal, isCompact ? Tokens.Spacing.s4 : Tokens.Spacing.s6)
                 }
                 .frame(maxWidth: 768)
@@ -433,6 +506,26 @@ struct MarkdownEditorView: View {
         onBack()
     }
 
+    /// Opens a node of the local graph (MD-22): a note in the editor with
+    /// its graph shown, other items in their viewers, and a link to a note
+    /// that doesn't exist yet makes that note first, like tapping the link.
+    private func openGraphNode(_ node: NoteGraphNode) {
+        guard node.depth > 0 else { return }
+        model.saveNow()
+        switch node.kind {
+        case .note:
+            graphFollows = true
+            onOpenNote(node.path, nil, nil)
+        case .missing:
+            guard let link = WikiLink(source: node.path), let path = model.targetPath(for: link) else { return }
+            store.changed()
+            graphFollows = true
+            onOpenNote(path, nil, nil)
+        case .notebook, .file:
+            store.open(path: node.path, pageID: nil)
+        }
+    }
+
     /// Follows a tapped link (MD-05 step 4 and 5).
     private func open(_ target: MarkdownLinkTarget) {
         switch target {
@@ -517,10 +610,16 @@ private struct MarkdownTitleBar: View {
     let onDelete: () -> Void
     let onPresent: () -> Void
     let onTemplate: () -> Void
+    // M8
+    let onHistory: () -> Void
+    // M9
+    let onGraph: () -> Void
     // M5
     let aiService: AIService?
     let onSummarize: () -> Void
     let onAsk: () -> Void
+    // M8
+    let exchange: ExchangeController
 
     @Environment(\.inkColors) private var colors
 
@@ -545,7 +644,7 @@ private struct MarkdownTitleBar: View {
                     Text(verbatim: context)
                         .font(.caption)
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                     Text(verbatim: model.title)
                         .font(.reading(.headline))
                         .foregroundStyle(colors.onSurface)
@@ -554,10 +653,14 @@ private struct MarkdownTitleBar: View {
             }
             .buttonStyle(.plain)
             .padding(.leading, Tokens.Spacing.s1)
+            .layoutPriority(1)
             .accessibilityHint(Text("Rename note"))
             .accessibilityIdentifier("markdown.title")
 
             Spacer(minLength: Tokens.Spacing.s2)
+
+            PresenceBar(path: model.path)
+                .padding(.trailing, Tokens.Spacing.s2)
 
             TitleBarButton(label: Text("Undo"), id: "markdown.undo", action: model.undo) {
                 Image(systemName: "arrow.uturn.backward")
@@ -592,9 +695,16 @@ private struct MarkdownTitleBar: View {
                 }
                 Button { onRename() } label: { Label("Rename", systemImage: "pencil") }
                 Button { onMove() } label: { Label("Move to…", systemImage: "folder") }
+                ExportMenu(path: model.path, kind: .note, controller: exchange) { model.saveNow() }
                 Divider()
                 Button { onTemplate() } label: { KLabel("Insert template", systemImage: "doc.on.doc") }
                 Button { onPresent() } label: { KLabel("Present", systemImage: "play.rectangle") }
+                Button { onHistory() } label: {
+                    Label { Text(history: "Version history") } icon: { Image(systemName: "clock.arrow.circlepath") }
+                }
+                .accessibilityIdentifier("markdown.history")
+                Button { onGraph() } label: { Label("Graph", systemImage: "point.3.connected.trianglepath.dotted") }
+                    .accessibilityIdentifier("markdown.graph")
                 if aiService?.isOn == true {
                     Divider()
                     Button { onSummarize() } label: { Label { Text(ai: "Summarize") } icon: { Image(systemName: "sparkles") } }
@@ -805,9 +915,9 @@ private struct LinkPicker: View {
                     HStack(spacing: Tokens.Spacing.s3) {
                         Image(systemName: entry.kind.systemImage)
                             .foregroundStyle(colors.accent)
-                        Text(verbatim: entry.name)
+                        Text(verbatim: entry.shownName)
                             .foregroundStyle(colors.onSurface)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                         Spacer(minLength: 0)
                         Text(verbatim: entry.parent.isEmpty ? "" : LibraryPath.lastComponent(entry.parent))
                             .font(.caption)
@@ -827,7 +937,7 @@ private struct LinkPicker: View {
                     HStack(spacing: Tokens.Spacing.s3) {
                         Image(systemName: "plus")
                         Text("Create note “\(query)”")
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                         Spacer(minLength: 0)
                     }
                     .foregroundStyle(colors.accent)

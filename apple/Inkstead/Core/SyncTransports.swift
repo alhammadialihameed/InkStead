@@ -10,14 +10,16 @@ import Foundation
 
 /// One way updates travel. Several can be active at once.
 enum SyncTransport: String, Hashable, CaseIterable {
-    case server, lan, googleDrive, dropbox
+    case server, lan, iCloud, googleDrive, oneDrive, dropbox
 
     /// How the status card and the details name it.
     var label: String {
         switch self {
         case .server: L10n.tr("Server")
         case .lan: L10n.tr("Same Wi-Fi")
+        case .iCloud: CloudService.iCloud.name
         case .googleDrive: CloudService.googleDrive.name
+        case .oneDrive: CloudService.oneDrive.name
         case .dropbox: CloudService.dropbox.name
         }
     }
@@ -26,36 +28,45 @@ enum SyncTransport: String, Hashable, CaseIterable {
         switch self {
         case .server: "server.rack"
         case .lan: "wifi"
-        case .googleDrive, .dropbox: "externaldrive.connected.to.line.below"
+        case .iCloud: "icloud"
+        case .googleDrive, .oneDrive, .dropbox: "externaldrive.connected.to.line.below"
         }
     }
 
     var cloud: CloudService? {
         switch self {
+        case .iCloud: .iCloud
         case .googleDrive: .googleDrive
+        case .oneDrive: .oneDrive
         case .dropbox: .dropbox
         case .server, .lan: nil
         }
     }
 }
 
-/// Cloud storage a library can sync through (SYN-29). OneDrive and iCloud come in M8.
+/// Cloud storage a library can sync through (SYN-29), in the order of flow 7,
+/// after iCloud (M8), which needs no sign-in: the app's iCloud container is
+/// a folder on the device that iCloud syncs.
 enum CloudService: String, Hashable, CaseIterable, Identifiable {
-    case googleDrive, dropbox
+    case iCloud, googleDrive, oneDrive, dropbox
 
     var id: String { rawValue }
 
     /// The provider's own name; not translated.
     var name: String {
         switch self {
+        case .iCloud: "iCloud"
         case .googleDrive: "Google Drive"
+        case .oneDrive: "OneDrive"
         case .dropbox: "Dropbox"
         }
     }
 
     var transport: SyncTransport {
         switch self {
+        case .iCloud: .iCloud
         case .googleDrive: .googleDrive
+        case .oneDrive: .oneDrive
         case .dropbox: .dropbox
         }
     }
@@ -63,7 +74,9 @@ enum CloudService: String, Hashable, CaseIterable, Identifiable {
     /// Where the app folder shows up for the person.
     var folderPath: String {
         switch self {
+        case .iCloud: L10n.tr("A hidden app folder in your iCloud")
         case .googleDrive: L10n.tr("Hidden app data in your Google Drive")
+        case .oneDrive: "OneDrive › Apps › Inkstead"
         case .dropbox: "Dropbox › Apps › Inkstead"
         }
     }
@@ -71,7 +84,9 @@ enum CloudService: String, Hashable, CaseIterable, Identifiable {
     /// Where the person can take the access away again.
     var revokeHint: String {
         switch self {
+        case .iCloud: L10n.tr("Turn it off any time in Settings › your name › iCloud, under the apps that use iCloud.")
         case .googleDrive: L10n.tr("Remove access any time in your Google Account, under Security › Third-party connections.")
+        case .oneDrive: L10n.tr("Remove access any time in your Microsoft account, under Privacy › App access.")
         case .dropbox: L10n.tr("Remove access any time on dropbox.com, under Settings › Connected apps.")
         }
     }
@@ -82,8 +97,23 @@ enum CloudService: String, Hashable, CaseIterable, Identifiable {
     /// The redirect URI registered with the provider for this build.
     var redirectURI: String { CloudConfig.redirectURI(for: self) }
 
-    /// False when the build carries no client id: the option is shown, but disabled.
-    var isConfigured: Bool { !clientID.isEmpty && URL(string: redirectURI)?.scheme != nil }
+    /// False when the build carries no client id (for iCloud: no container,
+    /// or no iCloud account on the device): the option is shown, but disabled.
+    var isConfigured: Bool {
+        if isFolder { return ICloudContainer.isConfigured && ICloudContainer.isSignedIn }
+        return !clientID.isEmpty && URL(string: redirectURI)?.scheme != nil
+    }
+
+    /// iCloud is a folder on the device; the others are reached by signing in.
+    var isFolder: Bool { self == .iCloud }
+
+    /// Why the option is disabled, when it is.
+    var unavailableText: String {
+        if isFolder && ICloudContainer.isConfigured && !ICloudContainer.isSignedIn {
+            return L10n.tr("Sign in to iCloud in Settings")
+        }
+        return L10n.tr("Not configured in this build")
+    }
 }
 
 /// OAuth settings that come from the build, never from the source.
@@ -97,15 +127,23 @@ enum CloudService: String, Hashable, CaseIterable, Identifiable {
 ///   app with the "App folder" access type.
 /// - `InksteadDropboxRedirectURI` (`INKSTEAD_DROPBOX_REDIRECT_URI`): optional; the
 ///   default is "db-<app key>://oauth", which must be added to the Dropbox app's redirect URIs.
+/// - `InksteadOneDriveClientID` (`INKSTEAD_ONEDRIVE_CLIENT_ID`): the application (client) id
+///   of a Microsoft Entra app registration for personal and work or school accounts.
+/// - `InksteadOneDriveRedirectURI` (`INKSTEAD_ONEDRIVE_REDIRECT_URI`): optional; the default
+///   is Microsoft's form for iOS apps, "msauth.<bundle id>://auth".
 enum CloudConfig {
     static let googleClientIDKey = "InksteadGoogleClientID"
     static let googleRedirectKey = "InksteadGoogleRedirectURI"
     static let dropboxAppKeyKey = "InksteadDropboxAppKey"
     static let dropboxRedirectKey = "InksteadDropboxRedirectURI"
+    static let oneDriveClientIDKey = "InksteadOneDriveClientID"
+    static let oneDriveRedirectKey = "InksteadOneDriveRedirectURI"
 
     static func clientID(for service: CloudService, info: [String: Any]? = Bundle.main.infoDictionary) -> String {
         switch service {
+        case .iCloud: ""
         case .googleDrive: value(googleClientIDKey, in: info)
+        case .oneDrive: value(oneDriveClientIDKey, in: info)
         case .dropbox: value(dropboxAppKeyKey, in: info)
         }
     }
@@ -113,6 +151,8 @@ enum CloudConfig {
     static func redirectURI(for service: CloudService, info: [String: Any]? = Bundle.main.infoDictionary) -> String {
         let id = clientID(for: service, info: info)
         switch service {
+        case .iCloud:
+            return ""
         case .googleDrive:
             let configured = value(googleRedirectKey, in: info)
             if !configured.isEmpty { return configured }
@@ -121,6 +161,11 @@ enum CloudConfig {
             let configured = value(dropboxRedirectKey, in: info)
             if !configured.isEmpty { return configured }
             return id.isEmpty ? "" : "db-\(id)://oauth"
+        case .oneDrive:
+            let configured = value(oneDriveRedirectKey, in: info)
+            if !configured.isEmpty { return configured }
+            let bundle = (info?["CFBundleIdentifier"] as? String) ?? ""
+            return id.isEmpty || bundle.isEmpty ? "" : "msauth.\(bundle)://auth"
         }
     }
 
@@ -174,6 +219,9 @@ protocol SyncTransportBackend: AnyObject {
     /// cloud; on a first device it also creates the keys. Waits for the network.
     func cloudAuthFinish(redirectURL: String) throws -> SyncInfo
     func disableCloudSync(_ service: CloudService) throws
+    /// Syncs through a folder provider (iCloud): `folder` is the container's
+    /// `Sync` folder on this device. On a first device it also creates the keys.
+    func enableFolderSync(_ service: CloudService, folder: String) throws -> SyncInfo
 }
 
 extension SyncInfo {

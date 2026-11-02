@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Foundation
+import UIKit
 
 // The in-memory library of the stub core: a folder tree with notes, notebooks
 // and files, a trash, recents, and simple versions of search, tags and links.
@@ -16,6 +17,11 @@ final class StubLibraryBackend: LibraryBackend {
         var text = ""
         var data: Data?
         var notebook: StubNotebookBackend?
+        // M9: looks and pin, as the manifest keeps them.
+        var color: String?
+        var symbol: String?
+        var cover: String?
+        var pinnedAt: Int64?
 
         init(path: String, kind: EntryKind) {
             self.path = path
@@ -96,6 +102,8 @@ final class StubLibraryBackend: LibraryBackend {
             guard let node = nodes.values.first(where: { $0.notebook?.id == id }), let notebook = node.notebook else {
                 throw StubError.notFound(id)
             }
+            // M9: a locked notebook opens only after Face ID or the passcode.
+            if StubEncryptionState.shared.isClosedNotebook(node.path) { throw StubEncryptionError.locked }
             return notebook
         }
     }
@@ -129,7 +137,14 @@ final class StubLibraryBackend: LibraryBackend {
         return LibraryEntry(
             path: node.path, name: node.displayName, kind: node.kind, parent: LibraryPath.parent(node.path),
             modifiedMs: node.modifiedMs, createdMs: node.createdMs, size: size,
-            childCount: children, notebookID: node.notebook?.id
+            childCount: children, notebookID: node.notebook?.id,
+            encrypted: StubEncryptionState.shared.isEncrypted(node.path),
+            color: node.kind == .folder ? node.color : nil,
+            symbol: node.kind == .folder ? node.symbol : nil,
+            cover: node.kind == .notebook ? node.cover : nil,
+            pinned: node.pinnedAt != nil,
+            locked: StubEncryptionState.shared.isLockedNotebook(node.path),
+            titleHidden: node.kind == .notebook && StubEncryptionState.shared.hidesTitle(node.path)
         )
     }
 
@@ -179,7 +194,9 @@ final class StubLibraryBackend: LibraryBackend {
             let folder = normalized(path)
             try requireFolder(folder)
             let children = nodes.values.filter { LibraryPath.parent($0.path) == folder }.map(entry)
-            return StubLibraryBackend.sorted(children, by: sort)
+            // Pinned items first, each group in the chosen order (M9).
+            let sorted = StubLibraryBackend.sorted(children, by: sort)
+            return sorted.filter(\.pinned) + sorted.filter { !$0.pinned }
         }
     }
 
@@ -437,6 +454,7 @@ final class StubLibraryBackend: LibraryBackend {
         try locked {
             let node = try lookup(path)
             guard node.kind == .note else { throw StubError.invalid("not a note: \(path)") }
+            if StubEncryptionState.shared.isLockedNote(node.path) { throw StubEncryptionError.locked }
             return StubNoteBackend(node: node)
         }
     }
@@ -522,7 +540,9 @@ final class StubLibraryBackend: LibraryBackend {
             let parsed = StubQuery(query)
             guard !parsed.isEmpty else { return [] }
             var results: [SearchResult] = []
-            for node in nodes.values.sorted(by: { $0.path < $1.path }) where node.kind != .folder {
+            // A hidden title isn't found by its name either, as in the core.
+            for node in nodes.values.sorted(by: { $0.path < $1.path })
+            where node.kind != .folder && !StubEncryptionState.shared.hidesTitle(node.path) {
                 guard parsed.matchesFilters(path: node.path, kind: node.kind, title: node.displayName,
                                             tags: node.kind == .note ? StubMarkdown.tags(node.text) : []) else { continue }
                 let haystack = node.displayName + "\n" + (node.kind == .note ? node.text : "")
@@ -541,7 +561,7 @@ final class StubLibraryBackend: LibraryBackend {
             if q.isEmpty {
                 return Array(recents.compactMap { nodes[$0] }.map(entry).prefix(limit))
             }
-            let scored = nodes.values.filter { $0.kind != .folder }.compactMap { node -> (Int, Node)? in
+            let scored = nodes.values.filter { $0.kind != .folder && !StubEncryptionState.shared.hidesTitle($0.path) }.compactMap { node -> (Int, Node)? in
                 guard let score = StubLibraryBackend.fuzzyScore(q, node.displayName.lowercased()) else { return nil }
                 return (score, node)
             }
@@ -710,6 +730,87 @@ final class StubLibraryBackend: LibraryBackend {
     func noteProperties(_ text: String) -> [PropertyEntry] {
         StubMarkdown.properties(text)
     }
+
+    // MARK: Looks and pins (M9)
+
+    private func lookNode(_ path: String, kind: EntryKind?) throws -> Node {
+        let node = try lookup(path)
+        if let kind, node.kind != kind { throw StubError.invalid(path) }
+        return node
+    }
+
+    func setFolderColor(_ path: String, color: String?) throws -> LibraryEntry {
+        try locked {
+            if let color, FolderColor(rawValue: color) == nil { throw StubError.invalid(color) }
+            let node = try lookNode(path, kind: .folder)
+            node.color = color
+            return entry(node)
+        }
+    }
+
+    func setFolderSymbol(_ path: String, symbol: String?) throws -> LibraryEntry {
+        try locked {
+            if let symbol, FolderSymbol(rawValue: symbol) == nil { throw StubError.invalid(symbol) }
+            let node = try lookNode(path, kind: .folder)
+            node.symbol = symbol
+            return entry(node)
+        }
+    }
+
+    func setPinned(_ path: String, pinned: Bool) throws -> LibraryEntry {
+        try locked {
+            let node = try lookNode(path, kind: nil)
+            if pinned, node.pinnedAt == nil {
+                node.pinnedAt = max(nowMs(), (nodes.values.compactMap(\.pinnedAt).max() ?? 0) + 1)
+            } else if !pinned {
+                node.pinnedAt = nil
+            }
+            return entry(node)
+        }
+    }
+
+    func pinnedItems() throws -> [LibraryEntry] {
+        locked {
+            nodes.values.filter { $0.pinnedAt != nil }
+                .sorted { ($0.pinnedAt ?? 0) < ($1.pinnedAt ?? 0) }
+                .map(entry)
+        }
+    }
+
+    func setNotebookCover(_ path: String, cover: String?) throws -> LibraryEntry {
+        try locked {
+            let node = try lookNode(path, kind: .notebook)
+            node.cover = cover
+            return entry(node)
+        }
+    }
+
+    func setNotebookCoverImage(_ path: String, data: Data, ext: String) throws -> LibraryEntry {
+        try locked {
+            let node = try lookNode(path, kind: .notebook)
+            node.data = data
+            node.cover = "image:assets/cover.\(ext.isEmpty ? "jpg" : ext)"
+            return entry(node)
+        }
+    }
+
+    func notebookCover(_ path: String, widthPx: Int) -> Data? {
+        locked {
+            guard let node = nodes[normalized(path)], node.kind == .notebook else { return nil }
+            switch NotebookCover(node.cover) {
+            case .image: return node.data
+            case .builtin(let id): return StubCovers.png(color: StubCovers.covers.first { $0.id == id }?.color, widthPx: widthPx)
+            case .firstPage: return StubCovers.png(color: "#FFFFFF", widthPx: widthPx)
+            case nil: return nil
+            }
+        }
+    }
+
+    func builtinCovers() -> [BuiltinCoverInfo] { StubCovers.covers }
+
+    func builtinCoverPNG(_ id: String, widthPx: Int) -> Data? {
+        StubCovers.png(color: StubCovers.covers.first { $0.id == id }?.color, widthPx: widthPx)
+    }
 }
 
 /// The query syntax of ORG-10, as far as the stub needs it: words (AND),
@@ -813,5 +914,21 @@ struct StubQuery {
             }
         }
         return (String(text.prefix(120)), 0)
+    }
+}
+
+/// The built-in covers as the stub fakes them: plain color.
+enum StubCovers {
+    static let covers = BuiltinCoverInfo.known
+
+    static func png(color: String?, widthPx: Int) -> Data? {
+        guard let color, let rgb = UInt32(color.dropFirst(), radix: 16) else { return nil }
+        let size = CGSize(width: max(1, widthPx), height: max(1, widthPx * 4 / 3))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).pngData { context in
+            UIColor(rgb: rgb).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
     }
 }

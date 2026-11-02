@@ -25,6 +25,8 @@ export struct InkIcon {
       .strokeLineCap(LineCapStyle.Round)
       .strokeLineJoin(LineJoinStyle.Round)
       .scale({ x: this.directional && this.layoutRtl ? -1 : 1, y: 1 })
+      // Decorative: the button around it carries the label (UI-20).
+      .accessibilityLevel('no')
   }
 
   private scaledCommands(): string {

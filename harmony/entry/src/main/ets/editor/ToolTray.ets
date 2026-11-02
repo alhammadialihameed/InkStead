@@ -6,6 +6,8 @@ import { EraseFilter, LineStyle } from '../canvas/CanvasApi';
 import { InkIcon } from '../components/InkIcon';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { Breakpoints } from '../common/Breakpoints';
+import { DisplaySettings } from '../common/DisplaySettings';
 import { coreColor, rgbPart } from './InkGeometry';
 import {
   ART_PENS,
@@ -14,7 +16,6 @@ import {
   HIGHLIGHTER_FACTOR,
   isArtPen,
   isPenTool,
-  MORE_TOOLS,
   PANEL_COLORS,
   PEN_TOOLS,
   toolIcon,
@@ -25,16 +26,24 @@ import {
   WIDTHS_PT,
   widthStep
 } from './PenState';
+import { colorLabel } from '../common/Accessibility';
+
+/** E-ink mode draws the tray without a shadow. */
+const NO_SHADOW: ShadowOptions = { radius: 0 };
 
 /**
  * The floating pen tray, bottom centre (design/app-frame.md): ballpoint, fountain pen, pencil,
  * highlighter, eraser, lasso, then three quick colors. Tapping the active pen or eraser again opens
  * its settings. In notebooks (canvasTools) the tray also has the last used art pen, the ruler
- * (flow 2) and the other tools.
+ * (flow 2) and the other tools. Since M9 the tools and their order are this device's toolbar
+ * layout, and `vertical` makes the tray a rail for the left or right edge.
  */
 @Component
 export struct ToolTray {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.toolbar') toolbarJson: string = '';
+  @StorageProp('inkstead.eink') eink: boolean = false;
+  @Prop vertical: boolean = false;
   @Prop tool: string = 'ballpoint';
   /** Color of each pen, in PEN_TOOLS order, "#RRGGBBAA". */
   @Prop penColors: string[] = [];
@@ -54,42 +63,62 @@ export struct ToolTray {
 
   build() {
     Scroll() {
-      this.trayRow()
+      if (this.vertical) {
+        Column({ space: Spacing.s1 }) {
+          this.trayItems()
+        }
+        .padding({ top: Spacing.s2, bottom: Spacing.s2 })
+        .width(this.side() + Spacing.s3)
+      } else {
+        Row({ space: this.compact ? 0 : Spacing.s1 }) {
+          this.trayItems()
+        }
+        .padding({ left: Spacing.s2, right: Spacing.s2 })
+        .height(this.side() + Spacing.s3)
+      }
     }
-    .scrollable(ScrollDirection.Horizontal)
+    .scrollable(this.vertical ? ScrollDirection.Vertical : ScrollDirection.Horizontal)
     .scrollBar(BarState.Off)
-    .constraintSize({ maxWidth: '100%' })
+    .constraintSize({ maxWidth: '100%', maxHeight: '100%' })
     .borderRadius(Radius.full)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
-    .shadow(ShadowStyle.OUTER_DEFAULT_SM)
+    .border({ width: this.eink ? 2 : 1, color: this.c().outline })
+    // No shadow on e-ink: gray gradients are what the panel shows worst.
+    .shadow(this.eink ? NO_SHADOW : ShadowStyle.OUTER_DEFAULT_SM)
     .id('toolTray')
   }
 
   @Builder
-  trayRow() {
-    Row({ space: this.compact ? 0 : Spacing.s1 }) {
-      ForEach(this.trayTools(), (tool: string) => {
-        this.toolButton(tool)
-      }, (tool: string) => tool)
+  trayItems() {
+    ForEach(this.trayTools(), (tool: string) => {
+      this.toolButton(tool)
+    }, (tool: string) => tool)
 
-      if (this.canvasTools) {
-        this.toggleButton('ruler')
-        this.toggleButton('tools')
-      }
-
-      Divider()
-        .vertical(true)
-        .height(24)
-        .color(this.c().outline)
-        .margin({ left: Spacing.s1, right: Spacing.s1 })
-
-      ForEach(TRAY_COLORS, (color: string) => {
-        this.colorDot(color)
-      }, (color: string) => color)
+    if (this.canvasTools) {
+      this.toggleButton('ruler')
+      this.toggleButton('tools')
     }
-    .padding({ left: Spacing.s2, right: Spacing.s2 })
-    .height(Size.toolButton + Spacing.s3)
+
+    Divider()
+      .vertical(!this.vertical)
+      .width(this.vertical ? 24 : 1)
+      .height(this.vertical ? 1 : 24)
+      .color(this.c().outline)
+      .margin({
+        top: this.vertical ? Spacing.s1 : 0,
+        bottom: this.vertical ? Spacing.s1 : 0,
+        left: this.vertical ? 0 : Spacing.s1,
+        right: this.vertical ? 0 : Spacing.s1
+      })
+
+    ForEach(TRAY_COLORS, (color: string) => {
+      this.colorDot(color)
+    }, (color: string) => color)
+  }
+
+  /** Tool buttons grow in e-ink mode. */
+  private side(): number {
+    return this.eink ? Size.hitTargetEink : Size.toolButton;
   }
 
   // Builder parameters do not update, so the on state is read from the component's own props.
@@ -99,8 +128,8 @@ export struct ToolTray {
       InkIcon({ path: toolIcon(id), color: this.toggleOn(id) ? this.c().onAccentContainer : this.c().onSurface })
     }
     .justifyContent(FlexAlign.Center)
-    .width(this.compact ? Size.toolButton - 6 : Size.toolButton)
-    .height(Size.toolButton)
+    .width(this.compact ? this.side() - 6 : this.side())
+    .height(this.side())
     .borderRadius(Radius.m)
     .backgroundColor(this.toggleOn(id) ? this.c().accentContainer : Color.Transparent)
     .accessibilityText(toolLabel(id))
@@ -115,14 +144,28 @@ export struct ToolTray {
   }
 
   private toggleOn(id: string): boolean {
-    return id === 'ruler' ? this.rulerOn : MORE_TOOLS.indexOf(this.tool) >= 0;
+    return id === 'ruler' ? this.rulerOn : this.trayTools().indexOf(this.tool) < 0;
   }
 
+  /**
+   * This device's tools (M9), without "more", which is the tools button. Without the canvas only
+   * the M1 tools work. An art pen picked in the pen box takes the place of the first art pen on
+   * the tray while it is the current pen (PEN-28). A phone keeps the first seven (M9).
+   */
   private trayTools(): string[] {
+    const layout = DisplaySettings.parseToolbar(this.toolbarJson);
+    let tools = Breakpoints.trayTools(layout.tools, this.compact);
     if (!this.canvasTools) {
-      return TRAY_TOOLS.filter((t: string) => t !== 'art');
+      tools = tools.filter((t: string) => CLASSIC_PENS.indexOf(t) >= 0 || t === 'eraser' || t === 'lasso');
+      return tools.length > 0 ? tools : TRAY_TOOLS.filter((t: string) => t !== 'art');
     }
-    return TRAY_TOOLS.map((t: string) => t === 'art' ? (isArtPen(this.tool) ? this.tool : this.artPen) : t);
+    if (isArtPen(this.tool) && tools.indexOf(this.tool) < 0) {
+      const slot = tools.findIndex((t: string) => isArtPen(t));
+      if (slot >= 0) {
+        tools[slot] = this.tool;
+      }
+    }
+    return tools;
   }
 
   @Builder
@@ -138,8 +181,8 @@ export struct ToolTray {
       }
     }
     .justifyContent(FlexAlign.Center)
-    .width(this.compact ? Size.toolButton - 6 : Size.toolButton)
-    .height(Size.toolButton)
+    .width(this.compact ? this.side() - 6 : this.side())
+    .height(this.side())
     .borderRadius(Radius.m)
     .backgroundColor(this.tool === tool ? this.c().accentContainer : Color.Transparent)
     .accessibilityText(toolLabel(tool))
@@ -159,6 +202,7 @@ export struct ToolTray {
     }
     .width(this.compact ? Size.swatch + 4 : Size.hitTarget)
     .height(Size.hitTarget)
+    .accessibilityText(colorLabel(getContext(this), color))
     .onClick(() => this.onColor(coreColor(color)))
   }
 
@@ -250,6 +294,8 @@ export struct PenBox {
             .fontColor(this.tool === t ? this.c().onAccentContainer : this.c().onSurface)
             .padding({ left: Spacing.s3, right: Spacing.s3 })
             .height(36)
+            // A 48 vp touch target around the smaller visual (design/accessibility.md).
+            .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
             .borderRadius(Radius.full)
             .backgroundColor(this.tool === t ? this.c().accentContainer : this.c().surfaceRaised)
             .border({ width: 1, color: this.tool === t ? this.c().accentContainer : this.c().outline })
@@ -270,6 +316,8 @@ export struct PenBox {
               .fontColor(this.lineStyle === st ? this.c().onAccentContainer : this.c().onSurface)
               .padding({ left: Spacing.s3, right: Spacing.s3 })
               .height(32)
+              // A 48 vp touch target around the smaller visual (design/accessibility.md).
+              .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
               .borderRadius(Radius.full)
               .backgroundColor(this.lineStyle === st ? this.c().accentContainer : this.c().surface)
               .border({ width: 1, color: this.lineStyle === st ? this.c().accentContainer : this.c().outline })
@@ -302,6 +350,7 @@ export struct PenBox {
           }
           .width(Size.hitTarget)
           .height(Size.hitTarget)
+          .accessibilityText(colorLabel(getContext(this), color))
           .onClick(() => this.onColor(coreColor(color)))
         }, (color: string) => color)
       }
@@ -494,6 +543,8 @@ export struct EraserPanel {
       .fontColor(this.kindOn(kind) ? this.c().onAccentContainer : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
       .height(32)
+      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .borderRadius(Radius.full)
       .backgroundColor(this.kindOn(kind) ? this.c().accentContainer : this.c().surfaceRaised)
       .border({ width: 1, color: this.kindOn(kind) ? this.c().accentContainer : this.c().outline })
@@ -538,6 +589,8 @@ export struct EraserPanel {
       .fontColor(this.partial === partial ? this.c().onAccentContainer : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
       .height(36)
+      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
       .borderRadius(Radius.full)
       .backgroundColor(this.partial === partial ? this.c().accentContainer : this.c().surfaceRaised)
       .border({ width: 1, color: this.partial === partial ? this.c().accentContainer : this.c().outline })

@@ -1,0 +1,581 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+/// Settings › Backup (SYN-19, SYN-22): back up the library to a WebDAV
+/// server or Nextcloud, by hand or on a schedule, and restore a backup as a
+/// new library. The app password stays in the Keychain. With "Encrypt
+/// backup" on, backups are encrypted with the password for encrypted notes
+/// (chosen here first when there is none yet).
+struct BackupSettingsView: View {
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+
+    @State private var config = BackupConfig()
+    @State private var address = ""
+    @State private var user = ""
+    @State private var password = ""
+    @State private var isConnecting = false
+    @State private var message: String?
+    @State private var confirmsDisconnect = false
+    @State private var sheet: Sheet?
+    @FocusState private var focus: Field?
+
+    private enum Field { case address, user, password }
+
+    /// Choosing the password for encrypted notes, then its recovery code.
+    private enum Sheet: Identifiable {
+        case setUp, code(String)
+
+        var id: String {
+            switch self {
+            case .setUp: "setUp"
+            case .code: "code"
+            }
+        }
+    }
+
+    private var scheduler: BackupScheduler { .shared }
+
+    var body: some View {
+        List {
+            if config.isSetUp {
+                serverSection
+                scheduleSection
+                encryptSection
+                restoreSection
+                disconnectSection
+            } else {
+                introSection
+                formSection
+            }
+        }
+        .navigationTitle(Text("Backup"))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear(perform: reload)
+        .onChange(of: scheduler.revision) { reload() }
+        .onChange(of: store.revision) { reload() }
+        .confirmationDialog(
+            Text("Disconnect from the server?"),
+            isPresented: $confirmsDisconnect,
+            titleVisibility: .visible
+        ) {
+            Button("Disconnect", role: .destructive, action: disconnect)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The backups on it stay.")
+        }
+        .sheet(item: $sheet) { sheet in
+            if let backend = store.backend {
+                switch sheet {
+                case .setUp:
+                    PasswordSetupView(backend: backend, actionTitle: EL.tr("Save"), busyTitle: EL.tr("Saving…")) { code in
+                        store.refreshEncryption()
+                        setEncrypt(true)
+                        self.sheet = code.map { .code($0) }
+                    } onCancel: {
+                        self.sheet = nil
+                    }
+                case .code(let code):
+                    EncryptionRecoveryCodeView(code: code) {
+                        self.sheet = nil
+                        store.refreshEncryption()
+                    }
+                }
+            }
+        }
+    }
+
+    private func reload() {
+        config = store.backend?.backupConfig() ?? BackupConfig()
+    }
+
+    // MARK: Not set up
+
+    private var introSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                Label {
+                    Text("Back up to your own server")
+                        .font(.headline)
+                } icon: {
+                    Image(systemName: "archivebox")
+                        .foregroundStyle(colors.accent)
+                }
+                Text("Back up this library to your own WebDAV server or Nextcloud. Each backup is one .zip with your notes and their history.")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+            .padding(.vertical, Tokens.Spacing.s2)
+        }
+    }
+
+    private var formSection: some View {
+        Section {
+            TextField(text: $address, prompt: Text(verbatim: "https://cloud.example.org")) {
+                Text("Server address")
+            }
+            .keyboardType(.URL)
+            .textContentType(.URL)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .environment(\.layoutDirection, .leftToRight)
+            .focused($focus, equals: .address)
+            .submitLabel(.next)
+            .onSubmit { focus = .user }
+            .accessibilityIdentifier("backup.address")
+            TextField(text: $user, prompt: Text("User name")) {
+                Text("User name")
+            }
+            .textContentType(.username)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .focused($focus, equals: .user)
+            .submitLabel(.next)
+            .onSubmit { focus = .password }
+            .accessibilityIdentifier("backup.user")
+            SecureField(text: $password, prompt: Text("App password")) {
+                Text("App password")
+            }
+            .textContentType(.password)
+            .focused($focus, equals: .password)
+            .submitLabel(.go)
+            .onSubmit(connect)
+            .accessibilityIdentifier("backup.password")
+            Button(action: connect) {
+                HStack {
+                    Text("Connect")
+                    Spacer()
+                    if isConnecting { ProgressView() }
+                }
+            }
+            .disabled(!canConnect)
+            .accessibilityIdentifier("backup.connect")
+        } header: {
+            Text("WebDAV or Nextcloud")
+        } footer: {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                if let message {
+                    Text(verbatim: message)
+                        .foregroundStyle(colors.danger)
+                        .accessibilityIdentifier("backup.error")
+                }
+                Text("On Nextcloud, make an app password under Settings › Security. It stays in the Keychain on this iPad.")
+            }
+        }
+    }
+
+    private var canConnect: Bool {
+        !isConnecting && !address.trimmingCharacters(in: .whitespaces).isEmpty
+            && !user.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
+    }
+
+    private func connect() {
+        guard canConnect, let backend = store.backend else { return }
+        focus = nil
+        isConnecting = true
+        message = nil
+        let (url, name, secret) = (address, user, password)
+        let box = UncheckedSendable(backend)
+        Task {
+            let result: Result<BackupConfig, Error> = await Task.detached(priority: .userInitiated) {
+                Result { try box.value.connectBackup(url: url, user: name, password: secret) }
+            }.value
+            isConnecting = false
+            switch result {
+            case .success(let connected):
+                BackupPassword.set(secret, for: connected)
+                password = ""
+                config = connected
+                BackupScheduler.shared.scheduleProcessing()
+            case .failure(let error):
+                message = error.userMessage
+            }
+        }
+    }
+
+    // MARK: Set up
+
+    private var serverSection: some View {
+        Section {
+            Label {
+                Text(verbatim: config.summary)
+                    .environment(\.layoutDirection, .leftToRight)
+            } icon: {
+                Image(systemName: "server.rack")
+            }
+            .accessibilityIdentifier("backup.server")
+            Button {
+                Task { message = await scheduler.backUp() }
+            } label: {
+                HStack {
+                    Text(scheduler.isRunning ? "Backing up…" : "Back up now")
+                    Spacer()
+                    if scheduler.isRunning { ProgressView() }
+                }
+            }
+            .disabled(scheduler.isRunning)
+            .accessibilityIdentifier("backup.now")
+        } header: {
+            Text("Server")
+        } footer: {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    if let last = config.lastBackup {
+                        Text(verbatim: L10n.tr("Last backup: \(SyncTime.relative(last, now: context.date))"))
+                    } else {
+                        Text("No backup yet")
+                    }
+                }
+                .accessibilityIdentifier("backup.last")
+                if let text = message ?? (config.lastError.isEmpty ? nil : config.lastError) {
+                    Text(verbatim: text)
+                        .foregroundStyle(colors.danger)
+                        .accessibilityIdentifier("backup.error")
+                }
+            }
+        }
+    }
+
+    private var scheduleSection: some View {
+        Section {
+            Picker(selection: Binding(get: { config.frequency }, set: setFrequency)) {
+                ForEach(BackupFrequency.allCases) { frequency in
+                    Text(verbatim: frequency.title).tag(frequency)
+                }
+            } label: {
+                Label("Automatic backup", systemImage: "clock.arrow.circlepath")
+            }
+            .accessibilityIdentifier("backup.schedule")
+        } footer: {
+            Text("Keeps the last 7 daily, 4 weekly and 12 monthly backups.")
+        }
+    }
+
+    private func setFrequency(_ frequency: BackupFrequency) {
+        guard let backend = store.backend else { return }
+        do {
+            try backend.setBackupFrequency(frequency)
+            config.frequency = frequency
+            BackupScheduler.shared.scheduleProcessing()
+        } catch {
+            message = error.userMessage
+        }
+    }
+
+    private var encryptSection: some View {
+        Section {
+            Toggle(isOn: Binding(get: { config.encrypt }, set: setEncrypt)) {
+                Label("Encrypt backup", systemImage: "lock")
+            }
+            .accessibilityIdentifier("backup.encrypt")
+        } footer: {
+            if store.encryption.isSetUp {
+                Text("Backups are encrypted with the password for your encrypted notes. Restoring one asks for it, or for the recovery code. Backups made before stay as they are.")
+            } else {
+                Text("Backups are encrypted with the password for encrypted notes. You choose it when you turn this on.")
+            }
+        }
+    }
+
+    private func setEncrypt(_ on: Bool) {
+        guard let backend = store.backend else { return }
+        if on && !store.encryption.isSetUp {
+            sheet = .setUp
+            return
+        }
+        do {
+            try backend.setBackupEncryption(on)
+            config.encrypt = on
+            message = nil
+        } catch {
+            message = error.userMessage
+        }
+    }
+
+    private var restoreSection: some View {
+        Section {
+            NavigationLink {
+                BackupRestoreView(config: config)
+            } label: {
+                Label("Restore from a backup", systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90")
+            }
+            .accessibilityIdentifier("backup.restore")
+        } header: {
+            Text("Restore")
+        }
+    }
+
+    private var disconnectSection: some View {
+        Section {
+            Button("Disconnect", role: .destructive) { confirmsDisconnect = true }
+                .accessibilityIdentifier("backup.disconnect")
+        }
+    }
+
+    private func disconnect() {
+        guard let backend = store.backend else { return }
+        do {
+            try backend.disconnectBackup()
+            BackupPassword.set(nil, for: config)
+            address = config.url
+            user = config.user
+            message = nil
+            reload()
+        } catch {
+            message = error.userMessage
+        }
+    }
+}
+
+/// The backups on the server, newest first; one opens as a new library.
+struct BackupRestoreView: View {
+    let config: BackupConfig
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var items: [BackupItem]?
+    @State private var message: String?
+    @State private var chosen: BackupItem?
+    @State private var needsPassword: BackupItem?
+    @State private var isRestoring = false
+
+    var body: some View {
+        List {
+            if let items {
+                if items.isEmpty {
+                    Text("No backups on this server yet.")
+                        .foregroundStyle(colors.onSurfaceMuted)
+                } else {
+                    Section {
+                        ForEach(items) { item in
+                            Button { chosen = item } label: { row(item) }
+                                .disabled(isRestoring)
+                        }
+                    } footer: {
+                        Text("A backup opens as a new library. Sync is off in it until you turn it on.")
+                    }
+                }
+            } else if message == nil {
+                HStack {
+                    Spacer()
+                    ProgressView()
+                    Spacer()
+                }
+            }
+            if let message {
+                Text(verbatim: message)
+                    .foregroundStyle(colors.danger)
+                    .accessibilityIdentifier("backup.restoreError")
+            }
+        }
+        .navigationTitle(Text("Restore"))
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+        .refreshable { await load() }
+        .overlay {
+            if isRestoring {
+                ProgressView { Text("Restoring…") }
+                    .padding(Tokens.Spacing.s4)
+                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
+            }
+        }
+        .confirmationDialog(
+            Text("Restore this backup?"),
+            isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }),
+            titleVisibility: .visible,
+            presenting: chosen
+        ) { item in
+            Button("Restore") {
+                if item.encrypted {
+                    // A sheet asked for while the dialog is still closing is dropped.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        needsPassword = item
+                    }
+                } else {
+                    restore(item, backupPassword: nil)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("It opens as a new library. The library on this iPad is kept aside, as when joining another library.")
+        }
+        .sheet(item: $needsPassword) { item in
+            BackupPasswordView(config: config, item: item) { backupPassword in
+                needsPassword = nil
+                restore(item, backupPassword: backupPassword)
+            } onCancel: {
+                needsPassword = nil
+            }
+        }
+    }
+
+    private func row(_ item: BackupItem) -> some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Image(systemName: item.encrypted ? "lock.doc" : "doc.zipper")
+                .foregroundStyle(colors.accent)
+                .accessibilityLabel(item.encrypted ? Text("Encrypted") : Text(verbatim: ""))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: item.created.formatted(.dateTime.day().month(.wide).year().hour().minute().locale(AppSettings.shared.locale)))
+                    .foregroundStyle(colors.onSurface)
+                Text(verbatim: "\(item.library) · \(item.size.formatted(.byteCount(style: .file).locale(AppSettings.shared.locale)))")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+            Spacer()
+        }
+        .accessibilityIdentifier("backup.item")
+    }
+
+    private func load() async {
+        guard let backend = store.backend else { return }
+        guard let password = BackupPassword.password(for: config) else {
+            message = L10n.tr("Enter the app password again.")
+            return
+        }
+        let box = UncheckedSendable(backend)
+        let result: Result<[BackupItem], Error> = await Task.detached(priority: .userInitiated) {
+            Result { try box.value.listBackups(password: password) }
+        }.value
+        switch result {
+        case .success(let list):
+            items = list
+            message = nil
+        case .failure(let error):
+            message = error.userMessage
+        }
+    }
+
+    private func restore(_ item: BackupItem, backupPassword: String?) {
+        guard let password = BackupPassword.password(for: config) else { return }
+        isRestoring = true
+        let config = config
+        Task {
+            do {
+                try await LibrarySwitch.run(
+                    .backup(config: config, password: password, name: item.name, backupPassword: backupPassword), store: store)
+                // The restored library is new to the core: it gets the same server.
+                if let backend = store.backend {
+                    let box = UncheckedSendable(backend)
+                    _ = await Task.detached(priority: .utility) {
+                        try? box.value.connectBackup(url: config.url, user: config.user, password: password)
+                    }.value
+                }
+                isRestoring = false
+                dismiss()
+            } catch {
+                isRestoring = false
+                message = error.userMessage
+            }
+        }
+    }
+}
+
+/// Asks for the password of an encrypted backup (the password for encrypted
+/// notes of the library it came from, or its recovery code) and checks it
+/// before the library is switched.
+struct BackupPasswordView: View {
+    let config: BackupConfig
+    let item: BackupItem
+    let onDone: (String) -> Void
+    let onCancel: () -> Void
+
+    @Environment(\.inkColors) private var colors
+    @State private var password = ""
+    @State private var isChecking = false
+    @State private var error: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    VStack(spacing: Tokens.Spacing.s3) {
+                        Image(systemName: "lock.fill")
+                            .font(.title2)
+                            .foregroundStyle(colors.accent)
+                            .frame(width: 56, height: 56)
+                            .background(Circle().fill(colors.accent.opacity(0.12)))
+                        Text("This backup is encrypted")
+                            .font(.headline)
+                        Text("Enter the password for encrypted notes of the library it came from, or its recovery code.")
+                            .font(.subheadline)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Tokens.Spacing.s2)
+                }
+                Section {
+                    SecureField(text: $password) { Text("Password") }
+                        .textContentType(.password)
+                        .focused($focused)
+                        .submitLabel(.go)
+                        .onSubmit(check)
+                        .accessibilityIdentifier("backup.backupPassword")
+                } footer: {
+                    if let error {
+                        Text(verbatim: error)
+                            .foregroundStyle(colors.danger)
+                            .accessibilityIdentifier("backup.passwordError")
+                    }
+                }
+            }
+            .navigationTitle(Text("Encrypted backup"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", action: onCancel).disabled(isChecking)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(action: check) {
+                        if isChecking {
+                            HStack(spacing: Tokens.Spacing.s2) {
+                                ProgressView()
+                                Text("Checking…")
+                            }
+                        } else {
+                            Text("Restore")
+                        }
+                    }
+                    .disabled(password.isEmpty || isChecking)
+                    .accessibilityIdentifier("backup.passwordRestore")
+                }
+            }
+            .onAppear { focused = true }
+        }
+        .interactiveDismissDisabled(isChecking)
+    }
+
+    private func check() {
+        guard !password.isEmpty, !isChecking, let appPassword = BackupPassword.password(for: config) else { return }
+        isChecking = true
+        error = nil
+        let (config, name, secret) = (config, item.name, password)
+        Task {
+            let result: Result<Void, Error> = await Task.detached(priority: .userInitiated) {
+                Result { try CoreBridge.checkBackupPassword(config, password: appPassword, name: name, backupPassword: secret) }
+            }.value
+            isChecking = false
+            switch result {
+            case .success:
+                onDone(secret)
+            case .failure(let failure):
+                error = EncryptionFailure(failure).message
+                password = ""
+                focused = true
+            }
+        }
+    }
+}
+
+#Preview {
+    NavigationStack {
+        BackupSettingsView()
+    }
+    .environment(LibraryStore(backend: StubLibraryBackend.shared))
+    .inkThemed()
+}

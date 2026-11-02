@@ -5,6 +5,7 @@
 mod admin;
 mod auth;
 mod blobs;
+mod invites;
 mod persons;
 mod recovery;
 mod spaces;
@@ -50,6 +51,20 @@ pub fn router(state: AppRef) -> Router {
             "/spaces/{sid}/keyboxes/{device}",
             get(spaces::get_keyboxes).put(spaces::put_keybox),
         )
+        .route(
+            "/spaces/{sid}/invites",
+            get(invites::list).post(invites::create),
+        )
+        .route(
+            "/spaces/{sid}/invites/{iid}",
+            axum::routing::delete(invites::revoke),
+        )
+        .route("/spaces/{sid}/requests", get(invites::requests))
+        .route("/spaces/{sid}/requests/{rid}", post(invites::answer))
+        .route("/spaces/{sid}/members", get(invites::members))
+        .route("/invites/{iid}", get(invites::info))
+        .route("/invites/{iid}/requests", post(invites::request))
+        .route("/invites/{iid}/requests/{rid}", get(invites::request_state))
         .route("/spaces/{sid}/blobs/live", post(blobs::live))
         .route(
             "/spaces/{sid}/blobs/{bid}",
@@ -115,7 +130,8 @@ async fn info(State(state): State<AppRef>) -> Json<serde_json::Value> {
         "protocol_versions": [inkstead_sync_proto::PROTOCOL_VERSION],
         "public_url": state.public_url,
         "registration": state.cfg.registration.as_str(),
-        "features": {"hosted": false, "poll": true, "push": false, "lan_relay": false},
+        "features": {"hosted": false, "poll": true, "push": false, "lan_relay": false,
+                     "collaboration": true},
         "limits": {
             "max_message_bytes": state::MAX_MESSAGE_BYTES,
             "max_bundle_bytes": state::MAX_BUNDLE_BYTES,

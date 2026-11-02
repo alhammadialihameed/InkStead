@@ -1,0 +1,116 @@
+{
+  "string": [
+    {
+      "name": "applock_title",
+      "value": "قفل التطبيق"
+    },
+    {
+      "name": "applock_on",
+      "value": "مُفعَّل"
+    },
+    {
+      "name": "applock_toggle",
+      "value": "قفل Inkstead"
+    },
+    {
+      "name": "applock_footer",
+      "value": "يطلب Inkstead وجهك أو بصمتك أو رمز PIN لشاشة القفل عند فتحه. تبقى ملفاتك كما هي؛ لإبقاء دفتر غير قابل للقراءة، اقفل الدفتر."
+    },
+    {
+      "name": "applock_no_screen_lock",
+      "value": "عيّن رمز PIN لشاشة القفل في هذا الجهاز اللوحي لاستخدام قفل التطبيق."
+    },
+    {
+      "name": "applock_immediately",
+      "value": "فورًا"
+    },
+    {
+      "name": "applock_after_footer",
+      "value": "المدة التي يمكن أن يبقى فيها Inkstead خارج الشاشة قبل أن يُقفل."
+    },
+    {
+      "name": "applock_quick_capture",
+      "value": "التدوين السريع أثناء القفل"
+    },
+    {
+      "name": "applock_quick_capture_footer",
+      "value": "تفتح الأداة أو الاختصار ملاحظة فارغة دون فتح القفل. لا يظهر شيء آخر حتى تفتح القفل."
+    },
+    {
+      "name": "applock_locked_title",
+      "value": "Inkstead مقفل"
+    },
+    {
+      "name": "applock_locked_message",
+      "value": "افتح القفل بوجهك أو بصمتك أو رمز PIN لرؤية ملاحظاتك."
+    },
+    {
+      "name": "applock_check_app",
+      "value": "فتح قفل Inkstead"
+    },
+    {
+      "name": "applock_check_turn_on",
+      "value": "تشغيل قفل التطبيق"
+    },
+    {
+      "name": "applock_check_open",
+      "value": "فتح دفتر مقفل"
+    },
+    {
+      "name": "applock_check_remove",
+      "value": "إزالة القفل"
+    },
+    {
+      "name": "applock_lock_notebook",
+      "value": "قفل الدفتر"
+    },
+    {
+      "name": "applock_remove_lock",
+      "value": "إزالة القفل"
+    },
+    {
+      "name": "applock_lock",
+      "value": "قفل"
+    },
+    {
+      "name": "applock_lock_now",
+      "value": "القفل الآن"
+    },
+    {
+      "name": "applock_lock_confirm_title",
+      "value": "قفل هذا الدفتر؟"
+    },
+    {
+      "name": "applock_lock_confirm_text",
+      "value": "يُشفَّر الدفتر، ويطلب فتحه وجهك أو بصمتك أو رمز PIN في كل مرة، على أجهزتك الأخرى أيضًا. إذا نسيت كلمة المرور ولم يكن لديك رمز استرداد، فلن يمكن فتحه."
+    },
+    {
+      "name": "applock_remove_confirm_title",
+      "value": "إزالة القفل؟"
+    },
+    {
+      "name": "applock_remove_confirm_text",
+      "value": "يُحفظ الدفتر كملفات عادية مرة أخرى."
+    },
+    {
+      "name": "applock_toast_locked",
+      "value": "تم قفل الدفتر"
+    },
+    {
+      "name": "applock_toast_removed",
+      "value": "تمت إزالة القفل"
+    },
+    {
+      "name": "applock_locked_notebook",
+      "value": "دفتر مقفل"
+    },
+    {
+      "name": "applock_show_titles",
+      "value": "إظهار عناوين الدفاتر المقفلة"
+    },
+    {
+      "name": "applock_show_titles_footer",
+      "value": "عند الإيقاف: يظهر الدفتر المقفل باسم «دفتر مقفل» في المكتبة والأخيرة والبحث وعلامات التبويب والرسم البياني حتى يُفتح. ينطبق هذا على كل أجهزتك."
+    }
+  ]
+}

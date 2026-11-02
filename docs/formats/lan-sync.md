@@ -23,11 +23,13 @@ Besides discovery, a device that joined over the LAN keeps the address it joined
 
 ## Connection
 
-TCP to the advertised port (the core listens on IPv4 and, when possible, IPv6 on the same port). The connecting device sends one byte: `L` for sync, `P` for pairing.
+TCP to the advertised port (the core listens on IPv4 and, when possible, IPv6 on the same port). The connecting device sends one byte: `L` for sync, `P` for pairing, `J` for joining another person's library ([collaboration.md 3.3](../collaboration.md#33-without-a-server)).
 
 Every Noise message travels as a 2-byte big-endian length and the message. After the handshake, an application message is a 4-byte big-endian length and its bytes, split into Noise transport messages of at most 65,519 bytes of plaintext. Messages above 64 MiB are refused.
 
 Sync uses `Noise_XX_25519_ChaChaPoly_BLAKE2s` with each device's box key (X25519) as the static key and the prologue `"inkstead-lan-v1" ‖ space id`. A device from another library fails the handshake. After the handshake each side looks up the other's static key among the active devices of the library (the roster and, with a server, its device list) and closes the connection when it is not there.
+
+In a shared library ([collaboration.md 5](../collaboration.md#5-transport-and-latency)) the other side may also be an active device of another member, as checked from the membership log and cached on this device; envelopes from it are applied only when that member may write.
 
 When two devices connect to each other at the same time, they keep the connection started by the device whose key sorts first.
 
@@ -46,10 +48,12 @@ The first byte is the type; JSON bodies use base64url for keys.
 | 7 `BlobWant` | `{"v":1, "id", "from", "total", "epoch"}`: send the sealed blob `id` from byte `from`; `total` and `epoch` describe the part already here (0 when none) |
 | 8 `BlobPart` | `id` (32 bytes) ‖ `u64 BE offset` ‖ `u64 BE total` ‖ sealed bytes, at most 4 MiB (256 KiB from this version) |
 | 9 `BlobNone` | `{"v":1, "id"}`: this device does not have the blob |
+| 10 `Presence` | a presence plaintext ([collaboration.md 6.1](../collaboration.md#61-messages)), not sealed again: Noise already encrypts it. Sent while the server connection is not live; the sender is the device of the session |
+| 11 `Members` | the members of a library shared without a server: the membership log, each member's roster and the keyboxes sealed for other people's devices ([collaboration.md 3.3](../collaboration.md#33-without-a-server)), sent again when they change |
 
 A device ignores message types it does not know, so a newer peer can add types; a peer whose `Hello` has no `blobs` (or a lower version) is not sent file messages.
 
-Both sides send `Hello` first and merge the roster they receive (a device that finds itself removed stops syncing). Then each sends, per sender, the envelopes above the other's `have`, then `CaughtUp`, and from then on every envelope that reaches its store, its own and those it got from others. A device sends envelopes of every sender except the peer itself, so a LAN of three devices relays changes even when two of them never meet.
+Both sides send `Hello` first and merge the roster they receive (a device that finds itself removed stops syncing). In a library shared without a server `Hello` also has `members` (as in message 11), merged before the check of the other device, so a member who joined lately is known. Then each sends, per sender, the envelopes above the other's `have`, then `CaughtUp`, and from then on every envelope that reaches its store, its own and those it got from others. A device sends envelopes of every sender except the peer itself, so a LAN of three devices relays changes even when two of them never meet.
 
 Envelopes are checked as from a server: the space, a known sender, the signature, the key epoch, then decrypted. A `(sender, client_msg_id)` already in the store is skipped, so a change that arrives through the server and the LAN is applied once.
 

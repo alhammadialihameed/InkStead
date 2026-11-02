@@ -64,7 +64,7 @@ pub(crate) struct Member {
     pub removed: bool,
 }
 
-fn keybox_signing_bytes(epoch: u32, device: &[u8], sealed: &[u8]) -> Vec<u8> {
+pub(crate) fn keybox_signing_bytes(epoch: u32, device: &[u8], sealed: &[u8]) -> Vec<u8> {
     let mut out = b"inkstead-keybox-v1".to_vec();
     out.extend_from_slice(&epoch.to_be_bytes());
     out.extend_from_slice(&(device.len() as u16).to_be_bytes());

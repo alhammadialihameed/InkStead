@@ -10,7 +10,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import org.inkstead.app.display.EinkEnvironment
+import org.inkstead.app.display.EinkOffer
+import org.inkstead.app.display.EyeComfortLayer
+import org.inkstead.app.display.einkAwareRecomposer
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.reader.EPUB_TAG
 import org.inkstead.app.reader.PendingShare
@@ -41,23 +48,35 @@ class MainActivity : AppCompatActivity() {
         }
         if (savedInstanceState == null) PendingShare.take(intent)
         enableEdgeToEdge()
-        setContent {
+        // M9: e-ink mode stops animations through the recomposer's motion scale.
+        setContent(parent = einkAwareRecomposer()) {
             val settings = remember { AppSettings.forApp(this) }
-            val dark = when (settings.theme) {
-                ThemeChoice.System -> isSystemInDarkTheme()
-                ThemeChoice.Light -> false
-                ThemeChoice.Dark -> true
+            val display = settings.display
+            val dark = when {
+                display.eink -> false
+                settings.theme == ThemeChoice.System -> isSystemInDarkTheme()
+                else -> settings.theme == ThemeChoice.Dark
             }
             CompositionLocalProvider(LocalAppSettings provides settings) {
-                InksteadTheme(darkTheme = dark) {
-                    InksteadApp()
+                InksteadTheme(darkTheme = dark, eink = display.eink) {
+                    EinkEnvironment(on = display.eink) {
+                        InksteadApp()
+                        EinkOffer(display)
+                        // M9: the app lock over everything (UI-26).
+                        org.inkstead.app.encryption.AppLockGate()
+                    }
                 }
+                EyeComfortLayer(display, resumed = resumed)
             }
         }
     }
 
+    /** Counts returns to the foreground, for the eye comfort schedule. */
+    private var resumed by mutableIntStateOf(0)
+
     override fun onResume() {
         super.onResume()
+        resumed++
         TouchGate.dispatcher = { e -> super.dispatchTouchEvent(e) }
     }
 

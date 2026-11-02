@@ -1,0 +1,88 @@
+{
+  "string": [
+    {
+      "name": "tabs_library",
+      "value": "المكتبة"
+    },
+    {
+      "name": "tabs_new",
+      "value": "علامة تبويب جديدة"
+    },
+    {
+      "name": "tabs_close",
+      "value": "إغلاق"
+    },
+    {
+      "name": "tabs_close_named",
+      "value": "إغلاق %s"
+    },
+    {
+      "name": "tabs_close_others",
+      "value": "إغلاق علامات التبويب الأخرى"
+    },
+    {
+      "name": "tabs_open_beside",
+      "value": "فتح بجانبها"
+    },
+    {
+      "name": "tabs_float",
+      "value": "تعويم"
+    },
+    {
+      "name": "tabs_swap",
+      "value": "تبديل الجانبين"
+    },
+    {
+      "name": "tabs_close_split",
+      "value": "إغلاق العرض المقسوم"
+    },
+    {
+      "name": "tabs_beside",
+      "value": "بجانبها"
+    },
+    {
+      "name": "tabs_floating",
+      "value": "عائمة"
+    },
+    {
+      "name": "tabs_bring_front",
+      "value": "إحضار إلى الأمام"
+    },
+    {
+      "name": "tabs_close_window",
+      "value": "إغلاق النافذة"
+    },
+    {
+      "name": "tabs_resize_window",
+      "value": "تغيير حجم النافذة"
+    },
+    {
+      "name": "tabs_divider",
+      "value": "اسحب لتغيير حجم الجانبين"
+    },
+    {
+      "name": "tabs_drag_selection",
+      "value": "اسحب التحديد"
+    },
+    {
+      "name": "tabs_missing",
+      "value": "لم يعد هذا العنصر في المكتبة."
+    },
+    {
+      "name": "tabs_locked",
+      "value": "هذا العنصر مشفّر. افتح القفل لفتحه."
+    },
+    {
+      "name": "tabs_unlock",
+      "value": "فتح القفل"
+    },
+    {
+      "name": "window_ability_desc",
+      "value": "نافذة Inkstead بعلامات تبويب خاصة بها"
+    },
+    {
+      "name": "tabs_new_window",
+      "value": "فتح في نافذة جديدة"
+    }
+  ]
+}

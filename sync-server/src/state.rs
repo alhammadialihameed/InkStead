@@ -33,6 +33,7 @@ pub const RATE_HTTP: Rate = Rate::new(50.0, 200.0);
 pub const RATE_AUTH: Rate = Rate::per_minute(60.0);
 pub const RATE_RECOVERY: Rate = Rate::per_hour(10.0);
 pub const RATE_PAIR: Rate = Rate::per_hour(30.0);
+pub const RATE_INVITE: Rate = Rate::per_minute(30.0);
 pub const RATE_PUSH: Rate = Rate::new(500.0, 2000.0);
 pub const RATE_AWARENESS: Rate =
     Rate::new(AWARENESS_PER_SECOND as f64, AWARENESS_PER_SECOND as f64);

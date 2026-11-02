@@ -54,8 +54,13 @@ struct PathChange: Equatable {
 @Observable
 final class LibraryStore {
     private(set) var backend: LibraryBackend?
-    /// Bumped after every change to the tree; screens reload on it.
-    private(set) var revision = 0
+    /// Bumped after every change to the tree; screens reload on it. The
+    /// other windows of the library reload too (M9).
+    private(set) var revision = 0 {
+        didSet { if !isFollowingWindow { WindowSync.post(WindowSync.libraryChanged, from: self) } }
+    }
+    @ObservationIgnored private var isFollowingWindow = false
+    @ObservationIgnored private var windowObserver: NSObjectProtocol?
     private(set) var indexState = IndexState.empty
     private(set) var isIndexing = false
     private(set) var tags: [TagInfo] = []
@@ -69,6 +74,8 @@ final class LibraryStore {
     private(set) var lastMove: PathChange?
     var toast: LibraryToast?
     var errorMessage: String?
+    /// What came of a Goodnotes or Notability import, shown once.
+    var notebookImportSummary: String?
     var showsQuickSwitcher = false
     /// A folder to show, from the quick switcher; the shell navigates to it.
     var folderRequest: String?
@@ -76,7 +83,9 @@ final class LibraryStore {
     // Sync (M2b); the methods are in Sync/LibraryStore+Sync.swift.
 
     /// The sync status of the library, refreshed on every status event.
-    var syncInfo = SyncInfo.off
+    var syncInfo = SyncInfo.off {
+        didSet { if syncInfo.health != oldValue.health { Announcer.sync(syncInfo.health) } }
+    }
     /// A new device that answered Add a device and waits to be added (SYN-06),
     /// or one that asks through the own cloud folder (SYN-29).
     var pairingRequest: PairingRequestInfo?
@@ -91,6 +100,16 @@ final class LibraryStore {
     var remoteDocument: RemoteDocumentChange?
     /// Bumped when synced settings changed elsewhere (pen box, theme).
     var settingsRevision = 0
+
+    // Encryption (M8); the methods are in Encryption/LibraryStore+Encryption.swift.
+
+    /// The library's encryption state, refreshed on every encryption event.
+    var encryption = EncryptionInfo.off
+    /// A password screen over the library: choose, unlock, recover, or the new recovery code.
+    var encryptionPrompt: EncryptionPrompt?
+    /// An encryption change waiting for the person to confirm it.
+    var encryptionConfirm: EncryptionAction?
+
     /// Bumped when the review history, presets, quizzes or the study timer
     /// changed, here or on another device (M7).
     var studyRevision = 0
@@ -102,6 +121,38 @@ final class LibraryStore {
     var requestedSearchBoxes: [CGRect] = []
     /// True while the library is being replaced by a joined or recovered one.
     var isSwitchingLibrary = false
+    /// For a library in a picked folder (M8): what the last scan found; nil
+    /// for the library on this iPad.
+    var cloudFolderInfo: CloudFolderInfo?
+    /// The picked folder could not be reached; the library on this iPad is open.
+    var folderUnreachable = false
+    @ObservationIgnored var folderWatcher: CloudFolderWatcher?
+    @ObservationIgnored var iCloudDownloader: ICloudDownloader?
+
+    // Collaboration (M8); the methods are in Collaboration/LibraryStore+Collab.swift.
+
+    /// The people in the open library.
+    var members: [CollabMember] = []
+    /// People who asked to join and wait for a yes (SYN-25).
+    var joinRequests: [CollabJoinRequest] = []
+    /// Other people here right now (SYN-26).
+    var peers: [CollabPeer] = []
+    var isShared = false
+    /// Whom this device follows and what they show (Follow).
+    var followTarget: CollabFollowTarget?
+    /// The people following this person.
+    var followers: [CollabPeer] = []
+    /// "Show authors": text and strokes in each person's color.
+    var showAuthors = false
+    /// Goes up when who wrote what may have changed.
+    var authorsRevision = 0
+    /// The libraries shared with this device.
+    var sharedLibraries: [SharedLibraryRef] = []
+    /// A collaboration sheet over the library.
+    var collabSheet: CollabSheet?
+    /// M9: the folder look or cover sheet that is open.
+    var looksSheet: LooksSheet?
+    @ObservationIgnored var peersRefreshPending = false
     @ObservationIgnored var eventSubscription: LibraryEventSubscription?
     @ObservationIgnored var networkMonitor: NetworkMonitor?
     @ObservationIgnored var treeRefresh: Task<Void, Never>?
@@ -121,19 +172,47 @@ final class LibraryStore {
     @ObservationIgnored var lastLoggedPhase: SyncPhase?
     @ObservationIgnored private var activityObserver: NSObjectProtocol?
 
-    /// The library is a plain folder; for now the app's Documents folder,
-    /// which Files shows as "On My iPad › Inkstead".
-    static var libraryURL: URL {
-        URL.documentsDirectory
+    /// The library is a plain folder: the app's Documents folder, which
+    /// Files shows as "On My iPad › Inkstead", or a folder the person picked
+    /// in iCloud Drive or another provider (M8). A picked folder that can't
+    /// be reached falls back to the library on this iPad.
+    nonisolated static var libraryURL: URL {
+        if let folder = LibraryPlace.folder, let url = LibraryPlace.resolve(folder) { return url }
+        return LibraryPlace.deviceURL
     }
 
-    /// The search index lives in app-private caches, never in the library.
+    /// True when the library open now is a picked folder.
+    nonisolated static var isInFolder: Bool {
+        guard let folder = LibraryPlace.folder else { return false }
+        return LibraryPlace.resolve(folder) != nil
+    }
+
+    /// The search index lives in app-private caches, never in the library;
+    /// one per library place.
     static var indexURL: URL {
-        URL.cachesDirectory.appendingPathComponent("Index", isDirectory: true)
+        if let shared = openSharedFolder {
+            return URL.cachesDirectory.appendingPathComponent("Index-shared-\(shared)", isDirectory: true)
+        }
+        let name = isInFolder ? "Index-\(LibraryPlace.folder?.id ?? "folder")" : "Index"
+        return URL.cachesDirectory.appendingPathComponent(name, isDirectory: true)
     }
 
     init(backend: LibraryBackend? = nil) {
         self.backend = backend
+        // M9: another window of the same library changed something.
+        windowObserver = NotificationCenter.default.addObserver(
+            forName: WindowSync.libraryChanged, object: nil, queue: .main
+        ) { [weak self] note in
+            MainActor.assumeIsolated {
+                guard let self, let other = note.object as? LibraryStore, other !== self,
+                      let backend = self.backend, other.backend === backend, self.isLoaded else { return }
+                self.isFollowingWindow = true
+                self.tags = other.tags
+                self.indexState = other.indexState
+                self.revision += 1
+                self.isFollowingWindow = false
+            }
+        }
         // The notebook editor says it was edited; the item it shows is ours.
         activityObserver = NotificationCenter.default.addObserver(
             forName: RecentActivity.editedNotification, object: nil, queue: .main
@@ -148,7 +227,13 @@ final class LibraryStore {
         guard !isLoaded, !isSwitchingLibrary else { return }
         do {
             if backend == nil {
-                backend = try CoreBridge.openLibrary(path: Self.libraryURL.path(percentEncoded: false))
+                // A shared library (M8) never opens in cloud folder mode; the
+                // picked folder is this person's own library.
+                let sharedOpen = Self.openSharedFolder != nil && Self.openLibraryURL != Self.libraryURL
+                folderUnreachable = !sharedOpen && LibraryPlace.folder != nil && !Self.isInFolder
+                backend = try CoreBridge.openLibrary(
+                    path: Self.openLibraryURL.path(percentEncoded: false), cloudFolder: !sharedOpen && Self.isInFolder
+                )
             }
             guard let backend else { return }
             try? backend.purgeTrash(retentionDays: 30)
@@ -161,8 +246,10 @@ final class LibraryStore {
                 }
             }
             isLoaded = true
+            refreshEncryption()
             attachIndex()
             startSync()
+            startCloudFolder()
             repairRecordings()
             repairVoiceNotes()
         } catch {
@@ -173,6 +260,7 @@ final class LibraryStore {
     /// Closes the library before its folder is replaced (joining another
     /// device's library). Screens show nothing until `adopt(_:)`.
     func closeLibrary() {
+        stopCloudFolder()
         stopSync()
         presented = nil
         presentedPath = nil
@@ -248,6 +336,20 @@ final class LibraryStore {
         searchBoxes: [CGRect] = []
     ) {
         guard let backend else { return }
+        // An encrypted note opens only after unlocking (SYN-23), a locked
+        // notebook only after Face ID or the passcode (M9, PAG-25).
+        if entry.encrypted || entry.locked, entry.kind == .note || entry.kind == .notebook {
+            switch backend.notebookAccess(entry.path) {
+            case .open:
+                break
+            case .unlock:
+                encryptionPrompt = .unlock(then: .open(entry))
+                return
+            case .authenticate:
+                authenticateThenOpen(entry, line: line, from: origin, pageID: pageID, searchBoxes: searchBoxes)
+                return
+            }
+        }
         if entry.kind != .folder {
             presentedOrigin = origin
             presentedPath = entry.path
@@ -304,7 +406,7 @@ final class LibraryStore {
     // MARK: Changes
 
     @discardableResult
-    private func perform<T>(_ body: (LibraryBackend) throws -> T) -> T? {
+    func perform<T>(_ body: (LibraryBackend) throws -> T) -> T? {
         guard let backend else { return nil }
         do {
             let result = try body(backend)

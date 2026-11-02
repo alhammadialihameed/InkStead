@@ -209,8 +209,8 @@ fun SearchScreen(
                 modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s1),
             )
         }
-        // This app has no handwriting recognizer yet (ML Kit isn't in the build), so pages it
-        // counts as not recognized stay that way here: no "still being recognized" banner.
+        // Android doesn't recognize pages in the background yet (only "Recognize this page"), so
+        // pages it counts as not recognized stay that way here: no "still being recognized" banner.
         if (RECOGNIZES_HANDWRITING && found != null && found.pendingPages > 0) PendingBanner(found.pendingPages)
         HorizontalDivider(color = ink.outline)
         val all = found?.hits.orEmpty()
@@ -528,7 +528,7 @@ fun QuickSwitcher(
                         when (val row = rows[index]) {
                             is SwitcherRows.Row.Open -> SwitcherRow(
                                 icon = iconFor(row.item.kind, row.item.path),
-                                title = row.item.name,
+                                title = shownName(row.item),
                                 detail = folderLabel(LocalContext.current, row.item.parent),
                                 highlighted = selected == index,
                                 onClick = { activate(index) },

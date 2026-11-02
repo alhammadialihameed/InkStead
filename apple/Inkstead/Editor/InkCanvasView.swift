@@ -294,6 +294,11 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         pageView.apply(change)
     }
 
+    /// M9: brings the page in step with the same page changed in another window.
+    func follow(strokes: [InkStroke], objects: [InkObject]) {
+        pageView.apply(pageView.changeTo(strokes: strokes, objects: objects))
+    }
+
     func redrawArrivedImages() {
         pageView.redrawArrivedImages()
     }
@@ -419,6 +424,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
         pageView.updateResolution(zoom: scale)
         pageView.viewportDidChange()
+        reportViewport()
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -427,14 +433,47 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
         pageView.viewportDidChange()
+        reportViewport()
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-        if !decelerate { pageView.viewportDidChange() }
+        if !decelerate {
+            pageView.viewportDidChange()
+            reportViewport()
+        }
     }
 
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
         pageView.viewportDidChange()
+        reportViewport()
+    }
+
+    // MARK: Follow (SYN-26)
+
+    /// The visible part of the page changed: in page coordinates.
+    var onViewportChanged: ((CGRect) -> Void)?
+    /// The person moved the page by hand (ends following).
+    var onUserMove: (() -> Void)?
+
+    private func reportViewport() {
+        let rect = visiblePageRect
+        guard rect.width > 0, rect.height > 0 else { return }
+        onViewportChanged?(rect)
+    }
+
+    /// Shows the part of the page another person sees.
+    func show(pageRect rect: CGRect) {
+        let target = rect.offsetBy(dx: -pageView.origin.x, dy: -pageView.origin.y)
+        guard target.width > 0, target.height > 0, !visiblePageRect.equalTo(rect) else { return }
+        scrollView.zoom(to: target, animated: true)
+    }
+
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        onUserMove?()
+    }
+
+    func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
+        if scrollView.pinchGestureRecognizer?.state == .began { onUserMove?() }
     }
 
     func zoomToFitWidth() {
@@ -613,6 +652,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private let cursorLayer = CAShapeLayer()
     private let laserLayer = CAShapeLayer()
     private let zoomBoxLayer = CAShapeLayer()
+    /// Other people's pens and strokes in progress (M8, SYN-26).
+    private let peersLayer = CALayer()
 
     // Content.
     private var template = "blank"
@@ -620,6 +661,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private var whiteboard = false
     private var appearance = CanvasAppearance(page: .white, templateLine: .lightGray, lasso: .systemTeal, surface: .systemBackground)
     private var strokes: [String: InkStroke] = [:]
+    /// "Show authors" (SYN-26): stroke id to its author's color (ARGB);
+    /// such strokes are drawn in that color. Empty when off.
+    var authorColors: [String: UInt32] = [:] {
+        didSet { if oldValue != authorColors { renderAll() } }
+    }
     private var objects: [String: InkObject] = [:]
     private var sequence: [String: Int] = [:]
     private var nextSequence = 0
@@ -680,6 +726,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     // Hover (PEN-06).
     var hoverPoint: CGPoint?
 
+    // Presence (M8): the pen goes to the others; `liveSent` counts the
+    // samples of the stroke in progress already reported.
+    weak var presence: CollabBackend?
+    private var liveSent = 0
+    private var liveStroke = false
+
     // Text editing.
     private var textEditor: TextBoxEditorView?
     private(set) var editingID: String?
@@ -719,7 +771,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         layer.addSublayer(contentLayer)
         for sublayer in [dryLayer, audioLayer, audioMarksLayer, searchLayer, cardMarksLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer,
                          previewLayer, rulerLayer, rulerTicksLayer, mirrorLayer, lassoLayer, selectionBoxLayer,
-                         cursorLayer, laserLayer, zoomBoxLayer] {
+                         cursorLayer, laserLayer, zoomBoxLayer, peersLayer] {
             sublayer.anchorPoint = .zero
             sublayer.position = .zero
             sublayer.actions = quiet
@@ -786,10 +838,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         press.cancelsTouchesInView = false
         addGestureRecognizer(press)
 
-        isAccessibilityElement = true
-        accessibilityIdentifier = "editor.canvas"
-        accessibilityLabel = L10n.tr("Page")
-        accessibilityTraits = .allowsDirectInteraction
+        // A container: the page itself, then its text boxes and images (UI-20 item 8).
+        isAccessibilityElement = false
+        summaryElement.accessibilityIdentifier = "editor.canvas"
+        summaryElement.accessibilityLabel = L10n.tr("Page")
+        summaryElement.accessibilityTraits = .allowsDirectInteraction
         updateAccessibility()
     }
 
@@ -807,6 +860,83 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         layer.shadowPath = whiteboard ? nil : UIBezierPath(rect: bounds).cgPath
         layer.shadowOpacity = whiteboard ? 0 : 0.08
         CATransaction.commit()
+    }
+
+    // MARK: Presence (M8, SYN-26)
+
+    private func beginLiveStroke() {
+        guard let presence else { return }
+        presence.presenceStrokeBegin(color: strokeStyle.argb, width: strokeStyle.width)
+        liveStroke = true
+        liveSent = 0
+        sendLivePoints()
+    }
+
+    private func sendLivePoints() {
+        guard liveStroke, let presence, samples.count > liveSent else { return }
+        var points: [Float] = []
+        points.reserveCapacity((samples.count - liveSent) * 3)
+        for sample in samples[liveSent...] {
+            points.append(sample.x)
+            points.append(sample.y)
+            points.append(sample.pressure)
+        }
+        liveSent = samples.count
+        presence.presenceStrokePoints(points)
+    }
+
+    private func endLiveStroke() {
+        guard liveStroke else { return }
+        sendLivePoints()
+        liveStroke = false
+        presence?.presenceStrokeEnd()
+    }
+
+    /// Shows where other people's pens are on this page and what they draw.
+    func showPeers(_ peers: [CollabPeer]) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        peersLayer.sublayers?.forEach { $0.removeFromSuperlayer() }
+        for peer in peers {
+            let color = UIColor(argb: peer.color)
+            if let stroke = peer.stroke, stroke.points.count >= 6 {
+                let path = UIBezierPath()
+                var index = 0
+                while index + 2 < stroke.points.count {
+                    let point = CGPoint(x: CGFloat(stroke.points[index]), y: CGFloat(stroke.points[index + 1]))
+                    if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                    index += 3
+                }
+                let line = CAShapeLayer()
+                line.path = path.cgPath
+                line.strokeColor = UIColor(argb: stroke.color).withAlphaComponent(0.5).cgColor
+                line.fillColor = nil
+                line.lineWidth = CGFloat(max(stroke.width, 1))
+                line.lineCap = .round
+                line.lineJoin = .round
+                peersLayer.addSublayer(line)
+            }
+            guard let point = peer.pointer else { continue }
+            let dot = CAShapeLayer()
+            dot.path = UIBezierPath(ovalIn: CGRect(x: point.x - 5, y: point.y - 5, width: 10, height: 10)).cgPath
+            dot.fillColor = color.cgColor
+            dot.strokeColor = UIColor.white.cgColor
+            dot.lineWidth = 1.5
+            peersLayer.addSublayer(dot)
+            let label = CATextLayer()
+            label.string = peer.name
+            label.font = UIFont.systemFont(ofSize: 11, weight: .semibold)
+            label.fontSize = 11
+            label.foregroundColor = UIColor.white.cgColor
+            label.backgroundColor = color.cgColor
+            label.cornerRadius = 3
+            label.alignmentMode = .center
+            label.contentsScale = window?.screen.scale ?? 2
+            let width = (peer.name as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 11, weight: .semibold)]).width + 8
+            label.frame = CGRect(x: point.x + 8, y: point.y - 22, width: width, height: 16)
+            peersLayer.addSublayer(label)
+        }
     }
 
     /// Page point of a point in this view.
@@ -900,6 +1030,18 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         zoomBoxLayer.strokeColor = appearance.lasso.cgColor
     }
 
+    /// What turns the strokes and objects drawn now into these.
+    func changeTo(strokes next: [InkStroke], objects nextObjects: [InkObject]) -> InkPageChange {
+        let ids = Set(next.map(\.id))
+        let objectIDs = Set(nextObjects.map(\.id))
+        var change = InkPageChange()
+        change.removed = strokes.keys.filter { !ids.contains($0) }
+        change.added = next.filter { strokes[$0.id] != $0 }
+        change.removedObjects = objects.keys.filter { !objectIDs.contains($0) }
+        change.addedObjects = nextObjects.filter { objects[$0.id] != $0 }
+        return change
+    }
+
     func apply(_ change: InkPageChange) {
         guard !change.isEmpty else { return }
         let removed = Set(change.removed)
@@ -975,8 +1117,74 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
     }
 
+    /// The page's number and recognized handwriting, for VoiceOver (UI-20).
+    func describe(number: Int, count: Int, recognized: String?) {
+        summaryElement.accessibilityLabel = PageDescription.label(number: number, count: count)
+        recognizedText = recognized
+        updateAccessibility()
+    }
+
+    private var recognizedText: String?
+
+    /// What the page's screen reader actions do: the editor.
+    weak var accessibilityCommands: PageAccessibilityCommands?
+
+    /// The page as one element: label, value and the actions on it.
+    private lazy var summaryElement = UIAccessibilityElement(accessibilityContainer: self)
+
     private func updateAccessibility() {
-        accessibilityValue = CanvasL10n.format("%lld strokes", strokes.count)
+        summaryElement.accessibilityValue = PageDescription.value(strokes: strokes.count, recognized: recognizedText)
+        UIAccessibility.post(notification: .layoutChanged, argument: nil)
+    }
+
+    /// The page, then its text boxes and images in reading order, each its
+    /// own element with its text or alt text.
+    override var accessibilityElements: [Any]? {
+        get {
+            summaryElement.accessibilityFrameInContainerSpace = bounds
+            summaryElement.accessibilityCustomActions = pageActions()
+            let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+            let items = objects.values.filter { !hiddenIDs.contains($0.id) }.compactMap { object -> (CGRect, PageObjectDescription)? in
+                let text = object.kind == .text ? TextBoxLayout.attributed(object, spans: renderContext.markdownSpans).string : nil
+                guard let description = PageObjectDescription(kind: object.kind, text: text, alt: object.string("alt")) else { return nil }
+                return (itemBounds(of: object).offsetBy(dx: -origin.x, dy: -origin.y), description)
+            }
+            let ordered = PageObjectDescription.readingOrder(items.map(\.0), rightToLeft: rtl).map { items[$0] }
+            return [summaryElement] + ordered.map { frame, description in
+                let element = UIAccessibilityElement(accessibilityContainer: self)
+                element.accessibilityFrameInContainerSpace = frame.intersection(bounds).isNull ? frame : frame.intersection(bounds)
+                element.accessibilityLabel = description.label
+                element.accessibilityTraits = description.isImage ? .image : .staticText
+                return element
+            }
+        }
+        set {}
+    }
+
+    /// Recognize this page (when nothing is recognized yet), undo and redo
+    /// (UI-20 items 8 and 10).
+    private func pageActions() -> [UIAccessibilityCustomAction] {
+        guard let commands = accessibilityCommands else { return [] }
+        var actions: [UIAccessibilityCustomAction] = []
+        if !strokes.isEmpty, recognizedText?.isEmpty ?? true, commands.canRecognizePage {
+            actions.append(UIAccessibilityCustomAction(name: AL.tr("Recognize this page")) { [weak commands] _ in
+                commands?.recognizePage()
+                return true
+            })
+        }
+        if commands.canUndo {
+            actions.append(UIAccessibilityCustomAction(name: L10n.tr("Undo")) { [weak commands] _ in
+                commands?.undo()
+                return true
+            })
+        }
+        if commands.canRedo {
+            actions.append(UIAccessibilityCustomAction(name: L10n.tr("Redo")) { [weak commands] _ in
+                commands?.redo()
+                return true
+            })
+        }
+        return actions
     }
 
     func object(_ id: String) -> InkObject? { objects[id] }
@@ -1089,8 +1297,14 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             PaperTemplate.draw(template, in: ctx, size: pageSize, line: line, rtl: AppSettings.shared.isRightToLeft)
         }
         if let art { CanvasRenderer.drawArt(art, in: ctx) }
+        let shown = authorColors.isEmpty ? strokes : strokes.mapValues { stroke in
+            guard let argb = authorColors[stroke.id] else { return stroke }
+            var colored = stroke
+            colored.style.color = String(format: "#%06X%02X", argb & 0xff_ffff, (argb >> 24) & 0xff)
+            return colored
+        }
         let groups = CanvasRenderer.groups(
-            strokes: strokes, objects: objects, sequence: sequence, layers: layers, hidden: hiddenIDs.union(replayHidden)
+            strokes: shown, objects: objects, sequence: sequence, layers: layers, hidden: hiddenIDs.union(replayHidden)
         )
         CanvasRenderer.draw(groups, in: ctx, context: renderContext, clip: whiteboard ? rect : nil)
         drawnAssets = Set(objects.values.compactMap { object in
@@ -1270,6 +1484,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     private func cancelInput() {
+        endLiveStroke()
         activeTouch = nil
         samples = []
         holdTimer?.invalidate()
@@ -1391,6 +1606,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             previewLayer.strokeColor = fillColor(strokeStyle, opacity: 1)
             previewLayer.lineWidth = CGFloat(strokeStyle.width)
             updateWet(predicted: [])
+            beginLiveStroke()
             lastMoveTime = CACurrentMediaTime()
             lastMovePoint = startPoint
             armHoldTimer()
@@ -1447,6 +1663,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 showShapePreview(heldShape)
             } else {
                 updateWet(predicted: predicted)
+                sendLivePoints()
                 if hypot(point.x - lastMovePoint.x, point.y - lastMovePoint.y) > 3 {
                     lastMovePoint = point
                     lastMoveTime = CACurrentMediaTime()
@@ -1517,6 +1734,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         holdTimer?.invalidate()
         holdTimer = nil
         guard let delegate else { return cancelInput() }
+        endLiveStroke()
         let points = samples
         let isTap = maxTravel < 4 && (points.last.map { Double($0.tMs) } ?? 0) < 350
         switch gesture {
@@ -1905,6 +2123,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     @objc private func hovered(_ hover: UIHoverGestureRecognizer) {
         let point = pagePoint(fromView: hover.location(in: self))
         hoverPoint = point
+        presence?.presencePointer(hover.state == .ended || hover.state == .cancelled ? nil : point, tool: nil)
         guard CanvasSettings.shared.hoverPreview, let delegate, gesture == .none, !delegate.canvasReadOnly else {
             if gesture == .none { setPath(cursorLayer, nil) }
             return
