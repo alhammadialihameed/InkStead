@@ -231,10 +231,12 @@ struct AIEngineView: View {
     @State private var testing = false
     @State private var errorMessage: String?
     @State private var adapters: [AIAdapterInfo] = []
+    /// Changes when local models load, so "Local model" turns on.
+    @State private var localStatus = AILocalStatus()
 
     private var service: AIService? { (store?.backend as? AILibraryBackend)?.ai }
     private var externalAllowed: Bool { !AIManaged.externalDisabled }
-    private var localAvailable: Bool { service?.localAvailable ?? false }
+    private var localAvailable: Bool { (service?.localAvailable ?? false) || localStatus.chat != nil && localStatus.runtime }
 
     private var engines: [AIEngineKind] {
         externalAllowed ? [.local, .openaiCompatible, .ownServer, .off] : [.local, .off]
@@ -274,6 +276,20 @@ struct AIEngineView: View {
             if config.engine.isExternal {
                 connectionSection
                 testSection
+            }
+            if let service {
+                LocalModelsSection(
+                    service: service,
+                    chosen: Binding(
+                        get: { config.engine == .local ? config.model : "" },
+                        set: { id in
+                            config.engine = .local
+                            config.model = id
+                            commit()
+                        }
+                    ),
+                    onChange: { localStatus = $0 }
+                )
             }
         }
         .navigationTitle(Text(ai: "Language model"))

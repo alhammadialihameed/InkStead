@@ -415,6 +415,29 @@
         }
       }
     },
+    "Answers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإجابات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answers"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antwoorden"
+          }
+        }
+      }
+    },
     "Any provider with your own key. Text is sent only after you agree." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -760,6 +783,29 @@
         }
       }
     },
+    "Check the model list" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جلب قائمة النماذج"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the model list"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modellenlijst ophalen"
+          }
+        }
+      }
+    },
     "Clear log" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -825,6 +871,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sluit"
+          }
+        }
+      }
+    },
+    "Connect to Wi-Fi to download a model, or turn off “Download models on Wi-Fi only” under Speech." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اتصل بشبكة Wi-Fi لتنزيل نموذج، أو أوقف «تنزيل النماذج عبر Wi-Fi فقط» في إعدادات الكلام."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect to Wi-Fi to download a model, or turn off “Download models on Wi-Fi only” under Speech."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak verbinding met wifi om een model te downloaden, of zet ‘Modellen alleen via wifi downloaden’ onder Spraak uit."
           }
         }
       }
@@ -990,6 +1059,52 @@
         }
       }
     },
+    "Delete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwijderen"
+          }
+        }
+      }
+    },
+    "Delete this model?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هل تريد حذف هذا النموذج؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this model?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit model verwijderen?"
+          }
+        }
+      }
+    },
     "Detailed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1032,6 +1147,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lokaal doen"
+          }
+        }
+      }
+    },
+    "Download" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنزيل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloaden"
           }
         }
       }
@@ -1216,6 +1354,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tekst verzamelen"
+          }
+        }
+      }
+    },
+    "In use" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قيد الاستخدام"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In use"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In gebruik"
           }
         }
       }
@@ -1450,6 +1611,29 @@
         }
       }
     },
+    "Local models" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النماذج المحلية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local models"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokale modellen"
+          }
+        }
+      }
+    },
     "Log" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1538,6 +1722,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Meer"
+          }
+        }
+      }
+    },
+    "Needs more memory than this device has" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتاج إلى ذاكرة أكبر مما في هذا الجهاز"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs more memory than this device has"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heeft meer geheugen nodig dan dit apparaat heeft"
           }
         }
       }
@@ -2163,6 +2370,29 @@
         }
       }
     },
+    "Recommended" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "موصى به"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommended"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aanbevolen"
+          }
+        }
+      }
+    },
     "Recording, transcription, recognition and search work offline. Text only leaves the device with your own key or server, after you agree." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2343,6 +2573,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bereik"
+          }
+        }
+      }
+    },
+    "Search by meaning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث حسب المعنى"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search by meaning"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoeken op betekenis"
           }
         }
       }
@@ -2968,6 +3221,29 @@
         }
       }
     },
+    "The model list is not available yet. Models are downloaded from it and checked against its signature; they never come with the app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قائمة النماذج غير متاحة بعد. تُنزَّل النماذج منها ويُتحقق منها بتوقيعها؛ ولا تأتي مع التطبيق أبدًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The model list is not available yet. Models are downloaded from it and checked against its signature; they never come with the app."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De modellenlijst is nog niet beschikbaar. Modellen worden daaruit gedownload en tegen de handtekening gecontroleerd; ze zitten nooit in de app."
+          }
+        }
+      }
+    },
     "The model of the operating system. Results may differ per device." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3033,6 +3309,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dit antwoord noemt niets uit je notities. Controleer het voordat je erop vertrouwt."
+          }
+        }
+      }
+    },
+    "This build runs no local models yet. You can download them already; they are used once the app can run them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يشغّل هذا الإصدار النماذج المحلية بعد. يمكنك تنزيلها الآن، وستُستخدم عندما يصبح التطبيق قادرًا على تشغيلها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This build runs no local models yet. You can download them already; they are used once the app can run them."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze versie draait nog geen lokale modellen. Je kunt ze al downloaden; ze worden gebruikt zodra de app ze kan draaien."
+          }
+        }
+      }
+    },
+    "This device has %@ of memory." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتوي هذا الجهاز على %@ من الذاكرة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device has %@ of memory."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit apparaat heeft %@ geheugen."
           }
         }
       }
@@ -3194,6 +3516,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lokaal proberen?"
+          }
+        }
+      }
+    },
+    "Update available" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتوفر تحديث"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update available"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update beschikbaar"
           }
         }
       }

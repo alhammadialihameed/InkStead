@@ -245,16 +245,52 @@
       "value": "Leaves this device"
     },
     {
+      "name": "ai_local_answers",
+      "value": "Answers"
+    },
+    {
+      "name": "ai_local_footer",
+      "value": "Models run on this device and work offline. This device has %s of memory."
+    },
+    {
       "name": "ai_local_hint",
       "value": "Runs on this device and works offline."
+    },
+    {
+      "name": "ai_local_in_use",
+      "value": "In use"
     },
     {
       "name": "ai_local_model",
       "value": "Local model"
     },
     {
+      "name": "ai_local_models",
+      "value": "Local models"
+    },
+    {
+      "name": "ai_local_no_list",
+      "value": "The model list is not available yet. Models are downloaded from it and checked against its signature; they never come with the app."
+    },
+    {
+      "name": "ai_local_no_runtime",
+      "value": "This build runs no local models yet. You can download them already; they are used once the app can run them."
+    },
+    {
+      "name": "ai_local_refresh",
+      "value": "Check the model list"
+    },
+    {
       "name": "ai_local_unavailable",
       "value": "Not available on this device yet; use your own server or API key."
+    },
+    {
+      "name": "ai_local_vectors",
+      "value": "Search by meaning"
+    },
+    {
+      "name": "ai_local_wifi_needed",
+      "value": "Connect to Wi-Fi to download a model, or turn off “Download models on Wi-Fi only” under Speech."
     },
     {
       "name": "ai_log",

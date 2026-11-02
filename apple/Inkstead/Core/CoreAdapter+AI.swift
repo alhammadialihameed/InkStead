@@ -438,6 +438,45 @@ final class CoreAIService: AIService {
     func clearLog() throws {
         try ai { try assistant.clearLog() }
     }
+
+    func localModels(ramBytes: UInt64) -> [AILocalModel] {
+        assistant.localModels(ramBytes: ramBytes).map {
+            AILocalModel(
+                id: $0.id, kind: $0.kind, modelClass: $0.class, version: $0.version, size: $0.size,
+                license: $0.license, installed: $0.installed, downloadable: $0.downloadable, fits: $0.fits,
+                recommended: $0.recommended, newerVersion: $0.newerVersion
+            )
+        }
+    }
+
+    func refreshModelList() throws {
+        _ = try ai { try assistant.refreshModelList(baseUrl: nil) }
+    }
+
+    func downloadLocalModel(_ id: String, ramBytes: UInt64) throws {
+        _ = try ai { try assistant.downloadLocalModel(id: id, ramBytes: ramBytes, baseUrl: nil) }
+    }
+
+    func localModelDownload(_ id: String) -> InkModelDownload? {
+        assistant.localModelDownload(id: id).map(InkModelDownload.init)
+    }
+
+    func stopLocalModelDownload(_ id: String) {
+        assistant.stopLocalModelDownload(id: id)
+    }
+
+    func deleteLocalModel(_ id: String) throws {
+        try ai { try assistant.deleteLocalModel(id: id) }
+    }
+
+    func loadLocalModels(ramBytes: UInt64) -> AILocalStatus {
+        let s = assistant.loadLocalModels(ramBytes: ramBytes)
+        return AILocalStatus(runtime: s.runtime, chat: s.chat, embed: s.embed, error: s.error)
+    }
+
+    func updateIndex() throws {
+        _ = try ai { try assistant.updateIndex(cancel: AiCancel()) }
+    }
 }
 
 /// One assistant per library, kept as long as the app runs.
@@ -455,6 +494,7 @@ extension CoreLibraryBackend: AILibraryBackend {
         let service = CoreAIService(library.aiAssistant())
         service.setExternalAllowed(!AIManaged.externalDisabled)
         CoreAIRegistry.services[key] = service
+        AIWork.prepareLocal(service)
         return service
     }
 }

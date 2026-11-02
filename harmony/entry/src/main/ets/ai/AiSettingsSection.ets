@@ -8,6 +8,7 @@ import {
   AiEngineConfig,
   AiEngineKind,
   AiExcludeRules,
+  AiLocalStatus,
   AiLogEntry,
   AiScope,
   AiSettings,
@@ -17,7 +18,8 @@ import { appLibrary } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { aiOf, AiKeys } from './AiDevice';
-import { emptyConfig, failureOf, isExternal, parseFolders, parseTags, stem } from './AiModel';
+import { emptyConfig, failureOf, hasLocalModels, isExternal, localReady, parseFolders, parseTags, stem } from './AiModel';
+import { LocalModelsGroup } from './LocalModelsGroup';
 
 class Opt {
   id: string;
@@ -100,6 +102,8 @@ export struct AiSettingsSection {
   @State logOpen: boolean = false;
   @State log: AiLogEntry[] = [];
   @State adapters: AiAdapterInfo[] = [];
+  /** A local answer model is loaded, so "Local model" works. */
+  @State localReady: boolean = false;
   private ai: AiAssistant | undefined = undefined;
 
   aboutToAppear(): void {
@@ -126,6 +130,7 @@ export struct AiSettingsSection {
       this.folders = rules.folders.join(', ');
       this.adapters = ai.adapters();
       this.hasKey = AiKeys.hasKey(ai.keyId(this.config));
+      this.localReady = ai.localAvailable();
       this.available = true;
     } catch (e) {
       this.available = false;
@@ -145,6 +150,26 @@ export struct AiSettingsSection {
         .borderRadius(Radius.l)
         .backgroundColor(this.c().surfaceRaised)
         .id('aiEngineGroup')
+
+        if (hasLocalModels(this.ai)) {
+          LocalModelsGroup({
+            ai: this.ai,
+            chosen: this.config.engine === 'local' ? this.config.model : '',
+            onUse: (id: string) => {
+              const c: AiEngineConfig = {
+                engine: 'local',
+                name: this.config.name,
+                baseUrl: this.config.baseUrl,
+                model: id,
+                adapter: this.config.adapter
+              };
+              this.storeConfig(c);
+            },
+            onStatus: (s: AiLocalStatus) => {
+              this.localReady = localReady(s);
+            }
+          })
+        }
 
         if (isExternal(this.config.engine)) {
           this.connectionGroup()
@@ -488,7 +513,7 @@ export struct AiSettingsSection {
   private engineHint(): Resource {
     switch (this.config.engine) {
       case 'local':
-        return $r('app.string.ai_local_unavailable');
+        return this.localReady ? $r('app.string.ai_local_hint') : $r('app.string.ai_local_unavailable');
       case 'openai-compatible':
         return $r('app.string.ai_own_key_hint');
       case 'own-server':

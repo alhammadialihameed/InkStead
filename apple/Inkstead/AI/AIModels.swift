@@ -14,6 +14,20 @@ enum AIWork {
         (error as? AIFailure)?.message ?? error.userMessage
     }
 
+    /// This device's memory, for the local model list.
+    static var ramBytes: UInt64 { ProcessInfo.processInfo.physicalMemory }
+
+    /// Loads the installed local models and brings the question index and
+    /// its vectors up to date, in the background. Without llama.cpp in the
+    /// core this only reads what is installed.
+    static func prepareLocal(_ service: AIService) {
+        let ram = ramBytes
+        Task.detached(priority: .utility) {
+            let status = service.loadLocalModels(ramBytes: ram)
+            if status.embed != nil { try? service.updateIndex() }
+        }
+    }
+
     /// The key of the engine `feature` uses, from the Keychain.
     static func key(_ service: AIService, _ feature: AIFeature) -> String? {
         AIKeyStore.key(for: service.keyID(service.engineConfig(feature)))

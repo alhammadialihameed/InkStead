@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { AiAnchor, AiPassage } from 'libinkstead_ohos.so';
+import { AiAnchor, AiAssistant, AiLocalStatus, AiPassage } from 'libinkstead_ohos.so';
 import {
   clock,
+  hasLocalModels,
   insertBlock,
   insertOffset,
   isExternal,
   isMostlyRtl,
+  localReady,
   notebookOfRecording,
   offsetOfLine,
   parentOf,
@@ -108,6 +110,19 @@ export default function aiTest() {
       expect(isExternal('own-server')).assertTrue();
       expect(isExternal('local')).assertFalse();
       expect(isExternal('off')).assertFalse();
+    });
+
+    it('knowsWhenALocalModelCanAnswer', 0, () => {
+      expect(hasLocalModels(undefined)).assertFalse();
+      const old: Record<string, Object> = {};
+      expect(hasLocalModels(old as Object as AiAssistant)).assertFalse();
+      const runtime: AiLocalStatus = { runtime: true, chat: 'qwen-3b', embed: null };
+      expect(localReady(runtime)).assertTrue();
+      // Without llama.cpp the core only says which model it would use.
+      const noRuntime: AiLocalStatus = { runtime: false, chat: 'qwen-3b' };
+      expect(localReady(noRuntime)).assertFalse();
+      const nothing: AiLocalStatus = { runtime: true, chat: null };
+      expect(localReady(nothing)).assertFalse();
     });
   });
 }

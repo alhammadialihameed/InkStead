@@ -70,6 +70,20 @@ final class AITests: XCTestCase {
         XCTAssertFalse(service.isOn)
     }
 
+    func testNoLocalModelMeansKeywordsAndNoLocalEngine() throws {
+        let (_, service) = try library()
+        // Nothing downloaded: nothing to load, and "Local model" is not available.
+        XCTAssertTrue(service.localModels(ramBytes: 8 << 30).allSatisfy { !$0.installed })
+        let status = service.loadLocalModels(ramBytes: 8 << 30)
+        XCTAssertNil(status.chat)
+        XCTAssertNil(status.embed)
+        XCTAssertFalse(service.localAvailable)
+        XCTAssertNil(service.localModelDownload("none"))
+        XCTAssertThrowsError(try service.deleteLocalModel("none"))
+        // The question index still builds without an embedding model.
+        XCTAssertNoThrow(try service.updateIndex())
+    }
+
     func testOffEngineSendsNothing() throws {
         let (library, service) = try library()
         let note = try library.createNote(in: "", title: "Biology")

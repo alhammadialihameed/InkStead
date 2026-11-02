@@ -187,6 +187,38 @@ interface AiCancel {
     fun cancel()
 }
 
+/**
+ * A local model from the signed model list (AUD-15): [kind] `llm` answers, `embed` gives the vectors
+ * for search by meaning. Downloaded into the app's data, never part of the app.
+ */
+data class LocalModel(
+    val id: String,
+    val kind: String,
+    /** `small`, `standard` or `large` for answer models. */
+    val modelClass: String,
+    val version: String,
+    /** Download size in bytes. */
+    val size: Long,
+    val license: String,
+    val installed: Boolean,
+    /** In the model list, so it can be downloaded. */
+    val downloadable: Boolean,
+    val fits: Boolean,
+    /** The catalog default for this device. */
+    val recommended: Boolean,
+    val newerVersion: String?,
+) {
+    val isEmbedding: Boolean get() = kind == "embed"
+}
+
+/** What loading the local models did; [runtime] is false when the core has no llama.cpp. */
+data class LocalStatus(
+    val runtime: Boolean = false,
+    val chat: String? = null,
+    val embed: String? = null,
+    val error: String? = null,
+)
+
 /** The AI features of one library on this device. Blocking calls: never on the main thread. */
 interface AiService {
     val settings: AiValues
@@ -219,6 +251,20 @@ interface AiService {
     fun saveChat(chat: AiChat, title: String, notFound: String): String
     fun logEntries(): List<LogEntry>
     fun clearLog()
+
+    /** The local models in the model list and those installed; [ramBytes] is the device's memory. */
+    fun localModels(ramBytes: Long): List<LocalModel>
+    /** Blocking: fetches the model list. */
+    fun refreshModelList()
+    /** Blocking: downloads, checks and installs a model. */
+    fun downloadLocalModel(id: String, ramBytes: Long)
+    fun localModelDownload(id: String): org.inkstead.app.speech.ModelDownload?
+    fun stopLocalModelDownload(id: String)
+    fun deleteLocalModel(id: String)
+    /** Blocking: loads the installed models into llama.cpp; a loaded model stays. */
+    fun loadLocalModels(ramBytes: Long): LocalStatus
+    /** Blocking: the question index and, with an embedding model, its vectors. */
+    fun updateIndex()
 
     /** Whether any feature has an engine ("Off" hides them all). */
     val isOn: Boolean
