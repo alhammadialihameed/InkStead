@@ -159,10 +159,37 @@ Passages for questions are kept in `<app-data>/libraries/<library-id>/vectors.sq
 
 - `chunks(chunk_id, path, ord, kind, anchor, text, tokens)`: passages of about 350 tokens that stay under one heading, on one page or in one recording, with their anchor as JSON.
 - `chunk_fts`: FTS5 over the passages, folded like the search index (case, accents, Arabic letter variants).
-- `chunk_vec(chunk_id, model, embedding)`: vectors as little-endian `f32`, only from an embedding model on the device. They are compared in Rust (cosine), so no SQLite extension is needed.
+- `chunk_vec(chunk_id, model, embedding)`: vectors as little-endian `f32`, only from an embedding model on the device. They are compared in Rust (cosine), so no SQLite extension is needed. `model` is `<id>@<version>` for a local model, so vectors of another model or version are never compared; until the new model's vectors are in, questions use keywords and say so.
 - `items(path, sig)`: the size and time of each item's files, so only changed items are read again.
 
 A question takes the best passages by BM25 and, when vectors exist, by cosine, merged by reciprocal rank fusion (k = 60). A note under 6,000 tokens is sent whole when the scope is that note.
+
+## Local models
+
+"Local model" runs a GGUF model with llama.cpp in the core (the `llama` feature), and a local embedding model gives the vectors above. Both come from the same signed model list as the speech models ([transcript-format.md](transcript-format.md#speech-models)), as entries with a `kind`:
+
+```json
+{ "id": "…-3b-instruct-q4_k_m", "kind": "llm", "class": "standard", "contextTokens": 32768,
+  "version": "1", "file": "….gguf", "size": 1930000000, "sha256": "…", "license": "Apache-2.0",
+  "languages": ["*"], "minRamMb": 0, "urls": ["https://github.com/<project>/releases/download/speech-models/….gguf"] }
+{ "id": "…-small-embed", "kind": "embed", "queryPrefix": "query: ", "passagePrefix": "passage: ", … }
+```
+
+| Field | Meaning |
+|---|---|
+| `kind` | `llm` (answers), `embed` (vectors); empty or `speech` is a Whisper model. |
+| `class` | For `llm`: `small`, `standard` or `large` (AUD-15). A class is offered from 4, 6 or 12 GB of memory; `minRamMb` can ask for more. |
+| `contextTokens` | For `llm`: the context the model was trained with; the setting "Local context length" is capped by it. |
+| `queryPrefix`, `passagePrefix` | For `embed`: text put before a question and before a passage, for models that want them (E5). |
+
+Which models get in is decided when the list is published (Q-AUD-5); the core has no list of its own. The catalog default is the first `llm` entry of the device's class (Standard from 6 GB, Small from 4 GB) and the first `embed` entry that fits. Downloads resume and are checked exactly like speech models, into folders of their own that never sync:
+
+```
+<app data>/models/llm/     models.json and the .gguf files
+<app data>/models/embed/   models.json and the .gguf files
+```
+
+The model "Local model" uses is `model` of the engine setting when `engine` is `local`; empty means the catalog default. With llama.cpp in the core the apps call `load_local_models` at start and after each change; a build without it downloads and lists models but loads none, and questions then use keywords only. llama.cpp never opens a connection itself (it is built without libcurl), so with "Local model" nothing leaves the device.
 
 ## What the model is asked
 

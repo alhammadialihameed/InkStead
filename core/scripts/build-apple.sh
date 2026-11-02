@@ -31,6 +31,13 @@ if [ "${INKSTEAD_WHISPER:-0}" = 1 ]; then
   eval "$(grep '^export ' <<<"$whisper_env")"
   features=(--features whisper)
 fi
+# INKSTEAD_LLAMA=1 builds llama.cpp into the core (AUD-15, AUD-17). Not together with
+# INKSTEAD_WHISPER yet: each brings its own ggml.
+if [ "${INKSTEAD_LLAMA:-0}" = 1 ]; then
+  llama_env="$(scripts/build-llama.sh "${targets[@]}")"
+  eval "$(grep '^export ' <<<"$llama_env")"
+  features+=(--features llama)
+fi
 
 for target in "${targets[@]}"; do
   cargo build -p inkstead-ffi --lib $flag --target "$target" ${features[@]+"${features[@]}"}

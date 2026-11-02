@@ -340,6 +340,15 @@ pub enum ModelClass {
 }
 
 impl ModelClass {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "small" => Some(ModelClass::Small),
+            "standard" => Some(ModelClass::Standard),
+            "large" => Some(ModelClass::Large),
+            _ => None,
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             ModelClass::Small => "small",

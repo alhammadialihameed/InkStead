@@ -523,6 +523,114 @@ impl Task for AiRunTask {
     }
 }
 
+fn big(v: u64) -> i64 {
+    i64::try_from(v).unwrap_or(i64::MAX)
+}
+
+fn bytes_of(v: i64) -> u64 {
+    u64::try_from(v).unwrap_or(0)
+}
+
+/// A local model for answers or vectors (AUD-15), from the signed model
+/// list. `kind` is `llm` (answers) or `embed` (search by meaning);
+/// `class` is `small`, `standard`, `large` or empty.
+#[napi(object)]
+pub struct AiLocalModel {
+    pub id: String,
+    pub kind: String,
+    pub class: String,
+    pub version: String,
+    /// Download size in bytes.
+    pub size: i64,
+    pub license: String,
+    pub languages: Vec<String>,
+    pub min_ram_mb: i64,
+    pub installed: bool,
+    /// In the model list, so it can be downloaded.
+    pub downloadable: bool,
+    pub fits: bool,
+    /// The catalog default for this device.
+    pub recommended: bool,
+    pub newer_version: Option<String>,
+}
+
+fn local_model_of(m: ai::LocalModel) -> AiLocalModel {
+    let man = m.manifest.as_ref();
+    AiLocalModel {
+        kind: m.kind.as_str().to_owned(),
+        class: m.class.map(|c| c.as_str().to_owned()).unwrap_or_default(),
+        version: man
+            .map(|x| x.version.clone())
+            .or_else(|| m.installed.as_ref().map(|i| i.version.clone()))
+            .unwrap_or_default(),
+        size: big(man
+            .map(|x| x.size)
+            .or_else(|| m.installed.as_ref().map(|i| i.size))
+            .unwrap_or(0)),
+        license: man.map(|x| x.license.clone()).unwrap_or_default(),
+        languages: man.map(|x| x.languages.clone()).unwrap_or_default(),
+        min_ram_mb: big(man.map_or(0, |x| x.min_ram_mb)),
+        installed: m.installed.is_some(),
+        downloadable: man.is_some(),
+        fits: m.fits,
+        recommended: m.recommended,
+        newer_version: m.newer_version,
+        id: m.id,
+    }
+}
+
+/// What `loadLocalModels` did: `runtime` is false when the core has no
+/// llama.cpp; `chat` and `embed` are the models in use.
+#[napi(object)]
+pub struct AiLocalStatus {
+    pub runtime: bool,
+    pub chat: Option<String>,
+    pub embed: Option<String>,
+    pub error: Option<String>,
+}
+
+/// Loads the local models on a worker thread.
+pub struct AiLocalTask {
+    ai: Arc<ai::Assistant>,
+    ram_bytes: u64,
+}
+
+impl Task for AiLocalTask {
+    type Output = ai::LocalStatus;
+    type JsValue = AiLocalStatus;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        Ok(self.ai.load_local_models(self.ram_bytes))
+    }
+
+    fn resolve(&mut self, _env: Env, s: Self::Output) -> Result<Self::JsValue> {
+        Ok(AiLocalStatus {
+            runtime: s.runtime,
+            chat: s.chat,
+            embed: s.embed,
+            error: s.error,
+        })
+    }
+}
+
+/// A blocking call that gives a number (a size, a list version) on a
+/// worker thread.
+pub struct AiNumberTask(Option<Box<dyn FnOnce() -> std::result::Result<u64, ai::AiError> + Send>>);
+
+impl Task for AiNumberTask {
+    type Output = u64;
+    type JsValue = i64;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        let run = self.0.take().ok_or_else(|| invalid("already run"))?;
+        ai_result(run())
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(big(output))
+    }
+}
+
 /// Runs a blocking call that gives text on a worker thread.
 pub struct AiTextTask(Option<Box<dyn FnOnce() -> std::result::Result<String, ai::AiError> + Send>>);
 
@@ -660,10 +768,93 @@ impl AiAssistant {
         self.inner.external_allowed()
     }
 
-    /// No local runtime or system model on HarmonyOS yet.
+    /// A local model is loaded (see `loadLocalModels`). No system model
+    /// on HarmonyOS.
     #[napi]
     pub fn local_available(&self) -> bool {
         self.inner.local_available()
+    }
+
+    /// The local models in the model list and those installed, for a
+    /// device with `ramBytes` of memory (0 when unknown).
+    #[napi]
+    pub fn local_models(&self, ram_bytes: i64) -> Vec<AiLocalModel> {
+        self.inner
+            .library()
+            .local_models(bytes_of(ram_bytes))
+            .into_iter()
+            .map(local_model_of)
+            .collect()
+    }
+
+    /// Fetches the signed model list (shared with the speech models);
+    /// resolves to its version.
+    #[napi(ts_return_type = "Promise<number>")]
+    pub fn refresh_model_list(&self, base_url: Option<String>) -> AsyncTask<AiNumberTask> {
+        let ai = Arc::clone(&self.inner);
+        AsyncTask::new(AiNumberTask(Some(Box::new(move || {
+            ai.library()
+                .refresh_speech_manifest(base_url.as_deref())
+                .map_err(ai::AiError::from)
+        }))))
+    }
+
+    /// Downloads, checks and installs a local model; resolves to its size.
+    /// Call `loadLocalModels` after it.
+    #[napi(ts_return_type = "Promise<number>")]
+    pub fn download_local_model(
+        &self,
+        id: String,
+        ram_bytes: i64,
+        base_url: Option<String>,
+    ) -> AsyncTask<AiNumberTask> {
+        let ai = Arc::clone(&self.inner);
+        AsyncTask::new(AiNumberTask(Some(Box::new(move || {
+            ai.library()
+                .download_local_model(&id, bytes_of(ram_bytes), base_url.as_deref())
+                .map(|i| i.size)
+                .map_err(ai::AiError::from)
+        }))))
+    }
+
+    #[napi]
+    pub fn local_model_download(&self, id: String) -> Option<crate::ModelDownload> {
+        self.inner
+            .library()
+            .local_model_download(&id)
+            .map(crate::speech::model_download)
+    }
+
+    #[napi]
+    pub fn stop_local_model_download(&self, id: String) {
+        self.inner.library().stop_local_model_download(&id);
+    }
+
+    #[napi]
+    pub fn delete_local_model(&self, id: String) -> Result<()> {
+        ai_result(
+            self.inner
+                .library()
+                .delete_local_model(&id)
+                .map_err(ai::AiError::from),
+        )
+    }
+
+    /// Loads the installed local models into llama.cpp: the picked (else
+    /// the default) answer model and an embedding model. Call at start
+    /// and after a download or deletion.
+    #[napi(ts_return_type = "Promise<AiLocalStatus>")]
+    pub fn load_local_models(&self, ram_bytes: i64) -> AsyncTask<AiLocalTask> {
+        AsyncTask::new(AiLocalTask {
+            ai: Arc::clone(&self.inner),
+            ram_bytes: bytes_of(ram_bytes),
+        })
+    }
+
+    /// Frees the local models, for example on a memory warning.
+    #[napi]
+    pub fn unload_local_models(&self) {
+        self.inner.unload_local_models();
     }
 
     /// Call when the app goes to the background.
@@ -998,6 +1189,12 @@ impl AiPlan {
 #[napi]
 pub fn ai_estimate_tokens(text: String) -> u32 {
     ai::chunk::estimate_tokens(&text)
+}
+
+/// Whether this core has llama.cpp built in.
+#[napi]
+pub fn ai_local_runtime() -> bool {
+    ai::local_runtime()
 }
 
 /// The engine of a device that has not chosen one (AUD-15).

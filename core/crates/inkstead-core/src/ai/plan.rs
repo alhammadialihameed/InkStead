@@ -803,7 +803,7 @@ impl Assistant {
                     if index.vector_count(&model_name)? == 0 {
                         None
                     } else {
-                        e.embed(std::slice::from_ref(&query), &Cancel::new())
+                        e.embed_query(std::slice::from_ref(&query), &Cancel::new())
                             .ok()
                             .and_then(|mut v| v.pop())
                             .map(|v| (v, model_name))

@@ -67,7 +67,8 @@ impl From<ai::AiError> for AiError {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum AiEngineKind {
-    /// A GGUF model on this device (not built in yet).
+    /// A GGUF model on this device: run by llama.cpp in the core (see
+    /// `AiAssistant::load_local_models`), or by the app.
     Local,
     /// The operating system's model.
     System,
@@ -632,6 +633,84 @@ pub struct AiIndexReport {
     pub vectors: u32,
 }
 
+/// A local model for answers or vectors (AUD-15), from the signed model
+/// list.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiLocalModel {
+    pub id: String,
+    /// `llm` (answers) or `embed` (vectors for search by meaning).
+    pub kind: String,
+    /// For answer models: `small`, `standard` or `large`; else empty.
+    pub class: String,
+    /// The version in the model list, else the installed one.
+    pub version: String,
+    /// Download size in bytes.
+    pub size: u64,
+    pub license: String,
+    pub languages: Vec<String>,
+    pub min_ram_mb: u64,
+    pub installed: bool,
+    /// In the model list, so it can be downloaded.
+    pub downloadable: bool,
+    /// The device has the memory for it.
+    pub fits: bool,
+    /// The catalog default for this device.
+    pub recommended: bool,
+    /// A newer version in the list than the one installed.
+    pub newer_version: Option<String>,
+}
+
+impl From<ai::LocalModel> for AiLocalModel {
+    fn from(m: ai::LocalModel) -> Self {
+        let man = m.manifest.as_ref();
+        AiLocalModel {
+            kind: m.kind.as_str().to_owned(),
+            class: m.class.map(|c| c.as_str().to_owned()).unwrap_or_default(),
+            version: man
+                .map(|x| x.version.clone())
+                .or_else(|| m.installed.as_ref().map(|i| i.version.clone()))
+                .unwrap_or_default(),
+            size: man
+                .map(|x| x.size)
+                .or_else(|| m.installed.as_ref().map(|i| i.size))
+                .unwrap_or(0),
+            license: man.map(|x| x.license.clone()).unwrap_or_default(),
+            languages: man.map(|x| x.languages.clone()).unwrap_or_default(),
+            min_ram_mb: man.map_or(0, |x| x.min_ram_mb),
+            installed: m.installed.is_some(),
+            downloadable: man.is_some(),
+            fits: m.fits,
+            recommended: m.recommended,
+            newer_version: m.newer_version,
+            id: m.id,
+        }
+    }
+}
+
+/// What `AiAssistant::load_local_models` did.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiLocalStatus {
+    /// The core has llama.cpp built in.
+    pub runtime: bool,
+    /// The answer model in use (or that would be, without the runtime).
+    pub chat: Option<String>,
+    /// The embedding model in use (or that would be).
+    pub embed: Option<String>,
+    /// Why a model did not load (for example too little memory).
+    pub error: Option<String>,
+}
+
+impl From<ai::LocalStatus> for AiLocalStatus {
+    fn from(s: ai::LocalStatus) -> Self {
+        AiLocalStatus {
+            runtime: s.runtime,
+            chat: s.chat,
+            embed: s.embed,
+            error: s.error,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum AiDecision {
     Send,
@@ -999,6 +1078,80 @@ impl AiAssistant {
         self.inner.local_available()
     }
 
+    /// The local models in the model list and those installed, for a
+    /// device with `ram_bytes` of memory (0 when unknown).
+    pub fn local_models(&self, ram_bytes: u64) -> Vec<AiLocalModel> {
+        self.inner
+            .library()
+            .local_models(ram_bytes)
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// Fetches the signed model list (the same one as the speech models),
+    /// or from `base_url` when a managed setting names one. Returns its
+    /// version. Blocking.
+    pub fn refresh_model_list(&self, base_url: Option<String>) -> Result<u64, AiError> {
+        Ok(self
+            .inner
+            .library()
+            .refresh_speech_manifest(base_url.as_deref())
+            .map_err(ai::AiError::from)?)
+    }
+
+    /// Downloads, checks and installs a local model; returns the list
+    /// afterwards. Blocking: run it off the main thread and poll
+    /// `local_model_download`. Call `load_local_models` after it.
+    pub fn download_local_model(
+        &self,
+        id: String,
+        ram_bytes: u64,
+        base_url: Option<String>,
+    ) -> Result<Vec<AiLocalModel>, AiError> {
+        self.inner
+            .library()
+            .download_local_model(&id, ram_bytes, base_url.as_deref())
+            .map_err(ai::AiError::from)?;
+        Ok(self.local_models(ram_bytes))
+    }
+
+    /// How the download of a local model stands in this app run.
+    pub fn local_model_download(&self, id: String) -> Option<crate::speech::ModelDownload> {
+        self.inner
+            .library()
+            .local_model_download(&id)
+            .map(Into::into)
+    }
+
+    /// Pauses a download; the next one goes on from where it stopped.
+    pub fn stop_local_model_download(&self, id: String) {
+        self.inner.library().stop_local_model_download(&id);
+    }
+
+    /// Deletes a local model. Call `load_local_models` after it.
+    pub fn delete_local_model(&self, id: String) -> Result<(), AiError> {
+        Ok(self
+            .inner
+            .library()
+            .delete_local_model(&id)
+            .map_err(ai::AiError::from)?)
+    }
+
+    /// Loads the installed local models: the picked (else the default)
+    /// answer model as "Local model" and an embedding model for search
+    /// by meaning. Call at start and after a download, a deletion or a
+    /// change of model or context length. Blocking: call it off the main
+    /// thread. Without llama.cpp in the core it loads nothing.
+    pub fn load_local_models(&self, ram_bytes: u64) -> AiLocalStatus {
+        self.inner.load_local_models(ram_bytes).into()
+    }
+
+    /// Frees the local models, for example on a memory warning.
+    pub fn unload_local_models(&self) {
+        self.inner.unload_local_models();
+    }
+
     pub fn system_available(&self) -> bool {
         self.inner.system_available()
     }
@@ -1233,6 +1386,13 @@ pub fn ai_model_classes(ram_bytes: u64) -> Vec<String> {
         .collect()
 }
 
+/// Whether this core has llama.cpp built in, so "Local model" can run
+/// downloaded models.
+#[uniffi::export]
+pub fn ai_local_runtime() -> bool {
+    ai::local_runtime()
+}
+
 /// An estimate of the tokens `text` takes.
 #[uniffi::export]
 pub fn ai_estimate_tokens(text: String) -> u32 {
@@ -1276,6 +1436,14 @@ mod tests {
         assert_eq!(ai_default_engine(8 << 30, false), AiEngineKind::Off);
         assert_eq!(ai_model_classes(8 << 30), vec!["small", "standard"]);
         assert!(ai.log_entries().is_empty());
+        // No model list in a build without the key, nothing installed.
+        assert!(ai.local_models(8 << 30).is_empty());
+        let status = ai.load_local_models(8 << 30);
+        assert_eq!(status.runtime, ai_local_runtime());
+        assert_eq!(status.chat, None);
+        assert!(!ai.local_available());
+        assert!(ai.delete_local_model("none".into()).is_err());
+        assert!(ai.local_model_download("none".into()).is_none());
         let chat = AiChat::new();
         assert!(chat.turns().is_empty());
         let cancel = AiCancel::new();

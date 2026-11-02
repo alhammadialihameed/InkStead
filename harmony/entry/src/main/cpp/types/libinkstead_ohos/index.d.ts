@@ -2462,6 +2462,35 @@ export interface AiLogEntry {
 }
 
 export interface AiIndexReport { updated: number; removed: number; chunks: number; vectors: number; }
+/**
+ * A local model from the signed model list (AUD-15). kind: 'llm' (answers) or 'embed' (search by
+ * meaning); class: 'small' | 'standard' | 'large' for answer models, else ''.
+ */
+export interface AiLocalModel {
+  id: string;
+  kind: string;
+  class: string;
+  version: string;
+  /** Download size in bytes. */
+  size: number;
+  license: string;
+  languages: string[];
+  minRamMb: number;
+  installed: boolean;
+  /** In the model list, so it can be downloaded. */
+  downloadable: boolean;
+  fits: boolean;
+  /** The catalog default for this device. */
+  recommended: boolean;
+  newerVersion?: string | null;
+}
+/** What loadLocalModels() did; runtime is false when the core has no llama.cpp. */
+export interface AiLocalStatus {
+  runtime: boolean;
+  chat?: string | null;
+  embed?: string | null;
+  error?: string | null;
+}
 export interface AiTurn { question: string; outcome: AiOutcome; }
 
 export interface AiPlan {
@@ -2521,6 +2550,18 @@ export interface AiAssistant {
   clearLog(): void;
   logDownload(url: string, bytes: number, status: number): void;
   updateIndex(): Promise<AiIndexReport>;
+  /** Local models (llama.cpp): the list, downloads into app data, and loading them. */
+  localModels(ramBytes: number): AiLocalModel[];
+  /** Fetches the signed model list (shared with speech models); resolves to its version. */
+  refreshModelList(baseUrl: string | null): Promise<number>;
+  /** Resolves to the size once checked and installed; call loadLocalModels() after it. */
+  downloadLocalModel(id: string, ramBytes: number, baseUrl: string | null): Promise<number>;
+  localModelDownload(id: string): ModelDownload | null;
+  stopLocalModelDownload(id: string): void;
+  deleteLocalModel(id: string): void;
+  /** Loads the picked (else default) answer model and an embedding model. */
+  loadLocalModels(ramBytes: number): Promise<AiLocalStatus>;
+  unloadLocalModels(): void;
 }
 
 export interface InkLibrary {
@@ -2529,6 +2570,8 @@ export interface InkLibrary {
 }
 
 export const aiEstimateTokens: (text: string) => number;
+/** Whether this core has llama.cpp built in. */
+export const aiLocalRuntime: () => boolean;
 export const aiDefaultEngine: (ramBytes: number, localAvailable: boolean) => AiEngineKind;
 // --- end M5 AI ---
 

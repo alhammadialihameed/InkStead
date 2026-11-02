@@ -423,6 +423,22 @@ pub struct ModelDownload {
     pub message: String,
 }
 
+pub(crate) fn model_download(d: speech::Download) -> ModelDownload {
+    ModelDownload {
+        id: d.id,
+        bytes: js(d.bytes),
+        total: js(d.total),
+        state: match d.state {
+            speech::DownloadState::Downloading => ModelDownloadState::Downloading,
+            speech::DownloadState::Verifying => ModelDownloadState::Verifying,
+            speech::DownloadState::Done => ModelDownloadState::Done,
+            speech::DownloadState::Stopped => ModelDownloadState::Stopped,
+            speech::DownloadState::Failed => ModelDownloadState::Failed,
+        },
+        message: d.message,
+    }
+}
+
 #[napi(object)]
 pub struct TimeRange {
     pub from_ms: i64,
@@ -823,19 +839,7 @@ impl InkLibrary {
     #[napi]
     pub fn speech_model_download(&self, id: String) -> Option<ModelDownload> {
         self.with(|lib| lib.speech_model_download(&id))
-            .map(|d| ModelDownload {
-                id: d.id,
-                bytes: js(d.bytes),
-                total: js(d.total),
-                state: match d.state {
-                    speech::DownloadState::Downloading => ModelDownloadState::Downloading,
-                    speech::DownloadState::Verifying => ModelDownloadState::Verifying,
-                    speech::DownloadState::Done => ModelDownloadState::Done,
-                    speech::DownloadState::Stopped => ModelDownloadState::Stopped,
-                    speech::DownloadState::Failed => ModelDownloadState::Failed,
-                },
-                message: d.message,
-            })
+            .map(model_download)
     }
 
     #[napi]

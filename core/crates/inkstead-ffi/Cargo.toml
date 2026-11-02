@@ -21,6 +21,8 @@ uniffi.workspace = true
 [features]
 # whisper.cpp in the core (M5); see scripts/build-whisper.sh.
 whisper = ["inkstead-core/whisper"]
+# llama.cpp in the core (AUD-15); see scripts/build-llama.sh.
+llama = ["inkstead-core/llama"]
 
 [dev-dependencies]
 tempfile.workspace = true

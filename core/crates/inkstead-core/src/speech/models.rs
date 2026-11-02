@@ -216,6 +216,22 @@ pub struct ManifestModel {
     pub min_ram_mb: u64,
     /// Our mirror first, then the official archive.
     pub urls: Vec<String>,
+    /// `speech` (a Whisper model, also when empty), `llm` or `embed`
+    /// (AUD-15). The same list carries every model the apps download.
+    #[serde(default)]
+    pub kind: String,
+    /// For `llm`: `small`, `standard` or `large`.
+    #[serde(default)]
+    pub class: String,
+    /// For `llm`: the context the model was trained with, in tokens.
+    #[serde(default)]
+    pub context_tokens: u32,
+    /// For `embed`: text put before a question and before a passage, as
+    /// some embedding models want (`query: ` and `passage: ` for E5).
+    #[serde(default)]
+    pub query_prefix: String,
+    #[serde(default)]
+    pub passage_prefix: String,
 }
 
 fn decode_key(b64: &str) -> Option<[u8; 32]> {
@@ -277,10 +293,10 @@ pub struct Installed {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-struct Registry {
+pub(crate) struct Registry {
     format: String,
     #[serde(default)]
-    models: BTreeMap<String, Installed>,
+    pub(crate) models: BTreeMap<String, Installed>,
 }
 
 /// A model as the settings screen shows it.
@@ -338,7 +354,7 @@ impl Downloads {
     }
 }
 
-fn read_registry(dir: &Path) -> Registry {
+pub(crate) fn read_registry(dir: &Path) -> Registry {
     fs::read(dir.join(REGISTRY_FILE))
         .ok()
         .and_then(|b| serde_json::from_slice::<Registry>(&b).ok())
@@ -349,12 +365,43 @@ fn read_registry(dir: &Path) -> Registry {
         })
 }
 
-fn write_registry(dir: &Path, r: &Registry) -> Result<()> {
+pub(crate) fn write_registry(dir: &Path, r: &Registry) -> Result<()> {
     let value = serde_json::to_value(r).unwrap_or(serde_json::Value::Null);
     write_atomic(
         &dir.join(REGISTRY_FILE),
         crate::util::to_pretty_json(&value).as_bytes(),
     )
+}
+
+/// Checks `file` against `m` and moves it into `dir`, noting it in the
+/// registry there. A file that does not match is deleted.
+pub(crate) fn install_into(dir: &Path, m: &ManifestModel, file: &Path) -> Result<Installed> {
+    let size = fs::metadata(file).at(file)?.len();
+    let hash = file_sha256(file)?;
+    if size != m.size || hash != m.sha256 {
+        let _ = fs::remove_file(file);
+        return Err(Error::Format {
+            path: file.to_owned(),
+            message: "the downloaded model does not match the manifest and was deleted".into(),
+        });
+    }
+    let target = dir.join(&m.file);
+    if file != target && fs::rename(file, &target).is_err() {
+        fs::copy(file, &target).at(&target)?;
+        let _ = fs::remove_file(file);
+    }
+    let installed = Installed {
+        version: m.version.clone(),
+        file: m.file.clone(),
+        sha256: hash,
+        size,
+        installed_ms: now_ms(),
+        last_used_ms: 0,
+    };
+    let mut r = read_registry(dir);
+    r.models.insert(m.id.clone(), installed.clone());
+    write_registry(dir, &r)?;
+    Ok(installed)
 }
 
 /// SHA-256 of a file, lowercase hex.
@@ -585,33 +632,7 @@ impl Library {
             .speech_manifest()
             .and_then(|m| m.models.into_iter().find(|x| x.id == id))
             .ok_or_else(|| Error::NotFound(format!("speech model {id} in the manifest")))?;
-        let dir = self.speech_models_dir()?;
-        let size = fs::metadata(file).at(file)?.len();
-        let hash = file_sha256(file)?;
-        if size != m.size || hash != m.sha256 {
-            let _ = fs::remove_file(file);
-            return Err(Error::Format {
-                path: file.to_owned(),
-                message: "the downloaded model does not match the manifest and was deleted".into(),
-            });
-        }
-        let target = dir.join(&m.file);
-        if file != target && fs::rename(file, &target).is_err() {
-            fs::copy(file, &target).at(&target)?;
-            let _ = fs::remove_file(file);
-        }
-        let installed = Installed {
-            version: m.version,
-            file: m.file,
-            sha256: hash,
-            size,
-            installed_ms: now_ms(),
-            last_used_ms: 0,
-        };
-        let mut r = read_registry(&dir);
-        r.models.insert(id.to_owned(), installed.clone());
-        write_registry(&dir, &r)?;
-        Ok(installed)
+        install_into(&self.speech_models_dir()?, &m, file)
     }
 
     /// Downloads a model in the manifest, going on from a partial file,
@@ -639,7 +660,33 @@ impl Library {
             .ok_or_else(|| {
                 Error::NotFound("the model list is not available; connect and try again".into())
             })?;
-        let dir = self.speech_models_dir()?;
+        self.download_into(&self.speech_models_dir()?, &m, base_url)
+    }
+
+    /// How the download of a model stands in this app run.
+    pub fn speech_model_download(&self, id: &str) -> Option<Download> {
+        self.speech.downloads.lock().get(id).map(|(d, _)| d.clone())
+    }
+
+    /// Pauses a download; the part downloaded so far is kept and the next
+    /// download goes on from there.
+    pub fn stop_speech_model_download(&self, id: &str) {
+        if let Some((_, stop)) = self.speech.downloads.lock().get(id) {
+            stop.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// Downloads `m` into `dir`, going on from a partial file and trying
+    /// each address in turn (or `base_url/<file>`), then checks and
+    /// installs it. Speech and language models share this, and the list
+    /// of downloads.
+    pub(crate) fn download_into(
+        &self,
+        dir: &Path,
+        m: &ManifestModel,
+        base_url: Option<&str>,
+    ) -> Result<Installed> {
+        let id = m.id.as_str();
         let part = dir.join(format!("{}.part", m.file));
         let stop = Arc::new(AtomicBool::new(false));
         {
@@ -703,7 +750,7 @@ impl Library {
             });
         }
         downloads.update(id, |d| d.state = DownloadState::Verifying);
-        match self.install_speech_model(id, &part) {
+        match install_into(dir, m, &part) {
             Ok(i) => {
                 downloads.update(id, |d| {
                     d.state = DownloadState::Done;
@@ -718,19 +765,6 @@ impl Library {
                 });
                 Err(e)
             }
-        }
-    }
-
-    /// How the download of a model stands in this app run.
-    pub fn speech_model_download(&self, id: &str) -> Option<Download> {
-        self.speech.downloads.lock().get(id).map(|(d, _)| d.clone())
-    }
-
-    /// Pauses a download; the part downloaded so far is kept and the next
-    /// download goes on from there.
-    pub fn stop_speech_model_download(&self, id: &str) {
-        if let Some((_, stop)) = self.speech.downloads.lock().get(id) {
-            stop.store(true, Ordering::SeqCst);
         }
     }
 }
