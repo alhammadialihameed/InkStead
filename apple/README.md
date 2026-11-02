@@ -384,8 +384,18 @@ tabs in the workspace (`Workspace/WorkspaceScreen.swift`), which covers the libr
   selection as its `.inkj` fragment and a PNG. A page takes fragments (pasted at the drop point), images (an image
   object) and text (a text box). A note takes text as before and images as files next to it, embedded with
   `![[name]]`.
-- A second Inkstead window is not offered: one library opens once per app process. Inkstead works next to other
-  apps in iPadOS Split View and Stage Manager.
+- More than one window (`App/InksteadWindows.swift`): the app supports multiple scenes. "Open in New Window" in the
+  item menu and the tab menu, or a tab or an item dragged to the edge of the screen (an `NSUserActivity` of type
+  `org.inkstead.app.window`), opens it in a new window; a tab moves out of the window it came from. Each window has
+  its own tabs, saved with the core's `setWindowWorkspace` under the window's id, which lives in the scene
+  session's `userInfo`, so iPadOS brings every window back with its tabs; the first window keeps the core's main
+  workspace. Closed windows are forgotten (`didDiscardSceneSessions`, and once per launch for windows closed while
+  the app was not running). The windows share one core library; the app lock, the eye comfort tint and the study
+  timer cover each of them.
+- Edits in one window show at once in the others (`Library/WindowSync.swift`): the core sends no event for edits
+  made on this device, so after each change a window posts one, and the others reload their lists, take the note's
+  text as one edit (the cursor stays on its words) or redraw the strokes and objects of the page that changed.
+  PDF and ePub annotations and the M6 files catch up when they are opened again.
 
 ## Phone layouts and the Mac (M9)
 
