@@ -5,7 +5,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AuthorSpan, FollowTarget, InkLibrary, Mount, PageRect, Peer, StrokeAuthor } from 'libinkstead_ohos.so';
 import { errorText, libraryHasCollab } from '../core/CoreBridge';
 import { SyncCenter } from '../core/SyncCenter';
-import { LIBRARY_SWITCH_KEY, normMount, normPeer, normSpan, normTarget, PRESENCE_VERSION_KEY,
+import { LIBRARY_SWITCH_KEY, normMount, normPeer, normSpan, normTarget, peopleChanged, PRESENCE_VERSION_KEY,
   SHARE_SHEET_KEY, sharesOverLan } from './CollabModel';
 
 function bump(key: string): void {
@@ -79,6 +79,25 @@ export class CollabCenter {
     }
     CollabCenter.peerCache = peers;
     return peers;
+  }
+
+  /**
+   * Reads the people again outside a presence change: someone not heard from for 30 s has left
+   * and nothing announces that. When someone came or went, the screens read peers() again.
+   */
+  static checkPeers(): void {
+    const lib = CollabCenter.library();
+    if (lib === undefined) {
+      return;
+    }
+    try {
+      const now = lib.peers().map((p: Peer) => normPeer(p));
+      if (peopleChanged(CollabCenter.peerCache, now)) {
+        bump(PRESENCE_VERSION_KEY);
+      }
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'collab: peers failed: %{public}s', errorText(e));
+    }
   }
 
   // What this device shows

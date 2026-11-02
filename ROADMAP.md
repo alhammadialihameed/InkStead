@@ -184,8 +184,9 @@ panel is read-only.
     them. HarmonyOS notes follow by moving the caret; it reports no place of its own.
   Clicked through on an iPad simulator against a local server with a test person from the core (Follow, Show
   authors, a mount); Android passes its unit tests and HarmonyOS its hypium tests, neither ran on a device.
-  Still to do: other people's carets in Markdown on HarmonyOS (its editor gives no caret positions before API 14),
-  joining over the LAN alone, and trying these on devices.
+  HarmonyOS draws other people's carets and selections in Markdown from API 14 on (the editor's text layout); on
+  API 18 they follow the scroll, on API 14 to 17 only notes too short to scroll show them. Older versions keep the
+  list of lines. Still to do: joining over the LAN alone, and trying these on devices.
 - [ ] Inkstead Sync (hosted): accounts and subscriptions through the stores and the web, beta
 
 ## M9: Polish for 1.0
@@ -277,7 +278,7 @@ Code:
 - [ ] Local model (llama.cpp) and embeddings for Q&A
 - [ ] Live transcript while recording, speaker labels
 - [x] Audio decoding on HarmonyOS
-- [ ] Other people's carets in Markdown on HarmonyOS (API 14)
+- [x] Other people's carets in Markdown on HarmonyOS (API 14); not tried on a device
 - [ ] Tinted sheets and dialogs on Android and HarmonyOS
 
 Accounts and keys:

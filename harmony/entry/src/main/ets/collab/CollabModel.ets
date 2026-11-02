@@ -217,6 +217,15 @@ export function peersOn(peers: Peer[], item: string, page?: string): Peer[] {
   return peers.filter((p: Peer) => p.item === item && (page === undefined || page.length === 0 || p.page === page));
 }
 
+/** Whether someone came or went between two reads of the people here. */
+export function peopleChanged(before: Peer[], after: Peer[]): boolean {
+  if (before.length !== after.length) {
+    return true;
+  }
+  const ids = new Set<string>(before.map((p: Peer) => p.personId));
+  return after.some((p: Peer) => !ids.has(p.personId));
+}
+
 /** One or two letters for an avatar: the first letters of the first and last word. */
 export function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/).filter((w: string) => w.length > 0);
