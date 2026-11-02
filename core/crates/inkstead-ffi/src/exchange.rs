@@ -48,7 +48,8 @@ pub enum ImportSource {
     Folder,
     /// An Evernote export (`.enex`).
     Evernote,
-    /// A OneNote page or section saved as a web page (`.mht`).
+    /// A OneNote section (`.one`), notebook package (`.onepkg`), or page
+    /// or section saved as a web page (`.mht`).
     OneNote,
 }
 
@@ -170,8 +171,9 @@ pub fn export_formats(kind: ItemKind) -> Vec<ExportFormat> {
         .collect()
 }
 
-/// The app whose export a file name looks like: `.enex` is Evernote,
-/// `.mht` and `.mhtml` OneNote; `None` for anything else.
+/// The app whose export a file name looks like: `.enex` is Evernote;
+/// `.one`, `.onepkg`, `.mht` and `.mhtml` OneNote; `None` for anything
+/// else.
 #[uniffi::export]
 pub fn app_export_source(name: String) -> Option<ImportSource> {
     ex::app_export_source(&name).map(Into::into)
@@ -232,9 +234,11 @@ impl InkLibrary {
             .into())
     }
 
-    /// Imports an Evernote notebook (`.enex`) or a OneNote page saved as a
-    /// web page (`.mht`) into a new folder in `parent`, as Markdown notes
-    /// with their attachments. Nothing is left behind when it fails.
+    /// Imports an Evernote notebook (`.enex`), a OneNote section (`.one`)
+    /// or notebook package (`.onepkg`), or a OneNote page saved as a web
+    /// page (`.mht`) into a new folder in `parent`, as Markdown notes with
+    /// their attachments; the handwriting of a OneNote page becomes a
+    /// notebook next to its note. Nothing is left behind when it fails.
     pub fn import_app_export(
         &self,
         path: String,

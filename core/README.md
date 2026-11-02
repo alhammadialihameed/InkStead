@@ -563,10 +563,12 @@ ORG-19. Format: [note-app-import.md](../docs/formats/note-app-import.md). The im
 
 | Call | What it does |
 |---|---|
-| `app_export_source(name) -> ImportSource?` | `Evernote` for `.enex`, `OneNote` for `.mht` and `.mhtml`, nothing otherwise. |
-| `InkLibrary.import_app_export(path, parent) -> ImportReport` | Imports the export into a new folder in `parent`, named after the file: Markdown notes with their attachments in `attachments/<note>/`. Nothing is left behind when it fails. Blocks; run it off the main thread. |
+| `app_export_source(name) -> ImportSource?` | `Evernote` for `.enex`; `OneNote` for `.one`, `.onepkg`, `.mht` and `.mhtml`; nothing otherwise. |
+| `InkLibrary.import_app_export(path, parent) -> ImportReport` | Imports the export into a new folder in `parent`, named after the file: Markdown notes with their attachments in `attachments/<note>/`. A OneNote package gets a folder per section and section group; the handwriting of a OneNote page becomes a notebook next to its note (counted in `notebooks`). Nothing is left behind when it fails. Blocks; run it off the main thread. |
 
 Niman's Markdown folder goes through `import_folder`, and the PDF exports of Noteful and StarNote through the normal file import.
+
+M9 adds OneNote sections (`.one`) and packages (`.onepkg`) to the same call; no new records. A password-protected section fails with an error that says so (in a package: an `Encrypted` issue naming the section, the other sections come in); a section the parser cannot read inside a package is an `Unreadable` issue with the reason, an equation an `Unsupported` issue with the detail `equation`.
 
 ## API added in M8 (per-file encryption)
 
