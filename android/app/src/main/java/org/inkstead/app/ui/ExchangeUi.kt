@@ -374,7 +374,10 @@ private fun findingText(context: Context, finding: ImportFinding, report: Import
     return when (finding.id) {
         "links" -> context.getString(R.string.ex_finding_links, n) to context.getString(R.string.ex_finding_links_detail)
         "unsafe" -> context.getString(R.string.ex_finding_unsafe, n) to context.getString(R.string.ex_finding_unsafe_detail)
-        "encrypted" -> context.getString(R.string.ex_finding_encrypted, n) to context.getString(R.string.ex_finding_encrypted_detail)
+        "encrypted" -> context.getString(R.string.ex_finding_encrypted, n) to context.getString(
+            // A OneNote section is unlocked in OneNote, not unzipped.
+            if (report.source == ImportSource.OneNote) R.string.ex_finding_encrypted_onenote_detail else R.string.ex_finding_encrypted_detail
+        )
         "unreadable" -> context.getString(R.string.ex_finding_unreadable, n) to context.getString(R.string.ex_finding_unreadable_detail)
         "settings" -> context.getString(R.string.ex_finding_settings) to context.getString(R.string.ex_finding_settings_detail)
         "trash" -> context.getString(R.string.ex_finding_trash) to context.getString(R.string.ex_finding_trash_detail)

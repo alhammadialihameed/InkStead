@@ -34,6 +34,7 @@
     <string name="ex_finding_unsafe_detail">كان مسارها يشير إلى خارج المجلد، أو كانت روابط إلى أماكن أخرى على الجهاز.</string>
     <string name="ex_finding_encrypted">محمية بكلمة مرور: %1$d</string>
     <string name="ex_finding_encrypted_detail">فك ضغطها بكلمة المرور في تطبيق آخر، ثم استورد المجلد.</string>
+    <string name="ex_finding_encrypted_onenote_detail">أزل كلمة المرور في OneNote (مراجعة، كلمة المرور)، ثم صدّر القسم مرة أخرى.</string>
     <string name="ex_finding_unreadable">تعذّرت قراءتها: %1$d</string>
     <string name="ex_finding_unreadable_detail">ربما تكون الملفات تالفة أو ما زالت قيد التنزيل.</string>
     <string name="ex_finding_settings">إعدادات التطبيق الآخر تبقى فيه</string>
@@ -45,7 +46,7 @@
     <!-- ORG-19: other note apps. -->
     <string name="ex_import_apps">من تطبيق آخر</string>
     <string name="ex_import_evernote_hint">صدّر دفترًا بصيغة ‎.enex</string>
-    <string name="ex_import_onenote_hint">احفظ صفحة كصفحة ويب بملف واحد (‎.mht)</string>
+    <string name="ex_import_onenote_hint">اختر قسمًا (‎.one) أو دفترًا (‎.onepkg) أو صفحة ويب (‎.mht)</string>
     <string name="ex_import_niman_hint">اختر مجلد ملاحظات Markdown</string>
     <string name="ex_import_noteful_hint">صدّر الدفاتر بصيغة PDF</string>
     <string name="ex_import_starnote_hint">صدّر الملاحظات بصيغة PDF</string>
