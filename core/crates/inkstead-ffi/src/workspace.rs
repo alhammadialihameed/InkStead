@@ -80,6 +80,33 @@ impl InkLibrary {
     pub fn set_workspace(&self, workspace: Workspace) -> Result<Workspace, InksteadError> {
         self.with(|lib| Ok(lib.set_workspace(workspace.into())?.into()))
     }
+
+    /// The tabs of one window (M9, a second window on iPad). `window` is
+    /// the app's id for it; "" is the main window, the same as
+    /// `workspace()`.
+    pub fn window_workspace(&self, window: String) -> Result<Workspace, InksteadError> {
+        self.with(|lib| Ok(lib.window_workspace(&window)?.into()))
+    }
+
+    /// Saves the tabs of one window; a window other than the main one is
+    /// remembered for `workspace_windows()`.
+    pub fn set_window_workspace(
+        &self,
+        window: String,
+        workspace: Workspace,
+    ) -> Result<Workspace, InksteadError> {
+        self.with(|lib| Ok(lib.set_window_workspace(&window, workspace.into())?.into()))
+    }
+
+    /// The windows besides the main one with saved tabs, oldest first.
+    pub fn workspace_windows(&self) -> Vec<String> {
+        self.with(|lib| lib.workspace_windows())
+    }
+
+    /// Forgets a window the person closed.
+    pub fn close_workspace_window(&self, window: String) -> Result<(), InksteadError> {
+        self.with(|lib| Ok(lib.close_workspace_window(&window)?))
+    }
 }
 
 #[cfg(test)]
@@ -120,5 +147,27 @@ mod tests {
         assert_eq!(saved.active, 0);
         assert_eq!(saved.split_ratio, 0.8);
         assert_eq!(lib.workspace().unwrap(), saved);
+
+        let side = lib
+            .set_window_workspace(
+                "side".into(),
+                Workspace {
+                    tabs: vec![WorkspaceTab {
+                        path: note.path.clone(),
+                        page: None,
+                    }],
+                    active: 0,
+                    split: None,
+                    split_ratio: 0.5,
+                    pip: None,
+                },
+            )
+            .unwrap();
+        assert_eq!(lib.window_workspace("side".into()).unwrap(), side);
+        assert_eq!(lib.window_workspace("".into()).unwrap(), saved);
+        assert_eq!(lib.workspace_windows(), ["side"]);
+        lib.close_workspace_window("side".into()).unwrap();
+        assert!(lib.workspace_windows().is_empty());
+        assert!(lib.window_workspace("a/b".into()).is_err());
     }
 }

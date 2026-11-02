@@ -125,7 +125,7 @@ pub use template::builtin_templates;
 pub use trash::TrashEntry;
 pub use tree::{ItemKind, LibraryItem, SortField, SortOrder};
 pub use vault::{EncryptionStatus, NotebookAccess, password_strength, set_work_factor_for_test};
-pub use workspace::{Workspace, WorkspaceTab};
+pub use workspace::{MAIN_WINDOW, MAX_WINDOWS, Workspace, WorkspaceTab};
 
 /// Style ranges for the Markdown editor (MD-01), in UTF-16 code units.
 pub fn markdown_spans(text: &str) -> Vec<MdSpan> {

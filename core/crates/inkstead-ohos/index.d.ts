@@ -2570,6 +2570,14 @@ export interface InkLibrary {
   workspace(): Workspace;
   /** Repeated tabs are merged, bad indices reset, the ratio clamped; returns what was saved. */
   setWorkspace(workspace: Workspace): Workspace;
+  /** The tabs of one window (a second window); '' is the main window, the same as workspace(). */
+  windowWorkspace(window: string): Workspace;
+  /** Saves the tabs of one window; a window other than the main one is listed by workspaceWindows(). */
+  setWindowWorkspace(window: string, workspace: Workspace): Workspace;
+  /** The windows besides the main one with saved tabs, oldest first. */
+  workspaceWindows(): string[];
+  /** Forgets a window the person closed. Window ids: letters, digits, '-' and '_', at most 64. */
+  closeWorkspaceWindow(window: string): void;
 }
 // --- end M9 tabs ---
 
