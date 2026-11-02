@@ -13,6 +13,7 @@ pub mod adts;
 pub mod hit;
 pub mod link;
 pub mod mp4;
+pub mod pcm;
 pub mod replay;
 mod session;
 pub(crate) mod store;

@@ -276,7 +276,7 @@ Code:
 - [ ] Math from handwriting on Android (Play build only)
 - [ ] Local model (llama.cpp) and embeddings for Q&A
 - [ ] Live transcript while recording, speaker labels
-- [ ] Audio decoding on HarmonyOS
+- [x] Audio decoding on HarmonyOS
 - [ ] Other people's carets in Markdown on HarmonyOS (API 14)
 - [ ] Tinted sheets and dialogs on Android and HarmonyOS
 

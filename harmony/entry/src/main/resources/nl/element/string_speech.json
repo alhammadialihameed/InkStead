@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "audio_converting",
+      "value": "Audio wordt omgezet…"
+    },
+    {
       "name": "speech_delete",
       "value": "Verwijderen"
     },
@@ -153,8 +157,16 @@
       "value": "Nog geen transcript. Opnames worden uitgeschreven op een apparaat dat ze kan decoderen; het transcript komt hier via synchronisatie."
     },
     {
+      "name": "transcript_none",
+      "value": "Nog geen transcript."
+    },
+    {
       "name": "transcript_search",
       "value": "Zoeken in het transcript"
+    },
+    {
+      "name": "transcript_start",
+      "value": "Uitschrijven"
     },
     {
       "name": "transcript_title",

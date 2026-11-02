@@ -81,6 +81,10 @@ import {
 import { DisplaySettings } from '../common/DisplaySettings';
 import { EraserPanel, PenBox, ToolTray } from './ToolTray';
 import { AudioRecorder } from '../audio/AudioRecorder';
+import { convertToAac, hasAudioDecoder } from '../audio/AudioDecoder';
+import { convertedPath, keptAsIs } from '../audio/AudioDecodeModel';
+import { hasSpeech, SpeechCenter, SpeechPrefs } from '../speech/SpeechCenter';
+import { recordingAudioPath } from '../speech/SpeechModel';
 import { AudioPlayer } from '../audio/AudioPlayer';
 import { RecordingCapsule } from '../audio/RecordingCapsule';
 import { AudioPanel } from '../audio/AudioPanel';
@@ -370,9 +374,10 @@ export struct NotebookEditor {
       this.recordingLevel = recorder.level;
       this.audioRev++;
     };
-    recorder.onStopped = () => {
+    recorder.onStopped = (info: RecordingInfo) => {
       this.reloadRecordings();
       this.toast($r('app.string.audio_stopped'));
+      this.transcribeRecording(info);
     };
     recorder.onError = (message: string) => this.toast(message);
     this.recorder = recorder;
@@ -507,6 +512,18 @@ export struct NotebookEditor {
   private async stopRecording(): Promise<void> {
     await this.recorder?.stop();
     this.recording = false;
+  }
+
+  /** Transcribes a finished recording on this device unless the settings say only when asked (AUD-08). */
+  private transcribeRecording(info: RecordingInfo): void {
+    const library = this.library;
+    if (library === undefined || !hasSpeech(library) || !hasAudioDecoder() || this.notebookPath.length === 0) {
+      return;
+    }
+    const context = getContext(this);
+    if (SpeechPrefs.load(context).whenToRun !== 'manual') {
+      SpeechCenter.queue(context, library, recordingAudioPath(this.notebookPath, info.file), false, false, '');
+    }
   }
 
   /** A page turn while recording logs a `page` event (AUD-01 step 5). */
@@ -705,23 +722,58 @@ export struct NotebookEditor {
       const uri = uris[0];
       const name = decodeURIComponent(lastSegment(uri));
       const tmp = `${context.cacheDir}/import-${Date.now()}`;
-      try {
-        const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
-        fs.copyFileSync(file.fd, tmp);
-        fs.closeSync(file);
-        const info = this.library?.importRecording(this.notebookId, tmp, titleOfAudio(name));
+      this.importPicked(uri, name, tmp).then((info: RecordingInfo | undefined) => {
         if (info !== undefined) {
           this.reloadRecordings();
           this.selectedRec = info.id;
           this.toast($r('app.string.audio_imported'));
         }
-      } catch (e) {
-        hilog.warn(0x0000, 'Inkstead', 'import audio: %{public}s', (e as Error).message);
+      }).catch((e: Error) => {
+        hilog.warn(0x0000, 'Inkstead', 'import audio: %{public}s', e.message);
         this.toast($r('app.string.audio_import_unsupported'));
-      }
+      }).finally(() => {
+        for (const path of [tmp, convertedPath(tmp)]) {
+          try {
+            fs.unlinkSync(path);
+          } catch (e) {
+            // Not written.
+          }
+        }
+      });
     }).catch((e: Error) => {
       hilog.warn(0x0000, 'Inkstead', 'import audio cancelled: %{public}s', e.message);
     });
+  }
+
+  /**
+   * Copies a picked file in and imports it: as it is when the core takes it, else converted to
+   * AAC by the system codecs, as Android does.
+   */
+  private async importPicked(uri: string, name: string, tmp: string): Promise<RecordingInfo | undefined> {
+    const library = this.library;
+    if (library === undefined) {
+      return undefined;
+    }
+    const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+    try {
+      fs.copyFileSync(file.fd, tmp);
+    } finally {
+      fs.closeSync(file);
+    }
+    const title = titleOfAudio(name);
+    if (keptAsIs(name) || !hasAudioDecoder()) {
+      try {
+        return library.importRecording(this.notebookId, tmp, title);
+      } catch (e) {
+        if (!hasAudioDecoder()) {
+          throw e as Error;
+        }
+      }
+    }
+    this.toast($r('app.string.audio_converting'));
+    const converted = convertedPath(tmp);
+    await convertToAac(tmp, converted, DEFAULT_BITRATE);
+    return library.importRecording(this.notebookId, converted, title);
   }
 
   private renameRecording(rec: string): void {

@@ -743,6 +743,16 @@ export interface BackupEntry {
   encrypted: boolean;
 }
 
+// Audio decoding with the system codecs (AVSource, AVDemuxer, AudioCodec): what ArkTS has no
+// decoder for. Each call runs on a worker thread and rejects when the system cannot read the file.
+
+/** Writes the audio from fromMs as mono 16-bit little-endian PCM at sampleRate; resolves to the ms written. */
+export const decodeAudio: (audioFile: string, fromMs: number, sampleRate: number, pcmFile: string) => Promise<number>;
+/** count waveform bar heights from 0.12 to 1; a long file is read at count points only. */
+export const audioPeaks: (audioFile: string, count: number) => Promise<number[]>;
+/** Any format the system reads to mono 48 kHz AAC-LC in ADTS for importRecording; resolves to the ms. */
+export const convertAudioToAac: (input: string, output: string, bitrate: number) => Promise<number>;
+
 /** Checks a WebDAV or Nextcloud address and sign-in; resolves to the WebDAV folder that answered. */
 export const webdavCheck: (url: string, user: string, password: string) => Promise<string>;
 /** Every backup on the server, newest first. */

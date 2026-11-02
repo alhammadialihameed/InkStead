@@ -10,8 +10,8 @@ import { downsample48to16, pcmNameOf } from './SpeechModel';
 
 // The microphone side of a voice note (AUD-07). AVRecorder encodes AAC-LC to ADTS into the chunk
 // the core names, as for a notebook recording (AUD-01). An AudioCapturer reads the same
-// microphone as 48 kHz PCM for the level meter and keeps it at 16 kHz next to the library, since
-// ArkTS has no decoder the transcription queue could use: that file is what whisper.cpp reads.
+// microphone as 48 kHz PCM for the level meter and keeps it at 16 kHz next to the library, so
+// the transcription queue can hand it to whisper.cpp without decoding the AAC first.
 
 const TAG = 'Inkstead';
 /** 2400 samples of S16LE mono, 50 ms at 48 kHz, a multiple of three for the 16 kHz step. */
@@ -214,7 +214,7 @@ export class VoiceRecorder {
       this.capturer = capturer;
       this.readLoop(capturer);
     } catch (e) {
-      // Without the PCM the note is kept but cannot be transcribed on this device.
+      // Without the PCM the note is kept; the queue decodes the AAC instead.
       hilog.warn(0x0000, TAG, 'voice capturer unavailable: %{public}s', describe(e));
       this.capturer = undefined;
     }
