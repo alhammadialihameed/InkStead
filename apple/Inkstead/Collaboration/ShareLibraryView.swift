@@ -19,14 +19,26 @@ struct ShareLibraryView: View {
     @State private var removing: CollabMember?
 
     private var canManage: Bool { store.myRole?.canManage ?? false }
+    /// Sync is on, through a server or over this network.
+    private var canShare: Bool {
+        store.syncInfo.isEnabled && (store.syncInfo.server != nil || LanPreference.isEnabled)
+    }
+    /// No server: people join and work together over this network only.
+    private var overLan: Bool { store.syncInfo.isEnabled && store.syncInfo.server == nil }
 
     var body: some View {
         NavigationStack {
             List {
-                if !store.syncInfo.isEnabled || store.syncInfo.server == nil {
+                if !canShare {
                     Section {
-                        Label(CLB.tr("Sharing needs sync with a server. Turn it on in Settings > Sync and devices."), systemImage: "server.rack")
+                        Label(CLB.tr("Sharing needs sync, with a server or over this network. Turn it on in Settings > Sync and devices."), systemImage: "server.rack")
                             .foregroundStyle(.inkMuted)
+                    }
+                } else if overLan {
+                    Section {
+                        Label(CLB.tr("This library has no server: people join while they are on the same Wi-Fi as this iPad, with Inkstead open here, and changes travel over this network only."), systemImage: "wifi")
+                            .foregroundStyle(.inkMuted)
+                            .accessibilityIdentifier("collab.overLan")
                     }
                 }
                 Section {
@@ -115,17 +127,27 @@ struct ShareLibraryView: View {
                 }
             }
             .accessibilityIdentifier("collab.inviteRole")
-            Toggle(CLB.tr("Ask me before someone joins"), isOn: $askFirst)
-                .accessibilityIdentifier("collab.askFirst")
+            // Over the LAN an admin always lets people in by hand.
+            if !overLan {
+                Toggle(CLB.tr("Ask me before someone joins"), isOn: $askFirst)
+                    .accessibilityIdentifier("collab.askFirst")
+            }
             Button {
                 createInvite()
             } label: {
                 Label(CLB.tr("Make an invite link"), systemImage: "link.badge.plus")
             }
-            .disabled(busy || store.syncInfo.server == nil)
+            .disabled(busy || !canShare)
             .accessibilityIdentifier("collab.createInvite")
             if let created, !created.link.isEmpty {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    if overLan {
+                        // In the same room: the other iPad scans it.
+                        QRCodeImage(payload: created.link)
+                            .frame(maxWidth: 220)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityLabel(CLB.tr("Invite QR code"))
+                    }
                     Text(verbatim: created.link)
                         .font(.footnote.monospaced())
                         .textSelection(.enabled)
@@ -150,14 +172,18 @@ struct ShareLibraryView: View {
         } header: {
             Text(CLB.tr("Invite people"))
         } footer: {
-            Text(CLB.tr("The link works for 7 days. Whoever opens it gets a 6-digit code; let them in only when it matches the one here."))
+            if overLan {
+                Text(CLB.tr("Send the link or let them scan the code. It works for 7 days, on this network, while Inkstead is open here. They get a 6-digit code; let them in only when it matches the one here."))
+            } else {
+                Text(CLB.tr("The link works for 7 days. Whoever opens it gets a 6-digit code; let them in only when it matches the one here."))
+            }
         }
     }
 
     private func load() async {
         name = store.backend?.displayName() ?? ""
         store.refreshCollab()
-        guard canManage, store.syncInfo.server != nil else { return }
+        guard canManage, canShare else { return }
         let found: [CollabInvite]? = try? await Task.detached(priority: .userInitiated) { [backend = UncheckedSendable(store.backend)] in
             try backend.value?.checkJoinRequests()
             return try backend.value?.invites()
@@ -180,7 +206,7 @@ struct ShareLibraryView: View {
     private func createInvite() {
         saveName()
         let role = newRole
-        let confirm = askFirst
+        let confirm = askFirst || overLan
         busy = true
         Task {
             defer { busy = false }

@@ -4,6 +4,8 @@ package org.inkstead.app.collab
 
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.SyncState
+import org.inkstead.app.library.SyncStatus
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -159,5 +161,17 @@ class CollabTextTest {
         val spans = listOf(AuthorSpan(0, 5, "a", "Ali", 1), AuthorSpan(5, 20, "s", "Sara", 2), AuthorSpan(30, 40, "a", "Ali", 1))
         assertEquals(listOf(AuthorSpan(0, 5, "a", "Ali", 1), AuthorSpan(5, 12, "s", "Sara", 2)), CollabText.clampSpans(spans, 12))
         assertEquals("Ali, Sara", CollabText.names(listOf(peer("a", "Ali", null), peer("s", "Sara", null))))
+    }
+
+    @Test
+    fun invitesOverTheLocalNetwork() {
+        assertTrue(CollabText.isLanInvite("inkstead://join?v=1&s=lan&k=abc&n=Bio&a=192.168.1.4%3A5000"))
+        assertFalse(CollabText.isLanInvite("inkstead://join?v=1&s=https%3A%2F%2Fsync.example.com&k=abc"))
+        assertFalse(CollabText.isLanInvite("https://example.com/?s=lan"))
+        val on = SyncStatus.Off.copy(state = SyncState.Online)
+        assertTrue(CollabText.sharesOverLan(on.copy(server = null)))
+        assertTrue(CollabText.sharesOverLan(on.copy(server = "lan")))
+        assertFalse(CollabText.sharesOverLan(on.copy(server = "https://sync.example.com")))
+        assertFalse(CollabText.sharesOverLan(SyncStatus.Off))
     }
 }

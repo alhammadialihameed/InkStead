@@ -164,8 +164,16 @@ panel is read-only.
   device. Also built, on iPad, Android and HarmonyOS:
   - LAN between people: members of a shared library find each other on the network and keep editing, and see each
     other's cursors and pens, without the server; a reader's changes stay with the reader. Tested in the core with
-    three people over a fake LAN after the server stopped. Joining still goes through the server (a LAN-only
-    invite needs a membership log kept by the devices, not built).
+    three people over a fake LAN after the server stopped.
+  - Joining over the LAN alone: a library without a server is shared and joined with the same link (naming the
+    inviting device's addresses, or its QR code) and 6-digit check; the keys come over a channel only the link
+    opens, and the devices keep the members and pass them on ([collaboration.md 3.3](docs/collaboration.md#33-without-a-server)).
+    Roles, removing someone with a new key, and new devices of members work without a server too. Tested in the
+    core with people in one process over loopback: joining and typing at once, a declined request and a forged
+    link, a cancelled request, an admin who goes to the background and rejoining, a restart, admins, readers,
+    removing someone, new devices of members. Clicked through on an iPad simulator with two people played by the
+    core (join with the code, an invite with its QR code made on the iPad, letting a third person in, typing).
+    Android and HarmonyOS pass their unit and hypium tests. A library with a server is still joined through it.
   - Mounts: a shared item shown in a folder of a library. Sharing leaves one where the item was; "Show in My
     library" puts a library shared with you there. Mounts follow folder renames and go to one's other devices.
   - Author colors: "Show authors" colors each person's text and strokes, attributed from signed envelopes, never

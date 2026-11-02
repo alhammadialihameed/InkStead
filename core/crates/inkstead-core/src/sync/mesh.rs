@@ -42,7 +42,7 @@ use super::{DeviceInfo, PairingRequest, SyncState};
 use crate::error::{Error, Result};
 use crate::util::{b64_encode, now_ms};
 
-const ROSTER_KEY: &str = "roster";
+pub(crate) const ROSTER_KEY: &str = "roster";
 const BASELINE_KEY: &str = "baseline";
 pub(crate) const LAN_ENABLED_KEY: &str = "lan_enabled";
 /// Local updates that arrive within this time are sealed together and go
@@ -271,6 +271,7 @@ impl Mesh {
         self.edit_roster(|r| changed = r.merge(other, &person))?;
         if changed {
             self.open_keys(engine)?;
+            super::collab::lan_roster_changed(engine);
             engine.notify_status_change();
         }
         let me = cfg.device().public.to_vec();
@@ -343,7 +344,9 @@ impl Mesh {
             for (epoch, sealed) in &boxes {
                 r.add_keybox(&identity, *epoch, device_pk, sealed);
             }
-        })
+        })?;
+        super::collab::lan_roster_changed(engine);
+        Ok(())
     }
 
     /// Removes a device without a server: a `REMOVE` entry and a new key
@@ -377,6 +380,7 @@ impl Mesh {
             }
         })?;
         engine.update_config(|c| c.shared.set_key(epoch, &key))?;
+        super::collab::lan_roster_changed(engine);
         if let Some(lan) = self.lan() {
             lan.drop_peer(device_pk);
         }
@@ -862,6 +866,7 @@ pub(crate) fn start(engine: &Arc<Engine>) {
     {
         engine.set_state_message(SyncState::Error, Some(e.to_string()));
     }
+    super::collab::load_lan(engine);
     // The sealer: local updates become envelopes and go to every link.
     let task = Arc::clone(engine);
     super::runtime().spawn(async move {

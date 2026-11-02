@@ -23,6 +23,7 @@ pub(crate) mod engine;
 pub(crate) mod follow;
 pub(crate) mod http;
 pub(crate) mod lan;
+pub(crate) mod memberlog;
 pub(crate) mod mesh;
 pub(crate) mod mount;
 pub(crate) mod pairing;
@@ -361,10 +362,14 @@ impl Library {
             .inner
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .replace(engine);
+            .replace(Arc::clone(&engine));
         if let Some(old) = old {
             old.stop();
         }
+        // The engine's own first look for files without a reference ran
+        // before the library knew the engine, so it did nothing; the next
+        // one is 20 seconds away.
+        engine.run_blobs();
         self.notify(ChangeKind::Status, None);
         Ok(())
     }

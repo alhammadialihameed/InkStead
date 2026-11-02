@@ -50,7 +50,7 @@ object NativeCollab : CollabSupport {
         ffiLibrariesIn(dir).map { SharedLibrary(path = it.path, id = it.id, name = it.name) }
 
     override fun parseInviteLink(link: String): InviteLinkInfo? =
-        ffiParseInviteLink(link)?.let { InviteLinkInfo(serverUrl = it.serverUrl, libraryName = it.libraryName) }
+        ffiParseInviteLink(link)?.let { InviteLinkInfo(serverUrl = it.serverUrl, libraryName = it.libraryName, overLan = it.overLan) }
 
     override fun startInviteJoin(
         link: String,

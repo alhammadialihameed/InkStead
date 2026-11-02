@@ -448,7 +448,7 @@ struct FolderScreen: View {
             EmptyView()
         }
         ExportMenu(path: entry.path, kind: entry.kind, controller: exchange)
-        if store.syncInfo.server != nil {
+        if store.syncInfo.isEnabled && (store.syncInfo.server != nil || LanPreference.isEnabled) {
             Button { store.collabSheet = .shareItem(entry) } label: {
                 Label(CLB.tr("Share with people…"), systemImage: "person.crop.circle.badge.plus")
             }

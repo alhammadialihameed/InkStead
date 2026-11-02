@@ -311,6 +311,12 @@ export struct JoinLinkView {
         Text($r('app.string.collab_join_note'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
+        if (this.overLan()) {
+          Text($r('app.string.collab_join_intro_lan'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .id('joinOverLan')
+        }
         if (this.failure.length > 0) {
           Text($r('app.string.collab_failed', this.failure))
             .fontSize(TypeSize.subhead)
@@ -369,6 +375,11 @@ export struct JoinLinkView {
             .layoutWeight(1)
         }
         .width('100%')
+        if (this.overLan()) {
+          Text($r('app.string.collab_join_wait_lan'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+        }
         Button($r('app.string.cancel'))
           .fontColor(this.c().accent)
           .backgroundColor(this.c().accentContainer)
@@ -385,6 +396,12 @@ export struct JoinLinkView {
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
+  }
+
+  /** A link to a library without a server: the inviting device must be on this network. */
+  private overLan(): boolean {
+    const parsed = parseInvite(this.link);
+    return parsed !== null && parsed.overLan === true;
   }
 
   private linkName(): string {

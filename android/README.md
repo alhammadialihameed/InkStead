@@ -375,6 +375,11 @@ collaboration API.
 - Presence: avatars of who has the note or notebook open, their cursors in a note, their pens on a page.
 - LAN: members of a shared library on the same network keep editing and seeing each other when the server is gone;
   this needs nothing in the app beyond the LAN switch of sync.
+- Without a server (sync over the same Wi-Fi only) the share sheet works too
+  ([collaboration.md 3.3](../docs/collaboration.md#33-without-a-server)): it says people join on this network while
+  the app is open, has no "Ask me before someone joins" (an admin always lets people in), and shows a new invite as
+  a QR code (`QrImage`) next to the link. The join screen says so for a LAN invite (`CollabText.isLanInvite`,
+  `InviteLinkInfo.overLan`).
 - In a shared library the people bar opens a menu: **Follow** someone (the notebook turns to their page and shows
   the part they see; a note scrolls to their place; scrolling or zooming by hand, writing, or the "Following ×"
   chip stops it), and **Show authors** (each person's text tinted and underlined, their strokes drawn again in
@@ -384,7 +389,8 @@ collaboration API.
   library is open.
 
 Checked here: `:app:compileDebugKotlin` with the bindings and `:app:testDebugUnitTest` (`CollabTextTest` covers the
-viewport and follow arithmetic, hand moves and author runs). Not run on an emulator with two people.
+viewport and follow arithmetic, hand moves, author runs and telling LAN invites apart). Not run on an emulator with
+two people.
 
 ## Custom toolbar, eye comfort and e-ink mode (M9)
 

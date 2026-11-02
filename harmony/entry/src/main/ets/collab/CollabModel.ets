@@ -21,6 +21,22 @@ export const INVITE_ROLES: MemberRole[] = ['editor', 'reader', 'admin'];
 export const INVITE_VALID_HOURS: number = 7 * 24;
 export const INVITE_MAX_USES: number = 0;
 
+/**
+ * True when the open library syncs without a server (`server` empty or "lan"): people join and
+ * work together over the local network only, and an admin always lets them in by hand
+ * (docs/collaboration.md 3.3).
+ */
+export function sharesOverLan(syncOn: boolean, server: string): boolean {
+  const s = server.trim().toLowerCase();
+  return syncOn && (s.length === 0 || s === 'lan');
+}
+
+/** True for an invite to a library without a server (`s=lan`), read from the link as it is. */
+export function isLanInvite(link: string): boolean {
+  const t = link.trim();
+  return (t.startsWith('inkstead://join?') || t.startsWith('https://inkstead.app/i/#')) && /[?&#]s=lan(&|$)/i.test(t);
+}
+
 function norm(value: string): string {
   return value.replace(/[_\-\s]/g, '').toLowerCase();
 }

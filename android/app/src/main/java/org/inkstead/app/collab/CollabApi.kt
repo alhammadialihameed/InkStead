@@ -6,6 +6,8 @@ import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.SyncStatus
+import org.inkstead.app.library.TransportText
 
 /*
  * Real-time collaboration (M8, SYN-24 to SYN-26), as in docs/collaboration.md. The app's copy of
@@ -135,7 +137,8 @@ data class Mount(
 data class SharedLibrary(val path: String, val id: String, val name: String)
 
 /** What an invite link names. */
-data class InviteLinkInfo(val serverUrl: String, val libraryName: String)
+/** [overLan]: a library without a server, joined over the local network (docs/collaboration.md 3.3). */
+data class InviteLinkInfo(val serverUrl: String, val libraryName: String, val overLan: Boolean = false)
 
 /** A join through an invite link: show [confirmCode], then call [wait] until it gives the library. */
 interface InviteJoin {
@@ -353,6 +356,21 @@ object CollabText {
             ?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() }
             ?.takeIf { it.isNotBlank() }
     }
+
+    /**
+     * True for an invite to a library without a server (`s=lan`), joined over the local network.
+     * The core's parser decides; this reads the link as it is.
+     */
+    fun isLanInvite(link: String): Boolean {
+        val query = link.trim().substringAfter('?', "").ifEmpty { link.trim().substringAfter('#', "") }
+        return looksLikeInvite(link) && query.split('&').any { it.equals("s=lan", ignoreCase = true) }
+    }
+
+    /**
+     * True when the open library syncs without a server: people join and work together over the
+     * local network only, and an admin always lets them in by hand.
+     */
+    fun sharesOverLan(status: SyncStatus): Boolean = status.isOn && TransportText.serverOf(status) == null
 
     /** "Share with people…" is for folders, Markdown notes and notebooks, not plain files. */
     fun canShareItem(item: LibraryItem): Boolean =

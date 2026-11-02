@@ -19,6 +19,7 @@ struct JoinInviteView: View {
     }
 
     private var linkLooksRight: Bool { CoreBridge.isInviteLink(link.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    private var overLan: Bool { CoreBridge.isLanInviteLink(link.trimmingCharacters(in: .whitespacesAndNewlines)) }
 
     var body: some View {
         NavigationStack {
@@ -33,6 +34,11 @@ struct JoinInviteView: View {
                                 .accessibilityIdentifier("collab.joinCode")
                             Text(CLB.tr("Tell the person who invited you this code. They see it too and let you in when it matches."))
                                 .foregroundStyle(.inkMuted)
+                            if overLan {
+                                Text(CLB.tr("Stay on this Wi-Fi and keep this screen open until you are in."))
+                                    .font(.footnote)
+                                    .foregroundStyle(.inkMuted)
+                            }
                             ProgressView()
                         }
                         .padding(.vertical, Tokens.Spacing.s2)
@@ -50,7 +56,12 @@ struct JoinInviteView: View {
                                 .foregroundStyle(.red)
                         }
                     } footer: {
-                        Text(CLB.tr("Paste the link someone sent you."))
+                        if overLan {
+                            Text(CLB.tr("This library has no server. You join over the local network: be on the same Wi-Fi as the person who invited you, with Inkstead open on their device."))
+                                .accessibilityIdentifier("collab.joinOverLan")
+                        } else {
+                            Text(CLB.tr("Paste the link someone sent you."))
+                        }
                     }
                     Section {
                         TextField(CLB.tr("Your name"), text: $name)

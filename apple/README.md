@@ -308,6 +308,11 @@ through `CollabBackend` (`Core/CollabTypes.swift`), with `StubCollab.swift` for 
 - Mounts: a folder lists the shared items shown in it (long press: Remove from this folder); tapping one opens its
   library and the item. The Libraries sheet has **Show in My library** next to each shared library while My library
   is open.
+- Without a server (sync over Same Wi-Fi only) the share sheet works too
+  ([collaboration.md 3.3](../docs/collaboration.md#33-without-a-server)): it says people join on this Wi-Fi while
+  Inkstead is open here, has no "Ask me before someone joins" (an admin always lets people in), and shows a new
+  invite as a QR code next to the link. The join screen says so for a LAN invite (`CoreBridge.isLanInviteLink`).
+  "Same Wi-Fi" has to be on for this device; otherwise the sheet says sharing needs sync.
 
 Checked here: the app builds with the core linked, and the unit tests pass except
 `BackupTests.testPasswordStaysInTheKeychain`, which needs a signed build for the Keychain (it failed before this
@@ -316,6 +321,14 @@ test `sara_as_a_peer_for_manual_testing` (`INKSTEAD_PEER_SERVER`, `INKSTEAD_PEER
 `cargo test -p inkstead-core --test collab sara_as_a_peer -- --ignored`): joining her library from the link, her
 pen on the page, Follow (the page held her moving part) and stopping it, Show authors in a note with her text and
 this iPad's in their own colors, and Show in My library with the mount opening her library.
+
+Joining over the LAN alone was clicked through on one iPad simulator with two people played by the core test
+`sara_over_the_lan_for_manual_testing` (`INKSTEAD_PEER_LINK_FILE`; `cargo test -p inkstead-core --test lan_join
+sara_over_the_lan -- --ignored --nocapture`): joining her serverless library from the pasted link (the same code on
+both sides, her note and lines arriving), the share sheet's LAN note, an invite made on the iPad as admin with its QR
+code, letting a third person in with the matching code, all three listing all three, and typing on the iPad reaching
+both. Screens: `~/Documents/Inkstead/inkstead-m8-screens/lan-join/ipad`. Opening an `inkstead://join` link while a
+note fills the screen did not show the join sheet (it did from the Libraries sheet); not looked into.
 
 ## Custom toolbar, eye comfort and e-ink mode (M9)
 

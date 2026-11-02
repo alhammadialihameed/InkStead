@@ -3,8 +3,8 @@
 How several people work in the same note or notebook at once and see each other's changes, cursors and pens live
 (SYN-24, SYN-25, SYN-26, M8). It builds on live sync between one person's devices: the protocol is in
 [sync-protocol.md](sync-protocol.md), the client side in [formats/sync-client.md](formats/sync-client.md). Code:
-`core/crates/inkstead-core/src/sync/collab.rs`, `sync/presence.rs`, `sync/follow.rs`, `sync/authors.rs` and
-`sync/mount.rs`; the server side is in
+`core/crates/inkstead-core/src/sync/collab.rs`, `sync/presence.rs`, `sync/follow.rs`, `sync/authors.rs`,
+`sync/mount.rs`, and for libraries without a server `sync/memberlog.rs` and `sync/lan/invite.rs`; the server side is in
 `sync-server/src/api/invites.rs`; the bindings are `collab.rs` in `inkstead-ffi` and `inkstead-ohos`.
 
 What this document adds to the protocol is listed under [Server additions](#server-additions). Everything else
@@ -58,7 +58,7 @@ picked from a fixed palette of 12 by the first byte of the person id.
 
 | Share | What happens |
 |---|---|
-| A whole library | The library's own space gets other members. Library settings > Share. Needs sync with a server. |
+| A whole library | The library's own space gets other members. Library settings > Share. Needs sync with a server, or sync over the local network ([3.3](#33-without-a-server)). |
 | A folder or a note (Markdown or notebook) | The core makes a new library from it (`share_item`) and the item moves there. |
 
 Sharing a folder or a note (`Library::share_item(path, target_dir, name)`):
@@ -166,6 +166,99 @@ The admin's confirmation is what makes this safe against someone who intercepts 
 on the two screens of the people who actually talk to each other, and the server can't make a request that opens
 under `invite_key`.
 
+### 3.3 Without a server
+
+A library that syncs over the local network only (sync turned on without a server address) can be shared too. Two
+people on the same network invite and join with the same link and 6-digit check, get the library key, and keep
+editing together over the LAN ([5](#5-transport-and-latency)), with no server anywhere. Code:
+`sync/memberlog.rs` (the members) and `sync/lan/invite.rs` (the join connection).
+
+**The members, kept by the devices.** Without a server nobody stores the membership log, so every device of every
+member keeps it, in its sync store (`lan_members`):
+
+```json
+{ "entries": [{"entry": "<b64 MembershipEntry>", "sig": "<b64>"}],
+  "rosters": {"<b64 person id>": <roster>},
+  "keyboxes": [{"epoch": 2, "device": "<b64>", "sealed": "<b64>", "signer": "<b64 person>", "sig": "<b64>"}] }
+```
+
+- `entries` are the same signed entries as on a server and are replayed with the same checks
+  ([4](#4-roles-and-checks)). The log starts when the owner makes the first invite. Its first entry has `at_ms` 0,
+  so it is the same bytes on every device of the owner (Ed25519 signatures are deterministic).
+- `rosters` are the members' own device lists: the roster each person's devices already keep for LAN sync
+  ([formats/lan-sync.md](formats/lan-sync.md)), signed by that person's identity key. A list is taken only for a
+  person the log added, and only entries that person signed.
+- `keyboxes` carry a new library key to other people's devices after someone was removed ([9](#9-removing-people-and-stopping-sharing)):
+  the key sealed for a device's box key, signed by the person who sealed it
+  (`keybox_signing_bytes`, as in the roster). A device takes one only from a person who is an owner or admin in the
+  log now, so a removed admin can't hand out a key.
+
+Devices pass these on in every LAN session: in `Hello` (field `members`), before each side checks who the other
+device is, so a device that joined lately is let in by a member who has not met the admin since; and in message type
+11 whenever they change. A device merges what it is shown and keeps one log:
+
+- a log whose first entry differs from its own is never taken (someone else's library);
+- of two logs where one extends the other, the longer;
+- otherwise (two admins changed the members while apart) the branch whose first entry of its own was signed by the
+  higher role (owner over admin), then the one whose entry has the smaller BLAKE3 hash. Every device picks the same
+  branch. The device whose entries lost writes them again on top of the winner, as far as they still change
+  something and its person still may: a join confirmed on the losing side is not lost.
+
+**The link** has `s=lan` and the inviting device's addresses (`ip:port`, comma-separated, as in a LAN pairing offer;
+loopback last):
+
+```text
+inkstead://join?v=1&s=lan&k=<b64 secret>&n=<library name>&a=<addresses>
+```
+
+The invite is a synced setting `collab.invite.<invite_id>` as with a server, with `"lan": true`, `"max"` (uses
+allowed) and `"used"`, since no server counts the uses; it expires the same way and revoking empties it. An admin
+always confirms a LAN request (`confirm` is ignored). `Library::invites()` gives each link with the device's
+addresses as they are now, so a link made before the address changed can be sent again.
+
+**Joining.** The person who joins:
+
+1. makes a new identity, device and box key (a person per library, [1](#1-model)) and a roster with an `ADD` for
+   this device, signed by the new identity;
+2. connects to the first address that answers, sends `J` and the 16-byte `invite_id`, and runs
+   `Noise_NNpsk0_25519_ChaChaPoly_BLAKE2s` with the PSK `BLAKE3-derive-key("inkstead invite lan v1", k)` and the
+   prologue `"inkstead-lan-join-v1" ‖ invite_id`. A device that has no open invite with that id closes the
+   connection, and without `k` the handshake fails, so only someone with the link gets through;
+3. sends the request, JSON: `{"v": 1, "request": <b64, 16 bytes>, "person", "device", "box", "name", "platform",
+   "roster"}`.
+
+The inviting device (any device of an owner or admin that has the invite in its settings and LAN sync on) checks that
+the roster is signed by `person` and lists `device` with `box`, answers `{"v": 1, "wait": true, "role", "name"}`, and
+shows the request in `join_requests()`, with the 6-digit code computed as for a server (`k`, `request`, `person`). On
+`answer_join_request(id, true)` it appends the signed `ADD` with the invite's role, keeps the newcomer's roster,
+writes their name and color (`collab.person.*`), counts the use, and answers on the same connection:
+
+```json
+{"v": 1, "accept": true, "space": "<b64>", "library": "<id>", "name": "Biology", "owner": "<b64 person>",
+ "keys": [{"epoch": 1, "sealed": "<b64, sealed to the new box key>"}], "members": { ... as above ... }}
+```
+
+or `{"v": 1, "accept": false}`. The joining device checks that the members' log lists its person, opens the keys,
+stores the members, its roster and the address that answered (`lan_hints`), and opens the library, which connects
+to the inviting device directly and syncs from nothing, as after a LAN pairing. An editor or admin then writes their
+own name.
+
+A request lives as long as its connection: when the person who joins cancels, or the inviting app goes to the
+background (LAN sync stops), the connection closes, the request leaves the admin's screen and the joining screen says
+the connection was lost. The invite (unused) can be opened again. A request waits at most 10 minutes.
+
+**Roles, removing and leaving** work as with a server, from the log the devices keep: owners and admins change roles
+(`set_member_role`) and remove people (`remove_member`), which appends `REMOVE` and makes a new library key (epoch +
+1) sealed for every remaining device in `keyboxes`. Devices end LAN sessions with devices that are no longer in the
+library. A removed person's devices learn it from the next device that still talks to them (the members in its
+`Hello`), say so in the sync status, and keep a copy of what they had.
+
+**Safety.** The members travel inside Noise, between devices that know the library's space id; everything in them is
+signed, and checked against a log whose first entry is fixed, so a device can't make itself a member or another
+person's device. A device that keeps no log yet (the owner's other devices before the first invite, or a device a
+member adds later) takes one only from a device of its own person; a person who joined gets the log with the
+answer. What a passer-by learns is what LAN discovery already shows: nothing ([formats/lan-sync.md](formats/lan-sync.md)).
+
 ## 4. Roles and checks
 
 | Role | Read | Edit | Invite, change roles, remove | Delete the space |
@@ -212,8 +305,8 @@ Edits travel as they do between one person's devices, so there is nothing new on
   so a reader's changes stay on the reader's device over the LAN too. Presence goes over the LAN in message type 10
   while the server connection is not live; with both, the server sends it and the LAN gets the same messages, which
   a receiver takes once (`s`). With the server gone, members on one network keep editing and seeing each other;
-  what changed reaches the server when it is back. Joining still needs the server: see
-  [12](#12-not-in-version-1).
+  what changed reaches the server when it is back. A library without a server is joined over the LAN too
+  ([3.3](#33-without-a-server)).
 - **Cloud folders** (SYN-29) are too slow for live work; a shared library doesn't use them.
 
 Ephemeral messages (presence, cursors, pens) go through the server's `Awareness` relay, which forwards without
@@ -348,7 +441,8 @@ Collaboration does not change offline work:
 - Edits made offline stay in the outbox and are pushed when the device is back; the CRDT merges them with what the
   others did meanwhile. A person who comes back after a week sees everything merged, nothing lost.
 - Presence is never queued: offline devices simply don't appear, and stale peers disappear after 30 s.
-- Invites need the server: creating one, joining, and confirming. A join request made while the admin is offline
+- Invites need the server (or, for a library without one, the inviting device on the same network,
+  [3.3](#33-without-a-server)): creating one, joining, and confirming. A join request made while the admin is offline
   waits on the server until an admin device comes online (it looks every 10 s while an invite is open; the app can
   ask at once with `check_join_requests`).
 - The members as last checked are kept in the cache, so a shared library knows its people and their devices while
@@ -409,10 +503,16 @@ The hosted service (accounts and subscriptions, not part of this work) needs onl
 
 ## 12. Not in version 1
 
-- **Joining over the LAN alone.** Members of a shared library work together over the LAN without the server
-  ([5](#5-transport-and-latency)), but the library has to be shared, and joined, through a server first: the
-  membership log that says who may write lives on the server. A LAN-only invite would carry the join request over
-  the pairing channel (SYN-09) and would need a membership log kept and gossiped by the devices themselves.
+- **Joining a library that has a server over the LAN alone.** A library without a server is joined over the LAN
+  ([3.3](#33-without-a-server)); one with a server is joined through it, since its membership log lives there. Its
+  members still work together over the LAN when the server is gone ([5](#5-transport-and-latency)).
+- **Without a server: invites without a confirmation**, and invites answered by a device that isn't on the network.
+  A LAN invite needs an owner's or admin's device with Inkstead open on the same network.
+- **Without a server: a removal by an admin is not final against another admin who works apart.** Owners' entries
+  win over admins' when the log branches ([3.3](#33-without-a-server)), but of two admins, a removed one who changes
+  the members while apart from everyone can make a branch that wins on the hash. Only an owner's removal is final.
+- **Without a server: a removed person still recognizes the LAN service of the library** (the hourly tag uses the
+  first key) and can try to connect; the other devices refuse them.
 - **A mount's content in the tree it is shown in**: search, links and the graph don't reach into a mount, and
   dragging a "Shared with me" item into a folder is done with "Show in My library" instead.
 - **Roles at the time of a message** instead of the current role (needs the membership index in each envelope).

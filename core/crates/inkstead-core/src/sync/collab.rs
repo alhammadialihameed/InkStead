@@ -10,7 +10,7 @@
 //! their signed device lists, never taken from the server), how they get
 //! in, and what they see of each other right now.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, Weak};
@@ -28,7 +28,9 @@ use super::config::{Shared, SyncConfig};
 use super::crypto::{BoxKey, decrypt, encrypt, random, seal};
 use super::engine::Engine;
 use super::http::{Api, parse_device_list};
+use super::memberlog::{self, LanMembers};
 use super::presence::{self, CursorRange, PagePoint, Peer};
+use super::roster::Roster;
 use super::{finish_join, register_person, runtime, upload_recovery};
 use crate::cache::Cache;
 use crate::error::{Error, Result};
@@ -170,9 +172,13 @@ pub struct JoinRequest {
 /// What an invite link says before joining.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InviteLink {
+    /// Empty for an invite over the local network.
     pub server_url: String,
     /// From the link, for the screen only (not checked).
     pub library_name: String,
+    /// The library has no server: joining needs the inviting device on
+    /// the same network (`docs/collaboration.md` 3.3).
+    pub over_lan: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -267,7 +273,33 @@ struct InviteSecret {
     k: String,
     role: String,
     exp: i64,
+    /// An invite of a library without a server, answered over the LAN.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    lan: bool,
+    /// LAN invites count their uses here: no server does.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    max: u32,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    used: u32,
 }
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+impl InviteSecret {
+    fn open_on_lan(&self) -> bool {
+        self.lan && self.exp > now_ms() && self.used < self.max.max(1)
+    }
+
+    fn secret(&self) -> Option<[u8; 32]> {
+        b64_decode(&self.k).and_then(|k| <[u8; 32]>::try_from(k).ok())
+    }
+}
+
+/// A yes or no for a join request that came over the LAN, and where the
+/// outcome goes.
+type LanAnswer = (bool, tokio::sync::oneshot::Sender<Result<()>>);
 
 /// The collaboration state of one library's engine.
 pub(crate) struct Collab {
@@ -298,6 +330,13 @@ pub(crate) struct Collab {
     /// The person this device follows ("Follow", `docs/collaboration.md`
     /// 6.5).
     pub(crate) following: Mutex<Option<Vec<u8>>>,
+    /// The members as the devices keep them, in a library shared without a
+    /// server (`docs/collaboration.md` 3.3).
+    lan: Mutex<Option<LanMembers>>,
+    /// Bumped when those changed: the LAN sessions pass them on.
+    pub(crate) members_changed: tokio::sync::watch::Sender<u64>,
+    /// Join requests over the LAN waiting for the user, by request id.
+    lan_answers: Mutex<HashMap<Vec<u8>, tokio::sync::oneshot::Sender<LanAnswer>>>,
 }
 
 impl Collab {
@@ -321,6 +360,9 @@ impl Collab {
             lan_wake: Notify::new(),
             lan_out: tokio::sync::broadcast::channel(64).0,
             following: Mutex::new(None),
+            lan: Mutex::new(None),
+            members_changed: tokio::sync::watch::channel(0).0,
+            lan_answers: Mutex::new(HashMap::new()),
         }
     }
 
@@ -446,6 +488,33 @@ fn ad(prefix: &[u8], invite_id: &[u8], request_id: &[u8]) -> Vec<u8> {
 
 /// The link for an invite (`docs/collaboration.md` 3.1).
 fn invite_link(server_url: &str, secret: &[u8; 32], library_name: &str) -> String {
+    link_with(server_url, secret, library_name, &[])
+}
+
+/// The link for an invite over the LAN: `s=lan` and this device's
+/// addresses (`docs/collaboration.md` 3.3).
+fn lan_invite_link(engine: &Engine, secret: &[u8; 32]) -> Result<String> {
+    let lan = engine.mesh.lan().ok_or_else(|| {
+        Error::InvalidArgument(
+            "Sync over this network is off or paused; turn it on to invite people without a server."
+                .into(),
+        )
+    })?;
+    let addresses = super::lan::local_addresses(lan.port);
+    Ok(link_with(
+        LAN_SERVER,
+        secret,
+        &engine.config().shared.library_name,
+        &addresses,
+    ))
+}
+
+fn link_with(
+    server_url: &str,
+    secret: &[u8; 32],
+    library_name: &str,
+    addresses: &[String],
+) -> String {
     let mut url = reqwest::Url::parse(&format!("{LINK_SCHEME}://{LINK_HOST}"))
         .unwrap_or_else(|_| unreachable!("a fixed URL parses"));
     url.query_pairs_mut()
@@ -453,13 +522,22 @@ fn invite_link(server_url: &str, secret: &[u8; 32], library_name: &str) -> Strin
         .append_pair("s", server_url)
         .append_pair("k", &b64_encode(secret))
         .append_pair("n", library_name);
+    if !addresses.is_empty() {
+        url.query_pairs_mut().append_pair("a", &addresses.join(","));
+    }
     url.to_string()
 }
 
+/// `s` of a link to a library without a server.
+const LAN_SERVER: &str = "lan";
+
 struct ParsedLink {
+    /// `lan` for an invite over the LAN.
     server_url: String,
     secret: [u8; 32],
     name: String,
+    /// Where the inviting device listens (LAN invites only).
+    addresses: Vec<String>,
 }
 
 fn parse_link(link: &str) -> Option<ParsedLink> {
@@ -483,11 +561,26 @@ fn parse_link(link: &str) -> Option<ParsedLink> {
         return None;
     }
     let secret: [u8; 32] = b64_decode(&get("k")?)?.try_into().ok()?;
-    let server_url = super::http::normalize_server_url(&get("s")?).ok()?;
+    let s = get("s")?;
+    let server_url = if s == LAN_SERVER {
+        s
+    } else {
+        super::http::normalize_server_url(&s).ok()?
+    };
+    let addresses = get("a")
+        .map(|a| {
+            a.split(',')
+                .map(str::trim)
+                .filter(|a| !a.is_empty())
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default();
     Some(ParsedLink {
         server_url,
         secret,
         name: get("n").unwrap_or_default(),
+        addresses,
     })
 }
 
@@ -539,19 +632,27 @@ pub fn libraries_in(dir: &Path) -> Vec<LibraryFolder> {
 
 /// What an invite link names, or `None` for anything that is not one.
 pub fn parse_invite_link(link: &str) -> Option<InviteLink> {
-    parse_link(link).map(|l| InviteLink {
-        server_url: l.server_url,
-        library_name: l.name,
+    parse_link(link).map(|l| {
+        let over_lan = l.server_url == LAN_SERVER;
+        InviteLink {
+            server_url: if over_lan {
+                String::new()
+            } else {
+                l.server_url
+            },
+            library_name: l.name,
+            over_lan,
+        }
     })
 }
 
 /// Roles by person, the next index and the head hash of a membership log.
-type Replayed = (BTreeMap<Vec<u8>, i32>, u64, Vec<u8>);
+pub(crate) type Replayed = (BTreeMap<Vec<u8>, i32>, u64, Vec<u8>);
 
 /// Replays the membership log (`docs/collaboration.md` 4): every entry
 /// signed by someone who could make it at that point. Returns the roles,
 /// the next index and the head hash.
-fn replay_membership(v: &Value) -> Result<Replayed> {
+pub(crate) fn replay_membership(v: &Value) -> Result<Replayed> {
     let bad = |what: &str| Error::Sync(format!("the membership log {what}"));
     let mut roles: BTreeMap<Vec<u8>, i32> = BTreeMap::new();
     let mut prev: Vec<u8> = Vec::new();
@@ -1077,6 +1178,429 @@ pub(crate) fn start(engine: &Arc<Engine>) {
     });
 }
 
+// A library shared without a server (`docs/collaboration.md` 3.3): the
+// devices keep the members, and join requests come over the LAN.
+
+/// Loads the members a library without a server keeps, when it has any.
+pub(crate) fn load_lan(engine: &Engine) {
+    if engine.has_server() {
+        return;
+    }
+    let Some(stored) = engine
+        .mesh
+        .store
+        .get(memberlog::STORE_KEY)
+        .and_then(|b| LanMembers::from_bytes(&b))
+    else {
+        return;
+    };
+    *engine.collab.lan.lock().unwrap_or_else(|e| e.into_inner()) = Some(stored);
+    let _ = lan_update(engine, |_| Ok(()));
+    let loaded = engine
+        .collab
+        .lan
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    if let Some(m) = loaded {
+        apply_lan(engine, &m);
+    }
+}
+
+/// Changes the members kept on this device, then stores them, works out
+/// who may connect and write, and tells the LAN sessions. This person's
+/// own device list goes in each time.
+fn lan_update<R>(engine: &Engine, f: impl FnOnce(&mut LanMembers) -> Result<R>) -> Result<R> {
+    let me = engine.config().shared.person_id();
+    let roster = engine.mesh.roster();
+    let (out, state) = {
+        let mut slot = engine.collab.lan.lock().unwrap_or_else(|e| e.into_inner());
+        let before = slot.clone();
+        let mut m = before.clone().unwrap_or_default();
+        let out = f(&mut m)?;
+        if m.entries.is_empty() {
+            return Ok(out);
+        }
+        m.set_own_roster(&me, &roster);
+        let changed = before.as_ref() != Some(&m);
+        *slot = Some(m.clone());
+        (out, changed.then_some(m))
+    };
+    if let Some(m) = state {
+        apply_lan(engine, &m);
+    }
+    Ok(out)
+}
+
+fn apply_lan(engine: &Engine, m: &LanMembers) {
+    let _ = engine.mesh.store.set(memberlog::STORE_KEY, &m.to_bytes());
+    if let Some((known, next_idx, head)) = m.known() {
+        let members = Members {
+            list: known
+                .into_iter()
+                .map(|k| KnownMember {
+                    person: b64_encode(&k.person),
+                    role: k.role,
+                    devices: k
+                        .devices
+                        .iter()
+                        .map(|d| KnownDevice {
+                            device: b64_encode(&d.device_pk),
+                            box_pk: b64_encode(&d.box_pk),
+                            revoked: d.removed,
+                            online: false,
+                        })
+                        .collect(),
+                })
+                .collect(),
+            next_idx,
+            head_hash: b64_encode(&head),
+        };
+        let changed = {
+            let mut slot = engine
+                .collab
+                .members
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            let changed = slot.as_ref() != Some(&members);
+            *slot = Some(members.clone());
+            changed
+        };
+        if changed {
+            let _ = engine.cache.set(
+                MEMBERS_KEY,
+                &serde_json::to_vec(&members).unwrap_or_default(),
+            );
+            if let Some(lib) = engine.lib_arc() {
+                lib.notify(ChangeKind::Members, None);
+            }
+        }
+    }
+    // A new library key an owner or admin sealed for this device.
+    let cfg = engine.config();
+    let found: Vec<(u32, [u8; 32])> = m
+        .keys_for(&cfg.device().public, &cfg.boxes())
+        .into_iter()
+        .filter(|(epoch, _)| cfg.shared.key(*epoch).is_none())
+        .collect();
+    if !found.is_empty() {
+        let _ = engine.update_config(|c| {
+            for (epoch, key) in &found {
+                c.shared.set_key(*epoch, key);
+            }
+        });
+        engine.mesh.wake_links();
+    }
+    // Sessions with devices that are no longer in the library end.
+    if let Some(lan) = engine.mesh.lan() {
+        let own = engine.mesh.active_members(engine);
+        for device in lan.connected_devices() {
+            if !own.contains_key(&device) && engine.collab.person_of(&device).is_none() {
+                lan.drop_peer(&device);
+            }
+        }
+    }
+    if m.removed(&cfg.shared.person_id()) {
+        engine.set_state_message(
+            super::SyncState::Error,
+            Some(
+                "You were removed from this shared library. Your copy stays on this device.".into(),
+            ),
+        );
+    }
+    engine.collab.members_changed.send_modify(|v| *v += 1);
+}
+
+/// The members to pass on to a LAN peer, when this library keeps any.
+pub(crate) fn lan_state(engine: &Engine) -> Option<LanMembers> {
+    if engine.has_server() {
+        return None;
+    }
+    lan_update(engine, |_| Ok(())).ok()?;
+    engine
+        .collab
+        .lan
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
+/// Takes in the members a LAN peer knows. A device that keeps no members
+/// yet takes them only from a device of its own person: its first entry
+/// is what pins the library's owner.
+pub(crate) fn lan_merge(engine: &Engine, other: &LanMembers, from_own_device: bool) {
+    if engine.has_server() || other.entries.is_empty() {
+        return;
+    }
+    let has_log = engine
+        .collab
+        .lan
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_some_and(|m| !m.entries.is_empty());
+    if !has_log && !from_own_device {
+        return;
+    }
+    let identity = engine.config().shared.identity();
+    let _ = lan_update(engine, |m| {
+        // A device of a member that made an invite before it met its own
+        // other devices founded a log of its own; theirs is the real one.
+        if from_own_device
+            && m.entries == [memberlog::genesis(&identity)]
+            && other.entries.first() != m.entries.first()
+        {
+            m.entries.clear();
+        }
+        m.merge(other, Some(&identity), now_ms());
+        Ok(())
+    });
+}
+
+/// This device's own device list changed (a device added or removed).
+pub(crate) fn lan_roster_changed(engine: &Engine) {
+    if !engine.has_server() {
+        let _ = lan_update(engine, |_| Ok(()));
+    }
+}
+
+fn stored_invite(lib: &Library, invite_id: &str) -> Option<InviteSecret> {
+    lib.setting(&format!("{INVITE_SETTING}{invite_id}"))
+        .ok()
+        .flatten()
+        .and_then(|s| serde_json::from_str::<InviteSecret>(&s).ok())
+}
+
+/// An open invite, as the device answering a join connection sees it.
+pub(crate) struct LanInvite {
+    pub secret: [u8; 32],
+    pub role: MemberRole,
+}
+
+/// The invite `invite_id` when it is open, over the LAN, and this person
+/// may let people in.
+pub(crate) fn open_lan_invite(engine: &Engine, invite_id: &[u8]) -> Option<LanInvite> {
+    if engine.has_server() || !my_role(engine).is_some_and(MemberRole::can_manage) {
+        return None;
+    }
+    let lib = engine.lib_arc()?;
+    let stored = stored_invite(&lib, &b64_encode(invite_id)).filter(InviteSecret::open_on_lan)?;
+    let secret = stored.secret()?;
+    if invite_id_of(&secret) != invite_id {
+        return None;
+    }
+    Some(LanInvite {
+        secret,
+        role: MemberRole::from_name(&stored.role).unwrap_or(MemberRole::Reader),
+    })
+}
+
+/// A join request that came over the LAN and waits for the user.
+pub(crate) struct LanWaiting {
+    pub request_id: Vec<u8>,
+    pub library_name: String,
+    pending: Pending,
+    roster: Roster,
+}
+
+/// Checks a join request that came over the LAN and lists it for the
+/// user ([`Library::join_requests`]).
+pub(crate) fn lan_request(
+    engine: &Engine,
+    invite_id: &[u8; 16],
+    invite: &LanInvite,
+    v: &Value,
+) -> Result<(LanWaiting, tokio::sync::oneshot::Receiver<LanAnswer>)> {
+    let bad = || Error::Sync("the join request can't be read".into());
+    let get = |key: &str, len: usize| {
+        v[key]
+            .as_str()
+            .and_then(b64_decode)
+            .filter(|b| b.len() == len)
+            .ok_or_else(bad)
+    };
+    if v["v"].as_u64() != Some(1) {
+        return Err(bad());
+    }
+    let (request_id, person, device, box_pk) = (
+        get("request", 16)?,
+        get("person", 32)?,
+        get("device", 32)?,
+        get("box", 32)?,
+    );
+    let roster: Roster = serde_json::from_value(v["roster"].clone()).map_err(|_| bad())?;
+    // The device that asks is in the person's own signed list.
+    let listed = roster
+        .members(&person)
+        .iter()
+        .any(|d| d.device_pk == device && d.box_pk == box_pk && !d.removed);
+    if !listed {
+        return Err(bad());
+    }
+    let text = |key: &str, max: usize| -> String {
+        v[key]
+            .as_str()
+            .unwrap_or_default()
+            .trim()
+            .chars()
+            .take(max)
+            .collect()
+    };
+    let pending = Pending {
+        confirm_code: join_confirm_code(&invite.secret, &request_id, &person),
+        request_id: request_id.clone(),
+        invite_id: invite_id.to_vec(),
+        person,
+        device,
+        box_pk,
+        name: text("name", 80),
+        platform: text("platform", 32),
+        role: invite.role,
+        created_ms: now_ms(),
+        invite_key: invite_key_of(&invite.secret),
+    };
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    {
+        let mut requests = engine
+            .collab
+            .requests
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if requests.iter().any(|p| p.request_id == request_id) {
+            return Err(Error::Sync("this request is already waiting".into()));
+        }
+        requests.push(pending.clone());
+    }
+    engine
+        .collab
+        .lan_answers
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(request_id.clone(), tx);
+    if let Some(lib) = engine.lib_arc() {
+        lib.notify(ChangeKind::Members, None);
+    }
+    Ok((
+        LanWaiting {
+            request_id,
+            library_name: engine.config().shared.library_name,
+            pending,
+            roster,
+        },
+        rx,
+    ))
+}
+
+/// Lets the person of a LAN join request in: the `ADD` entry, their device
+/// list, their name, and the answer with the library keys sealed for their
+/// device and the members.
+pub(crate) fn accept_lan(engine: &Engine, w: &LanWaiting) -> Result<Value> {
+    let lib = engine
+        .lib_arc()
+        .ok_or_else(|| Error::Sync("the library is closed".into()))?;
+    let p = &w.pending;
+    let invite_id = b64_encode(&p.invite_id);
+    let mut stored = stored_invite(&lib, &invite_id)
+        .filter(InviteSecret::open_on_lan)
+        .ok_or_else(|| Error::Sync("This invite was closed or used up meanwhile.".into()))?;
+    let cfg = engine.config();
+    let identity = cfg.shared.identity();
+    lan_update(engine, |m| {
+        let known = m.replay().is_ok_and(|r| r.roles.contains_key(&p.person));
+        if !known {
+            m.append(
+                &identity,
+                MemberAction::Add,
+                &p.person,
+                p.role.to_pb(),
+                now_ms(),
+            )?;
+        }
+        m.add_roster(&p.person, &w.roster);
+        Ok(())
+    })?;
+    // Their name and color, so everyone sees who joined (a reader can't
+    // write it themselves).
+    let pid = b64_encode(&p.person);
+    let _ = lib.set_setting(
+        &format!("{PERSON_SETTING}{pid}"),
+        &json!({"name": p.name, "color": color_of(&p.person)}).to_string(),
+    );
+    stored.used += 1;
+    lib.set_setting(
+        &format!("{INVITE_SETTING}{invite_id}"),
+        &serde_json::to_string(&stored).unwrap_or_default(),
+    )?;
+    let mut keys = Vec::new();
+    for epoch in cfg.shared.keys.keys() {
+        if let Some(key) = cfg.shared.key(*epoch) {
+            keys.push(json!({"epoch": epoch, "sealed": b64_encode(&seal(&key, &p.box_pk)?)}));
+        }
+    }
+    let members = lan_state(engine).unwrap_or_default();
+    let owner = members
+        .known()
+        .and_then(|(list, _, _)| {
+            list.into_iter()
+                .find(|k| k.role == Role::Owner as i32)
+                .map(|k| b64_encode(&k.person))
+        })
+        .unwrap_or_default();
+    Ok(json!({
+        "v": 1,
+        "accept": true,
+        "space": b64_encode(&cfg.shared.space_id),
+        "library": cfg.shared.library_id,
+        "name": cfg.shared.library_name,
+        "owner": owner,
+        "keys": keys,
+        "members": members,
+    }))
+}
+
+/// A LAN join request is answered or gone.
+pub(crate) fn drop_lan_request(engine: &Engine, request_id: &[u8]) {
+    engine
+        .collab
+        .lan_answers
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(request_id);
+    remove_pending(engine, request_id);
+}
+
+/// Removes someone without a server: the `REMOVE` entry and a new library
+/// key sealed for every device of everyone who stays.
+fn remove_on_lan(engine: &Engine, person: &[u8]) -> Result<()> {
+    let cfg = engine.config();
+    let identity = cfg.shared.identity();
+    let epoch = cfg.shared.current_epoch() + 1;
+    let key: [u8; 32] = random();
+    let me = cfg.device().public;
+    lan_update(engine, |m| {
+        m.append(
+            &identity,
+            MemberAction::Remove,
+            person,
+            Role::Unspecified,
+            now_ms(),
+        )?;
+        let (known, _, _) = m
+            .known()
+            .ok_or_else(|| Error::Sync("the members can't be read".into()))?;
+        for k in known {
+            for d in k.devices.iter().filter(|d| !d.removed && d.device_pk != me) {
+                m.add_keybox(&identity, epoch, &d.device_pk, &seal(&key, &d.box_pk)?);
+            }
+        }
+        Ok(())
+    })?;
+    engine.update_config(|c| c.shared.set_key(epoch, &key))?;
+    engine.mesh.wake_links();
+    engine.notify_status_change();
+    Ok(())
+}
+
 fn block<T>(f: impl std::future::Future<Output = Result<T>>) -> Result<T> {
     runtime().block_on(f)
 }
@@ -1086,9 +1610,9 @@ impl Library {
         let engine = self
             .sync_engine()
             .ok_or_else(|| Error::InvalidArgument("sync is off for this library".into()))?;
-        if !engine.has_server() {
+        if !engine.has_server() && !super::mesh::lan_enabled(&engine) {
             return Err(Error::InvalidArgument(
-                "Sharing needs sync with a server (LAN and cloud folders only connect your own devices)."
+                "Sharing needs sync with a server, or sync over this network (cloud folders only connect your own devices)."
                     .into(),
             ));
         }
@@ -1098,6 +1622,9 @@ impl Library {
     /// Waits until the library is registered on the server and live.
     fn collab_ready(&self) -> Result<Arc<Engine>> {
         let engine = self.collab_engine()?;
+        if !engine.has_server() {
+            return Ok(engine);
+        }
         if !engine.config().registered || engine.server_state() != super::SyncState::Online {
             let live = runtime().block_on(engine.wait_live(Duration::from_secs(30)));
             if !live || !engine.config().registered {
@@ -1196,6 +1723,7 @@ impl Library {
                 online: true,
             }];
         };
+        let connected = engine.mesh.lan_connected();
         let mut out: Vec<Member> = members
             .list
             .iter()
@@ -1208,7 +1736,13 @@ impl Library {
                 };
                 Some(Member {
                     this_person: m.person == me,
-                    online: m.person == me || m.devices.iter().any(|d| d.online && !d.revoked),
+                    online: m.person == me
+                        || m.devices.iter().any(|d| {
+                            !d.revoked
+                                && (d.online
+                                    || b64_decode(&d.device)
+                                        .is_some_and(|k| connected.contains(&k)))
+                        }),
                     role: MemberRole::from_pb(m.role)?,
                     person_id: m.person.clone(),
                     name,
@@ -1230,6 +1764,9 @@ impl Library {
     /// Reads the members from the server now.
     pub fn refresh_members(&self) -> Result<()> {
         let engine = self.collab_ready()?;
+        if !engine.has_server() {
+            return lan_update(&engine, |_| Ok(()));
+        }
         block(refresh_members(&engine))
     }
 
@@ -1246,6 +1783,9 @@ impl Library {
             return Err(Error::InvalidArgument("nobody is invited as owner".into()));
         }
         let engine = self.collab_ready()?;
+        if !engine.has_server() {
+            return self.create_lan_invite(&engine, role, valid_hours, max_uses);
+        }
         let cfg = engine.config();
         let secret: [u8; 32] = random();
         let invite_id = invite_id_of(&secret);
@@ -1276,6 +1816,9 @@ impl Library {
                 k: b64_encode(&secret),
                 role: role.as_str().to_owned(),
                 exp: expires_ms,
+                lan: false,
+                max: 0,
+                used: 0,
             })
             .unwrap_or_default(),
         )?;
@@ -1309,6 +1852,9 @@ impl Library {
     /// The open invites. Blocks on the network.
     pub fn invites(&self) -> Result<Vec<Invite>> {
         let engine = self.collab_ready()?;
+        if !engine.has_server() {
+            return self.lan_invites(&engine);
+        }
         let cfg = engine.config();
         let v = block(async {
             let token = engine.api.device_token(&cfg.device()).await?;
@@ -1360,6 +1906,11 @@ impl Library {
     pub fn revoke_invite(&self, id: &str) -> Result<()> {
         let engine = self.collab_ready()?;
         let cfg = engine.config();
+        if !engine.has_server() {
+            self.set_setting(&format!("{INVITE_SETTING}{id}"), "")?;
+            self.notify(ChangeKind::Members, None);
+            return Ok(());
+        }
         block(async {
             let token = engine.api.device_token(&cfg.device()).await?;
             engine
@@ -1405,6 +1956,10 @@ impl Library {
     /// Looks for join requests now instead of within 10 seconds.
     pub fn check_join_requests(&self) -> Result<()> {
         let engine = self.collab_ready()?;
+        if !engine.has_server() {
+            // Requests over the LAN show as they arrive.
+            return Ok(());
+        }
         block(async {
             refresh_members(&engine).await?;
             poll_requests(&engine).await
@@ -1423,6 +1978,9 @@ impl Library {
             .find(|p| b64_encode(&p.request_id) == id)
             .cloned()
             .ok_or_else(|| Error::InvalidArgument("that request is no longer waiting".into()))?;
+        if !engine.has_server() {
+            return answer_on_lan(&engine, &pending.request_id, accept);
+        }
         block(async {
             if accept {
                 accept_pending(&engine, &pending).await
@@ -1448,6 +2006,18 @@ impl Library {
     pub fn set_member_role(&self, person_id: &str, role: MemberRole) -> Result<()> {
         let engine = self.collab_ready()?;
         let person = person_arg(person_id)?;
+        if !engine.has_server() {
+            let identity = engine.config().shared.identity();
+            return lan_update(&engine, |m| {
+                m.append(
+                    &identity,
+                    MemberAction::SetRole,
+                    &person,
+                    role.to_pb(),
+                    now_ms(),
+                )
+            });
+        }
         block(async {
             let _guard = engine.collab.writing.lock().await;
             append_membership(&engine, MemberAction::SetRole, &person, role.to_pb()).await
@@ -1463,6 +2033,9 @@ impl Library {
             return Err(Error::InvalidArgument(
                 "you can't remove yourself; another admin can".into(),
             ));
+        }
+        if !engine.has_server() {
+            return remove_on_lan(&engine, &person);
         }
         block(async {
             let _guard = engine.collab.writing.lock().await;
@@ -1550,7 +2123,9 @@ impl Library {
         });
         let _ = std::fs::remove_dir_all(&stage);
         let new = shared?;
-        if let Some(new_engine) = new.sync_engine() {
+        if let Some(new_engine) = new.sync_engine()
+            && new_engine.has_server()
+        {
             runtime().block_on(new_engine.wait_live(Duration::from_secs(30)));
         }
         new.set_display_name(person_name)?;
@@ -1652,6 +2227,136 @@ impl Library {
     }
 }
 
+impl Library {
+    /// An invite of a library without a server: the secret goes into the
+    /// synced settings, the link names this device's addresses, and this
+    /// device answers whoever opens it on the same network. An admin always
+    /// confirms (`docs/collaboration.md` 3.3).
+    fn create_lan_invite(
+        &self,
+        engine: &Engine,
+        role: MemberRole,
+        valid_hours: u32,
+        max_uses: u32,
+    ) -> Result<Invite> {
+        let cfg = engine.config();
+        let identity = cfg.shared.identity();
+        lan_update(engine, |m| {
+            m.found(&identity);
+            Ok(())
+        })?;
+        if !my_role(engine).is_some_and(MemberRole::can_manage) {
+            return Err(Error::InvalidArgument(
+                "only owners and admins invite people".into(),
+            ));
+        }
+        let secret: [u8; 32] = random();
+        let link = lan_invite_link(engine, &secret)?;
+        let invite_id = invite_id_of(&secret);
+        let expires_ms = now_ms() + i64::from(valid_hours.clamp(1, 2160)) * 3_600_000;
+        let max_uses = max_uses.clamp(1, 1000);
+        self.set_setting(
+            &format!("{INVITE_SETTING}{}", b64_encode(&invite_id)),
+            &serde_json::to_string(&InviteSecret {
+                k: b64_encode(&secret),
+                role: role.as_str().to_owned(),
+                exp: expires_ms,
+                lan: true,
+                max: max_uses,
+                used: 0,
+            })
+            .unwrap_or_default(),
+        )?;
+        let until = engine.cache.get_i64(INVITES_UNTIL_KEY).unwrap_or(0);
+        engine
+            .cache
+            .set_i64(INVITES_UNTIL_KEY, until.max(expires_ms))?;
+        let me = cfg.shared.person_id();
+        if self
+            .setting(&format!("{PERSON_SETTING}{}", b64_encode(&me)))
+            .ok()
+            .flatten()
+            .is_none()
+        {
+            let _ = self.set_display_name(&cfg.device_name);
+        }
+        self.notify(ChangeKind::Members, None);
+        Ok(Invite {
+            id: b64_encode(&invite_id),
+            link,
+            role,
+            expires_ms,
+            max_uses,
+            uses: 0,
+            confirm: true,
+        })
+    }
+
+    /// The open LAN invites, from the synced settings; the links name this
+    /// device's addresses as they are now.
+    fn lan_invites(&self, engine: &Engine) -> Result<Vec<Invite>> {
+        let mut out = Vec::new();
+        let mut until = 0;
+        for (key, value) in self.settings()?.values_with_prefix(INVITE_SETTING) {
+            let Ok(stored) = serde_json::from_str::<InviteSecret>(&value) else {
+                continue;
+            };
+            if !stored.open_on_lan() {
+                continue;
+            }
+            let link = stored
+                .secret()
+                .and_then(|k| lan_invite_link(engine, &k).ok())
+                .unwrap_or_default();
+            until = until.max(stored.exp);
+            out.push(Invite {
+                id: key[INVITE_SETTING.len()..].to_owned(),
+                link,
+                role: MemberRole::from_name(&stored.role).unwrap_or(MemberRole::Reader),
+                expires_ms: stored.exp,
+                max_uses: stored.max.max(1),
+                uses: stored.used,
+                confirm: true,
+            });
+        }
+        out.sort_by_key(|i| i.expires_ms);
+        engine.cache.set_i64(INVITES_UNTIL_KEY, until)?;
+        Ok(out)
+    }
+}
+
+/// Gives the user's yes or no to the connection that waits for it, and
+/// waits for the outcome.
+fn answer_on_lan(engine: &Engine, request_id: &[u8], accept: bool) -> Result<()> {
+    let waiting = engine
+        .collab
+        .lan_answers
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(request_id);
+    let Some(waiting) = waiting else {
+        remove_pending(engine, request_id);
+        return Err(Error::Sync(
+            "The person who asked is no longer connected.".into(),
+        ));
+    };
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    if waiting.send((accept, tx)).is_err() {
+        remove_pending(engine, request_id);
+        return Err(Error::Sync(
+            "The person who asked is no longer connected.".into(),
+        ));
+    }
+    runtime().block_on(async {
+        match tokio::time::timeout(Duration::from_secs(30), rx).await {
+            Ok(Ok(result)) => result,
+            _ => Err(Error::Sync(
+                "The person who asked is no longer connected.".into(),
+            )),
+        }
+    })
+}
+
 fn person_arg(id: &str) -> Result<Vec<u8>> {
     b64_decode(id)
         .filter(|b| b.len() == 32)
@@ -1696,7 +2401,18 @@ pub struct InviteJoin {
     library_name: String,
     role: MemberRole,
     state: Mutex<Option<JoinState>>,
+    /// A join over the LAN instead (`docs/collaboration.md` 3.3).
+    lan: Mutex<Option<LanJoinState>>,
     cancelled: AtomicBool,
+}
+
+struct LanJoinState {
+    join: super::lan::invite::LanInviteJoin,
+    cfg: SyncConfig,
+    roster: Roster,
+    person_name: String,
+    target_dir: String,
+    app_data_dir: String,
 }
 
 struct JoinState {
@@ -1728,6 +2444,16 @@ pub fn start_invite_join(
         return Err(Error::InvalidArgument(
             "say who you are: a name is needed".into(),
         ));
+    }
+    if parsed.server_url == LAN_SERVER {
+        return start_lan_invite_join(
+            parsed,
+            target_dir,
+            app_data_dir,
+            person_name,
+            device_name,
+            platform,
+        );
     }
     let api = Api::new(&parsed.server_url)?;
     let invite_id = invite_id_of(&parsed.secret);
@@ -1806,6 +2532,98 @@ pub fn start_invite_join(
             target_dir: target_dir.to_owned(),
             app_data_dir: app_data_dir.to_owned(),
         })),
+        lan: Mutex::new(None),
+        cancelled: AtomicBool::new(false),
+    })
+}
+
+/// [`start_invite_join`] for a library without a server: connects to the
+/// inviting device and sends the request over the LAN.
+fn start_lan_invite_join(
+    parsed: ParsedLink,
+    target_dir: &str,
+    app_data_dir: &str,
+    person_name: &str,
+    device_name: &str,
+    platform: &str,
+) -> Result<InviteJoin> {
+    let invite_id = invite_id_of(&parsed.secret);
+    let shared = Shared {
+        server_url: String::new(),
+        identity_seed: random::<32>().to_vec(),
+        space_id: Vec::new(),
+        library_id: String::new(),
+        library_name: parsed.name.clone(),
+        keys: Default::default(),
+        recovery_secret: random::<28>().to_vec(),
+    };
+    let created_ms = now_ms();
+    let cfg = SyncConfig {
+        shared,
+        device_seed: random::<32>().to_vec(),
+        box_seed: random::<32>().to_vec(),
+        device_name: device_name.trim().to_owned(),
+        platform: platform.to_owned(),
+        registered: true,
+        invite: None,
+        created_ms,
+    };
+    // This person's device list, signed by the new identity: who the
+    // others let connect.
+    let identity = cfg.shared.identity();
+    let device = cfg.device().public;
+    let boxes = cfg.boxes().public;
+    let mut roster = Roster::new();
+    roster.add_entry(
+        &identity,
+        inkstead_sync_proto::v1::DeviceAction::Add,
+        &device,
+        &boxes,
+        super::engine::seal_meta(
+            &super::crypto::person_meta_key(&cfg.shared.identity_seed()),
+            &cfg.device_name,
+            platform,
+        )?,
+        created_ms,
+    );
+    let request_id: [u8; 16] = random();
+    let request = json!({
+        "v": 1,
+        "request": b64_encode(&request_id),
+        "person": b64_encode(&identity.public),
+        "device": b64_encode(&device),
+        "box": b64_encode(&boxes),
+        "name": person_name,
+        "platform": platform,
+        "roster": roster,
+    });
+    let (join, first) = runtime().block_on(super::lan::invite::start(
+        &parsed.addresses,
+        &invite_id,
+        &parsed.secret,
+        &request,
+    ))?;
+    let library_name = first["name"]
+        .as_str()
+        .filter(|n| !n.trim().is_empty())
+        .map(str::to_owned)
+        .unwrap_or(parsed.name);
+    Ok(InviteJoin {
+        confirm_code: join_confirm_code(&parsed.secret, &request_id, &identity.public),
+        library_name,
+        role: first["role"]
+            .as_str()
+            .and_then(MemberRole::from_name)
+            .unwrap_or(MemberRole::Reader),
+        state: Mutex::new(None),
+        lan: Mutex::new(Some(LanJoinState {
+            join,
+            cfg,
+            roster,
+            person_name: person_name.to_owned(),
+            target_dir: target_dir.to_owned(),
+            app_data_dir: app_data_dir.to_owned(),
+        })),
         cancelled: AtomicBool::new(false),
     })
 }
@@ -1831,6 +2649,9 @@ impl InviteJoin {
     /// Blocks: call it off the main thread.
     pub fn wait(&self, timeout_ms: u64) -> Result<Option<Arc<Library>>> {
         let deadline = Instant::now() + Duration::from_millis(timeout_ms);
+        if self.lan.lock().unwrap_or_else(|e| e.into_inner()).is_some() {
+            return self.wait_lan(deadline);
+        }
         loop {
             if self.cancelled.load(Ordering::SeqCst) {
                 return Err(Error::Sync("Joining was cancelled.".into()));
@@ -1908,7 +2729,118 @@ impl InviteJoin {
     /// Gives up; a `wait` that runs ends soon after.
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
+        // Over the LAN, closing the connection tells the inviting device.
+        if let Ok(mut lan) = self.lan.try_lock() {
+            lan.take();
+        }
     }
+
+    fn wait_lan(&self, deadline: Instant) -> Result<Option<Arc<Library>>> {
+        loop {
+            let answer = {
+                let mut guard = self.lan.lock().unwrap_or_else(|e| e.into_inner());
+                if self.cancelled.load(Ordering::SeqCst) {
+                    guard.take();
+                    return Err(Error::Sync("Joining was cancelled.".into()));
+                }
+                let state = guard
+                    .as_mut()
+                    .ok_or_else(|| Error::InvalidArgument("this join is finished".into()))?;
+                let left = deadline.saturating_duration_since(Instant::now());
+                let slice = left.min(Duration::from_millis(500));
+                match runtime()
+                    .block_on(async { tokio::time::timeout(slice, state.join.next()).await })
+                {
+                    Ok(Ok(answer)) => Some(answer),
+                    Ok(Err(e)) => {
+                        guard.take();
+                        return Err(e);
+                    }
+                    Err(_) => None,
+                }
+            };
+            if let Some(answer) = answer {
+                let state = self
+                    .lan
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .take()
+                    .ok_or_else(|| Error::InvalidArgument("this join is finished".into()))?;
+                if answer["accept"].as_bool() != Some(true) {
+                    return Err(Error::Sync("The invite was declined.".into()));
+                }
+                return finish_lan_join(state, &answer).map(Some);
+            }
+            if Instant::now() >= deadline {
+                return Ok(None);
+            }
+        }
+    }
+}
+
+/// Takes the keys and the members from a yes over the LAN and opens the
+/// library, which then syncs with the inviting device directly.
+fn finish_lan_join(state: LanJoinState, answer: &Value) -> Result<Arc<Library>> {
+    let bad = || Error::Sync("the answer can't be read".into());
+    let mut cfg = state.cfg;
+    cfg.shared.space_id = answer["space"]
+        .as_str()
+        .and_then(b64_decode)
+        .filter(|s| s.len() == 16)
+        .ok_or_else(bad)?;
+    cfg.shared.library_id = answer["library"]
+        .as_str()
+        .filter(|l| !l.is_empty())
+        .ok_or_else(bad)?
+        .to_owned();
+    if let Some(name) = answer["name"].as_str().filter(|n| !n.trim().is_empty()) {
+        cfg.shared.library_name = name.to_owned();
+    }
+    let opener = cfg.boxes();
+    for k in answer["keys"].as_array().into_iter().flatten() {
+        let (Some(epoch), Some(sealed)) = (
+            k["epoch"].as_u64().and_then(|e| u32::try_from(e).ok()),
+            k["sealed"].as_str().and_then(b64_decode),
+        ) else {
+            continue;
+        };
+        if let Ok(key) = opener.open(&sealed)
+            && let Ok(key) = <[u8; 32]>::try_from(key.as_slice())
+        {
+            cfg.shared.set_key(epoch, &key);
+        }
+    }
+    if cfg.shared.keys.is_empty() {
+        return Err(Error::Sync(
+            "no library key was left for this device".into(),
+        ));
+    }
+    let mut members: LanMembers =
+        serde_json::from_value(answer["members"].clone()).map_err(|_| bad())?;
+    let me = cfg.shared.person_id();
+    if !members.replay()?.roles.contains_key(&me) {
+        return Err(Error::Sync(
+            "The answer does not list you as a member.".into(),
+        ));
+    }
+    members.set_own_roster(&me, &state.roster);
+    let data_dir = Path::new(&state.app_data_dir)
+        .join("libraries")
+        .join(&cfg.shared.library_id);
+    let store = super::store::Store::open(&data_dir)?;
+    // The inviting device is tried first, before discovery finds it.
+    store.set(
+        super::lan::HINTS_KEY,
+        json!([state.join.address]).to_string().as_bytes(),
+    )?;
+    store.set(memberlog::STORE_KEY, &members.to_bytes())?;
+    store.set(super::mesh::ROSTER_KEY, &state.roster.to_bytes())?;
+    drop(store);
+    let lib = finish_join(&state.target_dir, &state.app_data_dir, cfg)?;
+    if lib.my_role().is_none_or(MemberRole::can_write) {
+        let _ = lib.set_display_name(&state.person_name);
+    }
+    Ok(lib)
 }
 
 async fn fetch_answer(state: &JoinState) -> Result<Option<AnswerWire>> {

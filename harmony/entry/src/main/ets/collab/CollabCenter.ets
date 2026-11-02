@@ -6,7 +6,7 @@ import { AuthorSpan, FollowTarget, InkLibrary, Mount, PageRect, Peer, StrokeAuth
 import { errorText, libraryHasCollab } from '../core/CoreBridge';
 import { SyncCenter } from '../core/SyncCenter';
 import { LIBRARY_SWITCH_KEY, normMount, normPeer, normSpan, normTarget, PRESENCE_VERSION_KEY,
-  SHARE_SHEET_KEY } from './CollabModel';
+  SHARE_SHEET_KEY, sharesOverLan } from './CollabModel';
 
 function bump(key: string): void {
   AppStorage.setOrCreate<number>(key, (AppStorage.get<number>(key) ?? 0) + 1);
@@ -39,6 +39,11 @@ export class CollabCenter {
   /** Sharing needs sync with a server; presence only goes out then. */
   static canShare(): boolean {
     return CollabCenter.available() && SyncCenter.isOn();
+  }
+
+  /** No server: people join over this network, by hand (docs/collaboration.md 3.3). */
+  static overLan(): boolean {
+    return CollabCenter.canShare() && sharesOverLan(true, SyncCenter.status().server);
   }
 
   /** The name others see, '' when none was set yet. */

@@ -78,4 +78,9 @@
     <string name="collab_mount_in_mine">إظهار في مكتبتي</string>
     <string name="collab_mount_added">«%1$s» الآن في مكتبتي</string>
     <string name="collab_mount_elsewhere">«%1$s» مشترك معك على جهاز آخر. انضم إليه هنا بدعوة.</string>
+    <string name="collab_join_intro_lan">لا خادم لهذه المكتبة. تنضم عبر الشبكة المحلية: كن على شبكة Wi-Fi نفسها مع من دعاك، وInkstead مفتوح على جهازه.</string>
+    <string name="collab_join_wait_lan">ابقَ على شبكة Wi-Fi هذه وأبقِ هذه الشاشة مفتوحة حتى تنضم.</string>
+    <string name="collab_over_lan_note">لا خادم لهذه المكتبة: ينضم الآخرون وهم على شبكة Wi-Fi نفسها مع هذا الجهاز وInkstead مفتوح هنا، وتنتقل التغييرات عبر هذه الشبكة فقط.</string>
+    <string name="collab_invite_ready_lan">أرسل هذا الرابط أو دعهم يمسحون الرمز. يعمل 7 أيام، على هذه الشبكة، ما دام Inkstead مفتوحًا هنا.</string>
+    <string name="collab_invite_qr">رمز QR للدعوة</string>
 </resources>

@@ -639,6 +639,11 @@ Design: [collaboration.md](../docs/collaboration.md). `collab/` holds the screen
 
 - Libraries, invites, join requests, roles, sharing a folder or note, presence (avatars, "Sara is here, line 12",
   pens on a page) as before. LAN between members works without the server (nothing to set up in the app).
+- Without a server (sync over the same Wi-Fi only) the share sheet works too
+  ([collaboration.md 3.3](../docs/collaboration.md#33-without-a-server)): a note that people join on this network
+  while the app is open, no "Ask me before someone joins" (an admin always lets people in), and the new invite as a
+  `QRCode` next to the link. The join view says so for a LAN invite (`InviteLink.overLan`; `isLanInvite` and
+  `sharesOverLan` in `CollabModel`).
 - The people row of a shared library has **People**: **Follow** someone (a notebook turns to their page and shows
   their part; moving the page by hand, writing or tapping "Following ×" stops it) and **Show authors** (strokes
   drawn again in each person's color). The note editor (RichEditor) can't color text or scroll to an offset yet, so
@@ -648,7 +653,7 @@ Design: [collaboration.md](../docs/collaboration.md). `collab/` holds the screen
   library" for each shared library while My library is open.
 
 Checked here: `assembleHap` and the hypium tests (`Collab.test.ets`: viewport and follow arithmetic, what the
-core sends, author runs). The emulator is China-only, so nothing ran on a device.
+core sends, author runs, LAN invites). The emulator is China-only, so nothing ran on a device.
 
 ## Custom toolbar, eye comfort and e-ink mode (M9)
 
