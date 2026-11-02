@@ -71,6 +71,7 @@ final class MarkdownEditorModel {
     private var saveTask: Task<Void, Never>?
     private var suggestionTask: Task<Void, Never>?
     private var isDirty = false
+    @ObservationIgnored private var windowObserver: NSObjectProtocol?
 
     init(library: LibraryBackend, path: String, line: Int? = nil, heading: String? = nil) throws {
         self.library = library
@@ -84,6 +85,11 @@ final class MarkdownEditorModel {
         restyle()
         refreshUndo()
         refreshCardMarks()
+        // M9: the same note typed into in another window.
+        windowObserver = WindowSync.observe(WindowSync.noteChanged, for: self) { [weak self] info in
+            guard let self, info[WindowSync.pathKey] == self.path else { return }
+            self.followOtherWindow()
+        }
         if let heading, let headingLine = self.line(ofHeading: heading),
            let range = MarkdownText.rangeOfLine(headingLine, in: text as NSString) {
             reveal(range)
@@ -248,7 +254,21 @@ final class MarkdownEditorModel {
     func applyRemoteEdits() {
         let edits = note.takeRemoteEdits()
         guard !edits.isEmpty else { return }
-        let result = RemoteEdits.apply(edits, to: text, selection: selection)
+        show(RemoteEdits.apply(edits, to: text, selection: selection))
+        // The core gave the edits to this window only; the others follow.
+        WindowSync.post(WindowSync.noteChanged, from: self, [WindowSync.pathKey: path])
+    }
+
+    /// M9: another window of this library changed the note (the windows
+    /// share the core's note): takes its text, keeping the cursor on the
+    /// same characters.
+    func followOtherWindow() {
+        let coreText = note.text()
+        guard let edit = WindowSync.edit(from: text, to: coreText) else { return }
+        show(RemoteEdits.apply([edit], to: text, selection: selection))
+    }
+
+    private func show(_ result: RemoteEdits.Result) {
         let coreText = note.text()
         if result.text == coreText {
             text = result.text
@@ -274,6 +294,7 @@ final class MarkdownEditorModel {
         restyle()
         refreshUndo()
         scheduleSave()
+        WindowSync.post(WindowSync.noteChanged, from: self, [WindowSync.pathKey: path])
     }
 
     func restyle() {
