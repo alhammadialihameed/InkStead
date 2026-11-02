@@ -43,8 +43,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +52,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
@@ -61,22 +60,23 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import kotlin.coroutines.resume
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import kotlin.coroutines.resume
 
 /**
  * The system's check of the person (UI-26, PAG-25): a strong biometric with the screen lock as
@@ -235,7 +235,7 @@ fun AppLockGate() {
     val scope = rememberCoroutineScope()
     val ask: () -> Unit = { scope.launch { lock.unlock { DeviceAuth.check(activity, title, null) } } }
     LaunchedEffect(Unit) { ask() }
-    Dialog(
+    InkDialog(
         onDismissRequest = {},
         properties = DialogProperties(
             dismissOnBackPress = false,

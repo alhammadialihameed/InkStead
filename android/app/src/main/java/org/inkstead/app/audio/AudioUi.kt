@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -68,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import java.text.DateFormat
@@ -737,7 +737,7 @@ private fun RecordingRow(
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(36.dp).testTag("recordingMenu-${rec.id}")) {
                     Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.more), tint = ink.onSurfaceMuted)
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.audio_rename)) }, onClick = { menu = false; onRename() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.audio_export)) }, onClick = { menu = false; onExport() })
                     if (rec.isImported) {

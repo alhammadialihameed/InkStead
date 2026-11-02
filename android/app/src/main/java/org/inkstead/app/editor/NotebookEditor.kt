@@ -2,9 +2,6 @@
 
 package org.inkstead.app.editor
 
-import org.inkstead.app.ui.LocalAppSettings
-import org.inkstead.app.ui.WidthClass
-import org.inkstead.app.display.ToolbarPlacement
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -30,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -77,18 +73,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
 import org.inkstead.app.audio.AudioOverlays
-import org.inkstead.app.ui.KeyNavigation
-import org.inkstead.app.ui.guardActivationKeys
-import org.inkstead.app.ui.trackKeyNavigation
-import org.inkstead.app.design.InkTokens.Spacing
-import org.inkstead.app.design.LocalInkColors
-import org.inkstead.app.design.ReadingFont
-import org.inkstead.app.ink.EditorController
-import org.inkstead.app.ink.EditorMessage
-import org.inkstead.app.ink.EditorState
-import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.canvas.CanvasSelectionBar
-import org.inkstead.app.workspace.notebookDropTarget
 import org.inkstead.app.canvas.CanvasSidebar
 import org.inkstead.app.canvas.EraserFilterBar
 import org.inkstead.app.canvas.Minimap
@@ -102,7 +87,22 @@ import org.inkstead.app.canvas.TextBoxEditor
 import org.inkstead.app.canvas.ZoomWindowPane
 import org.inkstead.app.canvas.noticeText
 import org.inkstead.app.canvas.zoomFrameGuide
+import org.inkstead.app.design.InkDropdownMenu
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.display.ToolbarPlacement
 import org.inkstead.app.history.pageId
+import org.inkstead.app.ink.EditorController
+import org.inkstead.app.ink.EditorMessage
+import org.inkstead.app.ink.EditorState
+import org.inkstead.app.ink.EditorTool
+import org.inkstead.app.ui.KeyNavigation
+import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.ui.WidthClass
+import org.inkstead.app.ui.guardActivationKeys
+import org.inkstead.app.ui.trackKeyNavigation
+import org.inkstead.app.workspace.notebookDropTarget
 
 /** What the paper sheet is open for. */
 private data class PaperRequest(val forNewPage: Boolean, val pageIndex: Int)
@@ -830,7 +830,7 @@ private fun TitleBar(
         }
         Box {
             BarButton(R.drawable.ic_more, R.string.more, onClick = { more = true }, tag = "more")
-            DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+            InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                 if (compact) {
                     if (onRecord != null && !recordingHere) {
                         DropdownMenuItem(

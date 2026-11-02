@@ -16,17 +16,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -71,14 +68,15 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkDialog
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -89,6 +87,7 @@ import org.inkstead.app.library.SyncErrors
 import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.app.ui.formatDate
 import org.inkstead.app.ui.isolate
+import java.io.File
 
 /*
  * The screens of sharing (M8, SYN-24 and SYN-25, docs/collaboration.md 2 and 3): the list of
@@ -525,7 +524,7 @@ private fun ConfirmCode(code: String, modifier: Modifier = Modifier) {
 /** The sheet as a centered card, as the other sheets of the app. */
 @Composable
 private fun Sheet(onDismiss: () -> Unit, tag: String, content: @Composable () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = LocalInkColors.current.surfaceRaised,
             shape = MaterialTheme.shapes.large,
@@ -789,7 +788,7 @@ private fun MemberRow(member: Member, roles: List<MemberRole>, canRemove: Boolea
                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag("memberMenu-${member.name}")) {
                     Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.collab_change_role))
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     roles.forEach { r ->
                         DropdownMenuItem(
                             text = { Text(roleLabel(r)) },
@@ -911,7 +910,7 @@ fun ShareItemDialog(repository: InkRepository, item: LibraryItem, onDismiss: () 
         }
     }
 
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(R.string.collab_share_item_title, isolate(item.name))) },
         text = {

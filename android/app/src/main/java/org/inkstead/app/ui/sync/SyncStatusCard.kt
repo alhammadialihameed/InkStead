@@ -34,8 +34,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -107,7 +107,7 @@ private fun SyncStatusDialog(
     LaunchedEffect(status) {
         devices = runCatching { repository.io { devices() } }.getOrDefault(emptyList())
     }
-    Dialog(onDismissRequest = onDismiss) {
+    InkDialog(onDismissRequest = onDismiss) {
         Surface(
             color = ink.surfaceRaised,
             shape = MaterialTheme.shapes.large,

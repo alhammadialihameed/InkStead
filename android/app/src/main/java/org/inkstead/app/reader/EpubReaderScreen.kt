@@ -10,7 +10,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,13 +28,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,41 +64,41 @@ import androidx.fragment.app.commitNow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.core.DocumentBridge
+import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
-import org.inkstead.app.document.HighlightEdits
+import org.inkstead.app.document.DarkPages
 import org.inkstead.app.document.DocHit
 import org.inkstead.app.document.DocumentHandle
+import org.inkstead.app.document.EpubBidi
 import org.inkstead.app.document.EpubCfi
 import org.inkstead.app.document.EpubLocation
+import org.inkstead.app.document.EpubPage
 import org.inkstead.app.document.EpubProgress
 import org.inkstead.app.document.Highlight
 import org.inkstead.app.document.HighlightColor
+import org.inkstead.app.document.HighlightEdits
 import org.inkstead.app.document.ReaderFont
 import org.inkstead.app.document.ReaderSettings
 import org.inkstead.app.document.ReaderTheme
-import org.inkstead.app.document.DarkPages
-import org.inkstead.app.document.EpubBidi
-import org.inkstead.app.document.EpubPage
-import org.inkstead.app.ui.LocalAppSettings
-import org.inkstead.app.ui.WidthClass
-import org.readium.r2.navigator.html.HtmlDecorationTemplates
-import org.readium.r2.navigator.preferences.Color as ReadiumColor
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.InkColor
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.ui.WidthClass
 import org.json.JSONObject
 import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.EpubPreferences
+import org.readium.r2.navigator.html.HtmlDecorationTemplates
+import org.readium.r2.navigator.preferences.Color as ReadiumColor
 import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.shared.publication.Link
@@ -113,6 +112,7 @@ import org.readium.r2.shared.util.asset.AssetRetriever
 import org.readium.r2.shared.util.http.DefaultHttpClient
 import org.readium.r2.streamer.PublicationOpener
 import org.readium.r2.streamer.parser.DefaultPublicationParser
+import java.io.File
 
 /**
  * The EPUB reader (DOC-08, DOC-09) on the Readium Kotlin navigator. Readium reads the file in
@@ -581,7 +581,7 @@ private fun flatten(links: List<Link>, level: Int): List<Pair<Link, Int>> =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TypographySheet(settings: ReaderSettings, onDismiss: () -> Unit, onChange: (ReaderSettings) -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("typographySheet")) {
+    InkBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("typographySheet")) {
         Column(Modifier.padding(horizontal = Spacing.s6).padding(bottom = Spacing.s6), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.doc_font_size), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))

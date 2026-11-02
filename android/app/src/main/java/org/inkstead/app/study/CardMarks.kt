@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
@@ -123,7 +123,7 @@ private fun CardMarkIcon(mark: CardMarkInfo, modifier: Modifier) {
                 .semantics { contentDescription = label }
                 .testTag("cardMark:${mark.line}"),
         )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (line in lines) {
                 Text(
                     line,

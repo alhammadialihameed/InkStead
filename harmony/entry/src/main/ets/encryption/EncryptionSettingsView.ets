@@ -12,6 +12,7 @@ import { BiometricResult, biometricToggle, BiometricToggle } from './BiometricUn
 import { EncryptionCenter } from './EncryptionCenter';
 import { AUTO_LOCK_CHOICES, EncryptionView, LockState } from './EncryptionModel';
 import { Announcer } from '../common/Accessibility';
+import { inkDialog } from '../design/SheetStyle';
 
 /** "Lock after" choice labels. */
 export function autoLockLabel(minutes: number): Resource {
@@ -450,14 +451,14 @@ export struct EncryptionSettingsView {
   }
 
   private confirmRemoveCode(): void {
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.enc_remove_code_title'),
       message: $r('app.string.enc_remove_code_body'),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.enc_remove_code'), color: this.c().danger }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index === 1) {
         try {
           EncryptionCenter.removeRecoveryCode();

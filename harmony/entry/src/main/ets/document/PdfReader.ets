@@ -39,6 +39,7 @@ import { PdfCanvas } from './PdfCanvas';
 import { PdfSession, selectionRects } from './PdfSession';
 import { TextSelection } from './PdfText';
 import { PdfViewController } from './PdfViewController';
+import { inkDialog, inkMenu, inkSheet } from '../design/SheetStyle';
 
 const SIDEBAR_WIDTH = 300;
 const SEARCH_LIMIT = 500;
@@ -242,14 +243,13 @@ export struct PdfReader {
       }
       .layoutWeight(1)
       .width('100%')
-      .bindSheet($$this.sidebarSheet, this.sidebarSheetContent(), {
+      .bindSheet($$this.sidebarSheet, this.sidebarSheetContent(), inkSheet({
         height: SheetSize.LARGE,
         dragBar: true,
-        backgroundColor: this.c().surface,
         onDisappear: () => {
           this.sidebarSheet = false;
         }
-      })
+      }))
 
       if (this.goToOpen) {
         NamePrompt({
@@ -266,32 +266,29 @@ export struct PdfReader {
     .width('100%')
     .height('100%')
     .backgroundColor(this.c().surface)
-    .bindSheet($$this.marginSheet, this.marginSheetContent(), {
+    .bindSheet($$this.marginSheet, this.marginSheetContent(), inkSheet({
       height: SheetSize.MEDIUM,
       dragBar: true,
-      backgroundColor: this.c().surfaceRaised,
       onDisappear: () => {
         this.marginSheet = false;
       }
-    })
-    .bindSheet($$this.exportSheet, this.exportSheetContent(), {
+    }))
+    .bindSheet($$this.exportSheet, this.exportSheetContent(), inkSheet({
       height: SheetSize.MEDIUM,
       dragBar: true,
-      backgroundColor: this.c().surfaceRaised,
       onDisappear: () => {
         this.exportSheet = false;
       }
-    })
-    .bindSheet($$this.historySheet, this.historySheetContent(), {
+    }))
+    .bindSheet($$this.historySheet, this.historySheetContent(), inkSheet({
       height: SheetSize.LARGE,
       width: '92%',
       dragBar: true,
-      backgroundColor: this.c().surface,
       title: { title: $r('app.string.history_title') },
       onDisappear: () => {
         this.historySheet = false;
       }
-    })
+    }))
     .keyboardShortcut('f', [ModifierKey.CTRL], () => {
       this.searchOpen = true;
     })
@@ -339,7 +336,7 @@ export struct PdfReader {
       .height(Size.hitTarget)
       .backgroundColor(Color.Transparent)
       .accessibilityText($r('app.string.more'))
-      .bindMenu(this.moreMenu())
+      .bindMenu(this.moreMenu(), inkMenu())
       .enabled(this.loaded)
       .id('docMore')
     }
@@ -1204,11 +1201,11 @@ export struct PdfReader {
     }).catch((e: Error) => {
       this.exporting = false;
       hilog.error(0x0000, 'Inkstead', 'export failed: %{public}s', e.message);
-      promptAction.showDialog({
+      promptAction.showDialog(inkDialog({
         title: $r('app.string.doc_export_failed'),
         message: e.message,
         buttons: [{ text: $r('app.string.done'), color: this.c().accent }]
-      }).catch(() => {
+      })).catch(() => {
       });
     });
   }
@@ -1298,13 +1295,13 @@ export struct PdfReader {
 
   /** A short dialog with "Open note" after an excerpt. */
   private toastWithAction(message: ResourceStr, notePath: string): void {
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       message: message,
       buttons: [
         { text: $r('app.string.doc_open_note'), color: this.c().accent },
         { text: $r('app.string.done'), color: this.c().onSurface }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index === 0) {
         this.session?.saveNow();
         this.onOpenNote(notePath);

@@ -2,13 +2,6 @@
 
 package org.inkstead.app.reader
 
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.foundation.text.KeyboardActions
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.clickable
@@ -21,14 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -41,13 +33,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.document.DocFiles
@@ -71,7 +71,7 @@ internal fun ExportSheet(onDismiss: () -> Unit, onExport: (ExportChoice) -> Unit
     var type by remember { mutableStateOf(ExportType.Flattened) }
     var saveNext by remember { mutableStateOf(true) }
     var share by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("exportSheet")) {
+    InkBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("exportSheet")) {
         Column(Modifier.padding(horizontal = Spacing.s6).padding(bottom = Spacing.s6), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             Text(stringResource(R.string.doc_export_title), style = MaterialTheme.typography.titleLarge)
             ExportType.entries.forEach { t ->
@@ -155,7 +155,7 @@ internal fun shareFile(context: Context, file: File) {
 internal fun MarginSheet(current: Float, onDismiss: () -> Unit, onApply: (fraction: Float, allPages: Boolean) -> Unit) {
     var fraction by remember { mutableStateOf(if (current > 0f) current else Margins.DEFAULT_FRACTION) }
     var all by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("marginSheet")) {
+    InkBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("marginSheet")) {
         Column(Modifier.padding(horizontal = Spacing.s6).padding(bottom = Spacing.s6), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
             Text(stringResource(R.string.doc_margin_title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.doc_margin_width), style = MaterialTheme.typography.labelLarge)
@@ -183,7 +183,7 @@ internal fun MarginSheet(current: Float, onDismiss: () -> Unit, onApply: (fracti
 internal fun GoToPageDialog(pageCount: Int, onDismiss: () -> Unit, onGo: (Int) -> Unit) {
     var text by remember { mutableStateOf("") }
     val page = text.trim().toIntOrNull()?.takeIf { it in 1..pageCount }
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.doc_go_to_page)) },
         text = {
@@ -221,7 +221,7 @@ internal fun HighlightDialog(
 ) {
     var color by remember(highlight.id) { mutableStateOf(highlight.color) }
     var note by remember(highlight.id) { mutableStateOf(highlight.note) }
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("highlightDialog"),
         title = { Text(stringResource(R.string.doc_highlight_title)) },
@@ -255,7 +255,7 @@ internal fun NotePickerDialog(repository: InkRepository, onDismiss: () -> Unit, 
     LaunchedEffect(query, repository.revision) {
         notes = runCatching { repository.io { quickSwitch(query, 30) } }.getOrDefault(emptyList()).filter { it.kind == ItemKind.Note }
     }
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("notePicker"),
         title = { Text(stringResource(R.string.doc_send_to_note)) },
@@ -287,7 +287,7 @@ internal fun NotePickerDialog(repository: InkRepository, onDismiss: () -> Unit, 
 /** Shown before the margin is removed from a page with ink in it (DOC-05). */
 @Composable
 internal fun HideMarginInkDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         text = { Text(stringResource(R.string.doc_margin_hide_ink)) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.doc_continue)) } },

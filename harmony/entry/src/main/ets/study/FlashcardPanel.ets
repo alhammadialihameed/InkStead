@@ -21,6 +21,7 @@ import {
 import { ScratchModel, ScratchPad } from './ScratchPad';
 import { DECK_FOLDER } from './StudyFormat';
 import { plural, str } from './StudyText';
+import { inkMenu } from '../design/SheetStyle';
 
 let previewCount = 0;
 
@@ -201,7 +202,7 @@ export struct FlashcardPanel {
           .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
           .backgroundColor(this.c().surfaceSunken)
           .borderRadius(Radius.m)
-          .bindMenu(this.deckMenu())
+          .bindMenu(this.deckMenu(), inkMenu())
           .id('cardDeck')
 
           this.sectionTitle($r('app.string.study_direction'))

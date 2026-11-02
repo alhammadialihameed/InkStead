@@ -36,7 +36,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -73,6 +72,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
@@ -366,7 +366,7 @@ fun AiConsentSheet(plan: AiPlan, localAvailable: Boolean, onSend: () -> Unit, on
     val included = remember(plan) { mutableStateMapOf<String, Boolean>().apply { passages.forEach { put(it.id, it.included) } } }
     var tokens by remember(plan) { mutableIntStateOf(plan.tokensToSend) }
     var showsText by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onCancel, sheetState = sheet, containerColor = ink.surfaceRaised, modifier = Modifier.testTag("aiConsent")) {
+    InkBottomSheet(onDismissRequest = onCancel, sheetState = sheet, modifier = Modifier.testTag("aiConsent")) {
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             modifier = Modifier
@@ -462,7 +462,7 @@ fun AiSummarySheet(state: SummaryState, onDismiss: () -> Unit, insertInEditor: (
     LaunchedEffect(state) {
         if (state.config.engine != EngineKind.Off && state.stage == SummaryStage.Idle) state.start()
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = ink.surfaceRaised, modifier = Modifier.testTag("aiSummary")) {
+    InkBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("aiSummary")) {
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             modifier = Modifier
@@ -609,10 +609,9 @@ fun AiAskSheet(state: AskState, onDismiss: () -> Unit, onOpen: (Passage) -> Unit
     LaunchedEffect(state.entries.size) {
         if (state.entries.isNotEmpty()) list.animateScrollToItem(state.entries.lastIndex)
     }
-    ModalBottomSheet(
+    InkBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = ink.surfaceRaised,
         modifier = Modifier.testTag("aiAskSheet"),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.s4)) {

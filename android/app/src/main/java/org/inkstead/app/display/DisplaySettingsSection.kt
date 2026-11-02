@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -54,9 +53,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -129,7 +129,7 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
     val ink = LocalInkColors.current
     val rowHeight = 56.dp
     val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    InkDialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(color = ink.surface, shape = MaterialTheme.shapes.large, modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(Spacing.s4)) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = Spacing.s3).testTag("toolbarEditor")) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s4)) {
@@ -282,7 +282,7 @@ private fun TimeRow(label: String, minute: Int, tag: String, onChange: (Int) -> 
     HorizontalDivider(color = ink.outline)
     if (picking) {
         val state = rememberTimePickerState(initialHour = minute / 60, initialMinute = minute % 60, is24Hour = true)
-        AlertDialog(
+        InkAlertDialog(
             onDismissRequest = { picking = false },
             confirmButton = {
                 TextButton(onClick = {

@@ -21,6 +21,7 @@ import { Knowledge } from '../knowledge/KnowledgeCore';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { DayGroup, groupByDay, INBOX_PATH, isRtl, positionAt, pressOf, TAP_MS, WordRef } from './SpeechModel';
 import { VoiceRecorder } from './VoiceRecorder';
+import { inkContextMenu } from '../design/SheetStyle';
 
 // Voice notes (AUD-07): the conversations of Voice notes/ as a chat of voice, text and photo
 // messages. The sidebar place on tablets and the Voice tab on phones.
@@ -302,7 +303,7 @@ export struct VoiceNotesView {
       .borderRadius(Radius.l)
       .backgroundColor(m.kind === 'text' ? this.c().accentContainer : this.c().surfaceRaised)
       .border({ width: m.kind === 'text' ? 0 : 1, color: this.c().outline })
-      .bindContextMenu(this.messageMenu(m), ResponseType.LongPress)
+      .bindContextMenu(this.messageMenu(m), ResponseType.LongPress, inkContextMenu())
       .id('voiceMessage')
       if (m.kind === 'voice') {
         Blank()

@@ -44,9 +44,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -103,6 +101,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.audio.AudioTime
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
@@ -328,7 +328,7 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit) {
     }
     moving?.let { m -> MoveDialog(state, m, onDismiss = { moving = null }, show = show) }
     deleting?.let { m ->
-        AlertDialog(
+        InkAlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text(stringResource(R.string.voice_delete_title)) },
             text = { Text(stringResource(R.string.voice_delete_body)) },
@@ -423,7 +423,7 @@ private fun MessageRow(
                     VoiceMessageKind.Voice -> VoiceBubble(state, message)
                 }
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (message.text.isNotEmpty()) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.voice_copy)) },
@@ -725,7 +725,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
         )
     }
     if (askMic) {
-        AlertDialog(
+        InkAlertDialog(
             onDismissRequest = { askMic = false },
             title = { Text(stringResource(R.string.audio_mic_denied_title)) },
             text = { Text(stringResource(R.string.voice_mic_denied)) },
@@ -862,7 +862,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.wai
 @Composable
 private fun TextDialog(title: String, hint: String?, initial: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var value by remember { mutableStateOf(initial) }
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -898,7 +898,7 @@ private fun MoveDialog(state: VoiceNotesState, message: VoiceMessage, onDismiss:
             state.load()
         }
     }
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.voice_move_to_note)) },
         text = {

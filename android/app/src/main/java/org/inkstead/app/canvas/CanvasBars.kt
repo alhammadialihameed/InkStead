@@ -12,16 +12,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -52,6 +51,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.EraseFilter
@@ -121,7 +121,7 @@ fun CanvasSelectionBar(
             actions.editMath?.let { (label, edit) -> BarIcon(R.drawable.ic_text, label, edit) }
             Box {
                 BarIcon(R.drawable.ic_cv_arrange, R.string.cv_arrange) { menu = "arrange" }
-                DropdownMenu(expanded = menu == "arrange", onDismissRequest = { menu = null }) {
+                InkDropdownMenu(expanded = menu == "arrange", onDismissRequest = { menu = null }) {
                     Item(R.string.cv_bring_front) { menu = null; canvas.reorder("front") }
                     Item(R.string.cv_bring_forward) { menu = null; canvas.reorder("forward") }
                     Item(R.string.cv_send_backward) { menu = null; canvas.reorder("backward") }
@@ -139,7 +139,7 @@ fun CanvasSelectionBar(
             }
             Box {
                 BarIcon(R.drawable.ic_more, R.string.more) { menu = "more" }
-                DropdownMenu(expanded = menu == "more", onDismissRequest = { menu = null }) {
+                InkDropdownMenu(expanded = menu == "more", onDismissRequest = { menu = null }) {
                     canvas.selectedImage()?.let { image ->
                         actions.onCrop?.let { crop -> Item(R.string.cv_crop) { menu = null; crop(image.id) } }
                         Item(R.string.cv_rotate_90) { menu = null; canvas.rotateSelection(90f) }
@@ -165,12 +165,12 @@ fun CanvasSelectionBar(
                     if (state.layers.count { !it.isDeleted } > 1) Item(R.string.cv_move_to_layer) { menu = "layer" }
                     if (pages.size > 1) Item(R.string.cv_move_to_page) { menu = "page" }
                 }
-                DropdownMenu(expanded = menu == "layer", onDismissRequest = { menu = null }) {
+                InkDropdownMenu(expanded = menu == "layer", onDismissRequest = { menu = null }) {
                     state.layers.filter { !it.isDeleted }.sortedByDescending { it.order }.forEach { l ->
                         DropdownMenuItem(text = { Text(l.name) }, onClick = { menu = null; canvas.moveToLayer(l.id) })
                     }
                 }
-                DropdownMenu(expanded = menu == "page", onDismissRequest = { menu = null }) {
+                InkDropdownMenu(expanded = menu == "page", onDismissRequest = { menu = null }) {
                     pages.forEachIndexed { i, p ->
                         if (i != currentPage) DropdownMenuItem(text = { Text(stringResource(R.string.cv_page_n, i + 1)) }, onClick = { menu = null; canvas.moveToPage(p.id) })
                     }

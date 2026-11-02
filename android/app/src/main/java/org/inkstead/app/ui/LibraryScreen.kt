@@ -27,8 +27,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -58,7 +56,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -66,6 +63,8 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.canvas.pick
 import org.inkstead.app.core.DocumentBridge
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.document.DocFiles
@@ -82,6 +81,7 @@ import org.inkstead.app.library.NotebookFiles
 import org.inkstead.app.library.NotebookImportBridge
 import org.inkstead.app.library.NotebookImportReport
 import org.inkstead.app.library.SortField
+import java.io.File
 
 /** The pending dialog of the folder screen. */
 private sealed interface FolderDialog {
@@ -317,7 +317,7 @@ fun LibraryScreen(
     exchange?.let { ExchangeDialogs(it, onShowFolder = onFolder) }
     org.inkstead.app.canvas.NewCanvasDialogs(canvasNew, folder) { block -> mutate(open = true, block = block) }
     officeSummary?.let { summary ->
-        AlertDialog(
+        InkAlertDialog(
             onDismissRequest = { officeSummary = null },
             title = { Text(stringResource(R.string.office_title)) },
             text = { Text(summary) },
@@ -325,7 +325,7 @@ fun LibraryScreen(
         )
     }
     notebookSummary?.let { summary ->
-        AlertDialog(
+        InkAlertDialog(
             onDismissRequest = { notebookSummary = null },
             title = { Text(stringResource(R.string.nbi_title)) },
             text = { Text(summary) },
@@ -498,7 +498,7 @@ private fun FolderToolbar(
                         Text(stringResource(R.string.new_action), color = ink.accent, modifier = Modifier.padding(start = Spacing.s1))
                     }
                 }
-                DropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }) {
+                InkDropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }) {
                     listOf(
                         Triple(ItemKind.Notebook, R.string.kind_notebook, R.drawable.ic_notebook),
                         Triple(ItemKind.Note, R.string.kind_note, R.drawable.ic_note),
@@ -532,7 +532,7 @@ private fun FolderToolbar(
  */
 @Composable
 private fun ImportMenu(folder: String, expanded: Boolean, onDismiss: () -> Unit, onFiles: () -> Unit, onPdf: () -> Unit, exchange: Exchange) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.testTag("importMenu")) {
+    InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.testTag("importMenu")) {
         DropdownMenuItem(
             text = { Text(stringResource(R.string.ex_import_files)) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_import), contentDescription = null) },
@@ -625,7 +625,7 @@ private fun Breadcrumb(folder: String, onFolder: (String) -> Unit, modifier: Mod
 
 @Composable
 private fun SortMenu(view: FolderView, expanded: Boolean, onDismiss: () -> Unit, onView: (FolderView) -> Unit) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.testTag("sortMenu")) {
+    InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.testTag("sortMenu")) {
         listOf(
             SortField.Name to R.string.sort_name,
             SortField.Modified to R.string.sort_modified,

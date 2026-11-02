@@ -208,8 +208,9 @@ panel is read-only.
   draws no shadows and makes tap targets larger (56 pt). The rules and the formats are the core's (`display`).
   Android offers e-ink mode once on devices it recognises (Onyx Boox, reMarkable, Kobo, Supernote and the like),
   HarmonyOS on a MatePad Paper. Clicked through on an iPad simulator and the Android tablet emulator; HarmonyOS
-  builds and passes its tests but has not run on a device, and no real e-ink device has been tried. Sheets and
-  dialogs on Android and HarmonyOS are not tinted.
+  builds and passes its tests but has not run on a device, and no real e-ink device has been tried. Sheets,
+  dialogs, menus and pickers on Android and HarmonyOS take the token colors and the eye comfort tint from one
+  place per app.
 - [ ] Folder colors, covers, pinned notes. A color and a symbol per folder, a cover per notebook (its first page,
   twelve built-in covers or a picture) and pins for notes, notebooks, files and folders, kept as keys of the
   library's manifest so they sync and leave the files alone ([library-format.md](docs/formats/library-format.md)).
@@ -285,7 +286,9 @@ Code:
 - [ ] Live transcript while recording, speaker labels
 - [x] Audio decoding on HarmonyOS
 - [x] Other people's carets in Markdown on HarmonyOS (API 14); not tried on a device
-- [ ] Tinted sheets and dialogs on Android and HarmonyOS
+- [x] Tinted sheets and dialogs on Android and HarmonyOS: Android through `InkWindows` (the tint over each
+  sheet, dialog and menu window; not yet looked at on an emulator), HarmonyOS through `SheetStyle` (the tint blended
+  into the background, and a tint layer over full-screen covers; not tried on a device)
 
 Accounts and keys:
 

@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -47,6 +46,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.canvas.CvChip
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -345,9 +345,8 @@ fun AiLogDialog(service: AiService, onDismiss: () -> Unit) {
     LaunchedEffect(service) {
         entries = withContext(Dispatchers.IO) { runCatching { service.logEntries().sortedByDescending { it.timeMs } }.getOrDefault(emptyList()) }
     }
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = ink.surfaceRaised,
         title = { Text(stringResource(R.string.ai_log)) },
         text = {
             val list = entries.orEmpty()
@@ -367,9 +366,8 @@ fun AiLogDialog(service: AiService, onDismiss: () -> Unit) {
         },
     )
     if (confirmClear) {
-        AlertDialog(
+        InkAlertDialog(
             onDismissRequest = { confirmClear = false },
-            containerColor = ink.surfaceRaised,
             title = { Text(stringResource(R.string.ai_clear_log_q)) },
             confirmButton = {
                 TextButton(onClick = {

@@ -4,6 +4,8 @@ package org.inkstead.app.study
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import android.text.format.DateUtils
+import android.view.WindowManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -28,11 +30,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -42,8 +42,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -63,16 +63,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.graphics.luminance
-import android.view.WindowManager
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -88,19 +84,23 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.edit
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkDialog
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.knowledge.KbIconButton
-import android.text.format.DateUtils
 import kotlin.math.roundToInt
 
 /*
@@ -288,7 +288,7 @@ fun ReviewSessionDialog(
  */
 @Composable
 internal fun FullScreenDialog(onDismiss: () -> Unit, timer: Boolean = false, content: @Composable () -> Unit) {
-    Dialog(
+    InkDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
@@ -431,7 +431,7 @@ fun ReviewSession(
     }
 
     model.failed?.let { message ->
-        AlertDialog(
+        InkAlertDialog(
             onDismissRequest = { model.failed = null },
             title = { Text(stringResource(R.string.study_rating_failed)) },
             text = { Text(message) },
@@ -476,7 +476,7 @@ private fun ReviewTopBar(
         KbIconButton(R.drawable.ic_kb_pen, stringResource(R.string.study_edit_card), enabled = model.card != null, tag = "studyEdit", onClick = onOpen)
         Box {
             KbIconButton(R.drawable.ic_more, stringResource(R.string.study_more), enabled = model.card != null, tag = "studyMore") { menu = true }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (!model.request.practice) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.study_bury)) }, onClick = {
                         menu = false

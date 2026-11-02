@@ -20,6 +20,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { aiOf, AiKeys } from './AiDevice';
 import { emptyConfig, failureOf, hasLocalModels, isExternal, localReady, parseFolders, parseTags, stem } from './AiModel';
 import { LocalModelsGroup } from './LocalModelsGroup';
+import { inkDialog, inkSheet } from '../design/SheetStyle';
 
 class Opt {
   id: string;
@@ -297,14 +298,13 @@ export struct AiSettingsSection {
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
-      .bindSheet($$this.logOpen, this.logSheet(), {
+      .bindSheet($$this.logOpen, this.logSheet(), inkSheet({
         height: SheetSize.LARGE,
-        backgroundColor: this.c().surface,
         title: { title: $r('app.string.ai_log') },
         onDisappear: () => {
           this.logOpen = false;
         }
-      })
+      }))
     }
   }
 
@@ -658,13 +658,13 @@ export struct AiSettingsSection {
 
   private confirmClear(): void {
     const rm = getContext(this).resourceManager;
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: rm.getStringByNameSync('ai_clear_log_q'),
       buttons: [
         { text: rm.getStringByNameSync('ai_cancel'), color: this.c().onSurface },
         { text: rm.getStringByNameSync('ai_clear_log'), color: this.c().danger }
       ]
-    }).then((r: promptAction.ShowDialogSuccessResponse) => {
+    })).then((r: promptAction.ShowDialogSuccessResponse) => {
       if (r.index === 1 && this.ai !== undefined) {
         try {
           this.ai.clearLog();

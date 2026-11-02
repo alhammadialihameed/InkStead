@@ -20,6 +20,7 @@ import {
   timerSubtitle,
   TimerPrefs
 } from './StudyTimer';
+import { inkMenu } from '../design/SheetStyle';
 
 /** Drags shorter than this keep the timer in its corner. */
 const DRAG_VP = 40;
@@ -158,7 +159,7 @@ export struct StudyTimerOverlay {
           this.dragY = e.offsetY;
         })
         .onActionEnd(() => this.moveCorner())))
-    .bindMenu($$this.menuOpen, this.menu())
+    .bindMenu($$this.menuOpen, this.menu(), inkMenu())
     .accessibilityGroup(true)
     .id('timerPill')
   }

@@ -27,11 +27,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -75,12 +73,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.edit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkDialog
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -163,7 +163,7 @@ fun QuizSetupDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(Radius.l),
             color = ink.surface,
@@ -199,7 +199,7 @@ fun QuizSetupDialog(
                             Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, modifier = Modifier.size(18.dp))
                         }
-                        DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+                        InkDropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
                             DropdownMenuItem(text = { Text(allDecks) }, onClick = {
                                 source = QuizSource.Deck("")
                                 picking = false
@@ -499,7 +499,7 @@ private fun QuizRun(repository: InkRepository, quiz: QuizInfo, countsAsReview: B
         }
     }
     if (stopping) {
-        AlertDialog(
+        InkAlertDialog(
             onDismissRequest = { stopping = false },
             title = { Text(stringResource(R.string.study_quiz_stop_title)) },
             text = { Text(stringResource(R.string.study_quiz_stop_body)) },

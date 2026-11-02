@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -29,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import org.inkstead.app.R
 import org.inkstead.app.canvas.CvChip
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.ink.PlannerSpec
 import java.time.LocalDate
@@ -65,7 +65,7 @@ fun PlannerBuilderDialog(onDismiss: () -> Unit, onCreate: (PlannerSpec) -> Unit)
         return PlannerSpec(title.trim().ifEmpty { defaultTitle }, from, to, PAGE_KINDS.filter { it in pages }, weekStart, language, hijri, style, paper, weekLayout)
     }
 
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.cv_new_planner)) },
         text = {

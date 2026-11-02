@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -82,12 +81,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDialog
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -361,7 +361,7 @@ fun MermaidView(source: String, modifier: Modifier = Modifier, onEdit: (() -> Un
                     modifier = Modifier.fillMaxWidth().background(ink.surfaceSunken, RoundedCornerShape(InkTokens.Radius.s)).padding(Spacing.s3),
                 )
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.kb_export_svg)) },
                     onClick = {
@@ -391,7 +391,7 @@ fun MermaidView(source: String, modifier: Modifier = Modifier, onEdit: (() -> Un
         }
     }
     if (fullScreen && svg != null) {
-        Dialog(onDismissRequest = { fullScreen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        InkDialog(onDismissRequest = { fullScreen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(color = ink.surface, modifier = Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize()) {
                     ZoomBox(Modifier.fillMaxSize()) { DiagramImage(svg, bitmap, Modifier.fillMaxSize()) }

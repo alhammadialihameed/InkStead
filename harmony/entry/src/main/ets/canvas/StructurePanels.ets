@@ -19,6 +19,7 @@ import {
   withLayer
 } from './LayerModel';
 import { indent, outdent, OutlineRow, outlineRows, rowIndent, shift } from './OutlineModel';
+import { inkMenu } from '../design/SheetStyle';
 
 // The notebook sidebar's Outline and Layers tabs (PAG-11, PEN-20), built from
 // design/components.css (list rows, chips, the raised surface) since they have no screen yet.
@@ -198,7 +199,7 @@ export struct LayersPanel {
       .height(Size.hitTarget)
       .backgroundColor(Color.Transparent)
       .accessibilityText($r('app.string.more'))
-      .bindMenu(this.layerMenu(l))
+      .bindMenu(this.layerMenu(l), inkMenu())
     }
     .width('100%')
     .padding({ left: Spacing.s2, right: Spacing.s2 })
@@ -400,7 +401,7 @@ export struct OutlinePanel {
       .height(36)
       .backgroundColor(Color.Transparent)
       .accessibilityText($r('app.string.more'))
-      .bindMenu(this.rowMenu(row.item))
+      .bindMenu(this.rowMenu(row.item), inkMenu())
     }
     .width('100%')
     .height(Size.hitTarget)

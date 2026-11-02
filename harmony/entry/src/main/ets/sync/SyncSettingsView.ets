@@ -20,6 +20,7 @@ import { relativeTime, stateLabel, statusColor, statusDetail, statusIcon, status
 import { TransportChips, TransportsSection } from './TransportViews';
 import { JoinLinkView, LibrariesView } from '../collab/LibrariesView';
 import { CollabCenter } from '../collab/CollabCenter';
+import { inkDialog, inkSheet } from '../design/SheetStyle';
 
 /**
  * Settings › Sync and devices (flow 7, style A). With sync off: choose how to sync (your own
@@ -83,14 +84,13 @@ export struct SyncSettingsView {
       .height(Size.toolbarHeight)
       .padding(edges(Spacing.s2, Spacing.s4, 0, 0))
       // One sheet per component: a second bindSheet on the same component would replace the first.
-      .bindSheet($$this.recoveryOpen, this.recoverySheet(), {
+      .bindSheet($$this.recoveryOpen, this.recoverySheet(), inkSheet({
         height: SheetSize.FIT_CONTENT,
         dragBar: true,
-        backgroundColor: this.c().surface,
         onDisappear: () => {
           this.recoveryOpen = false;
         }
-      })
+      }))
 
       Scroll() {
         Column() {
@@ -125,26 +125,24 @@ export struct SyncSettingsView {
       }
       .layoutWeight(1)
       .align(Alignment.Top)
-      .bindSheet($$this.pairOpen, this.pairSheet(), {
+      .bindSheet($$this.pairOpen, this.pairSheet(), inkSheet({
         height: SheetSize.LARGE,
         dragBar: true,
-        backgroundColor: this.c().surface,
         onDisappear: () => {
           this.pairOpen = false;
         }
-      })
+      }))
     }
     .width('100%')
     .height('100%')
     .backgroundColor(this.c().surface)
-    .bindSheet($$this.diagOpen, this.diagSheet(), {
+    .bindSheet($$this.diagOpen, this.diagSheet(), inkSheet({
       height: SheetSize.MEDIUM,
       dragBar: true,
-      backgroundColor: this.c().surface,
       onDisappear: () => {
         this.diagOpen = false;
       }
-    })
+    }))
   }
 
   // Sync off: choose how to sync (cloud, own server, same Wi-Fi), join, recover
@@ -466,14 +464,14 @@ export struct SyncSettingsView {
   }
 
   private confirmRevoke(d: DeviceInfo): void {
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.revoke_title', d.name),
       message: $r('app.string.revoke_body'),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.device_revoke'), color: this.c().danger }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index !== 1) {
         return;
       }
@@ -490,14 +488,14 @@ export struct SyncSettingsView {
   }
 
   private confirmTurnOff(): void {
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.turn_off_title'),
       message: $r('app.string.turn_off_body'),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.turn_off_sync'), color: this.c().danger }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index !== 1) {
         return;
       }

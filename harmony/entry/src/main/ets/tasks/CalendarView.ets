@@ -27,6 +27,7 @@ import { CalendarDay, CalendarItem } from 'libinkstead_ohos.so';
 import { MonthCalendar } from '../knowledge/MonthCalendar';
 import { TxtSourceView } from '../knowledge/TxtSourceView';
 import { datesWithItems, needsSortMerge, sortedItems, timeRange, weekDays } from './CalendarTxt';
+import { inkMenu } from '../design/SheetStyle';
 
 class ItemRow {
   item: CalendarItem;
@@ -207,7 +208,7 @@ export struct CalendarView {
       .height(Size.hitTarget)
       .backgroundColor(Color.Transparent)
       .accessibilityText($r('app.string.kn_generate_year'))
-      .bindMenu(this.yearMenu())
+      .bindMenu(this.yearMenu(), inkMenu())
     }
     .width('100%')
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))

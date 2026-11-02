@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,6 +61,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -121,7 +121,7 @@ fun ChecklistView(text: String, onText: (TextEdit) -> Unit, onShowText: () -> Un
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.s2), horizontalArrangement = Arrangement.End) {
                 Box {
                     KbIconButton(R.drawable.ic_more, stringResource(R.string.more), tag = "checklistMenu") { menu = true }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.kb_uncheck_all)) }, onClick = {
                             menu = false
                             edit(ChecklistModel.uncheckAll(text))

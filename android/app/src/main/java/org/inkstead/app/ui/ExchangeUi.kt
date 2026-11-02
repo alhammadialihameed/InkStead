@@ -16,8 +16,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,7 +36,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -62,12 +60,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
@@ -77,6 +76,7 @@ import org.inkstead.app.exchange.ImportFinding
 import org.inkstead.app.exchange.ImportReport
 import org.inkstead.app.exchange.ImportSource
 import org.inkstead.app.library.LibraryPaths
+import java.io.File
 
 /**
  * Export and import from the library (M8, SYN-21, SYN-22, ORG-15, ORG-16): the work runs off
@@ -215,7 +215,7 @@ private val ExportFormat.label: Int
 @Composable
 fun ExchangeDialogs(exchange: Exchange, onShowFolder: (String) -> Unit) {
     exchange.busy?.let { message ->
-        AlertDialog(
+        InkAlertDialog(
             onDismissRequest = {},
             confirmButton = {},
             text = {
@@ -246,10 +246,9 @@ fun ImportReportSheet(report: ImportReport, onDismiss: () -> Unit, onShow: () ->
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val name = LibraryPaths.fileName(report.folder)
-    ModalBottomSheet(
+    InkBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = ink.surface,
         modifier = Modifier.testTag("importReport"),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.s6)) {

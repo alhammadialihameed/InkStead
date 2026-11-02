@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -211,7 +211,7 @@ private fun PageMenu(index: Int, page: PageSummary, count: Int, expanded: Boolea
         Triple(R.string.change_paper, true) { actions.onChangePaper(index) },
         Triple(R.string.delete_page, true) { actions.onDelete(index) },
     )
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         for ((label, enabled, action) in items) {
             DropdownMenuItem(
                 text = { Text(stringResource(label)) },

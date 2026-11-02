@@ -15,6 +15,7 @@ import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
 import { HeatLegend, Heatmap } from './StudyPieces';
 import { amountText, plural, str, strArgs, studyLocale } from './StudyText';
 import { subjectName } from './StudyTimer';
+import { inkMenu } from '../design/SheetStyle';
 
 class StatTile {
   key: string;
@@ -121,7 +122,7 @@ export struct StudyStatsView {
           .height(36)
           .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
           .backgroundColor(this.c().surfaceSunken)
-          .bindMenu(this.deckMenu())
+          .bindMenu(this.deckMenu(), inkMenu())
           .id('studyStatsDeck')
         }
         .width('100%')

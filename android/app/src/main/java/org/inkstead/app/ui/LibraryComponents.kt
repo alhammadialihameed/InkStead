@@ -27,10 +27,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,13 +60,15 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import org.inkstead.app.a11y.ItemA11yAction
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
+import org.inkstead.app.a11y.ItemA11yAction
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -76,10 +76,10 @@ import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.document.DocFiles
 import org.inkstead.app.document.DocKind
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.encryption.EncryptionMenuEntry
 import org.inkstead.app.encryption.EncryptionText
 import org.inkstead.app.encryption.LocalEncryption
-import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
@@ -182,7 +182,7 @@ private fun Modifier.itemActions(item: LibraryItem, actions: ItemActions?): Modi
 @Composable
 private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean, onDismiss: () -> Unit) {
     if (actions == null) return
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuItem(text = { Text(stringResource(R.string.action_open)) }, onClick = { onDismiss(); actions.onOpen(item) })
         // A hidden title isn't shown in the rename field either.
         if (!item.titleHidden) {
@@ -509,7 +509,7 @@ fun NameDialog(
     var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
     val focus = remember { FocusRequester() }
     val valid = LibraryPaths.cleanName(value.text) != null
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -545,7 +545,7 @@ fun ConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
@@ -577,7 +577,7 @@ fun MoveDialog(
             repository.io { listFolder(folder, SortOrder.Default) }
         }.getOrDefault(emptyList()).filter { it.kind == ItemKind.Folder && !LibraryPaths.isInside(it.path, item.path) }
     }
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.move_title, isolate(shownName(item)))) },
         text = {

@@ -9,11 +9,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -25,7 +24,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,6 +62,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.ObjectKind
@@ -160,7 +161,7 @@ private fun TableActions(canvas: CanvasController, target: TextTarget) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     Box {
         TextButton(onClick = { menu = true }) { Text(stringResource(R.string.cv_table)) }
-        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             val t = canvas.editor.scene.objectOf(target.objectId)?.let { TableLayout.of(it) }
             val parts = target.cell?.split(':')
             val r = t?.rows?.indexOfFirst { it.id == parts?.getOrNull(0) } ?: -1
@@ -188,7 +189,7 @@ private fun TableActions(canvas: CanvasController, target: TextTarget) {
 fun NewTableDialog(rtl: Boolean, onDismiss: () -> Unit, onCreate: (rows: Int, cols: Int) -> Unit) {
     var rows by remember { mutableStateOf(3) }
     var cols by remember { mutableStateOf(3) }
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.cv_new_table)) },
         text = {
@@ -221,7 +222,7 @@ fun ExportPdfDialog(state: CanvasState, onDismiss: () -> Unit, onExport: (Export
     var all by remember { mutableStateOf(true) }
     var chosen by remember { mutableStateOf(live.filter { it.visible }.map { it.id }.toSet()) }
     var tape by remember { mutableStateOf(true) }
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.cv_export_pdf)) },
         text = {
@@ -339,7 +340,7 @@ fun CropDialog(canvas: CanvasController, objectId: String, onDismiss: () -> Unit
     val start = (fields["crop"] as? List<*>)?.mapNotNull { (it as? Number)?.toFloat() }?.takeIf { it.size == 4 } ?: listOf(0f, 0f, 1f, 1f)
     var xs by remember(objectId) { mutableStateOf(start[0]..(start[0] + start[2]).coerceAtMost(1f)) }
     var ys by remember(objectId) { mutableStateOf(start[1]..(start[1] + start[3]).coerceAtMost(1f)) }
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.cv_crop)) },
         text = {
@@ -420,7 +421,7 @@ fun LinkPrompt(
 ) {
     val ink = LocalInkColors.current
     var text by remember { mutableStateOf("") }
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.cv_link_title)) },
         text = {
@@ -485,7 +486,7 @@ private fun FontMenu(canvas: CanvasController, objectId: String) {
         TextButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = description }.testTag("textFont")) {
             Text(stringResource(TextBoxFonts.firstOrNull { it.first == current }?.second ?: R.string.cv_font_system), color = ink.onSurface, style = MaterialTheme.typography.titleSmall)
         }
-        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             TextBoxFonts.forEach { (id, name) ->
                 androidx.compose.material3.DropdownMenuItem(
                     text = { Text(stringResource(name)) },

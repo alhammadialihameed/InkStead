@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -29,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.knowledge.BlockInsert
@@ -55,7 +55,7 @@ fun RichFormatButtons(
         }
         Box {
             RichButton(R.drawable.ic_callout_pencil, stringResource(R.string.kb_insert_callout), "insertCallout") { callouts = true }
-            DropdownMenu(expanded = callouts, onDismissRequest = { callouts = false }) {
+            InkDropdownMenu(expanded = callouts, onDismissRequest = { callouts = false }) {
                 calloutChoices(env).forEach { type ->
                     val (resolved, _) = Callouts.resolve(type.name, calloutChoices(env))
                     val color = Callouts.parseColor(resolved.color)?.let { Color(it) } ?: ink.accent
@@ -140,7 +140,7 @@ fun NoteMoreMenu(
     var open by remember { mutableStateOf(false) }
     Box {
         RichButton(R.drawable.ic_more, stringResource(R.string.more), "noteMore") { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (onInsertTemplate != null) {
                 DropdownMenuItem(
                     leadingIcon = { Icon(painterResource(R.drawable.ic_kb_template), contentDescription = null) },

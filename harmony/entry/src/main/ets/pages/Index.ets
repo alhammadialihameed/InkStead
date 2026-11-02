@@ -45,6 +45,7 @@ import { WindowCenter } from '../workspace/WindowCenter';
 import { FocusMode } from '../study/FocusMode';
 import { StudyTimer } from '../study/StudyTimer';
 import { LeaveFocusButton, StudyTimerOverlay } from '../study/StudyTimerViews';
+import { ComfortTintLayer, inkDialog, inkSheet } from '../design/SheetStyle';
 
 /** How long after start or return to the app the index is brought up to date. */
 const REINDEX_DELAY_MS = 600;
@@ -63,7 +64,6 @@ struct Index {
   @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   /** M9: the eye comfort overlay, '#AARRGGBB'. */
-  @StorageProp('inkstead.eyeTint') eyeTint: string = '#00000000';
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   @StorageProp('inkstead.languageEpoch') languageEpoch: number = 0;
   @StorageProp('inkstead.foregroundAt') @Watch('onForeground') foregroundAt: number = 0;
@@ -159,14 +159,14 @@ struct Index {
 
   private offerEink(): void {
     const ink = inkColors(this.colorMode);
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.eink_offer_title'),
       message: $r('app.string.eink_offer_body'),
       buttons: [
         { text: $r('app.string.eink_offer_not_now'), color: ink.onSurface },
         { text: $r('app.string.eink_offer_on'), color: ink.accent }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index === 1) {
         DisplaySettings.setEink(true);
       } else {
@@ -358,14 +358,13 @@ struct Index {
         .height(1)
         .hitTestBehavior(HitTestMode.None)
         .position({ x: 0, y: 0 })
-        .bindSheet($$this.shareSheet, this.shareSheetContent(), {
+        .bindSheet($$this.shareSheet, this.shareSheetContent(), inkSheet({
           height: SheetSize.LARGE,
           dragBar: true,
-          backgroundColor: inkColors(this.colorMode).surface,
           onDisappear: () => {
             this.shareSheet = false;
           }
-        })
+        }))
 
       StudyTimerOverlay()
       LeaveFocusButton()
@@ -387,14 +386,7 @@ struct Index {
       }
 
       // M9: the eye comfort tint over the app; every touch goes through to what is below.
-      Column()
-        .width('100%')
-        .height('100%')
-        .position({ x: 0, y: 0 })
-        .backgroundColor(this.eyeTint)
-        .hitTestBehavior(HitTestMode.None)
-        .accessibilityLevel('no')
-        .visibility(this.eyeTint.startsWith('#00') ? Visibility.None : Visibility.Visible)
+      ComfortTintLayer()
         .id('eyeComfortTint')
     }
     .width('100%')
@@ -404,23 +396,21 @@ struct Index {
     .keyboardShortcut('o', [ModifierKey.CTRL], () => {
       this.showSwitcher = true;
     })
-    .bindSheet($$this.encSheet, this.encryptionSheetContent(), {
+    .bindSheet($$this.encSheet, this.encryptionSheetContent(), inkSheet({
       height: SheetSize.LARGE,
       dragBar: true,
-      backgroundColor: inkColors(this.colorMode).surface,
       onDisappear: () => {
         this.encSheet = false;
         EncryptionCenter.finish(this.encRequest, false);
       }
-    })
-    .bindSheet($$this.askPairing, this.pairingSheet(), {
+    }))
+    .bindSheet($$this.askPairing, this.pairingSheet(), inkSheet({
       height: SheetSize.LARGE,
       dragBar: true,
-      backgroundColor: inkColors(this.colorMode).surface,
       onDisappear: () => {
         this.askPairing = false;
       }
-    })
+    }))
   }
 
   @Builder

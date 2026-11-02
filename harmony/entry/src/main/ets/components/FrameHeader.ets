@@ -6,6 +6,7 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkIcon } from './InkIcon';
+import { inkMenu } from '../design/SheetStyle';
 
 /**
  * Title bar of a library screen. Trailing: the quick switcher, and on phones search, a menu
@@ -72,7 +73,7 @@ export struct FrameHeader {
         .height(Size.hitTarget)
         .backgroundColor(Color.Transparent)
         .accessibilityText($r('app.string.more'))
-        .bindMenu(this.placesMenu())
+        .bindMenu(this.placesMenu(), inkMenu())
         .id('placesMenu')
         Button({ type: ButtonType.Circle, stateEffect: true }) {
           InkIcon({ path: IconPaths.settings, color: this.c().onSurface })

@@ -6,8 +6,8 @@ import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,14 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +45,11 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkBottomSheet
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
@@ -85,7 +85,7 @@ fun TemplatePickerSheet(repository: InkRepository, onDismiss: () -> Unit, folder
             }
         }.getOrDefault(emptyList())
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = ink.surfaceRaised) {
+    InkBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("templatePicker")) {
             Text(
                 stringResource(R.string.kb_choose_template),
@@ -153,7 +153,7 @@ fun TemplatePickerSheet(repository: InkRepository, onDismiss: () -> Unit, folder
                                     Icon(painterResource(R.drawable.ic_pin), contentDescription = null, tint = ink.accent, modifier = Modifier.size(20.dp))
                                 }
                             }
-                            DropdownMenu(expanded = menuFor == item.path, onDismissRequest = { menuFor = null }) {
+                            InkDropdownMenu(expanded = menuFor == item.path, onDismissRequest = { menuFor = null }) {
                                 DropdownMenuItem(
                                     text = { Text(useLabel) },
                                     leadingIcon = { Icon(painterResource(R.drawable.ic_pin), contentDescription = null) },
@@ -227,7 +227,7 @@ fun TemplateRunner(
 private fun PromptDialog(prompt: TemplatePrompt, onDismiss: () -> Unit, onAnswer: (String) -> Unit) {
     val ink = LocalInkColors.current
     var text by remember(prompt.key) { mutableStateOf("") }
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(prompt.question.ifBlank { stringResource(R.string.kb_template_question) }) },
         text = {

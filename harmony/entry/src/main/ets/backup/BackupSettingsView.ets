@@ -26,6 +26,7 @@ import {
   newestFirst,
   PASSWORD_NOT_KEPT
 } from './BackupModel';
+import { inkDialog } from '../design/SheetStyle';
 
 /** The label of a schedule in the picker. */
 function scheduleLabel(s: BackupSchedule): Resource {
@@ -668,14 +669,14 @@ export struct BackupSettingsView {
     if (this.restoring.length > 0) {
       return;
     }
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.backup_restore_title'),
       message: $r('app.string.backup_restore_body'),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.backup_restore_button'), color: this.c().accent }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index !== 1) {
         return;
       }
@@ -755,14 +756,14 @@ export struct BackupSettingsView {
   }
 
   private confirmDisconnect(): void {
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.backup_disconnect_title'),
       message: $r('app.string.backup_disconnect_body'),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.backup_disconnect'), color: this.c().danger }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index !== 1) {
         return;
       }

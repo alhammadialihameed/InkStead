@@ -9,18 +9,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -102,7 +102,7 @@ fun StudyStatsView(repository: InkRepository, modifier: Modifier = Modifier) {
             Box(Modifier.weight(1f))
             Box {
                 KbChip(if (deck.isEmpty()) stringResource(R.string.study_all_decks) else StudyFormat.deckTitle(deck), icon = R.drawable.ic_sliders, tag = "studyStatsDeck") { deckMenu = true }
-                DropdownMenu(expanded = deckMenu, onDismissRequest = { deckMenu = false }) {
+                InkDropdownMenu(expanded = deckMenu, onDismissRequest = { deckMenu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.study_all_decks)) }, onClick = {
                         deck = ""
                         deckMenu = false

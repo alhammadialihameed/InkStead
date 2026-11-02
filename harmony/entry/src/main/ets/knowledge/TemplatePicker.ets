@@ -12,6 +12,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { langOf } from './Dates';
 import { KIcons } from './KnowledgeIcons';
 import { Knowledge } from './KnowledgeCore';
+import { inkContextMenu } from '../design/SheetStyle';
 
 /**
  * Picks a template from the templates folder and fills it in (MD-11): asks each prompt and select
@@ -137,7 +138,7 @@ export struct TemplatePicker {
             .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
             .borderRadius(Radius.m)
             .onClick(() => this.choose(t.path))
-            .bindContextMenu(this.defaultMenu(t.path), ResponseType.LongPress)
+            .bindContextMenu(this.defaultMenu(t.path), ResponseType.LongPress, inkContextMenu())
           }
         }, (t: LibraryItem) => t.path + (t.path === this.folderDefault ? '*' : ''))
       }

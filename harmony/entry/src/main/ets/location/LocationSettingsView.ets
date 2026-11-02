@@ -14,6 +14,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { LibraryLocation, NOT_A_FOLDER, PickedFolder } from './LibraryLocation';
 import { DEFAULT_LIBRARY_NAME, FolderStatusLine, LocationView } from './LocationModel';
+import { inkDialog } from '../design/SheetStyle';
 
 /** The status line: "Up to date", "Waiting for N files from <provider>" or "Checking N changes". */
 export function folderStatusText(line: FolderStatusLine): ResourceStr {
@@ -331,14 +332,14 @@ export struct LocationSettingsView {
   }
 
   private confirmOpen(folder: PickedFolder, newName: string | null): void {
-    promptAction.showDialog({
+    promptAction.showDialog(inkDialog({
       title: $r('app.string.loc_confirm_title'),
       message: $r('app.string.loc_confirm_body'),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.loc_open'), color: this.c().accent }
       ]
-    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
       if (result.index === 1) {
         this.open(folder, newName);
       }
