@@ -336,7 +336,7 @@ struct NotebookEditorView: View {
 
     // MARK: Summaries and questions (M5)
 
-    private var aiService: AIService? { (model.library as? AILibraryBackend)?.ai }
+    private var aiService: AIService? { libraryAI(model.library) }
 
     /// The notebook's recognized handwriting (AUD-12) is what the core
     /// summarizes and asks about.

@@ -151,6 +151,8 @@ struct SettingsView: View {
                         }
                     }
                     .accessibilityIdentifier("settings.appLock")
+                    // M9: crash reports, only with consent (PLT-14).
+                    CrashSettingsRow()
                 }
                 KnowledgeSettingsSection()
                 CanvasSettingsSection()

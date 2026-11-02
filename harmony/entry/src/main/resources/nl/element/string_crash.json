@@ -1,0 +1,128 @@
+{
+  "string": [
+    {
+      "name": "crash_prompt_title",
+      "value": "Inkstead is onverwacht gestopt"
+    },
+    {
+      "name": "crash_prompt_body",
+      "value": "Inkstead is de vorige keer onverwacht gestopt. Een rapport sturen om te helpen?"
+    },
+    {
+      "name": "crash_prompt_privacy",
+      "value": "Het rapport bevat geen notities, geen bestandsnamen en niets waarmee jij of dit apparaat te herkennen is."
+    },
+    {
+      "name": "crash_prompt_safe_mode",
+      "value": "Inkstead liep twee keer vast vlak na het starten en is daarom in veilige modus geopend: tabbladen worden niet hersteld, AI wordt niet geladen en sync staat stil tot de volgende start."
+    },
+    {
+      "name": "crash_always",
+      "value": "Voortaan altijd sturen"
+    },
+    {
+      "name": "crash_view",
+      "value": "Bekijken"
+    },
+    {
+      "name": "crash_send",
+      "value": "Sturen"
+    },
+    {
+      "name": "crash_not_now",
+      "value": "Niet nu"
+    },
+    {
+      "name": "crash_view_note",
+      "value": "Dit is precies wat verstuurd zou worden."
+    },
+    {
+      "name": "crash_close",
+      "value": "Sluiten"
+    },
+    {
+      "name": "crash_sent",
+      "value": "Rapport verstuurd. Dank je wel."
+    },
+    {
+      "name": "crash_send_failed",
+      "value": "Het rapport kon niet worden verstuurd. Het wacht op de volgende poging."
+    },
+    {
+      "name": "crash_no_server",
+      "value": "Deze versie heeft geen crashserver. Kies e-mail of je eigen server in Instellingen."
+    },
+    {
+      "name": "crash_settings",
+      "value": "Crashrapporten"
+    },
+    {
+      "name": "crash_settings_body",
+      "value": "Een rapport bevat de appversie, het apparaatmodel, het geheugen en waar de crash gebeurde. Nooit notities, bestandsnamen of kenmerken."
+    },
+    {
+      "name": "crash_setting_never",
+      "value": "Nooit sturen"
+    },
+    {
+      "name": "crash_setting_ask",
+      "value": "Elke keer vragen"
+    },
+    {
+      "name": "crash_setting_always",
+      "value": "Altijd sturen"
+    },
+    {
+      "name": "crash_destination",
+      "value": "Sturen naar"
+    },
+    {
+      "name": "crash_dest_inkstead",
+      "value": "Crashserver van Inkstead"
+    },
+    {
+      "name": "crash_dest_email",
+      "value": "E-mail"
+    },
+    {
+      "name": "crash_dest_custom",
+      "value": "Mijn eigen server (GlitchTip of Sentry)"
+    },
+    {
+      "name": "crash_email_hint",
+      "value": "E-mailadres (leeg: Inkstead)"
+    },
+    {
+      "name": "crash_dsn_hint",
+      "value": "DSN, zoals https://sleutel@crash.example.org/1"
+    },
+    {
+      "name": "crash_invalid",
+      "value": "Dat adres lijkt niet te kloppen."
+    },
+    {
+      "name": "crash_saved_reports",
+      "value": "Bewaarde rapporten"
+    },
+    {
+      "name": "crash_none",
+      "value": "Geen crashrapporten op dit apparaat."
+    },
+    {
+      "name": "crash_delete",
+      "value": "Verwijderen"
+    },
+    {
+      "name": "crash_delete_all",
+      "value": "Alles verwijderen"
+    },
+    {
+      "name": "crash_test_rust",
+      "value": "Crash in de kern"
+    },
+    {
+      "name": "crash_test_arkts",
+      "value": "Crash in ArkTS"
+    }
+  ]
+}

@@ -14,6 +14,7 @@ mod backup;
 mod canvas;
 mod cloudfolder;
 mod collab;
+mod crash;
 mod display;
 mod document;
 mod encryption;

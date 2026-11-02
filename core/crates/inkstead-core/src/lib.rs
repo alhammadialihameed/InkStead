@@ -18,6 +18,7 @@ pub mod book;
 pub mod cache;
 pub mod capture;
 pub mod cloudfolder;
+pub mod crash;
 pub mod crdt;
 pub mod daily;
 pub mod datenames;

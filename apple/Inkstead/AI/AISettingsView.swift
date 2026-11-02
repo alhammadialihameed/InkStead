@@ -27,7 +27,7 @@ struct AISettingsView: View {
     @State private var errorMessage: String?
     @State private var loaded = false
 
-    private var service: AIService? { (store?.backend as? AILibraryBackend)?.ai }
+    private var service: AIService? { libraryAI(store?.backend) }
     private var externalAllowed: Bool { !AIManaged.externalDisabled }
 
     var body: some View {
@@ -234,7 +234,7 @@ struct AIEngineView: View {
     /// Changes when local models load, so "Local model" turns on.
     @State private var localStatus = AILocalStatus()
 
-    private var service: AIService? { (store?.backend as? AILibraryBackend)?.ai }
+    private var service: AIService? { libraryAI(store?.backend) }
     private var externalAllowed: Bool { !AIManaged.externalDisabled }
     private var localAvailable: Bool { (service?.localAvailable ?? false) || localStatus.chat != nil && localStatus.runtime }
 
@@ -435,7 +435,7 @@ struct AILogView: View {
     @State private var entries: [AILogEntry] = []
     @State private var confirmsClear = false
 
-    private var service: AIService? { (store?.backend as? AILibraryBackend)?.ai }
+    private var service: AIService? { libraryAI(store?.backend) }
 
     var body: some View {
         List {

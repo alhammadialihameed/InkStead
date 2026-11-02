@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Crash reporting without tracking (M9, PLT-14). -->
+<resources>
+    <string name="crash_prompt_title">Inkstead is onverwacht gestopt</string>
+    <string name="crash_prompt_body">Inkstead is de vorige keer onverwacht gestopt. Een rapport sturen om te helpen?</string>
+    <string name="crash_prompt_privacy">Het rapport bevat geen notities, geen bestandsnamen en niets waarmee jij of dit apparaat te herkennen is.</string>
+    <string name="crash_prompt_safe_mode">Inkstead liep twee keer vast vlak na het starten en is daarom in veilige modus geopend: tabbladen worden niet hersteld, AI wordt niet geladen en sync staat stil tot de volgende start.</string>
+    <string name="crash_always">Voortaan altijd sturen</string>
+    <string name="crash_view">Bekijken</string>
+    <string name="crash_send">Sturen</string>
+    <string name="crash_not_now">Niet nu</string>
+    <string name="crash_view_title">Crashrapport</string>
+    <string name="crash_view_note">Dit is precies wat verstuurd zou worden.</string>
+    <string name="crash_close">Sluiten</string>
+    <string name="crash_sent">Rapport verstuurd. Dank je wel.</string>
+    <string name="crash_send_failed">Het rapport kon niet worden verstuurd. Het wacht op de volgende poging.</string>
+    <string name="crash_no_server">Deze versie heeft geen crashserver. Kies e-mail of je eigen server in Instellingen.</string>
+    <string name="crash_settings">Crashrapporten</string>
+    <string name="crash_settings_body">Een rapport bevat de appversie, het apparaatmodel, het geheugen en waar de crash gebeurde. Nooit notities, bestandsnamen of kenmerken.</string>
+    <string name="crash_setting_never">Nooit sturen</string>
+    <string name="crash_setting_ask">Elke keer vragen</string>
+    <string name="crash_setting_always">Altijd sturen</string>
+    <string name="crash_destination">Sturen naar</string>
+    <string name="crash_dest_inkstead">Crashserver van Inkstead</string>
+    <string name="crash_dest_email">E-mail</string>
+    <string name="crash_dest_custom">Mijn eigen server (GlitchTip of Sentry)</string>
+    <string name="crash_email_hint">E-mailadres (leeg: Inkstead)</string>
+    <string name="crash_dsn_hint">DSN, zoals https://sleutel@crash.example.org/1</string>
+    <string name="crash_invalid">Dat adres lijkt niet te kloppen.</string>
+    <string name="crash_saved_reports">Bewaarde rapporten</string>
+    <string name="crash_none">Geen crashrapporten op dit apparaat.</string>
+    <string name="crash_delete">Verwijderen</string>
+    <string name="crash_delete_all">Alles verwijderen</string>
+    <string name="crash_test_kotlin">Crash in Kotlin</string>
+    <string name="crash_test_rust">Crash in de kern</string>
+    <string name="crash_email_chooser">Crashrapport sturen</string>
+</resources>

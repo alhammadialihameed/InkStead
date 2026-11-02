@@ -1,0 +1,128 @@
+{
+  "string": [
+    {
+      "name": "crash_prompt_title",
+      "value": "توقف Inkstead بشكل غير متوقع"
+    },
+    {
+      "name": "crash_prompt_body",
+      "value": "توقف Inkstead بشكل غير متوقع في المرة السابقة. هل ترسل تقريرًا للمساعدة؟"
+    },
+    {
+      "name": "crash_prompt_privacy",
+      "value": "لا يحتوي التقرير على محتوى الملاحظات ولا أسماء الملفات ولا أي شيء يعرّف بك أو بهذا الجهاز."
+    },
+    {
+      "name": "crash_prompt_safe_mode",
+      "value": "تعطّل Inkstead مرتين بعد بدء التشغيل مباشرة، لذلك فُتح في الوضع الآمن: لا تُستعاد علامات التبويب ولا يُحمَّل الذكاء الاصطناعي وتتوقف المزامنة حتى التشغيل التالي."
+    },
+    {
+      "name": "crash_always",
+      "value": "أرسل دائمًا من الآن فصاعدًا"
+    },
+    {
+      "name": "crash_view",
+      "value": "عرض"
+    },
+    {
+      "name": "crash_send",
+      "value": "إرسال"
+    },
+    {
+      "name": "crash_not_now",
+      "value": "ليس الآن"
+    },
+    {
+      "name": "crash_view_note",
+      "value": "هذا بالضبط ما سيُرسل."
+    },
+    {
+      "name": "crash_close",
+      "value": "إغلاق"
+    },
+    {
+      "name": "crash_sent",
+      "value": "أُرسل التقرير. شكرًا لك."
+    },
+    {
+      "name": "crash_send_failed",
+      "value": "تعذّر إرسال التقرير. سينتظر المحاولة التالية."
+    },
+    {
+      "name": "crash_no_server",
+      "value": "لا يوجد خادم تقارير في هذا الإصدار. اختر البريد الإلكتروني أو خادمك الخاص في الإعدادات."
+    },
+    {
+      "name": "crash_settings",
+      "value": "تقارير التعطّل"
+    },
+    {
+      "name": "crash_settings_body",
+      "value": "يحتوي التقرير على إصدار التطبيق وطراز الجهاز والذاكرة ومكان حدوث التعطّل. لا يحتوي أبدًا على محتوى الملاحظات أو أسماء الملفات أو المعرّفات."
+    },
+    {
+      "name": "crash_setting_never",
+      "value": "لا ترسل أبدًا"
+    },
+    {
+      "name": "crash_setting_ask",
+      "value": "اسأل في كل مرة"
+    },
+    {
+      "name": "crash_setting_always",
+      "value": "أرسل دائمًا"
+    },
+    {
+      "name": "crash_destination",
+      "value": "أرسل إلى"
+    },
+    {
+      "name": "crash_dest_inkstead",
+      "value": "خادم تقارير Inkstead"
+    },
+    {
+      "name": "crash_dest_email",
+      "value": "البريد الإلكتروني"
+    },
+    {
+      "name": "crash_dest_custom",
+      "value": "خادمي الخاص (GlitchTip أو Sentry)"
+    },
+    {
+      "name": "crash_email_hint",
+      "value": "عنوان البريد الإلكتروني (فارغ: Inkstead)"
+    },
+    {
+      "name": "crash_dsn_hint",
+      "value": "DSN، مثل https://key@crash.example.org/1"
+    },
+    {
+      "name": "crash_invalid",
+      "value": "يبدو أن هذا العنوان غير صحيح."
+    },
+    {
+      "name": "crash_saved_reports",
+      "value": "التقارير المحفوظة"
+    },
+    {
+      "name": "crash_none",
+      "value": "لا توجد تقارير تعطّل على هذا الجهاز."
+    },
+    {
+      "name": "crash_delete",
+      "value": "حذف"
+    },
+    {
+      "name": "crash_delete_all",
+      "value": "حذف الكل"
+    },
+    {
+      "name": "crash_test_rust",
+      "value": "تعطّل في النواة"
+    },
+    {
+      "name": "crash_test_arkts",
+      "value": "تعطّل في ArkTS"
+    }
+  ]
+}

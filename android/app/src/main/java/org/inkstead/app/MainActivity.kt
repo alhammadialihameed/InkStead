@@ -65,6 +65,8 @@ class MainActivity : AppCompatActivity() {
                     EinkEnvironment(on = display.eink) {
                         InksteadApp()
                         EinkOffer(display)
+                        // M9: last run's crash, asked about once (PLT-14).
+                        org.inkstead.app.crash.CrashPromptGate()
                         // M9: the app lock over everything (UI-26).
                         org.inkstead.app.encryption.AppLockGate()
                     }

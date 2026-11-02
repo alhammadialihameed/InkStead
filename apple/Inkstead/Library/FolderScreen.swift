@@ -326,7 +326,7 @@ struct FolderScreen: View {
             .keyboardShortcut("o", modifiers: .command)
             .accessibilityIdentifier("library.quickSwitcher")
 
-            if let service = (store.backend as? AILibraryBackend)?.ai, service.isOn {
+            if let service = libraryAI(store.backend), service.isOn {
                 Button {
                     asking = .ask(AIAskModel(service: service, notePath: nil, folderPath: path, scope: path.isEmpty ? .library : .folder))
                 } label: {

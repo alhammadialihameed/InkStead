@@ -42,8 +42,11 @@ private struct LibraryChrome: ViewModifier {
         restoredWorkspace = true
         InksteadWindows.prune(backend)
         workspace.window = window.id
-        workspace.restore(from: backend) { path in
-            (try? backend.item(path)).flatMap(PresentedItem.init(entry:))
+        // M9: safe mode (PLT-14) starts without the tabs of the last run.
+        if !SafeMode.active {
+            workspace.restore(from: backend) { path in
+                (try? backend.item(path)).flatMap(PresentedItem.init(entry:))
+            }
         }
         if let request = window.request {
             // A window opened for an item (M9) starts on it.

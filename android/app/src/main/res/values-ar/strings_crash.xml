@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Crash reporting without tracking (M9, PLT-14). -->
+<resources>
+    <string name="crash_prompt_title">توقف Inkstead بشكل غير متوقع</string>
+    <string name="crash_prompt_body">توقف Inkstead بشكل غير متوقع في المرة السابقة. هل ترسل تقريرًا للمساعدة؟</string>
+    <string name="crash_prompt_privacy">لا يحتوي التقرير على محتوى الملاحظات ولا أسماء الملفات ولا أي شيء يعرّف بك أو بهذا الجهاز.</string>
+    <string name="crash_prompt_safe_mode">تعطّل Inkstead مرتين بعد بدء التشغيل مباشرة، لذلك فُتح في الوضع الآمن: لا تُستعاد علامات التبويب ولا يُحمَّل الذكاء الاصطناعي وتتوقف المزامنة حتى التشغيل التالي.</string>
+    <string name="crash_always">أرسل دائمًا من الآن فصاعدًا</string>
+    <string name="crash_view">عرض</string>
+    <string name="crash_send">إرسال</string>
+    <string name="crash_not_now">ليس الآن</string>
+    <string name="crash_view_title">تقرير التعطّل</string>
+    <string name="crash_view_note">هذا بالضبط ما سيُرسل.</string>
+    <string name="crash_close">إغلاق</string>
+    <string name="crash_sent">أُرسل التقرير. شكرًا لك.</string>
+    <string name="crash_send_failed">تعذّر إرسال التقرير. سينتظر المحاولة التالية.</string>
+    <string name="crash_no_server">لا يوجد خادم تقارير في هذا الإصدار. اختر البريد الإلكتروني أو خادمك الخاص في الإعدادات.</string>
+    <string name="crash_settings">تقارير التعطّل</string>
+    <string name="crash_settings_body">يحتوي التقرير على إصدار التطبيق وطراز الجهاز والذاكرة ومكان حدوث التعطّل. لا يحتوي أبدًا على محتوى الملاحظات أو أسماء الملفات أو المعرّفات.</string>
+    <string name="crash_setting_never">لا ترسل أبدًا</string>
+    <string name="crash_setting_ask">اسأل في كل مرة</string>
+    <string name="crash_setting_always">أرسل دائمًا</string>
+    <string name="crash_destination">أرسل إلى</string>
+    <string name="crash_dest_inkstead">خادم تقارير Inkstead</string>
+    <string name="crash_dest_email">البريد الإلكتروني</string>
+    <string name="crash_dest_custom">خادمي الخاص (GlitchTip أو Sentry)</string>
+    <string name="crash_email_hint">عنوان البريد الإلكتروني (فارغ: Inkstead)</string>
+    <string name="crash_dsn_hint">DSN، مثل https://key@crash.example.org/1</string>
+    <string name="crash_invalid">يبدو أن هذا العنوان غير صحيح.</string>
+    <string name="crash_saved_reports">التقارير المحفوظة</string>
+    <string name="crash_none">لا توجد تقارير تعطّل على هذا الجهاز.</string>
+    <string name="crash_delete">حذف</string>
+    <string name="crash_delete_all">حذف الكل</string>
+    <string name="crash_test_kotlin">تعطّل في Kotlin</string>
+    <string name="crash_test_rust">تعطّل في النواة</string>
+    <string name="crash_email_chooser">إرسال تقرير التعطّل</string>
+</resources>

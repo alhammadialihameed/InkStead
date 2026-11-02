@@ -676,7 +676,12 @@ private fun AppFrameBody(
     }
     // M9: the tabs at launch; a window from "Open in new window" shows its one item instead.
     LaunchedEffect(workspace) {
-        if (workspace.persistent) workspace.restore(show = true) else windowPath?.let { openPath(it) }
+        // M9: safe mode (PLT-14) starts without the tabs of the last run.
+        if (workspace.persistent && !org.inkstead.app.crash.SafeMode.active) {
+            workspace.restore(show = true)
+        } else {
+            windowPath?.let { openPath(it) }
+        }
     }
     val switcher: @Composable () -> Unit = {
         if (showSwitcher) {

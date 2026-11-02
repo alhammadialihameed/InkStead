@@ -14,6 +14,8 @@ import org.inkstead.app.sync.AppSync
 class InksteadApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        // M9: an exception that kills the process leaves a crash report (PLT-14).
+        org.inkstead.app.crash.CrashCenter.catchCrashes(this)
         // Handwriting blocks in notes use the canvas editor (MD-18).
         InkBlockSetup.register(this)
         // Loading the core (a large native library) and opening the library take seconds on slow
@@ -21,10 +23,18 @@ class InksteadApplication : Application() {
         // until they are done (C8).
         if (InkRepository.sharedOrNull() == null) {
             Thread({
+                // M9: last run's crashes go to the core first, which also decides safe mode.
+                runCatching { org.inkstead.app.crash.CrashCenter.start(this) }
                 runCatching {
                     val repository = InkRepository.shared(this)
                     repository.library
-                    AppSync.attach(this, repository)
+                    org.inkstead.app.crash.CrashCenter.log("library.opened")
+                    if (org.inkstead.app.crash.SafeMode.active) {
+                        // Safe mode: sync stays paused for this run.
+                        repository.pause()
+                    } else {
+                        AppSync.attach(this, repository)
+                    }
                 }
             }, "inkstead-start").start()
         }

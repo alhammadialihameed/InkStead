@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import XCTest
+@testable import Inkstead
+
+/// Crash reporting without tracking (M9, PLT-14): the setting and its
+/// default, where reports go, the files a dying process leaves, MetricKit's
+/// call stacks, and that the defaults never send without a tap.
+@MainActor
+final class CrashTests: XCTestCase {
+    private var defaults: UserDefaults!
+    private let suite = "CrashTests"
+
+    override func setUp() {
+        super.setUp()
+        defaults = UserDefaults(suiteName: suite)
+        defaults.removePersistentDomain(forName: suite)
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suite)
+        super.tearDown()
+    }
+
+    func testTheSettingDefaultsToAskAndNeverSendsWithoutATap() {
+        let center = CrashCenter(defaults: defaults)
+        XCTAssertEqual(center.setting, .ask)
+        XCTAssertEqual(CrashSetting.parse("garbage"), .ask)
+        XCTAssertEqual(CrashSetting.parse(" always "), .always)
+        center.setting = .never
+        XCTAssertEqual(defaults.string(forKey: "privacy.crashReports"), "never")
+        // "Not now" with the box ticked sends nothing and keeps the setting.
+        XCTAssertEqual(CrashPromptRules.answer(current: .ask, send: false, alwaysTicked: true).setting, .ask)
+        XCTAssertFalse(CrashPromptRules.answer(current: .ask, send: false, alwaysTicked: true).send)
+        XCTAssertEqual(CrashPromptRules.answer(current: .ask, send: true, alwaysTicked: false).setting, .ask)
+        XCTAssertEqual(CrashPromptRules.answer(current: .ask, send: true, alwaysTicked: true).setting, .always)
+        // A center that was never started has no backend and asks nothing.
+        center.decide()
+        XCTAssertFalse(center.promptDue)
+        XCTAssertFalse(SafeMode.active)
+    }
+
+    func testEndpointsReadBackAsTheCoreStoresThem() {
+        XCTAssertEqual(CrashEndpoint.parse(nil), CrashEndpoint())
+        let mail = CrashEndpoint(kind: .email, address: "me@example.org")
+        XCTAssertEqual(mail.value, "mailto:me@example.org")
+        XCTAssertEqual(CrashEndpoint.parse(mail.value), mail)
+        let custom = CrashEndpoint(kind: .custom, address: "https://key@crash.example.org/4")
+        XCTAssertEqual(CrashEndpoint.parse(custom.value), custom)
+        XCTAssertTrue(custom.isValid)
+        XCTAssertFalse(CrashEndpoint(kind: .custom, address: "https://crash.example.org/4").isValid)
+        XCTAssertTrue(CrashEndpoint(kind: .email).isValid)
+        XCTAssertFalse(CrashEndpoint(kind: .email, address: "nobody").isValid)
+        let url = CrashSending.mailtoURL(CrashMail(to: "a@example.org", subject: "S", body: "x y", mailtoURL: ""))
+        XCTAssertEqual(url?.absoluteString, "mailto:a@example.org?subject=S&body=x%20y")
+    }
+
+    func testACaughtCrashSurvivesAsAFile() throws {
+        let crash = CaughtCrash(kind: "swift-exception", type: "NSInvalidArgumentException", message: "a\nb",
+                                frames: ["0 Inkstead 0x1 + 2", "1 UIKit 0x3 + 4"], createdMs: 42, early: true)
+        let back = try XCTUnwrap(PendingCrashes.decode(PendingCrashes.encode(crash)))
+        XCTAssertEqual(back.message, "a b")
+        XCTAssertEqual(back.frames, crash.frames)
+        XCTAssertTrue(back.early)
+        XCTAssertNil(PendingCrashes.decode("short"))
+        // A signal's file: no clock, the file's date and the launch decide.
+        let signal = try XCTUnwrap(PendingCrashes.decode("signal\nSIGSEGV\n\n0\nstart=1000\n0 Inkstead 0x1\n", fileMs: 5_000))
+        XCTAssertEqual(signal.createdMs, 5_000)
+        XCTAssertTrue(signal.early)
+        XCTAssertFalse(try XCTUnwrap(PendingCrashes.decode("signal\nSIGSEGV\n\n0\nstart=1000\n", fileMs: 60_000)).early)
+
+        let dir = FileManager.default.temporaryDirectory.appending(path: "crash-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        PendingCrashes.write(crash, in: dir)
+        PendingCrashes.write(CaughtCrash(kind: "signal", type: "SIGABRT", message: "", frames: [], createdMs: 43, early: false), in: dir)
+        var taken: [Int64] = []
+        // The core refuses the first one this time: it stays for the next launch.
+        PendingCrashes.drain(dir) { c in taken.append(c.createdMs); return c.createdMs != 42 }
+        XCTAssertEqual(taken, [42, 43])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 1)
+    }
+
+    func testMetricKitStacksBecomeFrames() {
+        let json = """
+        {"callStacks":[{"threadAttributed":false,"callStackRootFrames":[{"binaryName":"Other","address":1}]},
+         {"threadAttributed":true,"callStackRootFrames":[{"binaryName":"Inkstead","address":4096,"offsetIntoBinaryTextSegment":16,
+           "subFrames":[{"binaryName":"UIKitCore","address":8192,"offsetIntoBinaryTextSegment":32}]}]}]}
+        """
+        let frames = CallStackFrames.frames(fromJSON: Data(json.utf8))
+        XCTAssertEqual(frames, ["0 Inkstead 0x1000 + 16", "1 UIKitCore 0x2000 + 32"])
+        XCTAssertTrue(CallStackFrames.frames(fromJSON: Data("nope".utf8)).isEmpty)
+    }
+
+    func testSafeModeLeavesTheAIOut() {
+        let backend = StubLibraryBackend.shared
+        XCTAssertNotNil(libraryAI(backend))
+        SafeMode.active = true
+        defer { SafeMode.active = false }
+        XCTAssertNil(libraryAI(backend))
+    }
+}

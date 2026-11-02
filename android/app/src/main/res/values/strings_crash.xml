@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Crash reporting without tracking (M9, PLT-14). -->
+<resources>
+    <string name="crash_prompt_title">Inkstead quit unexpectedly</string>
+    <string name="crash_prompt_body">Inkstead quit unexpectedly last time. Send a report to help?</string>
+    <string name="crash_prompt_privacy">The report has no note content, no file names and nothing that identifies you or this device.</string>
+    <string name="crash_prompt_safe_mode">Inkstead crashed twice right after starting, so it opened in safe mode: tabs aren\'t restored, AI isn\'t loaded and sync is paused until the next start.</string>
+    <string name="crash_always">Always send from now on</string>
+    <string name="crash_view">View</string>
+    <string name="crash_send">Send</string>
+    <string name="crash_not_now">Not now</string>
+    <string name="crash_view_title">Crash report</string>
+    <string name="crash_view_note">This is exactly what would be sent.</string>
+    <string name="crash_close">Close</string>
+    <string name="crash_sent">Report sent. Thank you.</string>
+    <string name="crash_send_failed">The report couldn\'t be sent. It waits for the next try.</string>
+    <string name="crash_no_server">This build has no crash server. Choose email or your own server in Settings.</string>
+    <string name="crash_settings">Crash reports</string>
+    <string name="crash_settings_body">A report holds the app version, device model, memory and where the crash happened. Never note content, file names or identifiers.</string>
+    <string name="crash_setting_never">Never send</string>
+    <string name="crash_setting_ask">Ask each time</string>
+    <string name="crash_setting_always">Always send</string>
+    <string name="crash_destination">Send to</string>
+    <string name="crash_dest_inkstead">Inkstead crash server</string>
+    <string name="crash_dest_email">Email</string>
+    <string name="crash_dest_custom">My own server (GlitchTip or Sentry)</string>
+    <string name="crash_email_hint">Email address (empty: Inkstead)</string>
+    <string name="crash_dsn_hint">DSN, such as https://key@crash.example.org/1</string>
+    <string name="crash_invalid">That address doesn\'t look right.</string>
+    <string name="crash_saved_reports">Saved reports</string>
+    <string name="crash_none">No crash reports on this device.</string>
+    <string name="crash_delete">Delete</string>
+    <string name="crash_delete_all">Delete all</string>
+    <string name="crash_test_kotlin">Crash in Kotlin</string>
+    <string name="crash_test_rust">Crash in the core</string>
+    <string name="crash_email_chooser">Send crash report</string>
+</resources>

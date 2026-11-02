@@ -52,6 +52,8 @@
 -keep class org.inkstead.app.core.NativeEncryption { *; }
 # AppLockBridge loads the M9 app lock adapter the same way.
 -keep class org.inkstead.app.core.NativeAppLock { *; }
+# CrashBridge loads the M9 crash reports adapter the same way.
+-keep class org.inkstead.app.core.NativeCrash { *; }
 
 # HistoryBridge loads the M8 version history adapter the same way.
 -keep class org.inkstead.app.history.NativeHistory { *; }

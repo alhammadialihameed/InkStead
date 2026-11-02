@@ -40,6 +40,7 @@ import collabTest from './Collab.test';
 import peerCaretsTest from './PeerCarets.test';
 import audioDecodeTest from './AudioDecode.test';
 import sheetStyleTest from './SheetStyle.test';
+import crashTest from './Crash.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -82,4 +83,5 @@ export default function testsuite() {
   peerCaretsTest();
   audioDecodeTest();
   sheetStyleTest();
+  crashTest();
 }

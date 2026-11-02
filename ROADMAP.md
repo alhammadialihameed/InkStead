@@ -289,6 +289,14 @@ Code:
 - [x] Tinted sheets and dialogs on Android and HarmonyOS: Android through `InkWindows` (the tint over each
   sheet, dialog and menu window; not yet looked at on an emulator), HarmonyOS through `SheetStyle` (the tint blended
   into the background, and a tint layer over full-screen covers; not tried on a device)
+- [ ] Crash reporting with consent (PLT-14). Done: the core's panic hook, report folder (five reports, 5 MB), the
+  cleaning of note content, file names and ids (tested with marked names and content in a test library), the
+  Sentry-protocol envelope for GlitchTip without an SDK, email, and safe mode after two early crashes in a row;
+  the prompt, the View screen, the settings and safe mode on iPad (exceptions, signals, MetricKit), Android (own
+  handler and `ApplicationExitInfo`, the same in Play and F-Droid) and HarmonyOS (`errorManager`, `hiAppEvent`);
+  see [crash reports](docs/formats/crash-reports.md). Left: upload of symbols per release (dSYM, R8 mapping, Rust
+  debug symbols, ArkTS source maps), reports from the widget into the shared container, native signals on Android
+  below Android 11, UI tests with an injected crash for safe mode, and a deliberate crash on a HarmonyOS device
 
 Accounts and keys:
 
@@ -297,6 +305,7 @@ Accounts and keys:
 - [ ] OAuth client ids: Google Drive, Dropbox, OneDrive
 - [ ] AppGallery account and the `FILE_ACCESS_PERSIST` permission
 - [ ] Signed speech model list and `INKSTEAD_MODEL_MANIFEST_KEY`
+- [ ] GlitchTip crash server in the EU (90 days, no IP addresses) and its DSN as `INKSTEAD_CRASH_DSN` in release builds
 - [ ] Inkstead Sync server, accounts and subscriptions
 - [ ] Privacy policy, store pages, screenshots, F-Droid metadata
 
