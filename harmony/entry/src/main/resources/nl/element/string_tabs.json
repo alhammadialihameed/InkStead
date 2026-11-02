@@ -75,6 +75,14 @@
     {
       "name": "tabs_unlock",
       "value": "Ontgrendelen"
+    },
+    {
+      "name": "window_ability_desc",
+      "value": "Een Inkstead-venster met eigen tabbladen"
+    },
+    {
+      "name": "tabs_new_window",
+      "value": "Openen in nieuw venster"
     }
   ]
 }

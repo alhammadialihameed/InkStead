@@ -53,10 +53,13 @@ export class AppLockCenter {
   private static locked: boolean = false;
   private static leftAtMs: number | null = null;
   private static checking: boolean = false;
-  private static win: window.Window | undefined = undefined;
+  /** M9: every window of the app (the main one and the extra windows). */
+  private static wins: window.Window[] = [];
   private static privacy: boolean = false;
   /** Set by Index: a tab shows a locked notebook. */
   private static lockedNotebookOpen: boolean = false;
+  /** M9: the windows that show a locked notebook. */
+  private static lockedIn: string[] = [];
   /** Counts the times the app locked, so a quick note shown over the lock knows it is still that lock. */
   private static generation: number = 0;
   /** The system's prompt while it is up. */
@@ -80,9 +83,19 @@ export class AppLockCenter {
     bump(APP_LOCK_STATE_KEY);
   }
 
+  /** A window of the app; the task view's privacy mode covers each one. */
   static setWindow(win: window.Window): void {
-    AppLockCenter.win = win;
+    if (AppLockCenter.wins.indexOf(win) < 0) {
+      AppLockCenter.wins.push(win);
+    }
+    if (AppLockCenter.privacy) {
+      AppLockCenter.applyPrivacy(win, true);
+    }
     AppLockCenter.updatePrivacy();
+  }
+
+  static removeWindow(win: window.Window): void {
+    AppLockCenter.wins = AppLockCenter.wins.filter((w: window.Window) => w !== win);
   }
 
   static value(): AppLock {
@@ -151,9 +164,16 @@ export class AppLockCenter {
     return AppLockCenter.generation;
   }
 
-  static setLockedNotebookOpen(open: boolean): void {
-    if (open !== AppLockCenter.lockedNotebookOpen) {
-      AppLockCenter.lockedNotebookOpen = open;
+  /** A window ('' for the main one) shows a locked notebook in a tab, or no longer does. */
+  static setLockedNotebookOpen(open: boolean, window: string = ''): void {
+    const was = AppLockCenter.lockedIn.length > 0;
+    AppLockCenter.lockedIn = AppLockCenter.lockedIn.filter((w: string) => w !== window);
+    if (open) {
+      AppLockCenter.lockedIn.push(window);
+    }
+    const now = AppLockCenter.lockedIn.length > 0;
+    if (now !== was) {
+      AppLockCenter.lockedNotebookOpen = now;
       AppLockCenter.updatePrivacy();
     }
   }
@@ -161,11 +181,15 @@ export class AppLockCenter {
   /** The task view shows nothing of Inkstead while the lock is on or a locked notebook is open. */
   private static updatePrivacy(): void {
     const hide = AppLockCenter.rules.hidesInAppSwitcher(AppLockCenter.setting, AppLockCenter.lockedNotebookOpen);
-    if (AppLockCenter.win === undefined || hide === AppLockCenter.privacy) {
+    if (AppLockCenter.wins.length === 0 || hide === AppLockCenter.privacy) {
       return;
     }
     AppLockCenter.privacy = hide;
-    AppLockCenter.win.setWindowPrivacyMode(hide).catch((err: BusinessError) => {
+    AppLockCenter.wins.forEach((w: window.Window) => AppLockCenter.applyPrivacy(w, hide));
+  }
+
+  private static applyPrivacy(win: window.Window, hide: boolean): void {
+    win.setWindowPrivacyMode(hide).catch((err: BusinessError) => {
       hilog.warn(0x0000, 'Inkstead', 'app lock: privacy mode failed: %{public}d', err.code);
     });
   }

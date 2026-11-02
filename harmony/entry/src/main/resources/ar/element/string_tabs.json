@@ -75,6 +75,14 @@
     {
       "name": "tabs_unlock",
       "value": "فتح القفل"
+    },
+    {
+      "name": "window_ability_desc",
+      "value": "نافذة Inkstead بعلامات تبويب خاصة بها"
+    },
+    {
+      "name": "tabs_new_window",
+      "value": "فتح في نافذة جديدة"
     }
   ]
 }

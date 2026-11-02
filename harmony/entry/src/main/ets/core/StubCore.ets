@@ -4692,6 +4692,54 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     this.openTabs = normalizeWorkspace(workspace);
     return copyWorkspace(this.openTabs);
   }
+
+  // M9: the other windows' tabs, by window id; '' is the main window.
+
+  private windowTabs: Map<string, Workspace> = new Map();
+  private windowOrder: string[] = [];
+
+  windowWorkspace(window: string): Workspace {
+    if (window.length === 0) {
+      return this.workspace();
+    }
+    checkWindowId(window);
+    const saved = this.windowTabs.get(window) ?? emptyWorkspace();
+    return normalizeWorkspace(closeTabsWhere(saved, (path: string) => !this.tree.has(path)));
+  }
+
+  setWindowWorkspace(window: string, workspace: Workspace): Workspace {
+    if (window.length === 0) {
+      return this.setWorkspace(workspace);
+    }
+    checkWindowId(window);
+    const saved = normalizeWorkspace(workspace);
+    this.windowTabs.set(window, saved);
+    if (this.windowOrder.indexOf(window) < 0) {
+      this.windowOrder.push(window);
+    }
+    return copyWorkspace(saved);
+  }
+
+  workspaceWindows(): string[] {
+    return this.windowOrder.slice();
+  }
+
+  closeWorkspaceWindow(window: string): void {
+    if (window.length === 0) {
+      this.openTabs = emptyWorkspace();
+      return;
+    }
+    checkWindowId(window);
+    this.windowTabs.delete(window);
+    this.windowOrder = this.windowOrder.filter((w: string) => w !== window);
+  }
+}
+
+/** Window ids as the core takes them: letters, digits, '-' and '_', at most 64. */
+function checkWindowId(window: string): void {
+  if (window.length > 64 || !/^[A-Za-z0-9_-]+$/.test(window)) {
+    throw new Error(`invalidArgument|"${window}" is not a window id`);
+  }
 }
 
 /**

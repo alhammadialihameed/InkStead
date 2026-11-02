@@ -75,6 +75,14 @@
     {
       "name": "tabs_unlock",
       "value": "Unlock"
+    },
+    {
+      "name": "window_ability_desc",
+      "value": "An Inkstead window with its own tabs"
+    },
+    {
+      "name": "tabs_new_window",
+      "value": "Open in new window"
     }
   ]
 }

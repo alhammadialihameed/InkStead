@@ -41,6 +41,7 @@ import { ShareSheet } from '../collab/ShareSheet';
 import { closeTab, closeTabsWhere, emptyWorkspace, openTab, renameTab, tabIndex } from '../workspace/WorkspaceModel';
 import { loadWorkspace, saveWorkspace } from '../workspace/WorkspaceStore';
 import { OpenHint, TabsPill, WorkspaceView } from '../workspace/WorkspaceView';
+import { WindowCenter } from '../workspace/WindowCenter';
 import { FocusMode } from '../study/FocusMode';
 import { StudyTimer } from '../study/StudyTimer';
 import { LeaveFocusButton, StudyTimerOverlay } from '../study/StudyTimerViews';
@@ -140,6 +141,8 @@ struct Index {
     // M9: the tabs come back, on the tab that was in front.
     this.workspace = loadWorkspace(appLibrary(getContext(this)));
     this.showWorkspace = this.workspace.tabs.length > 0;
+    // M9: the other windows that were open last time come back with their tabs.
+    WindowCenter.restore(ability, appLibrary(getContext(this)));
     // M9: offered once on a device the core recognises as e-ink (such as a MatePad Paper).
     if (DisplaySettings.shouldOfferEink()) {
       this.offerEink();
@@ -547,7 +550,9 @@ struct Index {
           this.selectedTag = tag;
           this.place = 'tags';
         },
-        onRenamed: (from: string, to: string) => this.changeWorkspace(renameTab(this.workspace, from, to))
+        onRenamed: (from: string, to: string) => this.changeWorkspace(renameTab(this.workspace, from, to)),
+        // M9: like Android's "Open in new window", the tab moves to a window of its own.
+        onNewWindow: WindowCenter.canOpen() ? (i: number) => this.moveToWindow(i) : undefined
       })
     } else if (this.showSync) {
       SyncSettingsView({
@@ -780,6 +785,19 @@ struct Index {
     }
     this.changeWorkspace(openTab(this.workspace, path, page.length > 0 ? page : null));
     this.showWorkspace = this.workspace.tabs.length > 0;
+  }
+
+  /** M9: opens a tab in a new window and closes it here. */
+  private moveToWindow(i: number): void {
+    const tab = this.workspace.tabs[i];
+    if (tab === undefined) {
+      return;
+    }
+    WindowCenter.open(getContext(this) as common.UIAbilityContext, tab.path, tab.page ?? '').then((ok: boolean) => {
+      if (ok) {
+        this.changeWorkspace(closeTab(this.workspace, i));
+      }
+    });
   }
 
   /** M9: every change is saved through the core, and the app keeps what the core returns. */

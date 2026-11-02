@@ -4,9 +4,12 @@
     "type": "entry",
     "description": "$string:module_desc",
     "mainElement": "EntryAbility",
+    // M9: picks the instance of WindowAbility for a window id (launch type "specified").
+    "srcEntry": "./ets/abilitystage/AppStage.ets",
     "deviceTypes": [
       "phone",
-      "tablet"
+      "tablet",
+      "2in1"
     ],
     "deliveryWithInstall": true,
     "installationFree": false,
@@ -118,6 +121,19 @@
             ]
           }
         ]
+      },
+      // M9: an extra Inkstead window on tablets and 2-in-1 devices, one instance per window id
+      // (workspace/WindowCenter.ets says why a UIAbility and not a sub-window).
+      {
+        "name": "WindowAbility",
+        "srcEntry": "./ets/windowability/WindowAbility.ets",
+        "description": "$string:window_ability_desc",
+        "icon": "$media:layered_image",
+        "label": "$string:EntryAbility_label",
+        "startWindowIcon": "$media:startIcon",
+        "startWindowBackground": "$color:start_window_background",
+        "launchType": "specified",
+        "exported": false
       }
     ],
     // M6: the quick capture service card (ORG-14, Q-ORG-6).

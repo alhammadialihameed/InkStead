@@ -16,12 +16,15 @@ import { InkBlockSetup } from '../inkblock/InkBlockSetup';
 import { DisplaySettings } from '../common/DisplaySettings';
 import { LibraryLocation } from '../location/LibraryLocation';
 import { ReminderScheduler } from '../tasks/ReminderScheduler';
+import { WindowCenter } from '../workspace/WindowCenter';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    // M9: the extra windows know the main one is open (WindowAbility.onDestroy).
+    WindowCenter.mainAlive = true;
     AppStorage.setOrCreate<number>(AppKeys.SYSTEM_COLOR_MODE,
       this.context.config.colorMode ?? ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
     // M9: before the theme, which e-ink mode overrides.
@@ -36,6 +39,10 @@ export default class EntryAbility extends UIAbility {
     InkBlockSetup.register(this.context);
     // M9: with the app lock on, Inkstead starts locked (UI-26).
     AppLockCenter.start(this.context);
+  }
+
+  onDestroy(): void {
+    WindowCenter.mainAlive = false;
   }
 
   /** The browser comes back with the OAuth redirect (SYN-29) while the app is running. */

@@ -37,3 +37,65 @@ export function saveWorkspace(lib: InkLibrary, w: Workspace): Workspace {
   }
   return normalizeWorkspace(w);
 }
+
+/** M9: whether this library object keeps the tabs of more than one window. */
+export function libraryHasWindows(lib: InkLibrary): boolean {
+  return typeof lib.windowWorkspace === 'function' && typeof lib.setWindowWorkspace === 'function' &&
+    typeof lib.workspaceWindows === 'function' && typeof lib.closeWorkspaceWindow === 'function';
+}
+
+/** The tabs of one window ('' is the main window, the same as loadWorkspace). */
+export function loadWindowWorkspace(lib: InkLibrary, window: string): Workspace {
+  if (window.length === 0) {
+    return loadWorkspace(lib);
+  }
+  if (!libraryHasWindows(lib)) {
+    return emptyWorkspace();
+  }
+  try {
+    return copyWorkspace(lib.windowWorkspace(window));
+  } catch (e) {
+    hilog.warn(0x0000, 'Inkstead', 'windowWorkspace failed: %{public}s', errorText(e));
+    return emptyWorkspace();
+  }
+}
+
+/** Saves the tabs of one window through the core and returns what it kept. */
+export function saveWindowWorkspace(lib: InkLibrary, window: string, w: Workspace): Workspace {
+  if (window.length === 0) {
+    return saveWorkspace(lib, w);
+  }
+  if (libraryHasWindows(lib)) {
+    try {
+      return copyWorkspace(lib.setWindowWorkspace(window, normalizeWorkspace(w)));
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'setWindowWorkspace failed: %{public}s', errorText(e));
+    }
+  }
+  return normalizeWorkspace(w);
+}
+
+/** The windows besides the main one with saved tabs, oldest first. */
+export function savedWindows(lib: InkLibrary): string[] {
+  if (!libraryHasWindows(lib)) {
+    return [];
+  }
+  try {
+    return lib.workspaceWindows();
+  } catch (e) {
+    hilog.warn(0x0000, 'Inkstead', 'workspaceWindows failed: %{public}s', errorText(e));
+    return [];
+  }
+}
+
+/** Forgets a window the person closed. */
+export function forgetWindow(lib: InkLibrary, window: string): void {
+  if (window.length === 0 || !libraryHasWindows(lib)) {
+    return;
+  }
+  try {
+    lib.closeWorkspaceWindow(window);
+  } catch (e) {
+    hilog.warn(0x0000, 'Inkstead', 'closeWorkspaceWindow failed: %{public}s', errorText(e));
+  }
+}

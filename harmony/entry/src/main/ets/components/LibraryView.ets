@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { WindowCenter } from '../workspace/WindowCenter';
 import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { fileIo as fs, picker } from '@kit.CoreFileKit';
@@ -884,6 +885,14 @@ export struct LibraryView {
     Menu() {
       MenuItem({ content: $r('app.string.open') })
         .onClick(() => this.onOpenItem(item))
+      // M9: a window of its own, on tablets and 2-in-1 devices.
+      if (item.kind !== 'folder' && WindowCenter.canOpen()) {
+        MenuItem({ content: $r('app.string.tabs_new_window') })
+          .onClick(() => {
+            WindowCenter.open(getContext(this) as common.UIAbilityContext, item.path);
+          })
+          .id('itemNewWindow')
+      }
       // A hidden title isn't shown in the rename field either (PAG-25).
       if (item.titleHidden !== true) {
         MenuItem({ content: $r('app.string.rename') })
