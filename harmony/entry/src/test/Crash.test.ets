@@ -6,10 +6,12 @@ import {
   CrashTarget,
   decodePending,
   encodePending,
+  keptByErrorManager,
   nativeFrames,
   NativeFrame,
   parseCrashSetting,
   parseTarget,
+  processPrefix,
   promptAnswer,
   SafeMode,
   stackFrames,
@@ -70,6 +72,19 @@ export default function crashTest() {
       expect(text[0]).assertEqual('#0 pc 0004f5c8 libinkstead_ohos.so crash_test_panic+12');
       expect(text[1]).assertEqual('#1 pc 00001234 libc.so');
       expect(text.join(' ').indexOf('/data/') < 0).assertTrue();
+    });
+
+    it('tagsCrashesOfTheCardsProcess', 0, () => {
+      const bundle = 'org.inkstead.app';
+      expect(processPrefix(undefined, bundle)).assertEqual('');
+      expect(processPrefix(bundle, bundle)).assertEqual('');
+      expect(processPrefix('org.inkstead.app:form', bundle)).assertEqual('widgets:');
+      expect(processPrefix('org.inkstead.app:backup', bundle)).assertEqual('backup:');
+      expect(processPrefix('com.other.app:form', bundle)).assertEqual('');
+      // errorManager only watches the app's own process.
+      expect(keptByErrorManager('JsError', '')).assertTrue();
+      expect(keptByErrorManager('JsError', 'widgets:')).assertFalse();
+      expect(keptByErrorManager('CppCrash', '')).assertFalse();
     });
 
     it('leavesTheAiOutInSafeMode', 0, () => {

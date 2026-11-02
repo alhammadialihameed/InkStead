@@ -1877,6 +1877,7 @@ dependencies = [
  "futures-util",
  "icu_calendar",
  "inkstead-sync-proto",
+ "libc",
  "md-5",
  "onenote_parser",
  "pdfium-render",

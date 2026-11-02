@@ -402,3 +402,42 @@ fn a_failed_send_keeps_the_report_and_email_has_it() {
             .starts_with(&format!("mailto:{BUILT_IN_EMAIL}?subject=Inkstead%20crash"))
     );
 }
+
+#[test]
+fn a_widget_crash_says_which_process_it_came_from() {
+    let (_dir, store) = store();
+    let widget = store
+        .record(
+            "widgets:signal",
+            "SIGTRAP",
+            "",
+            &[],
+            &context(),
+            9,
+            true,
+            false,
+        )
+        .unwrap();
+    let event = send::event(&store.report(&widget).unwrap());
+    assert_eq!(event["tags"]["process"], "widgets");
+    assert_eq!(event["platform"], "cocoa");
+    assert_eq!(
+        event["exception"]["values"][0]["mechanism"]["type"],
+        "widgets:signal"
+    );
+    let app = store
+        .record(
+            "app-freeze",
+            "APP_FREEZE",
+            "",
+            &[],
+            &context(),
+            10,
+            true,
+            false,
+        )
+        .unwrap();
+    let event = send::event(&store.report(&app).unwrap());
+    assert_eq!(event["tags"]["process"], "app");
+    assert_eq!(event["level"], "error");
+}

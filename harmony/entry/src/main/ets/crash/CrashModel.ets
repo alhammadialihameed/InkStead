@@ -143,6 +143,31 @@ export function decodePending(text: string): CaughtCrash | undefined {
   return new CaughtCrash(lines[0], lines[1], lines[2], frames, created, lines[4] === '1');
 }
 
+/**
+ * The kind prefix for a crash the system reported, from its process: '' for the app itself
+ * (`org.inkstead.app`), `widgets:` for the service card's process (`org.inkstead.app:form`),
+ * and `<name>:` for any other extension process. The core tags the report with it.
+ */
+export function processPrefix(processName: string | undefined, bundleName: string): string {
+  if (processName === undefined || processName.length === 0 || processName === bundleName ||
+    !processName.startsWith(`${bundleName}:`)) {
+    return '';
+  }
+  const name = processName.substring(bundleName.length + 1).replace(new RegExp('[^A-Za-z0-9_-]', 'g'), '');
+  if (name.length === 0) {
+    return '';
+  }
+  return name === 'form' ? 'widgets:' : `${name}:`;
+}
+
+/**
+ * Whether a crash the system reported is one errorManager kept already: an ArkTS error
+ * (`JsError`) in the app's own process. The card's process has no errorManager.
+ */
+export function keptByErrorManager(crashType: string | undefined, prefix: string): boolean {
+  return crashType === 'JsError' && prefix.length === 0;
+}
+
 /** An ArkTS stack (`Error.stack`) as frames, newest first. */
 export function stackFrames(stack: string | undefined): string[] {
   if (stack === undefined) {
