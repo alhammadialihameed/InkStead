@@ -546,13 +546,22 @@ pub(crate) async fn arrived(lib: Arc<Library>) {
     .await;
 }
 
+/// Images, which other notebooks share; recordings are only fetched.
+fn is_image(src: &str) -> bool {
+    src.starts_with(&format!("{}/", crate::assets::DIR))
+}
+
 /// Copies arrived notebook assets from the blobs folder into their
 /// notebooks, and tells the apps, which drew a gray box until now.
 pub(crate) fn place_assets(lib: &Library) {
+    place(lib, |_| true);
+}
+
+fn place(lib: &Library, wanted: impl Fn(&str) -> bool) {
     for book in lib.notebook_assets() {
         let mut placed = false;
         for (src, blob) in &book.refs {
-            if !asset_ref_ok(src, blob) {
+            if !asset_ref_ok(src, blob) || !wanted(src) {
                 continue;
             }
             let dest = book.dir.join(src);
@@ -617,6 +626,11 @@ pub(crate) async fn pass(engine: &Arc<Engine>) -> Result<()> {
     if engine.has_server() {
         server_pass(engine, &lib, &cfg, &keys).await?;
     }
+    // A notebook can arrive after the blob of its image, when the same
+    // bytes came for another notebook: nothing is fetched, but the image
+    // still has to be copied in.
+    let l = Arc::clone(&lib);
+    let _ = tokio::task::spawn_blocking(move || place(&l, is_image)).await;
     blobs.bump();
     Ok(())
 }
