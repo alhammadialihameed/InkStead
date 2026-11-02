@@ -34,6 +34,7 @@
     <string name="ex_finding_unsafe_detail">Their path pointed outside the folder, or they were links to other places on the device.</string>
     <string name="ex_finding_encrypted">Protected with a password: %1$d</string>
     <string name="ex_finding_encrypted_detail">Unzip them with the password in another app, then import the folder.</string>
+    <string name="ex_finding_encrypted_onenote_detail">Remove the password in OneNote (Review, Password), then export the section again.</string>
     <string name="ex_finding_unreadable">Could not be read: %1$d</string>
     <string name="ex_finding_unreadable_detail">The files may be damaged or still downloading.</string>
     <string name="ex_finding_settings">Settings of the other app stay there</string>
@@ -45,7 +46,7 @@
     <!-- ORG-19: other note apps. -->
     <string name="ex_import_apps">From another app</string>
     <string name="ex_import_evernote_hint">Export a notebook as .enex</string>
-    <string name="ex_import_onenote_hint">Save a page as a single file web page (.mht)</string>
+    <string name="ex_import_onenote_hint">Pick a section (.one), a notebook (.onepkg) or a web page (.mht)</string>
     <string name="ex_import_niman_hint">Pick its folder of Markdown notes</string>
     <string name="ex_import_noteful_hint">Export notebooks as PDF</string>
     <string name="ex_import_starnote_hint">Export notes as PDF</string>

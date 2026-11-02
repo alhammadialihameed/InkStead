@@ -6,6 +6,10 @@ import { isNativeCore } from './CoreBridge';
 // M8 export and import (SYN-21, SYN-22, ORG-15, ORG-16). A native library built before M8 has
 // none of these methods; then the menus leave them out.
 
+/** What the OneNote item of Import › From another app picks: a section, a notebook package or a page
+ * saved as a web page (ORG-19). */
+export const ONENOTE_SUFFIXES: string[] = ['.one', '.onepkg', '.mht', '.mhtml'];
+
 /** True when this library reads exports of other note apps (ORG-19). */
 export function libraryImportsAppExports(lib: InkLibrary): boolean {
   return libraryExchanges(lib) && typeof lib.importAppExport === 'function';

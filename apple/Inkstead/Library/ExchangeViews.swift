@@ -12,7 +12,8 @@ final class ExchangeController {
     enum Picking: Identifiable {
         case archive, vault
         /// Exports of other note apps (ORG-19): an Evernote `.enex`, a
-        /// OneNote `.mht`, Niman's folder of Markdown notes.
+        /// OneNote `.one`, `.onepkg` or `.mht`, Niman's folder of Markdown
+        /// notes.
         case evernote, onenote, niman
         var id: Self { self }
     }
@@ -34,7 +35,7 @@ final class ExchangeController {
         // The type the system gives the extension; without an app that
         // declares it, a dynamic type that the picker matches by extension.
         case .evernote: ["enex"].compactMap { UTType(filenameExtension: $0) }
-        case .onenote: ["mht", "mhtml"].compactMap { UTType(filenameExtension: $0) }
+        case .onenote: ["one", "onepkg", "mht", "mhtml"].compactMap { UTType(filenameExtension: $0) }
         }
     }
 
@@ -419,7 +420,10 @@ struct ImportFinding: Identifiable {
             out.append(ImportFinding(
                 id: "encrypted", icon: "lock",
                 titleText: "Protected with a password: \(n)", title: "Protected with a password: \(n)",
-                detail: "Unzip them with the password in another app, then import the folder.",
+                // A OneNote section is unlocked in OneNote, not unzipped.
+                detail: report.source == .onenote
+                    ? "Remove the password in OneNote (Review, Password), then export the section again."
+                    : "Unzip them with the password in another app, then import the folder.",
                 entries: locked.map(\.path)
             ))
         }

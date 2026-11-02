@@ -129,6 +129,10 @@
       "value": "Pak ze met het wachtwoord uit in een andere app en importeer daarna de map."
     },
     {
+      "name": "ex_finding_encrypted_onenote_detail",
+      "value": "Verwijder het wachtwoord in OneNote (Controleren, Wachtwoord) en exporteer de sectie opnieuw."
+    },
+    {
       "name": "ex_finding_unreadable",
       "value": "Niet te lezen: %d"
     },
@@ -170,7 +174,7 @@
     },
     {
       "name": "ex_import_onenote_hint",
-      "value": "Sla een pagina op als webpagina in één bestand (.mht)"
+      "value": "Kies een sectie (.one), een notitieblok (.onepkg) of een webpagina (.mht)"
     },
     {
       "name": "ex_import_niman_hint",

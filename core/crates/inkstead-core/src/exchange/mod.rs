@@ -8,8 +8,9 @@
 //! a `.zip`. Import takes a `.zip` (an Inkstead export or any zipped folder)
 //! or a folder (an Obsidian vault) into a new folder of the library, keeps
 //! links and attachments working, and reports what it could not take over.
-//! Exports of other note apps (an Evernote `.enex`, a OneNote `.mht`) come
-//! in the same way, converted to Markdown notes first.
+//! Exports of other note apps (an Evernote `.enex`, a OneNote `.one`,
+//! `.onepkg` or `.mht`) come in the same way, converted to Markdown notes
+//! first.
 
 mod apps;
 mod enex;
@@ -17,9 +18,12 @@ mod export;
 mod html;
 mod import;
 mod mht;
+mod onenote;
 
 #[cfg(test)]
 mod app_tests;
+#[cfg(test)]
+mod onenote_tests;
 #[cfg(test)]
 mod tests;
 

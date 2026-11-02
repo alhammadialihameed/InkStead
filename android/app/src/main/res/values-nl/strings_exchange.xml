@@ -34,6 +34,7 @@
     <string name="ex_finding_unsafe_detail">Hun pad wees buiten de map, of het waren koppelingen naar andere plekken op het apparaat.</string>
     <string name="ex_finding_encrypted">Beveiligd met een wachtwoord: %1$d</string>
     <string name="ex_finding_encrypted_detail">Pak ze met het wachtwoord uit in een andere app en importeer daarna de map.</string>
+    <string name="ex_finding_encrypted_onenote_detail">Verwijder het wachtwoord in OneNote (Controleren, Wachtwoord) en exporteer de sectie opnieuw.</string>
     <string name="ex_finding_unreadable">Niet te lezen: %1$d</string>
     <string name="ex_finding_unreadable_detail">De bestanden zijn misschien beschadigd of worden nog gedownload.</string>
     <string name="ex_finding_settings">Instellingen van de andere app blijven daar</string>
@@ -45,7 +46,7 @@
     <!-- ORG-19: other note apps. -->
     <string name="ex_import_apps">Uit een andere app</string>
     <string name="ex_import_evernote_hint">Exporteer een notitieboek als .enex</string>
-    <string name="ex_import_onenote_hint">Sla een pagina op als webpagina in één bestand (.mht)</string>
+    <string name="ex_import_onenote_hint">Kies een sectie (.one), een notitieblok (.onepkg) of een webpagina (.mht)</string>
     <string name="ex_import_niman_hint">Kies de map met Markdown-notities</string>
     <string name="ex_import_noteful_hint">Exporteer notitieboeken als PDF</string>
     <string name="ex_import_starnote_hint">Exporteer notities als PDF</string>

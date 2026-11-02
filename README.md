@@ -13,7 +13,7 @@ Inkstead is in early development: the app shells and the shared core are being b
 - Flashcards with spaced repetition, quizzes and a study timer.
 - Sync across iPad, Android and HarmonyOS for free through your own Google Drive, OneDrive or Dropbox, or live through the hosted Inkstead Sync service or a server you run yourself.
 - Open formats in an ordinary folder. Your notes stay readable without Inkstead.
-- Import from Goodnotes, Notability and Obsidian.
+- Import from Goodnotes, Notability, Obsidian, Evernote and OneNote (sections and notebook packages, handwriting included).
 
 Every feature is free. The only paid product is the hosted sync service, for people who don't want to use their own cloud or run a server.
 

@@ -11,7 +11,7 @@
 
 mod goodnotes;
 mod lz4;
-mod model;
+pub(crate) mod model;
 mod notability;
 mod paper;
 mod proto;
@@ -28,6 +28,9 @@ use crate::tree::LibraryItem;
 pub enum NotebookFormat {
     Goodnotes,
     Notability,
+    /// The handwriting of a OneNote page; written by the OneNote import
+    /// (`exchange`), never picked by file name.
+    OneNote,
 }
 
 impl NotebookFormat {
@@ -47,6 +50,7 @@ impl NotebookFormat {
         match self {
             NotebookFormat::Goodnotes => "goodnotes",
             NotebookFormat::Notability => "notability",
+            NotebookFormat::OneNote => "onenote",
         }
     }
 }
@@ -112,6 +116,7 @@ fn read(path: &Path, format: NotebookFormat) -> Result<model::Book> {
     let mut book = match format {
         NotebookFormat::Goodnotes => goodnotes::read(&mut zip),
         NotebookFormat::Notability => notability::read(&mut zip),
+        NotebookFormat::OneNote => Err("not a notebook file".to_owned()),
     }
     .map_err(bad)?;
     if book.title.trim().is_empty() {
@@ -139,6 +144,12 @@ impl Library {
         let book = read(path, format)?;
         write::write(self, book, parent, format)
     }
+}
+
+/// Writes a notebook read by another importer (the handwriting of a
+/// OneNote page) into `parent`, named after its title.
+pub(crate) fn write_book(lib: &Library, book: model::Book, parent: &str) -> Result<NotebookImport> {
+    write::write(lib, book, parent, NotebookFormat::OneNote)
 }
 
 #[cfg(test)]

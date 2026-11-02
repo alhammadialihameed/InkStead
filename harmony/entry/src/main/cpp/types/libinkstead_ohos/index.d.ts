@@ -143,7 +143,7 @@ export interface InkLibrary {
   importArchive(zipPath: string, parent: string): ImportReport;
   /** A folder (an Obsidian vault) as a copy into a new folder in parent. */
   importFolder(sourcePath: string, parent: string): ImportReport;
-  /** An Evernote `.enex` or a OneNote `.mht` as a new folder of notes. */
+  /** An Evernote `.enex` or a OneNote `.one`, `.onepkg` or `.mht` as a new folder of notes; OneNote handwriting becomes notebooks. */
   importAppExport(path: string, parent: string): ImportReport;
   openNote(path: string): InkNote;
   /** Reading view HTML for a note's text; links resolve in this library (block ids hidden). */
@@ -1205,7 +1205,7 @@ export const exportFormats: (kind: ItemKind) => ExportFormat[];
 export type ImportSource = 'inkstead' | 'obsidian' | 'folder' | 'evernote' | 'onenote';
 export type ImportIssueKind = 'unsafePath' | 'encrypted' | 'unreadable' | 'appSettings' | 'trash' | 'unresolvedLink'
   | 'encryptedText' | 'missingAttachment' | 'unsupported' | 'appLink';
-/** `evernote` for `.enex`, `onenote` for `.mht` and `.mhtml`. */
+/** `evernote` for `.enex`; `onenote` for `.one`, `.onepkg`, `.mht` and `.mhtml`. */
 export const appExportSource: (name: string) => ImportSource | undefined;
 
 export interface ImportIssue {

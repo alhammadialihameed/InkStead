@@ -8122,6 +8122,29 @@
         }
       }
     },
+    "Pick a section (.one), a notebook (.onepkg) or a web page (.mht)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a section (.one), a notebook (.onepkg) or a web page (.mht)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een sectie (.one), een notitieblok (.onepkg) of een webpagina (.mht)"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر قسمًا (‎.one) أو دفترًا (‎.onepkg) أو صفحة ويب (‎.mht)"
+          }
+        }
+      }
+    },
     "Pick its folder of Markdown notes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8710,6 +8733,29 @@
         }
       }
     },
+    "Remove the password in OneNote (Review, Password), then export the section again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the password in OneNote (Review, Password), then export the section again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwijder het wachtwoord in OneNote (Controleren, Wachtwoord) en exporteer de sectie opnieuw."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أزل كلمة المرور في OneNote (مراجعة، كلمة المرور)، ثم صدّر القسم مرة أخرى."
+          }
+        }
+      }
+    },
     "Rename" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9067,29 +9113,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "حفظ"
-          }
-        }
-      }
-    },
-    "Save a page as a single file web page (.mht)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save a page as a single file web page (.mht)"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sla een pagina op als webpagina in één bestand (.mht)"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "احفظ صفحة كصفحة ويب بملف واحد (‎.mht)"
           }
         }
       }

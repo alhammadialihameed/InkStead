@@ -152,8 +152,8 @@ pub fn export_formats(kind: ItemKind) -> Vec<ExportFormat> {
         .collect()
 }
 
-/// `evernote` for `.enex`, `onenote` for `.mht` and `.mhtml`, otherwise
-/// undefined.
+/// `evernote` for `.enex`; `onenote` for `.one`, `.onepkg`, `.mht` and
+/// `.mhtml`; otherwise undefined.
 #[napi]
 pub fn app_export_source(name: String) -> Option<ImportSource> {
     ex::app_export_source(&name).map(Into::into)
@@ -206,7 +206,8 @@ impl InkLibrary {
         })
     }
 
-    /// An Evernote `.enex` or a OneNote `.mht` as a new folder of notes.
+    /// An Evernote `.enex` or a OneNote `.one`, `.onepkg` or `.mht` as a
+    /// new folder of notes; OneNote handwriting becomes notebooks.
     #[napi]
     pub fn import_app_export(&self, path: String, parent: String) -> Result<ImportReport> {
         self.with(|lib| {

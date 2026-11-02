@@ -116,7 +116,7 @@ struct FolderScreen: View {
             .accessibilityIdentifier("import.evernote")
             Button { exchange.pick(.onenote, into: path) } label: {
                 Text(verbatim: "OneNote")
-                Text("Save a page as a single file web page (.mht)")
+                Text("Pick a section (.one), a notebook (.onepkg) or a web page (.mht)")
             }
             .accessibilityIdentifier("import.onenote")
             Button { exchange.pick(.niman, into: path) } label: {
