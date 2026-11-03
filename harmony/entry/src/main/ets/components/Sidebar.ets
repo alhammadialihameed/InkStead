@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { LibraryItem } from 'libinkstead_ohos.so';
+import { LibraryFolder, LibraryItem } from 'libinkstead_ohos.so';
 import { NavItem, SIDEBAR_AFTER_TAGS, SIDEBAR_END, SIDEBAR_KNOWLEDGE, SIDEBAR_TOP } from '../common/Destinations';
 import { edges, isolate } from '../common/Format';
 import { TagNode, tagTree } from '../common/TextUtil';
-import { errorText } from '../core/CoreBridge';
+import { errorText, homeLibraryPath, isNativeLibrary, libraryRootPath, sharedLibraries } from '../core/CoreBridge';
+import { CollabCenter } from '../collab/CollabCenter';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -31,8 +32,8 @@ class FolderRow {
 
 /**
  * The app sidebar from design/app-frame.md: search field, Recent, Pinned, All notes, the folder
- * tree, Tags with the tag tree, Voice notes, Study, Tasks, Trash, then the sync status card and
- * the settings gear at the bottom.
+ * tree, Tags with the tag tree, the open library and sharing it, Voice notes, Study, Tasks, Trash,
+ * then the sync status card and the settings gear at the bottom.
  */
 @Component
 export struct Sidebar {
@@ -43,6 +44,10 @@ export struct Sidebar {
   @Prop selectedTag: string = '';
   @State folderRows: FolderRow[] = [];
   @State tagRows: TagNode[] = [];
+  @StorageProp('inkstead.librarySwitched') @Watch('reload') librarySwitched: number = 0;
+  /** M8: "My library" or the name of the shared library that is open; '' without sharing. */
+  @State openLibraryName: string = '';
+  @State ownLibraryOpen: boolean = true;
   private expanded: string[] = [];
   onSelect: (id: string) => void = () => {
   };
@@ -53,6 +58,9 @@ export struct Sidebar {
   onOpenSettings: () => void = () => {
   };
   onOpenSync: () => void = () => {
+  };
+  /** M8: the libraries on this tablet, in Sync and devices. */
+  onOpenLibraries: () => void = () => {
   };
 
   aboutToAppear(): void {
@@ -73,6 +81,23 @@ export struct Sidebar {
     } catch (e) {
       this.tagRows = [];
     }
+    this.readOpenLibrary();
+  }
+
+  private readOpenLibrary(): void {
+    if (!CollabCenter.available()) {
+      this.openLibraryName = '';
+      return;
+    }
+    const context = getContext(this);
+    const open = libraryRootPath();
+    this.ownLibraryOpen = !isNativeLibrary() || open === homeLibraryPath(context);
+    if (this.ownLibraryOpen) {
+      this.openLibraryName = '-';
+      return;
+    }
+    const found = sharedLibraries(context).find((f: LibraryFolder) => f.path === open);
+    this.openLibraryName = found !== undefined && found.name.length > 0 ? found.name : '-';
   }
 
   build() {
@@ -100,6 +125,9 @@ export struct Sidebar {
           ForEach(this.tagRows, (t: TagNode) => {
             this.tagRow(t)
           }, (t: TagNode) => `${t.tag}|${t.count}`)
+          if (this.openLibraryName.length > 0) {
+            this.librariesBlock()
+          }
 
           ForEach(SIDEBAR_AFTER_TAGS, (item: NavItem) => {
             this.navRow(item)
@@ -125,6 +153,35 @@ export struct Sidebar {
     .height('100%')
     .backgroundColor(this.c().surface)
     .id('sidebar')
+  }
+
+  /** design/app-frame.md: which library is open and sharing it, under Tags on every platform. */
+  @Builder
+  librariesBlock() {
+    this.actionRow(this.ownLibraryOpen ? IconPaths.notebook : IconPaths.folder,
+      this.ownLibraryOpen || this.openLibraryName === '-' ? $r('app.string.collab_my_library') : this.openLibraryName,
+      'sidebarLibraries', () => this.onOpenLibraries())
+    this.actionRow(IconPaths.plus, $r('app.string.collab_share_entry'), 'sidebarShare',
+      () => CollabCenter.openShareSheet())
+  }
+
+  @Builder
+  actionRow(icon: string, label: ResourceStr, id: string, action: () => void) {
+    Row({ space: Spacing.s3 }) {
+      InkIcon({ path: icon, color: this.c().onSurface })
+      Text(label)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurface)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+    }
+    .width('100%')
+    .height(Size.hitTarget)
+    .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
+    .borderRadius(Radius.m)
+    .onClick(action)
+    .id(id)
   }
 
   @Builder

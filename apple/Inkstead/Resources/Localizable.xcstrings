@@ -1722,6 +1722,29 @@
         }
       }
     },
+    "blue light, warm, night, filter, schedule" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "blue light, warm, night, filter, schedule"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "blauw licht, warm, nacht, filter, schema"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الضوء الأزرق، دافئ، ليلي، مرشح، جدول"
+          }
+        }
+      }
+    },
     "Bold" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2718,6 +2741,29 @@
         }
       }
     },
+    "dark, light, night, mode, colors, appearance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dark, light, night, mode, colors, appearance"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "donker, licht, nacht, modus, kleuren, weergave"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "داكن، فاتح، ليلي، الوضع، الألوان، المظهر"
+          }
+        }
+      }
+    },
     "Date created" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3003,6 +3049,29 @@
         }
       }
     },
+    "devices, pair, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, recovery code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "devices, pair, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, recovery code"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "apparaten, koppelen, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, herstelcode"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأجهزة، الإقران، السحابة، الخادم، واي فاي، Google Drive، OneDrive، Dropbox، iCloud، رمز الاسترداد"
+          }
+        }
+      }
+    },
     "Diagnostics" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3022,6 +3091,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "التشخيص"
+          }
+        }
+      }
+    },
+    "diagnostics, bugs, reports, privacy, errors" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "diagnostics, bugs, reports, privacy, errors"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "diagnose, fouten, rapporten, privacy, crashes"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التشخيص، الأعطال، التقارير، الخصوصية، الأخطاء"
           }
         }
       }
@@ -3268,6 +3360,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تكرار الصفحة"
+          }
+        }
+      }
+    },
+    "e-paper, epaper, kindle, boox, contrast, animations" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e-paper, epaper, kindle, boox, contrast, animations"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e-paper, e-ink, kindle, boox, contrast, animaties"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حبر إلكتروني، ورق إلكتروني، kindle، boox، التباين، الحركة"
           }
         }
       }
@@ -4141,6 +4256,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "مجلد"
+          }
+        }
+      }
+    },
+    "folder, storage, files, where" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "folder, storage, files, where"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "map, opslag, bestanden, waar"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المجلد، التخزين، الملفات، المكان"
           }
         }
       }
@@ -5677,6 +5815,29 @@
         }
       }
     },
+    "language, English, Dutch, Arabic, Nederlands, العربية, translation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "language, English, Dutch, Arabic, Nederlands, العربية, translation"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "taal, Engels, Nederlands, Arabisch, English, العربية, vertaling"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اللغة، الإنجليزية، الهولندية، العربية، English، Nederlands، الترجمة"
+          }
+        }
+      }
+    },
     "Larger text" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6073,6 +6234,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ملاحظة Markdown"
+          }
+        }
+      }
+    },
+    "markdown, tasks, templates, daily notes, todo, calendar, slides, formulas" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "markdown, tasks, templates, daily notes, todo, calendar, slides, formulas"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "markdown, taken, sjablonen, dagnotities, todo, agenda, dia's, formules"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ماركداون، المهام، القوالب، الملاحظات اليومية، todo، التقويم، الشرائح، الصيغ"
           }
         }
       }
@@ -6716,6 +6900,29 @@
         }
       }
     },
+    "No settings match “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No settings match “%@”."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen instellingen gevonden voor ‘%@’."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد إعدادات تطابق «%@»."
+          }
+        }
+      }
+    },
     "None" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7255,6 +7462,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "على جهازك الآخر، اضغط «لا يمكنك المسح؟» أسفل الرمز. اكتب الرمز هنا مع عنوان الخادم الظاهر هناك."
+          }
+        }
+      }
+    },
+    "onboarding, first run, start, introduction" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "onboarding, first run, start, introduction"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "introductie, eerste keer, start, welkom"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التعريف، التشغيل الأول، البداية، الترحيب"
           }
         }
       }
@@ -7906,6 +8136,29 @@
         }
       }
     },
+    "passcode, PIN, Face ID, fingerprint, password, biometrics" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "passcode, PIN, Face ID, fingerprint, password, biometrics"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "toegangscode, pincode, Face ID, vingerafdruk, wachtwoord, biometrie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رمز الدخول، PIN، Face ID، بصمة الإصبع، كلمة المرور، القياسات الحيوية"
+          }
+        }
+      }
+    },
     "Password" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7925,6 +8178,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "كلمة المرور"
+          }
+        }
+      }
+    },
+    "password, private, secret, encrypt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "password, private, secret, encrypt"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "wachtwoord, privé, geheim, versleutelen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كلمة المرور، خاص، سري، تشفير"
           }
         }
       }
@@ -7976,6 +8252,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "قلم رصاص"
+          }
+        }
+      }
+    },
+    "pencil, stylus, Apple Pencil, shapes, lasso, eraser, ruler, handwriting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pencil, stylus, Apple Pencil, shapes, lasso, eraser, ruler, handwriting"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "potlood, stylus, Apple Pencil, vormen, lasso, gum, liniaal, handschrift"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قلم، قلم رصاص، Apple Pencil، الأشكال، اللاسو، الممحاة، المسطرة، الكتابة اليدوية"
           }
         }
       }
@@ -8391,6 +8690,29 @@
         }
       }
     },
+    "recording, microphone, sound, voice, transcription, speech, AI, model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "recording, microphone, sound, voice, transcription, speech, AI, model"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "opnemen, microfoon, geluid, stem, transcriptie, spraak, AI, model"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التسجيل، الميكروفون، الصوت، النسخ، الكلام، الذكاء الاصطناعي، النموذج"
+          }
+        }
+      }
+    },
     "Recovery code" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8799,6 +9121,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "جارٍ الاستعادة…"
+          }
+        }
+      }
+    },
+    "Results" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Results"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resultaten"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النتائج"
           }
         }
       }
@@ -9240,6 +9585,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ابحث في الملاحظات والدفاتر والملفات"
+          }
+        }
+      }
+    },
+    "Search settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search settings"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instellingen zoeken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث في الإعدادات"
           }
         }
       }
@@ -10038,6 +10406,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الدراسة"
+          }
+        }
+      }
+    },
+    "study, focus, pomodoro, timer, break" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "study, focus, pomodoro, timer, break"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "studeren, focus, pomodoro, timer, pauze"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الدراسة، التركيز، بومودورو، المؤقت، استراحة"
           }
         }
       }
@@ -11705,6 +12096,29 @@
         }
       }
     },
+    "tools, buttons, pen tray, layout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tools, buttons, pen tray, layout"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gereedschap, knoppen, pennenbalk, indeling"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأدوات، الأزرار، شريط الأقلام، التخطيط"
+          }
+        }
+      }
+    },
     "Trash" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12295,6 +12709,29 @@
         }
       }
     },
+    "version, license, licence, source code, core" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "version, license, licence, source code, core"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "versie, licentie, broncode, core"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإصدار، الترخيص، الشفرة المصدرية، النواة"
+          }
+        }
+      }
+    },
     "View" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12480,6 +12917,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "WebDAV أو Nextcloud"
+          }
+        }
+      }
+    },
+    "webdav, nextcloud, export, restore, copy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "webdav, nextcloud, export, restore, copy"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "webdav, nextcloud, exporteren, herstellen, kopie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "webdav، nextcloud، تصدير، استعادة، نسخة"
           }
         }
       }

@@ -73,6 +73,8 @@ struct Index {
   @StorageProp('inkstead.languageEpoch') languageEpoch: number = 0;
   @StorageProp('inkstead.foregroundAt') @Watch('onForeground') foregroundAt: number = 0;
   @State showSettings: boolean = false;
+  /** The page open inside Settings: '', 'pen', 'notes' or 'audio'. */
+  @State settingsPage: string = '';
   /** UI-15: the first run, until it is finished or skipped; Settings › General shows it again. */
   @State showFirstRun: boolean = !DeviceSettings.onboardingCompleted();
   @State showSync: boolean = false;
@@ -303,7 +305,11 @@ struct Index {
       return true;
     }
     if (this.showSettings) {
-      this.showSettings = false;
+      if (this.settingsPage.length > 0) {
+        this.settingsPage = '';
+      } else {
+        this.showSettings = false;
+      }
       return true;
     }
     if (this.place === 'tags' && this.selectedTag.length > 0) {
@@ -625,6 +631,7 @@ struct Index {
       })
     } else if (this.showSettings) {
       SettingsView({
+        page: $settingsPage,
         onBack: () => {
           this.showSettings = false;
         },
@@ -654,9 +661,14 @@ struct Index {
         selectedTag: $selectedTag,
         columns: Breakpoints.gridColumns(this.breakpoint),
         onOpenSettings: () => {
+          this.settingsPage = '';
           this.showSettings = true;
         },
         onOpenSync: () => this.openSync(),
+        onOpenLibraries: () => {
+          this.syncPage = 'libraries';
+          this.showSync = true;
+        },
         onOpenItem: (item: LibraryItem) => this.openItem(item, -1),
         onOpenHit: (path: string, line: number) => this.openPath(path, line),
         onQuickSwitch: () => {
@@ -670,6 +682,7 @@ struct Index {
         selectedTag: $selectedTag,
         columns: Breakpoints.gridColumns(this.breakpoint),
         onOpenSettings: () => {
+          this.settingsPage = '';
           this.showSettings = true;
         },
         onOpenItem: (item: LibraryItem) => this.openItem(item, -1),

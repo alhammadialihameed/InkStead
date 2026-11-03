@@ -736,6 +736,15 @@ class InkRepository(
             val workingCopy = if (openShared == null) cloudCopy() else null
             val folder = openShared ?: workingCopy ?: deviceFolder()
             folder.mkdirs()
+            // UI-15: a new library on this device starts with the sample notebook; a folder or a
+            // shared library never gets it.
+            if (core.isNative && openShared == null && workingCopy == null && locations.current == null) {
+                val language = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().get(0)?.language
+                    ?: java.util.Locale.getDefault().language
+                org.inkstead.app.library.SampleNotebook.install(folder, language) { lang ->
+                    runCatching { app.assets.open("sample/$lang.json").bufferedReader().use { it.readText() } }.getOrNull()
+                }
+            }
             val index = File(app.noBackupFilesDir, "index").apply { mkdirs() }
             val keys = File(app.noBackupFilesDir, "sync").apply { mkdirs() }
             val handler = Handler(Looper.getMainLooper())

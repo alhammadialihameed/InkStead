@@ -19,7 +19,9 @@ import inkstead, {
   NoteProperty,
   StrokeStyle
 } from 'libinkstead_ohos.so';
+import { AppSettings } from '../common/AppSettings';
 import { DeviceSettings } from '../common/DeviceSettings';
+import { installSampleNotebook } from './SampleNotebook';
 import { StubInviteJoin } from './StubCollab';
 import { indexDirName } from '../location/LocationModel';
 import { StubJoinPending, StubLibrary, stubOutline } from './StubCore';
@@ -323,7 +325,13 @@ export function openInkLibrary(dirs: LibraryDirs): InkLibrary {
 
 /** The library in the app's files folder (see libraryDirs). */
 export function appLibrary(context: common.Context): InkLibrary {
-  return openInkLibrary(libraryDirs(context));
+  const dirs = libraryDirs(context);
+  // UI-15: a new library on this tablet starts with the sample notebook; a picked folder or a
+  // joined library never gets it.
+  if (library === undefined && hasNativeLibrary() && DeviceSettings.libraryPath().length === 0) {
+    installSampleNotebook(context, dirs.library, AppSettings.languageTag());
+  }
+  return openInkLibrary(dirs);
 }
 
 /** True once the app's library has been opened. */

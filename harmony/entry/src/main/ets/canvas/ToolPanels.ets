@@ -9,6 +9,7 @@ import { PANEL_COLORS, toolIcon, toolLabel } from '../editor/PenState';
 import { MirrorAxis } from './CanvasApi';
 import { isOpenShape, SHAPE_KINDS, shapeIconPath } from './ShapeCatalog';
 import { ToolSettings } from './ToolSettings';
+import { CanvasPrefs } from './CanvasPrefs';
 import { TAPE_COLORS, TAPE_PATTERNS, TAPE_WIDTHS_MM } from './ToolsMath';
 
 // The option panels of the M4 tools, in the style of the pen box (design/components.css: raised
@@ -131,6 +132,7 @@ export struct ShapePanel {
           .selectedColor(this.c().accent)
           .onChange((on: boolean) => this.set(() => {
             this.settings.holdForShape = on;
+            CanvasPrefs.set('holdForShape', on);
           }))
       }
       .width('100%')
@@ -416,6 +418,7 @@ export struct LaserPanel {
           .selectedColor(this.c().accent)
           .onChange((on: boolean) => this.set(() => {
             this.settings.laserTrail = on;
+            CanvasPrefs.set('laserTrail', on);
           }))
       }
       .width('100%')

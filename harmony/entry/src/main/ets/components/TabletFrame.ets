@@ -20,6 +20,9 @@ export struct TabletFrame {
   };
   onOpenSync: () => void = () => {
   };
+  /** M8: the libraries on this tablet (Sync and devices › Libraries). */
+  onOpenLibraries: () => void = () => {
+  };
   onOpenItem: (item: LibraryItem) => void = () => {
   };
   onOpenHit: (path: string, line: number) => void = () => {
@@ -51,7 +54,8 @@ export struct TabletFrame {
           this.place = 'tags';
         },
         onOpenSettings: this.onOpenSettings,
-        onOpenSync: this.onOpenSync
+        onOpenSync: this.onOpenSync,
+        onOpenLibraries: this.onOpenLibraries
       })
 
       Column() {
