@@ -21,12 +21,15 @@
 //! a row that didn't live 10 seconds start the next one in safe mode (no
 //! tab restore, no AI or plug-ins, sync paused).
 
+pub mod images;
 pub mod scrub;
 mod send;
 // Only Android uses it; the tests run it on any Unix host.
 #[cfg(all(unix, any(target_os = "android", test)))]
 mod signals;
 mod store;
+#[cfg(unix)]
+mod unwind;
 
 #[cfg(test)]
 mod tests;
@@ -36,6 +39,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
+pub use images::DebugImage;
 pub use send::{CrashEmail, Dsn};
 pub use store::{CrashReport, CrashStore, LaunchState, ReportSummary};
 
@@ -314,14 +318,23 @@ fn on_panic(info: &std::panic::PanicHookInfo<'_>) {
             loc.column()
         ));
     }
-    frames.extend(
-        std::backtrace::Backtrace::force_capture()
-            .to_string()
-            .lines()
-            .map(str::trim)
-            .filter(|l| !l.is_empty())
-            .map(str::to_owned),
-    );
+    let backtrace: Vec<String> = std::backtrace::Backtrace::force_capture()
+        .to_string()
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(str::to_owned)
+        .collect();
+    // A stripped release core names no function: then the raw frames,
+    // which the images below let the server turn back.
+    #[cfg(unix)]
+    let backtrace = if resolves(&backtrace) {
+        backtrace
+    } else {
+        unwind::frames()
+    };
+    frames.extend(backtrace);
+    frames.extend(images::loaded().iter().map(DebugImage::to_line));
     let now = h.launched_ms + i64::try_from(h.started.elapsed().as_millis()).unwrap_or(0);
     let log: Vec<String> = h.log.iter().cloned().collect();
     let report = CrashReport::new(
@@ -335,6 +348,16 @@ fn on_panic(info: &std::panic::PanicHookInfo<'_>) {
         now - h.launched_ms < EARLY_MS,
     );
     let _ = h.store.save(&report);
+}
+
+/// Whether a standard backtrace names any function (`N: <unknown>` is all
+/// a stripped binary gives).
+#[cfg(unix)]
+fn resolves(backtrace: &[String]) -> bool {
+    backtrace.iter().any(|l| {
+        l.split_once(": ")
+            .is_some_and(|(n, f)| n.bytes().all(|b| b.is_ascii_digit()) && f != "<unknown>")
+    })
 }
 
 /// Where the app keeps the folder: `<cache>/crash-reports`.

@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::images::DebugImage;
 use super::scrub::{event_name, scrub};
 use super::send::CrashEmail;
 use super::{
@@ -39,8 +40,8 @@ pub struct CrashReport {
     pub event_id: String,
     pub created_ms: i64,
     /// Where it came from: `rust-panic`, `swift-exception`, `signal`,
-    /// `metrickit`, `kotlin-exception`, `exit-info`, `arkts-error`,
-    /// `app-crash`, `app-freeze`.
+    /// `metrickit`, `kotlin-exception`, `exit-info`, `anr` (Android 10's
+    /// watchdog), `arkts-error`, `app-crash`, `app-freeze`.
     pub kind: String,
     /// The exception type (`panic`, `SIGSEGV`, `java.lang.IllegalStateException`).
     #[serde(rename = "type")]
@@ -61,10 +62,15 @@ pub struct CrashReport {
     /// The person has seen the prompt for it.
     #[serde(default)]
     pub offered: bool,
+    /// The binaries the frames point into, for `debug_meta`; taken out of
+    /// the frames as they came (see [`super::images`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<DebugImage>,
 }
 
 impl CrashReport {
-    /// A report with every text cleaned.
+    /// A report with every text cleaned. Image lines among `frames` become
+    /// its images.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         kind: &str,
@@ -77,6 +83,7 @@ impl CrashReport {
         early: bool,
     ) -> Self {
         let context = context.cleaned();
+        let (frames, images) = super::images::split(frames);
         let log: Vec<String> = log
             .iter()
             .rev()
@@ -102,6 +109,7 @@ impl CrashReport {
             memory_mb: context.memory_mb,
             early,
             offered: false,
+            images,
         }
     }
 

@@ -7,8 +7,10 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
+import android.os.Debug
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -38,6 +40,10 @@ object CrashCenter {
         private set
 
     private var processStartMs = 0L
+
+    /** The image lines every Kotlin report carries: R8's mapping in a release build. */
+    @Volatile
+    private var images: List<String> = emptyList()
 
     /** The prompt on the next launch is due. */
     var promptDue by mutableStateOf(false)
@@ -69,10 +75,17 @@ object CrashCenter {
         runCatching { CrashBridge.support?.log(event, code) }
     }
 
-    /** First thing in Application.onCreate: an exception that kills the process leaves a file. */
+    /**
+     * First thing in Application.onCreate: an exception that kills the process leaves a file, and
+     * on Android 10 so does a main thread that hangs for 5 seconds (the watchdog).
+     */
     fun catchCrashes(context: Context) {
         processStartMs = System.currentTimeMillis()
         val dir = folder(context)
+        images = CrashImages.proguardLines(
+            runCatching { context.assets.open(CrashImages.PROGUARD_ASSET).bufferedReader().use { it.readText() } }.getOrNull(),
+        )
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) watchMainThread(dir)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             // A panic in the core wrote its own report; its Kotlin side would be a second one.
@@ -84,7 +97,7 @@ object CrashCenter {
                         kind = "kotlin-exception",
                         type = e.javaClass.name,
                         message = e.message.orEmpty(),
-                        frames = PendingCrashes.frames(e),
+                        frames = PendingCrashes.frames(e) + images,
                         createdMs = now,
                         early = now - processStartMs < SETTLE_MS,
                     ),
@@ -92,6 +105,28 @@ object CrashCenter {
             }
             previous?.uncaughtException(thread, e)
         }
+    }
+
+    /**
+     * Android 10 keeps no ANR traces for the next launch, so a watchdog thread writes a freeze
+     * report with the main thread's stack when it hangs for 5 seconds (not while a debugger
+     * holds it).
+     */
+    private fun watchMainThread(dir: File) {
+        val main = Handler(Looper.getMainLooper())
+        AnrWatchdog(
+            post = { main.post(it) },
+            mainStack = { Looper.getMainLooper().thread.stackTrace },
+            uptimeMs = SystemClock::uptimeMillis,
+            paused = { Debug.isDebuggerConnected() || Debug.waitingForDebugger() },
+            onFreeze = { frames, blockedMs ->
+                val now = System.currentTimeMillis()
+                PendingCrashes.write(
+                    dir,
+                    AnrWatchdog.report(frames, blockedMs, now, now - processStartMs < SETTLE_MS, images),
+                )
+            },
+        ).start()
     }
 
     /** On the start thread, before the library opens. Without the core it does nothing. */
@@ -127,7 +162,8 @@ object CrashCenter {
     private fun settleLater(svc: CrashService) {
         var settled = false
         val settle = {
-            if (!settled) {
+            // Only the service of this start: a later start (a test) settles its own.
+            if (!settled && service === svc) {
                 settled = true
                 Thread({ runCatching { svc.launchSettled() } }, "inkstead-crash").start()
             }
@@ -180,7 +216,7 @@ object CrashCenter {
                 val frames = if (info.reason == ApplicationExitInfo.REASON_ANR) {
                     runCatching {
                         info.traceInputStream?.use { s -> AnrTrace.mainFrames(AnrTrace.readStart(s)) }
-                    }.getOrNull().orEmpty()
+                    }.getOrNull().orEmpty() + images
                 } else {
                     emptyList()
                 }

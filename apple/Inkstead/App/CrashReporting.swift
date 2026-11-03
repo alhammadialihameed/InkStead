@@ -47,6 +47,12 @@ final class CrashCenter {
     /// First thing at launch, before the library opens.
     func start() {
         let now = Self.nowMs
+        #if DEBUG
+        // UI tests (SafeModeUITests): start from an empty crash folder.
+        if ProcessInfo.processInfo.arguments.contains("-crash.reset") {
+            try? FileManager.default.removeItem(at: Self.folder)
+        }
+        #endif
         CrashCapture.install(dir: Self.folder, launchMs: now)
         guard let backend = CrashCore.install(dir: Self.folder, context: Self.context, nowMs: now) else { return }
         self.backend = backend
@@ -72,6 +78,15 @@ final class CrashCenter {
         MXMetricManager.shared.add(metrics)
         decide()
         CrashCore.log("app.start")
+        #if DEBUG
+        // UI tests (SafeModeUITests): an early crash, a second after the
+        // launch began, through the same signal handler as a real one.
+        if ProcessInfo.processInfo.arguments.contains("-crash.injectAtLaunch") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                fatalError("injected early crash (UI test)")
+            }
+        }
+        #endif
     }
 
     /// Asks, sends or does nothing for the waiting reports.

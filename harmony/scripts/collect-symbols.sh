@@ -8,8 +8,10 @@
 # Run it right after the release build (hvigorw assembleHap -p buildMode=release).
 #
 # Into ${INKSTEAD_SYMBOLS_DIR:-~/Inkstead-symbols}/harmony/<versionName>-<versionCode>/:
-#   sourcemaps/sourceMaps.map   hvigor's source maps of the ArkTS code, one map per file
+#   sourcemaps/<id>.map         hvigor's sourceMaps.map (one map per ArkTS file), under the
+#                               debug id the reports give it (debug_id.py sourcemap <version>+<code>)
 #   debug-files/<abi>/*.so      the core (libinkstead_ohos.so) before hvigor strips it
+#   debug-ids.txt               the source maps' id and each library's debug id
 #   manifest.txt, release.txt
 # The folder is private: keep it outside the repository, for as long as that version is in use.
 #
@@ -33,8 +35,13 @@ rm -rf "$dest"
 mkdir -p "$dest/sourcemaps" "$dest/debug-files"
 # As the app names its release in a report (the bundle's versionName).
 echo "inkstead@$version" > "$dest/release.txt"
-cp "$maps" "$dest/sourcemaps/"
-echo "sourcemaps/sourceMaps.map  $(shasum -a 256 "$maps" | cut -d ' ' -f 1)" > "$dest/manifest.txt"
+ids="$harmony_dir/../tools/symbols/debug_id.py"
+# The reports name the source maps by release (CrashModel.ets, sourcemapImage), so they are
+# kept under that id.
+python3 -I "$ids" sourcemap "$version+$code" > "$dest/debug-ids.txt"
+map_id="$(sed 's/.*debug_id=\([^ ]*\).*/\1/' "$dest/debug-ids.txt")"
+cp "$maps" "$dest/sourcemaps/$map_id.map"
+echo "sourcemaps/$map_id.map  $(shasum -a 256 "$maps" | cut -d ' ' -f 1)" > "$dest/manifest.txt"
 
 # entry/libs holds the libraries as scripts/build-core.sh left them, before hvigor strips them.
 libs=0
@@ -47,6 +54,7 @@ while IFS= read -r -d '' so; do
   if [[ "$(basename "$so")" == libinkstead_* ]] && ! file -b "$so" | grep -q 'with debug_info'; then
     echo "note: $abi/$(basename "$so") has no debug info, only its symbol table." >&2
   fi
+  python3 -I "$ids" elf "$so" | sed "s/$/ abi=$abi/" >> "$dest/debug-ids.txt" || true
   libs=$((libs + 1))
 done < <(find "$harmony_dir/entry/libs" -name '*.so' -print0 2>/dev/null | sort -z)
 

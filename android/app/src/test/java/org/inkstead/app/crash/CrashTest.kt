@@ -97,4 +97,69 @@ class CrashTest {
         assertNull(CrashBridge.load("org.inkstead.app.core.NoSuchCrash"))
         assertFalse(SafeMode.active)
     }
+
+    @Test
+    fun aMainThreadBlockedForFiveSecondsIsReportedOnce() {
+        var now = 1_000L
+        val queue = ArrayDeque<Runnable>()
+        val reports = mutableListOf<Pair<List<String>, Long>>()
+        val stack = arrayOf(StackTraceElement("org.inkstead.app.Slow", "load", "Slow.kt", 12))
+        val dog = AnrWatchdog(
+            post = { queue.addLast(it) },
+            mainStack = { stack },
+            uptimeMs = { now },
+            onFreeze = { frames, blocked -> reports += frames to blocked },
+        )
+        fun runMain() = generateSequence { queue.removeFirstOrNull() }.forEach { it.run() }
+
+        // A main thread that answers: never a report.
+        repeat(5) {
+            now += dog.step()
+            runMain()
+        }
+        assertTrue(reports.isEmpty())
+
+        // It hangs: after 5 s one report with its stack, however long it stays stuck.
+        now += dog.step()
+        repeat(20) { now += dog.step() }
+        assertEquals(1, reports.size)
+        assertEquals(listOf("org.inkstead.app.Slow.load(Slow.kt:12)"), reports[0].first)
+        assertTrue(reports[0].second >= AnrWatchdog.TIMEOUT_MS)
+
+        // It answers again, then hangs again: a second freeze, a second report.
+        runMain()
+        now += dog.step()
+        repeat(10) { now += dog.step() }
+        assertEquals(2, reports.size)
+    }
+
+    @Test
+    fun aDebuggerHoldingTheAppIsNoFreeze() {
+        var now = 1L
+        var reported = false
+        val dog = AnrWatchdog(
+            post = {},
+            mainStack = { emptyArray() },
+            uptimeMs = { now },
+            paused = { true },
+            onFreeze = { _, _ -> reported = true },
+        )
+        repeat(10) { now += dog.step() }
+        assertFalse(reported)
+    }
+
+    @Test
+    fun aFreezeReportIsAnAnrWithTheMapping() {
+        val images = CrashImages.proguardLines(" 6a0c2b8e-1f3d-3c55-9a7b-0123456789ab\n")
+        assertEquals(listOf("image type=proguard uuid=6a0c2b8e-1f3d-3c55-9a7b-0123456789ab"), images)
+        assertTrue(CrashImages.proguardLines(null).isEmpty())
+        assertTrue(CrashImages.proguardLines("not a uuid").isEmpty())
+        val report = AnrWatchdog.report(listOf("a.b.c(SourceFile:3)"), 6_200, 99, early = true, images = images)
+        assertEquals("anr", report.kind)
+        assertEquals("ANR", report.type)
+        assertEquals("main thread blocked for 6 s", report.message)
+        assertEquals(listOf("a.b.c(SourceFile:3)") + images, report.frames)
+        // Through the pending file and back, as the next launch reads it.
+        assertEquals(report, PendingCrashes.decode(PendingCrashes.encode(report)))
+    }
 }

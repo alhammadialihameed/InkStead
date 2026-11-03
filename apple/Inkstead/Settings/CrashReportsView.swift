@@ -20,6 +20,7 @@ struct CrashPromptView: View {
                 if center.safeModeShown {
                     Section {
                         Label(CL.tr("Inkstead crashed twice right after starting, so it opened in safe mode: tabs aren't restored, AI isn't loaded and sync is paused until the next start."), systemImage: "lifepreserver")
+                            .accessibilityIdentifier("crash.safeMode")
                     }
                 }
                 if !reports.isEmpty {

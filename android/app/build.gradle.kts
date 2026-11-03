@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import java.nio.ByteBuffer
+import java.security.MessageDigest
+import java.util.UUID
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -536,3 +540,53 @@ dependencies {
 
 // M6: the render service is in the assets before anything is merged.
 tasks.named("preBuild") { dependsOn(copyRenderAssets) }
+
+/**
+ * M9: the UUID of R8's mapping, for crash reports (PLT-14). A release report names the mapping
+ * by it in its `debug_meta`, so the crash server finds it; it is the UUID sentry-cli derives
+ * from the mapping's content (version 5), which tools/symbols/upload.sh files the mapping under
+ * too. Deterministic, so a reproducible (F-Droid) build stays reproducible. Written after R8 into
+ * the assets as inkstead/proguard-uuid.txt (CrashImages in the app reads it).
+ */
+abstract class ProguardUuid : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mapping: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val dns = UUID.fromString("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
+        val namespace = uuid5(dns, "guardsquare.com".toByteArray())
+        val uuid = uuid5(namespace, mapping.get().asFile.readBytes())
+        val file = output.get().file("inkstead/proguard-uuid.txt").asFile
+        file.parentFile.mkdirs()
+        file.writeText(uuid.toString())
+    }
+
+    private fun uuid5(namespace: UUID, name: ByteArray): UUID {
+        val sha1 = MessageDigest.getInstance("SHA-1")
+        sha1.update(
+            ByteBuffer.allocate(16)
+                .putLong(namespace.mostSignificantBits)
+                .putLong(namespace.leastSignificantBits)
+                .array(),
+        )
+        val hash = sha1.digest(name)
+        hash[6] = ((hash[6].toInt() and 0x0f) or 0x50).toByte()
+        hash[8] = ((hash[8].toInt() and 0x3f) or 0x80).toByte()
+        val bytes = ByteBuffer.wrap(hash, 0, 16)
+        return UUID(bytes.long, bytes.long)
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val uuid = tasks.register<ProguardUuid>("inksteadProguardUuid${variant.name.replaceFirstChar { it.uppercase() }}") {
+            mapping.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.OBFUSCATION_MAPPING_FILE))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(uuid, ProguardUuid::output)
+    }
+}

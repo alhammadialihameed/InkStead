@@ -8,12 +8,14 @@ import {
   encodePending,
   keptByErrorManager,
   nativeFrames,
+  nativeImages,
   NativeFrame,
   parseCrashSetting,
   parseTarget,
   processPrefix,
   promptAnswer,
   SafeMode,
+  sourcemapImage,
   stackFrames,
   targetValid,
   targetValue
@@ -72,6 +74,20 @@ export default function crashTest() {
       expect(text[0]).assertEqual('#0 pc 0004f5c8 libinkstead_ohos.so crash_test_panic+12');
       expect(text[1]).assertEqual('#1 pc 00001234 libc.so');
       expect(text.join(' ').indexOf('/data/') < 0).assertTrue();
+    });
+
+    it('namesTheLibrariesAndSourceMapsForTheServer', 0, () => {
+      const id = 'B5381A457906D279073822A5CEB24C4BFEF94DDB';
+      const frames: NativeFrame[] = [
+        { pc: '0004f5c8', file: '/data/storage/el1/bundle/libs/arm64/libinkstead_ohos.so', buildId: id },
+        { pc: '0004f600', file: '/data/storage/el1/bundle/libs/arm64/libinkstead_ohos.so', buildId: id },
+        { pc: '00001234', file: '/system/lib64/libc.so' },
+        { pc: '00001234', file: '/system/lib64/libx.so', buildId: 'not hex' }
+      ];
+      const images = nativeImages(frames);
+      expect(images.length).assertEqual(1);
+      expect(images[0]).assertEqual(`image type=elf code_id=${id.toLowerCase()} file=libinkstead_ohos.so`);
+      expect(sourcemapImage('1.0.0', 12)).assertEqual('image type=sourcemap release=1.0.0+12 file=entry');
     });
 
     it('tagsCrashesOfTheCardsProcess', 0, () => {

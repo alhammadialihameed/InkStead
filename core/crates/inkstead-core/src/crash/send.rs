@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use super::images::DebugImage;
 use super::store::CrashReport;
 use crate::error::{Error, Result};
 
@@ -104,7 +105,7 @@ fn platform(kind: &str) -> &'static str {
     match process_and_kind(kind).1 {
         "rust-panic" => "native",
         "swift-exception" | "signal" | "metrickit" => "cocoa",
-        "kotlin-exception" | "exit-info" => "java",
+        "kotlin-exception" | "exit-info" | "anr" => "java",
         "arkts-error" | "app-crash" | "app-freeze" => "javascript",
         _ => "other",
     }
@@ -114,11 +115,12 @@ fn platform(kind: &str) -> &'static str {
 /// sent, field for field.
 pub(crate) fn event(r: &CrashReport) -> Value {
     // Sentry wants the oldest frame first.
+    let platform = platform(&r.kind);
     let frames: Vec<Value> = r
         .frames
         .iter()
         .rev()
-        .map(|f| json!({ "function": f }))
+        .map(|f| frame(f, platform, &r.images))
         .collect();
     let breadcrumbs: Vec<Value> = r.log.iter().map(|l| json!({ "message": l })).collect();
     let mut exception = json!({
@@ -129,11 +131,12 @@ pub(crate) fn event(r: &CrashReport) -> Value {
     if !frames.is_empty() {
         exception["stacktrace"] = json!({ "frames": frames });
     }
-    json!({
+    let mut event = json!({
         "event_id": r.event_id,
         "timestamp": r.created_ms as f64 / 1000.0,
-        "platform": platform(&r.kind),
-        "level": if process_and_kind(&r.kind).1 == "app-freeze" { "error" } else { "fatal" },
+        "platform": platform,
+        // A freeze the app may have lived through: an error, not a crash.
+        "level": if matches!(process_and_kind(&r.kind).1, "app-freeze" | "anr") { "error" } else { "fatal" },
         "release": format!("inkstead@{}", r.app_version),
         "environment": r.channel,
         "exception": { "values": [exception] },
@@ -151,7 +154,124 @@ pub(crate) fn event(r: &CrashReport) -> Value {
                 "memory_size": r.memory_mb * 1024 * 1024,
             },
         },
-    })
+    });
+    if !r.images.is_empty() {
+        let images: Vec<Value> = r.images.iter().map(DebugImage::to_json).collect();
+        event["debug_meta"] = json!({ "images": images });
+    }
+    event
+}
+
+/// One frame as Sentry reads it: with its address and binary, or its
+/// class, method and line, when the text has them; else the text as the
+/// function.
+pub(crate) fn frame(f: &str, platform: &str, images: &[DebugImage]) -> Value {
+    let parsed = match platform {
+        "java" => java_frame(f),
+        "javascript" => script_frame(f).or_else(|| native_frame(f, images)),
+        _ => native_frame(f, images).or_else(|| apple_frame(f)),
+    };
+    parsed.unwrap_or_else(|| json!({ "function": f }))
+}
+
+/// `#00 pc 0x1234 libinkstead_ffi.so (symbol+16)`: the address relative to
+/// the binary, which an image names (absolute when no binary was found).
+fn native_frame(f: &str, images: &[DebugImage]) -> Option<Value> {
+    let mut words = f.trim().splitn(5, ' ');
+    let n = words.next()?;
+    if !n.starts_with('#') || words.next()? != "pc" {
+        return None;
+    }
+    let pc = words.next()?;
+    let pc = u64::from_str_radix(pc.strip_prefix("0x").unwrap_or(pc), 16).ok()?;
+    let Some(file) = words.next() else {
+        return Some(json!({ "instruction_addr": format!("{pc:#x}") }));
+    };
+    let symbol = words
+        .next()
+        .map(|s| s.trim().trim_start_matches('(').trim_end_matches(')'))
+        .map(|s| s.rsplit_once('+').map_or(s, |(name, _)| name))
+        .unwrap_or("");
+    let mut v = json!({ "package": file });
+    if !symbol.is_empty() {
+        v["function"] = json!(symbol);
+    }
+    match images.iter().position(|i| i.code_file == file) {
+        Some(i) if images[i].image_addr > 0 => {
+            v["instruction_addr"] = json!(format!("{:#x}", images[i].image_addr + pc));
+        }
+        Some(i) => {
+            v["instruction_addr"] = json!(format!("{pc:#x}"));
+            v["addr_mode"] = json!(format!("rel:{i}"));
+        }
+        // No image to place it: the text stays readable as it is.
+        None => v["function"] = json!(f),
+    }
+    Some(v)
+}
+
+/// `3   Inkstead   0x0000000102a3c4d8 $s8Inkstead…F + 120`, as
+/// `backtrace_symbols` and `callStackSymbols` write it: an absolute address.
+fn apple_frame(f: &str) -> Option<Value> {
+    let mut words = f.split_whitespace();
+    if !words.next()?.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let package = words.next()?;
+    let addr = words.next()?.strip_prefix("0x")?;
+    let addr = u64::from_str_radix(addr, 16).ok()?;
+    let rest: Vec<&str> = words.collect();
+    let function = match rest.as_slice() {
+        [name @ .., "+", _] => name.join(" "),
+        all => all.join(" "),
+    };
+    let mut v = json!({ "package": package, "instruction_addr": format!("{addr:#x}") });
+    if !function.is_empty() {
+        v["function"] = json!(function);
+    }
+    Some(v)
+}
+
+/// `at org.inkstead.app.Foo.bar(Foo.kt:12)`, or R8's `a.b.c(SourceFile:3)`:
+/// class, method and line, which the R8 mapping turns back.
+fn java_frame(f: &str) -> Option<Value> {
+    let f = f.trim().strip_prefix("at ").unwrap_or(f.trim());
+    let (call, place) = f.strip_suffix(')')?.split_once('(')?;
+    let (module, function) = call.rsplit_once('.')?;
+    if module.is_empty() || function.is_empty() || call.contains(' ') {
+        return None;
+    }
+    let mut v = json!({ "module": module, "function": function });
+    let (file, line) = match place.rsplit_once(':') {
+        Some((file, line)) => (file, line.parse::<u32>().ok()),
+        None => (place, None),
+    };
+    if !file.is_empty() {
+        v["filename"] = json!(file);
+    }
+    if let Some(line) = line {
+        v["lineno"] = json!(line);
+    }
+    Some(v)
+}
+
+/// `at render (Index.ts:12:5)` from an ArkTS stack: function, file, line
+/// and column.
+fn script_frame(f: &str) -> Option<Value> {
+    let f = f.trim().strip_prefix("at ")?;
+    let (function, place) = match f.strip_suffix(')').and_then(|s| s.split_once(" (")) {
+        Some((function, place)) => (function, place),
+        None => ("", f),
+    };
+    let mut parts = place.rsplitn(3, ':');
+    let col = parts.next()?.parse::<u32>().ok()?;
+    let line = parts.next()?.parse::<u32>().ok()?;
+    let file = parts.next()?;
+    let mut v = json!({ "filename": file, "lineno": line, "colno": col });
+    if !function.is_empty() {
+        v["function"] = json!(function);
+    }
+    Some(v)
 }
 
 /// The envelope body: header, item header, event.

@@ -151,6 +151,14 @@ fn a_core_panic_writes_a_clean_report_with_the_log() {
         view.contains("tests.rs:"),
         "the panic location is kept:\n{view}"
     );
+    // The binaries go along for the server, out of the frames.
+    #[cfg(target_vendor = "apple")]
+    {
+        let r = store.report(&found.id).unwrap();
+        assert!(!r.images.is_empty(), "no images");
+        assert!(r.frames.iter().all(|f| !f.starts_with("image ")));
+        check_envelope(&String::from_utf8(send::envelope(&r)).unwrap()).unwrap();
+    }
     // The log survives into the next run for a crash found on launch.
     install(&dir.path().join("crash-reports"), context(), 2_000).unwrap();
     assert!(store.previous_log().iter().any(|l| l.ends_with("SYNC-003")));
@@ -298,7 +306,97 @@ fn big_reports_stay_under_five_megabytes() {
 
 const MAX_FRAMES_TEST: usize = 500;
 
-/// A local crash server that counts envelopes.
+/// Checks an envelope the way the mock server reads it: the header with
+/// the event id, an item header whose length is the event's, and an event
+/// whose `debug_meta` images and frames have the fields a server needs to
+/// symbolicate. Returns the event. (A shape check only: this proves
+/// nothing about a real GlitchTip turning frames back.)
+fn check_envelope(body: &str) -> Result<serde_json::Value, String> {
+    use serde_json::Value;
+    let mut parts = body.splitn(3, '\n');
+    let header: Value = serde_json::from_str(parts.next().ok_or("no header")?)
+        .map_err(|e| format!("header: {e}"))?;
+    let item: Value = serde_json::from_str(parts.next().ok_or("no item header")?)
+        .map_err(|e| format!("item header: {e}"))?;
+    let rest = parts.next().ok_or("no event")?;
+    let length = item["length"].as_u64().ok_or("item without length")? as usize;
+    if item["type"] != "event" || rest.len() < length {
+        return Err(format!("bad item header {item}"));
+    }
+    let event: Value = serde_json::from_str(&rest[..length]).map_err(|e| format!("event: {e}"))?;
+    if !rest[length..].trim().is_empty() {
+        return Err("bytes after the event".into());
+    }
+    let id = event["event_id"].as_str().ok_or("no event_id")?;
+    if header["event_id"] != id || id.len() != 32 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(format!("event ids {header} / {id}"));
+    }
+    let is_hex = |v: &Value| {
+        v.as_str()
+            .and_then(|s| s.strip_prefix("0x"))
+            .is_some_and(|h| !h.is_empty() && h.bytes().all(|b| b.is_ascii_hexdigit()))
+    };
+    let is_uuid = |v: &Value| {
+        v.as_str().is_some_and(|s| {
+            s.len() == 36
+                && s.split('-').map(str::len).eq([8, 4, 4, 4, 12])
+                && s.bytes().all(|b| b == b'-' || b.is_ascii_hexdigit())
+        })
+    };
+    let empty = Vec::new();
+    let images = event["debug_meta"]["images"].as_array().unwrap_or(&empty);
+    for image in images {
+        let ok = match image["type"].as_str() {
+            Some("macho") | Some("elf") => {
+                is_uuid(&image["debug_id"])
+                    && is_hex(&image["image_addr"])
+                    && image["image_size"].is_u64()
+                    && image["code_file"]
+                        .as_str()
+                        .is_some_and(|f| !f.contains('/'))
+                    && (image["type"] == "macho" || image["code_id"].is_string())
+            }
+            Some("proguard") => is_uuid(&image["uuid"]),
+            Some("sourcemap") => is_uuid(&image["debug_id"]) && image["code_file"].is_string(),
+            _ => false,
+        };
+        if !ok {
+            return Err(format!("bad image {image}"));
+        }
+    }
+    for exception in event["exception"]["values"]
+        .as_array()
+        .ok_or("no exception")?
+    {
+        let frames = exception["stacktrace"]["frames"]
+            .as_array()
+            .unwrap_or(&empty);
+        for f in frames {
+            if let Some(mode) = f.get("addr_mode") {
+                let i: usize = mode
+                    .as_str()
+                    .and_then(|m| m.strip_prefix("rel:"))
+                    .and_then(|i| i.parse().ok())
+                    .ok_or(format!("bad addr_mode {f}"))?;
+                if i >= images.len() {
+                    return Err(format!("addr_mode past the images {f}"));
+                }
+            }
+            if f.get("instruction_addr").is_some_and(|a| !is_hex(a)) {
+                return Err(format!("bad instruction_addr {f}"));
+            }
+            if f.get("function").is_none()
+                && f.get("instruction_addr").is_none()
+                && f.get("filename").is_none()
+            {
+                return Err(format!("an empty frame {f}"));
+            }
+        }
+    }
+    Ok(event)
+}
+
+/// A local crash server that counts envelopes and turns away bad ones.
 fn server() -> (String, Arc<AtomicUsize>, Arc<Mutex<Vec<String>>>) {
     use axum::Router;
     use axum::body::Bytes;
@@ -319,10 +417,13 @@ fn server() -> (String, Arc<AtomicUsize>, Arc<Mutex<Vec<String>>>) {
                     .and_then(|v| v.to_str().ok())
                     .unwrap_or("")
                     .to_owned();
-                b.lock()
-                    .unwrap()
-                    .push(format!("{auth}\n{}", String::from_utf8_lossy(&body)));
-                "{}"
+                let text = String::from_utf8_lossy(&body).into_owned();
+                b.lock().unwrap().push(format!("{auth}\n{text}"));
+                // Like a server, it turns away an envelope it can't read.
+                match check_envelope(&text) {
+                    Ok(_) => (axum::http::StatusCode::OK, "{}".to_owned()),
+                    Err(e) => (axum::http::StatusCode::BAD_REQUEST, e),
+                }
             }
         }),
     );
@@ -440,4 +541,289 @@ fn a_widget_crash_says_which_process_it_came_from() {
     let event = send::event(&store.report(&app).unwrap());
     assert_eq!(event["tags"]["process"], "app");
     assert_eq!(event["level"], "error");
+    // Android 10's watchdog: a freeze in Kotlin code.
+    let anr = store
+        .record("anr", "ANR", "", &[], &context(), 11, true, false)
+        .unwrap();
+    let event = send::event(&store.report(&anr).unwrap());
+    assert_eq!(event["platform"], "java");
+    assert_eq!(event["level"], "error");
+}
+
+#[test]
+fn image_lines_become_debug_meta_and_frames_get_addresses() {
+    let (_dir, store) = store();
+    let (dsn, hits, bodies) = server();
+    let endpoint = Endpoint::Custom(dsn);
+    let uuid = "6A0C2B8E-1F3D-3C55-9A7B-0123456789AB";
+    let build_id = "b5381a457906d279073822a5ceb24c4bfef94ddb";
+    // An iPad signal: absolute addresses and the app's image.
+    let ipad = store
+        .record(
+            "signal",
+            "SIGSEGV",
+            "",
+            &[
+                "0   Inkstead   0x0000000104a8c4d8 $s8Inkstead4mainyyF + 120".to_owned(),
+                format!("image type=macho debug_id={uuid} addr=0x104a28000 size=0x2c4000 arch=arm64 file=Inkstead"),
+            ],
+            &context(),
+            1,
+            true,
+            false,
+        )
+        .unwrap();
+    let event = send::event(&store.report(&ipad).unwrap());
+    let image = &event["debug_meta"]["images"][0];
+    assert_eq!(image["type"], "macho");
+    assert_eq!(image["debug_id"], "6a0c2b8e-1f3d-3c55-9a7b-0123456789ab");
+    assert_eq!(image["image_addr"], "0x104a28000");
+    let frame = &event["exception"]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!(frame["instruction_addr"], "0x104a8c4d8");
+    assert_eq!(frame["package"], "Inkstead");
+
+    // Android 10: frames relative to a library, which an image places.
+    let android = store
+        .record(
+            "signal",
+            "SIGABRT",
+            "",
+            &[
+                "#00 pc 0x1a2b libinkstead_ffi.so (inkstead_open+16)".to_owned(),
+                "#01 pc 0x99 libunknown.so".to_owned(),
+                format!("image type=elf code_id={build_id} addr=0x7a1c000000 size=0x1d000 file=libinkstead_ffi.so"),
+            ],
+            &context(),
+            2,
+            true,
+            false,
+        )
+        .unwrap();
+    let event = send::event(&store.report(&android).unwrap());
+    let image = &event["debug_meta"]["images"][0];
+    assert_eq!(image["debug_id"], "451a38b5-0679-79d2-0738-22a5ceb24c4b");
+    assert_eq!(image["code_id"], build_id);
+    let frames = event["exception"]["values"][0]["stacktrace"]["frames"]
+        .as_array()
+        .unwrap();
+    // Oldest first: the library nobody named stays as text.
+    assert_eq!(frames[0]["function"], "#01 pc 0x99 libunknown.so");
+    assert_eq!(frames[1]["instruction_addr"], "0x7a1c001a2b");
+    assert_eq!(frames[1]["function"], "inkstead_open");
+
+    // HarmonyOS: a build id without a load address: relative to the image.
+    let ohos = store
+        .record(
+            "app-crash",
+            "SIGSEGV",
+            "",
+            &[
+                "#0 pc 00000000000a1b2 libinkstead_ohos.so".to_owned(),
+                format!("image type=elf code_id={build_id} file=libinkstead_ohos.so"),
+                "image type=sourcemap release=1.0.0+12 file=entry".to_owned(),
+            ],
+            &context(),
+            3,
+            true,
+            false,
+        )
+        .unwrap();
+    let event = send::event(&store.report(&ohos).unwrap());
+    let frame = &event["exception"]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!(frame["instruction_addr"], "0xa1b2");
+    assert_eq!(frame["addr_mode"], "rel:0");
+    assert_eq!(event["debug_meta"]["images"][1]["type"], "sourcemap");
+    assert_eq!(
+        event["debug_meta"]["images"][1]["debug_id"],
+        images::sourcemap_debug_id("1.0.0+12")
+    );
+
+    // A Kotlin exception through R8: class, method and line, and the mapping.
+    let kotlin = store
+        .record(
+            "kotlin-exception",
+            "java.lang.IllegalStateException",
+            "",
+            &[
+                "a.b.c(SourceFile:12)".to_owned(),
+                "at org.inkstead.app.MainActivity.onCreate(MainActivity.kt:40)".to_owned(),
+                format!("image type=proguard uuid={uuid}"),
+            ],
+            &context(),
+            4,
+            true,
+            false,
+        )
+        .unwrap();
+    let event = send::event(&store.report(&kotlin).unwrap());
+    assert_eq!(
+        event["debug_meta"]["images"][0],
+        serde_json::json!({ "type": "proguard", "uuid": "6a0c2b8e-1f3d-3c55-9a7b-0123456789ab" })
+    );
+    let frames = event["exception"]["values"][0]["stacktrace"]["frames"]
+        .as_array()
+        .unwrap();
+    assert_eq!(frames[1]["module"], "a.b");
+    assert_eq!(frames[1]["function"], "c");
+    assert_eq!(frames[1]["lineno"], 12);
+    assert_eq!(frames[0]["module"], "org.inkstead.app.MainActivity");
+
+    // An ArkTS error: file, line and column.
+    let arkts = store
+        .record(
+            "arkts-error",
+            "TypeError",
+            "",
+            &["at build (entry/src/main/ets/pages/Index.ets:12:5)".to_owned()],
+            &context(),
+            5,
+            false,
+            false,
+        )
+        .unwrap();
+    let frame = send::event(&store.report(&arkts).unwrap())["exception"]["values"][0]["stacktrace"]
+        ["frames"][0]
+        .clone();
+    assert_eq!(frame["function"], "build");
+    assert_eq!(frame["lineno"], 12);
+    assert_eq!(frame["colno"], 5);
+
+    // The mock server reads every one of them.
+    assert_eq!(store.send_all(&endpoint).unwrap(), 5);
+    assert_eq!(hits.load(Ordering::SeqCst), 5);
+    for body in bodies.lock().unwrap().iter() {
+        let envelope = body.split_once('\n').unwrap().1;
+        check_envelope(envelope).unwrap();
+    }
+}
+
+#[test]
+fn lines_that_only_look_like_images_carry_nothing_in() {
+    let (_dir, store) = store();
+    let id = store
+        .record(
+            "signal",
+            "SIGSEGV",
+            "",
+            &[
+                "image type=elf code_id=abcd file=/data/user/0/Kimberly/Diary.md".to_owned(),
+                "image type=macho debug_id=6a0c2b8e1f3d3c559a7b0123456789ab file=Zebrafinch Diary"
+                    .to_owned(),
+                "image type=proguard uuid=MARKERCONTENT".to_owned(),
+                "image type=sourcemap release=Quokka's notes file=entry".to_owned(),
+                "#00 pc 0x10 libinkstead_ffi.so".to_owned(),
+            ],
+            &context(),
+            1,
+            true,
+            false,
+        )
+        .unwrap();
+    let r = store.report(&id).unwrap();
+    assert!(r.images.is_empty(), "{:?}", r.images);
+    assert_eq!(r.frames, vec!["#00 pc 0x10 libinkstead_ffi.so"]);
+    let view = store.view(&id).unwrap();
+    for w in ["Kimberly", "Zebrafinch", "MARKERCONTENT", "Quokka"] {
+        assert!(!view.contains(w), "{w} in {view}");
+    }
+}
+
+#[test]
+fn image_lines_round_trip_and_ids_match_the_symbol_scripts() {
+    let image = DebugImage {
+        kind: "elf".into(),
+        debug_id: "451a38b5-0679-79d2-0738-22a5ceb24c4b".into(),
+        code_id: "b5381a457906d279073822a5ceb24c4bfef94ddb".into(),
+        code_file: "libinkstead_ffi.so".into(),
+        image_addr: 0x7a_1c00_0000,
+        image_size: 0x1d000,
+        arch: "arm64".into(),
+    };
+    assert_eq!(DebugImage::parse(&image.to_line()), Some(image.clone()));
+    let proguard =
+        DebugImage::parse("image type=proguard uuid=6a0c2b8e1f3d3c559a7b0123456789ab").unwrap();
+    assert_eq!(DebugImage::parse(&proguard.to_line()), Some(proguard));
+    // The same values tools/symbols/debug_id.py prints (its --self-test).
+    assert_eq!(
+        images::debug_id_from_build_id(&[
+            0xb5, 0x38, 0x1a, 0x45, 0x79, 0x06, 0xd2, 0x79, 0x07, 0x38, 0x22, 0xa5, 0xce, 0xb2,
+            0x4c, 0x4b, 0xfe
+        ]),
+        Some("451a38b5-0679-79d2-0738-22a5ceb24c4b".into())
+    );
+    assert_eq!(
+        images::debug_id_from_build_id(&[1, 2, 3, 4]),
+        Some("04030201-0000-0000-0000-000000000000".into())
+    );
+    assert_eq!(
+        images::sourcemap_debug_id("1.0.0+12"),
+        SOURCEMAP_ID_1_0_0_12
+    );
+}
+
+/// `python3 tools/symbols/debug_id.py sourcemap 1.0.0+12`.
+const SOURCEMAP_ID_1_0_0_12: &str = "fc1a7642-d1f2-8e94-8ee2-378c41720f57";
+
+#[test]
+fn mach_o_and_elf_notes_give_their_ids() {
+    // A Mach-O header with __PAGEZERO, __TEXT and LC_UUID.
+    let mut m = Vec::new();
+    for v in [0xfeed_facfu32, 0x0100_000c, 0, 2, 3, 0, 0, 0] {
+        m.extend(v.to_le_bytes());
+    }
+    let segment = |name: &[u8], size: u64| {
+        let mut c = Vec::new();
+        c.extend(0x19u32.to_le_bytes());
+        c.extend(72u32.to_le_bytes());
+        let mut n = [0u8; 16];
+        n[..name.len()].copy_from_slice(name);
+        c.extend(n);
+        c.extend(0u64.to_le_bytes());
+        c.extend(size.to_le_bytes());
+        c.extend([0u8; 32]);
+        c
+    };
+    m.extend(segment(b"__PAGEZERO", 0x1_0000_0000));
+    m.extend(segment(b"__TEXT", 0x4000));
+    m.extend(0x1bu32.to_le_bytes());
+    m.extend(24u32.to_le_bytes());
+    m.extend((0u8..16).collect::<Vec<_>>());
+    let sizeofcmds = (m.len() - 32) as u32;
+    m[20..24].copy_from_slice(&sizeofcmds.to_le_bytes());
+    assert_eq!(
+        images::macho_uuid_and_size(&m),
+        Some(("00010203-0405-0607-0809-0a0b0c0d0e0f".into(), 0x4000))
+    );
+
+    // An ELF note section: an ABI tag, then the GNU build id.
+    let note = |kind: u32, name: &[u8], desc: &[u8]| {
+        let mut n = Vec::new();
+        n.extend((name.len() as u32).to_ne_bytes());
+        n.extend((desc.len() as u32).to_ne_bytes());
+        n.extend(kind.to_ne_bytes());
+        n.extend(name);
+        n.resize(n.len().next_multiple_of(4), 0);
+        n.extend(desc);
+        n.resize(n.len().next_multiple_of(4), 0);
+        n
+    };
+    let mut notes = note(1, b"Android\0", &[29, 0, 0, 0]);
+    notes.extend(note(3, b"GNU\0", &[0xb5, 0x38, 0x1a, 0x45, 0x01]));
+    assert_eq!(
+        images::elf_build_id(&notes),
+        Some(vec![0xb5, 0x38, 0x1a, 0x45, 0x01])
+    );
+    assert_eq!(images::elf_build_id(&notes[..20]), None);
+}
+
+#[cfg(target_vendor = "apple")]
+#[test]
+fn this_process_lists_its_own_binary() {
+    let loaded = images::loaded();
+    let main = loaded.first().expect("the test binary");
+    assert_eq!(main.kind, "macho");
+    assert!(main.image_addr > 0 && main.image_size > 0);
+    assert!(!main.code_file.contains('/'));
+    // No system library: only what the app ships.
+    assert!(loaded.iter().all(|i| !i.code_file.starts_with("libSystem")));
 }
