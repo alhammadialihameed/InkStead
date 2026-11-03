@@ -639,6 +639,12 @@ struct Index {
     // Settings and the screens opened from it or the sidebar slide over the library like a sheet
     // (design/motion.md); the pages of Settings come in from the end over it.
     if (!this.showFirstRun && !this.editorShown()) {
+      // The scrim fades in over the library as a full screen slides up, and out as it leaves.
+      if (!this.libraryShown()) {
+        Column()
+          .fullScreen(inkColors(this.colorMode).scrim)
+          .transition(InkMotion.fade(Motion.sheet))
+      }
       if (this.showSettings) {
         Column() {
           SettingsView({

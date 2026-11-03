@@ -94,7 +94,7 @@ export struct CloudAuthStatus {
           .id(`cloudCancel-${this.mode}`)
       } else if (this.authMode === this.mode && this.phase === 'finishing') {
         Row({ space: Spacing.s2 }) {
-          InkLoader({ loaderSize: 24, outline: this.c().accent })
+          InkLoader({ loaderSize: 24, markColor: this.c().accent })
           Text(this.mode === 'join' ? $r('app.string.join_cloud_approve') :
             $r('app.string.cloud_finishing', this.provider))
             .fontSize(TypeSize.subhead)

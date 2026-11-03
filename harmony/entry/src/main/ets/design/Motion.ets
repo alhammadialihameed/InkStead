@@ -269,9 +269,20 @@ export class InkSmall {
     );
   }
 
-  /** Rolling count: a number rolls up to a higher value (from the bottom) and down to a lower one. */
+  /**
+   * Rolling count: a number rolls up to a higher value (the new one from below, the old one out
+   * at the top) and down to a lower one, by its own height.
+   */
   static roll(up: boolean): TransitionEffect {
-    return InkMotion.slide(up ? TransitionEdge.BOTTOM : TransitionEdge.TOP, Motion.rollingCount);
+    if (InkMotion.isOff()) {
+      return TransitionEffect.IDENTITY;
+    }
+    return TransitionEffect.asymmetric(
+      TransitionEffect.translate({ y: up ? '100%' : '-100%' }).combine(TransitionEffect.opacity(0))
+        .animation(InkMotion.param(Motion.rollingCount)),
+      TransitionEffect.translate({ y: up ? '-100%' : '100%' }).combine(TransitionEffect.opacity(0))
+        .animation(InkMotion.param(Motion.rollingCount))
+    );
   }
 }
 
@@ -340,7 +351,7 @@ export struct RollingCount {
 @Component
 export struct InkLoader {
   @Prop loaderSize: number = 64;
-  @Prop outline: ResourceColor = '#00687A';
+  @Prop markColor: ResourceColor = '#00687A';
   @State private drawn: number = 0;
   @State private filled: number = 0;
   private timer: number = -1;
@@ -376,7 +387,7 @@ export struct InkLoader {
       Path()
         .commands('M32 96V58A28 28 0 0 1 88 58V96Z')
         .fillOpacity(0)
-        .stroke(this.outline)
+        .stroke(this.markColor)
         .strokeWidth(4)
         .strokeLineJoin(LineJoinStyle.Round)
         .strokeLineCap(LineCapStyle.Round)
