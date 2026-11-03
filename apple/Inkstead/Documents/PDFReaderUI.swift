@@ -117,7 +117,7 @@ struct PDFReaderView: View {
         }
         .task(id: model.toast) {
             guard model.toast != nil else { return }
-            try? await Task.sleep(for: .seconds(Tokens.Motion.toastHold))
+            await InkMotion.toastHold()
             withInkExit(Tokens.Motion.toast) { model.toast = nil }
         }
     }

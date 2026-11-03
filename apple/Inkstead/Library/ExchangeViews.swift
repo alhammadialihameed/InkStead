@@ -193,7 +193,7 @@ private struct ExchangeProgress: View {
         ZStack {
             colors.scrim.opacity(0.4).ignoresSafeArea()
             HStack(spacing: Tokens.Spacing.s3) {
-                ProgressView()
+                InkLoader(size: 32)
                 Text(message)
                     .font(.headline)
                     .foregroundStyle(colors.onSurface)

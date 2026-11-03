@@ -351,12 +351,15 @@ Steps:
   "Remove animations" (Android, which the e-ink recomposer had switched off) and the animation scale (HarmonyOS)
   are respected. Left: the HarmonyOS screens on a device
 - [ ] Animations finished everywhere, the same on iPad, iPhone, Android and HarmonyOS: panels, bars, toasts (4 s),
-  the lasso menu, tool selection, popovers, flashcards (no more 3D turn) and the handoff card now move with the
-  same tokens on all three. Left: the "open notebook" transition (a tile growing into the page; Android needs a
-  snapshot of its `SurfaceView` page), Settings and the other full screens on Android and HarmonyOS (at once,
-  where the iPad shows a sheet), the animations of features that have none yet (theme switch, loader, rolling
-  counts, sticky notes, streaks, the reminder bell, swipe actions), HarmonyOS's folder list, sync icon and reader
-  panels, and toasts waiting while the pen is down (see "Still open" in the [motion check](design/motion-check.md))
+  the lasso menu, tool selection, popovers, flashcards (no more 3D turn) and the handoff card move with the same
+  tokens on all three. Now also: the "open notebook" transition (the tile grows into the page and back; Android
+  and HarmonyOS draw it over a picture of the library, so the `SurfaceView` page never moves and the pen never
+  waits), Settings and the other full screens sliding up like a sheet over a scrim on Android and HarmonyOS,
+  toasts waiting while the pen is down, Android's page no longer going black when it changes size, HarmonyOS's
+  folder list, sync icon and reader panels, the syncing arrows turning while data moves, and the theme switch,
+  loader, rolling counts, streak, reminder bell and swipe action. Left: sticky notes (no such feature yet), the
+  recent shelf, HarmonyOS tabs and study timer, and everything seen on devices (see "Still open" in the
+  [motion check](design/motion-check.md))
 - [ ] One look and feel on all platforms, the same as the prototypes in `design-flows`. Done: one design of Sync
   and devices ([sync.md](design/sync.md), flow 7), the sample notebook "Welcome to Inkstead" (flow 11), settings
   search with the prototype's parts (flow 8), the pen and audio settings on HarmonyOS, shared libraries under Tags

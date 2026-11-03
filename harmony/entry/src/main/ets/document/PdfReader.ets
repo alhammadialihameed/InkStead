@@ -17,7 +17,8 @@ import { DocIcons } from '../design/DocIcons';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { MIN_TOUCH, touchArea } from '../common/A11yRules';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
+import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { InkMotion, InkPen } from '../design/Motion';
 import { DEFAULT_PEN_COLORS, DEFAULT_PEN_WIDTHS, ERASER_RADII, isPenTool, PEN_TOOLS, penIndex } from '../editor/PenState';
 import { EraserPanel, PenBox, ToolTray } from '../editor/ToolTray';
 import { exportDocument } from './DocExport';
@@ -194,6 +195,7 @@ export struct PdfReader {
           }
           .width(SIDEBAR_WIDTH)
           .height('100%')
+          .transition(InkMotion.slide(TransitionEdge.START, Motion.panel))
           Divider().vertical(true).color(this.c().outline)
         }
         Stack({ alignContent: Alignment.Bottom }) {
@@ -1287,7 +1289,8 @@ export struct PdfReader {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      // Waits while the pen writes (design/motion.md, rule 4).
+      InkPen.toast(message);
     } catch (e) {
       // Toasts are best effort.
     }

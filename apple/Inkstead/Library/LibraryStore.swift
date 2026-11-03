@@ -66,7 +66,9 @@ final class LibraryStore {
     private(set) var tags: [TagInfo] = []
     private(set) var isLoaded = false
 
-    var presented: PresentedItem?
+    var presented: PresentedItem? {
+        didSet { if presented == nil { presentedAtLaunch = false } }
+    }
     /// The name of the place `presented` was opened from ("Physics", "#lab",
     /// "Recent"); the editor's Back button shows it.
     private(set) var presentedOrigin: String?
@@ -389,10 +391,21 @@ final class LibraryStore {
         if entry.kind != .folder { RecentActivity.touch(entry.path) }
     }
 
-    /// Closes the editor or reader over the library at once. UIKit takes no
-    /// touches while a full-screen cover slides away (about half a second),
-    /// so a tap on the library right after closing was lost (item C5).
+    /// The open items were brought back at launch, over a library that was never
+    /// on screen: they show and close without the zoom, which would leave the
+    /// library laid out under the status bar.
+    var presentedAtLaunch = false
+
+    /// Closes the editor or reader over the library: the page shrinks back into
+    /// its tile (design/motion.md, "Open notebook"), which takes no touches for
+    /// its 400 ms. In e-ink mode, and after a launch on the open items, at once
+    /// without the system's slide down, which took no touches for about half a
+    /// second (item C5).
     func closePresented() {
+        guard InkMotion.isOff || presentedAtLaunch else {
+            presented = nil
+            return
+        }
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) { presented = nil }

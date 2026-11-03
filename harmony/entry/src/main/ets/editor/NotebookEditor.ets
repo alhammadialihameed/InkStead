@@ -60,7 +60,7 @@ import { concerns } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
-import { InkMotion } from '../design/Motion';
+import { InkMotion, InkPen } from '../design/Motion';
 import { ReadingFont } from '../design/ReadingFont';
 import { InkBlockScratch } from '../inkblock/InkBlockScratch';
 import { PlannerCalendarSheet } from '../planner/PlannerCalendar';
@@ -2622,7 +2622,8 @@ export struct NotebookEditor {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: Motion.toastHold });
+      // Waits while the pen writes (design/motion.md, rule 4).
+      InkPen.toast(message);
     } catch (e) {
       // Toasts are best effort.
     }

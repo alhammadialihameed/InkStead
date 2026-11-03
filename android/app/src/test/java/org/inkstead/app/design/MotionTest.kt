@@ -2,10 +2,13 @@
 
 package org.inkstead.app.design
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.LayoutDirection
 import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.display.EinkMotion
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,6 +49,39 @@ class MotionTest {
         EinkMotion.systemScale = 1f
         EinkMotion.off = true
         assertEquals(0f, EinkMotion.scaleFactor)
+    }
+
+    @Test
+    fun theOpenNotebookGrowsFromItsTileAndBack() {
+        val tile = Rect(100f, 200f, 260f, 413f)
+        val full = Rect(0f, 0f, 1600f, 2560f)
+        assertEquals(tile, inkOpenFrame(tile, full, 0f, opening = true))
+        assertEquals(full, inkOpenFrame(tile, full, 1f, opening = true))
+        assertEquals(full, inkOpenFrame(tile, full, 0f, opening = false))
+        assertEquals(tile, inkOpenFrame(tile, full, 1f, opening = false))
+        // The tile's picture is gone halfway; a closing page stays solid for more than half.
+        assertEquals(1f, inkOpenCoverAlpha(0f))
+        assertEquals(0f, inkOpenCoverAlpha(0.5f))
+        assertEquals(1f, inkCloseAlpha(0.5f))
+        assertEquals(0f, inkCloseAlpha(1f))
+    }
+
+    @Test
+    fun fullScreensSlideOverTheLibraryAndLeaveOverIt() {
+        assertEquals(0f, inkScreenTransform(0, 1, LayoutDirection.Ltr).targetContentZIndex)
+        assertEquals(0f, inkScreenTransform(1, 2, LayoutDirection.Rtl).targetContentZIndex)
+        assertEquals(-1f, inkScreenTransform(2, 1, LayoutDirection.Ltr).targetContentZIndex)
+        assertEquals(-1f, inkScreenTransform(1, 0, LayoutDirection.Ltr).targetContentZIndex)
+    }
+
+    @Test
+    fun animationsAreOffWithEinkAndRemoveAnimations() {
+        assertTrue(inkAnimates())
+        EinkMotion.systemScale = 0f
+        assertFalse(inkAnimates())
+        EinkMotion.systemScale = 1f
+        EinkMotion.off = true
+        assertFalse(inkAnimates())
     }
 
     @Test

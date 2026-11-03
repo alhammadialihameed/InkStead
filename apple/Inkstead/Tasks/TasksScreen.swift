@@ -110,6 +110,7 @@ final class TasksModel {
         guard let knowledge = library.knowledge else { return }
         do {
             try knowledge.setTaskFields(task.id, fields: fields)
+            if let reminder = fields.reminder, reminder != task.reminder { ReminderBell.shared.ring(task.id) }
             Task { await load(); await ReminderScheduler.shared.reschedule(library: library) }
         } catch {
             errorMessage = error.userMessage
@@ -425,6 +426,20 @@ private struct FilterBar: View {
 
 // MARK: - Rows and detail
 
+/// The task whose reminder was just set; its bell swings.
+@MainActor
+@Observable
+final class ReminderBell {
+    static let shared = ReminderBell()
+    private(set) var task: String?
+    private(set) var count = 0
+
+    func ring(_ task: String) {
+        self.task = task
+        count += 1
+    }
+}
+
 struct TaskRow: View {
     let task: TaskEntry
     var isSelected = false
@@ -466,7 +481,10 @@ struct TaskRow: View {
                         Label { Text(verbatim: Recurrence.display(rule)) } icon: { Image(systemName: "repeat") }
                     }
                     if let reminder = task.reminder {
-                        Label { Text(verbatim: TaskDates.time(reminder)) } icon: { Image(systemName: "bell") }
+                        Label { Text(verbatim: TaskDates.time(reminder)) } icon: {
+                            // Swings when the reminder was just set (design/motion.md, "Reminder").
+                            Image(systemName: "bell").inkBellSwing(ReminderBell.shared.task == task.id ? ReminderBell.shared.count : 0)
+                        }
                     }
                     ForEach(task.tags.prefix(2), id: \.self) { Text(verbatim: "#" + $0) }
                 }

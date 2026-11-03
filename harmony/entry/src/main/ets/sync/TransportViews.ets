@@ -17,6 +17,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { transportIcon, transportLabel } from './SyncText';
 import { inkDialog } from '../design/SheetStyle';
+import { InkLoader } from '../design/Motion';
 
 // LAN sync (SYN-09) and your own cloud (SYN-29) in Sync and devices: the transports in use, the
 // "Same Wi-Fi" switch with the devices nearby, the clouds to add or disconnect, the sign-in
@@ -93,7 +94,7 @@ export struct CloudAuthStatus {
           .id(`cloudCancel-${this.mode}`)
       } else if (this.authMode === this.mode && this.phase === 'finishing') {
         Row({ space: Spacing.s2 }) {
-          LoadingProgress().width(24).height(24).color(this.c().accent)
+          InkLoader({ loaderSize: 24, markColor: this.c().accent })
           Text(this.mode === 'join' ? $r('app.string.join_cloud_approve') :
             $r('app.string.cloud_finishing', this.provider))
             .fontSize(TypeSize.subhead)

@@ -99,6 +99,8 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.design.inkRevealIn
 import org.inkstead.app.design.inkRevealOut
+import org.inkstead.app.design.Lands
+import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.knowledge.KbIconButton
 import kotlin.math.roundToInt
@@ -766,7 +768,8 @@ private fun SessionSummary(model: ReviewModel, onDone: () -> Unit, onMore: () ->
         ) {
             if (model.streak > 0) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                    StreakChip(model.streak)
+                    // The day's mark lands after the last card (design/motion.md, "Study streak").
+                    Lands(Motion.streak) { StreakChip(model.streak) }
                     Text(stringResource(R.string.study_one_more_day), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                 }
             }

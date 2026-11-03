@@ -34,6 +34,7 @@ import { IconPaths } from '../design/IconPaths';
 import { NoteGraphView } from '../graph/NoteGraphView';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
+import { InkMotion } from '../design/Motion';
 import {
   activeRangeAt,
   ActiveRange,
@@ -403,7 +404,11 @@ export struct MarkdownEditor {
               } else {
                 this.textEditor()
                 if (this.pickerOpen) {
-                  this.linkPicker()
+                  // Link suggestions: a bar (design/motion.md).
+                  Column() {
+                    this.linkPicker()
+                  }
+                  .transition(InkMotion.slide(TransitionEdge.BOTTOM, Motion.bar))
                 }
                 this.formatBar()
               }
@@ -419,6 +424,7 @@ export struct MarkdownEditor {
             }
             .width(INFO_WIDTH)
             .height('100%')
+            .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
           }
         }
         .width('100%')

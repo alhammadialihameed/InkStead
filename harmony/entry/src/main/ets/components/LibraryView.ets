@@ -16,6 +16,7 @@ import {
 import { freshCacheDir, pickFile, pickFolder, pickZip, removeDir, saveExports, writeTextFile } from '../core/ExchangeFiles';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
+import { InkOpen } from '../design/Motion';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { ReadingFont } from '../design/ReadingFont';
@@ -766,6 +767,8 @@ export struct LibraryView {
         .borderRadius(Radius.m)
         .border({ width: 1, color: this.tileBorder(item) })
         .backgroundColor(this.tileBackground(item))
+        // Open notebook (design/motion.md): the page grows out of this tile.
+        .onAreaChange((_old: Area, area: Area) => InkOpen.place(item.path, area))
         if (item.pinned === true) {
           PinBadge()
             .margin(Spacing.s1 + 2)

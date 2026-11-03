@@ -61,6 +61,7 @@ import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.design.inkBellSwing
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.knowledge.KbChip
 import org.inkstead.app.knowledge.KbEmpty
@@ -131,6 +132,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
     }
 
     fun setFields(task: TaskItem, fields: TaskFields) {
+        if (fields.reminder != null && fields.reminder != task.reminder) BellRing.task = task.id
         scope.launch {
             runCatching { repository.know { setTaskFields(task.id, fields) } }.onFailure { snackbar.showSnackbar(failed) }
             repository.changed()
@@ -431,7 +433,11 @@ fun TaskRow(task: TaskItem, today: LocalDate, onToggle: () -> Unit, onOpen: () -
                         color = if (overdue) ink.danger else ink.onSurfaceMuted,
                     )
                 }
-                task.reminder?.let { r -> Label(R.drawable.ic_kb_bell, r.substringAfter(' ', r).take(5), ink.onSurfaceMuted) }
+                task.reminder?.let { r ->
+                    // The bell swings when this reminder was just set (design/motion.md, "Reminder").
+                    val bell = Modifier.inkBellSwing(BellRing.task == task.id) { BellRing.task = null }
+                    Label(R.drawable.ic_kb_bell, r.substringAfter(' ', r).take(5), ink.onSurfaceMuted, bell)
+                }
                 if (task.recurrence != null) Label(R.drawable.ic_kb_repeat, null, ink.onSurfaceMuted)
                 Text(
                     sourceLabel(task),
@@ -467,11 +473,16 @@ private fun priorityColor(priority: Int): Color? {
 }
 
 @Composable
-private fun Label(icon: Int, text: String?, color: Color) {
+private fun Label(icon: Int, text: String?, color: Color, iconModifier: Modifier = Modifier) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+        Icon(painterResource(icon), contentDescription = null, tint = color, modifier = iconModifier.size(14.dp))
         if (text != null) Text(text, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1)
     }
+}
+
+/** The task whose reminder was just set; its bell swings once. */
+private object BellRing {
+    var task by androidx.compose.runtime.mutableStateOf<String?>(null)
 }
 
 /** "New task" (flow 9): it goes to todo.txt; tasks in notes are written as checkboxes there. */

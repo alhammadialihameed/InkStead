@@ -57,6 +57,9 @@ import org.inkstead.app.core.DocumentBridge
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.InkEdge
+import org.inkstead.app.design.InkPen
+import org.inkstead.app.design.inkAwaitPenUp
+import org.inkstead.app.design.inkToastHold
 import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.inkSlideIn
 import org.inkstead.app.design.inkSlideOut
@@ -183,9 +186,14 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         toast = text
         toastSerial++
     }
+    // A toast waits while the pen writes, and stays until it lifts (design/motion.md, rule 4).
+    var toastReady by remember { mutableStateOf(true) }
     LaunchedEffect(toastSerial) {
         if (toast != null) {
-            delay(Motion.toastHold.toLong())
+            if (InkPen.down) toastReady = false
+            inkAwaitPenUp()
+            toastReady = true
+            inkToastHold()
             toast = null
         }
     }
@@ -451,7 +459,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                             verticalArrangement = Arrangement.spacedBy(Spacing.s3),
                             modifier = Modifier.align(Alignment.BottomCenter).padding(start = Spacing.s3, end = Spacing.s3, bottom = 18.dp),
                         ) {
-                            AnimatedVisibility(visible = toast != null, enter = inkSlideIn(InkEdge.Bottom, Motion.toast), exit = inkSlideOut(InkEdge.Bottom, Motion.toast)) { ReaderToast(toast.orEmpty()) }
+                            AnimatedVisibility(visible = toast != null && toastReady, enter = inkSlideIn(InkEdge.Bottom, Motion.toast), exit = inkSlideOut(InkEdge.Bottom, Motion.toast)) { ReaderToast(toast.orEmpty()) }
                             if (session.hasForm && session.fields.isNotEmpty()) {
                                 val count = formOrder(session.fields).size
                                 FormBar(

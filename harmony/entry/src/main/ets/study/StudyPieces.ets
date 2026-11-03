@@ -11,6 +11,7 @@ import { CardSide } from './CardSide';
 import { waitingIn } from './StudyCore';
 import { heatLevel, lastN, StudyColors, withAlpha } from './StudyFormat';
 import { plural, str, studyLocale } from './StudyText';
+import { RollingCount } from '../design/Motion';
 
 // Pieces of the Study place (flow 6): the streak, the daily goal, the week, the heat map, the
 // rating bar and the deck tiles.
@@ -490,10 +491,13 @@ export struct DeckTile {
 
   @Builder
   count(n: number, color: string) {
-    Text(n === 0 ? '–' : `${n}`)
-      .fontSize(TypeSize.caption)
-      .fontWeight(FontWeights.headline)
-      .fontColor(n === 0 ? this.c().onSurfaceMuted : color)
+    RollingCount({
+      value: n,
+      label: n === 0 ? '–' : `${n}`,
+      fontSize: TypeSize.caption,
+      fontWeight: FontWeights.headline,
+      fontColor: n === 0 ? this.c().onSurfaceMuted : color
+    })
   }
 
   private subtitle(): string {

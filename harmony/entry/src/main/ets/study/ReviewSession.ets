@@ -16,7 +16,7 @@ import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
 import { Figure, RatingBar, ratingName, StreakChip } from './StudyPieces';
 import { agoText, intervalText, plural, str, strArgs, whenDue } from './StudyText';
 import { inkMenu } from '../design/SheetStyle';
-import { InkMotion } from '../design/Motion';
+import { InkMotion, InkSmall } from '../design/Motion';
 
 const SHOW_SCRATCH = 'study.showScratch';
 const SHOW_INTERVALS = 'study.showIntervals';
@@ -388,7 +388,9 @@ export struct ReviewSession {
       Column({ space: Spacing.s4 }) {
         if (this.model.streak > 0) {
           Row({ space: Spacing.s2 }) {
+            // The day's mark lands after the last card (design/motion.md, "Study streak").
             StreakChip({ days: this.model.streak })
+              .transition(InkSmall.lands(Motion.streak))
             Text($r('app.string.study_one_more_day')).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
           }
         }

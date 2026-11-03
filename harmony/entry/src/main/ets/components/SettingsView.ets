@@ -33,6 +33,7 @@ import { InkIcon } from './InkIcon';
 import { LibraryLocation } from '../location/LibraryLocation';
 import { LocationView } from '../location/LocationModel';
 import { locationSummary } from '../location/LocationSettingsView';
+import { InkThemeSwitch } from '../design/Motion';
 
 function readAppVersion(): string {
   try {
@@ -729,7 +730,8 @@ export struct SettingsView {
     switch (key) {
       case 'theme':
         this.theme = id;
-        AppSettings.setTheme(id as ThemeChoice);
+        // The app fades into the new theme (design/motion.md, "Theme switch").
+        InkThemeSwitch.run(() => AppSettings.setTheme(id as ThemeChoice));
         break;
       case 'darkPages':
         this.darkPages = id;

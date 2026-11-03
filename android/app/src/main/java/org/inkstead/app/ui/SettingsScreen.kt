@@ -53,6 +53,8 @@ import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.LocalInkOpen
+import org.inkstead.app.workspace.findActivity
 import org.inkstead.app.document.DarkPages
 
 /**
@@ -74,6 +76,9 @@ fun SettingsScreen(
     onOpenLocation: () -> Unit = {},
     onShowWelcome: () -> Unit = {},
 ) {
+    val themeSwitch = LocalInkOpen.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val window = androidx.compose.runtime.remember(context) { context.findActivity()?.window }
     val ink = LocalInkColors.current
     // Long groups open as a page of their own, as on the iPad, so the first page stays short.
     var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
@@ -214,7 +219,13 @@ fun SettingsScreen(
                                     ChoiceRow(
                                         label = stringResource(label),
                                         selected = settings.theme == choice,
-                                        onClick = { settings.updateTheme(choice) },
+                                        // The app fades into the new theme (design/motion.md, "Theme switch").
+                                        onClick = {
+                                            if (settings.theme != choice) {
+                                                val change = { settings.updateTheme(choice) }
+                                                themeSwitch?.themeSwitch(window, change) ?: change()
+                                            }
+                                        },
                                         tag = "theme-${choice.name}",
                                     )
                                 }

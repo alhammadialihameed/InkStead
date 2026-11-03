@@ -67,6 +67,7 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.inkSwipeIcon
 import org.inkstead.app.document.DocFiles
 import org.inkstead.app.document.OfficeImport
 import org.inkstead.app.document.OfficeOutcome
@@ -417,7 +418,13 @@ fun SwipeToTrash(onTrash: () -> Unit, content: @Composable () -> Unit) {
                     .background(ink.dangerContainer)
                     .padding(horizontal = Spacing.s6),
             ) {
-                Icon(painterResource(R.drawable.ic_trash), contentDescription = stringResource(R.string.action_trash), tint = ink.danger)
+                Icon(
+                    painterResource(R.drawable.ic_trash),
+                    contentDescription = stringResource(R.string.action_trash),
+                    tint = ink.danger,
+                    // Grows once letting go would move the row to the trash (design/motion.md).
+                    modifier = Modifier.inkSwipeIcon(state.targetValue == SwipeToDismissBoxValue.EndToStart),
+                )
             }
         },
     ) {
