@@ -1226,11 +1226,11 @@
     },
     {
       "name": "choose_hosted",
-      "value": "Sync Plus"
+      "value": "Inkstead Sync"
     },
     {
       "name": "choose_hosted_sub",
-      "value": "Binnen een seconde · Komt later"
+      "value": "Binnen een seconde · Nog niet beschikbaar"
     },
     {
       "name": "choose_cloud",
@@ -2126,11 +2126,27 @@
     },
     {
       "name": "settings_search_none",
-      "value": "Geen instellingen gevonden voor ‘%s’."
+      "value": "Niets gevonden. Probeer een ander woord, zoals %s, %s of %s."
     },
     {
-      "name": "settings_search_results",
-      "value": "Resultaten"
+      "name": "settings_search_try_1",
+      "value": "donker"
+    },
+    {
+      "name": "settings_search_try_2",
+      "value": "gum"
+    },
+    {
+      "name": "settings_search_try_3",
+      "value": "vingerafdruk"
+    },
+    {
+      "name": "settings_search_matches",
+      "value": "past bij ‘%s’"
+    },
+    {
+      "name": "settings_search_count_for",
+      "value": "%s voor ‘%s’"
     },
     {
       "name": "syn_language",

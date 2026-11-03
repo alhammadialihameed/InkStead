@@ -15,7 +15,7 @@ import { edges } from '../common/Format';
 import { coreVersion, CoreVersion } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Ink, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { SyncStatusCard } from '../sync/SyncStatusCard';
 import { KnowledgeSettingsSection } from '../knowledge/KnowledgeSettingsSection';
 import { SpeechSettingsSection } from '../speech/SpeechSettingsSection';
@@ -28,6 +28,7 @@ import { lockStateText } from '../encryption/EncryptionSettingsView';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { CrashSettingsSection } from '../crash/CrashViews';
 import { TimerSettingsSection } from '../study/TimerSettingsSection';
+import { plural } from '../study/StudyText';
 import { InkIcon } from './InkIcon';
 import { LibraryLocation } from '../location/LibraryLocation';
 import { LocationView } from '../location/LocationModel';
@@ -109,6 +110,8 @@ export struct SettingsView {
   @Link page: string;
   /** UI-03 item 3: what the search field holds. */
   @State query: string = '';
+  /** The group a search result led to, on the search highlight for a moment (flow 8). */
+  @State searchMark: string = '';
   private scroller: Scroller = new Scroller();
   onBack: () => void = () => {
   };
@@ -225,28 +228,62 @@ export struct SettingsView {
     }
   }
 
+  /**
+   * The results, as in the design (flow 8): how many there are, then per result where it is above
+   * its name, the part of the name that matched marked, or the other word it was found by.
+   */
   @Builder
   results() {
     if (this.hits().length === 0) {
-      Text($r('app.string.settings_search_none', this.query.trim()))
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurfaceMuted)
-        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s6, Spacing.s6))
-        .id('settingsSearchNone')
+      Text() {
+        ForEach(this.nothingFound(), (part: string[], i: number) => {
+          Span(part[0])
+            .fontColor(part[1] === 'b' ? this.c().onSurface : this.c().onSurfaceMuted)
+            .fontWeight(part[1] === 'b' ? FontWeights.headline : FontWeights.subhead)
+        }, (part: string[], i: number) => `${i}|${part[0]}`)
+      }
+      .width('100%')
+      .fontSize(TypeSize.subhead)
+      .padding(Spacing.s3)
+      .margin({ top: Spacing.s4 })
+      .borderRadius(Radius.m)
+      .backgroundColor(this.c().surfaceSunken)
+      .id('settingsSearchNone')
     } else {
-      this.groupTitle($r('app.string.settings_search_results'))
+      Text($r('app.string.settings_search_count_for', plural(getContext(this), $r('app.plural.settings_search_count'), this.hits().length),
+        this.query.trim()))
+        .fontSize(TypeSize.footnote)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s6, Spacing.s2))
+        .accessibilityLevel('yes')
+        .id('settingsSearchCount')
       Column() {
         ForEach(this.hits(), (hit: SettingsHit, i: number) => {
           if (i > 0) {
             Divider().color(this.c().outline)
           }
-          Column({ space: 2 }) {
-            Text(hit.title)
-              .fontSize(TypeSize.body)
-              .fontColor(this.c().onSurface)
+          Column() {
             if (hit.place.length > 0) {
               Text(hit.place)
-                .fontSize(TypeSize.footnote)
+                .fontSize(TypeSize.caption)
+                .fontColor(this.c().onSurfaceMuted)
+            }
+            Text() {
+              Span(hit.markStart >= 0 ? hit.title.substring(0, hit.markStart) : hit.title)
+              if (hit.markStart >= 0) {
+                Span(hit.title.substring(hit.markStart, hit.markEnd))
+                  .textBackgroundStyle({ color: this.searchHighlight(0.45), radius: 3 })
+                Span(hit.title.substring(hit.markEnd))
+              }
+            }
+            .fontSize(TypeSize.body)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.c().onSurface)
+            if (hit.synonym.length > 0) {
+              Text($r('app.string.settings_search_matches', hit.synonym))
+                .fontSize(TypeSize.caption)
                 .fontColor(this.c().onSurfaceMuted)
             }
           }
@@ -263,6 +300,44 @@ export struct SettingsView {
       .width('100%')
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
+    }
+  }
+
+  /** The search highlight color at `alpha`, as a #AARRGGBB string. */
+  private searchHighlight(alpha: number): string {
+    const a = Math.round(alpha * 255).toString(16).padStart(2, '0').toUpperCase();
+    return `#${a}${Ink.hlYellow.substring(1)}`;
+  }
+
+  /** The background of a first-page group: raised, or on the search highlight a result put it on. */
+  private groupBackground(id: string): ResourceColor {
+    return this.searchMark === id ? this.searchHighlight(0.25) : this.c().surfaceRaised;
+  }
+
+  /**
+   * "Nothing found. Try another word, like dark, eraser or fingerprint." as parts, the three
+   * words marked 'b' to be shown in the primary text color.
+   */
+  private nothingFound(): string[][] {
+    const rm = getContext(this).resourceManager;
+    try {
+      const words = [rm.getStringSync($r('app.string.settings_search_try_1').id), rm.getStringSync($r('app.string.settings_search_try_2').id),
+        rm.getStringSync($r('app.string.settings_search_try_3').id)];
+      const sentence = rm.getStringSync($r('app.string.settings_search_none').id, words[0], words[1], words[2]);
+      const parts: string[][] = [];
+      let rest = sentence;
+      words.forEach((w: string) => {
+        const at = rest.indexOf(w);
+        if (at >= 0) {
+          parts.push([rest.substring(0, at), '']);
+          parts.push([w, 'b']);
+          rest = rest.substring(at + w.length);
+        }
+      });
+      parts.push([rest, '']);
+      return parts;
+    } catch (e) {
+      return [];
     }
   }
 
@@ -312,6 +387,12 @@ export struct SettingsView {
       const top = componentUtils.getRectangleById('settingsScroll');
       const y = this.scroller.currentOffset().yOffset + px2vp(group.windowOffset.y - top.windowOffset.y);
       this.scroller.scrollTo({ xOffset: 0, yOffset: Math.max(0, y - Spacing.s4) });
+      this.searchMark = id;
+      setTimeout(() => {
+        if (this.searchMark === id) {
+          this.searchMark = '';
+        }
+      }, 2000);
     } catch (e) {
       // The group is not on screen; the first page stays where it is.
     }
@@ -375,7 +456,7 @@ export struct SettingsView {
     }
     .width('100%')
     .borderRadius(Radius.l)
-    .backgroundColor(this.c().surfaceRaised)
+    .backgroundColor(this.groupBackground('language'))
     .id('language')
 
     this.groupTitle($r('app.string.settings_appearance'))
@@ -391,7 +472,7 @@ export struct SettingsView {
     }
     .width('100%')
     .borderRadius(Radius.l)
-    .backgroundColor(this.c().surfaceRaised)
+    .backgroundColor(this.groupBackground('appearance'))
     .id('appearance')
 
     // M9: eye comfort, the toolbar and e-ink mode.
@@ -399,6 +480,8 @@ export struct SettingsView {
       DisplaySettingsSection()
     }
     .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.searchMark === 'display' ? this.searchHighlight(0.25) : Color.Transparent)
     .id('display')
 
     // Long groups open as a page of their own, as on Android and the iPad.
@@ -415,7 +498,13 @@ export struct SettingsView {
     .margin({ top: Spacing.s6 })
 
     // M7: the study timer and focus mode (LRN-09, LRN-10).
-    TimerSettingsSection()
+    Column() {
+      TimerSettingsSection()
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.searchMark === 'timerSettings' ? this.searchHighlight(0.25) : Color.Transparent)
+    .id('timerSettings')
 
     Column() {
       Row() {
@@ -539,6 +628,8 @@ export struct SettingsView {
       CrashSettingsSection()
     }
     .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.searchMark === 'crash' ? this.searchHighlight(0.25) : Color.Transparent)
     .id('crash')
 
     Text($r('app.string.settings_about'))
@@ -559,7 +650,7 @@ export struct SettingsView {
     }
     .width('100%')
     .borderRadius(Radius.l)
-    .backgroundColor(this.c().surfaceRaised)
+    .backgroundColor(this.groupBackground('about'))
     .id('about')
   }
 

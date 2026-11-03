@@ -403,8 +403,9 @@
     <!-- LAN and own cloud sync (M2b part 2) -->
     <string name="sync_choose_title">Kies hoe je synchroniseert</string>
     <string name="sync_choose_e2e">Elke optie is end-to-end versleuteld. Niemand, ook wij niet, kan je notities lezen.</string>
-    <string name="sync_option_inkstead">Sync Plus</string>
+    <string name="sync_option_inkstead">Inkstead Sync</string>
     <string name="sync_option_inkstead_detail">Binnen een seconde, via de servers van Inkstead</string>
+    <string name="sync_option_inkstead_unavailable">Binnen een seconde · Nog niet beschikbaar</string>
     <string name="sync_option_cloud">Je eigen cloud</string>
     <string name="sync_option_cloud_detail">Een paar seconden · Gratis</string>
     <string name="sync_option_server">Je eigen server</string>
@@ -555,8 +556,15 @@
     <string name="sync_first_device">Dit is mijn eerste apparaat</string>
     <string name="sync_other_device">Ik gebruik Inkstead op een ander apparaat</string>
     <string name="settings_search">Instellingen zoeken</string>
-    <string name="settings_search_none">Geen instellingen gevonden voor ‘%1$s’.</string>
-    <string name="settings_search_results">Resultaten</string>
+    <string name="settings_search_none">Niets gevonden. Probeer een ander woord, zoals %1$s, %2$s of %3$s.</string>
+    <string name="settings_search_try_1">donker</string>
+    <string name="settings_search_try_2">gum</string>
+    <string name="settings_search_try_3">vingerafdruk</string>
+    <string name="settings_search_matches">past bij ‘%1$s’</string>
+    <plurals name="settings_search_count">
+        <item quantity="one">%1$d resultaat voor ‘%2$s’</item>
+        <item quantity="other">%1$d resultaten voor ‘%2$s’</item>
+    </plurals>
     <string name="syn_language">taal, Engels, Nederlands, Arabisch, English, العربية, vertaling</string>
     <string name="syn_theme">donker, licht, nacht, modus, kleuren, weergave</string>
     <string name="syn_eye">blauw licht, warm, nacht, filter, schema</string>

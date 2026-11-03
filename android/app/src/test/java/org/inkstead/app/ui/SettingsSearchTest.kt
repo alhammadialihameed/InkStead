@@ -34,4 +34,34 @@ class SettingsSearchTest {
     fun theIndexReachesEveryPlace() {
         assertEquals(SettingsTarget.entries.toSet(), SETTINGS_INDEX.map { it.target }.toSet())
     }
+
+    @Test
+    fun hitsPutNamesFirstMarkTheMatchAndNameTheOtherWord() {
+        val entries = listOf("Theme" to "dark, night", "Pages in dark theme" to "", "Dark mode helper" to "")
+        val hits = SettingsSearch.hits(
+            "dark",
+            entries,
+            text = { "${it.first} ${it.second}" },
+            title = { it.first },
+            others = { it.second },
+        )
+        assertEquals(listOf("Dark mode helper", "Pages in dark theme", "Theme"), hits.map { it.title })
+        assertEquals(9..12, hits[1].mark)
+        assertEquals(null, hits[1].synonym)
+        assertEquals(null, hits[2].mark)
+        assertEquals("dark", hits[2].synonym)
+    }
+
+    @Test
+    fun theMarkFindsTheOriginalLettersWithoutAccents() {
+        assertEquals(0..4, SettingsSearch.mark("theme", "Thème sombre"))
+        assertEquals(null, SettingsSearch.mark("pen", "Theme"))
+    }
+
+    @Test
+    fun hitsStopAtEight() {
+        val entries = (1..12).map { "Pen $it" }
+        val hits = SettingsSearch.hits("pen", entries, text = { it }, title = { it }, others = { "" })
+        assertEquals(SettingsSearch.MAX_HITS, hits.size)
+    }
 }

@@ -1226,11 +1226,11 @@
     },
     {
       "name": "choose_hosted",
-      "value": "Sync Plus"
+      "value": "Inkstead Sync"
     },
     {
       "name": "choose_hosted_sub",
-      "value": "أقل من ثانية · قريبًا"
+      "value": "أقل من ثانية · غير متاح بعد"
     },
     {
       "name": "choose_cloud",
@@ -2126,11 +2126,27 @@
     },
     {
       "name": "settings_search_none",
-      "value": "لا توجد إعدادات تطابق «%s»."
+      "value": "لم يُعثر على شيء. جرّب كلمة أخرى، مثل %s أو %s أو %s."
     },
     {
-      "name": "settings_search_results",
-      "value": "النتائج"
+      "name": "settings_search_try_1",
+      "value": "داكن"
+    },
+    {
+      "name": "settings_search_try_2",
+      "value": "ممحاة"
+    },
+    {
+      "name": "settings_search_try_3",
+      "value": "بصمة"
+    },
+    {
+      "name": "settings_search_matches",
+      "value": "يطابق «%s»"
+    },
+    {
+      "name": "settings_search_count_for",
+      "value": "%s لـ «%s»"
     },
     {
       "name": "syn_language",

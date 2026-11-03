@@ -25,6 +25,8 @@ struct SettingsView: View {
     @State private var query = ""
     /// A row of the first page a search result scrolls to.
     @State private var jump: String?
+    /// The row a search result led to, on the search highlight for a moment.
+    @State private var highlight: String?
 
     init(page: SettingsPage? = nil) {
         _path = State(initialValue: page.map { [$0] } ?? [])
@@ -55,7 +57,7 @@ struct SettingsView: View {
                                 Label("Language", systemImage: "globe")
                             }
                             .accessibilityIdentifier("settings.language")
-                            .id("settings.language")
+                            .settingsRow("settings.language")
                             Button {
                                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                             } label: {
@@ -69,7 +71,7 @@ struct SettingsView: View {
                                 Label("Show the welcome again", systemImage: "hand.wave")
                             }
                             .accessibilityIdentifier("settings.welcome")
-                            .id("settings.welcome")
+                            .settingsRow("settings.welcome")
                         } header: {
                             Text("General")
                         } footer: {
@@ -84,7 +86,7 @@ struct SettingsView: View {
                                 Label("Theme", systemImage: "circle.lefthalf.filled")
                             }
                             .accessibilityIdentifier("settings.theme")
-                            .id("settings.theme")
+                            .settingsRow("settings.theme")
                             // design/dark-pages.md: Paper keeps pages white, Tinted turns them dark gray.
                             Picker(selection: Binding(get: { settings.darkPages }, set: { settings.setDarkPages($0) })) {
                                 Text("Paper").tag(false)
@@ -93,7 +95,7 @@ struct SettingsView: View {
                                 Label("Pages in dark theme", systemImage: "doc.richtext")
                             }
                             .accessibilityIdentifier("settings.darkPages")
-                            .id("settings.darkPages")
+                            .settingsRow("settings.darkPages")
                             NavigationLink {
                                 EyeComfortSettingsView()
                             } label: {
@@ -121,7 +123,7 @@ struct SettingsView: View {
                                 Label { Text(display: "E-ink mode") } icon: { Image(systemName: "circle.righthalf.filled") }
                             }
                             .accessibilityIdentifier("settings.eink")
-                            .id("settings.eink")
+                            .settingsRow("settings.eink")
                         } header: {
                             Text(display: "This device")
                         } footer: {
@@ -129,7 +131,7 @@ struct SettingsView: View {
                         }
                         CanvasSettingsSection()
                         KnowledgeSettingsSection()
-                            .id("settings.knowledge")
+                            .settingsRow("settings.knowledge")
                         AudioSettingsSection()
                         // Speech sits inside Speech and AI (AUD-08, AUD-20).
                         AISettingsSection()
@@ -205,6 +207,7 @@ struct SettingsView: View {
                         }
                     }
                 }
+                .environment(\.settingsHighlight, highlight)
                 .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search settings"))
                 .onChange(of: jump) { _, id in
                     guard let id else { return }
@@ -212,6 +215,10 @@ struct SettingsView: View {
                     DispatchQueue.main.async {
                         proxy.scrollTo(id, anchor: .top)
                         jump = nil
+                        highlight = id
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                            if highlight == id { highlight = nil }
+                        }
                     }
                 }
             }
@@ -303,4 +310,35 @@ enum AppInfo {
     SettingsView()
         .environment(LibraryStore(backend: StubLibraryBackend.shared))
         .inkThemed()
+}
+
+private struct SettingsHighlightKey: EnvironmentKey {
+    static let defaultValue: String? = nil
+}
+
+extension EnvironmentValues {
+    /// The first-page row a settings search result led to.
+    var settingsHighlight: String? {
+        get { self[SettingsHighlightKey.self] }
+        set { self[SettingsHighlightKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// A row of the first Settings page that search can lead to: it can be
+    /// scrolled to and is marked for a moment when a result opens it (flow 8).
+    func settingsRow(_ id: String) -> some View {
+        modifier(SettingsRowMark(id: id))
+    }
+}
+
+private struct SettingsRowMark: ViewModifier {
+    let id: String
+    @Environment(\.settingsHighlight) private var highlight
+
+    func body(content: Content) -> some View {
+        content
+            .id(id)
+            .listRowBackground(highlight == id ? Tokens.Ink.hlYellow.opacity(0.25) : nil)
+    }
 }

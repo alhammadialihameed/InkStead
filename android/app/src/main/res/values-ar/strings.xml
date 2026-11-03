@@ -439,8 +439,9 @@
     <!-- LAN and own cloud sync (M2b part 2) -->
     <string name="sync_choose_title">اختر طريقة المزامنة</string>
     <string name="sync_choose_e2e">كل خيار مشفّر من طرف إلى طرف. لا أحد، ولا نحن، يستطيع قراءة ملاحظاتك.</string>
-    <string name="sync_option_inkstead">Sync Plus</string>
+    <string name="sync_option_inkstead">Inkstead Sync</string>
     <string name="sync_option_inkstead_detail">أقل من ثانية، عبر خوادم Inkstead</string>
+    <string name="sync_option_inkstead_unavailable">أقل من ثانية · غير متاح بعد</string>
     <string name="sync_option_cloud">سحابتك الخاصة</string>
     <string name="sync_option_cloud_detail">بضع ثوانٍ · مجانًا</string>
     <string name="sync_option_server">خادمك الخاص</string>
@@ -595,8 +596,19 @@
     <string name="sync_first_device">هذا جهازي الأول</string>
     <string name="sync_other_device">أستخدم Inkstead على جهاز آخر</string>
     <string name="settings_search">البحث في الإعدادات</string>
-    <string name="settings_search_none">لا توجد إعدادات تطابق «%1$s».</string>
-    <string name="settings_search_results">النتائج</string>
+    <string name="settings_search_none">لم يُعثر على شيء. جرّب كلمة أخرى، مثل %1$s أو %2$s أو %3$s.</string>
+    <string name="settings_search_try_1">داكن</string>
+    <string name="settings_search_try_2">ممحاة</string>
+    <string name="settings_search_try_3">بصمة</string>
+    <string name="settings_search_matches">يطابق «%1$s»</string>
+    <plurals name="settings_search_count">
+        <item quantity="zero">لا نتائج لـ «%2$s»</item>
+        <item quantity="one">نتيجة واحدة لـ «%2$s»</item>
+        <item quantity="two">نتيجتان لـ «%2$s»</item>
+        <item quantity="few">%1$d نتائج لـ «%2$s»</item>
+        <item quantity="many">%1$d نتيجة لـ «%2$s»</item>
+        <item quantity="other">%1$d نتيجة لـ «%2$s»</item>
+    </plurals>
     <string name="syn_language">اللغة، الإنجليزية، الهولندية، العربية، English، Nederlands، الترجمة</string>
     <string name="syn_theme">داكن، فاتح، ليلي، الوضع، الألوان، المظهر</string>
     <string name="syn_eye">الضوء الأزرق، دافئ، ليلي، مرشح، جدول</string>

@@ -33,4 +33,26 @@ final class SettingsSearchTests: XCTestCase {
             XCTAssertTrue(pages.contains(page), "\(page)")
         }
     }
+
+    func testHitsPutNamesFirstMarkTheMatchAndNameTheOtherWord() {
+        let entries = [
+            SettingsEntry(title: "Theme", place: "Appearance", synonyms: "dark, night", target: .row("settings.theme")),
+            SettingsEntry(title: "Pages in dark theme", place: "Appearance", synonyms: "", target: .row("settings.darkPages")),
+            SettingsEntry(title: "Dark mode helper", place: "Other", synonyms: "", target: .page(.about)),
+        ]
+        let hits = SettingsSearch.hits("dark", in: entries)
+        XCTAssertEqual(hits.map(\.entry.title), ["Dark mode helper", "Pages in dark theme", "Theme"])
+        let middle = hits[1]
+        XCTAssertEqual(middle.mark.map { String(middle.entry.title[$0]) }, "dark")
+        XCTAssertNil(middle.synonym)
+        XCTAssertNil(hits[2].mark)
+        XCTAssertEqual(hits[2].synonym, "dark")
+    }
+
+    func testHitsStopAtEight() {
+        let entries = (1...12).map {
+            SettingsEntry(title: "Pen \($0)", place: "Pen", synonyms: "", target: .page(.canvas))
+        }
+        XCTAssertEqual(SettingsSearch.hits("pen", in: entries).count, SettingsSearch.maxHits)
+    }
 }

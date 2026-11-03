@@ -4,6 +4,7 @@ package org.inkstead.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
@@ -81,11 +83,18 @@ fun SettingsScreen(
     val scroll = rememberScrollState()
     val anchors = remember { mutableStateMapOf<SettingsTarget, Int>() }
     var jump by remember { mutableStateOf<SettingsTarget?>(null) }
+    // The group a result led to, on the search highlight for a moment (flow 8).
+    var highlight by remember { mutableStateOf<SettingsTarget?>(null) }
     LaunchedEffect(jump) {
-        jump?.let { target -> anchors[target]?.let { scroll.scrollTo(it) } }
+        val target = jump ?: return@LaunchedEffect
+        anchors[target]?.let { scroll.scrollTo(it) }
         jump = null
+        highlight = target
+        kotlinx.coroutines.delay(2000)
+        if (highlight == target) highlight = null
     }
     fun anchor(target: SettingsTarget) = Modifier.onGloballyPositioned { anchors[target] = it.positionInParent().y.toInt() }
+    fun marked(target: SettingsTarget) = highlight == target
     fun pick(target: SettingsTarget) {
         query = ""
         when (target) {
@@ -159,7 +168,7 @@ fun SettingsScreen(
                         if (query.isNotBlank()) {
                             SettingsSearchResults(query, ::pick)
                         } else {
-                            Group(title = stringResource(R.string.settings_general), modifier = anchor(SettingsTarget.General)) {
+                            Group(title = stringResource(R.string.settings_general), modifier = anchor(SettingsTarget.General), marked = marked(SettingsTarget.General)) {
                                 Text(
                                     stringResource(R.string.settings_language),
                                     style = MaterialTheme.typography.titleSmall,
@@ -190,7 +199,7 @@ fun SettingsScreen(
                                     chevron = true,
                                 )
                             }
-                            Group(title = stringResource(R.string.settings_appearance), modifier = anchor(SettingsTarget.Appearance)) {
+                            Group(title = stringResource(R.string.settings_appearance), modifier = anchor(SettingsTarget.Appearance), marked = marked(SettingsTarget.Appearance)) {
                                 Text(
                                     stringResource(R.string.settings_theme),
                                     style = MaterialTheme.typography.titleSmall,
@@ -228,7 +237,7 @@ fun SettingsScreen(
                                 }
                             }
                             // M9: eye comfort, the toolbar and e-ink mode.
-                            Column(anchor(SettingsTarget.Display)) { org.inkstead.app.display.DisplaySettingsSection(settings.display) }
+                            Column(anchor(SettingsTarget.Display).searchMark(marked(SettingsTarget.Display))) { org.inkstead.app.display.DisplaySettingsSection(settings.display) }
                             Group(title = null) {
                                 SettingsPage.entries.forEachIndexed { i, entry ->
                                     if (i > 0) HorizontalDivider(color = ink.outline)
@@ -241,7 +250,7 @@ fun SettingsScreen(
                                 }
                             }
                             // M7: the study timer and focus mode (LRN-09, LRN-10).
-                            Column(anchor(SettingsTarget.Study)) { org.inkstead.app.study.TimerSettingsSection() }
+                            Column(anchor(SettingsTarget.Study).searchMark(marked(SettingsTarget.Study))) { org.inkstead.app.study.TimerSettingsSection() }
                             Group(title = null) {
                                 SettingRow(
                                     R.string.settings_sync_and_devices,
@@ -298,8 +307,8 @@ fun SettingsScreen(
                                 )
                             }
                             // M9: crash reports, only with consent (PLT-14).
-                            Column(anchor(SettingsTarget.Crash)) { org.inkstead.app.crash.CrashSettingsSection() }
-                            Group(title = stringResource(R.string.settings_about), modifier = anchor(SettingsTarget.About)) {
+                            Column(anchor(SettingsTarget.Crash).searchMark(marked(SettingsTarget.Crash))) { org.inkstead.app.crash.CrashSettingsSection() }
+                            Group(title = stringResource(R.string.settings_about), modifier = anchor(SettingsTarget.About), marked = marked(SettingsTarget.About)) {
                                 SettingRow(R.string.about_app_version, BuildConfig.VERSION_NAME)
                                 HorizontalDivider(color = ink.outline)
                                 val core = if (coreVersion.isNative) {
@@ -357,7 +366,7 @@ private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, tag
 }
 
 @Composable
-private fun Group(title: String?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun Group(title: String?, modifier: Modifier = Modifier, marked: Boolean = false, content: @Composable () -> Unit) {
     val ink = LocalInkColors.current
     if (title != null) {
         Text(
@@ -368,7 +377,7 @@ private fun Group(title: String?, modifier: Modifier = Modifier, content: @Compo
         )
     }
     Surface(
-        color = ink.surfaceRaised,
+        color = if (marked) SearchMark.compositeOver(ink.surfaceRaised) else ink.surfaceRaised,
         shape = MaterialTheme.shapes.large,
         modifier = (if (title == null) modifier else Modifier)
             .fillMaxWidth()
@@ -412,3 +421,10 @@ private fun SettingRow(
         }
     }
 }
+
+/** The search highlight on a group a settings search result opened (flow 8). */
+private val SearchMark = org.inkstead.app.design.InkTokens.Ink.hlYellow.copy(alpha = 0.25f)
+
+@Composable
+private fun Modifier.searchMark(marked: Boolean): Modifier =
+    if (marked) background(SearchMark, MaterialTheme.shapes.large) else this

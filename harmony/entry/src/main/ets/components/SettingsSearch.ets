@@ -97,11 +97,20 @@ export function settingsMatch(query: string, text: string): boolean {
   return words.every((w: string) => hay.indexOf(w) >= 0);
 }
 
-/** One result with its strings looked up. */
+/** The most results the list shows, as in the design (flow 8). */
+export const MAX_SETTINGS_HITS = 8;
+
+/**
+ * One result with its strings looked up: where the query matched in the name (`markStart` to
+ * `markEnd`, -1 when it did not), or else the other word it was found by.
+ */
 export class SettingsHit {
   title: string;
   place: string;
   target: string;
+  markStart: number = -1;
+  markEnd: number = -1;
+  synonym: string = '';
 
   constructor(title: string, place: string, target: string) {
     this.title = title;
@@ -110,21 +119,77 @@ export class SettingsHit {
   }
 }
 
+/** Where `word` is in `title` as [start, end), without case or accents; [] when it is not there. */
+export function markIn(word: string, title: string): number[] {
+  const needle = normalizeSearch(word);
+  if (needle.length === 0) {
+    return [];
+  }
+  // Fold the title one character at a time, so a place in it maps back to the original.
+  let folded = '';
+  const from: number[] = [];
+  for (let i = 0; i < title.length; i++) {
+    const f = normalizeSearch(title.charAt(i));
+    for (let j = 0; j < f.length; j++) {
+      folded += f.charAt(j);
+      from.push(i);
+    }
+  }
+  const at = folded.indexOf(needle);
+  if (at < 0) {
+    return [];
+  }
+  return [from[at], from[at + needle.length - 1] + 1];
+}
+
+/** The other word a result was found by: the first in `text` that starts with a word of the query, or else holds one. */
+export function synonymWord(words: string[], text: string): string {
+  const candidates = text.split(/[,،]/).map((c: string) => c.trim()).filter((c: string) => c.length > 0);
+  const query = words.map((w: string) => normalizeSearch(w));
+  for (const c of candidates) {
+    if (query.some((q: string) => normalizeSearch(c).startsWith(q))) {
+      return c;
+    }
+  }
+  for (const c of candidates) {
+    if (query.some((q: string) => normalizeSearch(c).indexOf(q) >= 0)) {
+      return c;
+    }
+  }
+  return '';
+}
+
 /**
- * The hits for `query` among `entries`, in their order and each name once. `text` looks a
- * resource up in the app's language.
+ * The hits for `query` among `entries` as the design shows them (flow 8): names that start with
+ * it first, then names that hold it, then the ones found through another word, each name once and
+ * at most MAX_SETTINGS_HITS. `text` looks a resource up in the app's language.
  */
 export function searchSettings(query: string, entries: SettingsEntry[], text: (r: Resource) => string): SettingsHit[] {
-  const out: SettingsHit[] = [];
+  const trimmed = query.trim();
+  const words = trimmed.split(/\s+/).filter((w: string) => w.length > 0);
+  const ranked: SettingsHit[][] = [[], [], []];
   const seen: string[] = [];
   entries.forEach((e: SettingsEntry) => {
     const title = text(e.title);
     const place = e.place !== undefined ? text(e.place) : '';
     const synonyms = e.synonyms !== undefined ? text(e.synonyms) : '';
-    if (seen.indexOf(title) < 0 && settingsMatch(query, `${title} ${place} ${synonyms}`)) {
-      seen.push(title);
-      out.push(new SettingsHit(title, place, e.target));
+    if (seen.indexOf(title) >= 0 || !settingsMatch(query, `${title} ${place} ${synonyms}`)) {
+      return;
+    }
+    seen.push(title);
+    const hit = new SettingsHit(title, place, e.target);
+    let mark = markIn(trimmed, title);
+    for (let i = 0; mark.length === 0 && i < words.length; i++) {
+      mark = markIn(words[i], title);
+    }
+    if (mark.length === 2) {
+      hit.markStart = mark[0];
+      hit.markEnd = mark[1];
+      ranked[mark[0] === 0 ? 0 : 1].push(hit);
+    } else {
+      hit.synonym = synonymWord(words, `${synonyms}, ${place}`);
+      ranked[2].push(hit);
     }
   });
-  return out;
+  return ranked[0].concat(ranked[1], ranked[2]).slice(0, MAX_SETTINGS_HITS);
 }

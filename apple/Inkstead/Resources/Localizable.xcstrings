@@ -812,6 +812,89 @@
         }
       }
     },
+    "%lld results for “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld result for “%@”"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld results for “%@”"
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld resultaat voor ‘%@’"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld resultaten voor ‘%@’"
+                }
+              }
+            }
+          }
+        },
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "لا نتائج لـ «%@»"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "نتيجة واحدة لـ «%@»"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "نتيجتان لـ «%@»"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld نتائج لـ «%@»"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld نتيجة لـ «%@»"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld نتيجة لـ «%@»"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "A backup opens as a new library. Sync is off in it until you turn it on." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2741,6 +2824,29 @@
         }
       }
     },
+    "dark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dark"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "donker"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "داكن"
+          }
+        }
+      }
+    },
     "dark, light, night, mode, colors, appearance" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3610,6 +3716,29 @@
         }
       }
     },
+    "eraser" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eraser"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gum"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ممحاة"
+          }
+        }
+      }
+    },
     "Eraser %lld mm" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4125,6 +4254,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "هامش إضافي"
+          }
+        }
+      }
+    },
+    "face id" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "face id"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "face id"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "face id"
           }
         }
       }
@@ -5011,29 +5163,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أبقِ الجهازين على بعد 30 سم تقريبًا."
-          }
-        }
-      }
-    },
-    "Hosted sync with sharing comes in a later version." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hosted sync with sharing comes in a later version."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gehoste synchronisatie met delen komt in een latere versie."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تأتي المزامنة المستضافة مع المشاركة في إصدار لاحق."
           }
         }
       }
@@ -6278,6 +6407,29 @@
         }
       }
     },
+    "matches “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "matches “%@”"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "past bij ‘%@’"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يطابق «%@»"
+          }
+        }
+      }
+    },
     "Modified" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6900,29 +7052,6 @@
         }
       }
     },
-    "No settings match “%@”." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No settings match “%@”."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geen instellingen gevonden voor ‘%@’."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا توجد إعدادات تطابق «%@»."
-          }
-        }
-      }
-    },
     "None" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7187,6 +7316,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لم يُعثر على شيء"
+          }
+        }
+      }
+    },
+    "Nothing found. Try another word, like %@, %@ or %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing found. Try another word, like %1$@, %2$@ or %3$@."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niets gevonden. Probeer een ander woord, zoals %1$@, %2$@ of %3$@."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُعثر على شيء. جرّب كلمة أخرى، مثل %1$@ أو %2$@ أو %3$@."
           }
         }
       }
@@ -9121,29 +9273,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "جارٍ الاستعادة…"
-          }
-        }
-      }
-    },
-    "Results" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Results"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resultaten"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "النتائج"
           }
         }
       }

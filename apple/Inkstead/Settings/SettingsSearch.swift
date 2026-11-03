@@ -20,6 +20,16 @@ struct SettingsEntry: Identifiable, Hashable {
     var id: String { "\(title)|\(place)" }
 }
 
+/// One result as the list shows it: the setting, the part of its name the
+/// query matched, or else the other word it was found by.
+struct SettingsHit: Identifiable {
+    let entry: SettingsEntry
+    let mark: Range<String.Index>?
+    let synonym: String?
+
+    var id: String { entry.id }
+}
+
 /// Settings search (UI-03 item 3), the same list as on Android and
 /// HarmonyOS: every row of the first page, the pages, and the main settings
 /// on them. Synonyms are translated, so "dark" finds Theme in English and
@@ -38,12 +48,51 @@ enum SettingsSearch {
         return words.allSatisfy { hay.contains($0) }
     }
 
-    /// The entries for `query`, in the order of the settings.
+    /// The entries for `query`, in the order of the settings, each name once.
     static func results(_ query: String, in entries: [SettingsEntry] = index) -> [SettingsEntry] {
         var seen = Set<String>()
         return entries.filter { e in
             matches(query, "\(e.title) \(e.place) \(e.synonyms)") && seen.insert(e.title).inserted
         }
+    }
+
+    /// The most results the list shows, as in the design (flow 8).
+    static let maxHits = 8
+
+    /// The results for `query` as the design shows them: names that start
+    /// with it first, then names that hold it, then the ones found through
+    /// another word; at most `maxHits`.
+    static func hits(_ query: String, in entries: [SettingsEntry] = index) -> [SettingsHit] {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        let words = trimmed.split(whereSeparator: \.isWhitespace).map(String.init)
+        let ranked = results(query, in: entries).map { entry -> (Int, SettingsHit) in
+            let mark = mark(trimmed, in: entry.title) ?? words.lazy.compactMap { mark($0, in: entry.title) }.first
+            let rank = mark.map { $0.lowerBound == entry.title.startIndex ? 0 : 1 } ?? 2
+            let synonym = mark == nil ? synonymWord(words, in: "\(entry.synonyms), \(entry.place)") : nil
+            return (rank, SettingsHit(entry: entry, mark: mark, synonym: synonym))
+        }
+        // A stable sort keeps the order of the settings within a rank.
+        return ranked.enumerated()
+            .sorted { ($0.element.0, $0.offset) < ($1.element.0, $1.offset) }
+            .prefix(maxHits)
+            .map(\.element.1)
+    }
+
+    /// Where `word` is in `title`, without case or accents.
+    static func mark(_ word: String, in title: String) -> Range<String.Index>? {
+        guard !word.isEmpty else { return nil }
+        return title.range(of: word, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive])
+    }
+
+    /// The other word a result was found by: the first one in `text` that
+    /// starts with a word of the query, or else holds one.
+    static func synonymWord(_ words: [String], in text: String) -> String? {
+        let candidates = text.components(separatedBy: CharacterSet(charactersIn: ",،")).map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }.filter { !$0.isEmpty }
+        let query = words.map(normalize)
+        return candidates.first { c in query.contains { normalize(c).hasPrefix($0) } }
+            ?? candidates.first { c in query.contains { normalize(c).contains($0) } }
     }
 
     static var index: [SettingsEntry] {
@@ -108,7 +157,9 @@ enum SettingsSearch {
     }
 }
 
-/// The results of a settings search: the setting's name and where it is.
+/// The results of a settings search, as in the design (flow 8): how many
+/// there are, then per result where it is above its name, the part of the
+/// name that matched marked, or the other word it was found by.
 struct SettingsSearchResults: View {
     let query: String
     let open: (SettingsEntry) -> Void
@@ -116,25 +167,38 @@ struct SettingsSearchResults: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        let hits = SettingsSearch.results(query)
+        let hits = SettingsSearch.hits(query)
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
         if hits.isEmpty {
             Section {
-                Text(verbatim: L10n.tr("No settings match “\(query.trimmingCharacters(in: .whitespaces))”."))
+                Text(SettingsSearchResults.nothingFound(colors: colors))
+                    .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
+                    .padding(Tokens.Spacing.s3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                     .accessibilityIdentifier("settings.search.none")
             }
         } else {
             Section {
                 ForEach(hits) { hit in
                     Button {
-                        open(hit)
+                        open(hit.entry)
                     } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: hit.title)
+                        VStack(alignment: .leading, spacing: 0) {
+                            if !hit.entry.place.isEmpty {
+                                Text(verbatim: hit.entry.place)
+                                    .font(.caption)
+                                    .foregroundStyle(colors.onSurfaceMuted)
+                            }
+                            Text(SettingsSearchResults.title(hit))
+                                .fontWeight(.medium)
                                 .foregroundStyle(colors.onSurface)
-                            if !hit.place.isEmpty {
-                                Text(verbatim: hit.place)
-                                    .font(.footnote)
+                            if let synonym = hit.synonym {
+                                Text(verbatim: L10n.tr("matches “\(synonym)”"))
+                                    .font(.caption)
                                     .foregroundStyle(colors.onSurfaceMuted)
                             }
                         }
@@ -145,8 +209,34 @@ struct SettingsSearchResults: View {
                     .accessibilityIdentifier("settings.search.hit")
                 }
             } header: {
-                Text("Results")
+                Text(verbatim: L10n.tr("\(hits.count) results for “\(trimmed)”"))
+                    .accessibilityIdentifier("settings.search.count")
             }
         }
+    }
+
+    /// The name with the matched part on the search highlight.
+    static func title(_ hit: SettingsHit) -> AttributedString {
+        var text = AttributedString(hit.entry.title)
+        if let mark = hit.mark,
+           let lower = AttributedString.Index(mark.lowerBound, within: text),
+           let upper = AttributedString.Index(mark.upperBound, within: text) {
+            text[lower..<upper].backgroundColor = Tokens.Ink.hlYellow.opacity(0.45)
+        }
+        return text
+    }
+
+    /// "Nothing found. Try another word, like dark, eraser or face id.", the
+    /// three words in the primary text color.
+    static func nothingFound(colors: Tokens.Color) -> AttributedString {
+        let words = [L10n.tr("dark"), L10n.tr("eraser"), L10n.tr("face id")]
+        var text = AttributedString(L10n.tr("Nothing found. Try another word, like \(words[0]), \(words[1]) or \(words[2])."))
+        for word in words {
+            if let range = text.range(of: word) {
+                text[range].foregroundColor = colors.onSurface
+                text[range].font = .subheadline.weight(.semibold)
+            }
+        }
+        return text
     }
 }

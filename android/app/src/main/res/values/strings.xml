@@ -406,8 +406,9 @@
     <!-- LAN and own cloud sync (M2b part 2) -->
     <string name="sync_choose_title">Choose how to sync</string>
     <string name="sync_choose_e2e">Every option is end-to-end encrypted. Nobody, including us, can read your notes.</string>
-    <string name="sync_option_inkstead">Sync Plus</string>
+    <string name="sync_option_inkstead">Inkstead Sync</string>
     <string name="sync_option_inkstead_detail">Under a second, through Inkstead\'s servers</string>
+    <string name="sync_option_inkstead_unavailable">Under a second · Not available yet</string>
     <string name="sync_option_cloud">Your own cloud</string>
     <string name="sync_option_cloud_detail">A few seconds · Free</string>
     <string name="sync_option_server">Your own server</string>
@@ -558,8 +559,15 @@
     <string name="sync_first_device">This is my first device</string>
     <string name="sync_other_device">I use Inkstead on another device</string>
     <string name="settings_search">Search settings</string>
-    <string name="settings_search_none">No settings match “%1$s”.</string>
-    <string name="settings_search_results">Results</string>
+    <string name="settings_search_none">Nothing found. Try another word, like %1$s, %2$s or %3$s.</string>
+    <string name="settings_search_try_1">dark</string>
+    <string name="settings_search_try_2">eraser</string>
+    <string name="settings_search_try_3">fingerprint</string>
+    <string name="settings_search_matches">matches “%1$s”</string>
+    <plurals name="settings_search_count">
+        <item quantity="one">%1$d result for “%2$s”</item>
+        <item quantity="other">%1$d results for “%2$s”</item>
+    </plurals>
     <string name="syn_language">language, English, Dutch, Arabic, Nederlands, العربية, translation</string>
     <string name="syn_theme">dark, light, night, mode, colors, appearance</string>
     <string name="syn_eye">blue light, warm, night, filter, schedule</string>

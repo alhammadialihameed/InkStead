@@ -3,12 +3,14 @@
 package org.inkstead.app.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -23,14 +25,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import java.text.Normalizer
 import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -118,7 +126,64 @@ object SettingsSearch {
     /** The entries for [query], in the order of the settings, each name once. */
     fun <T> search(query: String, entries: List<T>, text: (T) -> String, title: (T) -> String): List<T> =
         entries.filter { matches(query, text(it)) }.distinctBy(title)
+
+    /** The most results the list shows, as in the design (flow 8). */
+    const val MAX_HITS = 8
+
+    /**
+     * The results for [query] as the design shows them: names that start with it first, then names
+     * that hold it, then the ones found through another word ([others]: the synonyms and the place);
+     * at most [MAX_HITS].
+     */
+    fun <T> hits(
+        query: String,
+        entries: List<T>,
+        text: (T) -> String,
+        title: (T) -> String,
+        others: (T) -> String,
+    ): List<SettingsHit<T>> {
+        val trimmed = query.trim()
+        val words = trimmed.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        return search(query, entries, text, title)
+            .map { e ->
+                val name = title(e)
+                val mark = mark(trimmed, name) ?: words.firstNotNullOfOrNull { mark(it, name) }
+                val synonym = if (mark == null) synonymWord(words, others(e)) else null
+                SettingsHit(e, name, mark, synonym)
+            }
+            .sortedBy { hit -> hit.mark?.let { if (it.first == 0) 0 else 1 } ?: 2 }
+            .take(MAX_HITS)
+    }
+
+    /** Where [word] is in [title], without case or accents; null when it is not there. */
+    fun mark(word: String, title: String): IntRange? {
+        val needle = normalize(word)
+        if (needle.isEmpty()) return null
+        // Fold the title one character at a time, so a place in it maps back to the original.
+        val folded = StringBuilder()
+        val from = ArrayList<Int>()
+        title.forEachIndexed { i, c ->
+            normalize(c.toString()).forEach { f ->
+                folded.append(f)
+                from.add(i)
+            }
+        }
+        val at = folded.indexOf(needle)
+        if (at < 0) return null
+        return from[at]..from[at + needle.length - 1]
+    }
+
+    /** The other word a result was found by: the first in [text] that starts with a word of the query, or else holds one. */
+    fun synonymWord(words: List<String>, text: String): String? {
+        val candidates = text.split(',', '،').map { it.trim() }.filter { it.isNotEmpty() }
+        val query = words.map(::normalize)
+        return candidates.firstOrNull { c -> query.any { normalize(c).startsWith(it) } }
+            ?: candidates.firstOrNull { c -> query.any { normalize(c).contains(it) } }
+    }
 }
+
+/** One result as the list shows it: the setting, its name, the part of it the query matched, or else the other word it was found by. */
+data class SettingsHit<T>(val item: T, val title: String, val mark: IntRange?, val synonym: String?)
 
 /** The search field at the top of the first Settings page. */
 @Composable
@@ -149,37 +214,56 @@ fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
     )
 }
 
-/** The results for [query]: the setting's name and where it is; a tap jumps there. */
+/**
+ * The results for [query], as in the design (flow 8): how many there are, then per result where it
+ * is above its name, the part of the name that matched marked, or the other word it was found by.
+ * A tap jumps there.
+ */
 @Composable
 fun SettingsSearchResults(query: String, onPick: (SettingsTarget) -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
-    val hits = SettingsSearch.search(
+    val hits = SettingsSearch.hits(
         query,
         SETTINGS_INDEX,
         text = { e ->
             listOfNotNull(context.getString(e.title), context.getString(e.target.place), e.synonyms?.let { context.getString(it) }).joinToString(" ")
         },
         title = { e -> context.getString(e.title) },
+        others = { e -> listOfNotNull(e.synonyms?.let { context.getString(it) }, context.getString(e.target.place)).joinToString(", ") },
     )
     if (hits.isEmpty()) {
+        val words = listOf(R.string.settings_search_try_1, R.string.settings_search_try_2, R.string.settings_search_try_3).map { stringResource(it) }
+        val sentence = stringResource(R.string.settings_search_none, words[0], words[1], words[2])
         Text(
-            stringResource(R.string.settings_search_none, query.trim()),
-            style = MaterialTheme.typography.bodyLarge,
+            buildAnnotatedString {
+                append(sentence)
+                words.forEach { w ->
+                    val at = sentence.indexOf(w)
+                    if (at >= 0) addStyle(SpanStyle(color = ink.onSurface, fontWeight = FontWeight.SemiBold), at, at + w.length)
+                }
+            },
+            style = MaterialTheme.typography.bodyMedium,
             color = ink.onSurfaceMuted,
-            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s6).testTag("settingsSearchNone"),
+            modifier = Modifier
+                .padding(top = Spacing.s4)
+                .fillMaxWidth()
+                .background(ink.surfaceSunken, RoundedCornerShape(Radius.m))
+                .padding(Spacing.s3)
+                .testTag("settingsSearchNone"),
         )
         return
     }
     Text(
-        stringResource(R.string.settings_search_results),
+        pluralStringResource(R.plurals.settings_search_count, hits.size, hits.size, query.trim()),
         style = MaterialTheme.typography.labelMedium,
         color = ink.onSurfaceMuted,
-        modifier = Modifier.padding(start = Spacing.s4, top = Spacing.s6, bottom = Spacing.s2).semantics { heading() },
+        modifier = Modifier.padding(start = Spacing.s4, top = Spacing.s6, bottom = Spacing.s2).semantics { heading() }.testTag("settingsSearchCount"),
     )
     Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column {
-            hits.forEachIndexed { i, e ->
+            hits.forEachIndexed { i, hit ->
+                val e = hit.item
                 if (i > 0) HorizontalDivider(color = ink.outline)
                 Column(
                     modifier = Modifier
@@ -189,8 +273,18 @@ fun SettingsSearchResults(query: String, onPick: (SettingsTarget) -> Unit) {
                         .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
                         .testTag("settingsHit-${e.target.name}"),
                 ) {
-                    Text(stringResource(e.title), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                     Text(stringResource(e.target.place), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                    Text(
+                        buildAnnotatedString {
+                            append(hit.title)
+                            hit.mark?.let { addStyle(SpanStyle(background = InkTokens.Ink.hlYellow.copy(alpha = 0.45f)), it.first, it.last + 1) }
+                        },
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                        color = ink.onSurface,
+                    )
+                    hit.synonym?.let {
+                        Text(stringResource(R.string.settings_search_matches, it), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                    }
                 }
             }
         }
