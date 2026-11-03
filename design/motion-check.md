@@ -9,7 +9,10 @@ the Inkstead_Tablet emulator, with screen recordings of the main transitions (on
 not for merging): the sidebar, tool selection, the pages panel, the lasso menu and back to the library, once
 with Reduce Motion on, on the iPad; the first run, a new notebook, tool selection and the pages panel, once with
 "Remove animations" on, on Android); HarmonyOS by reading the ArkUI code next to the other two and with its hypium tests, since its
-emulators run only in mainland China.
+emulators run only in mainland China. The follow-ups (open notebook, full screens, theme switch, the rest of HarmonyOS)
+were recorded the same way on the iPad Air 11-inch simulator and the Inkstead_Tablet emulator: opening a notebook
+from its tile and closing it, also after a launch on restored tabs, Settings sliding up over the library, and the
+theme switch.
 
 ## One set of motion tokens
 
@@ -49,8 +52,8 @@ dialogs, navigation pushes): it follows the finger and can be interrupted, and t
 
 | Area | iPad, iPhone | Android | HarmonyOS |
 |---|---|---|---|
-| Navigation: open notebook | Was a full-screen cover sliding up; now the tile zooms into the open items and back on close (iOS's zoom transition from the tile, `matchedTransitionSource`). | Was at once; now `open-notebook`: the page grows out of the tile over a picture of the library, the toolbar follows, and the page shrinks back into the tile on close. | Was at once; now as on Android. |
-| Navigation: Settings | Platform sheet; its pages push (platform). | Was a full screen at once; now it slides up like a sheet (`sheet`) over the library, its pages come in from the end edge, and Back reverses it. | As on Android (was at once). |
+| Navigation: open notebook | Was a full-screen cover sliding up, and closing at once; now the tile zooms into the open items and back on close (iOS's zoom transition from the tile, `matchedTransitionSource`). Tabs brought back at launch open and close without it. | Was at once; now `open-notebook`: the page grows out of the tile over a picture of the library, the toolbar follows, and the page shrinks back into the tile on close. | Was at once; now as on Android. |
+| Navigation: Settings | Platform sheet; its pages push (platform). | Was a full screen at once; now it slides up like a sheet (`sheet`) over the library while the scrim fades in, its pages come in from the end edge, and Back reverses it. | As on Android (was at once). |
 | Sheets | Platform sheet. | Platform sheet (`InkBottomSheet`). | Platform sheet (`inkSheet`). |
 | Menus and dialogs | Platform. | Platform (`InkDropdownMenu`, `InkAlertDialog`). | Platform (`inkMenu`, `inkDialog`). |
 | First run (#75) | At once between steps, on all three. | | |
@@ -67,7 +70,7 @@ dialogs, navigation pushes): it follows the finger and can be interrupted, and t
 | PDF | Contents panel `panel`; bars and selection `bar`; toast `toast`, held 4 s (was 2.5 s). | Contents panel was at once, now `panel`; toast was a default fade held 2.2 s, now `toast`, 4 s. | Toasts 4 s; contents panel was at once, now `panel`. |
 | Recording bar | Capsule slides into the title bar (`bar`); the dot pulses, still with Reduce Motion. | Capsule was at once, now pops in; the dot stops with "Remove animations". | Bar was at once, now slides from the top (`bar`). |
 | Live transcript | Text changes at once, on all three. | | |
-| Sync status | Icon: platform symbol replace; card `sync-status`. | Icon was at once, now crossfades (`sync-status`). | Icon was at once, now crossfades (`sync-status`). |
+| Sync status | Icon: platform symbol replace; card `sync-status`; the arrows turn while data is moving (was still). | Icon was at once, now crossfades (`sync-status`); the arrows turn while data is moving (was still). | Icon was at once, now crossfades (`sync-status`); the arrows turn while data is moving (was still). |
 | Handoff banner | Was 300 ms, now `bar` (from the top, where the iPad shows it). | Was default slide and fade, now `bar` (from the bottom, where Android shows it). | Was at once, now `bar` (from the bottom). |
 | Toasts, undo | Editor toast held 3 s, now 4 s with `toast`; library undo stays 10 s (the undo window of ORG-03 and ORG-05). | Editor and PDF toasts held 2.2 s with default fades, now `toast`, 4 s. Library snackbar: platform. | Platform toasts held 1.5 to 3 s, now 4 s; undo bar was a 120 ms fade, now rises with `toast`. |
 | Toasts and the pen (rule 4) | Editor: a toast waits while the pen writes and stays until it lifts; PDF: it stays until the pen lifts. | Editor and PDF: waits and stays. | Editor and PDF: a toast waits until the pen lifts (system toasts can't be held longer). |
@@ -76,7 +79,7 @@ dialogs, navigation pushes): it follows the finger and can be interrupted, and t
 | Link suggestions (Markdown) | `bar`. | Was default, now `bar`. | Was at once, now `bar`; the info panel `panel`. |
 | Slides | Slide ink fades after its seconds (`crossfade`); chrome at once. | Chrome was default, now `bar`. | At once. |
 | Canvas resize | Not affected (the page is a UIKit view). | The page is a `SurfaceView`, whose new buffers showed black for a moment at every resize, and while the pages panel slid in. The page as it was is now drawn over the surface's hole in the window until the first frame at the new size is on screen. | Not seen (no emulator). |
-| Theme switch | The app crossfades from the old theme to the new one (`theme-switch`, a picture of each window fading out). | Same (a picture of the window, PixelCopy). | Same (a snapshot of the page). |
+| Theme switch | The app crossfades from the old theme to the new one (`theme-switch`, a picture of each window fading out). | Same (a picture of the window, PixelCopy, kept for the window that the theme change starts again). | Same (a snapshot of the page). |
 | Rolling count | Cards due on the deck tiles roll (`.numericText`, `rolling-count`); the exchange screen as before. | Cards due roll (`rolling-count`). | Cards due roll (`rolling-count`). |
 | Reminder | The bell of a task swings twice when its reminder is set (`reminder`). | Same. | Same. |
 | Study streak | The streak lands after the last card of a session (`streak`, spring-bouncy). | Same. | Same. |
@@ -89,6 +92,11 @@ dialogs, navigation pushes): it follows the finger and can be interrupted, and t
   pen's first touch); its timing is the system's, close to `open-notebook` (400 ms, `ease-emphasized`), not the
   token itself. Items opened from search, the quick switcher or a link have no tile and open without it (iPad: the
   system's fallback; Android and HarmonyOS: at once).
+- **The iPad's zoom back takes no touches** for its 400 ms, like the system's slide down that item C5 had turned off;
+  in e-ink mode and after a launch on restored tabs the open items still close at once. Tabs brought back at launch
+  open without the zoom: zooming back to a library that was never on screen left it under the status bar.
+- **On the Android emulator** (software rendering at 2560 by 1600) a frame of the open notebook or the theme switch
+  takes up to 0.7 s, so both play as a jump there. Check them on a tablet.
 - **How the open notebook works on Android and HarmonyOS**: the page (a `SurfaceView`, an XComponent) is never
   moved or scaled. A picture of the library is taken first (one or two frames), the editor then opens at once at
   its full size and takes input, and an overlay that takes no touches draws the picture with the page growing out
