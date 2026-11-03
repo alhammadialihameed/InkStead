@@ -23,7 +23,7 @@ final class SampleNotebookTests: XCTestCase {
         XCTAssertEqual(folder, "Welkom bij Inkstead.ink")
         let dir = root.appendingPathComponent(folder, isDirectory: true)
         let names = try FileManager.default.contentsOfDirectory(atPath: dir.path)
-        XCTAssertEqual(names.count, 7)
+        XCTAssertEqual(names.count, 9)
         XCTAssertFalse(names.contains { $0.contains(SampleNotebook.placeholder) })
         let book = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: dir.appendingPathComponent("book.json"))) as? [String: Any])
         XCTAssertEqual(book["title"] as? String, "Welkom bij Inkstead")

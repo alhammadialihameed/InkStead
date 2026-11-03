@@ -22,7 +22,7 @@ class SampleNotebookTest {
         assertEquals("Welkom bij Inkstead.ink", folder)
         val dir = File(root, folder!!)
         val names = dir.list()!!.sorted()
-        assertEquals(7, names.size)
+        assertEquals(9, names.size)
         assertTrue(names.none { it.contains(SampleNotebook.PLACEHOLDER) })
         val book = JSONObject(File(dir, "book.json").readText())
         assertEquals("Welkom bij Inkstead", book.getString("title"))

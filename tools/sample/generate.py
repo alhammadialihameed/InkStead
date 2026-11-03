@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Generate the sample notebook "Welcome to Inkstead" (UI-15 step 5, Q-UI-14).
 
-One short notebook per app language (en, nl, ar): three pages with handwriting and text boxes,
+One short notebook per app language (en, nl, ar): four pages with handwriting and text boxes,
 written as the plain files of a notebook (`book.json`, `<page>.inkj`, `<page>.svg`, see
 docs/formats/library-format.md and ink-format.md). Each language becomes one JSON bundle that
 the iPad, Android and HarmonyOS apps ship as it is and copy into a new library before the core
@@ -49,35 +49,60 @@ LINED_TOP, LINED_STEP, LINED_MARGIN = 60.38, 20.13, 70.87
 TEXT = {
     "en": {
         "title": "Welcome to Inkstead",
-        "p1": "# Welcome to Inkstead",
-        "p1b": "This notebook is yours. Write on its pages with your pen, or delete it when you no longer need it.",
+        "hi": "Hi, welcome to Inkstead.",
+        "intro": "This notebook is a file in your library, like everything you make here. It mixes handwriting and "
+                 "typed text. Read it, write in it, then delete it when you are done.",
+        "try": "Try it: write your name here",
+        "know": "Three things to know",
+        "tips": ["Double-tap the pen for the eraser", "Two fingers tap to undo", "Swipe left for the next page"],
         "p2": "## Plain files",
         "p2b": "A notebook is a folder that ends in .ink, with one file per page. A note is a Markdown file. "
                "Other apps can open them, and they stay yours.",
-        "p3": "## Your turn",
-        "p3b": "This page is empty, for you.",
+        "p3": "## Find it again",
+        "p3b": "Search in the sidebar finds words in your notebooks, notes and PDFs, also in your handwriting.",
+        "p4": "## Your turn",
+        "p4b": "This page is empty, for you.",
     },
     "nl": {
         "title": "Welkom bij Inkstead",
-        "p1": "# Welkom bij Inkstead",
-        "p1b": "Dit notitieboek is van jou. Schrijf op de pagina's met je pen, of verwijder het als je het niet meer nodig hebt.",
+        "hi": "Hoi, welkom bij Inkstead.",
+        "intro": "Dit notitieboek is een bestand in je bibliotheek, net als alles wat je hier maakt. Het mengt "
+                 "handschrift en getypte tekst. Lees het, schrijf erin en verwijder het als je klaar bent.",
+        "try": "Probeer het: schrijf hier je naam",
+        "know": "Drie dingen om te weten",
+        "tips": ["Tik twee keer met de pen voor de gum", "Tik met twee vingers om ongedaan te maken",
+                 "Veeg naar links voor de volgende pagina"],
         "p2": "## Gewone bestanden",
         "p2b": "Een notitieboek is een map die eindigt op .ink, met één bestand per pagina. Een notitie is een "
                "Markdown-bestand. Andere apps kunnen ze openen, en ze blijven van jou.",
-        "p3": "## Jouw beurt",
-        "p3b": "Deze pagina is leeg, voor jou.",
+        "p3": "## Terugvinden",
+        "p3b": "Zoeken in de zijbalk vindt woorden in je notitieboeken, notities en pdf's, ook in je handschrift.",
+        "p4": "## Jouw beurt",
+        "p4b": "Deze pagina is leeg, voor jou.",
     },
     "ar": {
         "title": "مرحبًا بك في Inkstead",
-        "p1": "# مرحبًا بك في Inkstead",
-        "p1b": "هذا الدفتر لك. اكتب على صفحاته بقلمك، أو احذفه حين لا تعود بحاجة إليه.",
+        "hi": "أهلًا بك في Inkstead.",
+        "intro": "هذا الدفتر ملف في مكتبتك، مثل كل ما تصنعه هنا. يجمع بين الكتابة اليدوية والنص المكتوب. "
+                 "اقرأه واكتب فيه، ثم احذفه حين تنتهي.",
+        "try": "جرّب: اكتب اسمك هنا",
+        "know": "ثلاثة أشياء تحتاج معرفتها",
+        "tips": ["انقر مرتين بالقلم للممحاة", "انقر بإصبعين للتراجع", "اسحب للانتقال إلى الصفحة التالية"],
         "p2": "## ملفات عادية",
         "p2b": "الدفتر مجلد ينتهي بـ ‎.ink‎، فيه ملف لكل صفحة. والملاحظة ملف Markdown. "
                "يمكن للتطبيقات الأخرى فتحها، وتبقى ملكك.",
-        "p3": "## دورك",
-        "p3b": "هذه الصفحة فارغة، لك.",
+        "p3": "## اعثر عليه مجددًا",
+        "p3b": "البحث في الشريط الجانبي يجد الكلمات في دفاترك وملاحظاتك وملفات PDF، وفي كتابتك اليدوية أيضًا.",
+        "p4": "## دورك",
+        "p4b": "هذه الصفحة فارغة، لك.",
     },
 }
+
+# The prototype's page (flow 11) is 680 px wide; A4 is 595.28 pt.
+PX = W / 680
+ACCENT = "#00687AFF"
+ON_SURFACE = "#152022FF"
+BOX = "#B9CFD3FF"
 
 
 # ---------------------------------------------------------------- strokes
@@ -134,8 +159,33 @@ def folder(x: float, y: float, w: float, h: float):
             (x + w * 0.38, y), (x + 4, y), (x, y + 8)]
 
 
+def path_px(x: float, y: float, segments: list[list[tuple[float, float]]]) -> list[list[tuple[float, float]]]:
+    """Polylines given in the prototype's pixels from (x, y), in points on the page."""
+    return [[((x + px) * PX, (y + py) * PX) for px, py in seg] for seg in segments]
+
+
+def bezier(p0, p1, p2, p3, n: int = 40) -> list[tuple[float, float]]:
+    def at(t):
+        u = 1 - t
+        return (u ** 3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t ** 3 * p3[0],
+                u ** 3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t ** 3 * p3[1])
+    return curve(at, n)
+
+
+def rounded_rect(x: float, y: float, w: float, h: float, r: float) -> list[tuple[float, float]]:
+    pts = []
+    for cx, cy, a0 in ((x + w - r, y + r, -90), (x + w - r, y + h - r, 0), (x + r, y + h - r, 90), (x + r, y + r, 180)):
+        pts += [(cx + r * math.cos(math.radians(a0 + k * 10)), cy + r * math.sin(math.radians(a0 + k * 10)))
+                for k in range(10)]
+    return pts + [pts[0]]
+
+
+def dot(cx: float, cy: float, r: float) -> list[tuple[float, float]]:
+    return [(cx + r * math.cos(k * math.pi / 6), cy + r * math.sin(k * math.pi / 6)) for k in range(13)]
+
+
 def stroke(sid: str, z: str, pts: list[tuple[float, float]], color: str = INK_BLACK, width: float = 1.98,
-           tool: str = "fountain") -> dict:
+           tool: str = "fountain", line: str = "solid") -> dict:
     pts = resample(pts)
     n = len(pts)
     values: list[int] = []
@@ -158,7 +208,7 @@ def stroke(sid: str, z: str, pts: list[tuple[float, float]], color: str = INK_BL
         "brush": {"formula": 1, "smoothing": smoothing, "taper": tool == "fountain"},
         "color": color,
         "width": width,
-        "lineStyle": "solid",
+        "lineStyle": line,
         "created": CREATED,
         "author": "",
         "layout": ["x", "y", "p", "alt", "azi", "t"],
@@ -168,7 +218,8 @@ def stroke(sid: str, z: str, pts: list[tuple[float, float]], color: str = INK_BL
     }
 
 
-def text_box(oid: str, z: str, x: float, y: float, w: float, md: str, size: int, rtl: bool) -> dict:
+def text_box(oid: str, z: str, x: float, y: float, w: float, md: str, size: float, rtl: bool,
+             font: str = "system", color: str = INK_BLACK) -> dict:
     return {
         "type": "text",
         "id": f"o-{PLACEHOLDER}{oid}",
@@ -180,7 +231,7 @@ def text_box(oid: str, z: str, x: float, y: float, w: float, md: str, size: int,
         "h": None,
         "rot": 0,
         "md": md,
-        "style": {"font": "system", "size": size, "color": INK_BLACK, "bg": None, "border": None,
+        "style": {"font": font, "size": size, "color": color, "bg": None, "border": None,
                   "align": "start", "dir": "rtl" if rtl else "auto"},
     }
 
@@ -196,44 +247,71 @@ def pages(lang: str) -> list[dict]:
     t = TEXT[lang]
     rtl = lang == "ar"
     m = lambda pts: mirror(pts, rtl)  # noqa: E731
+    hand = "naskh" if rtl else "caveat"
+    # Page 1 is the prototype's page (flow 11), position for position: the handwritten greeting and
+    # its underline, the typed lines, "write your name here" with its arrow and dashed box, and the
+    # three things to know.
+    underline = path_px(78, 88, [bezier((2, 9), (72, 2), (172, 3), (328, 6))])[0]
+    to_box = path_px(430, 262, [bezier((6, 8), (36, 8), (58, 22), (66, 48)), [(58, 40), (66, 49), (72, 38)]])
+    tips = [text_box(f"t{4 + i}", f"b{4 + i}", 104 * PX, (462 + 32 * i) * PX, 520 * PX, tip, 24, rtl, hand)
+            for i, tip in enumerate(t["tips"])]
     p1 = {
         "template": "blank",
         "objects": [
-            text_box("t1", "a2", 72, 110, 420, t["p1"], 16, rtl),
-            text_box("t2", "a3", 72, 196, 400, t["p1b"], 16, rtl),
-        ],
+            text_box("t1", "b0", 80 * PX, 34 * PX, 560 * PX, f"**{t['hi']}**", 40, rtl, hand, ON_SURFACE),
+            text_box("t2", "b1", 80 * PX, 124 * PX, 520 * PX, t["intro"], 15, rtl, "serif"),
+            text_box("t3", "b2", 80 * PX, 254 * PX, 440 * PX, t["try"], 26, rtl, hand, INK_BLUE),
+            text_box("t7", "b3", 80 * PX, 424 * PX, 520 * PX, f"**{t['know']}**", 28, rtl, hand, ON_SURFACE),
+        ] + tips,
         "strokes": [
-            stroke("001", "a0", m(wave(74, 330, 168, 3.2, 3.5))),
-            stroke("002", "a1", m(star(470, 128, 22)), color=INK_BLUE),
-        ],
+            stroke("001", "a0", m(underline), color=ACCENT, width=2.6),
+            stroke("002", "a1", m(to_box[0]), color=INK_BLUE, width=2.1),
+            stroke("003", "a2", m(to_box[1]), color=INK_BLUE, width=2.1),
+            stroke("004", "a3", m(path_px(80, 326, [rounded_rect(0, 0, 520, 84, 10)])[0]), color=BOX, width=1.75,
+                   tool="ballpoint", line="dashed"),
+        ] + [stroke(f"01{i}", f"a{4 + i}", m(path_px(88, 478 + 32 * i, [dot(0, 0, 3)])[0]), color=ON_SURFACE, width=3.5,
+                    tool="ballpoint") for i in range(3)],
     }
     to_folder = arrow(200, 250, 290, 322, 40)
     p2 = {
         "template": "lined",
         "objects": [
-            text_box("t3", "a2", 96, 96, 420, t["p2"], 16, rtl),
-            text_box("t4", "a3", 96, 156, 400, t["p2b"], 16, rtl),
+            text_box("t8", "a2", 96, 96, 420, t["p2"], 16, rtl),
+            text_box("t9", "a3", 96, 156, 400, t["p2b"], 16, rtl),
         ],
         "strokes": [
-            stroke("004", "a0", m([(98, 114), (230, 113.4)]), color=HL_YELLOW, width=14, tool="highlighter"),
-            stroke("005", "a4", m(folder(280, 330, 110, 76)), color=INK_BLUE),
-            stroke("006", "a5", m(to_folder[0])),
-            stroke("007", "a6", m(to_folder[1])),
+            stroke("005", "a0", m([(98, 114), (230, 113.4)]), color=HL_YELLOW, width=14, tool="highlighter"),
+            stroke("006", "a4", m(folder(280, 330, 110, 76)), color=INK_BLUE),
+            stroke("007", "a5", m(to_folder[0])),
+            stroke("008", "a6", m(to_folder[1])),
         ],
     }
-    down = arrow(130, 190, 190, 290, -30)
     p3 = {
         "template": "lined",
         "objects": [
-            text_box("t5", "a2", 96, 96, 420, t["p3"], 16, rtl),
-            text_box("t6", "a3", 96, 136, 400, t["p3b"], 16, rtl),
+            text_box("t10", "a2", 96, 96, 420, t["p3"], 16, rtl),
+            text_box("t11", "a3", 96, 156, 400, t["p3b"], 16, rtl),
         ],
         "strokes": [
-            stroke("008", "a4", m(down[0]), color=INK_BLUE),
-            stroke("009", "a5", m(down[1]), color=INK_BLUE),
+            stroke("009", "a0", m(wave(98, 260, 300, 3.2, 3.5))),
+            stroke("020", "a1", m(curve(lambda a: (330 + 26 * math.cos(a * 2 * math.pi), 296 + 26 * math.sin(a * 2 * math.pi)))),
+                   color=INK_BLUE),
+            stroke("021", "a2", m([(349, 315), (372, 338)]), color=INK_BLUE),
         ],
     }
-    return [p1, p2, p3]
+    down = arrow(130, 190, 190, 290, -30)
+    p4 = {
+        "template": "lined",
+        "objects": [
+            text_box("t12", "a2", 96, 96, 420, t["p4"], 16, rtl),
+            text_box("t13", "a3", 96, 136, 400, t["p4b"], 16, rtl),
+        ],
+        "strokes": [
+            stroke("022", "a4", m(down[0]), color=INK_BLUE),
+            stroke("023", "a5", m(down[1]), color=INK_BLUE),
+        ],
+    }
+    return [p1, p2, p3, p4]
 
 
 def inkj(page_id: str, page: dict) -> str:
@@ -279,19 +357,26 @@ def svg(page: dict, rtl: bool) -> str:
             y += vals[i + 1]
             d.append(f'{"M" if i == 0 else "L"}{x / 100:.2f} {y / 100:.2f}')
         extra = ' stroke-opacity="0.35" style="mix-blend-mode:multiply"' if s["tool"] == "highlighter" else ""
+        if s["lineStyle"] == "dashed":
+            extra += f' stroke-dasharray="{s["width"] * 3} {s["width"] * 2.5}"'
         cap = "butt" if s["tool"] == "highlighter" else "round"
         out.append(f'<path data-id="{s["id"]}" d="{" ".join(d)}" fill="none" stroke="{s["color"][:7]}" '
                    f'stroke-width="{s["width"]}" stroke-linecap="{cap}" stroke-linejoin="round"{extra}/>')
+    families = {"caveat": "cursive", "naskh": "serif", "serif": "serif"}
     for o in page["objects"]:
         md = o["md"]
-        heading = md.startswith("#")
-        size = 26 if md.startswith("# ") else 20 if heading else 13
-        for i, line in enumerate(wrap(md.lstrip("# "), int(o["w"] / (size * 0.5)))):
+        style = o["style"]
+        size = style["size"] * (1.6 if md.startswith("# ") else 1.25 if md.startswith("#") else 1)
+        bold = md.startswith("#") or md.startswith("**")
+        plain = md.lstrip("# ").replace("**", "")
+        for i, line in enumerate(wrap(plain, int(o["w"] / (size * 0.5)))):
             text = line.replace("&", "&amp;").replace("<", "&lt;")
             anchor = ' direction="rtl"' if rtl else ""
+            weight = ' font-weight="600"' if bold else ""
             x = o["x"] + o["w"] if rtl else o["x"]
-            out.append(f'<text x="{x}" y="{round(o["y"] + size + i * size * 1.4, 2)}" font-family="sans-serif" '
-                       f'font-size="{size}" fill="#1A1A1A"{anchor}>{text}</text>')
+            out.append(f'<text x="{round(x, 2)}" y="{round(o["y"] + size + i * size * 1.4, 2)}" '
+                       f'font-family="{families.get(style["font"], "sans-serif")}" font-size="{round(size, 2)}" '
+                       f'fill="{style["color"][:7]}"{weight}{anchor}>{text}</text>')
     out.append("</svg>")
     return "\n".join(out) + "\n"
 

@@ -6,7 +6,7 @@ import java.io.File
 import org.json.JSONObject
 
 /**
- * The sample notebook "Welcome to Inkstead" (UI-15 step 5, Q-UI-14): three short pages with
+ * The sample notebook "Welcome to Inkstead" (UI-15 step 5, Q-UI-14): four short pages with
  * handwriting and text in the app language, made by `tools/sample/generate.py` as the plain files
  * of a notebook (`assets/sample/<lang>.json`). It goes into a new library before the core opens the
  * folder for the first time, so the core finds it like any notebook on disk. An existing folder
