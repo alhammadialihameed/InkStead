@@ -857,37 +857,37 @@
               "zero" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "لا نتائج لـ «%@»"
+                  "value" : "لا نتائج لـ «%2$@»"
                 }
               },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "نتيجة واحدة لـ «%@»"
+                  "value" : "نتيجة واحدة لـ «%2$@»"
                 }
               },
               "two" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "نتيجتان لـ «%@»"
+                  "value" : "نتيجتان لـ «%2$@»"
                 }
               },
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld نتائج لـ «%@»"
+                  "value" : "%1$lld نتائج لـ «%2$@»"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld نتيجة لـ «%@»"
+                  "value" : "%1$lld نتيجة لـ «%2$@»"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld نتيجة لـ «%@»"
+                  "value" : "%1$lld نتيجة لـ «%2$@»"
                 }
               }
             }
@@ -3837,7 +3837,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "كل خيار مشفّر من طرف إلى طرف. لا أحد يستطيع قراءة ملاحظاتك، ولا نحن."
+            "value" : "كل خيار مشفّر من طرف إلى طرف. لا أحد، ولا نحن، يستطيع قراءة ملاحظاتك."
           }
         }
       }
@@ -5595,7 +5595,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "فوري في المنزل · مجاني"
+            "value" : "فوري في المنزل · مجانًا"
           }
         }
       }
@@ -12484,7 +12484,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أقل من ثانية · مجاني"
+            "value" : "أقل من ثانية · مجانًا"
           }
         }
       }

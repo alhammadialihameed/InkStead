@@ -84,12 +84,13 @@ enum SettingsSearch {
         return title.range(of: word, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive])
     }
 
-    /// The other word a result was found by: the first one in `text` that
-    /// starts with a word of the query, or else holds one.
+    /// The other word a result was found by, in lowercase as the prototype
+    /// shows it: the first word in `text` that starts with a word of the
+    /// query, or else holds one.
     static func synonymWord(_ words: [String], in text: String) -> String? {
-        let candidates = text.components(separatedBy: CharacterSet(charactersIn: ",،")).map {
-            $0.trimmingCharacters(in: .whitespaces)
-        }.filter { !$0.isEmpty }
+        let candidates = text.lowercased()
+            .components(separatedBy: CharacterSet.whitespaces.union(CharacterSet(charactersIn: ",،.()")))
+            .filter { !$0.isEmpty }
         let query = words.map(normalize)
         return candidates.first { c in query.contains { normalize(c).hasPrefix($0) } }
             ?? candidates.first { c in query.contains { normalize(c).contains($0) } }
@@ -210,6 +211,8 @@ struct SettingsSearchResults: View {
                 }
             } header: {
                 Text(verbatim: L10n.tr("\(hits.count) results for “\(trimmed)”"))
+                    .font(.caption.weight(.semibold))
+                    .textCase(nil)
                     .accessibilityIdentifier("settings.search.count")
             }
         }

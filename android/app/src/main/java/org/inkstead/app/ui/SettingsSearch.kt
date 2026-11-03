@@ -173,9 +173,12 @@ object SettingsSearch {
         return from[at]..from[at + needle.length - 1]
     }
 
-    /** The other word a result was found by: the first in [text] that starts with a word of the query, or else holds one. */
+    /**
+     * The other word a result was found by, in lowercase as the prototype shows it: the first word in
+     * [text] that starts with a word of the query, or else holds one.
+     */
     fun synonymWord(words: List<String>, text: String): String? {
-        val candidates = text.split(',', '،').map { it.trim() }.filter { it.isNotEmpty() }
+        val candidates = text.lowercase().split(Regex("[\\s,،.()]+")).filter { it.isNotEmpty() }
         val query = words.map(::normalize)
         return candidates.firstOrNull { c -> query.any { normalize(c).startsWith(it) } }
             ?: candidates.firstOrNull { c -> query.any { normalize(c).contains(it) } }
@@ -273,7 +276,9 @@ fun SettingsSearchResults(query: String, onPick: (SettingsTarget) -> Unit) {
                         .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
                         .testTag("settingsHit-${e.target.name}"),
                 ) {
-                    Text(stringResource(e.target.place), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                    // A page's own entry has no place above it, as on the iPad and HarmonyOS.
+                    val place = stringResource(e.target.place)
+                    if (place != hit.title) Text(place, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                     Text(
                         buildAnnotatedString {
                             append(hit.title)

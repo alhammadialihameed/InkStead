@@ -142,9 +142,12 @@ export function markIn(word: string, title: string): number[] {
   return [from[at], from[at + needle.length - 1] + 1];
 }
 
-/** The other word a result was found by: the first in `text` that starts with a word of the query, or else holds one. */
+/**
+ * The other word a result was found by, in lowercase as the prototype shows it: the first word in
+ * `text` that starts with a word of the query, or else holds one.
+ */
 export function synonymWord(words: string[], text: string): string {
-  const candidates = text.split(/[,،]/).map((c: string) => c.trim()).filter((c: string) => c.length > 0);
+  const candidates = text.toLowerCase().split(/[\s,،.()]+/).filter((c: string) => c.length > 0);
   const query = words.map((w: string) => normalizeSearch(w));
   for (const c of candidates) {
     if (query.some((q: string) => normalizeSearch(c).startsWith(q))) {
