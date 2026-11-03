@@ -24,6 +24,22 @@ final class FirstRun {
         isShown = !seeded && !UserDefaults.standard.bool(forKey: Self.completedKey)
     }
 
+    static let readyCardKey = "library.readyCard"
+
+    /// The library's "Your library is ready" card (flow 11), after a first
+    /// run that made a new library on this device. Kept on this device.
+    private(set) var showsReadyCard = UserDefaults.standard.bool(forKey: FirstRun.readyCardKey)
+
+    func newLibraryReady() {
+        showsReadyCard = true
+        UserDefaults.standard.set(true, forKey: Self.readyCardKey)
+    }
+
+    func hideReadyCard() {
+        showsReadyCard = false
+        UserDefaults.standard.set(false, forKey: Self.readyCardKey)
+    }
+
     func finish(opening page: SettingsPage?) {
         UserDefaults.standard.set(true, forKey: Self.completedKey)
         isShown = false
@@ -137,8 +153,14 @@ struct FirstRunView: View {
                 .font(.body)
                 .foregroundStyle(colors.onSurfaceMuted)
             VStack(spacing: Tokens.Spacing.s3) {
-                primary("Set up sync", identifier: "onboarding.sync") { onFinish(.sync) }
-                Button { onFinish(nil) } label: {
+                primary("Set up sync", identifier: "onboarding.sync") {
+                    FirstRun.shared.newLibraryReady()
+                    onFinish(.sync)
+                }
+                Button {
+                    FirstRun.shared.newLibraryReady()
+                    onFinish(nil)
+                } label: {
                     Text("Later")
                         .font(.body.weight(.medium))
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 4)

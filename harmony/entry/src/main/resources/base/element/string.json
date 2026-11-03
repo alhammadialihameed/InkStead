@@ -2227,6 +2227,34 @@
     {
       "name": "onb_promise_bring",
       "value": "Bring your notes from the app you use now"
+    },
+    {
+      "name": "ready_title",
+      "value": "Your library is ready"
+    },
+    {
+      "name": "ready_with_sample",
+      "value": "Start with the sample notebook, or make your own."
+    },
+    {
+      "name": "ready_without_sample",
+      "value": "Make your first notebook."
+    },
+    {
+      "name": "ready_open_sample",
+      "value": "Open the sample"
+    },
+    {
+      "name": "ready_hide",
+      "value": "Hide"
+    },
+    {
+      "name": "ready_no_sample",
+      "value": "Don’t need the sample?"
+    },
+    {
+      "name": "ready_delete_sample",
+      "value": "Delete it"
     }
   ]
 }

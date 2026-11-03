@@ -2227,6 +2227,34 @@
     {
       "name": "onb_promise_bring",
       "value": "Neem je notities mee uit de app die je nu gebruikt"
+    },
+    {
+      "name": "ready_title",
+      "value": "Je bibliotheek staat klaar"
+    },
+    {
+      "name": "ready_with_sample",
+      "value": "Begin met het voorbeeldnotitieboek, of maak je eigen."
+    },
+    {
+      "name": "ready_without_sample",
+      "value": "Maak je eerste notitieboek."
+    },
+    {
+      "name": "ready_open_sample",
+      "value": "Voorbeeld openen"
+    },
+    {
+      "name": "ready_hide",
+      "value": "Verbergen"
+    },
+    {
+      "name": "ready_no_sample",
+      "value": "Heb je het voorbeeld niet nodig?"
+    },
+    {
+      "name": "ready_delete_sample",
+      "value": "Verwijder het"
     }
   ]
 }

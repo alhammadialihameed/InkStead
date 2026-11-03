@@ -43,10 +43,17 @@ struct SettingsView: View {
         _path = State(initialValue: page?.place.push.map { [.page($0)] } ?? [])
     }
 
-    /// True while the sheet is too narrow for the list beside the group;
-    /// set from its width, as a sheet's size class says little on an iPad.
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var width: CGFloat?
+    /// The list and the open group are not side by side: the sheet is too
+    /// narrow, or the text too large for the list's width. A sheet's size
+    /// class says little on an iPad, so this goes by the sheet's width.
     @State private var compact = false
     @State private var measured = false
+
+    private var narrow: Bool? {
+        width.map { $0 < Self.splitWidth || typeSize.isAccessibilitySize }
+    }
 
     private var settings: AppSettings { AppSettings.shared }
     /// The narrowest sheet that holds the list and a group side by side.
@@ -80,14 +87,16 @@ struct SettingsView: View {
             }
         }
         .environment(\.selectSettingsGroup, select)
-        .onGeometryChange(for: Bool.self) { $0.size.width < Self.splitWidth } action: { narrow in
-            defer { measured = true }
-            guard narrow != compact || !measured else { return }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onChange(of: narrow, initial: false) { _, narrow in
+            guard let narrow, narrow != compact || !measured else { return }
+            let first = !measured
+            measured = true
             compact = narrow
             if narrow {
                 // The list starts the stack; a group opens on top of it. On
                 // opening, only a page asked for opens its group.
-                path = measured || start != nil ? [.group(group)] + path : []
+                path = !first || start != nil ? [.group(group)] + path : []
             } else if case .group(let open) = path.first {
                 group = open
                 path.removeFirst()

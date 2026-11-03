@@ -588,4 +588,11 @@
     <string name="onb_promise_file">Every notebook is a file you can open without us</string>
     <string name="onb_promise_offline">Works offline, syncs when you want it to</string>
     <string name="onb_promise_bring">Bring your notes from the app you use now</string>
+    <string name="ready_title">Your library is ready</string>
+    <string name="ready_with_sample">Start with the sample notebook, or make your own.</string>
+    <string name="ready_without_sample">Make your first notebook.</string>
+    <string name="ready_open_sample">Open the sample</string>
+    <string name="ready_hide">Hide</string>
+    <string name="ready_no_sample">Don’t need the sample?</string>
+    <string name="ready_delete_sample">Delete it</string>
 </resources>

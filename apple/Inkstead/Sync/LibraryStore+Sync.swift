@@ -71,6 +71,9 @@ enum StarterContent {
         UserDefaults.standard.set(entry.modifiedMs, forKey: modifiedKey)
     }
 
+    /// Where the sample notebook was put in this library, if it was.
+    static var path: String? { UserDefaults.standard.string(forKey: pathKey) }
+
     static func isUntouchedStarter(_ entry: LibraryEntry) -> Bool {
         let defaults = UserDefaults.standard
         guard entry.kind == .notebook, defaults.string(forKey: pathKey) == entry.path,

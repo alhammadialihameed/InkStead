@@ -2227,6 +2227,34 @@
     {
       "name": "onb_promise_bring",
       "value": "انقل ملاحظاتك من التطبيق الذي تستخدمه الآن"
+    },
+    {
+      "name": "ready_title",
+      "value": "مكتبتك جاهزة"
+    },
+    {
+      "name": "ready_with_sample",
+      "value": "ابدأ بالدفتر النموذجي، أو أنشئ دفترك الخاص."
+    },
+    {
+      "name": "ready_without_sample",
+      "value": "أنشئ دفترك الأول."
+    },
+    {
+      "name": "ready_open_sample",
+      "value": "افتح النموذج"
+    },
+    {
+      "name": "ready_hide",
+      "value": "إخفاء"
+    },
+    {
+      "name": "ready_no_sample",
+      "value": "لا تحتاج إلى النموذج؟"
+    },
+    {
+      "name": "ready_delete_sample",
+      "value": "احذفه"
     }
   ]
 }

@@ -629,4 +629,11 @@
     <string name="onb_promise_file">كل دفتر ملف يمكنك فتحه من دوننا</string>
     <string name="onb_promise_offline">يعمل دون اتصال، ويزامن متى أردت</string>
     <string name="onb_promise_bring">انقل ملاحظاتك من التطبيق الذي تستخدمه الآن</string>
+    <string name="ready_title">مكتبتك جاهزة</string>
+    <string name="ready_with_sample">ابدأ بالدفتر النموذجي، أو أنشئ دفترك الخاص.</string>
+    <string name="ready_without_sample">أنشئ دفترك الأول.</string>
+    <string name="ready_open_sample">افتح النموذج</string>
+    <string name="ready_hide">إخفاء</string>
+    <string name="ready_no_sample">لا تحتاج إلى النموذج؟</string>
+    <string name="ready_delete_sample">احذفه</string>
 </resources>

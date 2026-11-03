@@ -258,6 +258,7 @@ struct FolderScreen: View {
                             .accessibilityIdentifier("library.\(entry.kind.rawValue)")
                         }
                     }
+                    readyCard
                 }
                 .padding(Tokens.Spacing.s6)
             }
@@ -312,6 +313,21 @@ struct FolderScreen: View {
                     onImport: { importing = true }
                 )
             }
+        }
+    }
+
+    /// Flow 11: after the first run, under the library's notebooks.
+    @ViewBuilder
+    private var readyCard: some View {
+        if path.isEmpty, isLoaded, FirstRun.shared.showsReadyCard {
+            LibraryReadyCard(
+                sample: StarterContent.path.flatMap { sample in items.first { $0.path == sample } },
+                onOpenSample: { store.open($0, from: title) },
+                onNewNotebook: { newNotebook() },
+                onDeleteSample: { store.trash($0) },
+                onHide: { withAnimation(InkMotion.exitAnimation(Tokens.Motion.crossfade)) { FirstRun.shared.hideReadyCard() } }
+            )
+            .transition(.opacity)
         }
     }
 

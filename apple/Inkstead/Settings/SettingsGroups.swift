@@ -217,6 +217,8 @@ struct SettingsSidebar: View {
 
     @Environment(\.inkColors) private var colors
     @FocusState private var searching: Bool
+    /// The icon's tile, growing with the text.
+    @ScaledMetric(relativeTo: .subheadline) private var iconBox: CGFloat = 28
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
@@ -289,7 +291,7 @@ struct SettingsSidebar: View {
             HStack(spacing: Tokens.Spacing.s3) {
                 Image(systemName: group.symbol)
                     .font(.subheadline)
-                    .frame(width: 28, height: 28)
+                    .frame(width: iconBox, height: iconBox)
                     .foregroundStyle(on ? colors.accent : colors.onSurfaceMuted)
                     .background(on ? colors.accentContainer : .clear, in: RoundedRectangle(cornerRadius: 8))
                 Text(verbatim: group.title)
