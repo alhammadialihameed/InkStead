@@ -336,9 +336,16 @@ Steps:
 - [x] M7 (`main`) and M8/M9 on one branch (`m9/integration`)
 - [ ] Open pull requests merged
 - [ ] Beta: TestFlight, Google Play internal testing, AppGallery
-- [ ] UI and UX on every platform checked against [design](design/README.md) and [motion](design/motion.md)
+- [ ] UI and UX on every platform checked against [design](design/README.md) and [motion](design/motion.md):
+  the design half is done ([platform check](design/platform-check.md)): a short first run (welcome, where the
+  notes live, sync or Later) on iPad, Android and HarmonyOS, one empty state with the spec's words, Settings in
+  the spec's order with a Privacy group and Android's long groups on pages of their own, "Pages in dark theme"
+  and the sidebar the same everywhere. Left: motion, and the HarmonyOS screens on a device
 - [ ] Animations finished everywhere, the same on iPad, iPhone, Android and HarmonyOS
-- [ ] One look and feel on all platforms
+- [ ] One look and feel on all platforms: left are the two designs of Sync and devices, the sample notebook
+  "Welcome to Inkstead", the hand and pen step (after UI-06), settings search, the pen and audio settings on
+  HarmonyOS, the place of shared libraries in the sidebar, and dark mode, Arabic and large text photographed
+  side by side (see "Still open" in the [platform check](design/platform-check.md))
 - [ ] Release
 
 ## After 1.0
