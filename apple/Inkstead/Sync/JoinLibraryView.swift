@@ -179,7 +179,7 @@ struct JoinLibraryView: View {
     private var switchButton: some View {
         if CameraAccess.hasCamera {
             Button {
-                withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium)) {
+                withInkAnimation(Tokens.Motion.crossfade) {
                     typing.toggle()
                     scanned = nil
                 }

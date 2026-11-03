@@ -102,6 +102,21 @@ class RealTokens(unittest.TestCase):
         self.assertIn("val hitTarget = 48.dp", self.files[g.KOTLIN_OUT])
         self.assertIn("static readonly hitTarget: number = 48;", self.files[g.ARKTS_OUT])
 
+    def test_named_animations_reach_every_file(self):
+        # design/motion.md's named animations, the same on every platform.
+        swift, kotlin, arkts = (self.files[o] for o in (g.SWIFT_OUT, g.KOTLIN_OUT, g.ARKTS_OUT))
+        for name, _ in self.model.animations:
+            with self.subTest(name=name):
+                self.assertIn(f"static let {g.camel(name)} = Named.", swift)
+                self.assertIn(f"val {g.camel(name)} = Named(", kotlin)
+                self.assertIn(f"static readonly {g.camel(name)}: MotionNamed = ", arkts)
+        self.assertIn("static let popover = Named.tween(duration: medium, curve: easeOut, exit: easeIn)", swift)
+        self.assertIn("val popover = Named(medium, easeOut, easeIn)", kotlin)
+        self.assertIn("static let sheet = Named.spring(springSmooth)", swift)
+        self.assertIn("val sheet = Named(450, easeOut, easeOut, springSmooth)", kotlin)
+        self.assertIn("static readonly scaleEnter: number = 0.94;", arkts)
+        self.assertIn("const val toastHold: Int = 4000", kotlin)
+
     def test_output_is_deterministic(self):
         self.assertEqual(self.files, g.generate(g.ROOT))
 
@@ -172,6 +187,35 @@ class CheckMode(unittest.TestCase):
         code, text = self.run_main("--check")
         self.assertEqual(code, 2)
         self.assertIn("windows", text)
+
+    def edit_motion(self, change):
+        path = self.tmp / g.TOKENS_DIR / "motion.json"
+        data = json.loads(path.read_text())
+        change(data["motion"])
+        path.write_text(json.dumps(data))
+        return self.run_main("--check")
+
+    def test_named_animation_with_an_unknown_easing_is_an_error(self):
+        def change(motion):
+            motion["animation"]["popover"]["$value"]["easing"] = "wobbly"
+        code, text = self.edit_motion(change)
+        self.assertEqual(code, 2)
+        self.assertIn("wobbly", text)
+
+    def test_named_animation_needs_a_spring_or_a_tween(self):
+        def change(motion):
+            motion["animation"]["sheet"]["$value"] = {"spring": "smooth", "duration": "long"}
+        code, text = self.edit_motion(change)
+        self.assertEqual(code, 2)
+        self.assertIn("animation.sheet", text)
+
+    def test_crossfade_must_stay_a_tween(self):
+        # Reduced motion turns every named animation into the crossfade.
+        def change(motion):
+            motion["animation"]["crossfade"]["$value"] = {"spring": "smooth"}
+        code, text = self.edit_motion(change)
+        self.assertEqual(code, 2)
+        self.assertIn("crossfade", text)
 
     def test_unknown_theme_file_is_an_error(self):
         shutil.copy(self.tmp / g.TOKENS_DIR / "color.light.json",

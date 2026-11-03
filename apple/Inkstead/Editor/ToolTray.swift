@@ -291,10 +291,10 @@ struct PhoneToolBar: View {
                     }
                 }
                 PenBoxButton(model: model)
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(.inkPop(anchor: .trailing))
             }
             Button {
-                withAnimation(Tokens.Motion.springSnappy.animation) { expanded.toggle() }
+                withInkAnimation(Tokens.Motion.select) { expanded.toggle() }
             } label: {
                 ZStack(alignment: .bottomTrailing) {
                     InkIconView(icon: expanded ? .plus : currentIcon, size: 24)
@@ -339,7 +339,7 @@ struct PhoneToolBar: View {
         let isActive = model.tool == item.editorTool
         return Button {
             model.pickToolbarTool(item)
-            withAnimation(Tokens.Motion.springSnappy.animation) { expanded = false }
+            withInkAnimation(Tokens.Motion.select) { expanded = false }
         } label: {
             InkIconView(icon: icon, size: 22)
                 .foregroundStyle(isActive ? colors.onAccentContainer : colors.onSurface)
@@ -352,7 +352,7 @@ struct PhoneToolBar: View {
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isActive ? .isSelected : [])
-        .transition(.scale(scale: 0.4, anchor: .trailing).combined(with: .opacity))
+        .transition(.inkPop(anchor: .trailing))
     }
 
     /// More tools: the tools left off the fan, and the active one when it is
@@ -360,7 +360,7 @@ struct PhoneToolBar: View {
     private func moreButton(_ item: ToolbarTool, offFan: Bool) -> some View {
         Button {
             model.showsMoreTools = true
-            withAnimation(Tokens.Motion.springSnappy.animation) { expanded = false }
+            withInkAnimation(Tokens.Motion.select) { expanded = false }
         } label: {
             InkIconView(icon: offFan ? model.offBarIcon : .tools, size: 22)
                 .foregroundStyle(offFan ? colors.onAccentContainer : colors.onSurface)
@@ -372,7 +372,7 @@ struct PhoneToolBar: View {
         .buttonStyle(.plain)
         .accessibilityLabel(item.title)
         .accessibilityIdentifier(item.accessibilityID)
-        .transition(.scale(scale: 0.4, anchor: .trailing).combined(with: .opacity))
+        .transition(.inkPop(anchor: .trailing))
     }
 }
 
@@ -411,7 +411,7 @@ private struct ToolButton: View {
                     .frame(width: 18, height: 4)
             }
             .offset(y: isSelected && !vertical ? -10 : 0)
-            .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: isSelected)
+            .inkAnimation(Tokens.Motion.select, value: isSelected)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

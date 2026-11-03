@@ -5,10 +5,6 @@ package org.inkstead.app.ui
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -78,9 +74,12 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InkDialog
+import org.inkstead.app.design.InkEdge
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.inkSlideIn
+import org.inkstead.app.design.inkSlideOut
 import org.inkstead.app.document.DocFiles
 import org.inkstead.app.document.DocKind
 import org.inkstead.app.editor.InkRepository
@@ -771,8 +770,8 @@ private fun AppFrameBody(
             if (handoff != null && shown) lastHandoff = handoff
             AnimatedVisibility(
                 visible = shown,
-                enter = slideInVertically { it } + fadeIn(),
-                exit = slideOutVertically { it } + fadeOut(),
+                enter = inkSlideIn(InkEdge.Bottom),
+                exit = inkSlideOut(InkEdge.Bottom),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(InkTokens.Spacing.s4)

@@ -4,6 +4,10 @@
 package org.inkstead.app.design
 
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -356,6 +360,7 @@ object InkTokens {
         const val long: Int = 300
         const val extraLong: Int = 400
         const val stagger: Int = 30
+        const val toastHold: Int = 4000
         const val reduced: Int = 0
 
         val easeOut = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
@@ -369,5 +374,41 @@ object InkTokens {
         val springSnappy = Spring(dampingRatio = 0.85f, stiffness = 438.6f)
         val springSmooth = Spring(dampingRatio = 1.0f, stiffness = 195.0f)
         val springBouncy = Spring(dampingRatio = 0.7f, stiffness = 246.7f)
+
+        const val scaleEnter: Float = 0.94f
+
+        /**
+         * A named animation from design/motion.md: a tween, or a spring when [spring] is set (then
+         * [durationMillis] is its response and the easings are easeOut).
+         */
+        class Named(val durationMillis: Int, val easing: Easing, val exitEasing: Easing, val spring: Spring? = null) {
+            /** For things arriving or changing. */
+            fun <T> spec(): FiniteAnimationSpec<T> =
+                spring?.let { spring(it.dampingRatio, it.stiffness) } ?: tween(durationMillis, easing = easing)
+
+            /** For things leaving for good. */
+            fun <T> exitSpec(): FiniteAnimationSpec<T> =
+                spring?.let { spring(it.dampingRatio, it.stiffness) } ?: tween(durationMillis, easing = exitEasing)
+        }
+
+        val select = Named(300, easeOut, easeOut, springSnappy)
+        val inkChange = Named(short, easeOut, easeOut)
+        val crossfade = Named(short, easeOut, easeOut)
+        val popover = Named(medium, easeOut, easeIn)
+        val disclosure = Named(medium, easeOut, easeOut)
+        val bar = Named(medium, easeOut, easeIn)
+        val toast = Named(medium, easeOut, easeIn)
+        val syncStatus = Named(medium, easeOut, easeOut)
+        val panel = Named(450, easeOut, easeOut, springSmooth)
+        val sheet = Named(450, easeOut, easeOut, springSmooth)
+        val pageTurn = Named(long, easeOut, easeOut)
+        val scroll = Named(long, easeInOut, easeInOut)
+        val rollingCount = Named(300, easeOut, easeOut, springSnappy)
+        val reminder = Named(long, easeInOut, easeInOut)
+        val openNotebook = Named(extraLong, easeEmphasized, easeEmphasized)
+        val themeSwitch = Named(extraLong, easeInOut, easeInOut)
+        val swipeAction = Named(300, easeOut, easeOut, springSnappy)
+        val stickyNote = Named(400, easeOut, easeOut, springBouncy)
+        val streak = Named(400, easeOut, easeOut, springBouncy)
     }
 }

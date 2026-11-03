@@ -2,7 +2,11 @@
 
 Motion in Inkstead shows where something came from and where it went. It is never there for decoration, and it never makes the pen wait. Anything the pen touches responds on the next frame.
 
-Token values are in [tokens/motion.json](tokens/motion.json). In short:
+Token values are in [tokens/motion.json](tokens/motion.json), and so are the named animations below
+(`motion.animation`). `tools/tokens/generate.py` turns them into `Tokens.Motion`, `InkTokens.Motion` and `Motion` on
+the three platforms, and every animation in the apps goes through one file per platform that knows about reduced
+motion: `Design/Motion.swift` (iPad and iPhone), `design/InkMotion.kt` (Android) and `design/Motion.ets`
+(HarmonyOS). Unit tests on the iPad and Android fail on an animation that bypasses it. In short:
 
 | Token | Value | Use |
 |---|---|---|
@@ -11,6 +15,8 @@ Token values are in [tokens/motion.json](tokens/motion.json). In short:
 | `duration-long` | 300ms | Sheets, page turns, rolling numbers |
 | `duration-extra-long` | 400ms | Opening a notebook, theme switch, loader |
 | `duration-stagger` | 30ms | Between items entering together, at most six |
+| `duration-toast-hold` | 4000ms | How long a toast stays (not an animation) |
+| `scale-enter` | 0.94 | What popovers and menus grow from |
 | `ease-out` | 0.2, 0, 0, 1 | Things arriving or settling |
 | `ease-in` | 0.3, 0, 1, 1 | Things leaving for good |
 | `ease-in-out` | 0.4, 0, 0.2, 1 | Moves across the screen |
@@ -26,7 +32,11 @@ Token values are in [tokens/motion.json](tokens/motion.json). In short:
 3. Anything driven by a finger or the pen follows it directly and settles on a spring when released, keeping the release velocity.
 4. Nothing on the canvas animates while the pen is down. Popovers close, toasts wait.
 5. Waits shorter than a second show nothing. Longer waits show the loader. No spinners over the canvas.
-6. Reduced motion: nothing slides or scales. Changes cross-fade in `duration-short` or happen at once. Rolling numbers just change.
+6. Reduced motion: nothing slides or scales. Changes cross-fade in `duration-short` or happen at once. Rolling numbers just change. On the iPad and
+   iPhone, Reduce Motion turns every named animation into the crossfade and every slide or scale into a fade;
+   scrolls the app does by itself jump. Android and HarmonyOS have no such setting: "Remove animations" (an
+   animator duration scale of 0) makes every change happen at once, and the apps read it each time they come to
+   the foreground.
 7. E-ink: all durations are 0. The final state shows at once, and full-screen changes trigger one panel refresh.
 
 ## Named animations
@@ -50,6 +60,11 @@ Token values are in [tokens/motion.json](tokens/motion.json). In short:
 | Reminder | Notifications, tasks | The bell icon swings twice when a reminder is set | `duration-long` |
 | Swipe action | List rows | Row follows the finger; the action icon grows as it passes the threshold | `spring-snappy` |
 | Toast | Everywhere | Rises from the bottom edge, leaves with `ease-in` after 4 seconds | `duration-medium` |
+| Crossfade | Everywhere | One state fades into the next in place; reduced motion uses it for everything | `duration-short`, `ease-out` |
+| Disclosure | Lists, flashcards | A folder or section opens in place; a card's answer fades in below the question (cards do not turn over) | `duration-medium`, `ease-out` |
+| Bar | Editor, readers | Bars and banners (selection, recording, handoff, read only, link suggestions) slide in from their edge and leave with `ease-in` | `duration-medium` |
+| Panel | Editor, readers, sidebar | Side panels (pages, outline, PDF contents, audio) slide in from their edge | `spring-smooth` |
+| Scroll | Everywhere | Scrolls the app makes itself: to a heading, a tab, the newest message | `duration-long`, `ease-in-out` |
 | Sync status | Toolbar | Icon crossfades between states; the syncing arrows turn only while data is moving | `duration-medium` |
 
 ## Not used

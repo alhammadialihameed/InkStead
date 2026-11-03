@@ -50,7 +50,11 @@ Font families are not generated yet.
 `reduced`), easings as `Curve` objects `{ x1, y1, x2, y2 }` for `curves.cubicBezierCurve`
 (`easeOut`, `easeInOut`, `easeEmphasized`, `easeIn`), and springs as `Spring` objects
 `{ response, dampingFraction }` for `curves.springMotion` (`springSnappy`, `springSmooth`,
-`springBouncy`).
+`springBouncy`), `scaleEnter`, `toastHold`, and the named animations of `design/motion.md` as
+`MotionNamed` objects (`Motion.popover`, `Motion.sheet`, ...). Components animate through
+`Motion.ets`: `InkMotion.animate(named, change)`, `InkMotion.param(named)` for `.animation()`,
+and the transitions `InkMotion.slide(edge)`, `InkMotion.pop()` and `InkMotion.fade()`, which do
+nothing in e-ink mode or with the system's animation scale off.
 
 ## How the app uses it
 

@@ -46,7 +46,12 @@ Package `org.inkstead.app.design`. Everything sits under `object InkTokens`.
 `InkTokens.Motion`: durations in milliseconds as `const val Int` (`short`, `medium`, `long`,
 `extraLong`, `stagger`, `reduced`), easings as `CubicBezierEasing` (`easeOut`, `easeInOut`,
 `easeEmphasized`, `easeIn`), and springs as `Motion.Spring(dampingRatio, stiffness)`
-(`springSnappy`, `springSmooth`, `springBouncy`).
+(`springSnappy`, `springSmooth`, `springBouncy`). `scaleEnter` and `toastHold` complete them, and
+the named animations of `design/motion.md` are `Motion.Named` values (`Motion.popover`,
+`Motion.sheet`, ...) with `spec()` and `exitSpec()`. Screens animate only through
+`InkMotion.kt` (`inkSlideIn`/`inkSlideOut`, `inkPopIn`, `inkRevealIn`, `inkFadeIn`, `PopsIn`) or a
+`Motion.<name>.spec()`; `MotionTest` checks the sources. E-ink mode and "Remove animations" stop
+every animation through `EinkMotion`.
 
 ## How the app uses it
 

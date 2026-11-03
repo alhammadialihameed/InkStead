@@ -17,7 +17,7 @@ import { errorText } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { readingFontCss } from '../design/ReadingFontCss';
-import { FontWeights, Size, Spacing, TypeSize } from '../design/Tokens';
+import { FontWeights, Size, Spacing, TypeSize, Motion } from '../design/Tokens';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { KnowledgeKeys, settingNumber } from '../knowledge/KnowledgeSettings';
@@ -664,7 +664,7 @@ export struct PresentationView {
       LibraryApi.of(context).importFile(tmp, folderOf(this.notePath));
       bumpLibrary();
       fs.unlinkSync(tmp);
-      promptAction.showToast({ message: $r('app.string.kn_pdf_saved', this.pdfName()), duration: 2500 });
+      promptAction.showToast({ message: $r('app.string.kn_pdf_saved', this.pdfName()), duration: Motion.toastHold });
     } catch (e) {
       this.exportFailed(e);
     }
@@ -675,7 +675,7 @@ export struct PresentationView {
     hilog.error(0x0000, 'Inkstead', 'slides PDF failed: %{public}s', errorText(e));
     this.exporting = false;
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: 2000 });
+      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       // Nothing more to do.
     }

@@ -18,6 +18,7 @@ import { LibraryLocation } from '../location/LibraryLocation';
 import { ReminderScheduler } from '../tasks/ReminderScheduler';
 import { WindowCenter } from '../workspace/WindowCenter';
 import { CrashCenter } from '../crash/CrashCenter';
+import { InkMotion } from '../design/Motion';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
@@ -72,6 +73,8 @@ export default class EntryAbility extends UIAbility {
    * up to date (files may have changed).
    */
   onForeground(): void {
+    // "Animation scale off" may have changed while the app was away (design/motion.md).
+    InkMotion.readSystemScale(this.context);
     SyncCenter.onForeground();
     EncryptionCenter.onForeground();
     AppLockCenter.onForeground();

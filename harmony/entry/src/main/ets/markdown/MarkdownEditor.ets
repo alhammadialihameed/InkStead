@@ -33,7 +33,7 @@ import { concerns, shiftCaret } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { NoteGraphView } from '../graph/NoteGraphView';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import {
   activeRangeAt,
   ActiveRange,
@@ -1689,7 +1689,7 @@ export struct MarkdownEditor {
     this.applyStyledText(Math.min(caret, this.session.text.length));
     promptAction.showToast({
       message: $r('app.string.history_restored_toast', versionMoment(version.timeMs)),
-      duration: 3000
+      duration: Motion.toastHold
     });
   }
 
@@ -2298,7 +2298,7 @@ export struct MarkdownEditor {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: 2000 });
+      promptAction.showToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'toast failed');
     }

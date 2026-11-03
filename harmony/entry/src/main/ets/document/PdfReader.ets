@@ -17,7 +17,7 @@ import { DocIcons } from '../design/DocIcons';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { MIN_TOUCH, touchArea } from '../common/A11yRules';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { DEFAULT_PEN_COLORS, DEFAULT_PEN_WIDTHS, ERASER_RADII, isPenTool, PEN_TOOLS, penIndex } from '../editor/PenState';
 import { EraserPanel, PenBox, ToolTray } from '../editor/ToolTray';
 import { exportDocument } from './DocExport';
@@ -1287,7 +1287,7 @@ export struct PdfReader {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: 2000 });
+      promptAction.showToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Toasts are best effort.
     }

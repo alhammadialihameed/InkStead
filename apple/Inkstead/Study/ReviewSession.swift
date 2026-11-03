@@ -99,7 +99,7 @@ final class ReviewModel {
 
     func flip() {
         guard card != nil else { return }
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { flipped.toggle() }
+        withInkAnimation(Tokens.Motion.disclosure) { flipped.toggle() }
     }
 
     func rate(_ rating: Int) async {
@@ -455,7 +455,7 @@ struct FlashcardView: View {
                         Rectangle().fill(colors.outline).frame(height: 1)
                     }
                     CardSideView(markdown: card.back, notePath: card.path, library: library, prominent: false)
-                        .transition(.opacity)
+                        .transition(.inkFade)
                 }
             }
             Spacer(minLength: 0)

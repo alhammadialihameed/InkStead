@@ -12,7 +12,7 @@ import { InkIcon } from '../components/InkIcon';
 import { errorText } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { ConfirmCode, copyText, ltr } from '../sync/SyncPanels';
 import { SyncField } from '../sync/JoinViews';
 import { CollabCenter } from './CollabCenter';
@@ -676,7 +676,7 @@ export struct ShareSheet {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: 2500 });
+      promptAction.showToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Toasts are best effort.
     }

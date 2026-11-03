@@ -3,7 +3,6 @@
 package org.inkstead.app.editor
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -184,7 +183,7 @@ fun trayToolsFor(setup: ToolbarSetup?, hasCanvas: Boolean, compact: Boolean): Li
 private fun ToolButton(tool: EditorTool, selected: Boolean, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val rise by animateDpAsState(
         targetValue = if (selected) 2.dp else 16.dp,
-        animationSpec = tween(Motion.medium, easing = Motion.easeOut),
+        animationSpec = Motion.select.spec(),
         label = "toolRise",
     )
     val label = stringResource(tool.label)

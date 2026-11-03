@@ -16,7 +16,7 @@ import { appLibrary, errorText, libraryRootPath } from '../core/CoreBridge';
 import { ReadingFont } from '../design/ReadingFont';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { IconPaths } from '../design/IconPaths';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { DayGroup, groupByDay, INBOX_PATH, isRtl, positionAt, pressOf, TAP_MS, WordRef } from './SpeechModel';
@@ -897,7 +897,7 @@ export struct VoiceNotesView {
   }
 
   private toast(message: ResourceStr): void {
-    promptAction.showToast({ message: message });
+    promptAction.showToast({ message: message, duration: Motion.toastHold });
   }
 
   private c(): ThemeColors {

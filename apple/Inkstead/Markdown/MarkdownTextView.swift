@@ -636,11 +636,7 @@ final class MarkdownUITextView: UITextView {
             mark.layer.cornerRadius = 4
             mark.isUserInteractionEnabled = false
             addSubview(mark)
-            UIView.animate(withDuration: 0.4, delay: 1, options: []) {
-                mark.alpha = 0
-            } completion: { _ in
-                mark.removeFromSuperview()
-            }
+            InkMotion.fadeOut(mark, after: 1)
         }
     }
 }

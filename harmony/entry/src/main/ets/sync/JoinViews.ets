@@ -13,7 +13,7 @@ import { SyncCenter } from '../core/SyncCenter';
 import { isPairingPayload, PLATFORM, serverAddress } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { ConfirmCode } from './SyncPanels';
 import { CloudJoinCard } from './TransportViews';
 
@@ -373,7 +373,7 @@ export struct JoinView {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: 2500 });
+      promptAction.showToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Toasts are best effort.
     }
@@ -487,7 +487,7 @@ export struct RecoverView {
         this.busy = false;
         SyncCenter.restart(getContext(this));
         try {
-          promptAction.showToast({ message: $r('app.string.recover_done'), duration: 2500 });
+          promptAction.showToast({ message: $r('app.string.recover_done'), duration: Motion.toastHold });
         } catch (e) {
           // Toasts are best effort.
         }

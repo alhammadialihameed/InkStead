@@ -11,7 +11,7 @@ import { errorText } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { InkIcon } from './InkIcon';
 import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
@@ -361,10 +361,10 @@ export struct TrashView {
     try {
       LibraryApi.of(getContext(this)).restore(e.id);
       bumpLibrary();
-      promptAction.showToast({ message: $r('app.string.toast_restored'), duration: 2000 });
+      promptAction.showToast({ message: $r('app.string.toast_restored'), duration: Motion.toastHold });
     } catch (err) {
       hilog.error(0x0000, 'Inkstead', 'restoreTrash failed: %{public}s', errorText(err));
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: 2000 });
+      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     }
   }
 

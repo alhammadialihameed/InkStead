@@ -162,7 +162,7 @@ struct MarkdownEditorView: View {
             MarkdownTitleBar(
                 model: model, isCompact: isCompact, backTitle: backTitle, showsOutline: showsOutline, showsInfo: showsInfo,
                 onBack: close,
-                onOutline: { withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.long)) { showsOutline.toggle() } },
+                onOutline: { withInkAnimation(Tokens.Motion.panel) { showsOutline.toggle() } },
                 onInfo: { showsInfo.toggle() },
                 onRename: { renameText = model.title; renaming = true },
                 onMove: { model.saveNow(); moving = try? model.library.item(model.path) },
@@ -180,7 +180,7 @@ struct MarkdownEditorView: View {
                 if showsOutline && !isCompact {
                     OutlinePanel(model: model) { range in reveal(range) }
                         .frame(width: Tokens.Size.sidebarWidth)
-                        .transition(.move(edge: .leading).combined(with: .opacity))
+                        .transition(.inkSlide(.leading, Tokens.Motion.panel))
                     Divider()
                 }
                 editorArea
@@ -428,7 +428,7 @@ struct MarkdownEditorView: View {
                     VStack(spacing: Tokens.Spacing.s2) {
                         if model.linkQuery != nil {
                             LinkPicker(model: model)
-                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                                .transition(.inkSlide(.bottom))
                         } else if let suggestion = model.dateSuggestion {
                             DateSuggestionChip(match: suggestion.match, onAccept: model.acceptDateSuggestion,
                                                onDismiss: model.dismissDateSuggestion)
@@ -438,7 +438,7 @@ struct MarkdownEditorView: View {
                     }
                     .padding(.horizontal, Tokens.Spacing.s3)
                     .padding(.bottom, Tokens.Spacing.s2)
-                    .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.linkQuery == nil)
+                    .inkAnimation(Tokens.Motion.bar, value: model.linkQuery == nil)
                 }
     }
 

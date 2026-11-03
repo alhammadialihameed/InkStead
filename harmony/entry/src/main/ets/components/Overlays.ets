@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { DisplaySettings } from '../common/DisplaySettings';
 import { LibraryItem } from 'libinkstead_ohos.so';
 import { edges } from '../common/Format';
 import { IconPaths } from '../design/IconPaths';
@@ -8,6 +7,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, LineHeight, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkIcon } from './InkIcon';
 import { ItemGlyph } from '../looks/LooksViews';
+import { InkMotion } from '../design/Motion';
 
 // Small pieces shared by the library screens: the name prompt, the folder picker, the undo bar,
 // empty states and the placeholder for places without a screen yet. Prompts are drawn as
@@ -235,8 +235,9 @@ export struct UndoBar {
     .margin({ bottom: Spacing.s6 })
     .borderRadius(Radius.l)
     .backgroundColor(this.c().onSurface)
-    // No fade in e-ink mode (M9): each frame would be a panel refresh.
-    .transition(TransitionEffect.OPACITY.animation({ duration: DisplaySettings.eink() ? 0 : Motion.short }))
+    // Rises from the bottom edge like a toast; none in e-ink mode (M9), where each frame would
+    // be a panel refresh.
+    .transition(InkMotion.slide(TransitionEdge.BOTTOM, Motion.toast))
   }
 
   private c(): ThemeColors {

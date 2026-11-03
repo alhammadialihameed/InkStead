@@ -14,7 +14,7 @@ import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { ReadingFont } from '../design/ReadingFont';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { CardSide } from './CardSide';
@@ -845,11 +845,11 @@ export struct QuizRun {
     try {
       html = Study.of(ctx).quizHtml(this.model.quiz, lang);
     } catch (e) {
-      promptAction.showToast({ message: errorText(e) });
+      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
       return;
     }
     saveHtml(ctx, quizTitle(ctx, this.model.quiz), html).catch((e: Error) => {
-      promptAction.showToast({ message: errorText(e) });
+      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
     });
   }
 

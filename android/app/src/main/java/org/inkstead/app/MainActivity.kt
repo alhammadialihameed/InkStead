@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.design.LocalWindowTint
 import org.inkstead.app.display.EinkEnvironment
+import org.inkstead.app.display.EinkMotion
 import org.inkstead.app.display.EinkOffer
 import org.inkstead.app.display.EyeComfortLayer
 import org.inkstead.app.display.einkAwareRecomposer
@@ -50,7 +51,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (savedInstanceState == null) PendingShare.take(intent)
         enableEdgeToEdge()
-        // M9: e-ink mode stops animations through the recomposer's motion scale.
+        // M9: e-ink mode and "Remove animations" stop animations through the recomposer's motion scale.
         setContent(parent = einkAwareRecomposer()) {
             val settings = remember { AppSettings.forApp(this) }
             val display = settings.display
@@ -82,6 +83,8 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         resumed++
+        // "Remove animations" may have changed while the app was away.
+        EinkMotion.readSystemScale(this)
         TouchGate.dispatcher = { e -> super.dispatchTouchEvent(e) }
     }
 

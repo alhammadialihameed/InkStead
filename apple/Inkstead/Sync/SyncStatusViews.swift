@@ -177,7 +177,7 @@ struct SidebarSyncCard: View {
             RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                 .strokeBorder(colors.outline, lineWidth: 1)
         )
-        .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: info.health)
+        .inkAnimation(Tokens.Motion.syncStatus, value: info.health)
     }
 }
 

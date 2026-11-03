@@ -102,7 +102,7 @@ struct NotebookEditorView: View {
             EditorTitleBar(
                 model: model, isCompact: isCompact, backTitle: backTitle, showsPanel: showsPanel,
                 onBack: onClose,
-                onPanel: { withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.long)) { showsPanel.toggle() } },
+                onPanel: { withInkAnimation(Tokens.Motion.panel) { showsPanel.toggle() } },
                 onAddPage: { paperSheet = .add },
                 onChangePaper: { if let id = model.currentPage?.id { paperSheet = .change(id) } },
                 aiService: aiService,
@@ -119,7 +119,7 @@ struct NotebookEditorView: View {
                 if showsPanel && !isCompact && !focused {
                     PagePanel(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change($0) })
                         .frame(width: 300)
-                        .transition(.move(edge: .leading).combined(with: .opacity))
+                        .transition(.inkSlide(.leading, Tokens.Motion.panel))
                     Rectangle().fill(colors.outline).frame(width: 1)
                 }
                 pageArea
@@ -223,7 +223,7 @@ struct NotebookEditorView: View {
                 LeaveFocusButton().padding(Tokens.Spacing.s4)
             }
         }
-        .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: focused)
+        .inkAnimation(Tokens.Motion.bar, value: focused)
         // ⌘⇧F turns focus mode on and off.
         .background {
             Button("") { FocusMode.shared.isActive.toggle() }
@@ -296,7 +296,7 @@ struct NotebookEditorView: View {
                     .onTapGesture { model.showsSqueezePalette = false }
                 SqueezePalette(model: model)
                     .position(model.squeezePoint ?? CGPoint(x: 200, y: 200))
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(.inkPop())
             }
 
             VStack(spacing: Tokens.Spacing.s3) {
@@ -305,17 +305,17 @@ struct NotebookEditorView: View {
                         if let perform = toast.perform { perform() } else { model.redo() }
                         model.toast = nil
                     }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(.inkSlide(.bottom, Tokens.Motion.toast))
                     .task(id: toast.id) {
-                        try? await Task.sleep(for: .seconds(3))
+                        try? await Task.sleep(for: .seconds(Tokens.Motion.toastHold))
                         if model.toast?.id == toast.id {
-                            withAnimation { model.toast = nil }
+                            withInkExit(Tokens.Motion.toast) { model.toast = nil }
                         }
                     }
                 }
                 if !model.selection.isEmpty, !model.isReadOnly {
                     LassoBar(model: model)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(.inkPop(anchor: .bottom))
                 }
                 if model.isReadOnly {
                     ReadModeBar(model: model)
@@ -328,9 +328,9 @@ struct NotebookEditorView: View {
                 }
             }
             .padding(.bottom, Tokens.Spacing.s4)
-            .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.selection.isEmpty)
-            .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.isReadOnly)
-            .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.toast)
+            .inkAnimation(Tokens.Motion.popover, value: model.selection.isEmpty)
+            .inkAnimation(Tokens.Motion.bar, value: model.isReadOnly)
+            .inkAnimation(Tokens.Motion.toast, value: model.toast)
         }
     }
 
@@ -458,7 +458,7 @@ private struct EditorTitleBar: View {
 
             if model.hasAudio, recorder.isRecording(in: model.notebookID) {
                 RecordingCapsule(recorder: recorder, compact: isCompact) { model.audio.showsRecordingCard.toggle() }
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(.inkSlide(.top))
                     .popover(isPresented: $model.audio.showsRecordingCard) {
                         RecordingCard(
                             recorder: recorder,

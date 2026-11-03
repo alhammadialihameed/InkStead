@@ -7,7 +7,7 @@ import { InkIcon } from '../components/InkIcon';
 import { errorText } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { BiometricResult, biometricToggle, BiometricToggle } from './BiometricUnlock';
 import { EncryptionCenter } from './EncryptionCenter';
 import { AUTO_LOCK_CHOICES, EncryptionView, LockState } from './EncryptionModel';
@@ -474,7 +474,7 @@ export struct EncryptionSettingsView {
   private failed(call: string, e: Object): void {
     hilog.warn(0x0000, 'Inkstead', 'encryption: %{public}s failed: %{public}s', call, errorText(e));
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: 2000 });
+      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       hilog.warn(0x0000, 'Inkstead', 'toast failed');
     }

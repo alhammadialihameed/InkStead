@@ -358,12 +358,25 @@ export interface Spring {
   dampingFraction: number;
 }
 
+/**
+ * A named animation from design/motion.md: a tween, or a spring when spring is set (then
+ * duration is its response and the curves are easeOut).
+ */
+export interface MotionNamed {
+  duration: number;
+  curve: Curve;
+  /** For things leaving for good. */
+  exit: Curve;
+  spring: Spring | undefined;
+}
+
 export class Motion {
   static readonly short: number = 120;
   static readonly medium: number = 200;
   static readonly long: number = 300;
   static readonly extraLong: number = 400;
   static readonly stagger: number = 30;
+  static readonly toastHold: number = 4000;
   static readonly reduced: number = 0;
   static readonly easeOut: Curve = { x1: 0.2, y1: 0, x2: 0, y2: 1 };
   static readonly easeInOut: Curve = { x1: 0.4, y1: 0, x2: 0.2, y2: 1 };
@@ -372,4 +385,24 @@ export class Motion {
   static readonly springSnappy: Spring = { response: 0.3, dampingFraction: 0.85 };
   static readonly springSmooth: Spring = { response: 0.45, dampingFraction: 1 };
   static readonly springBouncy: Spring = { response: 0.4, dampingFraction: 0.7 };
+  static readonly scaleEnter: number = 0.94;
+  static readonly select: MotionNamed = { duration: 300, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.3, dampingFraction: 0.85 } };
+  static readonly inkChange: MotionNamed = { duration: 120, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: undefined };
+  static readonly crossfade: MotionNamed = { duration: 120, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: undefined };
+  static readonly popover: MotionNamed = { duration: 200, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.3, y1: 0, x2: 1, y2: 1 }, spring: undefined };
+  static readonly disclosure: MotionNamed = { duration: 200, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: undefined };
+  static readonly bar: MotionNamed = { duration: 200, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.3, y1: 0, x2: 1, y2: 1 }, spring: undefined };
+  static readonly toast: MotionNamed = { duration: 200, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.3, y1: 0, x2: 1, y2: 1 }, spring: undefined };
+  static readonly syncStatus: MotionNamed = { duration: 200, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: undefined };
+  static readonly panel: MotionNamed = { duration: 450, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.45, dampingFraction: 1 } };
+  static readonly sheet: MotionNamed = { duration: 450, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.45, dampingFraction: 1 } };
+  static readonly pageTurn: MotionNamed = { duration: 300, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: undefined };
+  static readonly scroll: MotionNamed = { duration: 300, curve: { x1: 0.4, y1: 0, x2: 0.2, y2: 1 }, exit: { x1: 0.4, y1: 0, x2: 0.2, y2: 1 }, spring: undefined };
+  static readonly rollingCount: MotionNamed = { duration: 300, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.3, dampingFraction: 0.85 } };
+  static readonly reminder: MotionNamed = { duration: 300, curve: { x1: 0.4, y1: 0, x2: 0.2, y2: 1 }, exit: { x1: 0.4, y1: 0, x2: 0.2, y2: 1 }, spring: undefined };
+  static readonly openNotebook: MotionNamed = { duration: 400, curve: { x1: 0.3, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.3, y1: 0, x2: 0, y2: 1 }, spring: undefined };
+  static readonly themeSwitch: MotionNamed = { duration: 400, curve: { x1: 0.4, y1: 0, x2: 0.2, y2: 1 }, exit: { x1: 0.4, y1: 0, x2: 0.2, y2: 1 }, spring: undefined };
+  static readonly swipeAction: MotionNamed = { duration: 300, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.3, dampingFraction: 0.85 } };
+  static readonly stickyNote: MotionNamed = { duration: 400, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.4, dampingFraction: 0.7 } };
+  static readonly streak: MotionNamed = { duration: 400, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.4, dampingFraction: 0.7 } };
 }

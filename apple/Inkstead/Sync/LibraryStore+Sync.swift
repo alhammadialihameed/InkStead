@@ -392,7 +392,7 @@ extension LibraryStore {
     func dismissHandoff() {
         guard let handoff else { return }
         UserDefaults.standard.set(handoff.atMs, forKey: Self.handoffDismissedKey)
-        withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium)) {
+        withInkExit(Tokens.Motion.bar) {
             self.handoff = nil
         }
     }

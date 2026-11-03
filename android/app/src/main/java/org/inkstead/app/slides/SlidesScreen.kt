@@ -91,6 +91,9 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.READING_FONT_CSS
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.design.InkEdge
+import org.inkstead.app.design.inkSlideIn
+import org.inkstead.app.design.inkSlideOut
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.knowledge.KbChip
 import org.inkstead.app.knowledge.KbIconButton
@@ -422,7 +425,7 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
                         }
                     }
                 }
-                AnimatedVisibility(chrome, modifier = Modifier.align(Alignment.BottomCenter)) {
+                AnimatedVisibility(chrome, modifier = Modifier.align(Alignment.BottomCenter), enter = inkSlideIn(InkEdge.Bottom), exit = inkSlideOut(InkEdge.Bottom)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),

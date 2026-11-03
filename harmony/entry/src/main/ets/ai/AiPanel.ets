@@ -16,7 +16,7 @@ import { appLibrary } from '../core/CoreBridge';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { aiOf, AiKeys } from './AiDevice';
 import { AiFailure, failureOf, isExternal, isMostlyRtl, passageName, stem } from './AiModel';
 
@@ -719,7 +719,7 @@ export struct AiPanel {
     if (this.mode === 'ask' && this.entries.length > 0) {
       this.entries = this.entries.slice(0, this.entries.length - 1);
     }
-    promptAction.showToast({ message: $r('app.string.ai_nothing_sent'), duration: 2000 });
+    promptAction.showToast({ message: $r('app.string.ai_nothing_sent'), duration: Motion.toastHold });
   }
 
   private finish(o: AiOutcome, external: boolean): void {
@@ -800,7 +800,7 @@ export struct AiPanel {
       const notFound = getContext(this).resourceManager.getStringByNameSync('ai_not_in_notes');
       this.savedAs = chat.save(this.entries[0].question.substring(0, 60), notFound);
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: 2000 });
+      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     }
   }
 
@@ -811,7 +811,7 @@ export struct AiPanel {
     }
     const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, o.text);
     pasteboard.getSystemPasteboard().setData(data).then(() => {
-      promptAction.showToast({ message: $r('app.string.ai_copied'), duration: 1500 });
+      promptAction.showToast({ message: $r('app.string.ai_copied'), duration: Motion.toastHold });
     }).catch(() => {
     });
   }
@@ -836,7 +836,7 @@ export struct AiPanel {
         this.onClose();
       }
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: 2000 });
+      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     }
   }
 
@@ -849,7 +849,7 @@ export struct AiPanel {
       const title = getContext(this).resourceManager.getStringByNameSync('ai_summary_of', stem(this.path));
       this.savedAs = plan.summaryNote(this.path, title);
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: 2000 });
+      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     }
   }
 

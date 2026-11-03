@@ -5,7 +5,8 @@ import { PenPreset } from 'libinkstead_ohos.so';
 import { EraseFilter, LineStyle } from '../canvas/CanvasApi';
 import { InkIcon } from '../components/InkIcon';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
+import { InkMotion } from '../design/Motion';
 import { Breakpoints } from '../common/Breakpoints';
 import { DisplaySettings } from '../common/DisplaySettings';
 import { coreColor, rgbPart } from './InkGeometry';
@@ -185,6 +186,8 @@ export struct ToolTray {
     .height(this.side())
     .borderRadius(Radius.m)
     .backgroundColor(this.tool === tool ? this.c().accentContainer : Color.Transparent)
+    // Tool select (design/motion.md): the selected background fades in.
+    .animation(InkMotion.param(Motion.select))
     .accessibilityText(toolLabel(tool))
     .id(`tool-${tool}`)
     .onClick(() => this.onPick(tool))

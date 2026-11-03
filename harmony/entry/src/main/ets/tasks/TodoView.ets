@@ -9,7 +9,7 @@ import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
 import { errorText } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { daysBetween, isIsoDate, isoOfMs, shortDateLabel } from '../knowledge/Dates';
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { KIcons } from '../knowledge/KnowledgeIcons';
@@ -424,7 +424,7 @@ export struct TodoView {
       const done = settingString(k.library(), KnowledgeKeys.TODO_DONE_PATH, KnowledgeDefaults.DONE_PATH);
       const n = k.todoArchive(this.path, done);
       this.changed();
-      promptAction.showToast({ message: $r('app.string.kn_archived', n), duration: 2000 });
+      promptAction.showToast({ message: $r('app.string.kn_archived', n), duration: Motion.toastHold });
     } catch (e) {
       this.fail(e);
     }
@@ -439,7 +439,7 @@ export struct TodoView {
   private fail(e: Object): void {
     hilog.error(0x0000, 'Inkstead', 'todo.txt change failed: %{public}s', errorText(e));
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: 2000 });
+      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       // Nothing more to do.
     }

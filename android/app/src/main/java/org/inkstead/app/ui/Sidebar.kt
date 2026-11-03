@@ -4,6 +4,7 @@ package org.inkstead.app.ui
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,8 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.inkRevealIn
+import org.inkstead.app.design.inkRevealOut
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
@@ -295,8 +298,8 @@ private fun FolderNode(
             modifier = Modifier.weight(1f),
         )
     }
-    if (expanded) {
-        children.forEach { FolderNode(repository, it, depth + 1, place, onPlace) }
+    AnimatedVisibility(expanded, enter = inkRevealIn(), exit = inkRevealOut()) {
+        Column { children.forEach { FolderNode(repository, it, depth + 1, place, onPlace) } }
     }
 }
 

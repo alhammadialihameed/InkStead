@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.design
+
+import org.inkstead.app.design.InkTokens.Motion
+import org.inkstead.app.display.EinkMotion
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** The named animations of design/motion.md, and that the app moves only with them (InkMotion). */
+class MotionTest {
+    @After
+    fun resetMotion() {
+        EinkMotion.off = false
+        EinkMotion.systemScale = 1f
+    }
+
+    @Test
+    fun namedAnimationsUseTheSpecsTokens() {
+        assertEquals(Motion.short, Motion.crossfade.durationMillis)
+        assertEquals(Motion.medium, Motion.popover.durationMillis)
+        assertEquals(Motion.easeIn, Motion.popover.exitEasing)
+        assertEquals(Motion.easeIn, Motion.toast.exitEasing)
+        assertEquals(Motion.long, Motion.pageTurn.durationMillis)
+        assertEquals(Motion.extraLong, Motion.openNotebook.durationMillis)
+        assertEquals(Motion.easeEmphasized, Motion.openNotebook.easing)
+        assertEquals(Motion.springSmooth, Motion.sheet.spring)
+        assertEquals(Motion.springSmooth, Motion.panel.spring)
+        assertEquals(Motion.springSnappy, Motion.select.spring)
+        assertNull(Motion.crossfade.spring)
+        assertEquals(0.94f, Motion.scaleEnter)
+        assertEquals(4000, Motion.toastHold)
+    }
+
+    @Test
+    fun eInkModeAndRemoveAnimationsStopEveryAnimation() {
+        assertEquals(1f, EinkMotion.scaleFactor)
+        EinkMotion.systemScale = 0.5f
+        assertEquals(0.5f, EinkMotion.scaleFactor)
+        EinkMotion.systemScale = 0f
+        assertEquals(0f, EinkMotion.scaleFactor)
+        EinkMotion.systemScale = 1f
+        EinkMotion.off = true
+        assertEquals(0f, EinkMotion.scaleFactor)
+    }
+
+    @Test
+    fun theAppAnimatesOnlyWithTheNamedAnimations() {
+        // Compose's defaults (a spring for fadeIn(), fadeIn() + expandIn() for AnimatedVisibility)
+        // would move differently from the iPad and HarmonyOS apps.
+        val raw = Regex("""(?<![\w.])(tween|spring|keyframes|fadeIn|fadeOut|slideInVertically|slideOutVertically|slideInHorizontally|slideOutHorizontally|scaleIn|scaleOut|expandVertically|shrinkVertically|expandHorizontally|shrinkHorizontally|expandIn|shrinkOut)\(""")
+        val offenders = mutableListOf<String>()
+        for (file in sources()) {
+            val text = file.readText()
+            text.lines().forEachIndexed { i, line ->
+                if (!line.trimStart().startsWith("import ") && raw.containsMatchIn(line)) offenders += "${file.path}:${i + 1}"
+            }
+            for (call in calls(text, Regex("""\bAnimatedVisibility\("""))) {
+                if ("enter =" !in call || "exit =" !in call) offenders += "${file.path}: AnimatedVisibility without enter and exit"
+            }
+            for (call in calls(text, Regex("""\banimate\w+AsState\("""))) {
+                if ("Motion." !in call) offenders += "${file.path}: animate*AsState without a Motion spec"
+            }
+            for (call in calls(text, Regex("""\bCrossfade\("""))) {
+                if ("Motion." !in call) offenders += "${file.path}: Crossfade without a Motion spec"
+            }
+        }
+        assertTrue("Use InkMotion (inkSlideIn, inkPopIn, inkRevealIn, inkFadeIn) or Motion.<name>.spec(): $offenders", offenders.isEmpty())
+    }
+
+    private fun sources(): List<File> = File("src/main").walkTopDown()
+        .filter { it.isFile && it.extension == "kt" && it.name != "InkMotion.kt" && it.name != "Tokens.kt" }
+        .toList()
+
+    /** Every call that [opening] (ending in its parenthesis) finds in [text], up to the matching one. */
+    private fun calls(text: String, opening: Regex): List<String> = opening.findAll(text)
+        .filter { m -> !text.substring(text.lastIndexOf('\n', m.range.first) + 1, m.range.first).trimStart().startsWith("import") }
+        .map { m ->
+            var depth = 0
+            var end = m.range.last
+            while (end < text.length) {
+                when (text[end]) {
+                    '(' -> depth++
+                    ')' -> depth--
+                }
+                if (depth == 0) break
+                end++
+            }
+            text.substring(m.range.first, minOf(end + 1, text.length))
+        }
+        .toList()
+}

@@ -332,6 +332,8 @@ Devices:
   the card's process), and a hypium UI test of safe mode there
 - [ ] VoiceOver and TalkBack
 - [ ] E-ink tablet
+- [ ] Motion on devices: Reduce Motion on an iPad, "Remove animations" on an Android tablet, the animation scale
+  and every transition on a HarmonyOS tablet (none seen running yet)
 - [ ] Mac with mouse and trackpad
 
 Steps:
@@ -343,8 +345,18 @@ Steps:
   the design half is done ([platform check](design/platform-check.md)): a short first run (welcome, where the
   notes live, sync or Later) on iPad, Android and HarmonyOS, one empty state with the spec's words, Settings in
   the spec's order with a Privacy group and Android's long groups on pages of their own, "Pages in dark theme"
-  and the sidebar the same everywhere. Left: motion, and the HarmonyOS screens on a device
-- [ ] Animations finished everywhere, the same on iPad, iPhone, Android and HarmonyOS
+  and the sidebar the same everywhere. The motion half is done too ([motion check](design/motion-check.md)): the
+  named animations of `motion.md` are generated tokens on all three platforms, every animation goes through one
+  motion file per platform (iPad and Android unit tests fail on one that doesn't), and Reduce Motion (iPad),
+  "Remove animations" (Android, which the e-ink recomposer had switched off) and the animation scale (HarmonyOS)
+  are respected. Left: the HarmonyOS screens on a device
+- [ ] Animations finished everywhere, the same on iPad, iPhone, Android and HarmonyOS: panels, bars, toasts (4 s),
+  the lasso menu, tool selection, popovers, flashcards (no more 3D turn) and the handoff card now move with the
+  same tokens on all three. Left: the "open notebook" transition (a tile growing into the page; Android needs a
+  snapshot of its `SurfaceView` page), Settings and the other full screens on Android and HarmonyOS (at once,
+  where the iPad shows a sheet), the animations of features that have none yet (theme switch, loader, rolling
+  counts, sticky notes, streaks, the reminder bell, swipe actions), HarmonyOS's folder list, sync icon and reader
+  panels, and toasts waiting while the pen is down (see "Still open" in the [motion check](design/motion-check.md))
 - [ ] One look and feel on all platforms: left are the two designs of Sync and devices, the sample notebook
   "Welcome to Inkstead", the hand and pen step (after UI-06), settings search, the pen and audio settings on
   HarmonyOS, the place of shared libraries in the sidebar, and dark mode, Arabic and large text photographed

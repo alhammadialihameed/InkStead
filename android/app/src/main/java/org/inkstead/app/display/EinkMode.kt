@@ -2,8 +2,10 @@
 
 package org.inkstead.app.display
 
+import android.content.Context
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -43,13 +45,26 @@ import java.util.Calendar
 
 /**
  * How fast animations run in the app's compositions: not at all in e-ink mode, where each frame
- * is a refresh of the panel. Every animation reads it when it starts.
+ * is a refresh of the panel, and otherwise at the system's animator duration scale, which
+ * "Remove animations" sets to 0 (the window recomposer that this one replaces would apply it).
+ * Every animation reads it when it starts.
  */
 object EinkMotion : MotionDurationScale {
     @Volatile
     var off = false
 
-    override val scaleFactor: Float get() = if (off) 0f else 1f
+    /** Settings.Global.ANIMATOR_DURATION_SCALE, read each time the activity resumes. */
+    @Volatile
+    var systemScale = 1f
+
+    override val scaleFactor: Float get() = if (off) 0f else systemScale
+
+    /** Reads the system's animator duration scale; 1 when it can't be read. */
+    fun readSystemScale(context: Context) {
+        systemScale = runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f).coerceAtLeast(0f)
+    }
 }
 
 /**

@@ -631,7 +631,7 @@ struct AIAskSheet: View {
                         .padding(Tokens.Spacing.s4)
                     }
                     .onChange(of: model.entries.count) { _, _ in
-                        if let last = model.entries.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+                        if let last = model.entries.last { withAnimation(InkMotion.movement(Tokens.Motion.scroll)) { proxy.scrollTo(last.id, anchor: .bottom) } }
                     }
                 }
                 Divider()

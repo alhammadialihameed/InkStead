@@ -8,7 +8,7 @@ import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
 import { errorText } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import {
   addDays,
   addMonths,
@@ -394,7 +394,7 @@ export struct CalendarView {
       Knowledge.of(getContext(this)).calendarGenerateYear(this.path, year);
       bumpLibrary();
       this.reload();
-      promptAction.showToast({ message: $r('app.string.kn_year_generated', year), duration: 2000 });
+      promptAction.showToast({ message: $r('app.string.kn_year_generated', year), duration: Motion.toastHold });
     } catch (e) {
       this.fail(e);
     }
@@ -403,7 +403,7 @@ export struct CalendarView {
   private fail(e: Object): void {
     hilog.error(0x0000, 'Inkstead', 'calendar.txt change failed: %{public}s', errorText(e));
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: 2000 });
+      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       // Nothing more to do.
     }

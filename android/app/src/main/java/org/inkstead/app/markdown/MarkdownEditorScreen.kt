@@ -86,9 +86,13 @@ import org.inkstead.app.collab.authorTint
 import org.inkstead.app.collab.peerCursors
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkDropdownMenu
+import org.inkstead.app.design.InkEdge
+import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.design.inkSlideIn
+import org.inkstead.app.design.inkSlideOut
 import org.inkstead.app.document.DocFiles
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.graph.GraphDialog
@@ -299,7 +303,7 @@ private fun NoteEditor(
         val y = runCatching { layout.getLineTop(layout.getLineForOffset(top.coerceIn(0, layout.layoutInput.text.length))) }.getOrNull() ?: return@LaunchedEffect
         followScrolling = true
         try {
-            noteScroll.animateScrollTo(y.toInt())
+            noteScroll.animateScrollTo(y.toInt(), Motion.scroll.spec())
         } finally {
             followScrolling = false
         }
@@ -601,9 +605,11 @@ private fun NoteEditor(
             org.inkstead.app.collab.CollabBar(collab, peersHere, allPeers, collabState, Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2))
             dailyDate?.let { date -> DailyNoteHeader(repository, path, date) { navigation.onOpenPath(it, null) } }
             Row(Modifier.weight(1f)) {
-                if (wide && outlineOpen) {
-                    OutlinePanel(headings, ::jump, Modifier.width(280.dp).fillMaxHeight())
-                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                AnimatedVisibility(wide && outlineOpen, enter = inkSlideIn(InkEdge.Start, Motion.panel), exit = inkSlideOut(InkEdge.Start, Motion.panel)) {
+                    Row(Modifier.fillMaxHeight()) {
+                        OutlinePanel(headings, ::jump, Modifier.width(280.dp).fillMaxHeight())
+                        Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    }
                 }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     if (checklist && view == NoteView.Live && !checklistAsText) {
@@ -725,7 +731,11 @@ private fun NoteEditor(
                                 )
                             }
                         }
-                        AnimatedVisibility(visible = suggestions.isNotEmpty() || queryText != null) {
+                        AnimatedVisibility(
+                            visible = suggestions.isNotEmpty() || queryText != null,
+                            enter = inkSlideIn(InkEdge.Bottom),
+                            exit = inkSlideOut(InkEdge.Bottom),
+                        ) {
                             LinkSuggestions(
                                 query = queryText.orEmpty(),
                                 items = suggestions,
