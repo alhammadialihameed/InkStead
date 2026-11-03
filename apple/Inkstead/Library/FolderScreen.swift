@@ -307,8 +307,8 @@ struct FolderScreen: View {
             }
             if isLoaded, items.isEmpty, mounts.isEmpty {
                 EmptyFolder(
+                    isLibrary: path.isEmpty,
                     onNotebook: { newNotebook() },
-                    onNote: { newNote() },
                     onImport: { importing = true }
                 )
             }
@@ -609,38 +609,21 @@ struct IndexBanner: View {
     }
 }
 
-/// UI-16: an empty folder with its three actions.
+/// UI-16: an empty library or folder, with New notebook and Import. A
+/// Markdown note and the other kinds are in the New menu above.
 private struct EmptyFolder: View {
+    let isLibrary: Bool
     let onNotebook: () -> Void
-    let onNote: () -> Void
     let onImport: () -> Void
 
-    @Environment(\.inkColors) private var colors
-
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            Text("This folder is empty")
-                .font(.reading(.title3, weight: .semibold))
-                .foregroundStyle(colors.onSurface)
-            Text("Notebooks, markdown notes and files you add show up here.")
-                .font(.subheadline)
-                .foregroundStyle(colors.onSurfaceMuted)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Tokens.Spacing.s3) { actions }
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) { actions }
-            }
-            .buttonStyle(.bordered)
-            .font(.subheadline)
-        }
-        .padding(.vertical, Tokens.Spacing.s4)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder
-    private var actions: some View {
-        Button(action: onNotebook) { Label("Create notebook", systemImage: "book.closed") }
-        Button(action: onNote) { Label("Create markdown note", systemImage: "doc.text") }
-        Button(action: onImport) { Label("Import files", systemImage: "square.and.arrow.down") }
+        InkEmptyState(
+            systemImage: isLibrary ? "book.closed" : "folder",
+            title: isLibrary ? "Nothing here yet. Start writing." : "This folder is empty.",
+            primary: .init(title: "New notebook", identifier: "empty.newNotebook", perform: onNotebook),
+            secondary: .init(title: "Import", identifier: "empty.import", perform: onImport)
+        )
+        .frame(minHeight: 360)
     }
 }
 

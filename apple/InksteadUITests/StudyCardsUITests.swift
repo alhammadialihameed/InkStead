@@ -28,6 +28,8 @@ final class StudyCardsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-pen.fingerDrawing", "always", "-ui.language", language,
                                 "-AppleLanguages", "(\(language))", "-AppleLocale", language]
+        // UI-15: past the first run.
+        app.launchArguments += ["-ui.onboarding.completed", "YES"]
         app.launch()
 
         let notebook = app.buttons["library.notebook"].firstMatch

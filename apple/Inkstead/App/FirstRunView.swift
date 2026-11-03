@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Observation
+import SwiftUI
+
+/// UI-15: whether the first run shows, and the settings page it asked for at
+/// the end. Kept on this device (`ui.onboarding.completed`); a library with
+/// the sample content (`-demo.seed`) skips it, and so do UI tests that pass
+/// `-ui.onboarding.completed YES`.
+@MainActor
+@Observable
+final class FirstRun {
+    static let shared = FirstRun()
+
+    static let completedKey = "ui.onboarding.completed"
+
+    private(set) var isShown: Bool
+    /// The page to open once the library shows: the folder picker, or Sync
+    /// and devices. The root view takes it and clears it.
+    var requestedPage: SettingsPage?
+
+    private init() {
+        let seeded = ProcessInfo.processInfo.arguments.contains("-demo.seed")
+        isShown = !seeded && !UserDefaults.standard.bool(forKey: Self.completedKey)
+    }
+
+    func finish(opening page: SettingsPage?) {
+        UserDefaults.standard.set(true, forKey: Self.completedKey)
+        isShown = false
+        requestedPage = page
+    }
+
+    /// Settings › General › Show the welcome again.
+    func showAgain() {
+        isShown = true
+    }
+}
+
+/// The first run (UI-15): a welcome, where the notes live and, for a new
+/// library, whether to set up sync now. Three calm screens; everything else
+/// is found later. "Later" is as large as "Set up sync" (Q-UI-11), and only
+/// the library choice has no skip, because it already has a recommended
+/// answer. The same screens as `FirstRunView` on Android and HarmonyOS.
+struct FirstRunView: View {
+    let onFinish: (SettingsPage?) -> Void
+
+    private enum Step { case welcome, place, sync }
+    private enum Place: CaseIterable { case device, folder, pair }
+
+    @State private var step: Step = .welcome
+    @State private var place: Place = .device
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                if step != .welcome {
+                    Button {
+                        step = step == .sync ? .place : .welcome
+                    } label: {
+                        Image(systemName: "chevron.backward")
+                            .font(.title3.weight(.medium))
+                            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    }
+                    .foregroundStyle(colors.onSurface)
+                    .accessibilityLabel(Text("Back"))
+                    .accessibilityIdentifier("onboarding.back")
+                }
+                Spacer()
+            }
+            .frame(height: Tokens.Size.toolbarHeight)
+            .padding(.horizontal, Tokens.Spacing.s2)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
+                    switch step {
+                    case .welcome: welcome
+                    case .place: places
+                    case .sync: sync
+                    }
+                }
+                .frame(maxWidth: 440)
+                .padding(.horizontal, Tokens.Spacing.s6)
+                .padding(.bottom, Tokens.Spacing.s8)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .background(colors.surface.ignoresSafeArea())
+        .accessibilityIdentifier("onboarding")
+    }
+
+    private var welcome: some View {
+        VStack(spacing: Tokens.Spacing.s6) {
+            BrandMark()
+                .frame(height: 72)
+            Text("Your notes, by pen, in plain files.")
+                .font(.reading(size: 28, weight: .semibold, relativeTo: .title))
+                .foregroundStyle(colors.onSurface)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            primary("Get started", identifier: "onboarding.start") { step = .place }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, Tokens.Spacing.s12)
+    }
+
+    private var places: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
+            heading("Where should your notes live?")
+            VStack(spacing: Tokens.Spacing.s2) {
+                choice(.device, icon: "ipad", title: "On this device", detail: "A new library. You can turn on sync later.")
+                choice(.folder, icon: "folder", title: "In a folder you choose", detail: "Such as an Obsidian vault, or a folder in iCloud Drive or another cloud.")
+                choice(.pair, icon: "qrcode.viewfinder", title: "From another device", detail: "Pair with it, and its library comes here.")
+            }
+            primary("Continue", identifier: "onboarding.next") {
+                switch place {
+                case .device: step = .sync
+                case .folder: onFinish(.location)
+                case .pair: onFinish(.sync)
+                }
+            }
+        }
+    }
+
+    private var sync: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
+            heading("Sync your notes?")
+            Text("Sync is off. Your notes are only on this device. Turn it on to have them on your other tablets and phones too.")
+                .font(.body)
+                .foregroundStyle(colors.onSurfaceMuted)
+            VStack(spacing: Tokens.Spacing.s3) {
+                primary("Set up sync", identifier: "onboarding.sync") { onFinish(.sync) }
+                Button { onFinish(nil) } label: {
+                    Text("Later")
+                        .font(.body.weight(.medium))
+                        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 4)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
+                        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outlineStrong))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(colors.onSurface)
+                .accessibilityIdentifier("onboarding.later")
+            }
+        }
+    }
+
+    private func heading(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.title2.weight(.semibold))
+            .foregroundStyle(colors.onSurface)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func choice(_ value: Place, icon: String, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
+        let selected = place == value
+        return Button { place = value } label: {
+            HStack(spacing: Tokens.Spacing.s3) {
+                Image(systemName: icon)
+                    .font(.title3)
+                    .frame(width: 28)
+                    .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurfaceMuted)
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                    Text(title)
+                        .font(.headline)
+                        .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
+                    Text(detail)
+                        .font(.subheadline)
+                        .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurfaceMuted)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(colors.onAccentContainer)
+                }
+            }
+            .padding(Tokens.Spacing.s4)
+            .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
+                .fill(selected ? colors.accentContainer : colors.surfaceRaised))
+            .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier("onboarding.\(value)")
+    }
+
+    private func primary(_ title: LocalizedStringKey, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.body.weight(.medium))
+                .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 4)
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.accent))
+                .foregroundStyle(colors.onAccent)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+#Preview {
+    FirstRunView { _ in }
+        .inkThemed()
+}

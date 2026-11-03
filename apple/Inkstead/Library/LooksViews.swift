@@ -596,11 +596,7 @@ struct PinnedScreen: View {
     var body: some View {
         Group {
             if isLoaded, items.isEmpty {
-                ContentUnavailableView {
-                    Label(LibrarySection.pinned.title, systemImage: LibrarySection.pinned.systemImage)
-                } description: {
-                    Text(LibrarySection.pinned.placeholderMessage)
-                }
+                InkEmptyState(systemImage: LibrarySection.pinned.systemImage, title: LibrarySection.pinned.placeholderMessage)
             } else {
                 ScrollView {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: Tokens.Spacing.s6) {

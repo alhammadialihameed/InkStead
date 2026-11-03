@@ -6,10 +6,14 @@ import UIKit
 /// A page of the settings sheet to open directly.
 enum SettingsPage: Hashable {
     case sync
+    /// M8: where the library lives, from the first run's "In a folder you choose".
+    case location
 }
 
-/// The settings sheet: language, theme, sync and devices, backup, encrypted
-/// notes, and About.
+/// The settings sheet, in the order of UI-03: General, Appearance, this
+/// device's toolbar and e-ink mode, pen, Markdown and the knowledge features,
+/// audio and AI, Sync and devices with the library's place and backup,
+/// Privacy (encrypted notes, app lock, crash reports), and About.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -47,6 +51,14 @@ struct SettingsView: View {
                     } label: {
                         Label("Open iOS Settings", systemImage: "gear")
                     }
+                    // UI-15: the first run again.
+                    Button {
+                        dismiss()
+                        FirstRun.shared.showAgain()
+                    } label: {
+                        Label("Show the welcome again", systemImage: "hand.wave")
+                    }
+                    .accessibilityIdentifier("settings.welcome")
                 } header: {
                     Text("General")
                 } footer: {
@@ -61,8 +73,12 @@ struct SettingsView: View {
                         Label("Theme", systemImage: "circle.lefthalf.filled")
                     }
                     .accessibilityIdentifier("settings.theme")
-                    Toggle(isOn: Binding(get: { settings.darkPages }, set: { settings.setDarkPages($0) })) {
-                        Label("Dark pages in dark mode", systemImage: "doc.richtext")
+                    // design/dark-pages.md: Paper keeps pages white, Tinted turns them dark gray.
+                    Picker(selection: Binding(get: { settings.darkPages }, set: { settings.setDarkPages($0) })) {
+                        Text("Paper").tag(false)
+                        Text("Tinted").tag(true)
+                    } label: {
+                        Label("Pages in dark theme", systemImage: "doc.richtext")
                     }
                     .accessibilityIdentifier("settings.darkPages")
                     NavigationLink {
@@ -97,6 +113,11 @@ struct SettingsView: View {
                 } footer: {
                     Text(display: "E-ink mode turns off animations and shows black on white with larger buttons, for e-paper screens. The toolbar and e-ink mode are kept on this device only.")
                 }
+                CanvasSettingsSection()
+                KnowledgeSettingsSection()
+                AudioSettingsSection()
+                // Speech sits inside Speech and AI (AUD-08, AUD-20).
+                AISettingsSection()
                 Section {
                     NavigationLink(value: SettingsPage.sync) {
                         HStack {
@@ -129,6 +150,9 @@ struct SettingsView: View {
                         }
                     }
                     .accessibilityIdentifier("settings.backup")
+                }
+                // M8 and M9: what keeps notes private, together (UI-03).
+                Section {
                     NavigationLink {
                         EncryptionSettingsView()
                     } label: {
@@ -153,12 +177,9 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.appLock")
                     // M9: crash reports, only with consent (PLT-14).
                     CrashSettingsRow()
+                } header: {
+                    Text("Privacy")
                 }
-                KnowledgeSettingsSection()
-                CanvasSettingsSection()
-                AudioSettingsSection()
-                // Speech sits inside Speech and AI (AUD-08, AUD-20).
-                AISettingsSection()
                 Section {
                     NavigationLink {
                         AboutView()
@@ -176,6 +197,7 @@ struct SettingsView: View {
             .navigationDestination(for: SettingsPage.self) { page in
                 switch page {
                 case .sync: SyncSettingsView()
+                case .location: LibraryLocationView()
                 }
             }
             .toolbar {

@@ -161,6 +161,20 @@ fun InksteadApp() {
             androidx.activity.compose.BackHandler(enabled = org.inkstead.app.study.FocusMode.active) {
                 org.inkstead.app.study.FocusMode.request(false)
             }
+            // UI-15: the first run, once per device, before the library shows.
+            val settings = LocalAppSettings.current
+            if (settings != null && !settings.onboardingCompleted) {
+                FirstRun(folderOffered = org.inkstead.app.cloudfolder.CloudFolderSync.available) { end ->
+                    settings.updateOnboardingCompleted(true)
+                    when (end) {
+                        FirstRunEnd.Folder -> SettingsRequests.openPage(SettingsRequests.LOCATION)
+                        FirstRunEnd.Pair -> SettingsRequests.openPage(org.inkstead.app.ui.sync.SyncPage.Join.name)
+                        FirstRunEnd.Sync -> SettingsRequests.openPage(org.inkstead.app.ui.sync.SyncPage.Main.name)
+                        FirstRunEnd.Library -> Unit
+                    }
+                }
+                return
+            }
             CompositionLocalProvider(LocalInkRepository provides repository) {
                 Box(Modifier.fillMaxSize()) {
                     AppFrame(layout = layout, coreVersion = { CoreBridge.version })
@@ -259,14 +273,20 @@ private fun AppFrameBody(
     }
     // Settings › Sync and devices: null when closed, else the page; "add" opens Add a device.
     var syncCode by rememberSaveable { mutableStateOf<String?>(null) }
+    // Settings › Library location (M8).
+    var showLocation by rememberSaveable { mutableStateOf(false) }
+    // The page the first run ended with (UI-15).
+    LaunchedEffect(SettingsRequests.page) {
+        val page = SettingsRequests.page ?: return@LaunchedEffect
+        SettingsRequests.consumePage()
+        if (page == SettingsRequests.LOCATION) showLocation = true else syncCode = page
+    }
     // Settings › Backup (M8).
     var showBackup by rememberSaveable { mutableStateOf(false) }
     // Settings › Encrypted notes (M8).
     var showEncryption by rememberSaveable { mutableStateOf(false) }
     // Settings › App lock (M9).
     var showAppLock by rememberSaveable { mutableStateOf(false) }
-    // Settings › Library location (M8).
-    var showLocation by rememberSaveable { mutableStateOf(false) }
     var handoffDismissedAt by rememberSaveable { mutableStateOf(0L) }
     val collab = org.inkstead.app.collab.LocalCollab.current
     var showSwitcher by remember { mutableStateOf(false) }
@@ -671,6 +691,10 @@ private fun AppFrameBody(
             onOpenEncryption = { showEncryption = true },
             onOpenAppLock = { showAppLock = true },
             onOpenLocation = { showLocation = true },
+            onShowWelcome = {
+                showSettings = false
+                settings.updateOnboardingCompleted(false)
+            },
         )
         return
     }

@@ -38,6 +38,15 @@ struct RootView: View {
         )) {
             CrashPromptView()
         }
+        // UI-15: the first run, once, in the main window. Over the library, which
+        // is already usable underneath.
+        .fullScreenCover(isPresented: Binding(
+            get: { window?.id == WorkspaceState.mainWindow && FirstRun.shared.isShown },
+            set: { if !$0 { FirstRun.shared.finish(opening: nil) } }
+        )) {
+            FirstRunView { page in FirstRun.shared.finish(opening: page) }
+                .inkThemed()
+        }
         // M9: the app lock's window over the whole scene (UI-26).
         .background(AppLockHost().allowsHitTesting(false))
         .onChange(of: scenePhase) { _, phase in

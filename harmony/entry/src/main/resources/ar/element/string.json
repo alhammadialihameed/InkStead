@@ -1226,7 +1226,7 @@
     },
     {
       "name": "choose_hosted",
-      "value": "Inkstead Sync"
+      "value": "Sync Plus"
     },
     {
       "name": "choose_hosted_sub",
@@ -1871,6 +1871,78 @@
     {
       "name": "audio_rename_title",
       "value": "تسمية التسجيل"
+    },
+    {
+      "name": "onb_tagline",
+      "value": "ملاحظاتك، بالقلم، في ملفات عادية."
+    },
+    {
+      "name": "onb_start",
+      "value": "ابدأ"
+    },
+    {
+      "name": "onb_place_title",
+      "value": "أين تُحفظ ملاحظاتك؟"
+    },
+    {
+      "name": "onb_place_device",
+      "value": "على هذا الجهاز"
+    },
+    {
+      "name": "onb_place_device_detail",
+      "value": "مكتبة جديدة. يمكنك تشغيل المزامنة لاحقًا."
+    },
+    {
+      "name": "onb_place_folder",
+      "value": "في مجلد تختاره"
+    },
+    {
+      "name": "onb_place_folder_detail",
+      "value": "مثل خزنة Obsidian، أو مجلد يزامنه تطبيق سحابي."
+    },
+    {
+      "name": "onb_place_pair",
+      "value": "من جهاز آخر"
+    },
+    {
+      "name": "onb_place_pair_detail",
+      "value": "اقرن الجهازين لتصل مكتبته إلى هنا."
+    },
+    {
+      "name": "onb_continue",
+      "value": "متابعة"
+    },
+    {
+      "name": "onb_sync_title",
+      "value": "مزامنة ملاحظاتك؟"
+    },
+    {
+      "name": "onb_sync_body",
+      "value": "المزامنة متوقفة. ملاحظاتك على هذا الجهاز فقط. شغّلها لتجدها على أجهزتك اللوحية وهواتفك الأخرى أيضًا."
+    },
+    {
+      "name": "onb_sync_setup",
+      "value": "إعداد المزامنة"
+    },
+    {
+      "name": "onb_later",
+      "value": "لاحقًا"
+    },
+    {
+      "name": "onb_show_again",
+      "value": "عرض الترحيب مرة أخرى"
+    },
+    {
+      "name": "settings_general",
+      "value": "عام"
+    },
+    {
+      "name": "settings_privacy",
+      "value": "الخصوصية"
+    },
+    {
+      "name": "empty_pinned",
+      "value": "ثبّت الملاحظات لتراها هنا."
     }
   ]
 }

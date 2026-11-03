@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
@@ -464,26 +465,39 @@ fun ItemRow(
     }
 }
 
-/** An empty state (UI-16): one sentence and at most two actions, never an error tone. */
+/**
+ * An empty state (UI-16): an icon, one sentence (with an optional line under it) and at most two
+ * actions, one primary, never an error tone. The same parts and sizes as the iPad's InkEmptyState
+ * and HarmonyOS's EmptyState. E-ink mode leaves the icon out.
+ */
 @Composable
 fun EmptyState(
     text: String,
     modifier: Modifier = Modifier,
+    @androidx.annotation.DrawableRes icon: Int? = null,
+    detail: String? = null,
     primary: Pair<String, () -> Unit>? = null,
     secondary: Pair<String, () -> Unit>? = null,
 ) {
     val ink = LocalInkColors.current
+    val eink = LocalAppSettings.current?.display?.eink == true
     Box(contentAlignment = Alignment.Center, modifier = modifier.fillMaxSize().testTag("emptyState")) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s3),
             modifier = Modifier
                 .widthIn(max = 420.dp)
                 .padding(Spacing.s8),
         ) {
-            Text(text, style = MaterialTheme.typography.titleMedium, color = ink.onSurfaceMuted)
+            if (icon != null && !eink) {
+                Icon(painterResource(icon), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(48.dp))
+            }
+            Text(text, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, textAlign = TextAlign.Center)
+            if (detail != null) {
+                Text(detail, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, textAlign = TextAlign.Center)
+            }
             if (primary != null || secondary != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.padding(top = Spacing.s2)) {
                     primary?.let { (label, action) ->
                         Button(
                             onClick = action,

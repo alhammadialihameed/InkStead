@@ -14,11 +14,25 @@ object SettingsRequests {
     var pending by mutableStateOf(false)
         private set
 
+    /** A page to open over the library: [LOCATION], or a sync page by its name (UI-15). */
+    var page by mutableStateOf<String?>(null)
+        private set
+
     fun open() {
         pending = true
+    }
+
+    fun openPage(code: String) {
+        page = code
     }
 
     fun consume() {
         pending = false
     }
+
+    fun consumePage() {
+        page = null
+    }
+
+    const val LOCATION = "location"
 }

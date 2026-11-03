@@ -63,6 +63,12 @@ struct TabletRootView: View {
             selection = .section(.tasks)
             compactColumn = .detail
         }
+        // UI-15: the page the first run ended with.
+        .onChange(of: FirstRun.shared.requestedPage, initial: true) { _, page in
+            guard let page else { return }
+            FirstRun.shared.requestedPage = nil
+            settingsSheet = SettingsSheet(page: page)
+        }
         .sheet(item: $settingsSheet) { sheet in
             SettingsView(page: sheet.page)
                 .environment(store)

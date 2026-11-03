@@ -269,13 +269,15 @@ fun LibraryScreen(
             list == null -> Box(Modifier.fillMaxSize())
             list.isEmpty() && folder.isEmpty() -> EmptyState(
                 text = stringResource(R.string.empty_library),
+                icon = R.drawable.ic_notebook,
                 primary = stringResource(R.string.new_notebook) to { dialog = FolderDialog.NewNotebook },
                 secondary = stringResource(R.string.import_action) to startImport,
             )
             list.isEmpty() -> EmptyState(
                 text = stringResource(R.string.empty_folder),
-                primary = stringResource(R.string.new_note) to { dialog = FolderDialog.NewNote },
-                secondary = stringResource(R.string.new_folder) to { dialog = FolderDialog.NewFolder },
+                icon = R.drawable.ic_folder,
+                primary = stringResource(R.string.new_notebook) to { dialog = FolderDialog.NewNotebook },
+                secondary = stringResource(R.string.import_action) to startImport,
             )
             view.layout == FolderLayout.Grid -> LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 150.dp),

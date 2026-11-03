@@ -406,7 +406,7 @@
     <!-- LAN and own cloud sync (M2b part 2) -->
     <string name="sync_choose_title">Choose how to sync</string>
     <string name="sync_choose_e2e">Every option is end-to-end encrypted. Nobody, including us, can read your notes.</string>
-    <string name="sync_option_inkstead">Inkstead Sync</string>
+    <string name="sync_option_inkstead">Sync Plus</string>
     <string name="sync_option_inkstead_detail">Under a second, through Inkstead\'s servers</string>
     <string name="sync_option_cloud">Your own cloud</string>
     <string name="sync_option_cloud_detail">A few seconds · Free</string>
@@ -532,4 +532,25 @@
     <string name="doc_tool_select">Select text</string>
     <string name="doc_tool_excerpt">Excerpt Pen</string>
     <string name="doc_typography">Text and theme</string>
+
+    <!-- UI-15: the first run, and Settings in the order of UI-03. -->
+    <string name="onb_tagline">Your notes, by pen, in plain files.</string>
+    <string name="onb_start">Get started</string>
+    <string name="onb_place_title">Where should your notes live?</string>
+    <string name="onb_place_device">On this device</string>
+    <string name="onb_place_device_detail">A new library. You can turn on sync later.</string>
+    <string name="onb_place_folder">In a folder you choose</string>
+    <string name="onb_place_folder_detail">Such as an Obsidian vault, or a folder a cloud app keeps in sync.</string>
+    <string name="onb_place_pair">From another device</string>
+    <string name="onb_place_pair_detail">Pair with it, and its library comes here.</string>
+    <string name="onb_continue">Continue</string>
+    <string name="onb_sync_title">Sync your notes?</string>
+    <string name="onb_sync_body">Sync is off. Your notes are only on this device. Turn it on to have them on your other tablets and phones too.</string>
+    <string name="onb_sync_setup">Set up sync</string>
+    <string name="onb_later">Later</string>
+    <string name="onb_show_again">Show the welcome again</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_page_pen">Pen and canvas</string>
+    <string name="settings_page_notes">Notes and tasks</string>
+    <string name="settings_page_audio">Audio, speech and AI</string>
 </resources>

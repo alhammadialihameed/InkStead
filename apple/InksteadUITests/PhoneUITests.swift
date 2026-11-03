@@ -22,6 +22,8 @@ final class PhoneUITests: XCTestCase {
     func testNotesTabPinsAFolderAndTheEditorFits() {
         let app = XCUIApplication()
         app.launchArguments = ["-demo.seed", "-ui.language", "en", "-AppleLanguages", "(en)"]
+        // UI-15: past the first run.
+        app.launchArguments += ["-ui.onboarding.completed", "YES"]
         app.launch()
 
         // Tabs from an earlier run come back over the library.

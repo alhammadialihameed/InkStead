@@ -118,6 +118,8 @@ final class AccessibilityUITests: XCTestCase {
         }
         let app = XCUIApplication()
         app.launchArguments += arguments
+        // UI-15: past the first run.
+        app.launchArguments += ["-ui.onboarding.completed", "YES"]
         app.launch()
         if UIDevice.current.userInterfaceIdiom != .pad {
             app.tabBars.buttons["Notes"].tap()

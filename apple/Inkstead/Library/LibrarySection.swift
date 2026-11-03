@@ -19,8 +19,9 @@ enum LibrarySection: String, CaseIterable, Identifiable, Hashable {
 
     /// Top group of the sidebar: Recent, Pinned, All notes.
     static let libraryGroup: [LibrarySection] = [.recent, .pinned, .allNotes]
-    /// Bottom group of the sidebar: Voice notes, Study, Tasks, Trash.
-    static let toolGroup: [LibrarySection] = [.voiceNotes, .study, .tasks, .trash]
+    /// Bottom group of the sidebar: Voice notes, Study, Tasks. Today, todo.txt
+    /// and calendar.txt follow Tasks, and Trash comes last, as on Android.
+    static let toolGroup: [LibrarySection] = [.voiceNotes, .study, .tasks]
 
     var title: LocalizedStringKey {
         switch self {
@@ -50,18 +51,18 @@ enum LibrarySection: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// What the empty screen says until the feature exists.
+    /// What the empty place says (UI-16).
     var placeholderMessage: LocalizedStringKey {
         switch self {
         case .search: "Search finds typed text and handwriting in every note."
-        case .recent: "Notes you opened lately show up here."
-        case .pinned: "Pin a note to keep it here."
+        case .recent: "Notes you open show up here."
+        case .pinned: "Pin notes to see them here."
         case .allNotes: "Notebooks, markdown notes, PDFs and ePubs show up here."
-        case .tags: "Tags such as #physics from all your notes show up here."
-        case .voiceNotes: "Recordings and their transcripts show up here."
+        case .tags: "Use #tags in your notes."
+        case .voiceNotes: "Record while you write."
         case .study: "Flashcard decks and reviews show up here."
         case .tasks: "Open tasks from every note show up here."
-        case .trash: "Deleted notes stay here for 30 days."
+        case .trash: "The trash is empty."
         }
     }
 }

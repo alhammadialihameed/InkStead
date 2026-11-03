@@ -5,7 +5,7 @@ import { LibraryItem } from 'libinkstead_ohos.so';
 import { edges } from '../common/Format';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, LineHeight, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkIcon } from './InkIcon';
 import { ItemGlyph } from '../looks/LooksViews';
 
@@ -244,12 +244,18 @@ export struct UndoBar {
   }
 }
 
-/** UI-16: one short sentence and at most two actions, neutral tone. */
+/**
+ * UI-16: an icon, one short sentence (with an optional line under it) and at most two actions (one
+ * primary), in a neutral tone. The same parts and sizes as the iPad's InkEmptyState and Android's
+ * EmptyState.
+ */
 @Component
 export struct EmptyState {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.eink') eink: boolean = false;
   @Prop icon: string = IconPaths.note;
   @Prop message: ResourceStr = '';
+  @Prop detail: ResourceStr = '';
   @Prop primaryLabel: ResourceStr = '';
   @Prop secondaryLabel: ResourceStr = '';
   onPrimary: () => void = () => {
@@ -258,35 +264,55 @@ export struct EmptyState {
   };
 
   build() {
-    Column({ space: Spacing.s4 }) {
-      InkIcon({ path: this.icon, color: this.c().outlineStrong, iconSize: 40 })
+    Column({ space: Spacing.s3 }) {
+      // E-ink mode shows only the text and the buttons (UI-16).
+      if (!this.eink) {
+        InkIcon({ path: this.icon, color: this.c().onSurfaceMuted, iconSize: 48 })
+      }
       Text(this.message)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurfaceMuted)
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
+        .lineHeight(LineHeight.headline)
+        .fontColor(this.c().onSurface)
         .textAlign(TextAlign.Center)
+      if (this.hasLabel(this.detail)) {
+        Text(this.detail)
+          .fontSize(TypeSize.subhead)
+          .lineHeight(LineHeight.subhead)
+          .fontColor(this.c().onSurfaceMuted)
+          .textAlign(TextAlign.Center)
+      }
       if (this.hasLabel(this.primaryLabel) || this.hasLabel(this.secondaryLabel)) {
-        Row({ space: Spacing.s3 }) {
+        Row({ space: Spacing.s2 }) {
           if (this.hasLabel(this.primaryLabel)) {
             Button(this.primaryLabel, { type: ButtonType.Capsule })
+              .fontSize(TypeSize.callout)
+              .fontWeight(FontWeights.callout)
               .fontColor(this.c().onAccent)
               .backgroundColor(this.c().accent)
               .height(Size.hitTarget)
+              .padding({ left: Spacing.s4, right: Spacing.s4 })
               .onClick(() => this.onPrimary())
               .id('emptyPrimary')
           }
           if (this.hasLabel(this.secondaryLabel)) {
             Button(this.secondaryLabel, { type: ButtonType.Capsule })
+              .fontSize(TypeSize.callout)
+              .fontWeight(FontWeights.callout)
               .fontColor(this.c().accent)
-              .backgroundColor(this.c().surfaceSunken)
+              .backgroundColor(Color.Transparent)
               .height(Size.hitTarget)
+              .padding({ left: Spacing.s4, right: Spacing.s4 })
               .onClick(() => this.onSecondary())
               .id('emptySecondary')
           }
         }
+        .margin({ top: Spacing.s2 })
       }
     }
     .width('100%')
     .layoutWeight(1)
+    .constraintSize({ maxWidth: 420 })
     .padding(Spacing.s8)
     .justifyContent(FlexAlign.Center)
   }

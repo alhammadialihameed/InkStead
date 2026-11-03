@@ -1226,7 +1226,7 @@
     },
     {
       "name": "choose_hosted",
-      "value": "Inkstead Sync"
+      "value": "Sync Plus"
     },
     {
       "name": "choose_hosted_sub",
@@ -1871,6 +1871,78 @@
     {
       "name": "audio_rename_title",
       "value": "Geef de opname een naam"
+    },
+    {
+      "name": "onb_tagline",
+      "value": "Je notities, met de pen, in gewone bestanden."
+    },
+    {
+      "name": "onb_start",
+      "value": "Aan de slag"
+    },
+    {
+      "name": "onb_place_title",
+      "value": "Waar komen je notities?"
+    },
+    {
+      "name": "onb_place_device",
+      "value": "Op dit apparaat"
+    },
+    {
+      "name": "onb_place_device_detail",
+      "value": "Een nieuwe bibliotheek. Synchronisatie kan later."
+    },
+    {
+      "name": "onb_place_folder",
+      "value": "In een map die je kiest"
+    },
+    {
+      "name": "onb_place_folder_detail",
+      "value": "Zoals een Obsidian-vault, of een map die een cloud-app bijhoudt."
+    },
+    {
+      "name": "onb_place_pair",
+      "value": "Van een ander apparaat"
+    },
+    {
+      "name": "onb_place_pair_detail",
+      "value": "Koppel ermee, dan komt de bibliotheek hierheen."
+    },
+    {
+      "name": "onb_continue",
+      "value": "Doorgaan"
+    },
+    {
+      "name": "onb_sync_title",
+      "value": "Je notities synchroniseren?"
+    },
+    {
+      "name": "onb_sync_body",
+      "value": "Synchronisatie staat uit. Je notities staan alleen op dit apparaat. Zet haar aan om ze ook op je andere tablets en telefoons te hebben."
+    },
+    {
+      "name": "onb_sync_setup",
+      "value": "Synchronisatie instellen"
+    },
+    {
+      "name": "onb_later",
+      "value": "Later"
+    },
+    {
+      "name": "onb_show_again",
+      "value": "Welkom opnieuw tonen"
+    },
+    {
+      "name": "settings_general",
+      "value": "Algemeen"
+    },
+    {
+      "name": "settings_privacy",
+      "value": "Privacy"
+    },
+    {
+      "name": "empty_pinned",
+      "value": "Zet notities vast om ze hier te zien."
     }
   ]
 }

@@ -439,7 +439,7 @@
     <!-- LAN and own cloud sync (M2b part 2) -->
     <string name="sync_choose_title">اختر طريقة المزامنة</string>
     <string name="sync_choose_e2e">كل خيار مشفّر من طرف إلى طرف. لا أحد، ولا نحن، يستطيع قراءة ملاحظاتك.</string>
-    <string name="sync_option_inkstead">Inkstead Sync</string>
+    <string name="sync_option_inkstead">Sync Plus</string>
     <string name="sync_option_inkstead_detail">أقل من ثانية، عبر خوادم Inkstead</string>
     <string name="sync_option_cloud">سحابتك الخاصة</string>
     <string name="sync_option_cloud_detail">بضع ثوانٍ · مجانًا</string>
@@ -569,4 +569,25 @@
     <string name="doc_tool_select">تحديد النص</string>
     <string name="doc_tool_excerpt">قلم الاقتباس</string>
     <string name="doc_typography">النص والمظهر</string>
+
+    <!-- UI-15: the first run, and Settings in the order of UI-03. -->
+    <string name="onb_tagline">ملاحظاتك، بالقلم، في ملفات عادية.</string>
+    <string name="onb_start">ابدأ</string>
+    <string name="onb_place_title">أين تُحفظ ملاحظاتك؟</string>
+    <string name="onb_place_device">على هذا الجهاز</string>
+    <string name="onb_place_device_detail">مكتبة جديدة. يمكنك تشغيل المزامنة لاحقًا.</string>
+    <string name="onb_place_folder">في مجلد تختاره</string>
+    <string name="onb_place_folder_detail">مثل خزنة Obsidian، أو مجلد يزامنه تطبيق سحابي.</string>
+    <string name="onb_place_pair">من جهاز آخر</string>
+    <string name="onb_place_pair_detail">اقرن الجهازين لتصل مكتبته إلى هنا.</string>
+    <string name="onb_continue">متابعة</string>
+    <string name="onb_sync_title">مزامنة ملاحظاتك؟</string>
+    <string name="onb_sync_body">المزامنة متوقفة. ملاحظاتك على هذا الجهاز فقط. شغّلها لتجدها على أجهزتك اللوحية وهواتفك الأخرى أيضًا.</string>
+    <string name="onb_sync_setup">إعداد المزامنة</string>
+    <string name="onb_later">لاحقًا</string>
+    <string name="onb_show_again">عرض الترحيب مرة أخرى</string>
+    <string name="settings_privacy">الخصوصية</string>
+    <string name="settings_page_pen">القلم واللوحة</string>
+    <string name="settings_page_notes">الملاحظات والمهام</string>
+    <string name="settings_page_audio">الصوت والكلام والذكاء الاصطناعي</string>
 </resources>

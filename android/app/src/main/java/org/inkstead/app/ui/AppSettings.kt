@@ -144,6 +144,15 @@ class AppSettings(private val prefs: SharedPreferences?) {
         display.applySynced(read)
     }
 
+    /** UI-15: whether the first run was finished or skipped on this device. */
+    var onboardingCompleted: Boolean by mutableStateOf(read(KEY_ONBOARDING) == "true")
+        private set
+
+    fun updateOnboardingCompleted(done: Boolean) {
+        onboardingCompleted = done
+        write(KEY_ONBOARDING, done.toString())
+    }
+
     fun folderView(path: String): FolderView = FolderView.decode(read(KEY_FOLDER + path))
 
     fun setFolderView(path: String, view: FolderView) = write(KEY_FOLDER + path, view.encode())
@@ -156,6 +165,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
         private const val PREFS = "inkstead.settings"
         private const val KEY_THEME = "theme"
         private const val KEY_DARK_PAGES = "ui.theme.darkPages"
+        private const val KEY_ONBOARDING = "ui.onboarding.completed"
         private const val KEY_FOLDER = "folderView:"
         private const val KEY_NOTE_VIEW = "noteView:"
 

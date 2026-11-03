@@ -157,6 +157,15 @@ export class DeviceSettings {
     DeviceSettings.write('sync.lanEnabled', enabled);
   }
 
+  /** UI-15: whether the first run (welcome, library, sync) was finished or skipped on this device. */
+  static onboardingCompleted(): boolean {
+    return DeviceSettings.read('ui.onboarding.completed');
+  }
+
+  static setOnboardingCompleted(done: boolean): void {
+    DeviceSettings.write('ui.onboarding.completed', done);
+  }
+
   /** The one-time "Let others know you are recording" notice (AUD-01), once per install. */
   static micNoticeShown(): boolean {
     return DeviceSettings.read('audio.noticeShown');

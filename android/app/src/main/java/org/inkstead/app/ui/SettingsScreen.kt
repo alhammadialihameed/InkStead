@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -44,8 +49,10 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 
 /**
- * Settings (UI-03): General (language), Appearance (theme), Sync and devices, Backup, and About
- * with the core version. Changes apply at once; there is no Save button.
+ * Settings (UI-03), in the spec's order: General (language, the welcome again), Appearance, this
+ * device's display, pages for the pen, notes and tasks, and audio and AI, Study, Sync and devices
+ * with the library's place and backup, Privacy (encrypted notes, app lock, crash reports), and
+ * About with the core version. Changes apply at once; there is no Save button.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,14 +65,18 @@ fun SettingsScreen(
     onOpenEncryption: () -> Unit = {},
     onOpenAppLock: () -> Unit = {},
     onOpenLocation: () -> Unit = {},
+    onShowWelcome: () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
+    // Long groups open as a page of their own, as on the iPad, so the first page stays short.
+    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    BackHandler(enabled = page != null) { page = null }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge) },
+                title = { Text(stringResource(page?.title ?: R.string.settings), style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { if (page != null) page = null else onBack() }) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
                     }
                 },
@@ -90,162 +101,195 @@ fun SettingsScreen(
                     .widthIn(max = 640.dp)
                     .padding(horizontal = Spacing.s4),
             ) {
-                Group(title = stringResource(R.string.settings_general)) {
-                    Text(
-                        stringResource(R.string.settings_language),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = ink.onSurface,
-                        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
-                    )
-                    Text(
-                        stringResource(R.string.settings_language_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ink.onSurfaceMuted,
-                        modifier = Modifier.padding(horizontal = Spacing.s4),
-                    )
-                    val language = settings.language
-                    LanguageChoice.entries.forEach { choice ->
-                        ChoiceRow(
-                            label = languageLabel(choice),
-                            selected = choice == language,
-                            onClick = { settings.updateLanguage(choice) },
-                            tag = "language-${choice.name}",
+                when (page) {
+                    SettingsPage.Pen -> org.inkstead.app.canvas.CanvasSettingsSection()
+                    // M6: blocks, templates and daily notes, tasks, todo.txt and calendar.txt, slides, capture.
+                    SettingsPage.Notes -> org.inkstead.app.knowledge.KnowledgeSettingsSection()
+                    SettingsPage.Audio -> {
+                        // M5: recording and playback (AUD-01 to AUD-06).
+                        org.inkstead.app.audio.AudioSettingsSection(
+                            androidx.compose.runtime.remember {
+                                org.inkstead.app.editor.InkRepository.sharedOrNull()?.let { repo ->
+                                    runCatching { org.inkstead.app.audio.AudioBridge.support?.library(repo.library) }.getOrNull()
+                                }
+                            },
                         )
-                    }
-                }
-                Group(title = stringResource(R.string.settings_appearance)) {
-                    Text(
-                        stringResource(R.string.settings_theme),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = ink.onSurface,
-                        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
-                    )
-                    listOf(
-                        ThemeChoice.System to R.string.theme_system,
-                        ThemeChoice.Light to R.string.theme_light,
-                        ThemeChoice.Dark to R.string.theme_dark,
-                    ).forEach { (choice, label) ->
-                        ChoiceRow(
-                            label = stringResource(label),
-                            selected = settings.theme == choice,
-                            onClick = { settings.updateTheme(choice) },
-                            tag = "theme-${choice.name}",
+                        // M5: voice notes, transcription and speech models (AUD-07 to AUD-09).
+                        org.inkstead.app.speech.SpeechSettingsSection(
+                            androidx.compose.runtime.remember {
+                                org.inkstead.app.editor.InkRepository.sharedOrNull()?.let { repo ->
+                                    runCatching { org.inkstead.app.speech.SpeechBridge.support?.library(repo.library) }.getOrNull()
+                                }
+                            },
                         )
+                        // M5: the AI engine, summaries, questions, privacy and the AI log (AUD-15 to AUD-20).
+                        org.inkstead.app.ai.AiSettingsSection(androidx.compose.runtime.remember { org.inkstead.app.ai.AiBridge.shared() })
                     }
-                    Text(
-                        stringResource(R.string.settings_dark_pages),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = ink.onSurface,
-                        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
-                    )
-                    listOf(
-                        DarkPages.Paper to R.string.dark_pages_paper,
-                        DarkPages.Tinted to R.string.dark_pages_tinted,
-                    ).forEach { (choice, label) ->
-                        ChoiceRow(
-                            label = stringResource(label),
-                            selected = settings.darkPages == choice,
-                            onClick = { settings.updateDarkPages(choice) },
-                            tag = "darkPages-${choice.name}",
-                        )
-                    }
-                }
-                // M9: eye comfort, the toolbar and e-ink mode.
-                org.inkstead.app.display.DisplaySettingsSection(settings.display)
-                // M6: blocks, templates and daily notes, tasks, todo.txt and calendar.txt, slides, capture.
-                org.inkstead.app.knowledge.KnowledgeSettingsSection()
-                Group(title = null) {
-                    SettingRow(
-                        R.string.settings_sync_and_devices,
-                        value = null,
-                        modifier = Modifier.clickable(role = Role.Button, onClick = onOpenSync).testTag("settingsSync"),
-                        chevron = true,
-                    )
-                    // M8: libraries in cloud folders. Not offered by a core without them.
-                    if (org.inkstead.app.cloudfolder.CloudFolderSync.available) {
-                        HorizontalDivider(color = ink.outline)
-                        val location = org.inkstead.app.cloudfolder.CloudFolderSync.location
-                        SettingRow(
-                            R.string.location_title,
-                            value = location?.name?.let { "⁨$it⁩" } ?: stringResource(R.string.location_on_device),
-                            modifier = Modifier.clickable(role = Role.Button, onClick = onOpenLocation).testTag("settingsLocation"),
-                            chevron = true,
-                            icon = R.drawable.ic_folder,
-                        )
-                    }
-                    // M8: backups to WebDAV or Nextcloud (SYN-19). Not offered by a core without them.
-                    if (org.inkstead.app.backup.BackupBridge.support != null) {
-                        HorizontalDivider(color = ink.outline)
-                        SettingRow(
-                            R.string.backup_title,
-                            value = null,
-                            modifier = Modifier.clickable(role = Role.Button, onClick = onOpenBackup).testTag("settingsBackup"),
-                            chevron = true,
-                        )
-                    }
-                    // M8: encrypted notes (SYN-23). Not offered by a core without them.
-                    val encryption = org.inkstead.app.encryption.LocalEncryption.current
-                    if (encryption != null && encryption.model.available) {
-                        HorizontalDivider(color = ink.outline)
-                        SettingRow(
-                            R.string.enc_settings_title,
-                            value = stringResource(org.inkstead.app.encryption.encryptionValue(encryption.model.status)),
-                            modifier = Modifier.clickable(role = Role.Button, onClick = onOpenEncryption).testTag("settingsEncryption"),
-                            chevron = true,
-                            icon = R.drawable.ic_lock,
-                        )
-                    }
-                    // M9: the app lock of this device (UI-26).
-                    HorizontalDivider(color = ink.outline)
-                    val appContext = androidx.compose.ui.platform.LocalContext.current
-                    val appLock = androidx.compose.runtime.remember { org.inkstead.app.encryption.AppLockController.of(appContext) }
-                    SettingRow(
-                        R.string.applock_title,
-                        value = stringResource(if (appLock.settings.on) R.string.enc_on else R.string.enc_value_off),
-                        modifier = Modifier.clickable(role = Role.Button, onClick = onOpenAppLock).testTag("settingsAppLock"),
-                        chevron = true,
-                        icon = R.drawable.ic_lock,
-                    )
-                }
-                org.inkstead.app.canvas.CanvasSettingsSection()
-                // M7: the study timer and focus mode (LRN-09, LRN-10).
-                org.inkstead.app.study.TimerSettingsSection()
-                // M5: recording and playback (AUD-01 to AUD-06).
-                org.inkstead.app.audio.AudioSettingsSection(
-                    androidx.compose.runtime.remember {
-                        org.inkstead.app.editor.InkRepository.sharedOrNull()?.let { repo ->
-                            runCatching { org.inkstead.app.audio.AudioBridge.support?.library(repo.library) }.getOrNull()
+                    null -> {
+                        Group(title = stringResource(R.string.settings_general)) {
+                            Text(
+                                stringResource(R.string.settings_language),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = ink.onSurface,
+                                modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
+                            )
+                            Text(
+                                stringResource(R.string.settings_language_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ink.onSurfaceMuted,
+                                modifier = Modifier.padding(horizontal = Spacing.s4),
+                            )
+                            val language = settings.language
+                            LanguageChoice.entries.forEach { choice ->
+                                ChoiceRow(
+                                    label = languageLabel(choice),
+                                    selected = choice == language,
+                                    onClick = { settings.updateLanguage(choice) },
+                                    tag = "language-${choice.name}",
+                                )
+                            }
+                            // UI-15: the first run again.
+                            HorizontalDivider(color = ink.outline)
+                            SettingRow(
+                                R.string.onb_show_again,
+                                value = null,
+                                modifier = Modifier.clickable(role = Role.Button, onClick = onShowWelcome).testTag("settingsWelcome"),
+                                chevron = true,
+                            )
                         }
-                    },
-                )
-                // M5: voice notes, transcription and speech models (AUD-07 to AUD-09).
-                org.inkstead.app.speech.SpeechSettingsSection(
-                    androidx.compose.runtime.remember {
-                        org.inkstead.app.editor.InkRepository.sharedOrNull()?.let { repo ->
-                            runCatching { org.inkstead.app.speech.SpeechBridge.support?.library(repo.library) }.getOrNull()
+                        Group(title = stringResource(R.string.settings_appearance)) {
+                            Text(
+                                stringResource(R.string.settings_theme),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = ink.onSurface,
+                                modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
+                            )
+                            listOf(
+                                ThemeChoice.System to R.string.theme_system,
+                                ThemeChoice.Light to R.string.theme_light,
+                                ThemeChoice.Dark to R.string.theme_dark,
+                            ).forEach { (choice, label) ->
+                                ChoiceRow(
+                                    label = stringResource(label),
+                                    selected = settings.theme == choice,
+                                    onClick = { settings.updateTheme(choice) },
+                                    tag = "theme-${choice.name}",
+                                )
+                            }
+                            Text(
+                                stringResource(R.string.settings_dark_pages),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = ink.onSurface,
+                                modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
+                            )
+                            listOf(
+                                DarkPages.Paper to R.string.dark_pages_paper,
+                                DarkPages.Tinted to R.string.dark_pages_tinted,
+                            ).forEach { (choice, label) ->
+                                ChoiceRow(
+                                    label = stringResource(label),
+                                    selected = settings.darkPages == choice,
+                                    onClick = { settings.updateDarkPages(choice) },
+                                    tag = "darkPages-${choice.name}",
+                                )
+                            }
                         }
-                    },
-                )
-
-                // M9: crash reports, only with consent (PLT-14).
-                org.inkstead.app.crash.CrashSettingsSection()
-                // M5: the AI engine, summaries, questions, privacy and the AI log (AUD-15 to AUD-20).
-                org.inkstead.app.ai.AiSettingsSection(androidx.compose.runtime.remember { org.inkstead.app.ai.AiBridge.shared() })
-                Group(title = stringResource(R.string.settings_about)) {
-                    SettingRow(R.string.about_app_version, BuildConfig.VERSION_NAME)
-                    HorizontalDivider(color = ink.outline)
-                    val core = if (coreVersion.isNative) {
-                        coreVersion.value
-                    } else {
-                        stringResource(R.string.about_core_stub, coreVersion.value)
+                        // M9: eye comfort, the toolbar and e-ink mode.
+                        org.inkstead.app.display.DisplaySettingsSection(settings.display)
+                        Group(title = null) {
+                            SettingsPage.entries.forEachIndexed { i, entry ->
+                                if (i > 0) HorizontalDivider(color = ink.outline)
+                                SettingRow(
+                                    entry.title,
+                                    value = null,
+                                    modifier = Modifier.clickable(role = Role.Button) { page = entry }.testTag("settings-${entry.name}"),
+                                    chevron = true,
+                                )
+                            }
+                        }
+                        // M7: the study timer and focus mode (LRN-09, LRN-10).
+                        org.inkstead.app.study.TimerSettingsSection()
+                        Group(title = null) {
+                            SettingRow(
+                                R.string.settings_sync_and_devices,
+                                value = null,
+                                modifier = Modifier.clickable(role = Role.Button, onClick = onOpenSync).testTag("settingsSync"),
+                                chevron = true,
+                            )
+                            // M8: libraries in cloud folders. Not offered by a core without them.
+                            if (org.inkstead.app.cloudfolder.CloudFolderSync.available) {
+                                HorizontalDivider(color = ink.outline)
+                                val location = org.inkstead.app.cloudfolder.CloudFolderSync.location
+                                SettingRow(
+                                    R.string.location_title,
+                                    value = location?.name?.let { "⁨$it⁩" } ?: stringResource(R.string.location_on_device),
+                                    modifier = Modifier.clickable(role = Role.Button, onClick = onOpenLocation).testTag("settingsLocation"),
+                                    chevron = true,
+                                    icon = R.drawable.ic_folder,
+                                )
+                            }
+                            // M8: backups to WebDAV or Nextcloud (SYN-19). Not offered by a core without them.
+                            if (org.inkstead.app.backup.BackupBridge.support != null) {
+                                HorizontalDivider(color = ink.outline)
+                                SettingRow(
+                                    R.string.backup_title,
+                                    value = null,
+                                    modifier = Modifier.clickable(role = Role.Button, onClick = onOpenBackup).testTag("settingsBackup"),
+                                    chevron = true,
+                                )
+                            }
+                        }
+                        // M8 and M9: what keeps notes private, together (UI-03).
+                        Group(title = stringResource(R.string.settings_privacy)) {
+                            // M8: encrypted notes (SYN-23). Not offered by a core without them.
+                            val encryption = org.inkstead.app.encryption.LocalEncryption.current
+                            if (encryption != null && encryption.model.available) {
+                                SettingRow(
+                                    R.string.enc_settings_title,
+                                    value = stringResource(org.inkstead.app.encryption.encryptionValue(encryption.model.status)),
+                                    modifier = Modifier.clickable(role = Role.Button, onClick = onOpenEncryption).testTag("settingsEncryption"),
+                                    chevron = true,
+                                    icon = R.drawable.ic_lock,
+                                )
+                            }
+                            // M9: the app lock of this device (UI-26).
+                            if (encryption != null && encryption.model.available) HorizontalDivider(color = ink.outline)
+                            val appContext = androidx.compose.ui.platform.LocalContext.current
+                            val appLock = androidx.compose.runtime.remember { org.inkstead.app.encryption.AppLockController.of(appContext) }
+                            SettingRow(
+                                R.string.applock_title,
+                                value = stringResource(if (appLock.settings.on) R.string.enc_on else R.string.enc_value_off),
+                                modifier = Modifier.clickable(role = Role.Button, onClick = onOpenAppLock).testTag("settingsAppLock"),
+                                chevron = true,
+                                icon = R.drawable.ic_lock,
+                            )
+                        }
+                        // M9: crash reports, only with consent (PLT-14).
+                        org.inkstead.app.crash.CrashSettingsSection()
+                        Group(title = stringResource(R.string.settings_about)) {
+                            SettingRow(R.string.about_app_version, BuildConfig.VERSION_NAME)
+                            HorizontalDivider(color = ink.outline)
+                            val core = if (coreVersion.isNative) {
+                                coreVersion.value
+                            } else {
+                                stringResource(R.string.about_core_stub, coreVersion.value)
+                            }
+                            SettingRow(R.string.about_core_version, core, Modifier.testTag("coreVersion"))
+                            HorizontalDivider(color = ink.outline)
+                            SettingRow(R.string.about_license, stringResource(R.string.about_license_value))
+                        }
                     }
-                    SettingRow(R.string.about_core_version, core, Modifier.testTag("coreVersion"))
-                    HorizontalDivider(color = ink.outline)
-                    SettingRow(R.string.about_license, stringResource(R.string.about_license_value))
                 }
             }
         }
     }
+}
+
+/** The groups of Settings that open as a page of their own. */
+private enum class SettingsPage(@StringRes val title: Int) {
+    Pen(R.string.settings_page_pen),
+    Notes(R.string.settings_page_notes),
+    Audio(R.string.settings_page_audio),
 }
 
 /** Language names are shown in their own language, except "System". */

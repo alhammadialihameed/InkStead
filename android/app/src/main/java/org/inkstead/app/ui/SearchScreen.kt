@@ -216,7 +216,7 @@ fun SearchScreen(
         val all = found?.hits.orEmpty()
         val shown = state.tab.filter(all)
         when {
-            found == null && recent.isEmpty() -> EmptyState(stringResource(if (everywhere) R.string.search_hint_everywhere else R.string.search_hint))
+            found == null && recent.isEmpty() -> EmptyState(stringResource(if (everywhere) R.string.search_hint_everywhere else R.string.search_hint), icon = R.drawable.ic_search)
             found == null -> LazyColumn(Modifier.fillMaxSize()) {
                 item { SectionLabel(stringResource(R.string.recent)) }
                 items(recent, key = { it.path }) { item ->
@@ -224,7 +224,8 @@ fun SearchScreen(
                 }
             }
             shown.isEmpty() -> EmptyState(
-                if (all.isNotEmpty()) stringResource(R.string.search_nothing_in_tab) else stringResource(R.string.search_nothing_found, isolate(query.trim())),
+                icon = R.drawable.ic_search,
+                text = if (all.isNotEmpty()) stringResource(R.string.search_nothing_in_tab) else stringResource(R.string.search_nothing_found, isolate(query.trim())),
                 secondary = when {
                     all.isNotEmpty() -> stringResource(R.string.search_tab_all) to { state.tab = SearchTab.All }
                     SearchSyntax.kindOf(query) != null -> stringResource(R.string.search_clear_filters) to { query = SearchSyntax.toggleKind(query, SearchSyntax.kindOf(query)!!) }
