@@ -3,10 +3,6 @@
 package org.inkstead.app.study
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,6 +58,8 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.inkPopIn
+import org.inkstead.app.design.inkPopOut
 import kotlin.math.abs
 
 /**
@@ -82,8 +80,8 @@ fun BoxScope.StudyTimerOverlay() {
     }
     AnimatedVisibility(
         visible = s.visible,
-        enter = fadeIn() + scaleIn(initialScale = 0.9f),
-        exit = fadeOut() + scaleOut(targetScale = 0.9f),
+        enter = inkPopIn(),
+        exit = inkPopOut(),
         modifier = Modifier
             .align(alignment)
             // Clear of the title bars at the top and the pen tray at the bottom.

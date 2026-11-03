@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui.sync
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkDialog
+import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -66,7 +68,10 @@ fun SyncStatusCard(repository: InkRepository, onOpenSyncSettings: () -> Unit, on
             .padding(horizontal = Spacing.s2, vertical = Spacing.s1)
             .testTag("syncStatus"),
     ) {
-        Icon(painterResource(syncIcon(status)), contentDescription = null, tint = syncTint(status), modifier = Modifier.size(20.dp))
+        // The icon crossfades between states (design/motion.md, Sync status).
+        Crossfade(syncIcon(status) to syncTint(status), animationSpec = Motion.syncStatus.spec(), label = "syncIcon") { (icon, tint) ->
+            Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        }
         Column(Modifier.weight(1f).padding(start = Spacing.s2)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)

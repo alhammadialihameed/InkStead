@@ -4,8 +4,6 @@ package org.inkstead.app.reader
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +56,10 @@ import org.inkstead.app.R
 import org.inkstead.app.core.DocumentBridge
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.InkEdge
+import org.inkstead.app.design.InkTokens.Motion
+import org.inkstead.app.design.inkSlideIn
+import org.inkstead.app.design.inkSlideOut
 import org.inkstead.app.document.DocFiles
 import org.inkstead.app.document.DocRect
 import org.inkstead.app.document.DocumentNotebook
@@ -183,7 +185,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     }
     LaunchedEffect(toastSerial) {
         if (toast != null) {
-            delay(TOAST_MS)
+            delay(Motion.toastHold.toLong())
             toast = null
         }
     }
@@ -360,16 +362,18 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             }
             HorizontalDivider(color = ink.outline)
             Row(Modifier.weight(1f)) {
-                if (sidebar) {
-                    PdfSidebar(
-                        session = session,
-                        item = item,
-                        tab = sidebarTab,
-                        onTab = { sidebarTab = it },
-                        onEditHighlight = { h -> session.freshHighlight(h) { editing = it } },
-                        modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(320.dp),
-                    )
-                    if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                AnimatedVisibility(sidebar, enter = inkSlideIn(InkEdge.Start, Motion.panel), exit = inkSlideOut(InkEdge.Start, Motion.panel)) {
+                    Row(Modifier.fillMaxHeight()) {
+                        PdfSidebar(
+                            session = session,
+                            item = item,
+                            tab = sidebarTab,
+                            onTab = { sidebarTab = it },
+                            onEditHighlight = { h -> session.freshHighlight(h) { editing = it } },
+                            modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(320.dp),
+                        )
+                        if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    }
                 }
                 if (!(compact && sidebar)) {
                     Box(
@@ -447,7 +451,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                             verticalArrangement = Arrangement.spacedBy(Spacing.s3),
                             modifier = Modifier.align(Alignment.BottomCenter).padding(start = Spacing.s3, end = Spacing.s3, bottom = 18.dp),
                         ) {
-                            AnimatedVisibility(visible = toast != null, enter = fadeIn(), exit = fadeOut()) { ReaderToast(toast.orEmpty()) }
+                            AnimatedVisibility(visible = toast != null, enter = inkSlideIn(InkEdge.Bottom, Motion.toast), exit = inkSlideOut(InkEdge.Bottom, Motion.toast)) { ReaderToast(toast.orEmpty()) }
                             if (session.hasForm && session.fields.isNotEmpty()) {
                                 val count = formOrder(session.fields).size
                                 FormBar(
@@ -598,4 +602,3 @@ private fun marginHasInk(session: PdfSession, page: Int): Boolean {
 
 private class LookColors(val marginLine: Int, val hit: Int, val field: Int, val note: Int)
 
-private const val TOAST_MS = 2200L

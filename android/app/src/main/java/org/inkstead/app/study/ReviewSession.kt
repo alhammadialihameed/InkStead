@@ -6,8 +6,7 @@ import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.text.format.DateUtils
 import android.view.WindowManager
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,7 +61,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -99,6 +97,8 @@ import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.design.inkRevealIn
+import org.inkstead.app.design.inkRevealOut
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.knowledge.KbIconButton
 import kotlin.math.roundToInt
@@ -530,17 +530,12 @@ fun FlashcardView(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
-    val turn by animateFloatAsState(if (flipped) 360f else 0f, spring(dampingRatio = 0.86f, stiffness = 200f), label = "turn")
     val shape = RoundedCornerShape(Radius.xl)
     val turnLabel = stringResource(R.string.study_turn)
     Column(
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
         modifier = modifier
             .heightIn(min = 280.dp)
-            .graphicsLayer {
-                rotationY = turn
-                cameraDistance = 12 * density
-            }
             .shadow(6.dp, shape, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.06f))
             .background(ink.surfaceRaised, shape)
             .border(1.dp, ink.outline, shape)
@@ -568,12 +563,16 @@ fun FlashcardView(
             OcclusionCard(card, flipped, repository)
         } else {
             CardSide(if (flipped && card.isCloze) card.back else card.front, card.path, repository, cloze = card.isCloze)
-            if (flipped && !card.isCloze) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                    Text(stringResource(R.string.study_answer_label), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.accent)
-                    Box(Modifier.weight(1f).height(1.dp).background(ink.outline))
+            // The answer appears below the question, as on the iPad and HarmonyOS; the card
+            // doesn't turn over (design/motion.md: no rotation or 3D).
+            AnimatedVisibility(visible = flipped && !card.isCloze, enter = inkRevealIn(), exit = inkRevealOut()) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                        Text(stringResource(R.string.study_answer_label), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.accent)
+                        Box(Modifier.weight(1f).height(1.dp).background(ink.outline))
+                    }
+                    CardSide(card.back, card.path, repository, prominent = false, modifier = Modifier.testTag("studyAnswer"))
                 }
-                CardSide(card.back, card.path, repository, prominent = false, modifier = Modifier.testTag("studyAnswer"))
             }
         }
         Spacer(Modifier.weight(1f, fill = false))

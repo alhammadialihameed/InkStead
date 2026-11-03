@@ -5,8 +5,6 @@ package org.inkstead.app.editor
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -50,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -88,9 +87,14 @@ import org.inkstead.app.canvas.ZoomWindowPane
 import org.inkstead.app.canvas.noticeText
 import org.inkstead.app.canvas.zoomFrameGuide
 import org.inkstead.app.design.InkDropdownMenu
+import org.inkstead.app.design.InkEdge
+import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.PopsIn
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.design.inkSlideIn
+import org.inkstead.app.design.inkSlideOut
 import org.inkstead.app.display.ToolbarPlacement
 import org.inkstead.app.history.pageId
 import org.inkstead.app.ink.EditorController
@@ -252,7 +256,7 @@ fun NotebookEditorScreen(
 
     LaunchedEffect(toastSerial) {
         if (toast != null) {
-            delay(TOAST_MS)
+            delay(Motion.toastHold.toLong())
             toast = null
         }
     }
@@ -422,7 +426,7 @@ fun NotebookEditorScreen(
             )
             if (!bare) HorizontalDivider(color = ink.outline)
             Row(Modifier.weight(1f)) {
-                if (panelOpen && !bare) {
+                AnimatedVisibility(panelOpen && !bare, enter = inkSlideIn(InkEdge.Start, Motion.panel), exit = inkSlideOut(InkEdge.Start, Motion.panel)) {
                     val panelModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(300.dp)
                     if (cv != null) {
                         CanvasSidebar(cv.canvas, cv.state, onOutlineHere = {
@@ -565,7 +569,7 @@ fun NotebookEditorScreen(
                                 .align(Alignment.BottomCenter)
                                 .padding(start = Spacing.s3, end = Spacing.s3, bottom = 18.dp),
                         ) {
-                            AnimatedVisibility(visible = toast != null, enter = fadeIn(), exit = fadeOut()) {
+                            AnimatedVisibility(visible = toast != null, enter = inkSlideIn(InkEdge.Bottom, Motion.toast), exit = inkSlideOut(InkEdge.Bottom, Motion.toast)) {
                                 Toast(toast.orEmpty())
                             }
                             if (cv != null && !reading) {
@@ -595,62 +599,68 @@ fun NotebookEditorScreen(
                                 if (state.tool == EditorTool.Tape) TapeBar(cv.canvas, cv.state)
                             }
                             state.selection?.let { sel ->
-                                if (cv != null) {
-                                    val clip = { pair: Pair<String, String>? -> pair?.let { copyToClipboard(context, it.first) }; Unit }
-                                    org.inkstead.app.workspace.LassoDragHandle(cv)
-                                    CanvasSelectionBar(
-                                        canvas = cv.canvas,
-                                        state = cv.state,
-                                        count = sel.size,
-                                        lockedSkipped = sel.lockedSkipped,
-                                        pages = state.pages,
-                                        currentPage = state.currentIndex,
-                                        actions = SelectionActions(
-                                            onDelete = { guarded { controller.deleteSelection() } },
-                                            onDone = { controller.clearSelection() },
-                                            onCopy = { guarded { clip(cv.canvas.copy()) } },
-                                            onCut = { guarded { clip(cv.canvas.cut()) } },
-                                            onCopyMermaid = { guarded { cv.canvas.mermaid()?.let { copyToClipboard(context, it, "mermaid") } } },
-                                            onLink = { cv.dialog = CanvasDialog.Link },
-                                            onCrop = { id -> cv.cropId = id; cv.dialog = CanvasDialog.Crop },
-                                            onMakeSticker = {
-                                                guarded {
-                                                    val lib = controller.canvasLibrary
-                                                    val packs = lib?.stickerPacks().orEmpty()
-                                                    val mine = packs.firstOrNull { !it.builtin }?.id ?: packs.firstOrNull()?.id
-                                                    if (lib != null && mine != null) {
-                                                        lib.stickerFromSelection(controller.notebookId, state.currentPage.id, sel.canvas, context.getString(R.string.cv_sticker_default_name), mine)
-                                                        show(context.getString(R.string.cv_notice_sticker_made))
-                                                    }
-                                                }
-                                            },
-                                            onEditText = sel.objects.singleOrNull()?.takeIf { id ->
-                                                controller.scene.objectOf(id)?.kind.let { it == org.inkstead.app.ink.ObjectKind.Text || it == org.inkstead.app.ink.ObjectKind.Table }
-                                            }?.let { id -> { controller.clearSelection(); cv.canvas.startEditing(id) } },
-                                            onMath = org.inkstead.app.math.MathActions.mathForSelection(cv, sel),
-                                            editMath = org.inkstead.app.math.MathActions.editForSelection(cv, sel),
-                                            onFlashcard = cards?.let { c ->
-                                                {
-                                                    cardScope.launch {
-                                                        if (!c.startFlashcard()) show(context.getString(R.string.study_nothing_selected))
-                                                    }
-                                                }
-                                            },
-                                            onOcclusion = cards?.let { c ->
-                                                {
-                                                    cardScope.launch {
-                                                        if (!c.startOcclusion()) show(context.getString(R.string.study_nothing_selected))
-                                                    }
-                                                }
-                                            },
-                                        ),
-                                    )
-                                } else {
-                                    SelectionBar(
-                                        count = sel.ids.size,
-                                        onDelete = { guarded { controller.deleteSelection() } },
-                                        onDone = { controller.clearSelection() },
-                                    )
+                                // The lasso menu fades in once the pen has lifted (design/motion.md).
+                                PopsIn(TransformOrigin(0.5f, 1f)) {
+                                    // A column like the one around it: the drag handle above the menu.
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                                        if (cv != null) {
+                                            val clip = { pair: Pair<String, String>? -> pair?.let { copyToClipboard(context, it.first) }; Unit }
+                                            org.inkstead.app.workspace.LassoDragHandle(cv)
+                                            CanvasSelectionBar(
+                                                canvas = cv.canvas,
+                                                state = cv.state,
+                                                count = sel.size,
+                                                lockedSkipped = sel.lockedSkipped,
+                                                pages = state.pages,
+                                                currentPage = state.currentIndex,
+                                                actions = SelectionActions(
+                                                    onDelete = { guarded { controller.deleteSelection() } },
+                                                    onDone = { controller.clearSelection() },
+                                                    onCopy = { guarded { clip(cv.canvas.copy()) } },
+                                                    onCut = { guarded { clip(cv.canvas.cut()) } },
+                                                    onCopyMermaid = { guarded { cv.canvas.mermaid()?.let { copyToClipboard(context, it, "mermaid") } } },
+                                                    onLink = { cv.dialog = CanvasDialog.Link },
+                                                    onCrop = { id -> cv.cropId = id; cv.dialog = CanvasDialog.Crop },
+                                                    onMakeSticker = {
+                                                        guarded {
+                                                            val lib = controller.canvasLibrary
+                                                            val packs = lib?.stickerPacks().orEmpty()
+                                                            val mine = packs.firstOrNull { !it.builtin }?.id ?: packs.firstOrNull()?.id
+                                                            if (lib != null && mine != null) {
+                                                                lib.stickerFromSelection(controller.notebookId, state.currentPage.id, sel.canvas, context.getString(R.string.cv_sticker_default_name), mine)
+                                                                show(context.getString(R.string.cv_notice_sticker_made))
+                                                            }
+                                                        }
+                                                    },
+                                                    onEditText = sel.objects.singleOrNull()?.takeIf { id ->
+                                                        controller.scene.objectOf(id)?.kind.let { it == org.inkstead.app.ink.ObjectKind.Text || it == org.inkstead.app.ink.ObjectKind.Table }
+                                                    }?.let { id -> { controller.clearSelection(); cv.canvas.startEditing(id) } },
+                                                    onMath = org.inkstead.app.math.MathActions.mathForSelection(cv, sel),
+                                                    editMath = org.inkstead.app.math.MathActions.editForSelection(cv, sel),
+                                                    onFlashcard = cards?.let { c ->
+                                                        {
+                                                            cardScope.launch {
+                                                                if (!c.startFlashcard()) show(context.getString(R.string.study_nothing_selected))
+                                                            }
+                                                        }
+                                                    },
+                                                    onOcclusion = cards?.let { c ->
+                                                        {
+                                                            cardScope.launch {
+                                                                if (!c.startOcclusion()) show(context.getString(R.string.study_nothing_selected))
+                                                            }
+                                                        }
+                                                    },
+                                                ),
+                                            )
+                                        } else {
+                                            SelectionBar(
+                                                count = sel.ids.size,
+                                                onDelete = { guarded { controller.deleteSelection() } },
+                                                onDone = { controller.clearSelection() },
+                                            )
+                                        }
+                                    }
                                 }
                             }
                             if (penBoxOpen && !reading) {
@@ -968,4 +978,3 @@ class PenPrefs(context: Context, private val firstPen: () -> Unit) : InkSurfaceV
     }
 }
 
-private const val TOAST_MS = 2200L

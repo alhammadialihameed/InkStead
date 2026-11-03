@@ -46,6 +46,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.PopsIn
 import org.inkstead.app.editor.InkSurfaceView
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.ViewTransform
@@ -105,7 +106,8 @@ fun rememberNotebookAudio(controller: EditorController, show: (String) -> Unit):
 fun AudioCapsuleItem(audio: NotebookAudio) {
     val live by AudioRecorder.live.collectAsState()
     val level by AudioRecorder.level.collectAsState()
-    live?.let { l -> RecordingCapsule(l, level, audio::time) { audio.recCardOpen = !audio.recCardOpen } }
+    // It pops in when a recording starts, like the iPad's capsule slides into the title bar.
+    live?.let { l -> PopsIn { RecordingCapsule(l, level, audio::time) { audio.recCardOpen = !audio.recCardOpen } } }
 }
 
 /** The microphone button for the title bar. */

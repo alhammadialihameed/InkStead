@@ -143,10 +143,13 @@ fun rememberElapsed(live: LiveRecording): Long {
 /**
  * The recording dot. It steps through a few brightness levels a few times a second instead of
  * animating every frame: a running recording is on screen for hours, and a 60 fps animation in
- * the title bar redraws the window all that time.
+ * the title bar redraws the window all that time. It holds still when animations are off
+ * ("Remove animations", e-ink mode), like the iPad's dot with Reduce Motion.
  */
 @Composable
 private fun PulseDot(color: Color, pulse: Boolean, size: androidx.compose.ui.unit.Dp) {
+    @Suppress("NAME_SHADOWING")
+    val pulse = pulse && org.inkstead.app.display.EinkMotion.scaleFactor > 0f
     var step by remember { mutableStateOf(0) }
     LaunchedEffect(pulse) {
         step = 0
