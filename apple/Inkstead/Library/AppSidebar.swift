@@ -40,6 +40,7 @@ struct AppSidebar: View {
                     SidebarCollabBlock()
                     group(LibrarySection.toolGroup)
                     KnowledgeSidebarBlock(selection: selection, onSelect: onSelect)
+                    group([.trash])
                     if typeSize.isAccessibilitySize { syncCard }
                 }
                 .padding(.top, Tokens.Spacing.s2)

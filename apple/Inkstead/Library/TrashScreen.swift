@@ -16,11 +16,7 @@ struct TrashScreen: View {
     var body: some View {
         Group {
             if isLoaded, items.isEmpty {
-                ContentUnavailableView {
-                    Label("Trash is empty", systemImage: "trash")
-                } description: {
-                    Text("Deleted notes stay here for 30 days.")
-                }
+                InkEmptyState(systemImage: "trash", title: "The trash is empty.", message: "Deleted notes stay here for 30 days.")
             } else {
                 List {
                     Section {

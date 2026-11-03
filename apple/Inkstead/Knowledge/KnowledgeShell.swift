@@ -71,7 +71,7 @@ struct KnowledgeSidebarBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             row(KnowledgePlace.today, title: KL.tr("Today"), icon: "sun.max")
-            row(KnowledgePlace.tasks, title: KL.tr("All tasks"), icon: "checklist")
+            // All tasks is the Tasks row above it.
             ForEach(KnowledgeSettings.shared.savedTaskViews.filter(\.showInSidebar)) { view in
                 row(KnowledgePlace.savedView(view.id), title: view.name, icon: view.icon, indent: true)
             }

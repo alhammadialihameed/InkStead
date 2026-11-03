@@ -678,29 +678,6 @@
         }
       }
     },
-    "All tasks": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All tasks"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alle taken"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "كل المهام"
-          }
-        }
-      }
-    },
     "Always": {
       "extractionState": "manual",
       "localizations": {

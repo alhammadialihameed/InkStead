@@ -28,6 +28,8 @@ final class DrawingUITests: XCTestCase {
 
         let app = XCUIApplication()
         app.launchArguments += ["-pen.fingerDrawing", "always"]
+        // UI-15: past the first run.
+        app.launchArguments += ["-ui.onboarding.completed", "YES"]
         app.launch()
 
         if !isPad {
@@ -74,6 +76,8 @@ final class DrawingUITests: XCTestCase {
             XCUIDevice.shared.orientation = .landscapeLeft
         }
         let app = XCUIApplication()
+        // UI-15: past the first run.
+        app.launchArguments += ["-ui.onboarding.completed", "YES"]
         app.launch()
         if !isPad {
             app.tabBars.buttons["Notes"].tap()

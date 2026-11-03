@@ -276,12 +276,11 @@ struct SearchScreen: View {
         if trimmed.isEmpty {
             recentList
         } else if shownHits.isEmpty, !isSearching, searchedQuery == trimmed {
-            ContentUnavailableView {
-                Label("Nothing found", systemImage: "magnifyingglass")
-            } description: {
-                Text(search: "Check the spelling, try another source tab, or remove a filter.")
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            InkEmptyState(
+                systemImage: "magnifyingglass",
+                title: Text(verbatim: SearchL10n.format("Nothing found for ‘%@’.", trimmed)),
+                message: Text(search: "Check the spelling, try another source tab, or remove a filter.")
+            )
         } else {
             resultList
         }

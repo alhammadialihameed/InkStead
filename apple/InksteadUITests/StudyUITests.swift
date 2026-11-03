@@ -69,6 +69,8 @@ final class StudyUITests: XCTestCase {
         if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += ["-demo.seed", "-ui.language", language, "-AppleLanguages", "(\(language))", "-AppleLocale", language]
+        // UI-15: past the first run.
+        app.launchArguments += ["-ui.onboarding.completed", "YES"]
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
         return app

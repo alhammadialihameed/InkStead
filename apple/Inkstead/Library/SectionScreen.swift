@@ -57,12 +57,7 @@ struct PlaceholderScreen: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        ContentUnavailableView {
-            Label(section.title, systemImage: section.systemImage)
-        } description: {
-            Text(section.placeholderMessage)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        InkEmptyState(systemImage: section.systemImage, title: section.placeholderMessage)
         .background(colors.surface)
         .navigationTitle(section.title)
     }

@@ -397,6 +397,29 @@
         }
       }
     },
+    "Nothing found for ‘%@’." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُعثر على شيء لـ«%@»."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing found for ‘%@’."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niets gevonden voor ‘%@’."
+          }
+        }
+      }
+    },
     "PDF" : {
       "extractionState" : "manual",
       "localizations" : {

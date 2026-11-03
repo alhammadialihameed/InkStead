@@ -13,6 +13,7 @@ struct PhoneRootView: View {
     @State private var store = LibraryStore()
     @State private var tab: PhoneTab = .today
     @State private var showsSettings = false
+    @State private var settingsPage: SettingsPage?
     @State private var notesNavigator = LibraryNavigator(rootFolder: nil)
 
     var body: some View {
@@ -77,8 +78,15 @@ struct PhoneRootView: View {
             tab = .notes
             notesNavigator.goToFolder(folder)
         }
-        .sheet(isPresented: $showsSettings) {
-            SettingsView()
+        // UI-15: the page the first run ended with.
+        .onChange(of: FirstRun.shared.requestedPage, initial: true) { _, page in
+            guard let page else { return }
+            FirstRun.shared.requestedPage = nil
+            settingsPage = page
+            showsSettings = true
+        }
+        .sheet(isPresented: $showsSettings, onDismiss: { settingsPage = nil }) {
+            SettingsView(page: settingsPage)
                 .environment(store)
                 .inkThemed()
                 .pairingRequestPrompt(store, isCovering: true)

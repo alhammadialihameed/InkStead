@@ -51,11 +51,7 @@ struct TagsScreen: View {
         let tree = TagNode.tree(store.tags)
         Group {
             if tree.isEmpty {
-                ContentUnavailableView {
-                    Label("No tags yet", systemImage: "tag")
-                } description: {
-                    Text("Tags such as #physics from all your notes show up here.")
-                }
+                InkEmptyState(systemImage: "tag", title: "Use #tags in your notes.")
             } else {
                 List(tree, children: \.children) { node in
                     Button {
@@ -119,11 +115,7 @@ struct RecentScreen: View {
     var body: some View {
         Group {
             if isLoaded, items.isEmpty {
-                ContentUnavailableView {
-                    Label("Nothing opened yet", systemImage: "clock")
-                } description: {
-                    Text("Notes you opened lately show up here.")
-                }
+                InkEmptyState(systemImage: "clock", title: "Notes you open show up here.")
             } else {
                 List(items) { entry in
                     Button { store.open(entry, from: L10n.tr("Recent")) } label: { EntryRow(entry: entry) }
