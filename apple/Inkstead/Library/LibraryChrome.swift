@@ -52,8 +52,10 @@ private struct LibraryChrome: ViewModifier {
         }
         if let request = window.request {
             // A window opened for an item (M9) starts on it.
+            store.presentedAtLaunch = true
             store.open(path: request.path, pageID: request.page)
         } else if let tab = workspace.active {
+            store.presentedAtLaunch = true
             store.open(path: tab.path, pageID: tab.page)
         } else if window.id != WorkspaceState.mainWindow {
             // Saved now, so the window is known to the core before its first tab.
@@ -65,6 +67,15 @@ private struct LibraryChrome: ViewModifier {
     private func tabMovedOut(_ request: InksteadWindows.Request) {
         guard request.from == window.id, let tab = workspace.tabs.first(where: { $0.path == request.path }) else { return }
         if !workspace.close(tab.id) { store.closePresented() }
+    }
+
+    /// The tile the open items grow out of and shrink back into: the item just
+    /// opened (the tabs follow it a moment later), else the front tab.
+    private var openTilePath: String {
+        if let presented = store.presented, presented.id != workspace.active?.item.id, let path = store.presentedPath {
+            return path
+        }
+        return workspace.active?.path ?? store.presentedPath ?? ""
     }
 
     /// A tab shows a locked notebook (PAG-25).
@@ -121,7 +132,7 @@ private struct LibraryChrome: ViewModifier {
                     .studyTimerOverlay()
                     .inkThemed()
                     .pairingRequestPrompt(store, isCovering: true)
-                    .inkOpenDestination(workspace.active?.path ?? store.presentedPath ?? "", in: openNamespace)
+                    .inkOpenDestination(openTilePath, in: openNamespace, fromTile: !store.presentedAtLaunch)
             }
             .onChange(of: store.presented) { _, item in
                 guard let item, item.id != workspace.active?.item.id else { return }

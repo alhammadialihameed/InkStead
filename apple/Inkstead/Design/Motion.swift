@@ -157,10 +157,12 @@ extension View {
         modifier(InkOpenSource(path: path))
     }
 
-    /// The open items, growing out of the tile of `path`.
+    /// The open items, growing out of the tile of `path`; without the zoom when
+    /// not `fromTile` (the open items brought back at launch, before the library
+    /// was on screen, where the zoom left the library under the status bar).
     @ViewBuilder
-    func inkOpenDestination(_ path: String, in namespace: Namespace.ID) -> some View {
-        if InkMotion.isOff {
+    func inkOpenDestination(_ path: String, in namespace: Namespace.ID, fromTile: Bool = true) -> some View {
+        if InkMotion.isOff || !fromTile {
             self
         } else {
             navigationTransition(.zoom(sourceID: path, in: namespace))

@@ -87,7 +87,14 @@ struct SyncHealthIcon: View {
                     .fill(health.background(colors))
             )
             .contentTransition(.symbolEffect(.replace))
+            // The arrows turn while data is moving, and only then (design/motion.md, Sync status).
+            .symbolEffect(.rotate, isActive: isMoving && !InkMotion.isOff && !InkMotion.isReduced)
             .accessibilityHidden(true)
+    }
+
+    private var isMoving: Bool {
+        if case .sending = health { return true }
+        return false
     }
 }
 

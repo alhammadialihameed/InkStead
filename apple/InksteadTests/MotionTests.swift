@@ -20,8 +20,7 @@ final class MotionTests: XCTestCase {
         XCTAssertEqual(Tokens.Motion.toastHold, 4)
     }
 
-    /// SwiftUI's own animations (`.default`, `.spring()`, `.move(edge:)`)
-    /// would move differently from the other apps and ignore Reduce Motion.
+    /// Rule 4: a toast waits while the pen is down.
     @MainActor
     func testToastsWaitWhileThePenIsDown() async {
         InkPen.shared.isDown = true
@@ -40,6 +39,8 @@ final class MotionTests: XCTestCase {
         XCTAssertEqual(ReminderBell.shared.count, before + 1)
     }
 
+    /// SwiftUI's own animations (`.default`, `.spring()`, `.move(edge:)`)
+    /// would move differently from the other apps and ignore Reduce Motion.
     func testTheAppAnimatesOnlyWithTheNamedAnimations() throws {
         let app = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
