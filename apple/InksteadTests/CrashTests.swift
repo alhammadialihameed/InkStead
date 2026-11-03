@@ -100,11 +100,26 @@ final class CrashTests: XCTestCase {
         let json = """
         {"callStacks":[{"threadAttributed":false,"callStackRootFrames":[{"binaryName":"Other","address":1}]},
          {"threadAttributed":true,"callStackRootFrames":[{"binaryName":"Inkstead","address":4096,"offsetIntoBinaryTextSegment":16,
+           "binaryUUID":"6A0C2B8E-1F3D-3C55-9A7B-0123456789AB",
            "subFrames":[{"binaryName":"UIKitCore","address":8192,"offsetIntoBinaryTextSegment":32}]}]}]}
         """
         let frames = CallStackFrames.frames(fromJSON: Data(json.utf8))
-        XCTAssertEqual(frames, ["0 Inkstead 0x1000 + 16", "1 UIKitCore 0x2000 + 32"])
+        XCTAssertEqual(frames, [
+            "0 Inkstead 0x1000 + 16", "1 UIKitCore 0x2000 + 32",
+            "image type=macho debug_id=6A0C2B8E-1F3D-3C55-9A7B-0123456789AB addr=0xff0 size=0x0 file=Inkstead",
+        ])
         XCTAssertTrue(CallStackFrames.frames(fromJSON: Data("nope".utf8)).isEmpty)
+    }
+
+    func testTheAppsOwnBinariesGoAlongAsImages() throws {
+        // The test host is the app: its executable is among them, with the
+        // UUID dyld has for it; no system framework is.
+        let lines = CrashImages.lines()
+        let main = try XCTUnwrap(lines.first { $0.hasSuffix(" file=Inkstead") }, "\(lines)")
+        XCTAssertTrue(main.hasPrefix("image type=macho debug_id="))
+        XCTAssertFalse(main.contains(" addr=0x0 "))
+        XCTAssertFalse(lines.contains { $0.contains("UIKitCore") })
+        XCTAssertFalse(lines.contains { $0.contains("/") })
     }
 
     func testSafeModeLeavesTheAIOut() {

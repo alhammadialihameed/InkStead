@@ -8,7 +8,8 @@
 #
 # Copies every .dSYM (the app, the widget extension, PDFium when it brings one) into
 #   ${INKSTEAD_SYMBOLS_DIR:-~/Inkstead-symbols}/ipad/<version>-<build>/debug-files/
-# with manifest.txt (the UUID of each architecture) and release.txt. The folder is private:
+# with manifest.txt (the UUID of each architecture), debug-ids.txt (the same UUIDs as the
+# reports' debug_meta names them; tools/symbols/debug_id.py) and release.txt. The folder is private:
 # keep it outside the repository, for as long as that version is in use.
 #
 # The core is a static library linked into the app, so its Rust symbols end up in the app's
@@ -48,6 +49,8 @@ while IFS= read -r -d '' dsym; do
     echo "$(basename "$dsym")"
     dwarfdump --uuid "$dsym" | sed 's/^/  /'
   } >> "$dest/manifest.txt"
+  # The ids as the reports name the images (Mach-O UUIDs).
+  python3 -I "$here/../../tools/symbols/debug_id.py" macho "$dsym" >> "$dest/debug-ids.txt"
   count=$((count + 1))
 done < <(find "$search" -maxdepth 2 -name '*.dSYM' -print0 | sort -z)
 

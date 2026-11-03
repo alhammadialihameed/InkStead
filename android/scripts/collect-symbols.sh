@@ -13,6 +13,7 @@
 #   proguard/mapping.txt     R8's mapping, to turn obfuscated Kotlin frames back (retrace)
 #   debug-files/<abi>/*.so   the native libraries before stripping: the core, PDFium, llama
 #   debug-files/native-debug-symbols.zip   the same symbols as Play Console wants them
+#   debug-ids.txt            the mapping's UUID and each library's debug id, as the reports name them
 #   manifest.txt, release.txt
 # The folder is private: keep it outside the repository, for as long as that version is in use.
 #
@@ -41,6 +42,16 @@ mkdir -p "$dest/proguard" "$dest/debug-files"
 echo "inkstead@$version" > "$dest/release.txt"
 cp "$mapping" "$dest/proguard/mapping.txt"
 echo "proguard/mapping.txt  $(shasum -a 256 "$mapping" | cut -d ' ' -f 1)" > "$dest/manifest.txt"
+ids="$android_dir/../tools/symbols/debug_id.py"
+python3 -I "$ids" proguard "$mapping" > "$dest/debug-ids.txt"
+# The build put the same UUID into the APK (proguardUuid in app/build.gradle.kts), so the
+# reports name this mapping; a different one means the mapping is not this APK's.
+baked="$(find "$build/generated" -path '*inksteadProguardUuidRelease*' -name proguard-uuid.txt 2>/dev/null | head -n 1)"
+if [[ -z "$baked" ]]; then
+  echo "warning: no inksteadProguardUuidRelease output; the release reports won't name a mapping." >&2
+elif ! grep -q "uuid=$(cat "$baked")$" "$dest/debug-ids.txt"; then
+  echo "warning: the APK names R8 mapping $(cat "$baked"), this mapping is $(cat "$dest/debug-ids.txt")." >&2
+fi
 
 zip_file="$build/outputs/native-debug-symbols/release/native-debug-symbols.zip"
 [[ -f "$zip_file" ]] && cp "$zip_file" "$dest/debug-files/"
@@ -56,6 +67,8 @@ while IFS= read -r -d '' so; do
   if [[ "$(basename "$so")" == libinkstead_* ]] && ! file -b "$so" | grep -q 'with debug_info'; then
     echo "note: $abi/$(basename "$so") has no debug info, only its symbol table." >&2
   fi
+  # The GNU build id as the reports name the library (stripping keeps it).
+  python3 -I "$ids" elf "$so" | sed "s/$/ abi=$abi/" >> "$dest/debug-ids.txt" || true
   libs=$((libs + 1))
 done < <(find "$build/intermediates/merged_native_libs/release" -path '*/lib/*' -name '*.so' -print0 2>/dev/null | sort -z)
 

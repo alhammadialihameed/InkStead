@@ -101,3 +101,20 @@ object AnrTrace {
             .take(PendingCrashes.MAX_FRAMES)
     }
 }
+
+/**
+ * The image lines a Kotlin report carries for the server (debug_meta, see the core's
+ * crash/images.rs): R8's mapping by its UUID, which the release build puts into the APK as
+ * [PROGUARD_ASSET] (app/build.gradle.kts, the UUID sentry-cli and tools/symbols derive from the
+ * mapping's content). A debug build has no mapping and no line.
+ */
+object CrashImages {
+    const val PROGUARD_ASSET = "inkstead/proguard-uuid.txt"
+
+    private val UUID = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
+    fun proguardLines(uuid: String?): List<String> {
+        val id = uuid?.trim().orEmpty()
+        return if (UUID.matches(id)) listOf("image type=proguard uuid=$id") else emptyList()
+    }
+}

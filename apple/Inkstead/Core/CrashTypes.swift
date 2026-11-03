@@ -168,15 +168,22 @@ enum CallStackFrames {
               let stacks = root["callStacks"] as? [[String: Any]] else { return [] }
         let stack = stacks.first { ($0["threadAttributed"] as? Bool) == true } ?? stacks.first
         var out: [String] = []
+        var images: [String] = []
         var frame = (stack?["callStackRootFrames"] as? [[String: Any]])?.first
         while let f = frame, out.count < PendingCrashes.maxFrames {
             let binary = f["binaryName"] as? String ?? "?"
             let address = (f["address"] as? NSNumber)?.uint64Value ?? 0
             let offset = (f["offsetIntoBinaryTextSegment"] as? NSNumber)?.uint64Value ?? 0
             out.append("\(out.count) \(binary) 0x\(String(address, radix: 16)) + \(offset)")
+            // The binary's UUID and where its text started: the image the
+            // server needs for the address (debug_meta; size unknown here).
+            if let uuid = f["binaryUUID"] as? String, address >= offset {
+                let line = "image type=macho debug_id=\(uuid) addr=0x\(String(address - offset, radix: 16)) size=0x0 file=\(binary)"
+                if !images.contains(line) { images.append(line) }
+            }
             frame = (f["subFrames"] as? [[String: Any]])?.first
         }
-        return out
+        return out + images
     }
 }
 

@@ -179,12 +179,13 @@ export function stackFrames(stack: string | undefined): string[] {
     .slice(0, MAX_FRAMES);
 }
 
-/** One native frame of a hiAppEvent crash: `{ pc, symbol, file, offset }`. */
+/** One native frame of a hiAppEvent crash: `{ pc, symbol, file, offset, buildId }`. */
 export interface NativeFrame {
   pc?: string;
   symbol?: string;
   file?: string;
   offset?: number;
+  buildId?: string;
 }
 
 /** Native frames as text: the library's base name, never its path. */
@@ -196,6 +197,35 @@ export function nativeFrames(frames: NativeFrame[]): string[] {
     out.push(`#${out.length} pc ${f.pc ?? '?'} ${file}${symbol}`);
   }
   return out;
+}
+
+/**
+ * The libraries of native frames as image lines for the core (debug_meta, crash/images.rs):
+ * name and GNU build id, each once. The frames' addresses are relative to them, so the server
+ * finds the kept library by its id. A frame without a build id gives no line.
+ */
+export function nativeImages(frames: NativeFrame[]): string[] {
+  const out: string[] = [];
+  for (const f of frames.slice(0, MAX_FRAMES)) {
+    const file = (f.file ?? '').split('/').pop() ?? '';
+    const id = (f.buildId ?? '').toLowerCase();
+    if (file.length === 0 || !/^[0-9a-f]{8,80}$/.test(id)) {
+      continue;
+    }
+    const line = `image type=elf code_id=${id} file=${file}`;
+    if (out.indexOf(line) < 0) {
+      out.push(line);
+    }
+  }
+  return out;
+}
+
+/**
+ * The image line of a release's ArkTS source maps: the core turns the release into the id that
+ * scripts/collect-symbols.sh keeps hvigor's sourceMaps.map under (tools/symbols/debug_id.py).
+ */
+export function sourcemapImage(versionName: string, versionCode: number): string {
+  return `image type=sourcemap release=${versionName}+${versionCode} file=entry`;
 }
 
 /**

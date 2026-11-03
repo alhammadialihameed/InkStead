@@ -12,7 +12,8 @@
 #   release.txt      the release name the app's reports carry ("inkstead@0.1.0")
 #   debug-files/     dSYM bundles, ELF libraries with debug info, native-debug-symbols.zip
 #   proguard/        mapping.txt from R8
-#   sourcemaps/      ArkTS source maps (sourceMaps.map)
+#   sourcemaps/      ArkTS source maps, as <debug id>.map
+#   debug-ids.txt    the debug id of each file, as the app's reports name them (debug_id.py)
 #
 # The server, from the environment; with any of them unset nothing is uploaded and the folder
 # stays as it is, so a development machine never sends anything by accident:
@@ -32,6 +33,7 @@ set -euo pipefail
 folder="${1:?usage: upload.sh <release folder>}"
 [[ -d "$folder" ]] || { echo "No folder $folder" >&2; exit 1; }
 folder="$(cd "$folder" && pwd)"
+here="$(cd "$(dirname "$0")" && pwd)"
 
 missing=()
 for var in INKSTEAD_SYMBOLS_URL INKSTEAD_SYMBOLS_TOKEN INKSTEAD_SYMBOLS_ORG INKSTEAD_SYMBOLS_PROJECT; do
@@ -41,6 +43,9 @@ if (( ${#missing[@]} )); then
   echo "Symbols kept in $folder, not uploaded (not set: ${missing[*]})."
   exit 0
 fi
+
+# The ids the server will file them under, the same the reports carry in debug_meta.
+[[ -f "$folder/debug-ids.txt" ]] && sed 's/^/  /' "$folder/debug-ids.txt"
 
 url="${INKSTEAD_SYMBOLS_URL%/}"
 org="$INKSTEAD_SYMBOLS_ORG"
@@ -85,17 +90,11 @@ if [[ -d "$folder/debug-files" ]]; then
 fi
 
 # R8 mappings: a zip with proguard/<uuid>.txt, the UUID as sentry-cli derives it (version 5,
-# from the file's content).
+# from the file's content), which the app's reports name in their proguard image.
 if [[ -d "$folder/proguard" ]]; then
   for mapping in "$folder"/proguard/*.txt; do
     [[ -f "$mapping" ]] || continue
-    uuid="$(python3 -I - "$mapping" <<'PY'
-import sys, uuid
-namespace = uuid.uuid5(uuid.NAMESPACE_DNS, "guardsquare.com")
-with open(sys.argv[1], "rb") as f:
-    print(uuid.uuid5(namespace, f.read().decode("utf-8", "replace")))
-PY
-)"
+    uuid="$(python3 -I "$here/debug_id.py" proguard "$mapping" | sed 's/.*uuid=//')"
     mkdir -p "$work/proguard-$uuid/proguard"
     cp "$mapping" "$work/proguard-$uuid/proguard/$uuid.txt"
     (cd "$work/proguard-$uuid" && zip -qr "$work/proguard-$uuid.zip" proguard)

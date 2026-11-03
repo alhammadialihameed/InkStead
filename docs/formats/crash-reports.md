@@ -41,9 +41,10 @@ Everything together stays under 5 MB.
 App version, channel (`appstore`, `testflight`, `play`, `fdroid`,
 `appgallery`, `dev`), OS and version, device model, total memory, the kind
 (`rust-panic`, `swift-exception`, `signal`, `metrickit`, `kotlin-exception`,
-`exit-info`, `arkts-error`, `app-crash`, `app-freeze`), the exception type and
-message, up to 120 stack frames, the last 50 log lines and the error codes in
-them (UI-17), and whether it came within 10 seconds of launch.
+`exit-info`, `anr`, `arkts-error`, `app-crash`, `app-freeze`), the exception
+type and message, up to 120 stack frames, the binaries those frames point into
+(see "Debug ids" below), the last 50 log lines and the error codes in them
+(UI-17), and whether it came within 10 seconds of launch.
 
 Log lines are an event name (letters, digits, `.`, `_`, `-`, `:`; cut at
 anything else) and an error code (`SYNC-003`); no other text can go in.
@@ -60,6 +61,10 @@ Messages and frames are cleaned by `crash::scrub` before they are stored:
   digits (ULIDs, UUIDs, hashes, keys) and Inkstead's prefixed ids (`d-01J…`).
   Hex addresses (`0x…`) and mangled symbols (`$s…`, `_ZN…`, `_R…`) stay, the
   server needs them to symbolicate.
+
+Image lines (below) are taken out of the frames before this cleaning, and
+only when every field holds what an id, an address or a base name can hold;
+any other line that starts with `image ` is dropped.
 
 There is no user, no device id, no server name and no IP address in the
 event. The test `crash::tests::a_report_has_no_content_no_file_names_and_no_identifiers`
@@ -86,6 +91,15 @@ mode: no tab restore, no AI, sync paused for the run. `launch_settled` is
 called after 10 seconds, or when the app leaves the screen sooner, and resets
 the count.
 
+UI tests with an injected crash: on iPad `SafeModeUITests` launches the app
+twice with `-crash.injectAtLaunch` (debug builds only), where it crashes for
+real a second after launch, and checks that the third launch opens in safe
+mode with the prompt (it needs the core linked). On Android `SafeModeTest`
+(instrumented, with the core) runs the launch steps three times in the test's
+process with an injected exception through the app's own handler; only the
+system's handler, which would end the test, is left out. HarmonyOS has no UI
+test yet: it needs a device.
+
 ## Per platform
 
 - iPad: `NSSetUncaughtExceptionHandler` and handlers for SIGABRT, SIGSEGV,
@@ -102,8 +116,13 @@ the count.
   libinkstead_ffi.so (symbol+16)`, addresses relative to their library),
   allocating nothing, then puts back the handler it found (ART's chain,
   ending in debuggerd), so the system's tombstone is written as before. Our
-  own code, no Breakpad or Crashpad. ANRs on Android 10 stay uncaught: they
-  need the system's trace, which only `ApplicationExitInfo` hands over.
+  own code, no Breakpad or Crashpad. Freezes on Android 10: a watchdog thread
+  (`crash/AnrWatchdog.kt`) posts a tick to the main thread; when it hasn't run
+  after 5 seconds (uptime, so a sleeping device doesn't count, and not while a
+  debugger holds the app) it writes a pending file of kind `anr` with the main
+  thread's stack, offered on the next launch like a crash and sent with level
+  `error`. One report per freeze: it checks again once the main thread
+  answers.
 - HarmonyOS: `errorManager.on('error')` for ArkTS errors; `hiAppEvent`
   `APP_CRASH` (native crashes; ArkTS ones come from errorManager) and
   `APP_FREEZE`, delivered on the next launch. Not the AGC Crash service.
@@ -160,12 +179,62 @@ which GlitchTip implements, with curl alone: debug files and R8 mappings
 (as `proguard/<uuid>.txt`) to `files/dsyms/`, source maps as files of the
 release `inkstead@<version>`.
 
-Until the events carry `debug_meta` (image UUIDs and load addresses, the
-R8 mapping's UUID), a server can't match frames to these files by itself;
-read them locally: `atos -o <dSYM> -l <load address> <address>` on iPad,
-R8's `retrace mapping.txt` and `llvm-symbolizer -e <lib.so> <pc>` (or
-`ndk-stack`) on Android, DevEco's `hstack` with the source maps and the
-library on HarmonyOS.
+Each collect script also writes `debug-ids.txt`: every kept file's id in
+the same image-line form the reports use, from `tools/symbols/debug_id.py`
+(Mach-O UUIDs, ELF debug ids from GNU build ids, the R8 mapping's UUID, the
+source maps' id). `upload.sh` prints it and files the mapping under that
+UUID. The core's tests and `debug_id.py --self-test` check the two compute
+the same ids.
+
+Without a server the files are read locally: `atos -o <dSYM> -l <load
+address> <address>` on iPad, R8's `retrace mapping.txt` and
+`llvm-symbolizer -e <lib.so> <pc>` (or `ndk-stack`) on Android, DevEco's
+`hstack` with the source maps and the library on HarmonyOS.
+
+## Debug ids (`debug_meta`)
+
+So a GlitchTip or Sentry server can turn frames back by itself, each event
+carries `debug_meta.images`: the binaries of the crashed process that are
+ours (not the system's), with the id the kept symbols are filed under and,
+where known, where they were loaded in that run. A debug id is the same on
+every device that runs the release; load addresses change every run. Neither
+says anything about the person.
+
+The apps put them among the frames as lines (`crash/images.rs`), so the
+pending files written while a process dies carry them as they are:
+
+```text
+image type=macho debug_id=<UUID> addr=0x104a28000 size=0x2c4000 arch=arm64 file=Inkstead
+image type=elf code_id=<GNU build id> addr=0x7a1c000000 size=0x1d000 file=libinkstead_ffi.so
+image type=proguard uuid=<UUID of R8's mapping>
+image type=sourcemap release=1.0.0+12 file=entry
+```
+
+| Platform | Images | Frames |
+|---|---|---|
+| iPad (app and widget extension) | the Mach-O UUID, load address and size of each binary in the app's bundle, read from dyld at launch (`CrashImages` in `CrashShared.swift`) and written after the frames by the signal and exception handlers; MetricKit's `binaryUUID` and load address per frame (size unknown) | absolute addresses (`backtrace_symbols`, `callStackSymbols`) |
+| Android | the core's libraries with their GNU build ids and load addresses (`dl_iterate_phdr` in the core, for panics and Android 10's signal handler); the R8 mapping's UUID for Kotlin crashes and ANRs | relative to their library (`#00 pc 0x1a2b libinkstead_ffi.so`), placed by the image; Kotlin frames as class, method and line for the mapping |
+| HarmonyOS | the core's library as above; `hiAppEvent`'s `buildId` per native frame (no load address: `addr_mode: rel:N`); the release's source-map id for ArkTS frames | native frames relative to their library; ArkTS frames as file, line and column |
+| Every platform | Rust panics: the binaries of the process from the core, and when the standard backtrace names no function (a stripped release core) the raw frames from the unwinder, relative to their binary | |
+
+- ELF debug ids follow Sentry: the first 16 bytes of the GNU build id as a
+  little-endian GUID. The core's libraries are linked with
+  `--build-id=sha1` (`build.rs` of `inkstead-ffi` and `inkstead-ohos`); the
+  linker gives them none otherwise.
+- The R8 mapping's UUID is sentry-cli's (version 5 over the mapping's
+  content). The release build computes it after R8 (`inksteadProguardUuid*`
+  in `app/build.gradle.kts`) and puts it into the APK as
+  `assets/inkstead/proguard-uuid.txt`; it is deterministic, so a
+  reproducible F-Droid build stays reproducible.
+- hvigor's `sourceMaps.map` (one map per ArkTS file) is not a source map a
+  server reads by debug id, so its id names the release instead: SHA-256
+  over `inkstead-arkts:<version>+<code>`, the first 16 bytes as a version-8
+  UUID. The collect script keeps and uploads the maps under that id; the
+  server can't apply hvigor's format by itself, but the id says which maps a
+  report needs.
+- Tested against a local mock server that reads the envelope as a server
+  would (header, item length, image and frame fields, `addr_mode` pointing at
+  an image); that a real GlitchTip symbolicates with them is not tested yet.
 
 ## Store privacy forms
 

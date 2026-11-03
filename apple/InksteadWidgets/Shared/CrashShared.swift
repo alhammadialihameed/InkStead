@@ -2,6 +2,7 @@
 
 import Darwin
 import Foundation
+import MachO
 
 // Crash capture (PLT-14), compiled into both the app and the widget
 // extension. Each process writes what kills it as a small file; the app's
@@ -94,9 +95,62 @@ enum PendingCrashes {
     }
 }
 
-/// The handlers that write a file while the process dies. The signal
-/// handler only calls `open`, `write` and `backtrace_symbols_fd` on buffers
-/// made beforehand: nothing in it allocates.
+/// The binaries of this process that are ours (the app or the widget
+/// extension and the frameworks in the app's bundle; not the system's),
+/// as the image lines the core reads into the report's `debug_meta`
+/// (`image type=macho debug_id=<UUID> addr=… size=… file=Inkstead`). With
+/// the load address of this run, a server with the kept dSYMs turns the
+/// frames' addresses back.
+enum CrashImages {
+    static func lines() -> [String] {
+        let bundle = Bundle.main.bundlePath
+        // The app's bundle, also from inside the widget extension (PlugIns/).
+        let root = bundle.range(of: ".app/").map { String(bundle[..<$0.upperBound]) } ?? bundle + "/"
+        var out: [String] = []
+        for i in 0..<_dyld_image_count() {
+            guard let name = _dyld_get_image_name(i), let header = _dyld_get_image_header(i) else { continue }
+            let path = String(cString: name)
+            guard path.hasPrefix(root), let line = line(header: header, path: path) else { continue }
+            out.append(line)
+            if out.count == 64 { break }
+        }
+        return out
+    }
+
+    #if arch(arm64)
+    static let arch = "arm64"
+    #else
+    static let arch = "x86_64"
+    #endif
+
+    /// The UUID and the segments' size from the Mach-O header in memory.
+    static func line(header: UnsafePointer<mach_header>, path: String) -> String? {
+        guard header.pointee.magic == MH_MAGIC_64 else { return nil }
+        var command = UnsafeRawPointer(header).advanced(by: MemoryLayout<mach_header_64>.size)
+        var uuid: UUID?
+        var size: UInt64 = 0
+        for _ in 0..<header.pointee.ncmds {
+            let load = command.loadUnaligned(as: load_command.self)
+            if load.cmd == LC_UUID {
+                uuid = UUID(uuid: command.loadUnaligned(as: uuid_command.self).uuid)
+            } else if load.cmd == LC_SEGMENT_64 {
+                let segment = command.loadUnaligned(as: segment_command_64.self)
+                let segname = withUnsafeBytes(of: segment.segname) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+                if segname != "__PAGEZERO" { size += segment.vmsize }
+            }
+            command = command.advanced(by: Int(load.cmdsize))
+        }
+        guard let uuid else { return nil }
+        let file = (path as NSString).lastPathComponent
+        let address = UInt(bitPattern: header)
+        return "image type=macho debug_id=\(uuid.uuidString) addr=0x\(String(address, radix: 16)) size=0x\(String(size, radix: 16)) arch=\(arch) file=\(file)"
+    }
+}
+
+/// The handlers that write a file while the process dies, the frames
+/// followed by the image lines. The signal handler only calls `open`,
+/// `write` and `backtrace_symbols_fd` on buffers made beforehand: nothing in
+/// it allocates.
 enum CrashCapture {
     nonisolated(unsafe) private static var installed = false
     nonisolated(unsafe) private static var dir = URL(fileURLWithPath: "/")
@@ -106,6 +160,9 @@ enum CrashCapture {
     nonisolated(unsafe) private static var signalPath: UnsafeMutablePointer<CChar>?
     /// The first lines of a signal's file, per signal number.
     nonisolated(unsafe) private static var headers = [UnsafeMutablePointer<CChar>?](repeating: nil, count: 32)
+    /// The image lines of this process, made beforehand (CrashImages).
+    nonisolated(unsafe) private static var imagesText: UnsafeMutablePointer<CChar>?
+    nonisolated(unsafe) private static var imageLines: [String] = []
     /// Room for the frames of a signal, made beforehand.
     nonisolated(unsafe) private static var frameBuffer: UnsafeMutablePointer<UnsafeMutableRawPointer?>?
     nonisolated(unsafe) private static var previousException: (@convention(c) (NSException) -> Void)?
@@ -126,6 +183,8 @@ enum CrashCapture {
         kindPrefix = process.isEmpty ? "" : "\(process):"
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         frameBuffer = .allocate(capacity: 64)
+        imageLines = CrashImages.lines()
+        imagesText = strdup(imageLines.map { $0 + "\n" }.joined())
         signalPath = strdup(dir.appending(path: "\(PendingCrashes.prefix)0-signal.txt").path(percentEncoded: false))
         for (number, name) in signals where number < 32 {
             // Created ms 0: the next launch takes the file's date.
@@ -137,7 +196,7 @@ enum CrashCapture {
             let now = Int64(Date().timeIntervalSince1970 * 1000)
             PendingCrashes.write(CaughtCrash(
                 kind: "\(CrashCapture.kindPrefix)swift-exception", type: exception.name.rawValue, message: exception.reason ?? "",
-                frames: exception.callStackSymbols, createdMs: now,
+                frames: exception.callStackSymbols + CrashCapture.imageLines, createdMs: now,
                 early: CrashCapture.launchMs > 0 && now - CrashCapture.launchMs < 10_000
             ), in: CrashCapture.dir)
             CrashCapture.previousException?(exception)
@@ -152,6 +211,10 @@ enum CrashCapture {
         _ = write(fd, header, strlen(header))
         let count = backtrace(frames, 64)
         backtrace_symbols_fd(frames, count, fd)
+        if let images = imagesText {
+            _ = write(fd, "\n", 1)
+            _ = write(fd, images, strlen(images))
+        }
         close(fd)
     }
 }

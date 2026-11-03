@@ -293,18 +293,18 @@ Code:
 - [x] Tinted sheets and dialogs on Android and HarmonyOS: Android through `InkWindows` (the tint over each
   sheet, dialog and menu window; not yet looked at on an emulator), HarmonyOS through `SheetStyle` (the tint blended
   into the background, and a tint layer over full-screen covers; not tried on a device)
-- [ ] Crash reporting with consent (PLT-14). Done: the core's panic hook, report folder (five reports, 5 MB), the
+- [x] Crash reporting with consent (PLT-14). The core's panic hook, report folder (five reports, 5 MB), the
   cleaning of note content, file names and ids (tested with marked names and content in a test library), the
   Sentry-protocol envelope for GlitchTip without an SDK, email, and safe mode after two early crashes in a row;
   the prompt, the View screen, the settings and safe mode on iPad (exceptions, signals, MetricKit), Android (own
   handler and `ApplicationExitInfo`, the same in Play and F-Droid) and HarmonyOS (`errorManager`, `hiAppEvent`);
   crashes of the iPad widget extension through the app group and of the HarmonyOS card's process, tagged with
-  their process; native signals on Android 10 caught by the core; scripts that keep each release's symbols (dSYMs,
-  R8 mapping, unstripped libraries, ArkTS source maps) and upload them when a server is set; the privacy manifests
-  and the notes for the App Store label, Play Data safety and AppGallery; see
-  [crash reports](docs/formats/crash-reports.md). Left: `debug_meta` in the events (image UUIDs and load
-  addresses, the R8 mapping's UUID) so the server symbolicates by itself, ANRs on Android 10, UI tests with an
-  injected crash for safe mode, and a deliberate crash on a HarmonyOS device
+  their process; native signals and, through a main-thread watchdog, freezes on Android 10; `debug_meta` in the
+  events (Mach-O UUIDs, GNU build ids and load addresses, the R8 mapping's UUID, the ArkTS source maps' id), with
+  the symbol scripts keeping and uploading each release's symbols under the same ids; UI tests with an injected
+  crash for safe mode on iPad (XCUITest) and Android (instrumented); the privacy manifests and the notes for the
+  App Store label, Play Data safety and AppGallery; see [crash reports](docs/formats/crash-reports.md). Left for
+  the server and the devices below.
 
 Accounts and keys:
 
@@ -314,7 +314,9 @@ Accounts and keys:
 - [ ] AppGallery account and the `FILE_ACCESS_PERSIST` permission
 - [ ] Signed model list (speech, language `llm`, embedding `embed` and speaker `speaker` models) and
   `INKSTEAD_MODEL_MANIFEST_KEY`
-- [ ] GlitchTip crash server in the EU (90 days, no IP addresses) and its DSN as `INKSTEAD_CRASH_DSN` in release builds
+- [ ] GlitchTip crash server in the EU (90 days, no IP addresses) and its DSN as `INKSTEAD_CRASH_DSN` in release builds;
+  upload a release's symbols with `tools/symbols/upload.sh` and check that it symbolicates iPad, Android
+  (native and R8) and HarmonyOS reports by their `debug_meta` by itself
 - [ ] Inkstead Sync server, accounts and subscriptions
 - [ ] Privacy policy, store pages, screenshots, F-Droid metadata
 
@@ -323,6 +325,8 @@ Devices:
 - [ ] iPhone and Android phone
 - [ ] iPad, Android tablet, HarmonyOS tablet: pen latency, sync speed, two devices on one note
 - [ ] HarmonyOS on a real device
+- [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
+  the card's process), and a hypium UI test of safe mode there
 - [ ] VoiceOver and TalkBack
 - [ ] E-ink tablet
 - [ ] Mac with mouse and trackpad

@@ -20,11 +20,13 @@ import {
   keptByErrorManager,
   NativeFrame,
   nativeFrames,
+  nativeImages,
   parseCrashSetting,
   parseTarget,
   PENDING_PREFIX,
   processPrefix,
   SafeMode,
+  sourcemapImage,
   stackFrames,
   targetValue
 } from './CrashModel';
@@ -50,6 +52,8 @@ export class CrashCenter {
   private static settled: boolean = false;
   private static observer: number = -1;
   private static lastCaughtMs: number = 0;
+  /** The image lines of ArkTS frames: this release's source maps. */
+  private static images: string[] = [];
   /** The prompt is up or was answered on this launch. */
   private static asked: boolean = false;
   /** This launch runs in safe mode; the prompt says so. */
@@ -64,6 +68,12 @@ export class CrashCenter {
   static start(context: common.UIAbilityContext): void {
     CrashCenter.launchMs = Date.now();
     CrashCenter.dir = `${context.cacheDir}/crash-reports`;
+    try {
+      const info = bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT);
+      CrashCenter.images = [sourcemapImage(info.versionName, info.versionCode)];
+    } catch (e) {
+      CrashCenter.images = [];
+    }
     try {
       CrashCenter.prefs = preferences.getPreferencesSync(context, { name: PREFS });
     } catch (e) {
@@ -129,7 +139,8 @@ export class CrashCenter {
       return;
     }
     CrashCenter.lastCaughtMs = now;
-    const crash = new CaughtCrash('arkts-error', type, message, frames, now, now - CrashCenter.launchMs < EARLY_MS);
+    const crash = new CaughtCrash('arkts-error', type, message, frames.concat(CrashCenter.images), now,
+      now - CrashCenter.launchMs < EARLY_MS);
     if (CrashCenter.reports !== undefined) {
       try {
         CrashCenter.reports.record(crash.kind, crash.type, crash.message, crash.frames, crash.createdMs, false, crash.early);
@@ -222,9 +233,9 @@ export class CrashCenter {
     let frames: string[] = [];
     const native = exception['frames'] as NativeFrame[] | undefined;
     if (native !== undefined && Array.isArray(native)) {
-      frames = nativeFrames(native);
+      frames = nativeFrames(native).concat(nativeImages(native));
     } else {
-      frames = stackFrames(exception['stack'] as string | undefined);
+      frames = stackFrames(exception['stack'] as string | undefined).concat(CrashCenter.images);
     }
     try {
       reports.record(prefix + (freeze ? 'app-freeze' : 'app-crash'), type, message, frames, time, true, false);
