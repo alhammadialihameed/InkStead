@@ -252,7 +252,8 @@ def pages(lang: str) -> list[dict]:
     # its underline, the typed lines, "write your name here" with its arrow and dashed box, and the
     # three things to know.
     underline = path_px(78, 88, [bezier((2, 9), (72, 2), (172, 3), (328, 6))])[0]
-    to_box = path_px(430, 262, [bezier((6, 8), (36, 8), (58, 22), (66, 48)), [(58, 40), (66, 49), (72, 38)]])
+    # A little right of the prototype, so wider handwriting fonts than Caveat stay clear of it.
+    to_box = path_px(480, 262, [bezier((6, 8), (36, 8), (58, 22), (66, 48)), [(58, 40), (66, 49), (72, 38)]])
     tips = [text_box(f"t{4 + i}", f"b{4 + i}", 104 * PX, (462 + 32 * i) * PX, 520 * PX, tip, 24, rtl, hand)
             for i, tip in enumerate(t["tips"])]
     p1 = {
