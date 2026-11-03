@@ -403,7 +403,7 @@
     <!-- LAN and own cloud sync (M2b part 2) -->
     <string name="sync_choose_title">Kies hoe je synchroniseert</string>
     <string name="sync_choose_e2e">Elke optie is end-to-end versleuteld. Niemand, ook wij niet, kan je notities lezen.</string>
-    <string name="sync_option_inkstead">Inkstead Sync</string>
+    <string name="sync_option_inkstead">Sync Plus</string>
     <string name="sync_option_inkstead_detail">Binnen een seconde, via de servers van Inkstead</string>
     <string name="sync_option_cloud">Je eigen cloud</string>
     <string name="sync_option_cloud_detail">Een paar seconden · Gratis</string>
@@ -529,4 +529,25 @@
     <string name="doc_tool_select">Tekst selecteren</string>
     <string name="doc_tool_excerpt">Uitknippen</string>
     <string name="doc_typography">Tekst en thema</string>
+
+    <!-- UI-15: the first run, and Settings in the order of UI-03. -->
+    <string name="onb_tagline">Je notities, met de pen, in gewone bestanden.</string>
+    <string name="onb_start">Aan de slag</string>
+    <string name="onb_place_title">Waar komen je notities?</string>
+    <string name="onb_place_device">Op dit apparaat</string>
+    <string name="onb_place_device_detail">Een nieuwe bibliotheek. Synchronisatie kan later.</string>
+    <string name="onb_place_folder">In een map die je kiest</string>
+    <string name="onb_place_folder_detail">Zoals een Obsidian-vault, of een map die een cloud-app bijhoudt.</string>
+    <string name="onb_place_pair">Van een ander apparaat</string>
+    <string name="onb_place_pair_detail">Koppel ermee, dan komt de bibliotheek hierheen.</string>
+    <string name="onb_continue">Doorgaan</string>
+    <string name="onb_sync_title">Je notities synchroniseren?</string>
+    <string name="onb_sync_body">Synchronisatie staat uit. Je notities staan alleen op dit apparaat. Zet haar aan om ze ook op je andere tablets en telefoons te hebben.</string>
+    <string name="onb_sync_setup">Synchronisatie instellen</string>
+    <string name="onb_later">Later</string>
+    <string name="onb_show_again">Welkom opnieuw tonen</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_page_pen">Pen en canvas</string>
+    <string name="settings_page_notes">Notities en taken</string>
+    <string name="settings_page_audio">Audio, spraak en AI</string>
 </resources>

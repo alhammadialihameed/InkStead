@@ -60,7 +60,7 @@ private fun <T> rememberLoaded(repository: InkRepository, vararg keys: Any?, loa
 fun RecentScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modifier: Modifier = Modifier) {
     val items = rememberLoaded(repository) { repository.io { recent(RECENT_LIMIT) } } ?: return
     if (items.isEmpty()) {
-        EmptyState(stringResource(R.string.empty_recent), modifier)
+        EmptyState(stringResource(R.string.empty_recent), modifier, icon = R.drawable.ic_recent)
         return
     }
     LazyColumn(modifier.fillMaxSize().testTag("recentList")) {
@@ -82,7 +82,7 @@ fun PinnedScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modif
         repository.io { looks?.service()?.pinnedItems() ?: emptyList() }
     } ?: return
     if (items.isEmpty()) {
-        EmptyState(stringResource(R.string.empty_pinned), modifier)
+        EmptyState(stringResource(R.string.empty_pinned), modifier, icon = R.drawable.ic_pin)
         return
     }
     val scope = rememberCoroutineScope()
@@ -131,7 +131,7 @@ fun PinnedScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modif
 fun TagsScreen(repository: InkRepository, onTag: (String) -> Unit, modifier: Modifier = Modifier) {
     val tags = rememberLoaded<TagCount>(repository) { repository.io { tags() } } ?: return
     if (tags.isEmpty()) {
-        EmptyState(stringResource(R.string.empty_tags), modifier)
+        EmptyState(stringResource(R.string.empty_tags), modifier, icon = R.drawable.ic_tag)
         return
     }
     val ink = LocalInkColors.current
@@ -170,7 +170,7 @@ fun TagsScreen(repository: InkRepository, onTag: (String) -> Unit, modifier: Mod
 fun TagItemsScreen(repository: InkRepository, tag: String, onOpen: (LibraryItem) -> Unit, modifier: Modifier = Modifier) {
     val items = rememberLoaded(repository, tag) { repository.io { itemsWithTag(tag) } } ?: return
     if (items.isEmpty()) {
-        EmptyState(stringResource(R.string.empty_tags), modifier)
+        EmptyState(stringResource(R.string.empty_tags), modifier, icon = R.drawable.ic_tag)
         return
     }
     LazyColumn(modifier.fillMaxSize().testTag("tagItems")) {
@@ -206,7 +206,7 @@ fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier
     }
 
     if (entries.isEmpty()) {
-        EmptyState(stringResource(R.string.empty_trash), modifier)
+        EmptyState(stringResource(R.string.empty_trash), modifier, icon = R.drawable.ic_trash)
         return
     }
     Column(modifier.fillMaxSize().testTag("trash")) {
