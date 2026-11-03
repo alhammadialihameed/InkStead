@@ -20,6 +20,8 @@ private struct LibraryChrome: ViewModifier {
     /// The tabs of this device (M9).
     @State private var workspace = WorkspaceModel()
     @State private var restoredWorkspace = false
+    /// Open notebook (design/motion.md): the tiles the open items grow out of.
+    @Namespace private var openNamespace
 
     private var showsWorkspace: Binding<Bool> {
         Binding(
@@ -83,6 +85,7 @@ private struct LibraryChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .environment(\.inkOpenNamespace, openNamespace)
             .overlay(alignment: .bottom) { LibraryMiniPlayer(store: store) }
             .studyTimerOverlay()
             .task(id: store.backend == nil) { StudyTimer.shared.attach(store.backend) }
@@ -118,6 +121,7 @@ private struct LibraryChrome: ViewModifier {
                     .studyTimerOverlay()
                     .inkThemed()
                     .pairingRequestPrompt(store, isCovering: true)
+                    .inkOpenDestination(workspace.active?.path ?? store.presentedPath ?? "", in: openNamespace)
             }
             .onChange(of: store.presented) { _, item in
                 guard let item, item.id != workspace.active?.item.id else { return }

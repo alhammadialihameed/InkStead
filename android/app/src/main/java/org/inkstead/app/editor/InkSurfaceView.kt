@@ -24,6 +24,7 @@ import org.inkstead.app.a11y.PageDescription
 import org.inkstead.app.a11y.PageObjectA11y
 import androidx.graphics.lowlatency.CanvasFrontBufferedRenderer
 import androidx.graphics.surface.SurfaceControlCompat
+import org.inkstead.app.design.InkPen
 import android.view.HapticFeedbackConstants
 import org.inkstead.app.canvas.CanvasController
 import org.inkstead.app.canvas.CanvasGestures
@@ -326,6 +327,9 @@ class InkSurfaceView(
         images?.shutdown()
         removeCallbacks(holdCheck)
         removeCallbacks(laserFrame)
+        removeCallbacks(dropResizeCover)
+        resizeCover = null
+        if (InkPen.down) InkPen.down = false
         super.onDetachedFromWindow()
     }
 
@@ -350,7 +354,32 @@ class InkSurfaceView(
         removeCallbacks(dryRetry)
         dryInFlight = false
         dryAgain = false
+        // The resize cover goes once this frame has been shown.
+        coverUntilShown = resizeCover != null
         renderDry()
+        if (frontRenderer?.isValid() != true) post(dropResizeCover)
+    }
+
+    /*
+     * A new size gives the surface new, empty buffers, which showed black through the window
+     * until the page was drawn again: for a moment at every resize, and while the pages panel
+     * slid in. The page as it was is drawn over the surface's hole in the window itself (as when
+     * the screen closes, CanvasExit) until the first frame at the new size is on screen.
+     */
+    private var resizeCover: android.graphics.Bitmap? = null
+    private var coverUntilShown = false
+
+    private val dropResizeCover: Runnable = Runnable {
+        coverUntilShown = false
+        if (resizeCover != null) {
+            resizeCover = null
+            invalidate()
+        }
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        resizeCover?.let { canvas.drawBitmap(it, 0f, 0f, null) }
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
@@ -359,6 +388,13 @@ class InkSurfaceView(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        if (oldw > 0 && oldh > 0 && surfaceReady) {
+            // Taken before the page is fitted to the new size: what was on screen.
+            resizeCover = snapshot()
+            removeCallbacks(dropResizeCover)
+            postDelayed(dropResizeCover, RESIZE_COVER_MAX_MS)
+            invalidate()
+        }
         fittedFor = null
         rebuildDry(force = true)
         // Let the pen write at the screen edges instead of triggering back (PEN-05).
@@ -401,6 +437,7 @@ class InkSurfaceView(
 
     private val dryApplied: Runnable = Runnable {
         removeCallbacks(dryRetry)
+        if (coverUntilShown) post(dropResizeCover)
         dryInFlight = false
         if (dryAgain) {
             dryAgain = false
@@ -846,6 +883,9 @@ class InkSurfaceView(
                 endFingerGesture(cancelled = true)
             }
         }
+        // Toasts wait while the pen writes (design/motion.md, rule 4).
+        val writing = penPointerId != NO_POINTER
+        if (InkPen.down != writing) InkPen.down = writing
         return true
     }
 
@@ -1418,6 +1458,9 @@ class InkSurfaceView(
 
     companion object {
         private const val TAG = "InkSurfaceView"
+
+        /** The longest a resize cover stays when no frame is reported as shown. */
+        private const val RESIZE_COVER_MAX_MS = 1000L
         private const val NO_POINTER = -1
         private const val NO_OBJECT = -1
         private const val PEN_GRACE_MS = 300L

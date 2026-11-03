@@ -689,7 +689,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private(set) var zoom: CGFloat = 1
 
     // Input.
-    private var activeTouch: UITouch?
+    private var activeTouch: UITouch? {
+        // Toasts wait while the pen writes (design/motion.md, rule 4).
+        didSet { if InkPen.shared.isDown != (activeTouch != nil) { InkPen.shared.isDown = activeTouch != nil } }
+    }
     private var startTime: TimeInterval = 0
     private var samples: [InkSample] = []
     private var strokeStyle = InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 1.4)

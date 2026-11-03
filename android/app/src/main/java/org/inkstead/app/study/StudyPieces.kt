@@ -49,6 +49,7 @@ import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.RollingCount
 import org.inkstead.app.editor.InkRepository
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -199,12 +200,14 @@ fun DeckCounts(deck: DeckInfo) {
     }
     val label = stringResource(R.string.study_counts, deck.new, deck.learning, deck.due)
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.clearAndSetSemantics { contentDescription = label }) {
-        for ((n, color) in listOf(deck.new to StudyColors.new, deck.learning to StudyColors.learning, deck.due to StudyColors.due)) {
-            Text(
-                if (n == 0) "–" else "$n",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = if (n == 0) ink.onSurfaceMuted else color,
-            )
+        for ((count, color) in listOf(deck.new to StudyColors.new, deck.learning to StudyColors.learning, deck.due to StudyColors.due)) {
+            RollingCount(count) { n ->
+                Text(
+                    if (n == 0) "–" else "$n",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (n == 0) ink.onSurfaceMuted else color,
+                )
+            }
         }
     }
 }

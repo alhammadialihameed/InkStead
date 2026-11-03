@@ -4,6 +4,7 @@ package org.inkstead.app.ui
 
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -63,6 +64,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -76,10 +78,16 @@ import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkEdge
 import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.InkOpenHost
+import org.inkstead.app.design.InkOpenTransition
+import org.inkstead.app.design.LocalInkOpen
+import org.inkstead.app.design.inkScreenTransform
+import org.inkstead.app.workspace.findActivity
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.inkSlideIn
 import org.inkstead.app.design.inkSlideOut
+import org.inkstead.app.design.InkLoader
 import org.inkstead.app.document.DocFiles
 import org.inkstead.app.document.DocKind
 import org.inkstead.app.editor.InkRepository
@@ -210,13 +218,13 @@ internal fun StartupScreen(onRetry: (() -> Unit)? = null) {
                 androidx.compose.material3.TextButton(onClick = onRetry) { Text(stringResource(R.string.library_retry)) }
             }
         } else if (slow) {
-            androidx.compose.material3.CircularProgressIndicator(color = ink.onSurfaceMuted)
+            InkLoader(outline = ink.accent, door = InkTokens.Ink.hlYellow)
         }
     }
 }
 
-/** The loading screen stays empty this long; most libraries open before. */
-private const val STARTUP_SPINNER_MS = 600L
+/** The loading screen stays empty this long; waits under a second show nothing (design/motion.md, rule 5). */
+private const val STARTUP_SPINNER_MS = 1000L
 
 /**
  * The shared frame: a permanent sidebar on tablets, a drawer and a bottom bar on phones, the
@@ -239,7 +247,9 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         org.inkstead.app.collab.LocalCollab provides collab,
         org.inkstead.app.looks.LocalLooks provides looks,
     ) {
-        AppFrameBody(layout, coreVersion, repository, encryption)
+        InkOpenHost(remember { InkOpenTransition() }, LocalInkColors.current.page) {
+            AppFrameBody(layout, coreVersion, repository, encryption)
+        }
         encryption?.let { org.inkstead.app.encryption.EncryptionDialogs(it) }
         looks?.let { org.inkstead.app.looks.LooksDialogs(it) }
     }
@@ -352,6 +362,13 @@ private fun AppFrameBody(
         placeCode = p.encode()
     }
 
+    // Open notebook (design/motion.md): what opens from the library grows out of its tile.
+    val openTransition = LocalInkOpen.current
+    val window = remember(context) { context.findActivity()?.window }
+    fun fromTile(path: String, show: () -> Unit) {
+        if (openTransition == null || workspace.shown) show() else openTransition.opening(window, path, show)
+    }
+
     /**
      * Opens notebook [item] at [pageId]. An encrypted notebook asks for the password first while
      * locked; after unlocking it opens where it was left (the page is not kept).
@@ -360,7 +377,7 @@ private fun AppFrameBody(
         val id = item.notebookId ?: return
         fun show() {
             scope.launch { runCatching { repository.io { markOpened(item.path) } } }
-            workspace.open(OpenDoc.Notebook(id, item.path, pageId))
+            fromTile(item.path) { workspace.open(OpenDoc.Notebook(id, item.path, pageId)) }
         }
         if (encryption != null && org.inkstead.app.encryption.EncryptionText.needsUnlockToOpen(item)) {
             scope.launch { if (encryption.model.open(item)) show() }
@@ -388,12 +405,12 @@ private fun AppFrameBody(
             ItemKind.Folder -> go(Place.Folder(item.path))
             ItemKind.Notebook -> item.notebookId?.let { id ->
                 scope.launch { runCatching { repository.io { markOpened(item.path) } } }
-                workspace.open(OpenDoc.Notebook(id, item.path))
+                fromTile(item.path) { workspace.open(OpenDoc.Notebook(id, item.path)) }
             }
-            ItemKind.Note -> workspace.open(OpenDoc.Note(item.path, line))
+            ItemKind.Note -> fromTile(item.path) { workspace.open(OpenDoc.Note(item.path, line)) }
             ItemKind.File -> if (DocFiles.isDocument(item.path)) {
                 scope.launch { runCatching { repository.io { markOpened(item.path) } } }
-                workspace.open(OpenDoc.Document(item.path))
+                fromTile(item.path) { workspace.open(OpenDoc.Document(item.path)) }
             } else if (isImage(item.path) && repository.fileOf(item.path) != null) {
                 preview = item
             } else {
@@ -631,72 +648,6 @@ private fun AppFrameBody(
             }
         }
 
-    syncCode?.let { code ->
-        SyncSettingsScreen(
-            repository = repository,
-            coreVersion = coreVersion().value,
-            onBack = { syncCode = null },
-            onLibraryChanged = {
-                syncCode = null
-                showSettings = false
-                workspace.reload()
-                go(Place.AllNotes)
-            },
-            startPage = SyncPage.entries.firstOrNull { it.name == code } ?: SyncPage.Main,
-            openAddDevice = code == "add",
-            onShareLibrary = collab?.let { c -> { c.shareSheetOpen = true } },
-        )
-        return
-    }
-    if (showBackup) {
-        org.inkstead.app.backup.BackupScreen(
-            repository = repository,
-            onBack = { showBackup = false },
-            onLibraryChanged = {
-                showBackup = false
-                showSettings = false
-                workspace.reload()
-                go(Place.AllNotes)
-            },
-        )
-        return
-    }
-    if (showLocation) {
-        org.inkstead.app.cloudfolder.LibraryLocationScreen(
-            onBack = { showLocation = false },
-            // Another library is open: nothing of the old one stays on screen.
-            onLibraryChanged = {
-                workspace.reload()
-                go(Place.AllNotes)
-            },
-        )
-        return
-    }
-    if (showEncryption && encryption != null) {
-        org.inkstead.app.encryption.EncryptionSettingsScreen(encryption, onBack = { showEncryption = false })
-        return
-    }
-    if (showAppLock) {
-        org.inkstead.app.encryption.AppLockSettingsScreen(onBack = { showAppLock = false })
-        return
-    }
-    if (showSettings) {
-        SettingsScreen(
-            settings = settings,
-            coreVersion = coreVersion(),
-            onBack = { showSettings = false },
-            onOpenSync = { syncCode = SyncPage.Main.name },
-            onOpenBackup = { showBackup = true },
-            onOpenEncryption = { showEncryption = true },
-            onOpenAppLock = { showAppLock = true },
-            onOpenLocation = { showLocation = true },
-            onShowWelcome = {
-                showSettings = false
-                settings.updateOnboardingCompleted(false)
-            },
-        )
-        return
-    }
     // M9: the tabs at launch; a window from "Open in new window" shows its one item instead.
     LaunchedEffect(workspace) {
         // M9: safe mode (PLT-14) starts without the tabs of the last run.
@@ -729,24 +680,6 @@ private fun AppFrameBody(
             )
         }
     }
-    // The open documents come after Settings, so a sheet in an editor can open Settings
-    // (SettingsRequests); Back returns to the document.
-    if (docShown && !workspace.workspace.isEmpty) {
-        org.inkstead.app.workspace.WorkspaceScreen(
-            state = workspace,
-            compact = !currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(androidx.window.core.layout.WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND),
-            resolve = { tab -> resolveTab(repository, tab, context) },
-            onNewTab = { showSwitcher = true },
-        ) { d, onClose, modifier ->
-            DocScreen(repository, settings, d, dark, onClose, modifier, ::openNotebook, ::openPath, onTag = { tag ->
-                workspace.shown = false
-                go(Place.Tag(tag))
-            }, onPage = { path, page -> workspace.update(workspace.workspace.withPage(path, page)) }, onDocument = { workspace.open(it) })
-        }
-        switcher()
-        return
-    }
-
     val content: @Composable () -> Unit = {
         // The handoff card floats over the bottom of the content instead of pushing the list
         // down when it appears, so a tap that is under way still lands on the row it aimed at.
@@ -816,22 +749,137 @@ private fun AppFrameBody(
             },
         )
     }
-    Box(Modifier.fillMaxSize().then(shortcuts)) {
-        when (layout) {
-            AppLayout.Sidebar -> TabletFrame(place, sidebar, content, snackbar, onQuickOpen = { showSwitcher = true })
-            AppLayout.BottomBar -> PhoneFrame(
-                place = place,
-                sidebar = sidebar,
-                content = content,
-                snackbar = snackbar,
-                onQuickOpen = { showSwitcher = true },
-                onSearch = { go(Place.Search) },
-            )
+    // The library, or the open documents over it (with the open notebook transition between them).
+    val base: @Composable () -> Unit = {
+        if (docShown && !workspace.workspace.isEmpty) {
+            org.inkstead.app.workspace.WorkspaceScreen(
+                state = workspace,
+                compact = !currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(androidx.window.core.layout.WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND),
+                resolve = { tab -> resolveTab(repository, tab, context) },
+                onNewTab = { showSwitcher = true },
+            ) { d, onClose, modifier ->
+                DocScreen(repository, settings, d, dark, onClose, modifier, ::openNotebook, ::openPath, onTag = { tag ->
+                    workspace.shown = false
+                    go(Place.Tag(tag))
+                }, onPage = { path, page -> workspace.update(workspace.workspace.withPage(path, page)) }, onDocument = { workspace.open(it) })
+            }
+        } else {
+            Box(Modifier.fillMaxSize().then(shortcuts)) {
+                when (layout) {
+                    AppLayout.Sidebar -> TabletFrame(place, sidebar, content, snackbar, onQuickOpen = { showSwitcher = true })
+                    AppLayout.BottomBar -> PhoneFrame(
+                        place = place,
+                        sidebar = sidebar,
+                        content = content,
+                        snackbar = snackbar,
+                        onQuickOpen = { showSwitcher = true },
+                        onSearch = { go(Place.Search) },
+                    )
+                }
+            }
+            preview?.let { item -> ImagePreview(repository, item, onDismiss = { preview = null }) }
+            if (askPairing) PairingRequestDialog(repository, onDismiss = { askPairing = false })
         }
     }
-    switcher()
-    preview?.let { item -> ImagePreview(repository, item, onDismiss = { preview = null }) }
-    if (askPairing) PairingRequestDialog(repository, onDismiss = { askPairing = false })
+    // Settings and the screens opened from it or the sidebar cover the library and the open
+    // documents; a sheet in an editor can open Settings (SettingsRequests), and Back returns to it.
+    val screen = when {
+        syncCode != null -> AppScreen.Sync(syncCode!!)
+        showBackup -> AppScreen.Backup
+        showLocation -> AppScreen.Location
+        showEncryption && encryption != null -> AppScreen.Encryption
+        showAppLock -> AppScreen.AppLock
+        showSettings -> AppScreen.Settings
+        else -> AppScreen.Base
+    }
+    // The page shrinks back into its tile when the documents close to the library.
+    val docs = remember { DocsSeen(docShown) }
+    if (docShown) docs.front = workspace.workspace.activeTab?.path
+    if (docs.shown != docShown) {
+        if (!docShown && screen == AppScreen.Base) openTransition?.closing(docs.front)
+        docs.shown = docShown
+    }
+    val layoutDirection = LocalLayoutDirection.current
+    AnimatedContent(
+        targetState = screen,
+        transitionSpec = { inkScreenTransform(initialState.depth, targetState.depth, layoutDirection) using null },
+        contentKey = { it.key },
+        label = "screen",
+    ) { shown ->
+        when (shown) {
+            is AppScreen.Sync -> SyncSettingsScreen(
+                repository = repository,
+                coreVersion = coreVersion().value,
+                onBack = { syncCode = null },
+                onLibraryChanged = {
+                    syncCode = null
+                    showSettings = false
+                    workspace.reload()
+                    go(Place.AllNotes)
+                },
+                startPage = SyncPage.entries.firstOrNull { it.name == shown.code } ?: SyncPage.Main,
+                openAddDevice = shown.code == "add",
+                onShareLibrary = collab?.let { c -> { c.shareSheetOpen = true } },
+            )
+            AppScreen.Backup -> org.inkstead.app.backup.BackupScreen(
+                repository = repository,
+                onBack = { showBackup = false },
+                onLibraryChanged = {
+                    showBackup = false
+                    showSettings = false
+                    workspace.reload()
+                    go(Place.AllNotes)
+                },
+            )
+            AppScreen.Location -> org.inkstead.app.cloudfolder.LibraryLocationScreen(
+                onBack = { showLocation = false },
+                // Another library is open: nothing of the old one stays on screen.
+                onLibraryChanged = {
+                    workspace.reload()
+                    go(Place.AllNotes)
+                },
+            )
+            AppScreen.Encryption -> encryption?.let { org.inkstead.app.encryption.EncryptionSettingsScreen(it, onBack = { showEncryption = false }) }
+            AppScreen.AppLock -> org.inkstead.app.encryption.AppLockSettingsScreen(onBack = { showAppLock = false })
+            AppScreen.Settings -> SettingsScreen(
+                settings = settings,
+                coreVersion = coreVersion(),
+                onBack = { showSettings = false },
+                onOpenSync = { syncCode = SyncPage.Main.name },
+                onOpenBackup = { showBackup = true },
+                onOpenEncryption = { showEncryption = true },
+                onOpenAppLock = { showAppLock = true },
+                onOpenLocation = { showLocation = true },
+                onShowWelcome = {
+                    showSettings = false
+                    settings.updateOnboardingCompleted(false)
+                },
+            )
+            AppScreen.Base -> base()
+        }
+    }
+    if (screen == AppScreen.Base) switcher()
+}
+
+/** A full screen of the app, at its [depth] (inkScreenTransform). */
+private sealed class AppScreen(val depth: Int) {
+    /** One key for the pages of Sync and devices, so moving between them does not slide. */
+    open val key: Any get() = this
+
+    data object Base : AppScreen(0)
+    data object Settings : AppScreen(1)
+    data class Sync(val code: String) : AppScreen(2) {
+        override val key: Any get() = "sync"
+    }
+    data object Backup : AppScreen(2)
+    data object Location : AppScreen(2)
+    data object Encryption : AppScreen(2)
+    data object AppLock : AppScreen(2)
+}
+
+/** Whether the documents were shown on the last composition, and which was in front. */
+private class DocsSeen(var shown: Boolean) {
+    var front: String? = null
 }
 
 /** The content area for a place in the sidebar. */

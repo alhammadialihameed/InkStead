@@ -31,6 +31,7 @@ import {
   TaskView
 } from './TaskLine';
 import { inkContextMenu, inkSheet } from '../design/SheetStyle';
+import { InkSmall } from '../design/Motion';
 
 const VIEWS_KEY = 'tasks.views';
 const SOURCES: string[] = ['markdown', 'todotxt', 'notebook'];
@@ -83,6 +84,9 @@ export struct TasksView {
   onOpenHit: (path: string, line: number) => void = () => {
   };
 
+  /** The task whose reminder was just set, and its bell's angle. */
+  @State bellTask: string = '';
+  @State bellAngle: number = 0;
   @State all: TaskItem[] = [];
   @State groups: TaskGroup[] = [];
   @State views: TaskView[] = [];
@@ -380,7 +384,9 @@ export struct TasksView {
               .fontColor(group === 'overdue' ? this.c().danger : this.c().onSurfaceMuted)
           }
           if (t.reminder !== undefined && t.reminder !== null) {
+            // Swings when this reminder was just set (design/motion.md, "Reminder").
             InkIcon({ path: KIcons.bell, color: this.c().onSurfaceMuted, iconSize: 12 })
+              .rotate({ angle: t.id === this.bellTask ? this.bellAngle : 0, centerX: '50%', centerY: 0 })
             Text(this.reminderTime(t))
               .fontSize(TypeSize.caption)
               .fontColor(this.c().onSurfaceMuted)
@@ -753,6 +759,12 @@ export struct TasksView {
       this.fail(e);
     }
     this.reload();
+    if (fields.reminder !== undefined && fields.reminder !== null && fields.reminder !== t.reminder) {
+      this.bellTask = t.id;
+      InkSmall.swingBell(this.getUIContext(), (angle: number) => {
+        this.bellAngle = angle;
+      });
+    }
   }
 
   /** New tasks go to todo.txt (LRN-13), the one task file every app shares. */

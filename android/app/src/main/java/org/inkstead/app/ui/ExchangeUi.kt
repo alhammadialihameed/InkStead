@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -69,6 +68,8 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.InkLoader
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.exchange.ExchangeBridge
 import org.inkstead.app.exchange.ExportFormat
@@ -220,7 +221,7 @@ fun ExchangeDialogs(exchange: Exchange, onShowFolder: (String) -> Unit) {
             confirmButton = {},
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    InkLoader(LocalInkColors.current.accent, InkTokens.Ink.hlYellow, Modifier.size(32.dp))
                     Text(stringResource(message), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = Spacing.s4))
                 }
             },

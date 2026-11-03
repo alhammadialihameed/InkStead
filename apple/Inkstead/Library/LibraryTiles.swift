@@ -127,6 +127,7 @@ struct EntryTile: View {
                 }
             }
             .aspectRatio(0.75, contentMode: .fit)
+            .inkOpenSource(entry.path)
             .overlay(alignment: .topTrailing) {
                 if entry.encrypted { EncryptedBadge(locked: entry.locked).padding(Tokens.Spacing.s2) }
             }
@@ -282,6 +283,7 @@ struct EntryRow: View {
             }
             .font(.body)
             .frame(width: 28)
+            .inkOpenSource(entry.path)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Tokens.Spacing.s1) {
                     Text(verbatim: entry.shownName)
@@ -358,6 +360,7 @@ struct RecentTile: View {
                 }
             }
             .frame(width: 44, height: 58)
+            .inkOpenSource(entry.path)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Tokens.Spacing.s1) {
                     Text(verbatim: entry.shownName)

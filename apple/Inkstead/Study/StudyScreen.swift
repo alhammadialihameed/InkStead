@@ -453,7 +453,7 @@ struct DeckCounts: View {
     }
 
     private func count(_ n: Int, _ color: Color) -> some View {
-        Text(n == 0 ? "–" : "\(n)").foregroundStyle(n == 0 ? colors.onSurfaceMuted : color)
+        Text(n == 0 ? "–" : "\(n)").foregroundStyle(n == 0 ? colors.onSurfaceMuted : color).inkRollingCount(n)
     }
 }
 

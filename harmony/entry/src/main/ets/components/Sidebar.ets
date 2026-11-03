@@ -9,7 +9,8 @@ import { errorText } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { InkMotion } from '../design/Motion';
 import { SyncStatusCard } from '../sync/SyncStatusCard';
 import { InkIcon } from './InkIcon';
 import { ItemGlyph } from '../looks/LooksViews';
@@ -43,7 +44,8 @@ export struct Sidebar {
   @Prop selectedTag: string = '';
   @State folderRows: FolderRow[] = [];
   @State tagRows: TagNode[] = [];
-  private expanded: string[] = [];
+  /** The open folders; a new array on every change, so the chevrons follow it. */
+  @State expanded: string[] = [];
   onSelect: (id: string) => void = () => {
   };
   onSelectFolder: (path: string) => void = () => {
@@ -91,10 +93,12 @@ export struct Sidebar {
               .fontColor(this.c().onSurfaceMuted)
               .padding(edges(Spacing.s3, Spacing.s3, Spacing.s2, Spacing.s2))
           }
+          // Keyed without the open state, so the tapped row stays while the ones under it fade
+          // in or out (design/motion.md, "Disclosure").
           ForEach(this.folderRows, (row: FolderRow) => {
             this.folderRow(row)
           }, (row: FolderRow) =>
-            `${row.item.path}|${row.expanded}|${row.item.childCount}|${row.item.color ?? ''}|${row.item.symbol ?? ''}`)
+            `${row.item.path}|${row.item.childCount}|${row.item.color ?? ''}|${row.item.symbol ?? ''}`)
 
           this.navRow({ id: 'tags', label: $r('app.string.tags'), icon: IconPaths.tag })
           ForEach(this.tagRows, (t: TagNode) => {
@@ -184,10 +188,10 @@ export struct Sidebar {
       if (row.item.childCount > 0) {
         Button({ type: ButtonType.Circle, stateEffect: true }) {
           InkIcon({
-            path: row.expanded ? IconPaths.chevronDown : IconPaths.chevronRight,
+            path: this.isOpen(row.item.path) ? IconPaths.chevronDown : IconPaths.chevronRight,
             color: this.c().onSurfaceMuted,
             iconSize: 16,
-            directional: !row.expanded
+            directional: !this.isOpen(row.item.path)
           })
         }
         .width(28)
@@ -195,7 +199,7 @@ export struct Sidebar {
         // A 48 vp touch target around the smaller visual (design/accessibility.md).
         .responseRegion({ x: -10, y: -10, width: 48, height: 48 })
         .backgroundColor(Color.Transparent)
-        .accessibilityText(row.expanded ? $r('app.string.collapse') : $r('app.string.expand'))
+        .accessibilityText(this.isOpen(row.item.path) ? $r('app.string.collapse') : $r('app.string.expand'))
         .onClick(() => this.toggle(row.item.path))
       } else {
         Blank().width(28)
@@ -215,6 +219,11 @@ export struct Sidebar {
     .borderRadius(Radius.m)
     .backgroundColor(this.isFolderSelected(row.item.path) ? this.c().accentContainer : Color.Transparent)
     .onClick(() => this.onSelectFolder(row.item.path))
+    .transition(InkMotion.fade(Motion.disclosure))
+  }
+
+  private isOpen(path: string): boolean {
+    return this.expanded.indexOf(path) >= 0;
   }
 
   @Builder
@@ -273,13 +282,11 @@ export struct Sidebar {
   }
 
   private toggle(path: string): void {
-    const i = this.expanded.indexOf(path);
-    if (i >= 0) {
-      this.expanded.splice(i, 1);
-    } else {
-      this.expanded.push(path);
-    }
-    this.reload();
+    const open = this.isOpen(path);
+    InkMotion.animate(Motion.disclosure, () => {
+      this.expanded = open ? this.expanded.filter((p: string) => p !== path) : this.expanded.concat([path]);
+      this.reload();
+    });
   }
 
   private isSelected(id: string): boolean {

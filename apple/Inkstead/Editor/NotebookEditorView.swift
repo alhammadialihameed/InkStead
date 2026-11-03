@@ -72,6 +72,8 @@ struct NotebookEditorView: View {
     // M5: summaries and questions (AUD-16, AUD-17).
     @State private var aiSheet: AISheet?
     @State private var showsHistory = false
+    /// The toast on screen; one waits while the pen is down.
+    @State private var shownToast: UUID?
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -256,6 +258,15 @@ struct NotebookEditorView: View {
             model.flushSaves()
             store?.open(path: request.path, from: model.title, pageID: request.pageID)
         }
+        .task(id: model.toast?.id) {
+            guard let id = model.toast?.id else { return }
+            await InkMotion.penLifted()
+            withInkAnimation(Tokens.Motion.toast) { shownToast = id }
+            await InkMotion.toastHold()
+            if model.toast?.id == id {
+                withInkExit(Tokens.Motion.toast) { model.toast = nil }
+            }
+        }
     }
 
     /// Where this device keeps the toolbar (M9); it floats on a phone.
@@ -300,18 +311,13 @@ struct NotebookEditorView: View {
             }
 
             VStack(spacing: Tokens.Spacing.s3) {
-                if let toast = model.toast {
+                // A toast waits while the pen writes, and stays until it lifts (design/motion.md, rule 4).
+                if let toast = model.toast, shownToast == toast.id {
                     ToastView(toast: toast) {
                         if let perform = toast.perform { perform() } else { model.redo() }
                         model.toast = nil
                     }
                     .transition(.inkSlide(.bottom, Tokens.Motion.toast))
-                    .task(id: toast.id) {
-                        try? await Task.sleep(for: .seconds(Tokens.Motion.toastHold))
-                        if model.toast?.id == toast.id {
-                            withInkExit(Tokens.Motion.toast) { model.toast = nil }
-                        }
-                    }
                 }
                 if !model.selection.isEmpty, !model.isReadOnly {
                     LassoBar(model: model)

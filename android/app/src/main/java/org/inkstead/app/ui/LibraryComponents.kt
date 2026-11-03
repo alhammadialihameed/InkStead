@@ -74,6 +74,7 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.design.inkOpenSource
 import org.inkstead.app.document.DocFiles
 import org.inkstead.app.document.DocKind
 import org.inkstead.app.editor.InkRepository
@@ -276,7 +277,8 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
                 border = BorderStroke(1.dp, folderColors?.second ?: ink.outline),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(3f / 4f),
+                    .aspectRatio(3f / 4f)
+                    .inkOpenSource(item.path),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     // An encrypted note shows no preview: a lock and "Encrypted" (SYN-23).
@@ -424,6 +426,7 @@ fun ItemRow(
                 .onSecondaryClick { showMenu() }
                 .itemActions(item, actions)
                 .heightIn(min = 56.dp)
+                .inkOpenSource(item.path)
                 .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
                 .testTag("item-${item.name}"),
         ) {

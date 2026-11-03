@@ -5,7 +5,8 @@ import { InkIcon } from '../components/InkIcon';
 import { SyncCenter } from '../core/SyncCenter';
 import { statusKind, SyncView } from '../core/SyncModel';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { InkMotion } from '../design/Motion';
 import { statusColor, statusDetail, statusIcon, statusTitleOf } from './SyncText';
 import { TransportChips } from './TransportViews';
 
@@ -34,7 +35,15 @@ export struct SyncStatusCard {
 
   build() {
     Row({ space: Spacing.s3 }) {
-      InkIcon({ path: statusIcon(this.kind()), iconSize: 22, color: statusColor(this.kind(), this.c()) })
+      // The icon crossfades between states (design/motion.md, "Sync status").
+      Stack() {
+        ForEach([this.kind()], (kind: string) => {
+          InkIcon({ path: statusIcon(kind), iconSize: 22, color: statusColor(kind, this.c()) })
+            .transition(InkMotion.fade(Motion.syncStatus))
+        }, (kind: string) => kind)
+      }
+      .width(22)
+      .height(22)
       Column({ space: 2 }) {
         Text(statusTitleOf(this.view))
           .fontSize(TypeSize.subhead)

@@ -88,6 +88,9 @@ import org.inkstead.app.canvas.noticeText
 import org.inkstead.app.canvas.zoomFrameGuide
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkEdge
+import org.inkstead.app.design.InkPen
+import org.inkstead.app.design.inkAwaitPenUp
+import org.inkstead.app.design.inkToastHold
 import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -254,9 +257,14 @@ fun NotebookEditorScreen(
         cv.canvas.noticeShown()
     }
 
+    // A toast waits while the pen writes, and stays until it lifts (design/motion.md, rule 4).
+    var toastReady by remember { mutableStateOf(true) }
     LaunchedEffect(toastSerial) {
         if (toast != null) {
-            delay(Motion.toastHold.toLong())
+            if (InkPen.down) toastReady = false
+            inkAwaitPenUp()
+            toastReady = true
+            inkToastHold()
             toast = null
         }
     }
@@ -569,7 +577,7 @@ fun NotebookEditorScreen(
                                 .align(Alignment.BottomCenter)
                                 .padding(start = Spacing.s3, end = Spacing.s3, bottom = 18.dp),
                         ) {
-                            AnimatedVisibility(visible = toast != null, enter = inkSlideIn(InkEdge.Bottom, Motion.toast), exit = inkSlideOut(InkEdge.Bottom, Motion.toast)) {
+                            AnimatedVisibility(visible = toast != null && toastReady, enter = inkSlideIn(InkEdge.Bottom, Motion.toast), exit = inkSlideOut(InkEdge.Bottom, Motion.toast)) {
                                 Toast(toast.orEmpty())
                             }
                             if (cv != null && !reading) {

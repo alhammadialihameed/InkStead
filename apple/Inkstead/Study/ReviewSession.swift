@@ -610,7 +610,8 @@ struct SessionSummaryView: View {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
                 if model.streak > 0 {
                     HStack {
-                        StreakChip(days: model.streak)
+                        // The day's mark lands after the last card (design/motion.md, "Study streak").
+                        StreakChip(days: model.streak).inkLands(Tokens.Motion.streak)
                         Text(s: "One more day on your streak").font(.footnote).foregroundStyle(colors.onSurfaceMuted)
                     }
                 }

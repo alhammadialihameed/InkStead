@@ -65,7 +65,7 @@ struct SettingsView: View {
                     Text("The app changes language at once. Menus from the system follow after the next launch.")
                 }
                 Section {
-                    Picker(selection: Binding(get: { settings.theme }, set: { settings.setTheme($0) })) {
+                    Picker(selection: Binding(get: { settings.theme }, set: { theme in InkMotion.themeSwitch { settings.setTheme(theme) } })) {
                         ForEach(AppTheme.allCases) { theme in
                             Text(theme.title).tag(theme)
                         }

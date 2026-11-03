@@ -31,7 +31,7 @@ import { DeviceSettings } from '../common/DeviceSettings';
 import { strokeOutline } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
-import { InkMotion } from '../design/Motion';
+import { InkMotion, InkPen } from '../design/Motion';
 import { hasNativeMath } from '../math/MathModel';
 import { drawSearchMarks } from '../search/SearchModel';
 import { inkDisplayColor, PagePaint, pagePaint } from './DarkPages';
@@ -1608,6 +1608,8 @@ export struct PageCanvas {
       default:
         break;
     }
+    // Toasts wait while the pen writes (design/motion.md, rule 4).
+    InkPen.setDown(this.drawId >= 0);
   }
 
   private fingerDown(event: TouchEvent, touch: TouchObject): void {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { motionDuration, motionOff } from '../main/ets/design/Motion';
+import { centreRect, InkOpen, InkPen, InkRect, lerpRect, motionDuration, motionOff } from '../main/ets/design/Motion';
 import { Motion } from '../main/ets/design/Tokens';
 
 export default function motionTest() {
@@ -28,6 +28,35 @@ export default function motionTest() {
       expect(motionOff(true, 1)).assertTrue();
       expect(motionDuration(Motion.popover, false)).assertEqual(200);
       expect(motionDuration(Motion.popover, true)).assertEqual(0);
+    });
+
+    it('theOpenNotebookGrowsFromItsTile', 0, () => {
+      const tile = new InkRect(100, 200, 160, 213);
+      const full = new InkRect(0, 0, 1280, 800);
+      const start = lerpRect(tile, full, 0);
+      const end = lerpRect(tile, full, 1);
+      expect(start.x).assertEqual(100);
+      expect(start.height).assertEqual(213);
+      expect(end.width).assertEqual(1280);
+      expect(end.y).assertEqual(0);
+      expect(lerpRect(tile, full, 0.5).x).assertEqual(50);
+      // Without a tile on screen the page grows from the middle, at scale-enter.
+      const centre = centreRect(full);
+      expect(Math.round(centre.width)).assertEqual(Math.round(1280 * Motion.scaleEnter));
+      expect(Math.round(centre.x * 2 + centre.width)).assertEqual(1280);
+      expect(InkOpen.sourceOf('nothing/here.ink') === undefined).assertTrue();
+    });
+
+    it('toastsWaitWhileThePenIsDown', 0, async () => {
+      let shown = false;
+      InkPen.setDown(true);
+      InkPen.whenLifted(() => {
+        shown = true;
+      });
+      expect(shown).assertFalse();
+      InkPen.setDown(false);
+      await new Promise<void>((resolve: () => void) => setTimeout(resolve, 120));
+      expect(shown).assertTrue();
     });
   });
 }

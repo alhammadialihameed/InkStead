@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { common } from '@kit.AbilityKit';
-import { LengthMetrics, promptAction } from '@kit.ArkUI';
+import { componentSnapshot, LengthMetrics, promptAction } from '@kit.ArkUI';
+import { image } from '@kit.ImageKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Handoff, LibraryItem, Workspace, WorkspaceTab } from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
@@ -18,7 +19,8 @@ import { appLibrary, errorText, libraryFolderUnreachable, refreshIndex, repairRe
 import { LibraryApi } from '../core/LibraryApi';
 import { SyncCenter } from '../core/SyncCenter';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { Spacing, Motion } from '../design/Tokens';
+import { Spacing, Motion, Radius } from '../design/Tokens';
+import { centreRect, InkMotion, InkOpen, InkRect, InkScreens, InkThemeSwitch } from '../design/Motion';
 import { isDocPath } from '../document/DocModel';
 import { HandoffBar } from '../sync/HandoffBar';
 import { PairingPanel } from '../sync/SyncPanels';
@@ -110,7 +112,22 @@ struct Index {
   @State showSwitcher: boolean = false;
   /** M9: this device's tabs, as the core last kept them, and whether they cover the library. */
   @State workspace: Workspace = emptyWorkspace();
-  @State showWorkspace: boolean = false;
+  @State @Watch('onWorkspaceShown') showWorkspace: boolean = false;
+  // Open notebook (design/motion.md): the overlay while a tile grows into the page or back.
+  @State openActive: boolean = false;
+  @State openPicture: image.PixelMap | undefined = undefined;
+  @State openFrame: InkRect = new InkRect(0, 0, 0, 0);
+  @State openFade: number = 1;
+  @State openRadius: number = 0;
+  // Theme switch (design/motion.md): the app in the old theme, fading out.
+  @StorageLink('inkstead.themeSwitch') @Watch('onThemeSwitch') themeSwitch: number = 0;
+  @State themeCover: image.PixelMap | undefined = undefined;
+  @State themeFade: number = 1;
+  private openRun: number = 0;
+  private rootWidth: number = 0;
+  private rootHeight: number = 0;
+  private docsShown: boolean = false;
+  private docsFront: string = '';
   @State openHint: OpenHint = new OpenHint('', -1, '', 0);
   @State place: string = 'allNotes';
   @State folderPath: string = '';
@@ -398,12 +415,35 @@ struct Index {
         })
       }
 
+      if (this.openActive) {
+        this.openOverlay()
+      }
+      if (this.themeCover !== undefined) {
+        Image(this.themeCover)
+          .width('100%')
+          .height('100%')
+          .objectFit(ImageFit.Fill)
+          .opacity(this.themeFade)
+          .hitTestBehavior(HitTestMode.None)
+      }
+
       // M9: the eye comfort tint over the app; every touch goes through to what is below.
       ComfortTintLayer()
         .id('eyeComfortTint')
     }
     .width('100%')
     .height('100%')
+    .id('inkRoot')
+    .onAreaChange((_old: Area, area: Area) => {
+      this.rootWidth = Number(area.width);
+      this.rootHeight = Number(area.height);
+    })
+    // The first touch ends the open notebook transition, so the pen writes on the page it sees.
+    .onTouch((event: TouchEvent) => {
+      if (this.openActive && event.type === TouchType.Down) {
+        this.endOpen();
+      }
+    })
     .direction(this.layoutRtl ? Direction.Rtl : Direction.Ltr)
     .backgroundColor(inkColors(this.colorMode).surface)
     .keyboardShortcut('o', [ModifierKey.CTRL], () => {
@@ -588,66 +628,113 @@ struct Index {
         // M9: like Android's "Open in new window", the tab moves to a window of its own.
         onNewWindow: WindowCenter.canOpen() ? (i: number) => this.moveToWindow(i) : undefined
       })
-    } else if (this.showSync) {
-      SyncSettingsView({
-        page: $syncPage,
-        onBack: () => {
-          this.showSync = false;
-        },
-        onLibraryChanged: () => this.libraryReplaced()
-      })
-    } else if (this.showEncryption) {
-      EncryptionSettingsView({
-        onBack: () => {
-          this.showEncryption = false;
+    } else if (this.libraryShown()) {
+      Column() {
+        this.libraryFrame()
+      }
+      .width('100%')
+      .height('100%')
+      .transition(InkScreens.hold())
+    }
+    // Settings and the screens opened from it or the sidebar slide over the library like a sheet
+    // (design/motion.md); the pages of Settings come in from the end over it.
+    if (!this.showFirstRun && !this.editorShown()) {
+      if (this.showSettings) {
+        Column() {
+          SettingsView({
+            onBack: () => {
+              this.showSettings = false;
+            },
+            onOpenSync: () => this.openSync(),
+            onOpenBackup: () => {
+              this.backupPage = 'main';
+              this.showBackup = true;
+            },
+            onOpenEncryption: () => {
+              this.showEncryption = true;
+            },
+            onOpenAppLock: () => {
+              this.showAppLock = true;
+            },
+            onOpenLocation: () => {
+              this.showLocation = true;
+            },
+            onShowWelcome: () => {
+              this.showSettings = false;
+              this.showFirstRun = true;
+            }
+          })
         }
-      })
-    } else if (this.showAppLock) {
-      AppLockSettingsView({
-        onBack: () => {
-          this.showAppLock = false;
+        .fullScreen(inkColors(this.colorMode).surface)
+        .transition(InkScreens.screen(false))
+      }
+      if (this.showSync) {
+        Column() {
+          SyncSettingsView({
+            page: $syncPage,
+            onBack: () => {
+              this.showSync = false;
+            },
+            onLibraryChanged: () => this.libraryReplaced()
+          })
         }
-      })
-    } else if (this.showLocation) {
-      LocationSettingsView({
-        onBack: () => {
-          this.showLocation = false;
-        },
-        onLibraryChanged: () => this.libraryReplaced()
-      })
-    } else if (this.showBackup) {
-      BackupSettingsView({
-        page: $backupPage,
-        onBack: () => {
-          this.showBackup = false;
-        },
-        onLibraryChanged: () => this.libraryReplaced()
-      })
-    } else if (this.showSettings) {
-      SettingsView({
-        onBack: () => {
-          this.showSettings = false;
-        },
-        onOpenSync: () => this.openSync(),
-        onOpenBackup: () => {
-          this.backupPage = 'main';
-          this.showBackup = true;
-        },
-        onOpenEncryption: () => {
-          this.showEncryption = true;
-        },
-        onOpenAppLock: () => {
-          this.showAppLock = true;
-        },
-        onOpenLocation: () => {
-          this.showLocation = true;
-        },
-        onShowWelcome: () => {
-          this.showSettings = false;
-          this.showFirstRun = true;
+        .fullScreen(inkColors(this.colorMode).surface)
+        .transition(InkScreens.screen(this.showSettings))
+      }
+      if (this.showEncryption) {
+        Column() {
+          EncryptionSettingsView({
+            onBack: () => {
+              this.showEncryption = false;
+            }
+          })
         }
-      })
-    } else if (Breakpoints.usesSidebar(this.breakpoint)) {
+        .fullScreen(inkColors(this.colorMode).surface)
+        .transition(InkScreens.screen(this.showSettings))
+      }
+      if (this.showAppLock) {
+        Column() {
+          AppLockSettingsView({
+            onBack: () => {
+              this.showAppLock = false;
+            }
+          })
+        }
+        .fullScreen(inkColors(this.colorMode).surface)
+        .transition(InkScreens.screen(this.showSettings))
+      }
+      if (this.showLocation) {
+        Column() {
+          LocationSettingsView({
+            onBack: () => {
+              this.showLocation = false;
+            },
+            onLibraryChanged: () => this.libraryReplaced()
+          })
+        }
+        .fullScreen(inkColors(this.colorMode).surface)
+        .transition(InkScreens.screen(this.showSettings))
+      }
+      if (this.showBackup) {
+        Column() {
+          BackupSettingsView({
+            page: $backupPage,
+            onBack: () => {
+              this.showBackup = false;
+            },
+            onLibraryChanged: () => this.libraryReplaced()
+          })
+        }
+        .fullScreen(inkColors(this.colorMode).surface)
+        .transition(InkScreens.screen(this.showSettings))
+      }
+    }
+  }
+
+  /** The library frame: a sidebar on tablets, tabs on phones. */
+  @Builder
+  libraryFrame() {
+    if (Breakpoints.usesSidebar(this.breakpoint)) {
       TabletFrame({
         place: $place,
         folderPath: $folderPath,
@@ -657,7 +744,7 @@ struct Index {
           this.showSettings = true;
         },
         onOpenSync: () => this.openSync(),
-        onOpenItem: (item: LibraryItem) => this.openItem(item, -1),
+        onOpenItem: (item: LibraryItem) => this.openFromTile(item),
         onOpenHit: (path: string, line: number) => this.openPath(path, line),
         onQuickSwitch: () => {
           this.showSwitcher = true;
@@ -672,7 +759,7 @@ struct Index {
         onOpenSettings: () => {
           this.showSettings = true;
         },
-        onOpenItem: (item: LibraryItem) => this.openItem(item, -1),
+        onOpenItem: (item: LibraryItem) => this.openFromTile(item),
         onOpenHit: (path: string, line: number) => this.openPath(path, line),
         onQuickSwitch: () => {
           this.showSwitcher = true;
@@ -871,7 +958,152 @@ struct Index {
 
   /** The library frame is on screen (no settings page covers it). */
   private libraryShown(): boolean {
-    return !this.showSync && !this.showEncryption && !this.showLocation && !this.showBackup && !this.showSettings;
+    return !this.showSync && !this.showEncryption && !this.showAppLock && !this.showLocation && !this.showBackup &&
+      !this.showSettings;
+  }
+
+  /**
+   * Open notebook (design/motion.md): what opens from a library tile grows out of it. A snapshot
+   * of the library first, then the item opens under it and a page grows from the tile.
+   */
+  private openFromTile(item: LibraryItem): void {
+    const from = InkOpen.sourceOf(item.path);
+    if (from === undefined || item.kind === 'folder' || InkMotion.isOff() || this.editorShown()) {
+      this.openItem(item, -1);
+      return;
+    }
+    componentSnapshot.get('inkRoot', (error: Error, picture: image.PixelMap) => {
+      if (error || picture === undefined || picture === null) {
+        this.openItem(item, -1);
+        return;
+      }
+      this.openItem(item, -1);
+      // A locked item asks first: nothing opened yet.
+      if (!this.editorShown()) {
+        picture.release();
+        return;
+      }
+      this.playOpen(true, from, picture);
+    });
+  }
+
+  /** Plays the open (or the close) between `tile` and the whole page. */
+  private playOpen(opening: boolean, tile: InkRect, picture?: image.PixelMap): void {
+    this.endOpen();
+    const full = new InkRect(0, 0, this.rootWidth, this.rootHeight);
+    const run = ++this.openRun;
+    this.openPicture = picture;
+    this.openFrame = opening ? tile : full;
+    this.openFade = 1;
+    this.openActive = true;
+    this.openRadius = opening ? Radius.m : 0;
+    animateTo({
+      duration: Motion.openNotebook.duration,
+      curve: InkMotion.curve(Motion.openNotebook),
+      onFinish: () => {
+        if (run !== this.openRun) {
+          return;
+        }
+        if (!opening) {
+          this.endOpen();
+          return;
+        }
+        // The toolbar and the page's template follow once the page has landed.
+        animateTo({
+          duration: Motion.crossfade.duration,
+          curve: InkMotion.curve(Motion.crossfade),
+          onFinish: () => {
+            if (run === this.openRun) {
+              this.endOpen();
+            }
+          }
+        }, () => {
+          this.openFade = 0;
+        });
+      }
+    }, () => {
+      this.openFrame = opening ? full : tile;
+      this.openRadius = opening ? 0 : Radius.m;
+    });
+    if (!opening) {
+      // A closing page fades into its tile over the last 40%.
+      animateTo({
+        duration: Motion.openNotebook.duration * 0.4,
+        delay: Motion.openNotebook.duration * 0.6,
+        curve: InkMotion.curve(Motion.crossfade)
+      }, () => {
+        this.openFade = 0;
+      });
+    }
+  }
+
+  /** Ends the open transition at once, such as when a touch comes. */
+  private endOpen(): void {
+    if (!this.openActive) {
+      return;
+    }
+    this.openRun++;
+    this.openActive = false;
+    this.openPicture?.release();
+    this.openPicture = undefined;
+  }
+
+  onThemeSwitch(): void {
+    const cover = InkThemeSwitch.cover;
+    if (cover === undefined) {
+      return;
+    }
+    InkThemeSwitch.cover = undefined;
+    this.themeCover = cover;
+    this.themeFade = 1;
+    animateTo({
+      duration: Motion.themeSwitch.duration,
+      curve: InkMotion.curve(Motion.themeSwitch),
+      onFinish: () => {
+        if (this.themeCover === cover) {
+          this.themeCover = undefined;
+          cover.release();
+        }
+      }
+    }, () => {
+      this.themeFade = 0;
+    });
+  }
+
+  /** The open items closed to the library: the page shrinks back into its tile. */
+  onWorkspaceShown(): void {
+    const shown = this.editorShown();
+    if (this.docsShown && !shown && this.docsFront.length > 0 && !InkMotion.isOff() && this.libraryShown()) {
+      const full = new InkRect(0, 0, this.rootWidth, this.rootHeight);
+      this.playOpen(false, InkOpen.sourceOf(this.docsFront) ?? centreRect(full));
+    }
+    this.docsShown = shown;
+    const front = this.workspace.tabs[this.workspace.active];
+    if (shown && front !== undefined) {
+      this.docsFront = front.path;
+    }
+  }
+
+  @Builder
+  openOverlay() {
+    Stack() {
+      if (this.openPicture !== undefined) {
+        Image(this.openPicture)
+          .width('100%')
+          .height('100%')
+          .objectFit(ImageFit.Fill)
+      }
+      Column()
+        .position({ x: this.openFrame.x, y: this.openFrame.y })
+        .width(this.openFrame.width)
+        .height(this.openFrame.height)
+        .borderRadius(this.openRadius)
+        .backgroundColor(inkColors(this.colorMode).page)
+    }
+    .width('100%')
+    .height('100%')
+    .opacity(this.openFade)
+    .hitTestBehavior(HitTestMode.None)
   }
 
   private openPath(path: string, line: number): void {
@@ -927,4 +1159,12 @@ struct Index {
       hilog.warn(0x0000, 'Inkstead', 'toast failed');
     }
   }
+}
+
+/** A full screen's frame: the whole page, opaque. */
+@Extend(Column)
+function fullScreen(background: ResourceColor) {
+  .width('100%')
+  .height('100%')
+  .backgroundColor(background)
 }

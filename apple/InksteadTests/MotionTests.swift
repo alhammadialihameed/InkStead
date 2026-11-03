@@ -22,6 +22,24 @@ final class MotionTests: XCTestCase {
 
     /// SwiftUI's own animations (`.default`, `.spring()`, `.move(edge:)`)
     /// would move differently from the other apps and ignore Reduce Motion.
+    @MainActor
+    func testToastsWaitWhileThePenIsDown() async {
+        InkPen.shared.isDown = true
+        let waiting = Task { @MainActor in await InkMotion.penLifted() }
+        try? await Task.sleep(for: .milliseconds(80))
+        InkPen.shared.isDown = false
+        await waiting.value
+        XCTAssertFalse(InkPen.shared.isDown)
+    }
+
+    @MainActor
+    func testTheBellSwingsForTheTaskWhoseReminderWasSet() {
+        let before = ReminderBell.shared.count
+        ReminderBell.shared.ring("todo.txt:3")
+        XCTAssertEqual(ReminderBell.shared.task, "todo.txt:3")
+        XCTAssertEqual(ReminderBell.shared.count, before + 1)
+    }
+
     func testTheAppAnimatesOnlyWithTheNamedAnimations() throws {
         let app = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
