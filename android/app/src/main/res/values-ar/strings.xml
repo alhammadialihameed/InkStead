@@ -626,4 +626,7 @@
     <string name="syn_crash">التشخيص، الأعطال، التقارير، الخصوصية، الأخطاء</string>
     <string name="syn_about">الإصدار، الترخيص، الشفرة المصدرية، النواة</string>
     <string name="syn_welcome">التعريف، التشغيل الأول، البداية، الترحيب</string>
+    <string name="onb_promise_file">كل دفتر ملف يمكنك فتحه من دوننا</string>
+    <string name="onb_promise_offline">يعمل دون اتصال، ويزامن متى أردت</string>
+    <string name="onb_promise_bring">انقل ملاحظاتك من التطبيق الذي تستخدمه الآن</string>
 </resources>

@@ -585,4 +585,7 @@
     <string name="syn_crash">diagnostics, bugs, reports, privacy, errors</string>
     <string name="syn_about">version, license, licence, source code, core</string>
     <string name="syn_welcome">onboarding, first run, start, introduction</string>
+    <string name="onb_promise_file">Every notebook is a file you can open without us</string>
+    <string name="onb_promise_offline">Works offline, syncs when you want it to</string>
+    <string name="onb_promise_bring">Bring your notes from the app you use now</string>
 </resources>

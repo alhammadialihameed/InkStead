@@ -2215,6 +2215,18 @@
     {
       "name": "syn_welcome",
       "value": "onboarding, first run, start, introduction"
+    },
+    {
+      "name": "onb_promise_file",
+      "value": "Every notebook is a file you can open without us"
+    },
+    {
+      "name": "onb_promise_offline",
+      "value": "Works offline, syncs when you want it to"
+    },
+    {
+      "name": "onb_promise_bring",
+      "value": "Bring your notes from the app you use now"
     }
   ]
 }

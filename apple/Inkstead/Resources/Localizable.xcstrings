@@ -16280,6 +16280,75 @@
           }
         }
       }
+    },
+    "Every notebook is a file you can open without us" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every notebook is a file you can open without us"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elk notitieboek is een bestand dat je zonder ons kunt openen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل دفتر ملف يمكنك فتحه من دوننا"
+          }
+        }
+      }
+    },
+    "Works offline, syncs when you want it to" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Works offline, syncs when you want it to"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkt offline, synchroniseert wanneer jij dat wilt"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعمل دون اتصال، ويزامن متى أردت"
+          }
+        }
+      }
+    },
+    "Bring your notes from the app you use now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring your notes from the app you use now"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neem je notities mee uit de app die je nu gebruikt"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انقل ملاحظاتك من التطبيق الذي تستخدمه الآن"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

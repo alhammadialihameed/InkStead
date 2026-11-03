@@ -123,6 +123,12 @@ fun FirstRun(folderOffered: Boolean, onFinish: (FirstRunEnd) -> Unit) {
                                 modifier = Modifier.semantics { heading() },
                             )
                         }
+                        // Flow 11: what the sentence means, in three lines.
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.testTag("onboardingPromises")) {
+                            Promise(R.string.onb_promise_file)
+                            Promise(R.string.onb_promise_offline)
+                            Promise(R.string.onb_promise_bring)
+                        }
                         PrimaryButton(R.string.onb_start, "onboardingStart") { step = 1 }
                     }
                     1 -> {
@@ -182,6 +188,16 @@ private fun Heading(@StringRes text: Int) {
         color = LocalInkColors.current.onSurface,
         modifier = Modifier.semantics { heading() },
     )
+}
+
+/** One line under the welcome's sentence, after an accent check mark. */
+@Composable
+private fun Promise(@StringRes text: Int) {
+    val ink = LocalInkColors.current
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = ink.accent, modifier = Modifier.size(18.dp))
+        Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+    }
 }
 
 @Composable

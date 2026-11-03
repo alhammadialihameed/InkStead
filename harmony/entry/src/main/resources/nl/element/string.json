@@ -2215,6 +2215,18 @@
     {
       "name": "syn_welcome",
       "value": "introductie, eerste keer, start, welkom"
+    },
+    {
+      "name": "onb_promise_file",
+      "value": "Elk notitieboek is een bestand dat je zonder ons kunt openen"
+    },
+    {
+      "name": "onb_promise_offline",
+      "value": "Werkt offline, synchroniseert wanneer jij dat wilt"
+    },
+    {
+      "name": "onb_promise_bring",
+      "value": "Neem je notities mee uit de app die je nu gebruikt"
     }
   ]
 }

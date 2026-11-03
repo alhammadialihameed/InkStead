@@ -582,4 +582,7 @@
     <string name="syn_crash">diagnose, fouten, rapporten, privacy, crashes</string>
     <string name="syn_about">versie, licentie, broncode, core</string>
     <string name="syn_welcome">introductie, eerste keer, start, welkom</string>
+    <string name="onb_promise_file">Elk notitieboek is een bestand dat je zonder ons kunt openen</string>
+    <string name="onb_promise_offline">Werkt offline, synchroniseert wanneer jij dat wilt</string>
+    <string name="onb_promise_bring">Neem je notities mee uit de app die je nu gebruikt</string>
 </resources>
