@@ -357,12 +357,17 @@ Steps:
   waits), Settings and the other full screens sliding up like a sheet over a scrim on Android and HarmonyOS,
   toasts waiting while the pen is down, Android's page no longer going black when it changes size, HarmonyOS's
   folder list, sync icon and reader panels, the syncing arrows turning while data moves, and the theme switch,
-  loader, rolling counts, streak, reminder bell and swipe action. Left: sticky notes (no such feature yet), the recent shelf, HarmonyOS tabs and study timer, and
-  everything seen on devices (see "Still open" in the [motion check](design/motion-check.md))
-- [ ] One look and feel on all platforms: left are the two designs of Sync and devices, the sample notebook
-  "Welcome to Inkstead", the hand and pen step (after UI-06), settings search, the pen and audio settings on
-  HarmonyOS, the place of shared libraries in the sidebar, and dark mode, Arabic and large text photographed
-  side by side (see "Still open" in the [platform check](design/platform-check.md))
+  loader, rolling counts, streak, reminder bell and swipe action. Left: sticky notes (no such feature yet), the
+  recent shelf, HarmonyOS tabs and study timer, and everything seen on devices (see "Still open" in the
+  [motion check](design/motion-check.md))
+- [ ] One look and feel on all platforms, the same as the prototypes in `design-flows`. Done: one design of Sync
+  and devices ([sync.md](design/sync.md), flow 7), the sample notebook "Welcome to Inkstead" (flow 11), settings
+  search with the prototype's parts (flow 8), the pen and audio settings on HarmonyOS, shared libraries under Tags
+  in the sidebar, and the new screens photographed in dark mode, Arabic and the largest text on the iPad
+  simulator and the Android emulator. Left: Settings as the prototype's sheet with fourteen groups and the
+  "Follows you" / "This device only" labels, the library's "Your library is ready" card after the welcome, the
+  hand and pen step (after UI-06), and the HarmonyOS screens on a device
+  (see "Still open" in the [platform check](design/platform-check.md))
 - [ ] Release
 
 ## After 1.0

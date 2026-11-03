@@ -42,6 +42,8 @@ import audioDecodeTest from './AudioDecode.test';
 import sheetStyleTest from './SheetStyle.test';
 import motionTest from './Motion.test';
 import crashTest from './Crash.test';
+import sampleNotebookTest from './SampleNotebook.test';
+import settingsSearchTest from './SettingsSearch.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -86,4 +88,6 @@ export default function testsuite() {
   sheetStyleTest();
   motionTest();
   crashTest();
+  sampleNotebookTest();
+  settingsSearchTest();
 }

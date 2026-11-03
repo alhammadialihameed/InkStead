@@ -228,11 +228,18 @@ final class LibraryStore {
     func load() {
         guard !isLoaded, !isSwitchingLibrary else { return }
         do {
+            var sample: String?
             if backend == nil {
                 // A shared library (M8) never opens in cloud folder mode; the
                 // picked folder is this person's own library.
                 let sharedOpen = Self.openSharedFolder != nil && Self.openLibraryURL != Self.libraryURL
                 folderUnreachable = !sharedOpen && LibraryPlace.folder != nil && !Self.isInFolder
+                // A new library on this iPad starts with the sample notebook;
+                // a picked folder or a shared library never gets it (UI-15).
+                if !sharedOpen, LibraryPlace.folder == nil, CoreBridge.isLinked,
+                   !ProcessInfo.processInfo.arguments.contains("-demo.seed") {
+                    sample = SampleNotebook.install(in: LibraryPlace.deviceURL, language: AppSettings.shared.languageCode)
+                }
                 backend = try CoreBridge.openLibrary(
                     path: Self.openLibraryURL.path(percentEncoded: false), cloudFolder: !sharedOpen && Self.isInFolder
                 )
@@ -241,11 +248,10 @@ final class LibraryStore {
             try? backend.purgeTrash(retentionDays: 30)
             if ProcessInfo.processInfo.arguments.contains("-demo.seed") {
                 DemoContent.seed(backend)
-            } else if (try? backend.listFolder("", sort: SortSpec()))?.isEmpty ?? false {
-                // A new library starts with one notebook, so there is something to write in.
-                if let starter = try? backend.createNotebook(in: "", title: L10n.tr("First notebook")) {
-                    StarterContent.remember(starter)
-                }
+            } else if let sample,
+                      let entry = (try? backend.listFolder("", sort: SortSpec()))?.first(where: { $0.fileName == sample }) {
+                // Left behind when this iPad joins another library, unless it was written in.
+                StarterContent.remember(entry)
             }
             isLoaded = true
             refreshEncryption()

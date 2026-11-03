@@ -90,6 +90,19 @@
           "value": "%d berichten"
         }
       ]
+    },
+    {
+      "name": "settings_search_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d resultaat"
+        },
+        {
+          "quantity": "other",
+          "value": "%d resultaten"
+        }
+      ]
     }
   ]
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Builds Inkstead Text, the reading font of the apps.
+"""Builds Inkstead Text, the reading font of the apps, and the handwriting font.
 
 Inkstead Text is Literata for Latin, Greek and Cyrillic with the Arabic of
 Markazi Text merged in, so every platform gets one family that covers both
@@ -9,6 +9,10 @@ so its Arabic is scaled up to sit well next to Literata's x-height.
 
 Both fonts are under the SIL Open Font License 1.1 without reserved names.
 The output goes to design/fonts/ and is copied into the three apps.
+
+The handwriting font is Caveat (OFL 1.1, no reserved name) at the two
+weights the prototypes use for handwritten text: 500 for lines and 600 for
+headings, such as those of the sample notebook "Welcome to Inkstead".
 
     pip install fonttools==4.60.1
     python3 tools/fonts/build.py
@@ -39,7 +43,12 @@ SOURCES = {
                         "d483dfaeba9cbf4ce71d32a52ee65df82f7e35b15fff8d1011cdb242d1fcd465"),
     "markazi": (BASE + "markazitext/MarkaziText%5Bwght%5D.ttf",
                 "424b7331681160ff2a4b209bfc356ea9564d429a7daea43ee4dc28de8ff4f9fe"),
+    "caveat": (BASE + "caveat/Caveat%5Bwght%5D.ttf",
+               "0bdb6b660482d31531b3945849fba5916b3ef8695da7024a9e6b9ee3c4157988"),
 }
+
+# (style name, weight) of the handwriting font, written as Caveat-<style>.ttf.
+CAVEAT_STYLES = [("Medium", 500), ("SemiBold", 600)]
 
 FAMILY = "Inkstead Text"
 # Arabic height relative to Markazi's own em. 1.25 puts the bowl of heh
@@ -152,6 +161,24 @@ def widen_metrics(font: TTFont, arabic: TTFont) -> None:
     os2.ulCodePageRange1 |= a_os2.ulCodePageRange1
 
 
+def caveat(source: Path, style: str, weight: int) -> TTFont:
+    """One static weight of Caveat, without hinting, named so each platform can ask for it."""
+    font = instancer.instantiateVariableFont(TTFont(source), {"wght": weight})
+    subsetter = subset.Subsetter(unhinted_options())
+    subsetter.populate(unicodes=font.getBestCmap().keys())
+    subsetter.subset(font)
+    postscript = f"Caveat-{style}"
+    names = font["name"]
+    names.names = [n for n in names.names if n.nameID > 25 or n.nameID in (0, 13, 14)]
+    values = {1: f"Caveat {style}", 2: "Regular", 3: f"{postscript};inkstead", 4: f"Caveat {style}",
+              5: "Version 1.000", 6: postscript, 16: "Caveat", 17: style}
+    for name_id, value in values.items():
+        names.setName(value, name_id, 3, 1, 0x409)
+        names.setName(value, name_id, 1, 0, 0)
+    font["OS/2"].usWeightClass = weight
+    return font
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -170,7 +197,12 @@ def main() -> None:
             target = OUT / f"InksteadText-{suffix}.ttf"
             merged.save(target)
             print(f"{target.relative_to(ROOT)}  {target.stat().st_size // 1024} KB")
-    for license_name in ("Literata", "MarkaziText"):
+        source = fetch("caveat", cache)
+        for style, weight in CAVEAT_STYLES:
+            target = OUT / f"Caveat-{style}.ttf"
+            caveat(source, style, weight).save(target)
+            print(f"{target.relative_to(ROOT)}  {target.stat().st_size // 1024} KB")
+    for license_name in ("Literata", "MarkaziText", "Caveat"):
         src = Path(__file__).with_name(f"OFL-{license_name}.txt")
         shutil.copy(src, OUT / src.name)
 

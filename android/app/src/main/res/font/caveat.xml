@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The handwriting font (design/fonts): Caveat 500 for lines, 600 for bold and headings. -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <font android:font="@font/caveat_medium" android:fontStyle="normal" android:fontWeight="500" app:font="@font/caveat_medium" app:fontStyle="normal" app:fontWeight="500" />
+    <font android:font="@font/caveat_semibold" android:fontStyle="normal" android:fontWeight="600" app:font="@font/caveat_semibold" app:fontStyle="normal" app:fontWeight="600" />
+</font-family>

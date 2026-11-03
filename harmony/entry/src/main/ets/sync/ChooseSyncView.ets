@@ -64,7 +64,7 @@ export struct ChooseSyncView {
         .fontSize(TypeSize.title)
         .fontWeight(FontWeights.title)
         .fontColor(this.c().onSurface)
-        .padding({ top: Spacing.s4, bottom: Spacing.s1 })
+        .padding({ bottom: Spacing.s1 })
 
       this.option('hosted', IconPaths.sparkle, $r('app.string.choose_hosted'), $r('app.string.choose_hosted_sub'),
         false)

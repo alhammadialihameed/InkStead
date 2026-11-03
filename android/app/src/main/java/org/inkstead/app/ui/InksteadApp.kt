@@ -757,6 +757,12 @@ private fun AppFrameBody(
                     onDone()
                 }
             },
+            onShareLibrary = collab?.let { c ->
+                {
+                    c.shareSheetOpen = true
+                    onDone()
+                }
+            },
         )
     }
     // The library, or the open documents over it (with the open notebook transition between them).

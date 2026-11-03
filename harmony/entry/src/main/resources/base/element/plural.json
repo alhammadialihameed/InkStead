@@ -90,6 +90,19 @@
           "value": "%d messages"
         }
       ]
+    },
+    {
+      "name": "settings_search_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d result"
+        },
+        {
+          "quantity": "other",
+          "value": "%d results"
+        }
+      ]
     }
   ]
 }

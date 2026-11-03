@@ -89,7 +89,7 @@ import org.inkstead.app.sync.DeviceAuth
 enum class SyncPage { Main, Join, Recover }
 
 /**
- * Settings › Sync and devices (flow 7, style A). With sync off: turn it on with an own server,
+ * Settings › Sync and devices (flow 7, design/sync.md). With sync off: turn it on with an own server,
  * join a library from another device, or restore with the recovery code. With sync on: the
  * status, the devices with revoke, add a device, the recovery code, diagnostics, and turning
  * sync off on this device. [onLibraryChanged] runs after a join or restore opened another library.
@@ -235,6 +235,17 @@ private fun SyncOff(
     val url = SyncText.normalizeServer(server)
     var method by rememberSaveable { mutableStateOf(SyncMethod.Server) }
 
+    // design/sync.md: "Sync is off", the ways to sync for a first device, then the other device.
+    Card {
+        Row(Modifier.padding(Spacing.s4).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
+            Icon(painterResource(R.drawable.ic_device), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(22.dp))
+            Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
+                Text(stringResource(R.string.sync_off_title), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+                Text(stringResource(R.string.sync_off_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+            }
+        }
+    }
+    SectionTitle(stringResource(R.string.sync_first_device))
     ChooseHowToSync(method, onSelect = { method = it })
     SyncMethodPanel(method, repository, onEnabled, onFailed)
     if (method == SyncMethod.Server) Card {
@@ -295,7 +306,7 @@ private fun SyncOff(
             }
         }
     }
-    Spacer(Modifier.height(Spacing.s4))
+    SectionTitle(stringResource(R.string.sync_other_device))
     Card {
         NavRow(R.drawable.ic_device, stringResource(R.string.sync_join_title), stringResource(R.string.sync_join_detail), onJoin, "syncJoin")
         HorizontalDivider(color = ink.outline)

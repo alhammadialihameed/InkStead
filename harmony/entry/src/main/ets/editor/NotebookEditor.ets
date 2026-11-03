@@ -41,6 +41,8 @@ import { LayersPanel, OutlinePanel, SidebarTabs } from '../canvas/StructurePanel
 import { TextBoxEditor } from '../canvas/TextBoxEditor';
 import { LaserPanel, MoreToolsPanel, ShapePanel, TapePanel } from '../canvas/ToolPanels';
 import { ToolSettings } from '../canvas/ToolSettings';
+import { CanvasPrefs } from '../canvas/CanvasPrefs';
+import { AudioPrefs } from '../audio/AudioPrefs';
 import { defaultRuler } from '../canvas/ToolsMath';
 import { AppSettings } from '../common/AppSettings';
 import { Breakpoints } from '../common/Breakpoints';
@@ -289,6 +291,12 @@ export struct NotebookEditor {
     const context = getContext(this);
     this.library = appLibrary(context);
     MathPrefs.load(context);
+    // Settings › Pen and canvas and › Audio, speech and AI, kept on this tablet.
+    CanvasPrefs.load(context);
+    CanvasPrefs.applyTo(this.settings);
+    this.scribble = this.settings.scribble;
+    AudioPrefs.load(context);
+    this.leadInS = AudioPrefs.leadInS();
     const c = new EditorController(this.library, context.cacheDir);
     c.onStateChanged = () => this.syncState();
     c.onError = (message: string) => this.toast(message);
@@ -387,6 +395,7 @@ export struct NotebookEditor {
     const player = new AudioPlayer();
     player.onState = () => this.onPlayerState();
     player.onError = (message: string) => this.toast(message);
+    player.setSpeed(AudioPrefs.speed());
     this.player = player;
 
     this.reloadRecordings();
@@ -457,7 +466,7 @@ export struct NotebookEditor {
       this.toast($r('app.string.audio_let_others_know'));
     }
     const title = this.defaultTitle();
-    const ok = await recorder.start(this.notebookId, title, DEFAULT_BITRATE, this.currentPageId());
+    const ok = await recorder.start(this.notebookId, title, AudioPrefs.bitrate(), this.currentPageId());
     if (ok) {
       this.recording = true;
       this.reloadRecordings();
@@ -1024,6 +1033,7 @@ export struct NotebookEditor {
                 positionMs: this.audioPositionMs,
                 durationMs: this.audioDurationMs,
                 speed: this.audioSpeed,
+                skipMs: AudioPrefs.skipMs(),
                 replay: this.replay,
                 onSelect: (rec: string) => this.selectRecording(rec),
                 onTogglePlay: () => this.togglePlay(),
@@ -1664,6 +1674,7 @@ export struct NotebookEditor {
         onScribble: (on: boolean) => {
           this.scribble = on;
           this.settings.scribble = on;
+          CanvasPrefs.set('scribble', on);
         },
         onEraseAll: () => this.eraseAll()
       })

@@ -72,9 +72,9 @@ enum class SidebarDestination(@StringRes val label: Int, @DrawableRes val icon: 
 
 /**
  * The app sidebar from design/app-frame.md: search field, Recent, Pinned, All notes, the folder
- * tree, Tags (nested tags as a tree), Voice notes, Study, Tasks, Trash, then sync status and the
- * settings gear at the bottom. In right-to-left languages it sits on the right and the tree
- * indents from the right; Compose mirrors both.
+ * tree, Tags (nested tags as a tree), the open library and sharing it, Voice notes, Study, Tasks,
+ * Trash, then sync status and the settings gear at the bottom. In right-to-left languages it sits
+ * on the right and the tree indents from the right; Compose mirrors both.
  */
 @Composable
 fun ColumnScope.Sidebar(
@@ -84,8 +84,10 @@ fun ColumnScope.Sidebar(
     onOpenSettings: () -> Unit,
     onOpenSync: () -> Unit = onOpenSettings,
     onAddDevice: () -> Unit = onOpenSync,
-    /** M8: the libraries on this device and joining shared ones; null hides the row. */
+    /** M8: the libraries on this device and joining shared ones; null hides the block. */
     onOpenLibraries: (() -> Unit)? = null,
+    /** M8: the share sheet of the open library. */
+    onShareLibrary: (() -> Unit)? = null,
 ) {
     // Null while the first read runs: "No folders yet" only once the library said so (C8).
     var folders by remember { mutableStateOf<List<LibraryItem>?>(null) }
@@ -137,23 +139,53 @@ fun ColumnScope.Sidebar(
 
         SidebarItem(SidebarDestination.Tags, place, onPlace)
         TagTree(tags, place, onPlace)
+        if (onOpenLibraries != null) LibrariesBlock(repository, onOpenLibraries, onShareLibrary)
         SidebarItem(SidebarDestination.VoiceNotes, place, onPlace)
         SidebarItem(SidebarDestination.Study, place, onPlace)
         SidebarItem(SidebarDestination.Tasks, place, onPlace)
         org.inkstead.app.knowledge.KnowledgeSidebarEntries(place, onPlace)
         SidebarItem(SidebarDestination.Trash, place, onPlace, badge = trashCount.takeIf { it > 0 }?.toString())
-        if (onOpenLibraries != null) {
-            DrawerRow(
-                label = stringResource(R.string.collab_libraries),
-                icon = R.drawable.ic_book,
-                selected = false,
-                onClick = onOpenLibraries,
-                modifier = Modifier.testTag("sidebarLibraries"),
-            )
-        }
     }
     HorizontalDivider(color = LocalInkColors.current.outline)
     SidebarFooter(repository, onOpenSettings, onOpenSync, onAddDevice)
+}
+
+/**
+ * design/app-frame.md: which library is open (My library or the shared one) and sharing it, under
+ * Tags on every platform. The first row opens the libraries, the second the share sheet.
+ */
+@Composable
+private fun LibrariesBlock(repository: InkRepository, onOpenLibraries: () -> Unit, onShareLibrary: (() -> Unit)?) {
+    val current = java.io.File(repository.libraryRoot).absolutePath
+    val own = java.io.File(repository.ownLibraryPath).absolutePath == current
+    var sharedName by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(current, repository.librarySwitches) {
+        sharedName = if (own) {
+            null
+        } else {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val dir = repository.sharedLibrariesDir ?: return@withContext null
+                runCatching { org.inkstead.app.collab.CollabBridge.support?.librariesIn(dir.absolutePath) }.getOrNull()
+                    ?.firstOrNull { java.io.File(it.path).absolutePath == current }?.name
+            }
+        }
+    }
+    DrawerRow(
+        label = if (own) stringResource(R.string.collab_my_library) else sharedName ?: stringResource(R.string.collab_shared_section),
+        icon = if (own) R.drawable.ic_book else R.drawable.ic_share,
+        selected = false,
+        onClick = onOpenLibraries,
+        modifier = Modifier.testTag("sidebarLibraries"),
+    )
+    if (onShareLibrary != null) {
+        DrawerRow(
+            label = stringResource(R.string.collab_share_library),
+            icon = R.drawable.ic_share,
+            selected = false,
+            onClick = onShareLibrary,
+            modifier = Modifier.testTag("sidebarShare"),
+        )
+    }
 }
 
 @Composable

@@ -3,80 +3,78 @@
 import SwiftUI
 import UIKit
 
-/// "Choose how to sync" (flow 7) for the first device: Inkstead Sync, the
-/// person's own cloud, their own server, or the same Wi-Fi only. Every
-/// option is end-to-end encrypted.
-struct ChooseSyncView: View {
-    @Environment(LibraryStore.self) private var store
+/// "Choose how to sync" (flow 7) for the first device, as a section of
+/// Settings › Sync and devices while sync is off (`design/sync.md`): Inkstead
+/// Sync, the person's own cloud (which opens to Google Drive, OneDrive and
+/// Dropbox, as in the prototype), their own server, or the same Wi-Fi only,
+/// with the promise under them. Each opens its own setup page.
+struct SyncMethodSections: View {
+    @State private var cloudOpen = false
     @Environment(\.inkColors) private var colors
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Form {
-            Section {
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                    Text("Choose how to sync")
-                        .font(.title3.weight(.semibold))
-                    Text("You can switch at any time. Your notes move with you.")
-                        .font(.subheadline)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                }
-                .padding(.vertical, Tokens.Spacing.s1)
-            }
+        Section {
+            SyncOptionRow(
+                verbatimTitle: "Inkstead Sync", detail: "Under a second · Not available yet",
+                systemImage: "bolt.horizontal.icloud"
+            )
+            .disabled(true)
+            .accessibilityIdentifier("sync.choose.inkstead")
 
-            Section {
-                SyncOptionRow(
-                    verbatimTitle: "Inkstead Sync", detail: "Under a second · Not available yet",
-                    systemImage: "bolt.horizontal.icloud"
-                )
-                .disabled(true)
-                .accessibilityIdentifier("sync.choose.inkstead")
-            } footer: {
-                Text("Hosted sync with sharing comes in a later version.")
-            }
-
-            Section {
+            DisclosureGroup(isExpanded: $cloudOpen) {
                 ForEach(CloudService.allCases) { service in
                     NavigationLink {
                         CloudSyncSetupView(service: service)
                     } label: {
-                        SyncOptionRow(
-                            verbatimTitle: service.name,
-                            verbatimDetail: service.isConfigured ? L10n.tr("A few seconds · Free") : service.unavailableText,
-                            systemImage: service.transport.systemImage
-                        )
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: service.name)
+                                    .foregroundStyle(colors.onSurface)
+                                if !service.isConfigured {
+                                    Text(verbatim: service.unavailableText)
+                                        .font(.footnote)
+                                        .foregroundStyle(colors.onSurfaceMuted)
+                                }
+                            }
+                        } icon: {
+                            Image(systemName: service.transport.systemImage)
+                        }
+                        .opacity(service.isConfigured ? 1 : 0.5)
                     }
                     .disabled(!service.isConfigured)
                     .accessibilityIdentifier("sync.choose.\(service.rawValue)")
                 }
-            } header: {
-                Text("Your own cloud")
-            } footer: {
                 Text("Only Inkstead's own folder is used. It holds encrypted pieces, never readable notes.")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            } label: {
+                SyncOptionRow(title: "Your own cloud", detail: "A few seconds · Free", systemImage: "icloud")
             }
+            .accessibilityIdentifier("sync.choose.cloud")
 
-            Section {
-                NavigationLink {
-                    TurnOnSyncView()
-                } label: {
-                    SyncOptionRow(title: "Your own server", detail: "Under a second · Free", systemImage: "server.rack")
-                }
-                .accessibilityIdentifier("sync.choose.server")
-                NavigationLink {
-                    LanOnlySetupView()
-                } label: {
-                    SyncOptionRow(title: "Same Wi-Fi only", detail: "Instant at home · Free", systemImage: "wifi")
-                }
-                .accessibilityIdentifier("sync.choose.lan")
-            } footer: {
-                Text("Every option is end-to-end encrypted. Nobody, including us, can read your notes.")
+            NavigationLink {
+                TurnOnSyncView()
+            } label: {
+                SyncOptionRow(title: "Your own server", detail: "Under a second · Free", systemImage: "server.rack")
             }
-        }
-        .navigationTitle(Text("Turn on sync"))
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            // Back from a setup screen that turned sync on: nothing left to choose.
-            if store.syncInfo.isEnabled { dismiss() }
+            .accessibilityIdentifier("sync.choose.server")
+            NavigationLink {
+                LanOnlySetupView()
+            } label: {
+                SyncOptionRow(title: "Same Wi-Fi only", detail: "Instant at home · Free", systemImage: "wifi")
+            }
+            .accessibilityIdentifier("sync.choose.lan")
+        } header: {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                Text("This is my first device")
+                Text("Choose how to sync")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .textCase(nil)
+                    .accessibilityAddTraits(.isHeader)
+            }
+        } footer: {
+            Label("Every option is end-to-end encrypted. Nobody, including us, can read your notes.", systemImage: "lock.shield")
         }
     }
 }

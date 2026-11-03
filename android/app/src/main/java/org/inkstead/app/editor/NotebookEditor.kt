@@ -225,10 +225,11 @@ fun NotebookEditorScreen(
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    // "Serif" text boxes draw in Inkstead Text (PAG-15).
+    // "Serif" text boxes draw in Inkstead Text, "handwriting" ones in Caveat (PAG-15).
     remember {
         if (CanvasPainter.serifTypeface == null) {
             CanvasPainter.serifTypeface = runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, R.font.inkstead_text_regular) }.getOrNull()
+            CanvasPainter.handwritingTypeface = runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, R.font.caveat) }.getOrNull()
         }
     }
 
