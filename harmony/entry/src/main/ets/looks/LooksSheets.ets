@@ -11,7 +11,7 @@ import { LibraryApi } from '../core/LibraryApi';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import {
   builtinCoverPicture,
   builtinCovers,
@@ -523,7 +523,7 @@ function sectionTitle(title: Resource, c: ThemeColors) {
 
 function toast(message: Resource): void {
   try {
-    promptAction.showToast({ message: message, duration: 2000 });
+    promptAction.showToast({ message: message, duration: Motion.toastHold });
   } catch (e) {
     hilog.warn(0x0000, 'Inkstead', 'toast failed');
   }

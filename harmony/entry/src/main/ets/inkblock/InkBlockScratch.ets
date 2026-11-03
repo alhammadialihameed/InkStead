@@ -7,7 +7,7 @@ import { InkIcon } from '../components/InkIcon';
 import { appLibrary } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { InkBlockEditor } from './InkBlockEditor';
 
 /** The note the scratch blocks belong to; their files go to `_ink/` next to it. */
@@ -106,7 +106,7 @@ export struct InkBlockScratch {
       const info = lib.createInkBlock(SCRATCH_NOTE, 600, 200, 'blank');
       this.blocks = this.blocks.concat([info]);
     } catch (e) {
-      promptAction.showToast({ message: (e as Error).message });
+      promptAction.showToast({ message: (e as Error).message, duration: Motion.toastHold });
     }
   }
 

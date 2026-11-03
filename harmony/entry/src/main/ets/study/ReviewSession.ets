@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { curves } from '@kit.ArkUI';
 import { KeyCode } from '@kit.InputKit';
 import { RatingPreview, StudyCard } from 'libinkstead_ohos.so';
 import { InkIcon } from '../components/InkIcon';
 import { ReadingFont } from '../design/ReadingFont';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { CardSide, OcclusionPicture } from './CardSide';
 import { FOCUS_KEY, FocusMode } from './FocusMode';
@@ -17,6 +16,7 @@ import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
 import { Figure, RatingBar, ratingName, StreakChip } from './StudyPieces';
 import { agoText, intervalText, plural, str, strArgs, whenDue } from './StudyText';
 import { inkMenu } from '../design/SheetStyle';
+import { InkMotion } from '../design/Motion';
 
 const SHOW_SCRATCH = 'study.showScratch';
 const SHOW_INTERVALS = 'study.showIntervals';
@@ -50,7 +50,6 @@ export struct ReviewSession {
   @State scratch: ScratchModel = new ScratchModel();
   @State showScratch: boolean = true;
   @State showIntervals: boolean = true;
-  @State turn: number = 0;
   onClose: () => void = () => {
   };
   onOpen: (path: string, line: number) => void = () => {
@@ -203,7 +202,11 @@ export struct ReviewSession {
     .id(id)
   }
 
-  /** The card itself: the question, then the answer below a rule once turned, with a turn. */
+  /**
+   * The card itself: the question, then the answer below a rule once turned. The answer fades in
+   * below the question, as on the iPad and Android; the card doesn't turn over (design/motion.md:
+   * no rotation or 3D).
+   */
   @Builder
   cardView(card: StudyCard) {
     Column({ space: Spacing.s4 }) {
@@ -236,6 +239,7 @@ export struct ReviewSession {
             .fontColor(this.c().onSurface)
             .width('100%')
             .id('studyAnswer')
+            .transition(InkMotion.fade(Motion.disclosure))
         }
       } else {
         CardSide({
@@ -259,6 +263,7 @@ export struct ReviewSession {
           }
           .width('100%')
           .id('studyAnswer')
+          .transition(InkMotion.fade(Motion.disclosure))
         }
       }
       Blank()
@@ -281,7 +286,6 @@ export struct ReviewSession {
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline, radius: Radius.xl })
     .shadow({ radius: 12, color: '#0F000000', offsetY: 4 })
-    .rotate({ y: 1, angle: this.turn })
     .onClick(() => this.flip())
     .accessibilityText($r('app.string.study_turn'))
     .id('studyCard')
@@ -446,10 +450,8 @@ export struct ReviewSession {
     if (this.model.request.practice && this.model.flipped) {
       return;
     }
-    this.model.flipped = !this.model.flipped;
-    this.turn = 90;
-    animateTo({ duration: 320, curve: curves.springMotion(0.42, 0.86) }, () => {
-      this.turn = 0;
+    InkMotion.animate(Motion.disclosure, () => {
+      this.model.flipped = !this.model.flipped;
     });
   }
 

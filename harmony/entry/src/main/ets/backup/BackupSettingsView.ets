@@ -10,7 +10,7 @@ import { appLibrary, errorText } from '../core/CoreBridge';
 import { SyncCenter } from '../core/SyncCenter';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { encryptionErrorKind } from '../encryption/EncryptionModel';
 import { ltr } from '../sync/SyncPanels';
@@ -797,7 +797,7 @@ export struct BackupSettingsView {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: 2500 });
+      promptAction.showToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Toasts are best effort.
     }

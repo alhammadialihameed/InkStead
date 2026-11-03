@@ -9,7 +9,7 @@ import { AppSettings } from '../common/AppSettings';
 import { edges } from '../common/Format';
 import { appLibrary, errorText } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import {
   groupByDay,
   HistoryApi,
@@ -473,7 +473,7 @@ export struct HistoryPanel {
         this.onRestored(v);
       } catch (e) {
         hilog.error(0x0000, 'Inkstead', 'restoreVersion failed: %{public}s', errorText(e));
-        promptAction.showToast({ message: $r('app.string.toast_failed'), duration: 2000 });
+        promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
       }
     }).catch(() => {
       // Dismissed.

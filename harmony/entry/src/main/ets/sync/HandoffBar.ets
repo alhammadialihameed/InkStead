@@ -9,6 +9,7 @@ import { offersHandoff } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { InkMotion } from '../design/Motion';
 import { relativeTime } from './SyncText';
 
 /** The name of an item as the bar shows it: the last path segment without .md or .ink. */
@@ -84,6 +85,7 @@ export struct HandoffBar {
       .backgroundColor(this.c().accentContainer)
       .shadow({ radius: 12, color: this.c().scrim, offsetY: 2 })
       .id('handoffBar')
+      .transition(InkMotion.slide(TransitionEdge.BOTTOM))
     }
   }
 

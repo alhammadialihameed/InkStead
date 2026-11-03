@@ -14,7 +14,7 @@ import { SyncCenter } from '../core/SyncCenter';
 import { SyncView } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { transportIcon, transportLabel } from './SyncText';
 import { inkDialog } from '../design/SheetStyle';
 
@@ -129,7 +129,7 @@ export function startCloudSignIn(context: common.UIAbilityContext, option: Cloud
   } catch (e) {
     hilog.error(0x0000, 'Inkstead', 'cloud: sign-in did not start: %{public}s', errorText(e));
     try {
-      promptAction.showToast({ message: $r('app.string.cloud_failed', errorText(e)), duration: 3000 });
+      promptAction.showToast({ message: $r('app.string.cloud_failed', errorText(e)), duration: Motion.toastHold });
     } catch (err) {
       // Toasts are best effort.
     }
@@ -334,7 +334,7 @@ export struct TransportsSection {
         this.reload();
       } catch (e) {
         hilog.error(0x0000, 'Inkstead', 'disableCloudSync failed: %{public}s', errorText(e));
-        promptAction.showToast({ message: $r('app.string.toast_failed'), duration: 2500 });
+        promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
       }
     }).catch(() => {
       // Dismissed.

@@ -12,7 +12,7 @@ import { InkIcon } from '../components/InkIcon';
 import { errorText } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { addDays, isoOfMs, langOf, longDateLabel, monthOf } from './Dates';
 import { KIcons } from './KnowledgeIcons';
 import { Knowledge } from './KnowledgeCore';
@@ -259,7 +259,7 @@ export struct TodayView {
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'daily note failed: %{public}s', errorText(e));
       try {
-        promptAction.showToast({ message: $r('app.string.toast_failed'), duration: 2000 });
+        promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
       } catch (err) {
         // Nothing more to do.
       }
@@ -275,7 +275,7 @@ export struct TodayView {
       }
     }).catch((e: Error) => {
       hilog.warn(0x0000, 'Inkstead', 'photo capture failed: %{public}s', errorText(e));
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: 2000 });
+      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     });
   }
 

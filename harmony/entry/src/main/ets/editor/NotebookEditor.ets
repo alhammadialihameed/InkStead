@@ -57,7 +57,8 @@ import { PeerAvatars } from '../collab/PeerAvatars';
 import { concerns } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
+import { InkMotion } from '../design/Motion';
 import { ReadingFont } from '../design/ReadingFont';
 import { InkBlockScratch } from '../inkblock/InkBlockScratch';
 import { PlannerCalendarSheet } from '../planner/PlannerCalendar';
@@ -880,6 +881,7 @@ export struct NotebookEditor {
           }
           .width('100%')
           .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
+          .transition(InkMotion.slide(TransitionEdge.TOP))
           Divider().color(this.c().outline)
         }
 
@@ -890,6 +892,7 @@ export struct NotebookEditor {
             }
             .width(PANEL_WIDTH)
             .height('100%')
+            .transition(InkMotion.slide(TransitionEdge.START, Motion.panel))
             Divider().vertical(true).color(this.c().outline)
           }
 
@@ -1037,6 +1040,7 @@ export struct NotebookEditor {
             }
             .width(AUDIO_PANEL_WIDTH)
             .height('100%')
+            .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
           }
 
           if (this.cards !== undefined && this.cards.draft !== undefined && this.breakpoint !== Breakpoints.SM) {
@@ -2607,7 +2611,7 @@ export struct NotebookEditor {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: 2000 });
+      promptAction.showToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Toasts are best effort.
     }

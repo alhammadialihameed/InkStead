@@ -18,7 +18,7 @@ import { appLibrary, errorText, libraryFolderUnreachable, refreshIndex, repairRe
 import { LibraryApi } from '../core/LibraryApi';
 import { SyncCenter } from '../core/SyncCenter';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { Spacing } from '../design/Tokens';
+import { Spacing, Motion } from '../design/Tokens';
 import { isDocPath } from '../document/DocModel';
 import { HandoffBar } from '../sync/HandoffBar';
 import { PairingPanel } from '../sync/SyncPanels';
@@ -922,7 +922,7 @@ struct Index {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: 2000 });
+      promptAction.showToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'toast failed');
     }

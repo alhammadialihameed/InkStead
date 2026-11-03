@@ -31,6 +31,7 @@ import { DeviceSettings } from '../common/DeviceSettings';
 import { strokeOutline } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { InkMotion } from '../design/Motion';
 import { hasNativeMath } from '../math/MathModel';
 import { drawSearchMarks } from '../search/SearchModel';
 import { inkDisplayColor, PagePaint, pagePaint } from './DarkPages';
@@ -406,6 +407,8 @@ export struct PageCanvas {
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
     .shadow(ShadowStyle.OUTER_DEFAULT_SM)
+    // The lasso menu fades in once the pen has lifted (design/motion.md).
+    .transition(InkMotion.pop())
   }
 
   @Builder

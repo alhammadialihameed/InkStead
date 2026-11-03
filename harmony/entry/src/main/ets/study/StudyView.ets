@@ -13,7 +13,7 @@ import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { ReadingFont } from '../design/ReadingFont';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { ReviewModel, StudyRequest } from './ReviewModel';
 import { QuizModel } from './QuizModel';
@@ -546,7 +546,7 @@ export struct StudyView {
       this.onOpenItem(item);
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'new deck failed: %{public}s', errorText(e));
-      promptAction.showToast({ message: errorText(e) });
+      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
     }
   }
 

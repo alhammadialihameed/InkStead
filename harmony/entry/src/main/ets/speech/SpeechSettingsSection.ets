@@ -9,7 +9,7 @@ import { formatSize } from '../common/Format';
 import { AppSettings } from '../common/AppSettings';
 import { appLibrary, errorText } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { hasSpeech, SpeechCenter, SpeechKeys } from './SpeechCenter';
 import { effectiveModel, LANGUAGES } from './SpeechModel';
@@ -381,7 +381,7 @@ export struct SpeechSettingsSection {
       return;
     }
     if (this.boolOf(SpeechKeys.WIFI_ONLY, true, this.epoch) && await this.metered()) {
-      promptAction.showToast({ message: $r('app.string.speech_wifi_needed') });
+      promptAction.showToast({ message: $r('app.string.speech_wifi_needed'), duration: Motion.toastHold });
       return;
     }
     this.downloading = m.id;
@@ -395,7 +395,7 @@ export struct SpeechSettingsSection {
     try {
       await lib.downloadSpeakerModel(m.id, null);
     } catch (e) {
-      promptAction.showToast({ message: errorText(e) });
+      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
     } finally {
       this.stopPolling();
       this.downloading = '';
@@ -411,7 +411,7 @@ export struct SpeechSettingsSection {
     try {
       lib.deleteSpeakerModel(m.id);
     } catch (e) {
-      promptAction.showToast({ message: errorText(e) });
+      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
     }
     this.loadModels();
     if (!this.speakerInstalled()) {
@@ -484,7 +484,7 @@ export struct SpeechSettingsSection {
       return;
     }
     if (this.boolOf(SpeechKeys.WIFI_ONLY, true, this.epoch) && await this.metered()) {
-      promptAction.showToast({ message: $r('app.string.speech_wifi_needed') });
+      promptAction.showToast({ message: $r('app.string.speech_wifi_needed'), duration: Motion.toastHold });
       return;
     }
     this.downloading = m.id;
@@ -502,7 +502,7 @@ export struct SpeechSettingsSection {
       }
       SpeechCenter.kick(getContext(this), lib, false);
     } catch (e) {
-      promptAction.showToast({ message: errorText(e) });
+      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
     } finally {
       this.stopPolling();
       this.downloading = '';
@@ -521,7 +521,7 @@ export struct SpeechSettingsSection {
         DeviceStore.put(getContext(this), SpeechKeys.MODEL, '');
       }
     } catch (e) {
-      promptAction.showToast({ message: errorText(e) });
+      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
     }
     this.loadModels();
   }

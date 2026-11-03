@@ -16,7 +16,7 @@ import { diagnosticsText, SyncCenter } from '../core/SyncCenter';
 import { codeRows, spacedCode, SyncView } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { countdown, relativeTime, stateLabel } from './SyncText';
 
 // The sheets of Sync and devices: the recovery code, "Add a device" with the QR code, and
@@ -35,7 +35,7 @@ export function copyText(value: string, done: ResourceStr): void {
   try {
     const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, value);
     pasteboard.getSystemPasteboard().setData(data).then(() => {
-      promptAction.showToast({ message: done, duration: 2000 });
+      promptAction.showToast({ message: done, duration: Motion.toastHold });
     }).catch((err: BusinessError) => {
       hilog.warn(0x0000, 'Inkstead', 'copy failed: %{public}d', err.code);
     });

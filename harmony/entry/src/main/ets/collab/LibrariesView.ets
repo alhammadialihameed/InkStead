@@ -21,7 +21,7 @@ import { SyncCenter } from '../core/SyncCenter';
 import { PLATFORM } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { SyncField } from '../sync/JoinViews';
 import { ConfirmCode } from '../sync/SyncPanels';
 import { CollabCenter } from './CollabCenter';
@@ -186,7 +186,7 @@ export struct LibrariesView {
     try {
       promptAction.showToast({
         message: failed.length === 0 ? $r('app.string.collab_mount_added', r.name) : $r('app.string.collab_failed', failed),
-        duration: 2500
+        duration: Motion.toastHold
       });
     } catch (e) {
       // Toasts are best effort.
@@ -213,7 +213,7 @@ export struct LibrariesView {
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'switch library failed: %{public}s', errorText(e));
       try {
-        promptAction.showToast({ message: $r('app.string.collab_failed', errorText(e)), duration: 2500 });
+        promptAction.showToast({ message: $r('app.string.collab_failed', errorText(e)), duration: Motion.toastHold });
       } catch (err) {
         // Toasts are best effort.
       }
@@ -445,7 +445,7 @@ export struct JoinLinkView {
       this.busy = false;
       CollabCenter.librarySwitched(context);
       try {
-        promptAction.showToast({ message: $r('app.string.collab_joined', join.libraryName()), duration: 2500 });
+        promptAction.showToast({ message: $r('app.string.collab_joined', join.libraryName()), duration: Motion.toastHold });
       } catch (e) {
         // Toasts are best effort.
       }

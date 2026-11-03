@@ -17,7 +17,7 @@ import { DocIcons } from '../design/DocIcons';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { MIN_TOUCH, touchArea } from '../common/A11yRules';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { arkColor, excerptNoteTitle, fileNameOf, HIGHLIGHT_COLORS, highlightFill, joinPath, parentOf } from './DocModel';
 import { DocSidebar } from './DocSidebar';
 import {
@@ -1208,7 +1208,7 @@ export struct EpubReader {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: 2000 });
+      promptAction.showToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       // Best effort.
     }

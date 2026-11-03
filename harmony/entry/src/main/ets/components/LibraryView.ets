@@ -17,7 +17,7 @@ import { freshCacheDir, pickFile, pickFolder, pickZip, removeDir, saveExports, w
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { ReadingFont } from '../design/ReadingFont';
 import {
   importNotebook,
@@ -261,7 +261,7 @@ export struct LibraryView {
     const path = this.mountPath(m);
     if (path.length === 0) {
       try {
-        promptAction.showToast({ message: $r('app.string.collab_mount_elsewhere', m.name), duration: 3000 });
+        promptAction.showToast({ message: $r('app.string.collab_mount_elsewhere', m.name), duration: Motion.toastHold });
       } catch (e) {
         // Toasts are best effort.
       }
@@ -1648,7 +1648,7 @@ export struct LibraryView {
 
   private toast(message: ResourceStr): void {
     try {
-      promptAction.showToast({ message: message, duration: 2000 });
+      promptAction.showToast({ message: message, duration: Motion.toastHold });
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'toast failed');
     }

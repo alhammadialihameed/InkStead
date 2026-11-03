@@ -7,7 +7,7 @@ import { bumpLibrary } from '../common/Breakpoints';
 import { NamePrompt } from '../components/Overlays';
 import { errorText } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { newBaseYaml } from './BasesLogic';
 import { Knowledge } from './KnowledgeCore';
 import { TemplatePicker } from './TemplatePicker';
@@ -179,7 +179,7 @@ export struct KnowledgeNewItem {
   private fail(e: Object): void {
     hilog.error(0x0000, 'Inkstead', 'create failed: %{public}s', errorText(e));
     try {
-      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: 2000 });
+      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: Motion.toastHold });
     } catch (err) {
       // Nothing more to do.
     }

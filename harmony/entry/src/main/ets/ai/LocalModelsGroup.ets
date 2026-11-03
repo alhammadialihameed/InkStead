@@ -6,7 +6,7 @@ import { AiAssistant, AiLocalModel, AiLocalStatus, ModelDownload } from 'libinks
 import { AppSettings } from '../common/AppSettings';
 import { formatSize } from '../common/Format';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { SpeechKeys } from '../speech/SpeechCenter';
 import { deviceRamMb } from '../speech/SpeechSettingsSection';
@@ -198,7 +198,7 @@ export struct LocalModelsGroup {
       return;
     }
     if (DeviceStore.get(getContext(this), SpeechKeys.WIFI_ONLY, 'true') === 'true' && await this.metered()) {
-      promptAction.showToast({ message: $r('app.string.ai_local_wifi_needed') });
+      promptAction.showToast({ message: $r('app.string.ai_local_wifi_needed'), duration: Motion.toastHold });
       return;
     }
     this.downloading = m.id;
@@ -212,7 +212,7 @@ export struct LocalModelsGroup {
     try {
       await ai.downloadLocalModel(m.id, this.ram, null);
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: 2000 });
+      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     } finally {
       this.stopPolling();
       this.downloading = '';
@@ -231,7 +231,7 @@ export struct LocalModelsGroup {
         this.onUse('');
       }
     } catch (e) {
-      promptAction.showToast({ message: failureOf(e as Object).detail, duration: 2000 });
+      promptAction.showToast({ message: failureOf(e as Object).detail, duration: Motion.toastHold });
     }
     this.reload(false);
   }

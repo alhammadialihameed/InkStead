@@ -7,7 +7,7 @@ import BuildProfile from 'BuildProfile';
 import { CrashReportSummary } from 'libinkstead_ohos.so';
 import { inkSheet } from '../design/SheetStyle';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { CrashCenter } from './CrashCenter';
 import { CRASH_SETTINGS, CrashSettingValue, CrashTarget, promptAnswer, targetValid } from './CrashModel';
 
@@ -56,7 +56,7 @@ async function sendAll(context: common.UIAbilityContext): Promise<void> {
       $r('app.string.crash_no_server') : $r('app.string.crash_send_failed');
   }
   try {
-    promptAction.showToast({ message: message, duration: 3000 });
+    promptAction.showToast({ message: message, duration: Motion.toastHold });
   } catch (e) {
     // No window to show it in.
   }
