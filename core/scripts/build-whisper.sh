@@ -12,7 +12,8 @@
 #   export WHISPER_DIR_<target with _>=<core>/target/whisper/<target>
 #
 # Backends: Metal on iPad and iPhone (the shaders are built into the
-# library), NEON on Android and HarmonyOS, the host CPU otherwise. OpenMP is
+# library), NEON on Android and HarmonyOS, the host CPU otherwise. The iOS
+# simulator gets the CPU only, as in build-llama.sh. OpenMP is
 # off everywhere, so nothing beyond libc++ needs to ship with the app.
 #
 # WHISPER_GGML=llama builds whisper.cpp against the ggml of the llama.cpp
@@ -67,8 +68,9 @@ for target in "$@"; do
       ;;
     aarch64-apple-ios-sim | x86_64-apple-ios)
       arch=$([ "$target" = x86_64-apple-ios ] && echo x86_64 || echo arm64)
+      # CPU only: the simulator's Metal stops the app when ggml reads results back.
       extra+=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch"
-        -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_BLAS=OFF)
+        -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DGGML_METAL=OFF -DGGML_BLAS=OFF)
       ;;
     aarch64-linux-android | x86_64-linux-android | armv7-linux-androideabi)
       : "${ANDROID_NDK_HOME:?set ANDROID_NDK_HOME to the Android NDK}"
@@ -80,12 +82,13 @@ for target in "$@"; do
       extra+=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
         -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static)
       ;;
-    aarch64-unknown-linux-ohos)
+    aarch64-unknown-linux-ohos | x86_64-unknown-linux-ohos)
       : "${OHOS_NDK_HOME:?set OHOS_NDK_HOME to the OpenHarmony native SDK folder}"
+      arch=$([ "$target" = x86_64-unknown-linux-ohos ] && echo x86_64 || echo arm64-v8a)
       # musl declares cpu_set_t only with _GNU_SOURCE, which ggml sets for Linux and
       # Android but not for OHOS, and has no pthread_setaffinity_np (ohos-compat.h).
       extra+=(-DCMAKE_TOOLCHAIN_FILE="$OHOS_NDK_HOME/build/cmake/ohos.toolchain.cmake"
-        -DOHOS_ARCH=arm64-v8a -DOHOS_STL=c++_static
+        -DOHOS_ARCH="$arch" -DOHOS_STL=c++_static
         "-DCMAKE_C_FLAGS=-D_GNU_SOURCE -include $PWD/scripts/ohos-compat.h" -DCMAKE_CXX_FLAGS=-D_GNU_SOURCE)
       ;;
     *)

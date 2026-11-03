@@ -25,8 +25,8 @@ targets:
     dependencies:
       - framework: Frameworks/InksteadFFI.xcframework
         embed: false
-      # llama.cpp (AUD-15, built into the core unless INKSTEAD_LLAMA=0) and
-      # whisper.cpp (INKSTEAD_WHISPER=1, AUD-08) are C++ and run on Metal with
+      # llama.cpp (AUD-15) and whisper.cpp (AUD-08), built into the core unless
+      # INKSTEAD_LLAMA=0 or INKSTEAD_WHISPER=0, are C++ and run on Metal with
       # Accelerate on the CPU. Without them these go unused.
       - sdk: libc++.tbd
       - sdk: Metal.framework

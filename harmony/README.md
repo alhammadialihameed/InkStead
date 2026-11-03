@@ -298,8 +298,9 @@ scripts/build-core.sh            # release build; pass "debug" for a faster debu
 
 This writes `entry/libs/arm64-v8a/libinkstead_ohos.so` (and `x86_64` when that target is
 installed). hvigor packages everything in `entry/libs`. The script first clones and builds
-llama.cpp (MIT, a pinned tag) with CMake and the SDK's toolchain for the local model, so it needs
-git and cmake; `INKSTEAD_LLAMA=0 scripts/build-core.sh` leaves it out.
+llama.cpp and whisper.cpp (MIT, pinned tags, one shared ggml) with CMake and the SDK's toolchain
+for the local model and transcription, so it needs git and cmake; `INKSTEAD_LLAMA=0` or
+`INKSTEAD_WHISPER=0 scripts/build-core.sh` leaves one out.
 
 ### DevEco Studio
 
@@ -499,7 +500,8 @@ with the speech API". The stub (`core/StubSpeech.ets`) keeps typed messages in m
   hot device (`thermal` at HOT or above) or under 20 % battery while not charging, and follows "Right
   after recording", "While charging" and "Only when I ask". A job without kept PCM (a notebook
   recording, imported audio, a voice note from another device) is decoded first, see "Audio
-  decoding" below. The core must be built with whisper.cpp (`INKSTEAD_WHISPER=1`).
+  decoding" below. `scripts/build-core.sh` builds whisper.cpp (CPU, NEON) into the core
+  (`INKSTEAD_WHISPER=0` leaves it out, and jobs then end with the core's message).
 - Transcripts (AUD-11): the audio panel shows the selected recording's transcript with times and
   speakers, the current word during playback, tap to play from a word, and search. With none yet
   it offers Transcribe; a notebook recording is queued when it stops unless the setting is "Only

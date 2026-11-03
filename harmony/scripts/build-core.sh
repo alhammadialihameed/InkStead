@@ -7,9 +7,10 @@
 # Usage: scripts/build-core.sh [debug|release]   (default: release)
 # Needs: rustup target aarch64-unknown-linux-ohos (and x86_64-unknown-linux-ohos for the
 # x86_64 emulator), the OpenHarmony SDK that ships with DevEco Studio, and git and cmake for
-# llama.cpp, which is built from source into the core (core/scripts/build-llama.sh) for the
-# local model and search by meaning. INKSTEAD_LLAMA=0 leaves it out. Set OHOS_SDK_HOME if
-# DevEco Studio is not in /Applications.
+# llama.cpp and whisper.cpp, which are built from source into the core on one ggml
+# (core/scripts/build-llama.sh, build-whisper.sh): llama.cpp for the local model and search
+# by meaning, whisper.cpp for transcription. INKSTEAD_LLAMA=0 or INKSTEAD_WHISPER=0 leaves one
+# out. Set OHOS_SDK_HOME if DevEco Studio is not in /Applications.
 
 set -euo pipefail
 
@@ -55,13 +56,21 @@ fi
 cd "$core_dir"
 build() {
   local rust_target="$1" abi="$2"
-  local features=() llama_env
+  local features=() llama_env whisper_env whisper_ggml
+  # build-llama.sh and build-whisper.sh want the native folder, napi-build-ohos the one above
+  # it. A failed llama.cpp or whisper.cpp build stops here instead of later in build.rs.
   if [[ "${INKSTEAD_LLAMA:-1}" == 1 ]]; then
-    # build-llama.sh wants the native folder, napi-build-ohos the one above it. A failed
-    # llama.cpp build stops here instead of later in build.rs.
     llama_env="$(OHOS_NDK_HOME="$sdk/native" scripts/build-llama.sh "$rust_target")"
     eval "$(grep '^export ' <<<"$llama_env")"
     features=(--features llama)
+  fi
+  if [[ "${INKSTEAD_WHISPER:-1}" == 1 ]]; then
+    # On llama.cpp's ggml when both are on: a core links one ggml.
+    whisper_ggml=$([[ "${INKSTEAD_LLAMA:-1}" == 1 ]] && echo llama || true)
+    whisper_env="$(OHOS_NDK_HOME="$sdk/native" WHISPER_GGML="$whisper_ggml" \
+      scripts/build-whisper.sh "$rust_target")"
+    eval "$(grep '^export ' <<<"$whisper_env")"
+    features+=(--features whisper)
   fi
   cargo build ${cargo_profile[@]+"${cargo_profile[@]}"} -p inkstead-ohos --target "$rust_target" \
     ${features[@]+"${features[@]}"}

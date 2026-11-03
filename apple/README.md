@@ -566,8 +566,8 @@ Code: `Inkstead/Speech/`, the core seam in `Core/SpeechTypes.swift` (`CoreAdapte
   with `AVAudioFile` and `AVAudioConverter` to the 16 kHz 16-bit PCM file of `speechJobInput`, then calls
   `runSpeechJob`. With the model `system` it hands the core `SystemSpeechEngine`, Apple's `SFSpeechRecognizer`
   with `requiresOnDeviceRecognition` (no audio leaves the device; `NSSpeechRecognitionUsageDescription`). Other
-  models use the core's whisper.cpp, which is only there when the core is built with `INKSTEAD_WHISPER=1`
-  (`speechEngineBuiltIn()`). It pauses at serious thermal state or under 20 % battery and not charging, and
+  models use the core's whisper.cpp, which `core/scripts/build-apple.sh` builds in on Metal (CPU in the
+  simulator) unless `INKSTEAD_WHISPER=0` (`speechEngineBuiltIn()`). It pauses at serious thermal state or under 20 % battery and not charging, and
   "While charging" and "Only when I ask" hold back jobs the person did not start. After a notebook recording
   stops, "After stop" queues it, offers Transcribe in the toast, or does nothing.
 - **Transcripts (AUD-10, AUD-11).** The player's transcript button opens `TranscriptPanel` as an inspector
@@ -595,9 +595,8 @@ API used: `InkLibrary.voiceInbox()`, `voiceConversations()`, `createVoiceConvers
 `deleteSpeechModel(id:)`, `speechModelsDir()`; `InkPage.transcriptRange(ids:rec:)`; `speechEngineBuiltIn()`;
 the callback interface `SpeechEngineAdapter`.
 
-Not here yet: the widget and Control Center shortcut for a voice note (AUD-07 point 9), a live transcript
-while recording, automatic speaker labels, the Core ML encoder for whisper.cpp, and a transcription language
-per conversation.
+Not here yet: the widget and Control Center shortcut for a voice note (AUD-07 point 9), the Core ML encoder
+for whisper.cpp, and a transcription language per conversation.
 
 To check on a device: release to visible message (under 200 ms), a 30-second note with the system recognizer
 and with small-q5_1, scrolling a conversation of 500 messages, and a Dutch and an Arabic note side by side.

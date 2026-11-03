@@ -23,8 +23,8 @@ targets=(aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios)
 # Run from core/, so this adds the targets to the pinned toolchain, not to stable.
 rustup target add "${targets[@]}"
 
-# llama.cpp is built into the core (AUD-15, AUD-17) unless INKSTEAD_LLAMA=0, and
-# INKSTEAD_WHISPER=1 adds whisper.cpp (M5, AUD-08), on the same ggml when both are on.
+# llama.cpp (AUD-15, AUD-17) and whisper.cpp (M5, AUD-08) are built into the core, on one
+# ggml, unless INKSTEAD_LLAMA=0 or INKSTEAD_WHISPER=0.
 # A failed llama.cpp or whisper.cpp build stops here instead of later in build.rs.
 features=()
 if [ "${INKSTEAD_LLAMA:-1}" = 1 ]; then
@@ -32,7 +32,7 @@ if [ "${INKSTEAD_LLAMA:-1}" = 1 ]; then
   eval "$(grep '^export ' <<<"$llama_env")"
   features=(--features llama)
 fi
-if [ "${INKSTEAD_WHISPER:-0}" = 1 ]; then
+if [ "${INKSTEAD_WHISPER:-1}" = 1 ]; then
   whisper_ggml=$([ "${INKSTEAD_LLAMA:-1}" = 1 ] && echo llama || true)
   whisper_env="$(WHISPER_GGML="$whisper_ggml" scripts/build-whisper.sh "${targets[@]}")"
   eval "$(grep '^export ' <<<"$whisper_env")"
