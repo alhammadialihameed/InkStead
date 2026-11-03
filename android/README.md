@@ -124,8 +124,9 @@ scripts/build-core.sh            # release build; pass "debug" for a faster debu
 ```
 
 Run it again after changing the core. Gradle picks up both folders on the next build. It also
-clones and builds llama.cpp (MIT, a pinned tag) with CMake for the local model, so it needs git
-and cmake (`brew install cmake`); `INKSTEAD_LLAMA=0 scripts/build-core.sh` leaves it out.
+clones and builds llama.cpp and whisper.cpp (MIT, pinned tags, one shared ggml) with CMake for the
+local model and transcription, so it needs git and cmake (`brew install cmake`);
+`INKSTEAD_LLAMA=0` or `INKSTEAD_WHISPER=0 scripts/build-core.sh` leaves one out.
 
 ### Android Studio
 
@@ -593,8 +594,9 @@ lasso words, paragraphs and their direction, days, slide to cancel or lock, resa
   file of `speechJobInput`, then calls `runSpeechJob`. It pauses the core's queue at severe
   thermal status or under 20 % battery while not charging, and follows "Right after recording",
   "While charging" and "Only when I ask". Notebook recordings are queued when they stop unless
-  "Transcribe notebook recordings too" is off. The core's whisper.cpp must be in the build
-  (`INKSTEAD_WHISPER=1` for `scripts/build-core.sh`); otherwise jobs end with the core's message.
+  "Transcribe notebook recordings too" is off. `scripts/build-core.sh` builds whisper.cpp (CPU,
+  NEON on arm64) into the core for the Play and the F-Droid build, from source and on the same
+  ggml as llama.cpp; with `INKSTEAD_WHISPER=0` jobs end with the core's message.
 - Transcripts (AUD-10, AUD-11): the transcript button in the player opens a sheet with the
   cues, times and speakers, the current word during playback, tap to play from a word, edit a
   cue, give a cue to a speaker, rename speakers, search (the first hit plays) and share as

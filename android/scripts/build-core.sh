@@ -9,8 +9,9 @@
 # Usage: scripts/build-core.sh [debug|release]   (default: release)
 # Needs: rustup targets aarch64-linux-android and x86_64-linux-android, cargo-ndk, an NDK
 # (ANDROID_NDK_HOME, or ANDROID_HOME with an ndk/<version> folder), and git and cmake for
-# llama.cpp, which is built from source into the core (core/scripts/build-llama.sh) for the
-# local model and search by meaning. INKSTEAD_LLAMA=0 leaves it out.
+# llama.cpp and whisper.cpp, which are built from source into the core on one ggml
+# (core/scripts/build-llama.sh, build-whisper.sh): llama.cpp for the local model and search
+# by meaning, whisper.cpp for transcription. INKSTEAD_LLAMA=0 or INKSTEAD_WHISPER=0 leaves one out.
 
 set -euo pipefail
 
@@ -31,11 +32,19 @@ cargo_profile=(--release)
 [[ "$profile" == "debug" ]] && cargo_profile=()
 
 features=()
+abis=(aarch64-linux-android x86_64-linux-android)
+# A failed llama.cpp or whisper.cpp build stops here instead of later in build.rs.
 if [[ "${INKSTEAD_LLAMA:-1}" == 1 ]]; then
-  # A failed llama.cpp build stops here instead of later in build.rs.
-  llama_env="$(scripts/build-llama.sh aarch64-linux-android x86_64-linux-android)"
+  llama_env="$(scripts/build-llama.sh "${abis[@]}")"
   eval "$(grep '^export ' <<<"$llama_env")"
   features=(--features llama)
+fi
+if [[ "${INKSTEAD_WHISPER:-1}" == 1 ]]; then
+  # On llama.cpp's ggml when both are on: a core links one ggml.
+  whisper_ggml=$([[ "${INKSTEAD_LLAMA:-1}" == 1 ]] && echo llama || true)
+  whisper_env="$(WHISPER_GGML="$whisper_ggml" scripts/build-whisper.sh "${abis[@]}")"
+  eval "$(grep '^export ' <<<"$whisper_env")"
+  features+=(--features whisper)
 fi
 
 # arm64-v8a for devices, x86_64 for the emulator on Intel Macs. The emulator on Apple
