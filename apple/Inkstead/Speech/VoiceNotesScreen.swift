@@ -206,7 +206,7 @@ private struct VoiceConversationView: View {
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: model.messages.count) { old, new in
                 guard new > old else { return }
-                withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.short)) {
+                withAnimation(InkMotion.movement(Tokens.Motion.scroll)) {
                     proxy.scrollTo("bottom", anchor: .bottom)
                 }
             }
@@ -766,7 +766,7 @@ private struct VoiceComposer: View {
         }
         .scaleEffect(recording && !recorder.isLocked ? 1.15 : 1)
         .offset(x: recording && !recorder.isLocked ? min(0, drag.width) : 0)
-        .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.short), value: recording)
+        .inkAnimation(Tokens.Motion.crossfade, value: recording)
         .gesture(pressGesture)
         .accessibilityElement()
         .accessibilityLabel(Text(speech: recording ? "Send voice note" : "Record a voice note"))

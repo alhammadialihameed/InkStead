@@ -140,7 +140,7 @@ struct AddDeviceView: View {
     private func typedCode(_ code: String, valid: Bool) -> some View {
         VStack(spacing: Tokens.Spacing.s3) {
             Button {
-                withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium)) { showsCode.toggle() }
+                withInkAnimation(Tokens.Motion.disclosure) { showsCode.toggle() }
             } label: {
                 Text(showsCode ? LocalizedStringKey("Hide the typed code") : LocalizedStringKey("Can't scan? Use a typed code instead"))
                     .font(.subheadline.weight(.medium))
@@ -171,7 +171,7 @@ struct AddDeviceView: View {
                 .padding(Tokens.Spacing.s4)
                 .frame(maxWidth: .infinity)
                 .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-                .transition(.opacity)
+                .transition(.inkFade)
             }
         }
     }
@@ -326,7 +326,7 @@ struct AddDeviceView: View {
         answering = request
         do {
             try await store.answerPairing(accept: accept)
-            withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.long)) {
+            withInkAnimation(Tokens.Motion.crossfade) {
                 answering = nil
                 if accept {
                     if joined == nil { joined = request.device }
@@ -344,7 +344,7 @@ struct AddDeviceView: View {
         guard let backend = store.backend, joined == nil else { return }
         let devices = await Task.detached(priority: .utility) { (try? backend.devices()) ?? [] }.value
         if let new = devices.first(where: { !knownDevices.contains($0.id) && !$0.isThisDevice }) {
-            withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.long)) { joined = new }
+            withInkAnimation(Tokens.Motion.crossfade) { joined = new }
         }
     }
 

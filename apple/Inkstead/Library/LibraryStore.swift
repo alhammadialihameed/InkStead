@@ -509,7 +509,7 @@ final class LibraryStore {
     }
 
     func show(_ message: String, undo: (() -> Void)? = nil) {
-        withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium)) {
+        withInkAnimation(Tokens.Motion.toast) {
             toast = LibraryToast(message: message, actionTitle: undo == nil ? nil : L10n.tr("Undo"), action: undo)
         }
     }

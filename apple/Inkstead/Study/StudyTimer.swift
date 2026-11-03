@@ -217,7 +217,7 @@ struct StudyTimerOverlay: ViewModifier {
                             if dy > 40 { c = (c & 1) | (down ? 2 : 0) }
                             corner = c
                         })
-                        .transition(.scale.combined(with: .opacity))
+                        .transition(.inkPop())
                 }
             }
             .onChange(of: scenePhase) { _, phase in
@@ -320,7 +320,7 @@ struct LeaveFocusButton: View {
 
     var body: some View {
         Button {
-            withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium)) { FocusMode.shared.isActive = false }
+            withInkAnimation(Tokens.Motion.bar) { FocusMode.shared.isActive = false }
         } label: {
             Label { Text(s: "Leave focus") } icon: { Image(systemName: "scope") }
                 .font(.caption.weight(.medium))

@@ -63,6 +63,9 @@ All in points (`CGFloat`):
 ## Type and motion
 
 `Tokens.TypeSize`, `Tokens.LineHeight` and `Tokens.FontWeight` (one static member per style, `Font.Weight` for the
-weights) and `Tokens.Motion` (durations in seconds, `Curve` and `Spring` with an `animation` helper) are generated.
-The editor uses `Motion.short`, `medium`, `long`, `easeOut` and `springSnappy`; the type tokens are not used yet. App screens use the system text styles (`.body`, `.subheadline`, ...), whose default sizes are the
+weights) and `Tokens.Motion` (durations in seconds, `Curve` and `Spring` with an `animation` helper, `scaleEnter`, and
+the named animations of `design/motion.md` such as `Motion.popover` or `Motion.sheet` as `Named`) are generated.
+Views animate only through `Design/Motion.swift`: `withInkAnimation(.named)`, `.inkAnimation(_:value:)`,
+`.transition(.inkSlide(edge))`, `.inkPop(anchor:)` and `.inkFade`, which turn into a crossfade with Reduce Motion
+(`MotionTests` checks the sources). The type tokens are not used yet. App screens use the system text styles (`.body`, `.subheadline`, ...), whose default sizes are the
 token sizes and which also follow Dynamic Type.

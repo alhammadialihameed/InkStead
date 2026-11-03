@@ -100,7 +100,7 @@ struct NoteGraphPanel: View {
             Spacer(minLength: 0)
             filterMenu
             Button {
-                withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.short)) {
+                withInkAnimation(Tokens.Motion.crossfade) {
                     zoom = 1
                     pan = .zero
                 }
@@ -256,7 +256,7 @@ struct NoteGraphPanel: View {
                 }
         )
         .onTapGesture(count: 2) {
-            withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.short)) {
+            withInkAnimation(Tokens.Motion.crossfade) {
                 zoom = 1
                 pan = .zero
             }

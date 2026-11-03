@@ -114,7 +114,7 @@ struct DateSuggestionChip: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text(k: "Keep as text"))
         }
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .transition(.inkSlide(.bottom))
     }
 }
 

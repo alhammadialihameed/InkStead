@@ -24,15 +24,15 @@ struct EditorAudioOverlay: View {
                             x: min(max(menu.point.x, 150), max(150, geo.size.width - 150)),
                             y: min(menu.point.y + 70, max(80, geo.size.height - 120))
                         )
-                        .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
+                        .transition(.inkPop(anchor: .top))
                 }
                 VStack(spacing: 0) {
                     if model.audio.panelOpen {
                         AudioPlayerBar(model: model, player: player, compact: isCompact)
-                            .transition(.move(edge: .top).combined(with: .opacity))
+                            .transition(.inkSlide(.top))
                     } else if model.playerRecording != nil, !model.isRecordingHere {
                         AudioMiniPill(player: player) { model.openAudioPanel() }
-                            .transition(.move(edge: .top).combined(with: .opacity))
+                            .transition(.inkSlide(.top))
                     }
                 }
                 .padding(.top, 10)
@@ -41,8 +41,8 @@ struct EditorAudioOverlay: View {
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
-        .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.audio.panelOpen)
-        .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.short), value: model.audio.menu)
+        .inkAnimation(Tokens.Motion.bar, value: model.audio.panelOpen)
+        .inkAnimation(Tokens.Motion.popover, value: model.audio.menu)
     }
 }
 
@@ -168,7 +168,7 @@ struct LibraryMiniPlayer: View {
             .shadow(color: .black.opacity(0.10), radius: 12, y: 8)
             .padding(.horizontal, Tokens.Spacing.s4)
             .padding(.bottom, sizeClass == .compact ? 64 : Tokens.Spacing.s6)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(.inkSlide(.bottom))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("audio.libraryPlayer")
         }

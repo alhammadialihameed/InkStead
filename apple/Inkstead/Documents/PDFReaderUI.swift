@@ -40,7 +40,7 @@ struct PDFReaderView: View {
                 if sidebarVisible && !isCompact {
                     DocumentSidebar(model: model, tab: $sidebarTab)
                         .frame(width: 300)
-                        .transition(.move(edge: .leading).combined(with: .opacity))
+                        .transition(.inkSlide(.leading, Tokens.Motion.panel))
                     Rectangle().fill(colors.outline).frame(width: 1)
                 }
                 pages
@@ -117,8 +117,8 @@ struct PDFReaderView: View {
         }
         .task(id: model.toast) {
             guard model.toast != nil else { return }
-            try? await Task.sleep(for: .seconds(2.5))
-            withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium)) { model.toast = nil }
+            try? await Task.sleep(for: .seconds(Tokens.Motion.toastHold))
+            withInkExit(Tokens.Motion.toast) { model.toast = nil }
         }
     }
 
@@ -132,20 +132,20 @@ struct PDFReaderView: View {
             VStack(spacing: Tokens.Spacing.s3) {
                 if let toast = model.toast {
                     ToastBar(toast: LibraryToast(message: toast)) { model.toast = nil }
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(.inkSlide(.bottom))
                 }
                 if model.textSelection != nil {
                     SelectionBar(model: model)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(.inkSlide(.bottom))
                 } else if case .pen(let tool) = model.tool {
                     PenBar(model: model, tool: tool)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(.inkSlide(.bottom))
                 } else if model.tool == .excerpt {
                     HintBar(text: Text("Drag a rectangle around the part to clip"))
                 }
             }
             .padding(.bottom, Tokens.Spacing.s4)
-            .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.textSelection)
+            .inkAnimation(Tokens.Motion.bar, value: model.textSelection)
         }
         .overlay(alignment: .top) {
             if model.hasForm {
@@ -163,7 +163,7 @@ struct PDFReaderView: View {
                 Image(systemName: "chevron.left").font(.body.weight(.semibold))
             }
             DocBarButton(label: "Contents and pages", id: "pdf.sidebar", isOn: sidebarVisible) {
-                withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.long)) {
+                withInkAnimation(Tokens.Motion.panel) {
                     showsSidebar = !sidebarVisible
                 }
             } content: {

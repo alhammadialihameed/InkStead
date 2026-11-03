@@ -544,9 +544,9 @@ struct SlideInkCanvas: UIViewRepresentable {
             fade = Task { [weak self, weak canvasView] in
                 try? await Task.sleep(for: .seconds(seconds))
                 guard !Task.isCancelled, let canvasView else { return }
-                UIView.animate(withDuration: Tokens.Motion.long) {
+                InkMotion.animate(Tokens.Motion.crossfade) {
                     canvasView.alpha = 0
-                } completion: { _ in
+                } completion: {
                     canvasView.drawing = PKDrawing()
                     canvasView.alpha = 1
                     self?.host.ink = PKDrawing()

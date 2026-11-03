@@ -315,7 +315,7 @@ private struct WorkspaceTabStrip: View {
                     .padding(.horizontal, Tokens.Spacing.s1)
                 }
                 .onChange(of: workspace.activeID) { _, id in
-                    withAnimation(.easeOut(duration: Tokens.Motion.medium)) { proxy.scrollTo(id) }
+                    withAnimation(InkMotion.movement(Tokens.Motion.scroll)) { proxy.scrollTo(id) }
                 }
             }
             if allowsSplit {

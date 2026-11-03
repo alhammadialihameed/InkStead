@@ -76,7 +76,7 @@ private struct HandoffBannerHost: View {
                 onDismiss: { store.dismissHandoff() }
             )
             .padding(.top, Tokens.Spacing.s2)
-            .transition(.move(edge: .top).combined(with: .opacity))
+            .transition(.inkSlide(.top))
         }
     }
 }
@@ -86,7 +86,7 @@ extension View {
     func handoffBanner(_ store: LibraryStore) -> some View {
         overlay(alignment: .top) {
             HandoffBannerHost(store: store)
-                .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.long), value: store.handoff)
+                .inkAnimation(Tokens.Motion.bar, value: store.handoff)
         }
     }
 }

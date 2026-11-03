@@ -89,7 +89,7 @@ struct AppSidebar: View {
                 SidebarRow(section: .tags, isSelected: selection == .section(.tags)) { onSelect(.section(.tags)) }
                 if !store.tags.isEmpty {
                     Button {
-                        withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium)) { showsTags.toggle() }
+                        withInkAnimation(Tokens.Motion.disclosure) { showsTags.toggle() }
                     } label: {
                         Image(systemName: "chevron.forward")
                             .font(.caption.weight(.semibold))
@@ -180,7 +180,7 @@ private struct SidebarFolderRow: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 0) {
                 Button {
-                    withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium)) { isExpanded.toggle() }
+                    withInkAnimation(Tokens.Motion.disclosure) { isExpanded.toggle() }
                 } label: {
                     Image(systemName: "chevron.forward")
                         .font(.caption.weight(.semibold))
@@ -251,7 +251,7 @@ private struct SidebarTagRow: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 0) {
                 Button {
-                    withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium)) { isExpanded.toggle() }
+                    withInkAnimation(Tokens.Motion.disclosure) { isExpanded.toggle() }
                 } label: {
                     Image(systemName: "chevron.forward")
                         .font(.caption.weight(.semibold))

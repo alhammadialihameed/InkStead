@@ -458,13 +458,13 @@ private struct LibraryToastHost: View {
         if let toast = store.toast {
             ToastBar(toast: toast) { store.toast = nil }
                 .padding(.bottom, Tokens.Spacing.s6)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(.inkSlide(.bottom, Tokens.Motion.toast))
                 .task(id: toast.id) {
                     // Several screens can host the toast (each tab, an editor);
                     // one that goes away cancels its wait and leaves the toast.
                     guard (try? await Task.sleep(for: .seconds(10))) != nil else { return }
                     if store.toast?.id == toast.id {
-                        withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium)) { store.toast = nil }
+                        withInkExit(Tokens.Motion.toast) { store.toast = nil }
                     }
                 }
         }

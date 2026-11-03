@@ -246,7 +246,7 @@ struct RecoveryCodeView: View {
             [[UTType.plainText.identifier: code]],
             options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)]
         )
-        withAnimation { copied = true }
+        withInkAnimation(Tokens.Motion.crossfade) { copied = true }
     }
 
     private func reveal() async {
