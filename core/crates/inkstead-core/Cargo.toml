@@ -51,6 +51,7 @@ fsrs.workspace = true
 onenote_parser.workspace = true
 cab.workspace = true
 typed-path.workspace = true
+tract-onnx.workspace = true
 
 # M9: the fatal-signal handler for native crashes on Android 10 (crash/signals.rs).
 [target.'cfg(unix)'.dependencies]

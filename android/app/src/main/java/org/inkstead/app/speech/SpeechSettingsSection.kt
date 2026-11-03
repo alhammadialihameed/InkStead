@@ -91,6 +91,7 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
             listOf(RecordMode.Hold.key to stringResource(R.string.speech_record_hold), RecordMode.Tap.key to stringResource(R.string.speech_record_tap)),
             s.recordMode.key,
         ) { set(s.copy(recordMode = RecordMode.of(it))) }
+        Toggle(R.string.speech_set_live, s.liveTranscript) { set(s.copy(liveTranscript = it)) }
         Note(stringResource(R.string.speech_voice_footer))
     }
     Group(stringResource(R.string.speech_settings_transcription)) {
@@ -188,7 +189,71 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
         message?.let { Note(it) }
         Note(stringResource(R.string.speech_models_footer))
     }
+    var speakerModels by remember { mutableStateOf<List<SpeakerModel>>(emptyList()) }
+    suspend fun reloadSpeakers() {
+        speakerModels = withContext(Dispatchers.IO) { runCatching { lib.speakerModels() }.getOrDefault(emptyList()) }
+    }
+    LaunchedEffect(lib, models) { reloadSpeakers() }
+    fun downloadSpeaker(m: SpeakerModel) {
+        if (s.wifiOnly && onMeteredNetwork(context)) {
+            message = context.getString(R.string.speech_wifi_needed)
+            return
+        }
+        downloads = downloads + (m.id to ModelDownload(m.id, 0, m.downloadBytes, ModelDownloadState.Downloading, ""))
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { lib.downloadSpeakerModel(m.id, null) } }
+            downloads = downloads - m.id
+            result.onFailure { message = it.message }
+            reloadSpeakers()
+        }
+    }
+    Group(stringResource(R.string.speech_settings_speakers)) {
+        val installed = speakerModels.any { it.installed }
+        Toggle(R.string.speech_set_speakers, s.speakers && installed, enabled = installed) { set(s.copy(speakers = it)) }
+        speakerModels.forEach { m ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Size.hitTarget)
+                    .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                    .testTag("speakerModel-${m.id}"),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.speech_speaker_model), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+                    Text(speakerDetail(context, m), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                    downloads[m.id]?.let { d ->
+                        LinearProgressIndicator(progress = { if (d.total > 0) (d.bytes.toFloat() / d.total).coerceIn(0f, 1f) else 0f }, color = ink.accent, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1))
+                    }
+                }
+                when {
+                    downloads.containsKey(m.id) -> TextButton(onClick = { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }) { Text(stringResource(R.string.audio_stop)) }
+                    m.installed -> TextButton(onClick = {
+                        scope.launch {
+                            withContext(Dispatchers.IO) { runCatching { lib.deleteSpeakerModel(m.id) } }
+                            reloadSpeakers()
+                            if (speakerModels.none { it.installed }) set(s.copy(speakers = false))
+                        }
+                    }) { Text(stringResource(R.string.voice_delete), color = ink.danger) }
+                    else -> TextButton(onClick = { downloadSpeaker(m) }, enabled = m.available, modifier = Modifier.testTag("speakerDownload")) { Text(stringResource(R.string.speech_download)) }
+                }
+            }
+            HorizontalDivider(color = ink.outline)
+        }
+        if (speakerModels.isEmpty()) Note(stringResource(R.string.speech_speakers_none))
+        Note(stringResource(R.string.speech_speakers_footer))
+    }
 }
+
+private fun speakerDetail(context: Context, m: SpeakerModel): String = buildList {
+    add(m.id)
+    if (m.downloadBytes > 0) add(android.text.format.Formatter.formatShortFileSize(context, m.downloadBytes))
+    if (m.installed) {
+        add(context.getString(R.string.speech_downloaded))
+        if (m.newerVersion != null) add(context.getString(R.string.speech_update))
+    }
+    if (m.license.isNotEmpty()) add(m.license)
+}.joinToString(" · ")
 
 @Composable
 private fun tierLabel(m: SpeechModel): String = stringResource(
@@ -240,19 +305,19 @@ private fun Note(text: String) {
 }
 
 @Composable
-private fun Toggle(label: Int, value: Boolean, onChange: (Boolean) -> Unit) {
+private fun Toggle(label: Int, value: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .toggleable(value = value, role = Role.Switch, onValueChange = onChange)
+            .toggleable(value = value, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .heightIn(min = Size.hitTarget)
             .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
             .testTag("speechSetting-$label"),
     ) {
         Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        Switch(checked = value, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent))
+        Switch(checked = value, onCheckedChange = null, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent))
     }
     HorizontalDivider(color = ink.outline)
 }

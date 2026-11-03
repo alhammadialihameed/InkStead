@@ -75,6 +75,9 @@ fsrs = { version = "=6.6.2", default-features = false }
 onenote_parser = { version = "=2.1.0", default-features = false, features = ["native-fs"] }
 cab = "=0.6.0"
 typed-path = { version = "=0.12.4", default-features = false, features = ["std"] }
+# Speaker embeddings (AUD-10): ONNX in pure Rust, so every target builds it
+# from source (F-Droid) without ONNX Runtime.
+tract-onnx = { version = "=0.23.9", default-features = false }
 
 [profile.release]
 lto = true

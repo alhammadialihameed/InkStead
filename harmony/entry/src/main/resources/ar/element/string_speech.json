@@ -49,8 +49,16 @@
       "value": "اللغة"
     },
     {
+      "name": "speech_set_live",
+      "value": "نص مباشر أثناء التسجيل"
+    },
+    {
       "name": "speech_set_record",
       "value": "التسجيل عبر"
+    },
+    {
+      "name": "speech_set_speakers",
+      "value": "تمييز المتحدثين"
     },
     {
       "name": "speech_set_times",
@@ -77,12 +85,28 @@
       "value": "نماذج الكلام"
     },
     {
+      "name": "speech_settings_speakers",
+      "value": "المتحدثون (تجريبي)"
+    },
+    {
       "name": "speech_settings_transcription",
       "value": "التفريغ"
     },
     {
       "name": "speech_settings_voice",
       "value": "الملاحظات الصوتية"
+    },
+    {
+      "name": "speech_speaker_model",
+      "value": "نموذج المتحدثين"
+    },
+    {
+      "name": "speech_speakers_footer",
+      "value": "تسميات مثل المتحدث 1 والمتحدث 2 يمكنك إعادة تسميتها في النص. تعمل أفضل مع متحدثَين إلى أربعة. تعمل على هذا الجهاز ولا تُحفظ الأصوات."
+    },
+    {
+      "name": "speech_speakers_none",
+      "value": "لا يوجد نموذج للمتحدثين في قائمة النماذج بعد."
     },
     {
       "name": "speech_stop",
@@ -131,6 +155,10 @@
     {
       "name": "speech_update",
       "value": "يتوفر تحديث"
+    },
+    {
+      "name": "speech_voice_footer",
+      "value": "يستخدم النص المباشر أسرع نموذج منزَّل ويستهلك بطارية أكثر، ويتوقف مؤقتًا عندما تنخفض البطارية."
     },
     {
       "name": "speech_waiting_model",
@@ -207,6 +235,18 @@
     {
       "name": "voice_inbox",
       "value": "الوارد"
+    },
+    {
+      "name": "voice_live_label",
+      "value": "النص المباشر"
+    },
+    {
+      "name": "voice_live_listening",
+      "value": "جارٍ الاستماع…"
+    },
+    {
+      "name": "voice_live_paused",
+      "value": "توقف النص المباشر مؤقتًا لتوفير البطارية"
     },
     {
       "name": "voice_make_task",

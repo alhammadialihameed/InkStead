@@ -43,11 +43,23 @@ data class SpeechSettings(
     val showTimes: Boolean = false,
     val pauseS: Int = 2,
     val wifiOnly: Boolean = true,
+    /** "Identify speakers" for new transcripts (AUD-10), with a speaker model. */
+    val speakers: Boolean = false,
+    /** Live transcript while recording a voice note (AUD-07); off for the battery. */
+    val liveTranscript: Boolean = false,
 ) {
     val pauseMs: Long get() = pauseS.coerceAtLeast(1) * 1000L
 
-    fun jobOptions(again: Boolean = false, lang: String = language): SpeechJobOptions =
-        SpeechJobOptions(lang = lang, model = model, translate = translate, vocabulary = vocabulary, again = again)
+    fun jobOptions(again: Boolean = false, lang: String = language, speakersOnly: Boolean = false): SpeechJobOptions =
+        SpeechJobOptions(
+            lang = lang,
+            model = model,
+            translate = translate,
+            vocabulary = vocabulary,
+            speakers = speakers || speakersOnly,
+            speakersOnly = speakersOnly,
+            again = again,
+        )
 
     companion object {
         /** The languages offered in the picker; the core takes any Whisper code. */
@@ -71,6 +83,8 @@ class SpeechPrefs(context: Context) {
         showTimes = prefs.getBoolean(KEY_TIMES, false),
         pauseS = prefs.getInt(KEY_PAUSE, 2).takeIf { it in SpeechSettings.pauses } ?: 2,
         wifiOnly = prefs.getBoolean(KEY_WIFI, true),
+        speakers = prefs.getBoolean(KEY_SPEAKERS, false),
+        liveTranscript = prefs.getBoolean(KEY_LIVE, false),
     )
 
     fun save(s: SpeechSettings) {
@@ -85,6 +99,8 @@ class SpeechPrefs(context: Context) {
             .putBoolean(KEY_TIMES, s.showTimes)
             .putInt(KEY_PAUSE, s.pauseS)
             .putBoolean(KEY_WIFI, s.wifiOnly)
+            .putBoolean(KEY_SPEAKERS, s.speakers)
+            .putBoolean(KEY_LIVE, s.liveTranscript)
             .apply()
     }
 
@@ -99,5 +115,7 @@ class SpeechPrefs(context: Context) {
         private const val KEY_TIMES = "speech.showTimes"
         private const val KEY_PAUSE = "speech.pause"
         private const val KEY_WIFI = "speech.wifiOnly"
+        private const val KEY_SPEAKERS = "speech.speakers"
+        private const val KEY_LIVE = "speech.live"
     }
 }

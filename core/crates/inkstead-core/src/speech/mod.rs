@@ -12,8 +12,10 @@
 
 pub mod engine;
 pub mod jobs;
+pub mod live;
 pub mod models;
 pub mod sidecar;
+pub mod speakers;
 pub mod transcript;
 pub mod vad;
 pub mod voice;
@@ -27,6 +29,7 @@ use std::sync::atomic::AtomicBool;
 
 pub use engine::{EngineInfo, EngineSegment, SpeakerDiarizer, SpeechEngine, SpeechRequest};
 pub use jobs::{Job, JobInput, JobOptions, JobState, built_in_engine};
+pub use live::{LiveStart, LiveText};
 pub use models::{CatalogEntry, Download, DownloadState, Installed, ModelState, Tier};
 pub use sidecar::{Filtered, Stored};
 pub use transcript::{Cue, Format, Match, Meta, Piece, Transcript, Turn, Word};
@@ -48,6 +51,10 @@ pub(crate) struct Speech {
     /// The voice note being recorded.
     pub(crate) voice: Mutex<Option<voice::VoiceSession>>,
     pub(crate) downloads: models::Downloads,
+    /// The live transcript of the recording running now.
+    pub(crate) live: Mutex<Option<std::sync::Arc<live::LiveSession>>>,
+    /// The loaded speaker model.
+    pub(crate) speakers: Mutex<Option<(std::path::PathBuf, std::sync::Arc<speakers::Embedder>)>>,
     #[cfg(feature = "whisper")]
     pub(crate) whisper: Mutex<Option<(std::path::PathBuf, std::sync::Arc<whisper::Whisper>)>>,
 }

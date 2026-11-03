@@ -128,4 +128,28 @@ class SpeechLogicTest {
         assertEquals("Courses/Biology.ink/audio/r_1.m4a", audioLibraryPath("Courses/Biology.ink", rec))
         assertEquals("audio/r_1.m4a", audioLibraryPath("", rec))
     }
+
+    @Test
+    fun jobOptionsCarrySpeakerLabels() {
+        val off = SpeechSettings().jobOptions()
+        assertFalse(off.speakers)
+        assertFalse(off.speakersOnly)
+        assertTrue(SpeechSettings(speakers = true).jobOptions().speakers)
+        // "Identify speakers" on a transcript that is there labels it only.
+        val only = SpeechSettings().jobOptions(speakersOnly = true)
+        assertTrue(only.speakers)
+        assertTrue(only.speakersOnly)
+        assertFalse(SpeechSettings().liveTranscript)
+    }
+
+    @Test
+    fun pcm16BecomesSamples() {
+        val pcm = byteArrayOf(0, 0, 0xff.toByte(), 0x7f, 0, 0x80.toByte(), 0xff.toByte(), 0xff.toByte(), 9)
+        val out = pcm16ToFloat(pcm, 8)
+        assertEquals(4, out.size)
+        assertEquals(0f, out[0], 0f)
+        assertEquals(32767f / 32768f, out[1], 1e-6f)
+        assertEquals(-1f, out[2], 0f)
+        assertEquals(-1f / 32768f, out[3], 1e-6f)
+    }
 }

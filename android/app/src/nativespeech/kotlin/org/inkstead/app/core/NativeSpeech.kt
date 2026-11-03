@@ -4,6 +4,7 @@ package org.inkstead.app.core
 
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.InkPageHandle
+import org.inkstead.app.speech.LiveTranscript
 import org.inkstead.app.speech.ModelDownload
 import org.inkstead.app.speech.ModelDownloadState
 import org.inkstead.app.speech.SpeechJob
@@ -13,6 +14,7 @@ import org.inkstead.app.speech.SpeechJobState
 import org.inkstead.app.speech.SpeechLibrary
 import org.inkstead.app.speech.SpeechModel
 import org.inkstead.app.speech.SpeechModelTier
+import org.inkstead.app.speech.SpeakerModel
 import org.inkstead.app.speech.SpeechPage
 import org.inkstead.app.speech.SpeechSupport
 import org.inkstead.app.speech.Transcript
@@ -272,6 +274,22 @@ private class NativeSpeechLibrary(private val lib: InkLibrary) : SpeechLibrary {
     override fun stopSpeechModelDownload(id: String) = lib.stopSpeechModelDownload(id)
     override fun deleteSpeechModel(id: String) = lib.deleteSpeechModel(id)
     override fun speechModelsDir(): String = lib.speechModelsDir()
+
+    override fun speakerModels(): List<SpeakerModel> =
+        lib.speakerModels().map {
+            SpeakerModel(it.id, it.available, it.installed, it.downloadBytes.toLong(), it.version, it.newerVersion, it.license)
+        }
+
+    override fun downloadSpeakerModel(id: String, baseUrl: String?) = lib.downloadSpeakerModel(id, baseUrl)
+    override fun deleteSpeakerModel(id: String) = lib.deleteSpeakerModel(id)
+    override val speakerLabelsAvailable: Boolean get() = lib.speakerLabelsAvailable()
+    override fun startLiveTranscript(lang: String, rate: Int): String = lib.startLiveTranscript(lang, rate.toUInt())
+    override fun pushLiveAudio(samples: FloatArray, rate: Int) = lib.pushLiveAudio(samples.asList(), rate.toUInt())
+    override fun stepLiveTranscript(): LiveTranscript? = lib.stepLiveTranscript()?.toApp()
+    override fun setLiveLowPower(low: Boolean) = lib.setLiveLowPower(low)
+    override fun stopLiveTranscript(): LiveTranscript? = lib.stopLiveTranscript()?.toApp()
+
+    private fun org.inkstead.core.LiveTranscript.toApp() = LiveTranscript(stable, tentative, heardMs.toLong(), paused)
 }
 
 private class NativeSpeechPage(private val page: InkPage) : SpeechPage {

@@ -61,7 +61,7 @@
     <string name="speech_set_record">التسجيل عبر</string>
     <string name="speech_record_hold">اضغط مطولًا للتحدث</string>
     <string name="speech_record_tap">انقر للبدء والإيقاف</string>
-    <string name="speech_voice_footer">تُحفظ الملاحظات الصوتية كملفات Markdown في Voice notes/ مع الصوت بجانبها.</string>
+    <string name="speech_voice_footer">تُحفظ الملاحظات الصوتية كملفات Markdown في Voice notes/ والصوت بجانبها. يستخدم النص المباشر أسرع نموذج منزَّل ويستهلك بطارية أكثر، ويتوقف مؤقتًا عندما تنخفض البطارية.</string>
     <string name="speech_set_when">التفريغ</string>
     <string name="speech_when_now">مباشرة بعد التسجيل</string>
     <string name="speech_when_charging">أثناء الشحن</string>
@@ -72,7 +72,7 @@
     <string name="speech_set_vocabulary">استخدام كلمات من الملاحظة</string>
     <string name="speech_set_times">إظهار وقت كل مقطع</string>
     <string name="speech_set_pause">فقرة جديدة بعد توقف مدته</string>
-    <string name="speech_transcription_footer">يجري كل شيء على هذا الجهاز. سمِّ المتحدثين يدويًا في النص المفرّغ؛ التسمية التلقائية للمتحدثين ليست ضمن هذا الإصدار.</string>
+    <string name="speech_transcription_footer">كل شيء يعمل على هذا الجهاز.</string>
     <string name="speech_recommended">مُوصى به</string>
     <string name="speech_download">تنزيل</string>
     <string name="speech_downloaded">تم التنزيل</string>
@@ -127,4 +127,13 @@
         <item quantity="many">حُذف %d مقطعًا مكررًا.</item>
         <item quantity="other">حُذف %d مقطع مكرر.</item>
     </plurals>
+    <string name="speech_set_live">نص مباشر أثناء التسجيل</string>
+    <string name="speech_settings_speakers">المتحدثون (تجريبي)</string>
+    <string name="speech_set_speakers">تمييز المتحدثين</string>
+    <string name="speech_speaker_model">نموذج المتحدثين</string>
+    <string name="speech_speakers_none">لا يوجد نموذج للمتحدثين في قائمة النماذج بعد.</string>
+    <string name="speech_speakers_footer">تسميات مثل المتحدث 1 والمتحدث 2 يمكنك إعادة تسميتها في النص. تعمل أفضل مع متحدثَين إلى أربعة. تعمل على هذا الجهاز ولا تُحفظ الأصوات.</string>
+    <string name="voice_live_listening">جارٍ الاستماع…</string>
+    <string name="voice_live_label">النص المباشر</string>
+    <string name="voice_live_paused">توقف النص المباشر مؤقتًا لتوفير البطارية</string>
 </resources>

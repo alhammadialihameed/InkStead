@@ -50,6 +50,9 @@ class MicEncoder(
 
         /** Recording failed; the chunk is closed (encoder thread). */
         fun onError(e: Throwable)
+
+        /** The recorded audio, 16-bit mono at [SAMPLE_RATE], [bytes] of [pcm] (encoder thread). */
+        fun onPcm(pcm: ByteArray, bytes: Int) {}
     }
 
     private enum class State { Running, Paused, Held, Stopping }
@@ -229,6 +232,7 @@ class MicEncoder(
                     buf.put(pcm, 0, n)
                     enc.queueInputBuffer(idx, 0, n, samples * 1_000_000L / SAMPLE_RATE, 0)
                     samples += n / 2
+                    listener.onPcm(pcm, n)
                 }
                 drain(enc, info, endOfStream = false)
                 val now = SystemClock.elapsedRealtime()

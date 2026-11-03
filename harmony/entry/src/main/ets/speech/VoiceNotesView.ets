@@ -26,6 +26,9 @@ import { inkContextMenu } from '../design/SheetStyle';
 // Voice notes (AUD-07): the conversations of Voice notes/ as a chat of voice, text and photo
 // messages. The sidebar place on tablets and the Voice tab on phones.
 
+/** About three lines of live text on a tablet. */
+const LIVE_CHARS = 240;
+
 /** One word of a transcript as the view shows it. */
 class ShownWord {
   key: string;
@@ -58,6 +61,10 @@ export struct VoiceNotesView {
   @State locked: boolean = false;
   @State elapsedMs: number = 0;
   @State level: number = 0;
+  @State liveStable: string = '';
+  @State liveTentative: string = '';
+  @State liveOn: boolean = false;
+  @State livePaused: boolean = false;
   @State playingId: string = '';
   @State playing: boolean = false;
   @State positionMs: number = 0;
@@ -90,6 +97,14 @@ export struct VoiceNotesView {
       this.locked = recorder.locked;
       this.elapsedMs = recorder.elapsedMs;
       this.level = recorder.level;
+      const live = recorder.live;
+      this.liveOn = live !== null;
+      // The last lines: older text drops off the start.
+      const stable = live === null ? '' : live.stable;
+      const room = Math.max(0, LIVE_CHARS - (live === null ? 0 : live.tentative.length));
+      this.liveStable = stable.length > room ? stable.substring(stable.length - room) : stable;
+      this.liveTentative = live === null ? '' : live.tentative;
+      this.livePaused = live !== null && live.paused;
     };
     this.recorder = recorder;
     this.waves.onLoaded = () => {
@@ -400,6 +415,9 @@ export struct VoiceNotesView {
         })
       if (m.kind === 'voice' && m.audioPath !== null) {
         MenuItem({ content: $r('app.string.voice_transcribe_again') }).onClick(() => this.transcribeAgain(m))
+        if (m.transcript === 'done' && this.speakerLabels()) {
+          MenuItem({ content: $r('app.string.speech_set_speakers') }).onClick(() => this.identifySpeakers(m))
+        }
       }
       MenuItem({ content: $r('app.string.voice_move_to_note') }).onClick(() => this.moveToNewNote(m))
       if (m.text.length > 0) {
@@ -407,6 +425,38 @@ export struct VoiceNotesView {
       }
       MenuItem({ content: $r('app.string.voice_delete') }).onClick(() => this.remove(m))
     }
+  }
+
+  /** The live transcript: stable text, then the text that may still change, lighter. */
+  @Builder
+  liveText() {
+    Column({ space: Spacing.s1 }) {
+      if (this.liveStable.length === 0 && this.liveTentative.length === 0) {
+        Text($r('app.string.voice_live_listening'))
+          .fontSize(TypeSize.callout)
+          .fontColor(this.c().onSurfaceMuted)
+      } else {
+        Text() {
+          Span(this.liveStable).fontColor(this.c().onSurface)
+          Span((this.liveStable.length > 0 && this.liveTentative.length > 0 ? ' ' : '') + this.liveTentative)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        .fontSize(TypeSize.callout)
+        .maxLines(3)
+        .width('100%')
+      }
+      if (this.livePaused) {
+        Text($r('app.string.voice_live_paused'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(edges(Spacing.s3, Spacing.s3, Spacing.s2, Spacing.s2))
+    .accessibilityGroup(true)
+    .accessibilityText($r('app.string.voice_live_label'))
+    .id('voiceLive')
   }
 
   @Builder
@@ -437,6 +487,9 @@ export struct VoiceNotesView {
         }
         .width('100%')
       } else if (this.recording) {
+        if (this.liveOn) {
+          this.liveText()
+        }
         Row({ space: Spacing.s3 }) {
           Circle().width(10).height(10).fill(this.c().danger)
           Text(mmss(this.elapsedMs))
@@ -564,7 +617,8 @@ export struct VoiceNotesView {
     }
     this.player.close();
     this.playingId = '';
-    const ok = await recorder.begin(this.current, locked);
+    const prefs = SpeechPrefs.load(getContext(this));
+    const ok = await recorder.begin(this.current, locked, prefs.liveTranscript ? prefs.language : null);
     if (!ok) {
       this.holding = false;
       this.toast($r('app.string.voice_start_failed'));
@@ -697,6 +751,21 @@ export struct VoiceNotesView {
       return;
     }
     SpeechCenter.queue(getContext(this), lib, m.audioPath, true, true, '');
+    this.reload();
+  }
+
+  private speakerLabels(): boolean {
+    const lib = this.lib;
+    return lib !== undefined && typeof lib.speakerLabelsAvailable === 'function' && lib.speakerLabelsAvailable();
+  }
+
+  /** Labels the speakers of the transcript there is (AUD-10). */
+  private identifySpeakers(m: VoiceMessage): void {
+    const lib = this.lib;
+    if (lib === undefined || m.audioPath === null) {
+      return;
+    }
+    SpeechCenter.queue(getContext(this), lib, m.audioPath, false, true, '', true);
     this.reload();
   }
 

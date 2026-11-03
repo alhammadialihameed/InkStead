@@ -145,6 +145,8 @@ import {
 import { StubKnowledge } from '../knowledge/StubKnowledge';
 import {
   ModelDownload,
+  LiveTranscript,
+  SpeakerModel,
   SpeechJob,
   SpeechJobInput,
   SpeechJobOptions,
@@ -4295,6 +4297,43 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   speechModelsDir(): string {
     return '';
+  }
+
+  speakerModels(): SpeakerModel[] {
+    return [];
+  }
+
+  downloadSpeakerModel(id: string, baseUrl: string | null): Promise<number> {
+    return Promise.reject(new Error('Speaker models need the Inkstead core.'));
+  }
+
+  deleteSpeakerModel(id: string): void {
+  }
+
+  speakerLabelsAvailable(): boolean {
+    return false;
+  }
+
+  startLiveTranscript(lang: string, rate: number): string {
+    throw new Error('The live transcript needs the Inkstead core.');
+  }
+
+  pushLiveAudio(pcm: Uint8Array, rate: number): void {
+  }
+
+  stepLiveTranscript(): Promise<LiveTranscript | null> {
+    return Promise.resolve(null);
+  }
+
+  liveTranscript(): LiveTranscript | null {
+    return null;
+  }
+
+  setLiveLowPower(low: boolean): void {
+  }
+
+  stopLiveTranscript(): LiveTranscript | null {
+    return null;
   }
 
   // M8: real-time collaboration (docs/collaboration.md), see StubCollab.ets.

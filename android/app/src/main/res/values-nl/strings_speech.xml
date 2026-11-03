@@ -61,7 +61,7 @@
     <string name="speech_set_record">Opnemen door</string>
     <string name="speech_record_hold">Vasthouden om te praten</string>
     <string name="speech_record_tap">Tik om te starten en te stoppen</string>
-    <string name="speech_voice_footer">Spraaknotities worden bewaard als Markdown-bestanden in Voice notes/, met de audio ernaast.</string>
+    <string name="speech_voice_footer">Spraaknotities worden bewaard als Markdown-bestanden in Voice notes/, met de audio ernaast. Het live transcript gebruikt het snelste gedownloade model en meer batterij; het pauzeert als de batterij bijna leeg is.</string>
     <string name="speech_set_when">Uitschrijven</string>
     <string name="speech_when_now">Direct na het opnemen</string>
     <string name="speech_when_charging">Tijdens het opladen</string>
@@ -72,7 +72,7 @@
     <string name="speech_set_vocabulary">Woorden uit de notitie gebruiken</string>
     <string name="speech_set_times">Tijd van elk fragment tonen</string>
     <string name="speech_set_pause">Nieuwe alinea na een pauze van</string>
-    <string name="speech_transcription_footer">Alles gebeurt op dit apparaat. Geef sprekers zelf een naam in het transcript; automatische sprekerlabels zitten niet in deze versie.</string>
+    <string name="speech_transcription_footer">Alles draait op dit apparaat.</string>
     <string name="speech_recommended">Aanbevolen</string>
     <string name="speech_download">Downloaden</string>
     <string name="speech_downloaded">Gedownload</string>
@@ -119,4 +119,13 @@
         <item quantity="one">%d herhaalde passage is weggelaten.</item>
         <item quantity="other">%d herhaalde passages zijn weggelaten.</item>
     </plurals>
+    <string name="speech_set_live">Live transcript tijdens het opnemen</string>
+    <string name="speech_settings_speakers">Sprekers (experimenteel)</string>
+    <string name="speech_set_speakers">Sprekers herkennen</string>
+    <string name="speech_speaker_model">Sprekermodel</string>
+    <string name="speech_speakers_none">Er staat nog geen sprekermodel in de modellijst.</string>
+    <string name="speech_speakers_footer">Labels zoals Spreker 1 en Spreker 2, die je in het transcript kunt hernoemen. Werkt het best met twee tot vier sprekers. Draait op dit apparaat; stemmen worden niet bewaard.</string>
+    <string name="voice_live_listening">Aan het luisteren…</string>
+    <string name="voice_live_label">Live transcript</string>
+    <string name="voice_live_paused">Live transcript gepauzeerd om batterij te sparen</string>
 </resources>

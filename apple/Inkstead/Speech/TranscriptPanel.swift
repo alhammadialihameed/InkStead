@@ -169,6 +169,18 @@ struct TranscriptPanel: View {
         .accessibilityIdentifier("transcript.transcribe")
     }
 
+    /// Labels the speakers of the transcript there is (AUD-10), with the
+    /// speaker model.
+    private var identifySpeakersButton: some View {
+        Button {
+            guard let audioPath else { return }
+            queue.queue(audioPath: audioPath, options: settings.jobOptions(speakersOnly: true), user: true)
+        } label: {
+            Label { Text(speech: "Identify speakers") } icon: { Image(systemName: "person.2") }
+        }
+        .accessibilityIdentifier("transcript.speakers")
+    }
+
     // MARK: Lasso
 
     private func lassoSection(_ recording: InkRecording, range: (fromMs: UInt64, toMs: UInt64)) -> some View {
@@ -332,6 +344,9 @@ struct TranscriptPanel: View {
                 if transcript != nil {
                     Divider()
                     transcribeButton(again: true)
+                    if model.speechLibrary?.speakerLabelsAvailable == true {
+                        identifySpeakersButton
+                    }
                 }
             } label: {
                 Label { Text(speech: "Export") } icon: { Image(systemName: "square.and.arrow.up") }

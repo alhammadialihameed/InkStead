@@ -367,6 +367,45 @@ protocol SpeechLibraryBackend: AnyObject {
     func stopSpeechModelDownload(id: String)
     func deleteSpeechModel(id: String) throws
     func speechModelsDir() throws -> String
+
+    // Speaker labels (AUD-10). Downloads report through `speechModelDownload`.
+    func speakerModels() -> [InkSpeakerModel]
+    /// Blocking.
+    func downloadSpeakerModel(id: String, baseURL: String?) throws
+    func deleteSpeakerModel(id: String) throws
+    var speakerLabelsAvailable: Bool { get }
+
+    // Live transcript while recording (AUD-08 step 8). Returns the model used.
+    func startLiveTranscript(lang: String, rate: UInt32) throws -> String
+    /// Only buffers; fine from the audio thread.
+    func pushLiveAudio(_ samples: [Float], rate: UInt32)
+    /// Blocking; about once a second off the main thread. The text when it changed.
+    func stepLiveTranscript() throws -> InkLiveTranscript?
+    func setLiveLowPower(_ low: Bool)
+    @discardableResult func stopLiveTranscript() -> InkLiveTranscript?
+}
+
+/// A speaker model (AUD-10) from the signed model list.
+struct InkSpeakerModel: Identifiable, Equatable, Hashable {
+    let id: String
+    /// In the verified model list, so it can be downloaded.
+    var available: Bool
+    var installed: Bool
+    var downloadBytes: UInt64
+    var version: String?
+    var newerVersion: String?
+    var license: String
+}
+
+/// The live transcript while recording a voice note (AUD-08 step 8).
+struct InkLiveTranscript: Equatable {
+    /// Text that no longer changes.
+    var stable: String
+    /// Text that may still change; shown lighter.
+    var tentative: String
+    var heardMs: UInt64
+    /// Paused for low battery.
+    var paused: Bool
 }
 
 /// The M5 speech call on a page.

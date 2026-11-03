@@ -61,7 +61,7 @@
     <string name="speech_set_record">Record by</string>
     <string name="speech_record_hold">Hold to talk</string>
     <string name="speech_record_tap">Tap to start and stop</string>
-    <string name="speech_voice_footer">Voice notes are kept as Markdown files in Voice notes/, with the audio next to them.</string>
+    <string name="speech_voice_footer">Voice notes are kept as Markdown files in Voice notes/, with the audio next to them. The live transcript uses the fastest downloaded model and more battery; it pauses when the battery is low.</string>
     <string name="speech_set_when">Transcribe</string>
     <string name="speech_when_now">Right after recording</string>
     <string name="speech_when_charging">While charging</string>
@@ -72,7 +72,7 @@
     <string name="speech_set_vocabulary">Use words from the note</string>
     <string name="speech_set_times">Show the time of every cue</string>
     <string name="speech_set_pause">New paragraph after a pause of</string>
-    <string name="speech_transcription_footer">Everything runs on this device. Name speakers by hand in the transcript; automatic speaker labels are not part of this version.</string>
+    <string name="speech_transcription_footer">Everything runs on this device.</string>
     <string name="speech_recommended">Recommended</string>
     <string name="speech_download">Download</string>
     <string name="speech_downloaded">Downloaded</string>
@@ -119,4 +119,13 @@
         <item quantity="one">%d repeated passage was left out.</item>
         <item quantity="other">%d repeated passages were left out.</item>
     </plurals>
+    <string name="speech_set_live">Live transcript while recording</string>
+    <string name="speech_settings_speakers">Speakers (experimental)</string>
+    <string name="speech_set_speakers">Identify speakers</string>
+    <string name="speech_speaker_model">Speaker model</string>
+    <string name="speech_speakers_none">No speaker model is in the model list yet.</string>
+    <string name="speech_speakers_footer">Labels such as Speaker 1 and Speaker 2, which you can rename in the transcript. Works best with two to four speakers. Runs on this device; voices are not stored.</string>
+    <string name="voice_live_listening">Listening…</string>
+    <string name="voice_live_label">Live transcript</string>
+    <string name="voice_live_paused">Live transcript paused to save battery</string>
 </resources>

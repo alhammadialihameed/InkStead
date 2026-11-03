@@ -96,6 +96,8 @@ fun TranscriptSheet(
     var editing by remember { mutableStateOf<TranscriptCue?>(null) }
     var renaming by remember { mutableStateOf<TranscriptSpeaker?>(null) }
     var exportMenu by remember { mutableStateOf(false) }
+    var speakerLabels by remember { mutableStateOf(false) }
+    LaunchedEffect(lib) { speakerLabels = withContext(Dispatchers.IO) { runCatching { lib.speakerLabelsAvailable }.getOrDefault(false) } }
 
     suspend fun reload() {
         val (t, j) = withContext(Dispatchers.IO) {
@@ -173,6 +175,16 @@ fun TranscriptSheet(
                             })
                         }
                         DropdownMenuItem(text = { Text(stringResource(R.string.voice_transcribe_again)) }, onClick = { exportMenu = false; queue(again = true) })
+                        if (speakerLabels) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.speech_set_speakers)) },
+                                onClick = {
+                                    exportMenu = false
+                                    SpeechQueue.queue(audio, settings.jobOptions(speakersOnly = true), user = true)
+                                },
+                                modifier = Modifier.testTag("transcriptSpeakers"),
+                            )
+                        }
                     }
                 }
             }

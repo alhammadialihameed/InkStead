@@ -80,8 +80,8 @@ Comes early because everything after it has to fit the sync model.
 - [x] Audio recording synced to ink; tap a stroke to hear that moment
 - [ ] Voice notes in a chat layout with on-device transcription (whisper.cpp). Voice notes work on iPad and Android,
   and whisper.cpp builds and links into the iPad app, but no speech model can be downloaded yet: that needs the
-  signed model list and `INKSTEAD_MODEL_MANIFEST_KEY`. No speaker labels yet, and no live transcript while
-  recording.
+  signed model list and `INKSTEAD_MODEL_MANIFEST_KEY`. The live transcript while recording and speaker labels work
+  on all three platforms once a speech model and a speaker model are installed.
 - [x] Handwriting to text and OCR, on device
 - [x] Search across handwriting, PDF text and transcripts
 - [ ] Summaries and Q&A with a local model or your own API key. Works with your own server or API key, but not yet
@@ -282,7 +282,12 @@ Code:
   whisper.cpp can share its ggml
 - [ ] Local model: first token and speed on the reference tablets; update vectors only while charging when more than
   1,000 passages are new
-- [ ] Live transcript while recording, speaker labels
+- [x] Live transcript while recording, speaker labels: the core transcribes the last 10 seconds every 3 seconds
+  with the smallest installed speech model and shows stable and tentative text in the voice note recording bar on
+  iPad, Android and HarmonyOS (off by default, paused on low battery; tested with whisper.cpp tiny.en). Speaker
+  labels come from a speaker embedding model (3D-Speaker CAM++ in ONNX, run with tract in pure Rust) and clustering
+  in the core, as "Speaker 1/2/…" that can be renamed; without a speaker model there are no labels. Both need a
+  core built with whisper.cpp (`INKSTEAD_WHISPER=1`) and a model of kind `speaker` in the signed model list
 - [x] Audio decoding on HarmonyOS
 - [x] Other people's carets in Markdown on HarmonyOS (API 14); not tried on a device
 - [x] Tinted sheets and dialogs on Android and HarmonyOS: Android through `InkWindows` (the tint over each
@@ -307,7 +312,8 @@ Accounts and keys:
 - [ ] App Store Connect: iPhone, iPad and Mac
 - [ ] OAuth client ids: Google Drive, Dropbox, OneDrive
 - [ ] AppGallery account and the `FILE_ACCESS_PERSIST` permission
-- [ ] Signed model list (speech, language `llm` and embedding `embed` models) and `INKSTEAD_MODEL_MANIFEST_KEY`
+- [ ] Signed model list (speech, language `llm`, embedding `embed` and speaker `speaker` models) and
+  `INKSTEAD_MODEL_MANIFEST_KEY`
 - [ ] GlitchTip crash server in the EU (90 days, no IP addresses) and its DSN as `INKSTEAD_CRASH_DSN` in release builds
 - [ ] Inkstead Sync server, accounts and subscriptions
 - [ ] Privacy policy, store pages, screenshots, F-Droid metadata

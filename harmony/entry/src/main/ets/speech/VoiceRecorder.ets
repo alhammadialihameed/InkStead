@@ -4,14 +4,17 @@ import { audio } from '@kit.AudioKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { media } from '@kit.MediaKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { InkLibrary, VoiceMessage, VoiceNoteStart } from 'libinkstead_ohos.so';
+import { InkLibrary, LiveTranscript, VoiceMessage, VoiceNoteStart } from 'libinkstead_ohos.so';
 import { peakOf } from '../audio/AudioModel';
+import { lowPower } from './SpeechCenter';
 import { downsample48to16, pcmNameOf } from './SpeechModel';
 
 // The microphone side of a voice note (AUD-07). AVRecorder encodes AAC-LC to ADTS into the chunk
 // the core names, as for a notebook recording (AUD-01). An AudioCapturer reads the same
 // microphone as 48 kHz PCM for the level meter and keeps it at 16 kHz next to the library, so
-// the transcription queue can hand it to whisper.cpp without decoding the AAC first.
+// the transcription queue can hand it to whisper.cpp without decoding the AAC first. With the
+// live transcript on (AUD-08 step 8) the same 16 kHz PCM goes to the core, which transcribes it
+// in a sliding window on a worker; a pass runs about once a second.
 
 const TAG = 'Inkstead';
 /** 2400 samples of S16LE mono, 50 ms at 48 kHz, a multiple of three for the 16 kHz step. */
@@ -52,12 +55,16 @@ export class VoiceRecorder {
   private pcmFd: number = -1;
   private pcmPart: string = '';
   private timer: number = -1;
+  private liveTimer: number = -1;
+  private liveBusy: boolean = false;
   private startedAt: number = 0;
 
   conversation: string = '';
   locked: boolean = false;
   level: number = 0;
   elapsedMs: number = 0;
+  /** The live transcript; null when it is off or has no speech model. */
+  live: LiveTranscript | null = null;
 
   constructor(library: InkLibrary, filesDir: string) {
     this.library = library;
@@ -69,7 +76,7 @@ export class VoiceRecorder {
   }
 
   /** Starts a voice note in `conversation`; false when it could not start. */
-  async begin(conversation: string, locked: boolean): Promise<boolean> {
+  async begin(conversation: string, locked: boolean, liveLang: string | null = null): Promise<boolean> {
     if (this.start !== undefined) {
       return false;
     }
@@ -98,6 +105,9 @@ export class VoiceRecorder {
       this.startedAt = Date.now();
       this.elapsedMs = 0;
       await this.startCapturer(start.id);
+      if (liveLang !== null && this.capturer !== undefined) {
+        this.startLive(liveLang);
+      }
       this.timer = setInterval(() => {
         this.elapsedMs = Date.now() - this.startedAt;
         if (this.elapsedMs >= MAX_MS) {
@@ -123,6 +133,55 @@ export class VoiceRecorder {
   lock(): void {
     this.locked = true;
     this.onState();
+  }
+
+  /** Quietly off when the core has no speech model or no live transcript. */
+  private startLive(lang: string): void {
+    try {
+      if (typeof this.library.startLiveTranscript !== 'function') {
+        return;
+      }
+      this.library.startLiveTranscript(lang, 16000);
+    } catch (e) {
+      return;
+    }
+    const empty: LiveTranscript = { stable: '', tentative: '', heardMs: 0, paused: false };
+    this.live = empty;
+    this.liveTimer = setInterval(() => {
+      if (this.liveBusy || this.live === null) {
+        return;
+      }
+      this.liveBusy = true;
+      this.library.setLiveLowPower(lowPower());
+      this.library.stepLiveTranscript().then((text: LiveTranscript | null) => {
+        this.liveBusy = false;
+        if (text !== null && this.live !== null) {
+          this.live = text;
+          this.onState();
+        }
+      }).catch((e: Object) => {
+        // The model did not load: no live text this time.
+        hilog.warn(0x0000, TAG, 'live transcript stopped: %{public}s', describe(e));
+        this.liveBusy = false;
+        this.stopLive();
+        this.onState();
+      });
+    }, 1000);
+  }
+
+  private stopLive(): void {
+    if (this.liveTimer >= 0) {
+      clearInterval(this.liveTimer);
+      this.liveTimer = -1;
+    }
+    if (this.live !== null) {
+      this.live = null;
+      try {
+        this.library.stopLiveTranscript();
+      } catch (e) {
+        // Nothing to stop.
+      }
+    }
   }
 
   /** Stops and sends: the message, or null for a note under half a second. */
@@ -226,9 +285,14 @@ export class VoiceRecorder {
         const buffer = await capturer.read(READ_BYTES, true);
         const samples = new Int16Array(buffer);
         this.level = peakOf(samples);
-        if (this.pcmFd >= 0) {
+        if (this.pcmFd >= 0 || this.live !== null) {
           const out = downsample48to16(samples);
-          fs.writeSync(this.pcmFd, out.buffer);
+          if (this.pcmFd >= 0) {
+            fs.writeSync(this.pcmFd, out.buffer);
+          }
+          if (this.live !== null) {
+            this.library.pushLiveAudio(new Uint8Array(out.buffer), 16000);
+          }
         }
       } catch (e) {
         break;
@@ -241,6 +305,7 @@ export class VoiceRecorder {
       clearInterval(this.timer);
       this.timer = -1;
     }
+    this.stopLive();
     const capturer = this.capturer;
     this.capturer = undefined;
     if (capturer !== undefined) {

@@ -4,7 +4,7 @@ import { i18n } from '@kit.LocalizationKit';
 import { connection } from '@kit.NetworkKit';
 import { promptAction } from '@kit.ArkUI';
 import { hidebug } from '@kit.PerformanceAnalysisKit';
-import { InkLibrary, ModelDownload, SpeechModel, SpeechModelTier } from 'libinkstead_ohos.so';
+import { InkLibrary, ModelDownload, SpeakerModel, SpeechModel, SpeechModelTier } from 'libinkstead_ohos.so';
 import { formatSize } from '../common/Format';
 import { AppSettings } from '../common/AppSettings';
 import { appLibrary, errorText } from '../core/CoreBridge';
@@ -60,6 +60,7 @@ export struct SpeechSettingsSection {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @State epoch: number = 0;
   @State models: SpeechModel[] = [];
+  @State speakerModels: SpeakerModel[] = [];
   @State downloading: string = '';
   @State progress: number = 0;
   private lib: InkLibrary | undefined = undefined;
@@ -91,10 +92,16 @@ export struct SpeechSettingsSection {
           new Choice('hold', $r('app.string.speech_record_hold')),
           new Choice('tap', $r('app.string.speech_record_tap'))
         ])
+        Divider().color(this.c().outline)
+        this.toggleRow($r('app.string.speech_set_live'), SpeechKeys.LIVE, false)
       }
       .width('100%')
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
+      Text($r('app.string.speech_voice_footer'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2 })
 
       this.groupTitle($r('app.string.speech_settings_transcription'))
       Column() {
@@ -136,6 +143,46 @@ export struct SpeechSettingsSection {
         .borderRadius(Radius.l)
         .backgroundColor(this.c().surfaceRaised)
         Text($r('app.string.speech_models_footer'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2 })
+
+        this.groupTitle($r('app.string.speech_settings_speakers'))
+        Column() {
+          Row() {
+            Text($r('app.string.speech_set_speakers'))
+              .fontSize(TypeSize.body)
+              .fontColor(this.c().onSurface)
+              .layoutWeight(1)
+            Toggle({ type: ToggleType.Switch, isOn: this.speakersOn(this.epoch) })
+              .selectedColor(this.c().accent)
+              .enabled(this.speakerInstalled())
+              .onChange((on: boolean) => {
+                DeviceStore.put(getContext(this), SpeechKeys.SPEAKERS, on ? 'true' : 'false');
+                this.epoch++;
+              })
+              .id('speechSpeakers')
+          }
+          .width('100%')
+          .constraintSize({ minHeight: Size.hitTarget })
+          .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
+          ForEach(this.speakerModels, (m: SpeakerModel) => {
+            Divider().color(this.c().outline)
+            this.speakerRow(m)
+          }, (m: SpeakerModel) => `${m.id}:${m.installed}:${this.downloading === m.id}`)
+          if (this.speakerModels.length === 0) {
+            Divider().color(this.c().outline)
+            Text($r('app.string.speech_speakers_none'))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+              .width('100%')
+              .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
+          }
+        }
+        .width('100%')
+        .borderRadius(Radius.l)
+        .backgroundColor(this.c().surfaceRaised)
+        Text($r('app.string.speech_speakers_footer'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2 })
@@ -261,6 +308,117 @@ export struct SpeechSettingsSection {
     .padding({ left: Spacing.s4, right: Spacing.s2, top: Spacing.s2, bottom: Spacing.s2 })
   }
 
+  @Builder
+  speakerRow(m: SpeakerModel) {
+    Row({ space: Spacing.s3 }) {
+      Column({ space: 2 }) {
+        Text($r('app.string.speech_speaker_model'))
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurface)
+        Text(this.speakerDetail(m))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+        if (this.downloading === m.id) {
+          Progress({ value: this.progress, total: 100, type: ProgressType.Linear })
+            .color(this.c().accent)
+            .width('100%')
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      if (this.downloading === m.id) {
+        Button($r('app.string.speech_stop'))
+          .backgroundColor(Color.Transparent)
+          .fontColor(this.c().onSurface)
+          .onClick(() => this.lib?.stopSpeechModelDownload(m.id))
+      } else if (m.installed) {
+        Button($r('app.string.speech_delete'))
+          .backgroundColor(Color.Transparent)
+          .fontColor(this.c().danger)
+          .onClick(() => this.removeSpeaker(m))
+      } else {
+        Button($r('app.string.speech_download'))
+          .backgroundColor(Color.Transparent)
+          .fontColor(this.c().accent)
+          .enabled(m.available && this.downloading.length === 0)
+          .onClick(() => this.downloadSpeaker(m))
+          .id('speakerDownload')
+      }
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding({ left: Spacing.s4, right: Spacing.s2, top: Spacing.s2, bottom: Spacing.s2 })
+  }
+
+  private speakerInstalled(): boolean {
+    return this.speakerModels.some((m: SpeakerModel) => m.installed);
+  }
+
+  private speakersOn(epoch: number): boolean {
+    return this.speakerInstalled() && this.boolOf(SpeechKeys.SPEAKERS, false, epoch);
+  }
+
+  private speakerDetail(m: SpeakerModel): string {
+    const parts: string[] = [m.id];
+    if (m.downloadBytes > 0) {
+      parts.push(formatSize(m.downloadBytes, AppSettings.localeTag()));
+    }
+    if (m.installed) {
+      parts.push(this.str($r('app.string.speech_downloaded')));
+      if (m.newerVersion !== null) {
+        parts.push(this.str($r('app.string.speech_update')));
+      }
+    }
+    if (m.license.length > 0) {
+      parts.push(m.license);
+    }
+    return parts.join(' · ');
+  }
+
+  private async downloadSpeaker(m: SpeakerModel): Promise<void> {
+    const lib = this.lib;
+    if (lib === undefined) {
+      return;
+    }
+    if (this.boolOf(SpeechKeys.WIFI_ONLY, true, this.epoch) && await this.metered()) {
+      promptAction.showToast({ message: $r('app.string.speech_wifi_needed') });
+      return;
+    }
+    this.downloading = m.id;
+    this.progress = 0;
+    this.timer = setInterval(() => {
+      const d: ModelDownload | null = lib.speechModelDownload(m.id);
+      if (d !== null && d.total > 0) {
+        this.progress = Math.round(d.bytes * 100 / d.total);
+      }
+    }, 500);
+    try {
+      await lib.downloadSpeakerModel(m.id, null);
+    } catch (e) {
+      promptAction.showToast({ message: errorText(e) });
+    } finally {
+      this.stopPolling();
+      this.downloading = '';
+      this.loadModels();
+    }
+  }
+
+  private removeSpeaker(m: SpeakerModel): void {
+    const lib = this.lib;
+    if (lib === undefined) {
+      return;
+    }
+    try {
+      lib.deleteSpeakerModel(m.id);
+    } catch (e) {
+      promptAction.showToast({ message: errorText(e) });
+    }
+    this.loadModels();
+    if (!this.speakerInstalled()) {
+      DeviceStore.put(getContext(this), SpeechKeys.SPEAKERS, 'false');
+    }
+  }
+
   private languages(): Choice[] {
     return LANGUAGES.map((code: string): Choice => new Choice(code, code === 'auto' ?
       $r('app.string.speech_language_auto') : this.languageName(code)));
@@ -311,6 +469,11 @@ export struct SpeechSettingsSection {
       this.models = lib.speechModels(this.ram);
     } catch (e) {
       this.models = [];
+    }
+    try {
+      this.speakerModels = typeof lib.speakerModels === 'function' ? lib.speakerModels() : [];
+    } catch (e) {
+      this.speakerModels = [];
     }
     this.epoch++;
   }

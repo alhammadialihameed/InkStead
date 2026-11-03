@@ -3,9 +3,13 @@
 package org.inkstead.app.speech
 
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.MediaPlayer
+import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +21,9 @@ import org.inkstead.app.audio.AudioRecorder
 import org.inkstead.app.audio.AudioSettings
 import org.inkstead.app.audio.MicEncoder
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * The microphone side of a voice note (AUD-07): the same encoder as a notebook recording
@@ -41,13 +48,30 @@ object VoiceNoteRecorder {
     private val _level = MutableStateFlow(0f)
     val level: StateFlow<Float> = _level.asStateFlow()
 
+    /** The live transcript (AUD-08 step 8); null when it is off or has no speech model. */
+    private val _transcript = MutableStateFlow<LiveTranscript?>(null)
+    val transcript: StateFlow<LiveTranscript?> = _transcript.asStateFlow()
+
     private var mic: MicEncoder? = null
     private var lib: SpeechLibrary? = null
+
+    /** Set while a live transcript runs; read on the encoder thread. */
+    @Volatile private var liveLib: SpeechLibrary? = null
+    private var livePasses: ScheduledFuture<*>? = null
+    private val liveWorker: ScheduledExecutorService by lazy {
+        Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "inkstead-live").apply { isDaemon = true } }
+    }
 
     val isRecording: Boolean get() = _live.value != null
 
     /** Starts recording into [conversation]. Returns the failure, or null when it runs. */
-    fun start(context: Context, library: SpeechLibrary, conversation: String, locked: Boolean): Throwable? {
+    fun start(
+        context: Context,
+        library: SpeechLibrary,
+        conversation: String,
+        locked: Boolean,
+        settings: SpeechSettings = SpeechPrefs(context).load(),
+    ): Throwable? {
         if (isRecording) return null
         if (AudioRecorder.isRecording) return IllegalStateException("A notebook is recording")
         AudioPlayer.pause()
@@ -65,11 +89,52 @@ object VoiceNoteRecorder {
             mic = encoder
             lib = library
             _live.value = Live(conversation, SystemClock.elapsedRealtime(), locked)
+            if (settings.liveTranscript) startLive(context.applicationContext, library, settings.language)
             null
         } catch (e: Exception) {
             Log.w(TAG, "Could not start a voice note", e)
             e
         }
+    }
+
+    /** Hands the audio to the core and runs a live pass every second. Quietly off without a model. */
+    private fun startLive(context: Context, library: SpeechLibrary, lang: String) {
+        val started = runCatching { library.startLiveTranscript(lang, MicEncoder.SAMPLE_RATE) }
+        if (started.isFailure) return
+        _transcript.value = LiveTranscript("", "", 0, paused = false)
+        liveLib = library
+        livePasses = liveWorker.scheduleWithFixedDelay({
+            if (liveLib !== library) return@scheduleWithFixedDelay
+            library.setLiveLowPower(lowPower(context))
+            runCatching { library.stepLiveTranscript() }
+                .onSuccess { text -> if (text != null && liveLib === library) _transcript.value = text }
+                .onFailure {
+                    // The model did not load: no live text this time.
+                    Log.w(TAG, "Live transcript stopped", it)
+                    stopLive()
+                }
+        }, 1, 1, TimeUnit.SECONDS)
+    }
+
+    private fun stopLive() {
+        val l = liveLib ?: return
+        liveLib = null
+        livePasses?.cancel(false)
+        livePasses = null
+        _transcript.value = null
+        runCatching { l.stopLiveTranscript() }
+    }
+
+    /** Under 20% and not charging, battery saver, or a hot device (AUD-08). */
+    private fun lowPower(context: Context): Boolean {
+        val power = context.getSystemService(PowerManager::class.java)
+        if (power?.isPowerSaveMode == true) return true
+        if (android.os.Build.VERSION.SDK_INT >= 29 && (power?.currentThermalStatus ?: 0) >= PowerManager.THERMAL_STATUS_SEVERE) return true
+        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return false
+        val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        val plugged = battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        return level >= 0 && scale > 0 && level * 100 < scale * 20 && !plugged
     }
 
     fun lock() {
@@ -84,6 +149,7 @@ object VoiceNoteRecorder {
         val l = lib ?: return
         mic = null
         lib = null
+        stopLive()
         _live.value = null
         _level.value = 0f
         worker.execute {
@@ -103,6 +169,7 @@ object VoiceNoteRecorder {
         val l = lib ?: return
         mic = null
         lib = null
+        stopLive()
         _live.value = null
         _level.value = 0f
         worker.execute {
@@ -130,11 +197,27 @@ object VoiceNoteRecorder {
             Log.w(TAG, "Voice note recording failed", e)
             main.post { cancel() }
         }
+
+        override fun onPcm(pcm: ByteArray, bytes: Int) {
+            val l = liveLib ?: return
+            l.pushLiveAudio(pcm16ToFloat(pcm, bytes), MicEncoder.SAMPLE_RATE)
+        }
     }
 
     /** Voice notes stop on their own after 8 hours, like recordings (AUD-04). */
     private const val MAX_MS = 8L * 3_600_000
     private const val TAG = "VoiceNoteRecorder"
+}
+
+/** 16-bit little-endian PCM as samples from -1 to 1. */
+internal fun pcm16ToFloat(pcm: ByteArray, bytes: Int): FloatArray {
+    val out = FloatArray(bytes / 2)
+    for (i in out.indices) {
+        val lo = pcm[2 * i].toInt() and 0xff
+        val hi = pcm[2 * i + 1].toInt()
+        out[i] = ((hi shl 8) or lo).toShort() / 32768f
+    }
+    return out
 }
 
 /** Plays one voice note at a time, with the position for the word highlight (AUD-07 point 5). */

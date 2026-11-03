@@ -21,6 +21,9 @@ final class AudioRecorder {
     var nextChunk: (() -> String?)?
     /// The engine stopped on its own and could not restart.
     var onFailure: ((Error) -> Void)?
+    /// The written audio as 48 kHz mono samples, on the encoder queue
+    /// (the live transcript of a voice note).
+    var onSamples: (([Float]) -> Void)?
 
     private let engine = AVAudioEngine()
     private let queue = DispatchQueue(label: "org.inkstead.audio.encode", qos: .userInitiated)
@@ -170,6 +173,9 @@ final class AudioRecorder {
         guard error == nil, out.frameLength > 0 else { return }
         queue.async { [weak self] in
             self?.encoder?.append(out)
+            if let onSamples = self?.onSamples, let data = out.floatChannelData {
+                onSamples(Array(UnsafeBufferPointer(start: data[0], count: Int(out.frameLength))))
+            }
         }
     }
 

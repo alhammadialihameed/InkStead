@@ -102,7 +102,7 @@ val hasAudioBindings: Boolean = hasCoreBindings && providers
 val hasSpeechBindings: Boolean = hasCoreBindings && providers
     .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
     .asText.orNull?.let { bindings ->
-        listOf("voiceInbox", "startVoiceNote", "runSpeechJob", "speechModels", "transcriptRange").all { name ->
+        listOf("voiceInbox", "startVoiceNote", "runSpeechJob", "speechModels", "transcriptRange", "startLiveTranscript", "speakerModels").all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }
     } == true

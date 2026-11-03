@@ -94,6 +94,7 @@ final class SpeechSettings {
         translate = bool("speech.translate", false)
         vocabulary = bool("speech.vocabulary", true)
         speakers = bool("speech.speakers", false)
+        liveTranscript = bool("speech.live", false)
         showsTimes = bool("speech.showsTimes", false)
         pauseSeconds = int("speech.pause", 2)
         wifiOnly = bool("speech.wifiOnly", true)
@@ -107,7 +108,10 @@ final class SpeechSettings {
     var model: String { didSet { defaults.set(model, forKey: "speech.model") } }
     var translate: Bool { didSet { defaults.set(translate, forKey: "speech.translate") } }
     var vocabulary: Bool { didSet { defaults.set(vocabulary, forKey: "speech.vocabulary") } }
+    /// "Identify speakers" for new transcripts (AUD-10), with a speaker model.
     var speakers: Bool { didSet { defaults.set(speakers, forKey: "speech.speakers") } }
+    /// Live transcript while recording a voice note (AUD-07); off by default for the battery.
+    var liveTranscript: Bool { didSet { defaults.set(liveTranscript, forKey: "speech.live") } }
     /// Times in the margin of the transcript.
     var showsTimes: Bool { didSet { defaults.set(showsTimes, forKey: "speech.showsTimes") } }
     /// A pause this long starts a new paragraph.
