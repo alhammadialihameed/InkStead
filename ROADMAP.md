@@ -363,7 +363,7 @@ Steps:
   in the sidebar, and the new screens photographed in dark mode, Arabic and the largest text on the iPad
   simulator and the Android emulator. Left: Settings as the prototype's sheet with fourteen groups and the
   "Follows you" / "This device only" labels, the library's "Your library is ready" card after the welcome, the
-  hand and pen step (after UI-06), the Caveat font for handwritten text, and the HarmonyOS screens on a device
+  hand and pen step (after UI-06), and the HarmonyOS screens on a device
   (see "Still open" in the [platform check](design/platform-check.md))
 - [ ] Release
 

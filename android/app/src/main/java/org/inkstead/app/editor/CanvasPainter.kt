@@ -174,6 +174,9 @@ object CanvasPainter {
     /** Inkstead Text for "serif" text boxes; the editor screen sets it (loading it needs a Context). */
     @Volatile
     var serifTypeface: Typeface? = null
+    /** Caveat for "handwriting" text boxes (design/fonts), set with the serif one. */
+    @Volatile
+    var handwritingTypeface: Typeface? = null
 
     private val naskhTypeface: Typeface by lazy {
         runCatching { Typeface.Builder(java.io.File("/system/fonts/NotoNaskhArabic-Regular.ttf")).setFallback("serif").build() }.getOrNull() ?: Typeface.SERIF
@@ -186,7 +189,7 @@ object CanvasPainter {
     fun typefaceOf(font: String?): Typeface = when (font) {
         "serif", "inkstead", "inkstead-text" -> serifTypeface ?: Typeface.SERIF
         "mono", "monospace" -> Typeface.MONOSPACE
-        "caveat", "handwriting" -> Typeface.create("casual", Typeface.NORMAL)
+        "caveat", "handwriting" -> handwritingTypeface ?: Typeface.create("casual", Typeface.NORMAL)
         "naskh" -> naskhTypeface
         "sans-arabic", "noto-sans-arabic" -> Typeface.SANS_SERIF
         else -> Typeface.DEFAULT
