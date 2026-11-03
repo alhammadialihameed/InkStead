@@ -33,10 +33,16 @@ export const PHONE_TABS: NavItem[] = [
   { id: 'voice', label: $r('app.string.voice'), icon: IconPaths.mic }
 ];
 
-/** Sidebar, below the folder tree and the Tags row with its tag tree. */
-export const SIDEBAR_AFTER_TAGS: NavItem[] = SIDEBAR_BOTTOM.filter((item: NavItem) => item.id !== 'tags');
+/**
+ * Sidebar, below the folder tree and the Tags row with its tag tree, down to Tasks; Trash comes
+ * after Today, todo.txt and calendar.txt, as on Android and the iPad.
+ */
+export const SIDEBAR_AFTER_TAGS: NavItem[] = SIDEBAR_BOTTOM.filter((item: NavItem) => item.id !== 'tags' && item.id !== 'trash');
 
-/** M6: Today, todo.txt and calendar.txt, shown below the other places. Tasks is already listed. */
+/** The last place in the sidebar. */
+export const SIDEBAR_END: NavItem[] = SIDEBAR_BOTTOM.filter((item: NavItem) => item.id === 'trash');
+
+/** M6: Today, todo.txt and calendar.txt, below Tasks. Tasks is already listed. */
 export const SIDEBAR_KNOWLEDGE: NavItem[] = [
   { id: 'today', label: $r('app.string.today'), icon: IconPaths.today },
   { id: 'todo', label: $r('app.string.kn_todo'), icon: IconPaths.check },

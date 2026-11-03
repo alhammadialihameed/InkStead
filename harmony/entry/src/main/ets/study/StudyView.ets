@@ -147,7 +147,8 @@ export struct StudyView {
               .fontColor(this.c().onSurface)
             EmptyState({
               icon: KIcons.cards,
-              message: $r('app.string.study_no_cards_body'),
+              message: $r('app.string.study_no_cards'),
+              detail: $r('app.string.study_no_cards_body'),
               primaryLabel: $r('app.string.study_new_deck'),
               onPrimary: () => {
                 this.naming = true;

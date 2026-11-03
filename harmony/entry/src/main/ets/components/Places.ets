@@ -137,7 +137,7 @@ export struct PinnedView {
   build() {
     Column() {
       if (this.items.length === 0) {
-        EmptyState({ icon: IconPaths.pin, message: $r('app.string.placeholder_empty') })
+        EmptyState({ icon: IconPaths.pin, message: $r('app.string.empty_pinned') })
       } else {
         List() {
           ForEach(this.items, (item: LibraryItem) => {

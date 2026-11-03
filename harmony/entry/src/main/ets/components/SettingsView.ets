@@ -74,8 +74,9 @@ const LANGUAGES: Choice[] = [
 ];
 
 /**
- * Settings: Appearance (theme, pages in dark theme), language, Markdown, Sync and devices,
- * Backup, and About.
+ * Settings, in the order of UI-03: General (language, the welcome again), Appearance, the display,
+ * Markdown and the knowledge features, speech and AI, Study, Sync and devices with the library's
+ * place, Backup and export, Privacy (encrypted notes, app lock, crash reports), and About.
  */
 @Component
 export struct SettingsView {
@@ -96,6 +97,8 @@ export struct SettingsView {
   };
   @StorageProp('inkstead.appLockSetting') appLockSetting: number = 0;
   onOpenLocation: () => void = () => {
+  };
+  onShowWelcome: () => void = () => {
   };
   @StorageProp('inkstead.locationVersion') @Watch('reloadLocation') locationVersion: number = 0;
   @State location: LocationView = new LocationView();
@@ -142,6 +145,34 @@ export struct SettingsView {
 
       Scroll() {
         Column() {
+          this.groupTitle($r('app.string.settings_general'))
+          Column() {
+            ForEach(LANGUAGES, (choice: Choice, i: number) => {
+              if (i > 0) {
+                Divider().color(this.c().outline)
+              }
+              this.radioRow(choice)
+            }, (choice: Choice) => choice.id)
+            Divider().color(this.c().outline)
+            // UI-15: the first run again.
+            Row() {
+              Text($r('app.string.onb_show_again'))
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurface)
+                .layoutWeight(1)
+              InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+            }
+            .width('100%')
+            .constraintSize({ minHeight: Size.hitTarget })
+            .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+            .onClick(() => this.onShowWelcome())
+            .id('settingsWelcome')
+          }
+          .width('100%')
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surfaceRaised)
+          .id('language')
+
           this.groupTitle($r('app.string.settings_appearance'))
           Column() {
             this.segmentRow($r('app.string.theme'), THEMES, this.theme, 'theme')
@@ -161,20 +192,6 @@ export struct SettingsView {
           // M9: eye comfort, the toolbar and e-ink mode.
           DisplaySettingsSection()
 
-          this.groupTitle($r('app.string.language'))
-          Column() {
-            ForEach(LANGUAGES, (choice: Choice, i: number) => {
-              if (i > 0) {
-                Divider().color(this.c().outline)
-              }
-              this.radioRow(choice)
-            }, (choice: Choice) => choice.id)
-          }
-          .width('100%')
-          .borderRadius(Radius.l)
-          .backgroundColor(this.c().surfaceRaised)
-          .id('language')
-
           this.groupTitle($r('app.string.settings_markdown'))
           Column() {
             this.segmentRow($r('app.string.open_notes_in'), NOTE_VIEWS, this.noteView, 'noteView')
@@ -182,6 +199,35 @@ export struct SettingsView {
           .width('100%')
           .borderRadius(Radius.l)
           .backgroundColor(this.c().surfaceRaised)
+
+          KnowledgeSettingsSection()
+          // M5: voice notes, transcription and speech models (AUD-07 to AUD-09).
+          SpeechSettingsSection()
+          // M5: the AI engine, summaries, questions, privacy and the AI log (AUD-15 to AUD-20).
+          AiSettingsSection()
+          // M7: the study timer and focus mode (LRN-09, LRN-10).
+          TimerSettingsSection()
+
+          Column() {
+            Row() {
+              Text($r('app.string.settings_sync_and_devices'))
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurface)
+                .layoutWeight(1)
+              InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+            }
+            .width('100%')
+            .constraintSize({ minHeight: Size.hitTarget })
+            .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3, bottom: Spacing.s1 })
+            .onClick(() => this.onOpenSync())
+            .id('settingsSync')
+            SyncStatusCard({ compact: false, onOpen: () => this.onOpenSync() })
+              .padding({ left: Spacing.s1, right: Spacing.s1, bottom: Spacing.s1 })
+          }
+          .width('100%')
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surfaceRaised)
+          .margin({ top: Spacing.s6 })
 
           // M8: the library on this tablet or in a folder a cloud provider syncs.
           this.groupTitle($r('app.string.settings_library_group'))
@@ -211,39 +257,6 @@ export struct SettingsView {
           .borderRadius(Radius.l)
           .backgroundColor(this.c().surfaceRaised)
 
-          KnowledgeSettingsSection()
-          // M7: the study timer and focus mode (LRN-09, LRN-10).
-          TimerSettingsSection()
-          // M5: voice notes, transcription and speech models (AUD-07 to AUD-09).
-          SpeechSettingsSection()
-
-          // M9: crash reports, only with consent (PLT-14).
-          CrashSettingsSection()
-
-          // M5: the AI engine, summaries, questions, privacy and the AI log (AUD-15 to AUD-20).
-          AiSettingsSection()
-
-          Column() {
-            Row() {
-              Text($r('app.string.settings_sync_and_devices'))
-                .fontSize(TypeSize.body)
-                .fontColor(this.c().onSurface)
-                .layoutWeight(1)
-              InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
-            }
-            .width('100%')
-            .constraintSize({ minHeight: Size.hitTarget })
-            .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3, bottom: Spacing.s1 })
-            .onClick(() => this.onOpenSync())
-            .id('settingsSync')
-            SyncStatusCard({ compact: false, onOpen: () => this.onOpenSync() })
-              .padding({ left: Spacing.s1, right: Spacing.s1, bottom: Spacing.s1 })
-          }
-          .width('100%')
-          .borderRadius(Radius.l)
-          .backgroundColor(this.c().surfaceRaised)
-          .margin({ top: Spacing.s6 })
-
           // M8: backups to WebDAV and Nextcloud (SYN-19, SYN-22).
           this.groupTitle($r('app.string.settings_backup_group'))
           Column() {
@@ -260,9 +273,16 @@ export struct SettingsView {
             .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
             .onClick(() => this.onOpenBackup())
             .id('settingsBackup')
-            // M8: encrypted notes (SYN-23), under Backup.
+          }
+          .width('100%')
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surfaceRaised)
+
+          // M9: encrypted notes, the app lock and crash reports, together (UI-03).
+          this.groupTitle($r('app.string.settings_privacy'))
+          Column() {
+            // M8: encrypted notes (SYN-23).
             if (this.encryptionAvailable) {
-              Divider().color(this.c().outline)
               Row({ space: Spacing.s3 }) {
                 InkIcon({ path: IconPaths.lock, color: this.c().onSurface })
                 Text($r('app.string.enc_settings_title'))
@@ -281,7 +301,9 @@ export struct SettingsView {
               .id('settingsEncryption')
             }
             // M9: the app lock of this device (UI-26).
-            Divider().color(this.c().outline)
+            if (this.encryptionAvailable) {
+              Divider().color(this.c().outline)
+            }
             Row({ space: Spacing.s3 }) {
               InkIcon({ path: IconPaths.lock, color: this.c().onSurface })
               Text($r('app.string.applock_title'))
@@ -302,6 +324,9 @@ export struct SettingsView {
           .width('100%')
           .borderRadius(Radius.l)
           .backgroundColor(this.c().surfaceRaised)
+
+          // M9: crash reports, only with consent (PLT-14).
+          CrashSettingsSection()
 
           Text($r('app.string.settings_about'))
             .fontSize(TypeSize.footnote)

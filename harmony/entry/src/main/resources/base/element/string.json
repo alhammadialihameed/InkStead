@@ -1226,7 +1226,7 @@
     },
     {
       "name": "choose_hosted",
-      "value": "Inkstead Sync"
+      "value": "Sync Plus"
     },
     {
       "name": "choose_hosted_sub",
@@ -1871,6 +1871,78 @@
     {
       "name": "audio_rename_title",
       "value": "Name the recording"
+    },
+    {
+      "name": "onb_tagline",
+      "value": "Your notes, by pen, in plain files."
+    },
+    {
+      "name": "onb_start",
+      "value": "Get started"
+    },
+    {
+      "name": "onb_place_title",
+      "value": "Where should your notes live?"
+    },
+    {
+      "name": "onb_place_device",
+      "value": "On this device"
+    },
+    {
+      "name": "onb_place_device_detail",
+      "value": "A new library. You can turn on sync later."
+    },
+    {
+      "name": "onb_place_folder",
+      "value": "In a folder you choose"
+    },
+    {
+      "name": "onb_place_folder_detail",
+      "value": "Such as an Obsidian vault, or a folder a cloud app keeps in sync."
+    },
+    {
+      "name": "onb_place_pair",
+      "value": "From another device"
+    },
+    {
+      "name": "onb_place_pair_detail",
+      "value": "Pair with it, and its library comes here."
+    },
+    {
+      "name": "onb_continue",
+      "value": "Continue"
+    },
+    {
+      "name": "onb_sync_title",
+      "value": "Sync your notes?"
+    },
+    {
+      "name": "onb_sync_body",
+      "value": "Sync is off. Your notes are only on this device. Turn it on to have them on your other tablets and phones too."
+    },
+    {
+      "name": "onb_sync_setup",
+      "value": "Set up sync"
+    },
+    {
+      "name": "onb_later",
+      "value": "Later"
+    },
+    {
+      "name": "onb_show_again",
+      "value": "Show the welcome again"
+    },
+    {
+      "name": "settings_general",
+      "value": "General"
+    },
+    {
+      "name": "settings_privacy",
+      "value": "Privacy"
+    },
+    {
+      "name": "empty_pinned",
+      "value": "Pin notes to see them here."
     }
   ]
 }

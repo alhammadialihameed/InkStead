@@ -7,6 +7,8 @@ import { Handoff, LibraryItem, Workspace, WorkspaceTab } from 'libinkstead_ohos.
 import { AppSettings } from '../common/AppSettings';
 import { DisplaySettings } from '../common/DisplaySettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
+import { DeviceSettings } from '../common/DeviceSettings';
+import { FirstRunEnd, FirstRunView } from '../components/FirstRunView';
 import { PhoneFrame } from '../components/PhoneFrame';
 import { ReadingFont } from '../design/ReadingFont';
 import { QuickSwitcher } from '../components/SearchView';
@@ -71,6 +73,8 @@ struct Index {
   @StorageProp('inkstead.languageEpoch') languageEpoch: number = 0;
   @StorageProp('inkstead.foregroundAt') @Watch('onForeground') foregroundAt: number = 0;
   @State showSettings: boolean = false;
+  /** UI-15: the first run, until it is finished or skipped; Settings › General shows it again. */
+  @State showFirstRun: boolean = !DeviceSettings.onboardingCompleted();
   @State showSync: boolean = false;
   /** 'main', 'join', 'recover', 'libraries' or 'joinLink' inside Sync and devices. */
   @State syncPage: string = 'main';
@@ -561,7 +565,9 @@ struct Index {
 
   @Builder
   content() {
-    if (this.editorShown()) {
+    if (this.showFirstRun) {
+      FirstRunView({ onFinish: (end: FirstRunEnd) => this.finishFirstRun(end) })
+    } else if (this.editorShown()) {
       WorkspaceView({
         workspace: this.workspace,
         hint: this.openHint,
@@ -635,6 +641,10 @@ struct Index {
         },
         onOpenLocation: () => {
           this.showLocation = true;
+        },
+        onShowWelcome: () => {
+          this.showSettings = false;
+          this.showFirstRun = true;
         }
       })
     } else if (Breakpoints.usesSidebar(this.breakpoint)) {
@@ -668,6 +678,22 @@ struct Index {
           this.showSwitcher = true;
         }
       })
+    }
+  }
+
+  /** The first run ended: the library opens, with the page the person picked on top. */
+  private finishFirstRun(end: FirstRunEnd): void {
+    DeviceSettings.setOnboardingCompleted(true);
+    this.showFirstRun = false;
+    this.place = 'allNotes';
+    this.folderPath = '';
+    if (end === 'folder') {
+      this.showLocation = true;
+    } else if (end === 'pair') {
+      this.syncPage = 'join';
+      this.showSync = true;
+    } else if (end === 'sync') {
+      this.openSync();
     }
   }
 
