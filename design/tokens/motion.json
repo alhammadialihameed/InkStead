@@ -19,12 +19,17 @@
       "extra-long": {
         "$type": "duration",
         "$value": "400ms",
-        "$description": "Opening a notebook from its tile, the theme switch scene and the logo loader. The only duration above 300ms."
+        "$description": "Opening a notebook from its tile, the theme switch scene and the logo loader. The only animation longer than 300ms."
       },
       "stagger": {
         "$type": "duration",
         "$value": "30ms",
         "$description": "Delay between items that enter as a group, such as tiles on first load. At most 6 items are staggered; the rest appear with the last one."
+      },
+      "toast-hold": {
+        "$type": "duration",
+        "$value": "4000ms",
+        "$description": "How long a toast stays before it leaves. Not an animation; reduced motion does not shorten it."
       },
       "reduced": {
         "$type": "duration",
@@ -101,6 +106,164 @@
           "stiffness": 246.7
         },
         "$description": "Rare, for moments of finishing something: a sticky note landing, a study streak day filling in. Never on tools or navigation."
+      }
+    },
+    "scale": {
+      "enter": {
+        "$type": "number",
+        "$value": 0.94,
+        "$description": "The scale popovers and menus grow from at their anchor. Nothing else scales below it, except shared element transitions."
+      }
+    },
+    "animation": {
+      "$description": "The named animations of design/motion.md. A tween names a duration and an easing (and an exit easing for things that leave for good); a spring names a spring. With reduced motion every one of them becomes the crossfade, without movement or scale; in e-ink mode every duration is 0.",
+      "select": {
+        "$type": "animation",
+        "$value": {
+          "spring": "snappy"
+        },
+        "$description": "Tool select, swatches and toggles; the tool tray opening and closing."
+      },
+      "ink-change": {
+        "$type": "animation",
+        "$value": {
+          "duration": "short",
+          "easing": "out"
+        },
+        "$description": "The color bar under the pen icon sliding to the new color."
+      },
+      "crossfade": {
+        "$type": "animation",
+        "$value": {
+          "duration": "short",
+          "easing": "out"
+        },
+        "$description": "A change in place: one state fading into the next. Reduced motion uses it for every named animation."
+      },
+      "popover": {
+        "$type": "animation",
+        "$value": {
+          "duration": "medium",
+          "easing": "out",
+          "exit": "in"
+        },
+        "$description": "Popovers, menus, link suggestions and the lasso menu after the pen lifts; they fade in and scale from scale.enter at their anchor."
+      },
+      "disclosure": {
+        "$type": "animation",
+        "$value": {
+          "duration": "medium",
+          "easing": "out"
+        },
+        "$description": "Folders and sections opening in a list, tabs, and the answer of a flashcard appearing below its question."
+      },
+      "bar": {
+        "$type": "animation",
+        "$value": {
+          "duration": "medium",
+          "easing": "out",
+          "exit": "in"
+        },
+        "$description": "Bars and banners that slide in from the edge they belong to: selection, recording, handoff, read only."
+      },
+      "toast": {
+        "$type": "animation",
+        "$value": {
+          "duration": "medium",
+          "easing": "out",
+          "exit": "in"
+        },
+        "$description": "A toast rising from the bottom edge; it leaves with the exit easing after duration.toast-hold."
+      },
+      "sync-status": {
+        "$type": "animation",
+        "$value": {
+          "duration": "medium",
+          "easing": "out"
+        },
+        "$description": "The sync icon crossfading between states."
+      },
+      "panel": {
+        "$type": "animation",
+        "$value": {
+          "spring": "smooth"
+        },
+        "$description": "Side panels and the sidebar sliding in from their edge; they follow the finger when dragged."
+      },
+      "sheet": {
+        "$type": "animation",
+        "$value": {
+          "spring": "smooth"
+        },
+        "$description": "Sheets sliding up with the scrim fading in."
+      },
+      "page-turn": {
+        "$type": "animation",
+        "$value": {
+          "duration": "long",
+          "easing": "out"
+        },
+        "$description": "Pages sliding horizontally or scrolling vertically to the next page."
+      },
+      "scroll": {
+        "$type": "animation",
+        "$value": {
+          "duration": "long",
+          "easing": "in-out"
+        },
+        "$description": "Scrolling the app does by itself: to a heading, a tab, a search hit or the newest message."
+      },
+      "rolling-count": {
+        "$type": "animation",
+        "$value": {
+          "spring": "snappy"
+        },
+        "$description": "Digits rolling to a new value: cards due, page count, storage."
+      },
+      "reminder": {
+        "$type": "animation",
+        "$value": {
+          "duration": "long",
+          "easing": "in-out"
+        },
+        "$description": "The bell swinging twice when a reminder is set."
+      },
+      "open-notebook": {
+        "$type": "animation",
+        "$value": {
+          "duration": "extra-long",
+          "easing": "emphasized"
+        },
+        "$description": "A tile growing into the editor, and back on close."
+      },
+      "theme-switch": {
+        "$type": "animation",
+        "$value": {
+          "duration": "extra-long",
+          "easing": "in-out"
+        },
+        "$description": "The sample page crossfading between light, dark and paper."
+      },
+      "swipe-action": {
+        "$type": "animation",
+        "$value": {
+          "spring": "snappy"
+        },
+        "$description": "A list row settling after a swipe."
+      },
+      "sticky-note": {
+        "$type": "animation",
+        "$value": {
+          "spring": "bouncy"
+        },
+        "$description": "A sticky note landing."
+      },
+      "streak": {
+        "$type": "animation",
+        "$value": {
+          "spring": "bouncy"
+        },
+        "$description": "The day's mark of a study streak filling in."
       }
     },
     "$description": "Durations and easing for platform animations. Springs use response (seconds) and damping fraction as in SwiftUI and ArkUI; stiffness is the equivalent value for Jetpack Compose with dampingRatio set to the damping fraction."

@@ -74,6 +74,15 @@ class Spring:
 
 
 @dataclass(frozen=True)
+class NamedAnimation:
+    """A named animation from motion.json: a tween (duration, easing, exit easing) or a spring."""
+    duration: str | None = None
+    easing: str | None = None
+    exit: str | None = None
+    spring: str | None = None
+
+
+@dataclass(frozen=True)
 class TypeStyle:
     size: float
     line_height: float
@@ -96,6 +105,17 @@ class Model:
     durations: list[tuple[str, int]] = field(default_factory=list)  # ms
     easings: list[tuple[str, tuple[float, float, float, float]]] = field(default_factory=list)
     springs: list[tuple[str, Spring]] = field(default_factory=list)
+    scales: list[tuple[str, float]] = field(default_factory=list)
+    animations: list[tuple[str, NamedAnimation]] = field(default_factory=list)
+
+    def duration_ms(self, name: str) -> int:
+        return dict(self.durations)[name]
+
+    def easing(self, name: str) -> tuple[float, float, float, float]:
+        return dict(self.easings)[name]
+
+    def spring(self, name: str) -> Spring:
+        return dict(self.springs)[name]
 
 
 HEX_RE = re.compile(r"^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$")
@@ -255,7 +275,40 @@ def load_model(root: Path) -> Model:
     for n, v in tokens_of(motion["spring"], "motion.spring", "spring"):
         model.springs.append((n, Spring(float(v["response"]), float(v["dampingFraction"]),
                                         float(v["stiffness"]))))
+    for n, v in tokens_of(motion.get("scale", {}), "motion.scale", "number"):
+        if not isinstance(v, (int, float)) or not 0 < v <= 1:
+            raise TokenError(f"motion.json:{n}: a scale is a number above 0 and at most 1")
+        model.scales.append((n, float(v)))
+    for n, v in tokens_of(motion.get("animation", {}), "motion.animation", "animation"):
+        model.animations.append((n, parse_animation(model, v, f"motion.json:animation.{n}")))
+    if model.animations:
+        crossfade = dict(model.animations).get(REDUCED_ANIMATION)
+        if crossfade is None or crossfade.spring is not None:
+            raise TokenError(f"motion.json: animation.{REDUCED_ANIMATION} must be a tween; reduced motion uses it")
     return model
+
+
+# Reduced motion turns every named animation into this one (design/motion.md, rule 6).
+REDUCED_ANIMATION = "crossfade"
+
+
+def parse_animation(model: Model, value: object, where: str) -> NamedAnimation:
+    if not isinstance(value, dict):
+        raise TokenError(f"{where}: expected an object")
+    keys = set(value)
+    if keys == {"spring"}:
+        if value["spring"] not in dict(model.springs):
+            raise TokenError(f"{where}: unknown spring {value['spring']!r}")
+        return NamedAnimation(spring=value["spring"])
+    if keys not in ({"duration", "easing"}, {"duration", "easing", "exit"}):
+        raise TokenError(f"{where}: needs either spring, or duration and easing (and exit)")
+    if value["duration"] not in dict(model.durations):
+        raise TokenError(f"{where}: unknown duration {value['duration']!r}")
+    for key in ("easing", "exit"):
+        if key in value and value[key] not in dict(model.easings):
+            raise TokenError(f"{where}: unknown easing {value[key]!r}")
+    return NamedAnimation(duration=value["duration"], easing=value["easing"],
+                          exit=value.get("exit", value["easing"]))
 
 
 # ---------------------------------------------------------------- names
@@ -378,6 +431,32 @@ def swift(model: Model) -> str:
         "",
         *[f"        static let {spring_name(n)} = Spring(response: {dec(s.response)}, dampingFraction: {dec(s.damping_fraction)})"
           for n, s in model.springs],
+        "",
+        *[f"        static let {scale_name(n)}: CGFloat = {num(v)}" for n, v in model.scales],
+        "",
+        "        /// A named animation from design/motion.md: a timing curve or a spring.",
+        "        enum Named: Sendable {",
+        "            case tween(duration: TimeInterval, curve: Curve, exit: Curve)",
+        "            case spring(Spring)",
+        "",
+        "            /// For things arriving or changing.",
+        "            var animation: Animation {",
+        "                switch self {",
+        "                case .tween(let duration, let curve, _): curve.animation(duration: duration)",
+        "                case .spring(let spring): spring.animation",
+        "                }",
+        "            }",
+        "",
+        "            /// For things leaving for good.",
+        "            var exitAnimation: Animation {",
+        "                switch self {",
+        "                case .tween(let duration, _, let exit): exit.animation(duration: duration)",
+        "                case .spring(let spring): spring.animation",
+        "                }",
+        "            }",
+        "        }",
+        "",
+        *[f"        static let {camel(n)} = {swift_named(a)}" for n, a in model.animations],
         "    }",
         "}",
         "",
@@ -396,6 +475,13 @@ def swift(model: Model) -> str:
         "",
     ]
     return "\n".join(out)
+
+
+def swift_named(a: NamedAnimation) -> str:
+    if a.spring is not None:
+        return f"Named.spring({spring_name(a.spring)})"
+    return (f"Named.tween(duration: {camel(a.duration)}, curve: {easing_name(a.easing)}, "
+            f"exit: {easing_name(a.exit)})")
 
 
 def swift_color(c: Rgba) -> str:
@@ -426,6 +512,10 @@ def kotlin(model: Model) -> str:
         "package org.inkstead.app.design",
         "",
         "import androidx.compose.animation.core.CubicBezierEasing",
+        "import androidx.compose.animation.core.Easing",
+        "import androidx.compose.animation.core.FiniteAnimationSpec",
+        "import androidx.compose.animation.core.spring",
+        "import androidx.compose.animation.core.tween",
         "import androidx.compose.runtime.Immutable",
         "import androidx.compose.ui.graphics.Color",
         "import androidx.compose.ui.text.font.FontWeight",
@@ -497,11 +587,36 @@ def kotlin(model: Model) -> str:
         "",
         *[f"        val {spring_name(n)} = Spring(dampingRatio = {dec(s.damping_fraction)}f, stiffness = {dec(s.stiffness)}f)"
           for n, s in model.springs],
+        "",
+        *[f"        const val {scale_name(n)}: Float = {dec(v)}f" for n, v in model.scales],
+        "",
+        "        /**",
+        "         * A named animation from design/motion.md: a tween, or a spring when [spring] is set (then",
+        "         * [durationMillis] is its response and the easings are easeOut).",
+        "         */",
+        "        class Named(val durationMillis: Int, val easing: Easing, val exitEasing: Easing, val spring: Spring? = null) {",
+        "            /** For things arriving or changing. */",
+        "            fun <T> spec(): FiniteAnimationSpec<T> =",
+        "                spring?.let { spring(it.dampingRatio, it.stiffness) } ?: tween(durationMillis, easing = easing)",
+        "",
+        "            /** For things leaving for good. */",
+        "            fun <T> exitSpec(): FiniteAnimationSpec<T> =",
+        "                spring?.let { spring(it.dampingRatio, it.stiffness) } ?: tween(durationMillis, easing = exitEasing)",
+        "        }",
+        "",
+        *[f"        val {camel(n)} = {kotlin_named(model, a)}" for n, a in model.animations],
         "    }",
         "}",
         "",
     ]
     return "\n".join(out)
+
+
+def kotlin_named(model: Model, a: NamedAnimation) -> str:
+    if a.spring is not None:
+        response = round(model.spring(a.spring).response * 1000)
+        return f"Named({response}, easeOut, easeOut, {spring_name(a.spring)})"
+    return f"Named({camel(a.duration)}, {easing_name(a.easing)}, {easing_name(a.exit)})"
 
 
 def kotlin_color(c: Rgba) -> str:
@@ -592,16 +707,44 @@ def arkts(model: Model) -> str:
         "  dampingFraction: number;",
         "}",
         "",
+        "/**",
+        " * A named animation from design/motion.md: a tween, or a spring when spring is set (then",
+        " * duration is its response and the curves are easeOut).",
+        " */",
+        "export interface MotionNamed {",
+        "  duration: number;",
+        "  curve: Curve;",
+        "  /** For things leaving for good. */",
+        "  exit: Curve;",
+        "  spring: Spring | undefined;",
+        "}",
+        "",
         "export class Motion {",
         *[f"  static readonly {camel(n)}: number = {ms};" for n, ms in model.durations],
         *[f"  static readonly {easing_name(n)}: Curve = {{ x1: {num(e[0])}, y1: {num(e[1])}, x2: {num(e[2])}, y2: {num(e[3])} }};"
           for n, e in model.easings],
         *[f"  static readonly {spring_name(n)}: Spring = {{ response: {num(s.response)}, dampingFraction: {num(s.damping_fraction)} }};"
           for n, s in model.springs],
+        *[f"  static readonly {scale_name(n)}: number = {num(v)};" for n, v in model.scales],
+        *[f"  static readonly {camel(n)}: MotionNamed = {arkts_named(model, a)};" for n, a in model.animations],
         "}",
         "",
     ]
     return "\n".join(out)
+
+
+def arkts_curve(e: tuple[float, float, float, float]) -> str:
+    return f"{{ x1: {num(e[0])}, y1: {num(e[1])}, x2: {num(e[2])}, y2: {num(e[3])} }}"
+
+
+def arkts_named(model: Model, a: NamedAnimation) -> str:
+    if a.spring is not None:
+        s = model.spring(a.spring)
+        out = model.easing("out")
+        return (f"{{ duration: {round(s.response * 1000)}, curve: {arkts_curve(out)}, exit: {arkts_curve(out)}, "
+                f"spring: {{ response: {num(s.response)}, dampingFraction: {num(s.damping_fraction)} }} }}")
+    return (f"{{ duration: {model.duration_ms(a.duration)}, curve: {arkts_curve(model.easing(a.easing))}, "
+            f"exit: {arkts_curve(model.easing(a.exit))}, spring: undefined }}")
 
 
 def arkts_color(c: Rgba) -> str:
@@ -620,6 +763,10 @@ def easing_name(name: str) -> str:
 
 def spring_name(name: str) -> str:
     return "spring" + name[:1].upper() + camel(name)[1:]
+
+
+def scale_name(name: str) -> str:
+    return "scale" + name[:1].upper() + camel(name)[1:]
 
 
 # ---------------------------------------------------------------- driver
@@ -667,7 +814,9 @@ def main(argv: list[str] | None = None) -> int:
         path = args.root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         if not path.exists() or path.read_text(encoding="utf-8") != content:
-            path.write_text(content, encoding="utf-8", newline="\n")
+            # open() rather than write_text(newline=...), which needs Python 3.10.
+            with path.open("w", encoding="utf-8", newline="\n") as f:
+                f.write(content)
             print(f"wrote {rel}")
     return 0
 

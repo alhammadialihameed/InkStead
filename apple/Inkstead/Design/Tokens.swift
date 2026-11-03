@@ -351,6 +351,7 @@ enum Tokens {
         static let long: TimeInterval = 0.3
         static let extraLong: TimeInterval = 0.4
         static let stagger: TimeInterval = 0.03
+        static let toastHold: TimeInterval = 4.0
         static let reduced: TimeInterval = 0.0
 
         struct Curve: Sendable {
@@ -377,6 +378,50 @@ enum Tokens {
         static let springSnappy = Spring(response: 0.3, dampingFraction: 0.85)
         static let springSmooth = Spring(response: 0.45, dampingFraction: 1.0)
         static let springBouncy = Spring(response: 0.4, dampingFraction: 0.7)
+
+        static let scaleEnter: CGFloat = 0.94
+
+        /// A named animation from design/motion.md: a timing curve or a spring.
+        enum Named: Sendable {
+            case tween(duration: TimeInterval, curve: Curve, exit: Curve)
+            case spring(Spring)
+
+            /// For things arriving or changing.
+            var animation: Animation {
+                switch self {
+                case .tween(let duration, let curve, _): curve.animation(duration: duration)
+                case .spring(let spring): spring.animation
+                }
+            }
+
+            /// For things leaving for good.
+            var exitAnimation: Animation {
+                switch self {
+                case .tween(let duration, _, let exit): exit.animation(duration: duration)
+                case .spring(let spring): spring.animation
+                }
+            }
+        }
+
+        static let select = Named.spring(springSnappy)
+        static let inkChange = Named.tween(duration: short, curve: easeOut, exit: easeOut)
+        static let crossfade = Named.tween(duration: short, curve: easeOut, exit: easeOut)
+        static let popover = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
+        static let disclosure = Named.tween(duration: medium, curve: easeOut, exit: easeOut)
+        static let bar = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
+        static let toast = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
+        static let syncStatus = Named.tween(duration: medium, curve: easeOut, exit: easeOut)
+        static let panel = Named.spring(springSmooth)
+        static let sheet = Named.spring(springSmooth)
+        static let pageTurn = Named.tween(duration: long, curve: easeOut, exit: easeOut)
+        static let scroll = Named.tween(duration: long, curve: easeInOut, exit: easeInOut)
+        static let rollingCount = Named.spring(springSnappy)
+        static let reminder = Named.tween(duration: long, curve: easeInOut, exit: easeInOut)
+        static let openNotebook = Named.tween(duration: extraLong, curve: easeEmphasized, exit: easeEmphasized)
+        static let themeSwitch = Named.tween(duration: extraLong, curve: easeInOut, exit: easeInOut)
+        static let swipeAction = Named.spring(springSnappy)
+        static let stickyNote = Named.spring(springBouncy)
+        static let streak = Named.spring(springBouncy)
     }
 }
 
