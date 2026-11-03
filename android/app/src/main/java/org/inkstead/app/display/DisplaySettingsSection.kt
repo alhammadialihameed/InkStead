@@ -64,46 +64,58 @@ import org.inkstead.app.editor.label
 import org.inkstead.app.editor.toolbarId
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ui.PhoneLayout
+import org.inkstead.app.ui.SettingScope
+import org.inkstead.app.ui.SettingsSectionHeader
 import org.inkstead.app.ui.WidthClass
 import kotlin.math.roundToInt
 
-/** Settings › Eye comfort, toolbar and e-ink mode (M9). */
+/**
+ * Settings › Eye comfort (Appearance, follows you), the toolbar (its own group) and e-ink mode
+ * (Appearance, this device only) (M9). Each group of flow 8 shows the parts it holds.
+ */
 @Composable
-fun DisplaySettingsSection(display: DisplaySettings) {
+fun DisplaySettingsSection(display: DisplaySettings, eyeComfort: Boolean = true, toolbar: Boolean = true, eink: Boolean = true) {
     var editingToolbar by remember { mutableStateOf(false) }
     val comfort = display.eyeComfort
-    Group(stringResource(R.string.display_eye_comfort)) {
-        Toggle(stringResource(R.string.display_eye_comfort), comfort.on, "eyeComfortOn") { display.updateEyeComfort(comfort.copy(on = it)) }
-        if (comfort.on) {
-            StrengthRow(comfort.strength) { display.updateEyeComfort(display.eyeComfort.copy(strength = it)) }
-            Toggle(stringResource(R.string.display_schedule), comfort.scheduled, "eyeComfortScheduled") {
-                display.updateEyeComfort(comfort.copy(scheduled = it))
+    if (eyeComfort) {
+        Group(stringResource(R.string.display_eye_comfort), SettingScope.FollowsYou) {
+            Toggle(stringResource(R.string.display_eye_comfort), comfort.on, "eyeComfortOn") { display.updateEyeComfort(comfort.copy(on = it)) }
+            if (comfort.on) {
+                StrengthRow(comfort.strength) { display.updateEyeComfort(display.eyeComfort.copy(strength = it)) }
+                Toggle(stringResource(R.string.display_schedule), comfort.scheduled, "eyeComfortScheduled") {
+                    display.updateEyeComfort(comfort.copy(scheduled = it))
+                }
+                if (comfort.scheduled) {
+                    TimeRow(stringResource(R.string.display_from), comfort.fromMinute, "eyeComfortFrom") { display.updateEyeComfort(comfort.copy(fromMinute = it)) }
+                    TimeRow(stringResource(R.string.display_to), comfort.toMinute, "eyeComfortTo") { display.updateEyeComfort(comfort.copy(toMinute = it)) }
+                }
             }
-            if (comfort.scheduled) {
-                TimeRow(stringResource(R.string.display_from), comfort.fromMinute, "eyeComfortFrom") { display.updateEyeComfort(comfort.copy(fromMinute = it)) }
-                TimeRow(stringResource(R.string.display_to), comfort.toMinute, "eyeComfortTo") { display.updateEyeComfort(comfort.copy(toMinute = it)) }
-            }
+            Hint(stringResource(R.string.display_eye_comfort_hint))
         }
-        Hint(stringResource(R.string.display_eye_comfort_hint))
     }
-    Group(stringResource(R.string.display_this_device)) {
-        val ink = LocalInkColors.current
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(role = Role.Button) { editingToolbar = true }
-                .heightIn(min = display.hitTarget)
-                .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
-                .testTag("settingsToolbar"),
-        ) {
-            Text(stringResource(R.string.display_toolbar), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-            Text(placementLabel(display.toolbar.placement), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
-            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+    if (toolbar) {
+        Group(stringResource(R.string.display_toolbar), SettingScope.ThisDevice) {
+            val ink = LocalInkColors.current
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) { editingToolbar = true }
+                    .heightIn(min = display.hitTarget)
+                    .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+                    .testTag("settingsToolbar"),
+            ) {
+                Text(stringResource(R.string.display_toolbar), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
+                Text(placementLabel(display.toolbar.placement), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
+                Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+            }
         }
-        HorizontalDivider(color = ink.outline)
-        Toggle(stringResource(R.string.display_eink), display.eink, "einkMode") { display.updateEink(it) }
-        Hint(stringResource(R.string.display_eink_hint))
+    }
+    if (eink) {
+        Group(stringResource(R.string.settings_text_and_display), SettingScope.ThisDevice) {
+            Toggle(stringResource(R.string.display_eink), display.eink, "einkMode") { display.updateEink(it) }
+            Hint(stringResource(R.string.display_eink_hint))
+        }
     }
     if (editingToolbar) ToolbarEditor(display, onClose = { editingToolbar = false })
 }
@@ -296,14 +308,9 @@ private fun TimeRow(label: String, minute: Int, tag: String, onChange: (Int) -> 
 }
 
 @Composable
-private fun Group(title: String, content: @Composable () -> Unit) {
+private fun Group(title: String, scope: SettingScope, content: @Composable () -> Unit) {
     val ink = LocalInkColors.current
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelMedium,
-        color = ink.onSurfaceMuted,
-        modifier = Modifier.padding(start = Spacing.s4, top = Spacing.s6, bottom = Spacing.s2),
-    )
+    SettingsSectionHeader(title, scope)
     Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column { content() }
     }

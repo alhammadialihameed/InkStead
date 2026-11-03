@@ -46,12 +46,7 @@ import org.inkstead.app.knowledge.KbChip
 fun TimerSettingsSection() {
     val ink = LocalInkColors.current
     val context = LocalContext.current
-    Text(
-        text = stringResource(R.string.timer_settings),
-        style = MaterialTheme.typography.labelMedium,
-        color = ink.onSurfaceMuted,
-        modifier = Modifier.padding(start = Spacing.s4, top = Spacing.s6, bottom = Spacing.s2),
-    )
+    org.inkstead.app.ui.SettingsSectionHeader(stringResource(R.string.timer_settings), org.inkstead.app.ui.SettingScope.ThisDevice)
     Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column {
             Minutes(R.string.timer_set_block, TimerPrefs.FOCUS_MIN, 25, listOf(15, 25, 30, 45, 50, 60, 90))

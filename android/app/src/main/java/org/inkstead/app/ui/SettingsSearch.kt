@@ -43,41 +43,51 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 
-/** Where a search result leads: a group on the first page, a page of its own, or another screen. */
-enum class SettingsTarget(@StringRes val place: Int) {
-    General(R.string.settings_general),
-    Appearance(R.string.settings_appearance),
-    Display(R.string.display_this_device),
-    Pen(R.string.settings_page_pen),
-    Notes(R.string.settings_page_notes),
-    Audio(R.string.settings_page_audio),
-    Study(R.string.timer_settings),
-    Sync(R.string.settings_sync_and_devices),
-    Location(R.string.settings_sync_and_devices),
-    Backup(R.string.settings_sync_and_devices),
-    Encryption(R.string.settings_privacy),
-    AppLock(R.string.settings_privacy),
-    Crash(R.string.settings_privacy),
-    About(R.string.settings_about),
+/** Where a search result leads: a group of Settings (flow 8), whose name shows above the result. */
+enum class SettingsTarget(val group: SettingsGroup) {
+    Language(SettingsGroup.General),
+    Location(SettingsGroup.General),
+    Welcome(SettingsGroup.General),
+    Theme(SettingsGroup.Appearance),
+    DarkPages(SettingsGroup.Appearance),
+    EyeComfort(SettingsGroup.Appearance),
+    Eink(SettingsGroup.Appearance),
+    Pen(SettingsGroup.Pen),
+    Toolbar(SettingsGroup.Toolbar),
+    Notes(SettingsGroup.Markdown),
+    Documents(SettingsGroup.Documents),
+    Audio(SettingsGroup.Audio),
+    Ai(SettingsGroup.Audio),
+    Study(SettingsGroup.Study),
+    Sync(SettingsGroup.Sync),
+    Backup(SettingsGroup.Backup),
+    Encryption(SettingsGroup.Privacy),
+    AppLock(SettingsGroup.Privacy),
+    Crash(SettingsGroup.Privacy),
+    Accessibility(SettingsGroup.Accessibility),
+    About(SettingsGroup.About);
+
+    /** The group's name, shown above the result. */
+    @get:StringRes val place: Int get() = group.title
 }
 
 /** One thing Settings search finds: its name, extra words it answers to, and where it is. */
 data class SettingsEntry(@StringRes val title: Int, val target: SettingsTarget, @StringRes val synonyms: Int? = null)
 
 /**
- * The settings search finds (UI-03 item 3), the same list on the iPad and HarmonyOS: every row of
- * the first page, the pages, and the main settings on them. Synonyms are translated, so "dark"
- * finds Theme in English and "donker" in Dutch.
+ * The settings search finds (UI-03 item 3), the same list on the iPad and HarmonyOS: the groups and
+ * the main settings in them. Synonyms are translated, so "dark" finds Theme in English and "donker"
+ * in Dutch.
  */
 val SETTINGS_INDEX: List<SettingsEntry> = listOf(
-    SettingsEntry(R.string.settings_language, SettingsTarget.General, R.string.syn_language),
-    SettingsEntry(R.string.onb_show_again, SettingsTarget.General, R.string.syn_welcome),
-    SettingsEntry(R.string.settings_theme, SettingsTarget.Appearance, R.string.syn_theme),
-    SettingsEntry(R.string.settings_dark_pages, SettingsTarget.Appearance, R.string.syn_theme),
-    SettingsEntry(R.string.display_eye_comfort, SettingsTarget.Display, R.string.syn_eye),
-    SettingsEntry(R.string.display_toolbar, SettingsTarget.Display, R.string.syn_toolbar),
-    SettingsEntry(R.string.display_eink, SettingsTarget.Display, R.string.syn_eink),
-    SettingsEntry(R.string.settings_page_pen, SettingsTarget.Pen, R.string.syn_pen),
+    SettingsEntry(R.string.settings_language, SettingsTarget.Language, R.string.syn_language),
+    SettingsEntry(R.string.location_title, SettingsTarget.Location, R.string.syn_location),
+    SettingsEntry(R.string.onb_show_again, SettingsTarget.Welcome, R.string.syn_welcome),
+    SettingsEntry(R.string.settings_theme, SettingsTarget.Theme, R.string.syn_theme),
+    SettingsEntry(R.string.settings_dark_pages, SettingsTarget.DarkPages, R.string.syn_theme),
+    SettingsEntry(R.string.display_eye_comfort, SettingsTarget.EyeComfort, R.string.syn_eye),
+    SettingsEntry(R.string.display_eink, SettingsTarget.Eink, R.string.syn_eink),
+    SettingsEntry(R.string.settings_group_pen, SettingsTarget.Pen, R.string.syn_pen),
     SettingsEntry(R.string.cv_set_hold_for_shape, SettingsTarget.Pen),
     SettingsEntry(R.string.cv_set_scribble, SettingsTarget.Pen),
     SettingsEntry(R.string.cv_set_lasso_rect, SettingsTarget.Pen),
@@ -85,12 +95,14 @@ val SETTINGS_INDEX: List<SettingsEntry> = listOf(
     SettingsEntry(R.string.cv_set_laser_trail, SettingsTarget.Pen),
     SettingsEntry(R.string.cv_set_typing_text_box, SettingsTarget.Pen),
     SettingsEntry(R.string.cv_set_side_hold, SettingsTarget.Pen),
+    SettingsEntry(R.string.display_toolbar, SettingsTarget.Toolbar, R.string.syn_toolbar),
     SettingsEntry(R.string.settings_page_notes, SettingsTarget.Notes, R.string.syn_notes),
     SettingsEntry(R.string.kb_settings_blocks, SettingsTarget.Notes),
     SettingsEntry(R.string.kb_settings_daily, SettingsTarget.Notes),
     SettingsEntry(R.string.kb_settings_tasks, SettingsTarget.Notes),
     SettingsEntry(R.string.kb_settings_txt, SettingsTarget.Notes),
     SettingsEntry(R.string.kb_settings_slides, SettingsTarget.Notes),
+    SettingsEntry(R.string.settings_group_documents, SettingsTarget.Documents, R.string.syn_documents),
     SettingsEntry(R.string.settings_page_audio, SettingsTarget.Audio, R.string.syn_audio),
     SettingsEntry(R.string.audio_set_quality, SettingsTarget.Audio),
     SettingsEntry(R.string.audio_set_lead_in, SettingsTarget.Audio),
@@ -98,14 +110,15 @@ val SETTINGS_INDEX: List<SettingsEntry> = listOf(
     SettingsEntry(R.string.speech_settings_voice, SettingsTarget.Audio),
     SettingsEntry(R.string.speech_settings_transcription, SettingsTarget.Audio),
     SettingsEntry(R.string.speech_settings_models, SettingsTarget.Audio),
-    SettingsEntry(R.string.ai_speech_and_ai, SettingsTarget.Audio),
+    SettingsEntry(R.string.ai_speech_and_ai, SettingsTarget.Ai),
     SettingsEntry(R.string.timer_settings, SettingsTarget.Study, R.string.syn_timer),
     SettingsEntry(R.string.settings_sync_and_devices, SettingsTarget.Sync, R.string.syn_sync),
-    SettingsEntry(R.string.location_title, SettingsTarget.Location, R.string.syn_location),
     SettingsEntry(R.string.backup_title, SettingsTarget.Backup, R.string.syn_backup),
     SettingsEntry(R.string.enc_settings_title, SettingsTarget.Encryption, R.string.syn_encryption),
     SettingsEntry(R.string.applock_title, SettingsTarget.AppLock, R.string.syn_applock),
     SettingsEntry(R.string.crash_settings, SettingsTarget.Crash, R.string.syn_crash),
+    SettingsEntry(R.string.a11y_text_size, SettingsTarget.Accessibility, R.string.syn_text_size),
+    SettingsEntry(R.string.a11y_reduce_motion, SettingsTarget.Accessibility, R.string.syn_motion),
     SettingsEntry(R.string.about_app_version, SettingsTarget.About, R.string.syn_about),
     SettingsEntry(R.string.about_license, SettingsTarget.About, R.string.syn_about),
 )
@@ -188,7 +201,7 @@ object SettingsSearch {
 /** One result as the list shows it: the setting, its name, the part of it the query matched, or else the other word it was found by. */
 data class SettingsHit<T>(val item: T, val title: String, val mark: IntRange?, val synonym: String?)
 
-/** The search field at the top of the first Settings page. */
+/** The search field above the groups of Settings. */
 @Composable
 fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
     val ink = LocalInkColors.current
@@ -208,10 +221,10 @@ fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         shape = MaterialTheme.shapes.large,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = ink.surfaceSunken,
-            unfocusedContainerColor = ink.surfaceSunken,
+            focusedContainerColor = ink.surfaceRaised,
+            unfocusedContainerColor = ink.surfaceRaised,
             focusedBorderColor = ink.accent,
-            unfocusedBorderColor = ink.surfaceSunken,
+            unfocusedBorderColor = ink.outline,
         ),
         modifier = Modifier.fillMaxWidth().padding(top = Spacing.s2).testTag("settingsSearch"),
     )

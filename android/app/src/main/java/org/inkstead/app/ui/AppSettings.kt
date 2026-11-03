@@ -153,6 +153,21 @@ class AppSettings(private val prefs: SharedPreferences?) {
         write(KEY_ONBOARDING, done.toString())
     }
 
+    /**
+     * Flow 11: the library's "Your library is ready" card, after a first run that made a new library
+     * on this device; it stays until it is hidden.
+     */
+    var readyCard: Boolean by mutableStateOf(read(KEY_READY_CARD) == "true")
+        private set
+
+    fun updateReadyCard(on: Boolean) {
+        readyCard = on
+        write(KEY_READY_CARD, on.toString())
+    }
+
+    /** The folder of the sample notebook in this device's library, if it was put there. */
+    val sampleFolder: String? get() = read(KEY_SAMPLE)
+
     fun folderView(path: String): FolderView = FolderView.decode(read(KEY_FOLDER + path))
 
     fun setFolderView(path: String, view: FolderView) = write(KEY_FOLDER + path, view.encode())
@@ -166,8 +181,15 @@ class AppSettings(private val prefs: SharedPreferences?) {
         private const val KEY_THEME = "theme"
         private const val KEY_DARK_PAGES = "ui.theme.darkPages"
         private const val KEY_ONBOARDING = "ui.onboarding.completed"
+        private const val KEY_READY_CARD = "library.readyCard"
+        private const val KEY_SAMPLE = "library.sample"
         private const val KEY_FOLDER = "folderView:"
         private const val KEY_NOTE_VIEW = "noteView:"
+
+        /** Remembers where [SampleNotebook][org.inkstead.app.library.SampleNotebook] put the sample. */
+        fun rememberSample(context: Context, folder: String) {
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_SAMPLE, folder).apply()
+        }
 
         fun forApp(context: Context) =
             AppSettings(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE))

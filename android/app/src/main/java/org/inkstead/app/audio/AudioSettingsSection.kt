@@ -125,12 +125,8 @@ fun AudioSettingsSection(lib: AudioLibrary?) {
 @Composable
 private fun Group(title: String, content: @Composable () -> Unit) {
     val ink = LocalInkColors.current
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelMedium,
-        color = ink.onSurfaceMuted,
-        modifier = Modifier.padding(start = Spacing.s4, top = Spacing.s6, bottom = Spacing.s2),
-    )
+    // Flow 8: where these settings live.
+    org.inkstead.app.ui.SettingsSectionHeader(title, org.inkstead.app.ui.SettingScope.ThisDevice)
     Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column { content() }
     }

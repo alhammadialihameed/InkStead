@@ -2255,6 +2255,142 @@
     {
       "name": "ready_delete_sample",
       "value": "احذفه"
+    },
+    {
+      "name": "settings_group_pen",
+      "value": "القلم والكتابة اليدوية"
+    },
+    {
+      "name": "settings_group_gestures",
+      "value": "الإيماءات ولوحة المفاتيح"
+    },
+    {
+      "name": "settings_group_markdown",
+      "value": "Markdown"
+    },
+    {
+      "name": "settings_group_documents",
+      "value": "PDF و ePub"
+    },
+    {
+      "name": "settings_group_audio",
+      "value": "الصوت والذكاء الاصطناعي"
+    },
+    {
+      "name": "settings_group_study",
+      "value": "الدراسة"
+    },
+    {
+      "name": "settings_group_backup",
+      "value": "النسخ الاحتياطي والتصدير"
+    },
+    {
+      "name": "settings_group_accessibility",
+      "value": "تسهيلات الاستخدام"
+    },
+    {
+      "name": "settings_group_about",
+      "value": "حول Inkstead"
+    },
+    {
+      "name": "scope_follows_you",
+      "value": "يتبعك"
+    },
+    {
+      "name": "scope_this_tablet",
+      "value": "هذا الجهاز اللوحي فقط"
+    },
+    {
+      "name": "scope_this_phone",
+      "value": "هذا الهاتف فقط"
+    },
+    {
+      "name": "settings_text_and_display",
+      "value": "النص والعرض"
+    },
+    {
+      "name": "settings_language_and_startup",
+      "value": "اللغة وبدء التشغيل"
+    },
+    {
+      "name": "settings_library",
+      "value": "المكتبة"
+    },
+    {
+      "name": "settings_tips",
+      "value": "نصائح"
+    },
+    {
+      "name": "settings_dark_theme",
+      "value": "المظهر الداكن"
+    },
+    {
+      "name": "settings_ink_colors_hint",
+      "value": "ألوان الحبر لا تتغير أبدًا في ملفاتك"
+    },
+    {
+      "name": "settings_gestures",
+      "value": "الإيماءات"
+    },
+    {
+      "name": "settings_gestures_pen",
+      "value": "زر القلم والإيماءات"
+    },
+    {
+      "name": "settings_gestures_pen_detail",
+      "value": "ضمن القلم والكتابة اليدوية"
+    },
+    {
+      "name": "settings_documents_books",
+      "value": "إعدادات القراءة"
+    },
+    {
+      "name": "settings_documents_books_detail",
+      "value": "يحتفظ كل كتاب وكل ملف PDF بمظهره وطريقة تقليب صفحاته وهامشه الإضافي. غيّرها أثناء القراءة."
+    },
+    {
+      "name": "a11y_text_size",
+      "value": "حجم النص"
+    },
+    {
+      "name": "a11y_reduce_motion",
+      "value": "تقليل الحركة"
+    },
+    {
+      "name": "a11y_system",
+      "value": "إعدادات النظام"
+    },
+    {
+      "name": "a11y_follows_system",
+      "value": "يتبع النظام"
+    },
+    {
+      "name": "a11y_footer",
+      "value": "يتبع Inkstead هذه الإعدادات من إعدادات تسهيلات الاستخدام في النظام. وضع الحبر الإلكتروني موجود ضمن المظهر."
+    },
+    {
+      "name": "settings_not_available",
+      "value": "غير متاح في هذا الإصدار من التطبيق."
+    },
+    {
+      "name": "syn_documents",
+      "value": "pdf، epub، كتاب، قراءة، هامش، تقليب الصفحات"
+    },
+    {
+      "name": "syn_text_size",
+      "value": "خط، أكبر، أصغر، تكبير"
+    },
+    {
+      "name": "syn_motion",
+      "value": "حركة، تحريك"
+    },
+    {
+      "name": "ready_place_tablet",
+      "value": "توجد على هذا الجهاز اللوحي، كملفات عادية."
+    },
+    {
+      "name": "ready_place_phone",
+      "value": "توجد على هذا الهاتف، كملفات عادية."
     }
   ]
 }

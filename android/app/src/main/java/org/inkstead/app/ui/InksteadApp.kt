@@ -188,8 +188,11 @@ private fun InksteadAppBody() {
                     when (end) {
                         FirstRunEnd.Folder -> SettingsRequests.openPage(SettingsRequests.LOCATION)
                         FirstRunEnd.Pair -> SettingsRequests.openPage(org.inkstead.app.ui.sync.SyncPage.Join.name)
-                        FirstRunEnd.Sync -> SettingsRequests.openPage(org.inkstead.app.ui.sync.SyncPage.Main.name)
-                        FirstRunEnd.Library -> Unit
+                        FirstRunEnd.Sync -> {
+                            settings.updateReadyCard(true)
+                            SettingsRequests.openPage(org.inkstead.app.ui.sync.SyncPage.Main.name)
+                        }
+                        FirstRunEnd.Library -> settings.updateReadyCard(true)
                     }
                 }
                 return

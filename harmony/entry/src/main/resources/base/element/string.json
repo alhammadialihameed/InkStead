@@ -2255,6 +2255,142 @@
     {
       "name": "ready_delete_sample",
       "value": "Delete it"
+    },
+    {
+      "name": "settings_group_pen",
+      "value": "Pen and handwriting"
+    },
+    {
+      "name": "settings_group_gestures",
+      "value": "Gestures and keyboard"
+    },
+    {
+      "name": "settings_group_markdown",
+      "value": "Markdown"
+    },
+    {
+      "name": "settings_group_documents",
+      "value": "PDF and ePub"
+    },
+    {
+      "name": "settings_group_audio",
+      "value": "Audio and AI"
+    },
+    {
+      "name": "settings_group_study",
+      "value": "Study"
+    },
+    {
+      "name": "settings_group_backup",
+      "value": "Backup and export"
+    },
+    {
+      "name": "settings_group_accessibility",
+      "value": "Accessibility"
+    },
+    {
+      "name": "settings_group_about",
+      "value": "About Inkstead"
+    },
+    {
+      "name": "scope_follows_you",
+      "value": "Follows you"
+    },
+    {
+      "name": "scope_this_tablet",
+      "value": "This tablet only"
+    },
+    {
+      "name": "scope_this_phone",
+      "value": "This phone only"
+    },
+    {
+      "name": "settings_text_and_display",
+      "value": "Text and display"
+    },
+    {
+      "name": "settings_language_and_startup",
+      "value": "Language and startup"
+    },
+    {
+      "name": "settings_library",
+      "value": "Library"
+    },
+    {
+      "name": "settings_tips",
+      "value": "Tips"
+    },
+    {
+      "name": "settings_dark_theme",
+      "value": "Dark theme"
+    },
+    {
+      "name": "settings_ink_colors_hint",
+      "value": "Ink colors never change in your files"
+    },
+    {
+      "name": "settings_gestures",
+      "value": "Gestures"
+    },
+    {
+      "name": "settings_gestures_pen",
+      "value": "Pen button and gestures"
+    },
+    {
+      "name": "settings_gestures_pen_detail",
+      "value": "Under Pen and handwriting"
+    },
+    {
+      "name": "settings_documents_books",
+      "value": "Reading settings"
+    },
+    {
+      "name": "settings_documents_books_detail",
+      "value": "Each book and PDF keeps its own theme, page turn and extra margin. Change them while reading."
+    },
+    {
+      "name": "a11y_text_size",
+      "value": "Text size"
+    },
+    {
+      "name": "a11y_reduce_motion",
+      "value": "Reduce motion"
+    },
+    {
+      "name": "a11y_system",
+      "value": "The system's settings"
+    },
+    {
+      "name": "a11y_follows_system",
+      "value": "Follows the system"
+    },
+    {
+      "name": "a11y_footer",
+      "value": "Inkstead follows these from the system's accessibility settings. E-ink mode is under Appearance."
+    },
+    {
+      "name": "settings_not_available",
+      "value": "Not available in this version of the app."
+    },
+    {
+      "name": "syn_documents",
+      "value": "pdf, epub, book, reading, margin, page turn"
+    },
+    {
+      "name": "syn_text_size",
+      "value": "font, bigger, smaller, zoom"
+    },
+    {
+      "name": "syn_motion",
+      "value": "animation, movement"
+    },
+    {
+      "name": "ready_place_tablet",
+      "value": "It lives on this tablet, as plain files."
+    },
+    {
+      "name": "ready_place_phone",
+      "value": "It lives on this phone, as plain files."
     }
   ]
 }

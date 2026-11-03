@@ -265,6 +265,24 @@ fun LibraryScreen(
             scope.launch { snackbar.showSnackbar(message) }
         }
         val list = items
+        // Flow 11: after the first run, under the library's notebooks.
+        val readyCard: (@Composable () -> Unit)? = if (folder.isEmpty() && settings.readyCard && list != null) {
+            {
+                val sample = settings.sampleFolder?.let { name -> list.firstOrNull { it.path == name } }
+                LibraryReadyCard(
+                    sample = sample,
+                    onOpenSample = onOpen,
+                    onNewNotebook = { dialog = FolderDialog.NewNotebook },
+                    onDeleteSample = { actions.onTrash(it) },
+                    onHide = { settings.updateReadyCard(false) },
+                )
+            }
+        } else {
+            null
+        }
+        if (list != null && list.isEmpty() && readyCard != null) {
+            Box(Modifier.padding(Spacing.s4)) { readyCard() }
+        }
         when {
             failed -> PlaceholderScreen(text = stringResource(R.string.library_error))
             list == null -> Box(Modifier.fillMaxSize())
@@ -297,6 +315,7 @@ fun LibraryScreen(
                 items(list, key = { it.path }) { item ->
                     ItemTile(item, actions, onClick = { onOpen(item) })
                 }
+                if (readyCard != null) item(key = "readyCard", span = { GridItemSpan(maxLineSpan) }) { readyCard() }
             }
             else -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList")) {
                 if (pinnedShown.isNotEmpty()) {
@@ -313,6 +332,7 @@ fun LibraryScreen(
                     }
                     HorizontalDivider(color = LocalInkColors.current.outline, modifier = Modifier.padding(start = 56.dp))
                 }
+                if (readyCard != null) item(key = "readyCard") { Box(Modifier.padding(Spacing.s4)) { readyCard() } }
             }
         }
     }
