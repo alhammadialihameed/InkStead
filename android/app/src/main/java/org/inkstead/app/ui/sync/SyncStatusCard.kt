@@ -41,6 +41,8 @@ import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.inkTurning
+import org.inkstead.app.library.SyncText
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.DeviceInfo
 import org.inkstead.app.library.SyncStatus
@@ -68,9 +70,11 @@ fun SyncStatusCard(repository: InkRepository, onOpenSyncSettings: () -> Unit, on
             .padding(horizontal = Spacing.s2, vertical = Spacing.s1)
             .testTag("syncStatus"),
     ) {
-        // The icon crossfades between states (design/motion.md, Sync status).
+        // The icon crossfades between states, and the arrows turn while data is moving
+        // (design/motion.md, Sync status).
+        val moving = SyncText.line(status) == SyncText.Line.Syncing
         Crossfade(syncIcon(status) to syncTint(status), animationSpec = Motion.syncStatus.spec(), label = "syncIcon") { (icon, tint) ->
-            Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.inkTurning(moving && icon == R.drawable.ic_syncing).size(20.dp))
         }
         Column(Modifier.weight(1f).padding(start = Spacing.s2)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -120,7 +124,12 @@ private fun SyncStatusDialog(
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = Spacing.s4)) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s4)) {
-                    Icon(painterResource(syncIcon(status)), contentDescription = null, tint = syncTint(status))
+                    Icon(
+                        painterResource(syncIcon(status)),
+                        contentDescription = null,
+                        tint = syncTint(status),
+                        modifier = Modifier.inkTurning(SyncText.line(status) == SyncText.Line.Syncing),
+                    )
                     Column(Modifier.padding(start = Spacing.s3)) {
                         Text(syncTitle(status), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
                         Text(syncDetail(status, now), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)

@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -62,6 +64,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -855,7 +858,13 @@ private fun AppFrameBody(
                     settings.updateOnboardingCompleted(false)
                 },
             )
-            AppScreen.Base -> base()
+            AppScreen.Base -> Box(Modifier.fillMaxSize()) {
+                base()
+                // The scrim fades in as a full screen slides up over the library, and out as it
+                // leaves (design/motion.md, "Sheet").
+                val scrim by transition.animateFloat({ InkTokens.Motion.sheet.spec() }, label = "scrim") { if (it == EnterExitState.Visible) 0f else 1f }
+                if (scrim > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = scrim }.background(LocalInkColors.current.scrim))
+            }
         }
     }
     if (screen == AppScreen.Base) switcher()

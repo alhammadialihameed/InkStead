@@ -5,6 +5,7 @@ package org.inkstead.app.design
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.PixelCopy
 import android.view.Window
 import androidx.compose.animation.AnimatedContent
@@ -16,7 +17,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.expandVertically
@@ -232,8 +236,11 @@ class InkOpenPlay(val path: String, val opening: Boolean, val picture: ImageBitm
 class InkOpenTransition {
     private val sources = HashMap<String, Rect>()
 
-    /** What plays now, or null. */
-    var play by mutableStateOf<InkOpenPlay?>(null)
+    /**
+     * What plays now, or null. A theme switch recreates the activity (setDefaultNightMode), so
+     * the window that comes up picks up the old theme's picture and fades it out.
+     */
+    var play by mutableStateOf(takeThemePicture()?.let { InkOpenPlay("", false, it, crossfade = true) })
         private set
 
     /** Where the tile of [path] is, in the window. */
@@ -277,7 +284,9 @@ class InkOpenTransition {
 
     /**
      * Theme switch (design/motion.md): a picture of [window] in the old theme fades into the new
-     * one that [change] sets. At once with animations off.
+     * one that [change] sets. The change recreates the activity, so the picture is kept for the
+     * window that comes up (which can take a second or two), and that window fades it out. At
+     * once with animations off.
      */
     fun themeSwitch(window: Window?, change: () -> Unit) {
         val view = window?.decorView
@@ -290,7 +299,7 @@ class InkOpenTransition {
         val go = { copied: Boolean ->
             if (!done) {
                 done = true
-                play = if (copied) InkOpenPlay("", false, bitmap.asImageBitmap(), crossfade = true) else null
+                pendingTheme = if (copied) ThemePicture(bitmap.asImageBitmap(), SystemClock.uptimeMillis()) else null
                 change()
             }
         }
@@ -310,8 +319,23 @@ class InkOpenTransition {
         if (play === run) play = null
     }
 
+    /** A window's picture in the old theme, and when it was taken. */
+    private class ThemePicture(val picture: ImageBitmap, val at: Long)
+
     private companion object {
         const val COPY_TIMEOUT_MS = 150L
+
+        /** How long the picture of a theme switch waits for the window the switch recreates. */
+        const val THEME_PICTURE_MS = 3000L
+
+        /** The picture of a theme switch, for the window the switch recreates. */
+        var pendingTheme: ThemePicture? = null
+
+        fun takeThemePicture(): ImageBitmap? {
+            val pending = pendingTheme ?: return null
+            pendingTheme = null
+            return pending.picture.takeIf { SystemClock.uptimeMillis() - pending.at < THEME_PICTURE_MS }
+        }
     }
 }
 
@@ -384,8 +408,11 @@ private fun DrawScope.drawOpen(play: InkOpenPlay, source: Rect?, origin: Offset,
     val r = inkOpenFrame(from, full, t, play.opening)
     val corner = CornerRadius(radius * if (play.opening) 1f - t else t)
     val picture = play.picture
-    if (play.crossfade && picture != null) {
-        drawImage(picture, srcOffset = IntOffset(origin.x.toInt(), origin.y.toInt()), alpha = 1f - t)
+    if (play.crossfade) {
+        // Not a picture taken in the other orientation.
+        if (picture != null && (picture.width > picture.height) == (size.width > size.height)) {
+            drawImage(picture, srcOffset = IntOffset(origin.x.toInt(), origin.y.toInt()), alpha = 1f - t)
+        }
     } else if (play.opening && picture != null) {
         val shift = IntOffset(origin.x.toInt(), origin.y.toInt())
         val shown = IntSize(
@@ -533,3 +560,18 @@ fun InkLoader(outline: Color, door: Color, modifier: Modifier = Modifier) {
 
 private const val LOADER_DRAW_MS = 1200
 private val LOADER_SIZE = 64.dp
+
+/**
+ * Sync status (design/motion.md): the syncing arrows turn while data is moving, and only then.
+ * Still with animations off.
+ */
+@Composable
+fun Modifier.inkTurning(active: Boolean): Modifier {
+    if (!active || !inkAnimates()) return this
+    val turning = rememberInfiniteTransition(label = "turning")
+    val angle by turning.animateFloat(0f, 360f, infiniteRepeatable(tween(SYNC_TURN_MS, easing = LinearEasing)), label = "turn")
+    return graphicsLayer { rotationZ = angle }
+}
+
+/** One turn of the syncing arrows. */
+private const val SYNC_TURN_MS = 1200
