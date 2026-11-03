@@ -774,7 +774,7 @@
     },
     {
       "name": "sync_join_entry",
-      "value": "أستخدم Inkstead على جهاز لوحي آخر"
+      "value": "الانضمام إلى مكتبة من جهاز آخر"
     },
     {
       "name": "sync_join_entry_body",
@@ -782,11 +782,11 @@
     },
     {
       "name": "sync_recover_entry",
-      "value": "ليس لدي جهاز آخر"
+      "value": "الاستعادة برمز الاسترداد"
     },
     {
       "name": "sync_recover_entry_body",
-      "value": "استعد ملاحظاتك المتزامنة باستخدام رمز الاسترداد."
+      "value": "عندما لا تعود أجهزتك الأخرى معك"
     },
     {
       "name": "sync_needs_core",
@@ -966,7 +966,7 @@
     },
     {
       "name": "pair_step2",
-      "value": "انقر على «أستخدم Inkstead على جهاز لوحي آخر»"
+      "value": "اضغط «الانضمام إلى مكتبة من جهاز آخر»"
     },
     {
       "name": "pair_step2_body",
@@ -1226,11 +1226,11 @@
     },
     {
       "name": "choose_hosted",
-      "value": "Sync Plus"
+      "value": "Inkstead Sync"
     },
     {
       "name": "choose_hosted_sub",
-      "value": "أقل من ثانية · قريبًا"
+      "value": "أقل من ثانية · غير متاح بعد"
     },
     {
       "name": "choose_cloud",
@@ -1266,7 +1266,7 @@
     },
     {
       "name": "choose_e2e",
-      "value": "كل خيار مشفّر من طرف إلى طرف. لا يستطيع أحد، ولا نحن، قراءة ملاحظاتك."
+      "value": "كل خيار مشفّر من طرف إلى طرف. لا أحد، ولا نحن، يستطيع قراءة ملاحظاتك."
     },
     {
       "name": "choose_continue_cloud",
@@ -1943,6 +1943,278 @@
     {
       "name": "empty_pinned",
       "value": "ثبّت الملاحظات لتراها هنا."
+    },
+    {
+      "name": "sync_off_title",
+      "value": "المزامنة متوقفة"
+    },
+    {
+      "name": "sync_off_detail",
+      "value": "تُحفظ ملاحظاتك كملفات على هذا الجهاز. شغّل المزامنة لتصل إلى أجهزتك اللوحية وهواتفك الأخرى خلال ثانية من الكتابة."
+    },
+    {
+      "name": "sync_first_device",
+      "value": "هذا جهازي الأول"
+    },
+    {
+      "name": "sync_other_device",
+      "value": "أستخدم Inkstead على جهاز آخر"
+    },
+    {
+      "name": "pen_settings_pen",
+      "value": "القلم والأشكال"
+    },
+    {
+      "name": "pen_set_hold_for_shape",
+      "value": "التثبيت لإنشاء شكل"
+    },
+    {
+      "name": "pen_set_hold_delay",
+      "value": "مدة التثبيت"
+    },
+    {
+      "name": "pen_ms",
+      "value": "%d م.ث"
+    },
+    {
+      "name": "pen_set_snap_angles",
+      "value": "الالتقاط للزوايا الشائعة"
+    },
+    {
+      "name": "pen_set_diagram_mode",
+      "value": "وضع المخططات"
+    },
+    {
+      "name": "pen_set_connector_route",
+      "value": "خطوط الربط"
+    },
+    {
+      "name": "pen_route_straight",
+      "value": "مستقيم"
+    },
+    {
+      "name": "pen_route_elbow",
+      "value": "بزوايا"
+    },
+    {
+      "name": "pen_route_curved",
+      "value": "منحنٍ"
+    },
+    {
+      "name": "pen_settings_erase_select",
+      "value": "المسح والتحديد"
+    },
+    {
+      "name": "pen_set_scribble",
+      "value": "الشطب للمسح"
+    },
+    {
+      "name": "pen_set_lasso_rect",
+      "value": "لاسو مستطيل"
+    },
+    {
+      "name": "pen_set_scale_width",
+      "value": "تغيير سماكة الخط مع التحديد"
+    },
+    {
+      "name": "pen_set_smart_align",
+      "value": "خطوط محاذاة ذكية"
+    },
+    {
+      "name": "pen_set_push_space",
+      "value": "المساحة تدفع الحبر إلى الصفحة التالية"
+    },
+    {
+      "name": "pen_settings_ruler_tape",
+      "value": "المسطرة والشريط والليزر"
+    },
+    {
+      "name": "pen_set_ruler_unit",
+      "value": "الوحدات"
+    },
+    {
+      "name": "pen_set_eastern_digits",
+      "value": "أرقام هندية على المسطرة"
+    },
+    {
+      "name": "pen_set_tape_straight",
+      "value": "شريط مستقيم"
+    },
+    {
+      "name": "pen_set_laser_trail",
+      "value": "أثر الليزر"
+    },
+    {
+      "name": "pen_set_zoom_magnification",
+      "value": "تكبير نافذة التكبير"
+    },
+    {
+      "name": "pen_set_zoom_advance",
+      "value": "نافذة التكبير تتقدم تلقائيًا"
+    },
+    {
+      "name": "pen_settings_text_images",
+      "value": "النص والصور"
+    },
+    {
+      "name": "pen_set_typing_text_box",
+      "value": "الكتابة تبدأ مربع نص"
+    },
+    {
+      "name": "pen_set_keep_original",
+      "value": "الاحتفاظ بالصور بحجمها الكامل"
+    },
+    {
+      "name": "pen_set_strip_location",
+      "value": "إزالة الموقع من الصور"
+    },
+    {
+      "name": "pen_set_follow_links_pen",
+      "value": "فتح الروابط بالقلم"
+    },
+    {
+      "name": "aud_settings_recording",
+      "value": "التسجيل"
+    },
+    {
+      "name": "aud_set_quality",
+      "value": "الجودة"
+    },
+    {
+      "name": "aud_settings_playback",
+      "value": "تشغيل التسجيلات"
+    },
+    {
+      "name": "aud_set_lead_in",
+      "value": "وقت تمهيدي عند الضغط على خط"
+    },
+    {
+      "name": "aud_seconds_short",
+      "value": "%d ث"
+    },
+    {
+      "name": "aud_set_skip",
+      "value": "خطوة التخطي"
+    },
+    {
+      "name": "aud_set_speed",
+      "value": "السرعة الافتراضية"
+    },
+    {
+      "name": "settings_page_pen",
+      "value": "القلم واللوحة"
+    },
+    {
+      "name": "aud_back_s",
+      "value": "رجوع %d ثانية"
+    },
+    {
+      "name": "aud_forward_s",
+      "value": "تقديم %d ثانية"
+    },
+    {
+      "name": "settings_page_notes",
+      "value": "الملاحظات والمهام"
+    },
+    {
+      "name": "settings_page_audio",
+      "value": "الصوت والكلام والذكاء الاصطناعي"
+    },
+    {
+      "name": "settings_search",
+      "value": "البحث في الإعدادات"
+    },
+    {
+      "name": "settings_search_none",
+      "value": "لم يُعثر على شيء. جرّب كلمة أخرى، مثل %s أو %s أو %s."
+    },
+    {
+      "name": "settings_search_try_1",
+      "value": "داكن"
+    },
+    {
+      "name": "settings_search_try_2",
+      "value": "ممحاة"
+    },
+    {
+      "name": "settings_search_try_3",
+      "value": "بصمة"
+    },
+    {
+      "name": "settings_search_matches",
+      "value": "يطابق «%s»"
+    },
+    {
+      "name": "settings_search_count_for",
+      "value": "%s لـ «%s»"
+    },
+    {
+      "name": "syn_language",
+      "value": "اللغة، الإنجليزية، الهولندية، العربية، English، Nederlands، الترجمة"
+    },
+    {
+      "name": "syn_theme",
+      "value": "داكن، فاتح، ليلي، الوضع، الألوان، المظهر"
+    },
+    {
+      "name": "syn_eye",
+      "value": "الضوء الأزرق، دافئ، ليلي، مرشح، جدول"
+    },
+    {
+      "name": "syn_toolbar",
+      "value": "الأدوات، الأزرار، شريط الأقلام، التخطيط"
+    },
+    {
+      "name": "syn_eink",
+      "value": "حبر إلكتروني، ورق إلكتروني، kindle، boox، التباين، الحركة"
+    },
+    {
+      "name": "syn_pen",
+      "value": "قلم، قلم رصاص، Apple Pencil، الأشكال، اللاسو، الممحاة، المسطرة، الكتابة اليدوية"
+    },
+    {
+      "name": "syn_notes",
+      "value": "ماركداون، المهام، القوالب، الملاحظات اليومية، todo، التقويم، الشرائح، الصيغ"
+    },
+    {
+      "name": "syn_audio",
+      "value": "التسجيل، الميكروفون، الصوت، النسخ، الكلام، الذكاء الاصطناعي، النموذج"
+    },
+    {
+      "name": "syn_timer",
+      "value": "الدراسة، التركيز، بومودورو، المؤقت، استراحة"
+    },
+    {
+      "name": "syn_sync",
+      "value": "الأجهزة، الإقران، السحابة، الخادم، واي فاي، Google Drive، OneDrive، Dropbox، iCloud، رمز الاسترداد"
+    },
+    {
+      "name": "syn_location",
+      "value": "المجلد، التخزين، الملفات، المكان"
+    },
+    {
+      "name": "syn_backup",
+      "value": "webdav، nextcloud، تصدير، استعادة، نسخة"
+    },
+    {
+      "name": "syn_encryption",
+      "value": "كلمة المرور، خاص، سري، تشفير"
+    },
+    {
+      "name": "syn_applock",
+      "value": "رمز الدخول، PIN، Face ID، بصمة الإصبع، كلمة المرور، القياسات الحيوية"
+    },
+    {
+      "name": "syn_crash",
+      "value": "التشخيص، الأعطال، التقارير، الخصوصية، الأخطاء"
+    },
+    {
+      "name": "syn_about",
+      "value": "الإصدار، الترخيص، الشفرة المصدرية، النواة"
+    },
+    {
+      "name": "syn_welcome",
+      "value": "التعريف، التشغيل الأول، البداية، الترحيب"
     }
   ]
 }

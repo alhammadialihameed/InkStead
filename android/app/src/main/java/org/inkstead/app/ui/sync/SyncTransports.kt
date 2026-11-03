@@ -87,8 +87,6 @@ private val PROVIDERS = CloudProvider.entries
 fun ChooseHowToSync(selected: SyncMethod, onSelect: (SyncMethod) -> Unit) {
     val ink = LocalInkColors.current
     Text(stringResource(R.string.sync_choose_title), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
-    Spacer(Modifier.height(Spacing.s1))
-    Text(stringResource(R.string.sync_choose_e2e), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
     Spacer(Modifier.height(Spacing.s3))
     TransportCard {
         SyncMethod.entries.forEachIndexed { i, method ->
@@ -97,7 +95,11 @@ fun ChooseHowToSync(selected: SyncMethod, onSelect: (SyncMethod) -> Unit) {
             MethodRow(
                 icon = methodIcon(method),
                 title = methodTitle(method),
-                detail = if (available) methodDetail(method) else stringResource(R.string.sync_not_configured),
+                detail = when {
+                    available -> methodDetail(method)
+                    method == SyncMethod.Inkstead -> stringResource(R.string.sync_option_inkstead_unavailable)
+                    else -> stringResource(R.string.sync_not_configured)
+                },
                 selected = method == selected,
                 enabled = available,
                 tag = "syncMethod-${method.name}",
@@ -105,6 +107,13 @@ fun ChooseHowToSync(selected: SyncMethod, onSelect: (SyncMethod) -> Unit) {
             )
         }
     }
+    // flow 7: the promise under the ways to sync.
+    Text(
+        stringResource(R.string.sync_choose_e2e),
+        style = MaterialTheme.typography.bodySmall,
+        color = ink.onSurfaceMuted,
+        modifier = Modifier.padding(top = Spacing.s2, start = Spacing.s1),
+    )
     Spacer(Modifier.height(Spacing.s4))
 }
 

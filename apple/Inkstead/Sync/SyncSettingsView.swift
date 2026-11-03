@@ -4,8 +4,9 @@ import LocalAuthentication
 import SwiftUI
 import UIKit
 
-/// Settings › Sync and devices (flow 7). With sync off: turn it on, join a
-/// library from another device, or restore one with a recovery code. With
+/// Settings › Sync and devices (flow 7, `design/sync.md`). With sync off:
+/// "Sync is off", the ways to sync for a first device, then joining a library
+/// from another device or restoring one with a recovery code. With
 /// sync on: the status, the devices with Revoke, Add a device, the recovery
 /// code, diagnostics, and turning sync off on this device.
 struct SyncSettingsView: View {
@@ -86,21 +87,9 @@ struct SyncSettingsView: View {
                     .foregroundStyle(colors.onSurfaceMuted)
             }
             .padding(.vertical, Tokens.Spacing.s2)
-        } footer: {
-            Text("Everything is end-to-end encrypted before it leaves this device. The server only stores locked pieces.")
         }
-        Section {
-            NavigationLink {
-                ChooseSyncView()
-            } label: {
-                Label("Turn on sync", systemImage: "arrow.triangle.2.circlepath")
-            }
-            .accessibilityIdentifier("sync.turnOn")
-        } header: {
-            Text("This is my first device")
-        } footer: {
-            Text("Through your own cloud, your own server, or only on the same Wi-Fi. All free.")
-        }
+        // design/sync.md: the ways to sync are on this page, as on Android and HarmonyOS.
+        SyncMethodSections()
         Section {
             NavigationLink {
                 JoinLibraryView()

@@ -774,7 +774,7 @@
     },
     {
       "name": "sync_join_entry",
-      "value": "Ik gebruik Inkstead op een andere tablet"
+      "value": "Bibliotheek van een ander apparaat koppelen"
     },
     {
       "name": "sync_join_entry_body",
@@ -782,11 +782,11 @@
     },
     {
       "name": "sync_recover_entry",
-      "value": "Ik heb geen ander apparaat"
+      "value": "Herstellen met een herstelcode"
     },
     {
       "name": "sync_recover_entry_body",
-      "value": "Haal je gesynchroniseerde notities terug met je herstelcode."
+      "value": "Als je je andere apparaten niet meer hebt"
     },
     {
       "name": "sync_needs_core",
@@ -966,7 +966,7 @@
     },
     {
       "name": "pair_step2",
-      "value": "Tik op “Ik gebruik Inkstead op een andere tablet”"
+      "value": "Tik op ‘Bibliotheek van een ander apparaat koppelen’"
     },
     {
       "name": "pair_step2_body",
@@ -1226,11 +1226,11 @@
     },
     {
       "name": "choose_hosted",
-      "value": "Sync Plus"
+      "value": "Inkstead Sync"
     },
     {
       "name": "choose_hosted_sub",
-      "value": "Binnen een seconde · Komt later"
+      "value": "Binnen een seconde · Nog niet beschikbaar"
     },
     {
       "name": "choose_cloud",
@@ -1943,6 +1943,278 @@
     {
       "name": "empty_pinned",
       "value": "Zet notities vast om ze hier te zien."
+    },
+    {
+      "name": "sync_off_title",
+      "value": "Synchronisatie staat uit"
+    },
+    {
+      "name": "sync_off_detail",
+      "value": "Je notities worden als bestanden op dit apparaat bewaard. Zet synchronisatie aan om ze ook op je andere tablets en telefoons te hebben, binnen een seconde na het schrijven."
+    },
+    {
+      "name": "sync_first_device",
+      "value": "Dit is mijn eerste apparaat"
+    },
+    {
+      "name": "sync_other_device",
+      "value": "Ik gebruik Inkstead op een ander apparaat"
+    },
+    {
+      "name": "pen_settings_pen",
+      "value": "Pen en vormen"
+    },
+    {
+      "name": "pen_set_hold_for_shape",
+      "value": "Vasthouden voor een vorm"
+    },
+    {
+      "name": "pen_set_hold_delay",
+      "value": "Vasthouden gedurende"
+    },
+    {
+      "name": "pen_ms",
+      "value": "%d ms"
+    },
+    {
+      "name": "pen_set_snap_angles",
+      "value": "Vastklikken op gangbare hoeken"
+    },
+    {
+      "name": "pen_set_diagram_mode",
+      "value": "Diagrammodus"
+    },
+    {
+      "name": "pen_set_connector_route",
+      "value": "Verbindingslijnen"
+    },
+    {
+      "name": "pen_route_straight",
+      "value": "Recht"
+    },
+    {
+      "name": "pen_route_elbow",
+      "value": "Haaks"
+    },
+    {
+      "name": "pen_route_curved",
+      "value": "Gebogen"
+    },
+    {
+      "name": "pen_settings_erase_select",
+      "value": "Wissen en selecteren"
+    },
+    {
+      "name": "pen_set_scribble",
+      "value": "Wegkrassen om te wissen"
+    },
+    {
+      "name": "pen_set_lasso_rect",
+      "value": "Rechthoekige lasso"
+    },
+    {
+      "name": "pen_set_scale_width",
+      "value": "Lijndikte meeschalen"
+    },
+    {
+      "name": "pen_set_smart_align",
+      "value": "Slimme uitlijnhulplijnen"
+    },
+    {
+      "name": "pen_set_push_space",
+      "value": "Ruimte duwt inkt naar de volgende pagina"
+    },
+    {
+      "name": "pen_settings_ruler_tape",
+      "value": "Liniaal, tape en laser"
+    },
+    {
+      "name": "pen_set_ruler_unit",
+      "value": "Eenheden"
+    },
+    {
+      "name": "pen_set_eastern_digits",
+      "value": "Arabisch-Indische cijfers op de liniaal"
+    },
+    {
+      "name": "pen_set_tape_straight",
+      "value": "Rechte tape"
+    },
+    {
+      "name": "pen_set_laser_trail",
+      "value": "Laserspoor"
+    },
+    {
+      "name": "pen_set_zoom_magnification",
+      "value": "Vergroting van zoomvenster"
+    },
+    {
+      "name": "pen_set_zoom_advance",
+      "value": "Zoomvenster schuift mee"
+    },
+    {
+      "name": "pen_settings_text_images",
+      "value": "Tekst en afbeeldingen"
+    },
+    {
+      "name": "pen_set_typing_text_box",
+      "value": "Typen start een tekstvak"
+    },
+    {
+      "name": "pen_set_keep_original",
+      "value": "Afbeeldingen op volle grootte bewaren"
+    },
+    {
+      "name": "pen_set_strip_location",
+      "value": "Locatie uit foto's verwijderen"
+    },
+    {
+      "name": "pen_set_follow_links_pen",
+      "value": "Links volgen met de pen"
+    },
+    {
+      "name": "aud_settings_recording",
+      "value": "Opnemen"
+    },
+    {
+      "name": "aud_set_quality",
+      "value": "Kwaliteit"
+    },
+    {
+      "name": "aud_settings_playback",
+      "value": "Opnamen afspelen"
+    },
+    {
+      "name": "aud_set_lead_in",
+      "value": "Aanloop als je op een streek tikt"
+    },
+    {
+      "name": "aud_seconds_short",
+      "value": "%d s"
+    },
+    {
+      "name": "aud_set_skip",
+      "value": "Spoelstap"
+    },
+    {
+      "name": "aud_set_speed",
+      "value": "Standaardsnelheid"
+    },
+    {
+      "name": "settings_page_pen",
+      "value": "Pen en canvas"
+    },
+    {
+      "name": "aud_back_s",
+      "value": "%d seconden terug"
+    },
+    {
+      "name": "aud_forward_s",
+      "value": "%d seconden vooruit"
+    },
+    {
+      "name": "settings_page_notes",
+      "value": "Notities en taken"
+    },
+    {
+      "name": "settings_page_audio",
+      "value": "Audio, spraak en AI"
+    },
+    {
+      "name": "settings_search",
+      "value": "Instellingen zoeken"
+    },
+    {
+      "name": "settings_search_none",
+      "value": "Niets gevonden. Probeer een ander woord, zoals %s, %s of %s."
+    },
+    {
+      "name": "settings_search_try_1",
+      "value": "donker"
+    },
+    {
+      "name": "settings_search_try_2",
+      "value": "gum"
+    },
+    {
+      "name": "settings_search_try_3",
+      "value": "vingerafdruk"
+    },
+    {
+      "name": "settings_search_matches",
+      "value": "past bij ‘%s’"
+    },
+    {
+      "name": "settings_search_count_for",
+      "value": "%s voor ‘%s’"
+    },
+    {
+      "name": "syn_language",
+      "value": "taal, Engels, Nederlands, Arabisch, English, العربية, vertaling"
+    },
+    {
+      "name": "syn_theme",
+      "value": "donker, licht, nacht, modus, kleuren, weergave"
+    },
+    {
+      "name": "syn_eye",
+      "value": "blauw licht, warm, nacht, filter, schema"
+    },
+    {
+      "name": "syn_toolbar",
+      "value": "gereedschap, knoppen, pennenbalk, indeling"
+    },
+    {
+      "name": "syn_eink",
+      "value": "e-paper, e-ink, kindle, boox, contrast, animaties"
+    },
+    {
+      "name": "syn_pen",
+      "value": "potlood, stylus, Apple Pencil, vormen, lasso, gum, liniaal, handschrift"
+    },
+    {
+      "name": "syn_notes",
+      "value": "markdown, taken, sjablonen, dagnotities, todo, agenda, dia's, formules"
+    },
+    {
+      "name": "syn_audio",
+      "value": "opnemen, microfoon, geluid, stem, transcriptie, spraak, AI, model"
+    },
+    {
+      "name": "syn_timer",
+      "value": "studeren, focus, pomodoro, timer, pauze"
+    },
+    {
+      "name": "syn_sync",
+      "value": "apparaten, koppelen, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, herstelcode"
+    },
+    {
+      "name": "syn_location",
+      "value": "map, opslag, bestanden, waar"
+    },
+    {
+      "name": "syn_backup",
+      "value": "webdav, nextcloud, exporteren, herstellen, kopie"
+    },
+    {
+      "name": "syn_encryption",
+      "value": "wachtwoord, privé, geheim, versleutelen"
+    },
+    {
+      "name": "syn_applock",
+      "value": "toegangscode, pincode, Face ID, vingerafdruk, wachtwoord, biometrie"
+    },
+    {
+      "name": "syn_crash",
+      "value": "diagnose, fouten, rapporten, privacy, crashes"
+    },
+    {
+      "name": "syn_about",
+      "value": "versie, licentie, broncode, core"
+    },
+    {
+      "name": "syn_welcome",
+      "value": "introductie, eerste keer, start, welkom"
     }
   ]
 }

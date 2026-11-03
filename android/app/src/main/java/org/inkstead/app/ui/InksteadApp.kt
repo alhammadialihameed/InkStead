@@ -814,6 +814,12 @@ private fun AppFrameBody(
                     onDone()
                 }
             },
+            onShareLibrary = collab?.let { c ->
+                {
+                    c.shareSheetOpen = true
+                    onDone()
+                }
+            },
         )
     }
     Box(Modifier.fillMaxSize().then(shortcuts)) {

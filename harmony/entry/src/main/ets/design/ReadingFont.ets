@@ -28,6 +28,9 @@ export class ReadingFont {
     font.registerFont({ familyName: ReadingFont.ITALIC, familySrc: $rawfile('fonts/InksteadText-Italic.ttf') });
     font.registerFont({ familyName: ReadingFont.SEMIBOLD, familySrc: $rawfile('fonts/InksteadText-SemiBold.ttf') });
     font.registerFont({ familyName: ReadingFont.BOLD, familySrc: $rawfile('fonts/InksteadText-Bold.ttf') });
+    // Caveat for "handwriting" text boxes (canvas/CanvasRenderer.ets, design/fonts); the canvas
+    // draws bold runs from it too.
+    font.registerFont({ familyName: 'Caveat', familySrc: $rawfile('fonts/Caveat-Medium.ttf') });
   }
 
   /** The face for a numeric weight (100 to 900). Bold italic has no face; italic wins. */

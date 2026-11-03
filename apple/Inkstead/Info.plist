@@ -16,6 +16,8 @@
 		<string>InksteadText-Italic.ttf</string>
 		<string>InksteadText-SemiBold.ttf</string>
 		<string>InksteadText-Bold.ttf</string>
+		<string>Caveat-Medium.ttf</string>
+		<string>Caveat-SemiBold.ttf</string>
 	</array>
 	<!-- Same Wi-Fi sync (SYN-09): Bonjour through the system, no multicast entitlement needed. -->
 	<key>NSBonjourServices</key>

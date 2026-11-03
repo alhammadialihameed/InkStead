@@ -761,7 +761,7 @@ enum TextBoxLayout {
         case "mono", "monospace":
             return UIFont.monospacedSystemFont(ofSize: size, weight: weight)
         case "handwriting", "caveat":
-            return UIFont(name: weight >= .semibold ? "Caveat-Bold" : "Caveat-Regular", size: size)
+            return UIFont(name: weight >= .semibold ? "Caveat-SemiBold" : "Caveat-Medium", size: size)
                 ?? UIFont.systemFont(ofSize: size, weight: weight)
         case "naskh":
             return UIFont(name: weight >= .semibold ? "NotoNaskhArabic-Bold" : "NotoNaskhArabic-Regular", size: size)

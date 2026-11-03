@@ -298,10 +298,10 @@
     <string name="sync_device_name">Apparaatnaam</string>
     <string name="sync_device_name_hint">Je andere apparaten tonen deze naam.</string>
     <string name="sync_turning_on">Synchronisatie aanzetten…</string>
-    <string name="sync_join_title">Ik gebruik Inkstead op een ander apparaat</string>
+    <string name="sync_join_title">Bibliotheek van een ander apparaat koppelen</string>
     <string name="sync_join_detail">Koppel ermee om de bibliotheek hierheen te halen</string>
-    <string name="sync_recover_title">Ik ben mijn andere apparaten kwijt</string>
-    <string name="sync_recover_detail">Herstel de bibliotheek met je herstelcode</string>
+    <string name="sync_recover_title">Herstellen met een herstelcode</string>
+    <string name="sync_recover_detail">Als je je andere apparaten niet meer hebt</string>
     <string name="sync_failed">Dat lukte niet: %1$s</string>
     <string name="sync_failed_unknown">Dat lukte niet. Controleer het adres en de verbinding en probeer het opnieuw.</string>
     <string name="sync_e2e">End-to-end versleuteld</string>
@@ -327,7 +327,7 @@
     <string name="pair_detail">Je notitieboeken, pennen en instellingen komen mee. Geen account of wachtwoord nodig.</string>
     <string name="pair_step1">Open Inkstead op het nieuwe apparaat</string>
     <string name="pair_step1_detail">iPad, Android of Huawei. Een telefoon kan ook.</string>
-    <string name="pair_step2">Tik op ‘Ik gebruik Inkstead op een ander apparaat’</string>
+    <string name="pair_step2">Tik op ‘Bibliotheek van een ander apparaat koppelen’</string>
     <string name="pair_step2_detail">In Instellingen › Synchronisatie en apparaten.</string>
     <string name="pair_step3">Richt de camera op deze code</string>
     <string name="pair_expires">Werkt één keer, de komende %1$s</string>
@@ -403,8 +403,9 @@
     <!-- LAN and own cloud sync (M2b part 2) -->
     <string name="sync_choose_title">Kies hoe je synchroniseert</string>
     <string name="sync_choose_e2e">Elke optie is end-to-end versleuteld. Niemand, ook wij niet, kan je notities lezen.</string>
-    <string name="sync_option_inkstead">Sync Plus</string>
+    <string name="sync_option_inkstead">Inkstead Sync</string>
     <string name="sync_option_inkstead_detail">Binnen een seconde, via de servers van Inkstead</string>
+    <string name="sync_option_inkstead_unavailable">Binnen een seconde · Nog niet beschikbaar</string>
     <string name="sync_option_cloud">Je eigen cloud</string>
     <string name="sync_option_cloud_detail">Een paar seconden · Gratis</string>
     <string name="sync_option_server">Je eigen server</string>
@@ -550,4 +551,35 @@
     <string name="settings_page_pen">Pen en canvas</string>
     <string name="settings_page_notes">Notities en taken</string>
     <string name="settings_page_audio">Audio, spraak en AI</string>
+    <string name="sync_off_title">Synchronisatie staat uit</string>
+    <string name="sync_off_detail">Je notities worden als bestanden op dit apparaat bewaard. Zet synchronisatie aan om ze ook op je andere tablets en telefoons te hebben, binnen een seconde na het schrijven.</string>
+    <string name="sync_first_device">Dit is mijn eerste apparaat</string>
+    <string name="sync_other_device">Ik gebruik Inkstead op een ander apparaat</string>
+    <string name="settings_search">Instellingen zoeken</string>
+    <string name="settings_search_none">Niets gevonden. Probeer een ander woord, zoals %1$s, %2$s of %3$s.</string>
+    <string name="settings_search_try_1">donker</string>
+    <string name="settings_search_try_2">gum</string>
+    <string name="settings_search_try_3">vingerafdruk</string>
+    <string name="settings_search_matches">past bij ‘%1$s’</string>
+    <plurals name="settings_search_count">
+        <item quantity="one">%1$d resultaat voor ‘%2$s’</item>
+        <item quantity="other">%1$d resultaten voor ‘%2$s’</item>
+    </plurals>
+    <string name="syn_language">taal, Engels, Nederlands, Arabisch, English, العربية, vertaling</string>
+    <string name="syn_theme">donker, licht, nacht, modus, kleuren, weergave</string>
+    <string name="syn_eye">blauw licht, warm, nacht, filter, schema</string>
+    <string name="syn_toolbar">gereedschap, knoppen, pennenbalk, indeling</string>
+    <string name="syn_eink">e-paper, e-ink, kindle, boox, contrast, animaties</string>
+    <string name="syn_pen">potlood, stylus, Apple Pencil, vormen, lasso, gum, liniaal, handschrift</string>
+    <string name="syn_notes">markdown, taken, sjablonen, dagnotities, todo, agenda, dia\'s, formules</string>
+    <string name="syn_audio">opnemen, microfoon, geluid, stem, transcriptie, spraak, AI, model</string>
+    <string name="syn_timer">studeren, focus, pomodoro, timer, pauze</string>
+    <string name="syn_sync">apparaten, koppelen, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, herstelcode</string>
+    <string name="syn_location">map, opslag, bestanden, waar</string>
+    <string name="syn_backup">webdav, nextcloud, exporteren, herstellen, kopie</string>
+    <string name="syn_encryption">wachtwoord, privé, geheim, versleutelen</string>
+    <string name="syn_applock">toegangscode, pincode, Face ID, vingerafdruk, wachtwoord, biometrie</string>
+    <string name="syn_crash">diagnose, fouten, rapporten, privacy, crashes</string>
+    <string name="syn_about">versie, licentie, broncode, core</string>
+    <string name="syn_welcome">introductie, eerste keer, start, welkom</string>
 </resources>

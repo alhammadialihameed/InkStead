@@ -23,9 +23,9 @@ import { CollabCenter } from '../collab/CollabCenter';
 import { inkDialog, inkSheet } from '../design/SheetStyle';
 
 /**
- * Settings › Sync and devices (flow 7, style A). With sync off: choose how to sync (your own
- * cloud, your own server, or the same Wi-Fi only), join a library from another tablet, or
- * recover one. With sync on: the status card with the transports in use, the ways to sync (LAN
+ * Settings › Sync and devices (flow 7, design/sync.md). With sync off: "Sync is off", choose how
+ * to sync (your own cloud, your own server, or the same Wi-Fi only), join a library from another
+ * device, or restore one. With sync on: the status card with the transports in use, the ways to sync (LAN
  * and clouds), your devices with Revoke, Add a device, and the options (recovery code,
  * diagnostics, turn off).
  */
@@ -145,10 +145,34 @@ export struct SyncSettingsView {
     }))
   }
 
-  // Sync off: choose how to sync (cloud, own server, same Wi-Fi), join, recover
+  // Sync off (design/sync.md): "Sync is off", the ways to sync for a first device, then joining or
+  // restoring for someone who uses Inkstead on another device.
 
   @Builder
   offContent() {
+    Row({ space: Spacing.s3 }) {
+      InkIcon({ path: IconPaths.cloudOff, color: this.c().onSurfaceMuted })
+      Column({ space: 2 }) {
+        Text($r('app.string.sync_off_title'))
+          .fontSize(TypeSize.headline)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+        Text($r('app.string.sync_off_detail'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Top)
+    .padding(Spacing.s4)
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+    .accessibilityGroup(true)
+    .margin({ top: Spacing.s2 })
+
+    this.groupTitle($r('app.string.sync_first_device'))
     ChooseSyncView({
       onTurnedOn: () => {
         this.reload();
@@ -156,6 +180,7 @@ export struct SyncSettingsView {
       }
     })
 
+    this.groupTitle($r('app.string.sync_other_device'))
     Column() {
       this.linkRow(IconPaths.scan, $r('app.string.sync_join_entry'), $r('app.string.sync_join_entry_body'),
         'syncJoin', () => {
@@ -175,7 +200,6 @@ export struct SyncSettingsView {
     .width('100%')
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
-    .margin({ top: Spacing.s6 })
   }
 
   // Sync on: status, devices, options

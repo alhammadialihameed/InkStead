@@ -774,7 +774,7 @@
     },
     {
       "name": "sync_join_entry",
-      "value": "I use Inkstead on another tablet"
+      "value": "Join a library from another device"
     },
     {
       "name": "sync_join_entry_body",
@@ -782,11 +782,11 @@
     },
     {
       "name": "sync_recover_entry",
-      "value": "I don't have another device"
+      "value": "Restore with a recovery code"
     },
     {
       "name": "sync_recover_entry_body",
-      "value": "Get your synced notes back with your recovery code."
+      "value": "When you no longer have your other devices"
     },
     {
       "name": "sync_needs_core",
@@ -966,7 +966,7 @@
     },
     {
       "name": "pair_step2",
-      "value": "Tap “I use Inkstead on another tablet”"
+      "value": "Tap “Join a library from another device”"
     },
     {
       "name": "pair_step2_body",
@@ -1226,11 +1226,11 @@
     },
     {
       "name": "choose_hosted",
-      "value": "Sync Plus"
+      "value": "Inkstead Sync"
     },
     {
       "name": "choose_hosted_sub",
-      "value": "Under a second · Coming later"
+      "value": "Under a second · Not available yet"
     },
     {
       "name": "choose_cloud",
@@ -1943,6 +1943,278 @@
     {
       "name": "empty_pinned",
       "value": "Pin notes to see them here."
+    },
+    {
+      "name": "sync_off_title",
+      "value": "Sync is off"
+    },
+    {
+      "name": "sync_off_detail",
+      "value": "Your notes are saved as files on this device. Turn on sync to have them on your other tablets and phones too, within a second of writing."
+    },
+    {
+      "name": "sync_first_device",
+      "value": "This is my first device"
+    },
+    {
+      "name": "sync_other_device",
+      "value": "I use Inkstead on another device"
+    },
+    {
+      "name": "pen_settings_pen",
+      "value": "Pen and shapes"
+    },
+    {
+      "name": "pen_set_hold_for_shape",
+      "value": "Hold to make a shape"
+    },
+    {
+      "name": "pen_set_hold_delay",
+      "value": "Hold for"
+    },
+    {
+      "name": "pen_ms",
+      "value": "%d ms"
+    },
+    {
+      "name": "pen_set_snap_angles",
+      "value": "Snap to common angles"
+    },
+    {
+      "name": "pen_set_diagram_mode",
+      "value": "Diagram mode"
+    },
+    {
+      "name": "pen_set_connector_route",
+      "value": "Connector lines"
+    },
+    {
+      "name": "pen_route_straight",
+      "value": "Straight"
+    },
+    {
+      "name": "pen_route_elbow",
+      "value": "Elbow"
+    },
+    {
+      "name": "pen_route_curved",
+      "value": "Curved"
+    },
+    {
+      "name": "pen_settings_erase_select",
+      "value": "Erasing and selecting"
+    },
+    {
+      "name": "pen_set_scribble",
+      "value": "Scribble to erase"
+    },
+    {
+      "name": "pen_set_lasso_rect",
+      "value": "Rectangle lasso"
+    },
+    {
+      "name": "pen_set_scale_width",
+      "value": "Scale line width with the selection"
+    },
+    {
+      "name": "pen_set_smart_align",
+      "value": "Smart alignment guides"
+    },
+    {
+      "name": "pen_set_push_space",
+      "value": "Space pushes ink to the next page"
+    },
+    {
+      "name": "pen_settings_ruler_tape",
+      "value": "Ruler, tape and laser"
+    },
+    {
+      "name": "pen_set_ruler_unit",
+      "value": "Units"
+    },
+    {
+      "name": "pen_set_eastern_digits",
+      "value": "Arabic-Indic digits on the ruler"
+    },
+    {
+      "name": "pen_set_tape_straight",
+      "value": "Straight tape"
+    },
+    {
+      "name": "pen_set_laser_trail",
+      "value": "Laser trail"
+    },
+    {
+      "name": "pen_set_zoom_magnification",
+      "value": "Zoom window magnification"
+    },
+    {
+      "name": "pen_set_zoom_advance",
+      "value": "Zoom window moves along"
+    },
+    {
+      "name": "pen_settings_text_images",
+      "value": "Text and images"
+    },
+    {
+      "name": "pen_set_typing_text_box",
+      "value": "Typing starts a text box"
+    },
+    {
+      "name": "pen_set_keep_original",
+      "value": "Keep images at full size"
+    },
+    {
+      "name": "pen_set_strip_location",
+      "value": "Remove location from photos"
+    },
+    {
+      "name": "pen_set_follow_links_pen",
+      "value": "Follow links with the pen"
+    },
+    {
+      "name": "aud_settings_recording",
+      "value": "Recording"
+    },
+    {
+      "name": "aud_set_quality",
+      "value": "Quality"
+    },
+    {
+      "name": "aud_settings_playback",
+      "value": "Playing recordings"
+    },
+    {
+      "name": "aud_set_lead_in",
+      "value": "Lead-in when you tap a stroke"
+    },
+    {
+      "name": "aud_seconds_short",
+      "value": "%d s"
+    },
+    {
+      "name": "aud_set_skip",
+      "value": "Skip step"
+    },
+    {
+      "name": "aud_set_speed",
+      "value": "Default speed"
+    },
+    {
+      "name": "settings_page_pen",
+      "value": "Pen and canvas"
+    },
+    {
+      "name": "aud_back_s",
+      "value": "Back %d seconds"
+    },
+    {
+      "name": "aud_forward_s",
+      "value": "Forward %d seconds"
+    },
+    {
+      "name": "settings_page_notes",
+      "value": "Notes and tasks"
+    },
+    {
+      "name": "settings_page_audio",
+      "value": "Audio, speech and AI"
+    },
+    {
+      "name": "settings_search",
+      "value": "Search settings"
+    },
+    {
+      "name": "settings_search_none",
+      "value": "Nothing found. Try another word, like %s, %s or %s."
+    },
+    {
+      "name": "settings_search_try_1",
+      "value": "dark"
+    },
+    {
+      "name": "settings_search_try_2",
+      "value": "eraser"
+    },
+    {
+      "name": "settings_search_try_3",
+      "value": "fingerprint"
+    },
+    {
+      "name": "settings_search_matches",
+      "value": "matches “%s”"
+    },
+    {
+      "name": "settings_search_count_for",
+      "value": "%s for “%s”"
+    },
+    {
+      "name": "syn_language",
+      "value": "language, English, Dutch, Arabic, Nederlands, العربية, translation"
+    },
+    {
+      "name": "syn_theme",
+      "value": "dark, light, night, mode, colors, appearance"
+    },
+    {
+      "name": "syn_eye",
+      "value": "blue light, warm, night, filter, schedule"
+    },
+    {
+      "name": "syn_toolbar",
+      "value": "tools, buttons, pen tray, layout"
+    },
+    {
+      "name": "syn_eink",
+      "value": "e-paper, epaper, kindle, boox, contrast, animations"
+    },
+    {
+      "name": "syn_pen",
+      "value": "pencil, stylus, Apple Pencil, shapes, lasso, eraser, ruler, handwriting"
+    },
+    {
+      "name": "syn_notes",
+      "value": "markdown, tasks, templates, daily notes, todo, calendar, slides, formulas"
+    },
+    {
+      "name": "syn_audio",
+      "value": "recording, microphone, sound, voice, transcription, speech, AI, model"
+    },
+    {
+      "name": "syn_timer",
+      "value": "study, focus, pomodoro, timer, break"
+    },
+    {
+      "name": "syn_sync",
+      "value": "devices, pair, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, recovery code"
+    },
+    {
+      "name": "syn_location",
+      "value": "folder, storage, files, where"
+    },
+    {
+      "name": "syn_backup",
+      "value": "webdav, nextcloud, export, restore, copy"
+    },
+    {
+      "name": "syn_encryption",
+      "value": "password, private, secret, encrypt"
+    },
+    {
+      "name": "syn_applock",
+      "value": "passcode, PIN, Face ID, fingerprint, password, biometrics"
+    },
+    {
+      "name": "syn_crash",
+      "value": "diagnostics, bugs, reports, privacy, errors"
+    },
+    {
+      "name": "syn_about",
+      "value": "version, license, licence, source code, core"
+    },
+    {
+      "name": "syn_welcome",
+      "value": "onboarding, first run, start, introduction"
     }
   ]
 }

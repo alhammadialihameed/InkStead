@@ -18,6 +18,17 @@ Markazi is drawn small on its em, so its Arabic is scaled by 1.25. At the same p
 next to Literata's lowercase without looking smaller. Line heights for Arabic stay taller (`line-height.ar-*` in
 the tokens). Hinting is removed; the apps only draw on high-density screens.
 
+## Caveat
+
+The handwriting font of text boxes set to "Handwriting", and of the handwritten lines of the sample notebook
+"Welcome to Inkstead", as in the prototypes. [Caveat](https://github.com/googlefonts/caveat) has Latin only; Arabic
+handwritten lines use Naskh.
+
+| File | Caveat |
+|---|---|
+| `Caveat-Medium.ttf` | 500, for lines |
+| `Caveat-SemiBold.ttf` | 600, for headings and bold (iPad and Android; HarmonyOS draws bold from 500) |
+
 ## Rebuilding
 
 ```sh
@@ -34,8 +45,13 @@ four files here. Copy them into the apps afterwards:
 | Android | `android/app/src/main/res/font/` as `inkstead_text_regular.ttf` and so on |
 | HarmonyOS | `harmony/entry/src/main/resources/rawfile/fonts/`, registered at start-up |
 
+Caveat goes to the same places: `Caveat-Medium.ttf` and `Caveat-SemiBold.ttf` on the iPad (also under
+`UIAppFonts`), `caveat_medium.ttf`, `caveat_semibold.ttf` and the family `caveat.xml` on Android, and
+`Caveat-Medium.ttf` on HarmonyOS.
+
 ## License
 
 Both fonts are under the SIL Open Font License 1.1 and neither declares a Reserved Font Name. Inkstead Text is a
 Modified Version under that license and is distributed under it, see `OFL-Literata.txt` and
-`OFL-MarkaziText.txt`.
+`OFL-MarkaziText.txt`. Caveat is also under the SIL Open Font License 1.1 without a Reserved Font Name; the two weights
+are instances of its variable font, distributed under the same license, see `OFL-Caveat.txt`.

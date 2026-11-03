@@ -42,6 +42,8 @@ export struct AudioPanel {
   @Prop positionMs: number = 0;
   @Prop durationMs: number = 0;
   @Prop speed: number = 1;
+  /** Settings › Playing recordings › Skip step. */
+  @Prop skipMs: number = 15000;
   @Prop replay: ReplaySettings = { mode: 'follow', followPage: true, futureOpacity: 0.2, highlightMs: 3000,
     showUntimestamped: true };
   onSelect: (rec: string) => void = () => {
@@ -184,12 +186,12 @@ export struct AudioPanel {
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%')
 
-      // Transport: back 15 s, play/pause, forward 15 s, speed.
+      // Transport: back, play/pause, forward (the skip step, 15 s unless changed), speed.
       Row({ space: Spacing.s2 }) {
-        this.skipButton(IconPaths.restore, $r('app.string.audio_back_15'), -15000, 'back15')
+        this.skipButton(IconPaths.restore, $r('app.string.aud_back_s', this.skipMs / 1000), -this.skipMs, 'back15')
         this.roundButton(this.playing ? IconPaths.pause : IconPaths.play,
           this.playing ? $r('app.string.audio_pause') : $r('app.string.audio_play'), 'toggle', () => this.onTogglePlay())
-        this.skipButton(IconPaths.skipForward, $r('app.string.audio_forward_15'), 15000, 'fwd15')
+        this.skipButton(IconPaths.skipForward, $r('app.string.aud_forward_s', this.skipMs / 1000), this.skipMs, 'fwd15')
         Button(speedLabel(this.speed))
           .fontSize(TypeSize.subhead)
           .fontWeight(FontWeights.callout)
