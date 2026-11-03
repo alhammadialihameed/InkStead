@@ -16,7 +16,7 @@ struct KnowledgeSettingsSection: View {
             NavigationLink { SlideSettings() } label: { KLabel("Slides", systemImage: "play.rectangle") }
             NavigationLink { CaptureSettings() } label: { KLabel("Quick capture", systemImage: "square.and.pencil") }
         } header: {
-            Text(k: "Notes and tasks")
+            SettingsSectionHeader(Text(k: "Notes and tasks"), scope: .followsYou)
         }
         .accessibilityIdentifier("settings.knowledge")
     }

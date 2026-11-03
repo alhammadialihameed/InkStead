@@ -5,6 +5,8 @@ import SwiftUI
 /// Customize toolbar (M9): add, take off and drag tools into order, pick
 /// where the toolbar sits, or go back to the default. Kept on this device.
 struct ToolbarCustomizeView: View {
+    /// In the settings sheet, which has its own close button.
+    var inSettings = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// A state, so it can be switched off and on again after a tool is
@@ -43,7 +45,7 @@ struct ToolbarCustomizeView: View {
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("toolbar.position")
             } header: {
-                Text(display: "Position")
+                SettingsSectionHeader(Text(display: "Position"), scope: .thisDevice)
             }
             }
             Section {
@@ -64,7 +66,7 @@ struct ToolbarCustomizeView: View {
                     display.setToolbar(ToolbarSetup(tools: tools, placement: display.toolbar.placement))
                 }
             } header: {
-                Text(display: "On the toolbar")
+                SettingsSectionHeader(Text(display: "On the toolbar"), scope: .thisDevice)
             } footer: {
                 Text(display: "Drag to change the order. More tools always stays, so every tool is still in reach.")
             }
@@ -106,10 +108,12 @@ struct ToolbarCustomizeView: View {
         }
         .environment(\.editMode, $editMode)
         .navigationTitle(Text(display: "Toolbar"))
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(inSettings ? .large : .inline)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { dismiss() }
+            if !inSettings {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
             }
         }
     }

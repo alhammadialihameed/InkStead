@@ -5,19 +5,6 @@ import SwiftUI
 
 /// Settings › Speech and AI › Speech: voice notes, transcription and the
 /// speech models (AUD-07 to AUD-09). The first row of Speech and AI.
-struct SpeechSettingsSection: View {
-    var body: some View {
-        Section {
-            NavigationLink {
-                SpeechSettingsView()
-            } label: {
-                Label { Text(speech: "Speech") } icon: { Image(systemName: "text.bubble") }
-            }
-            .accessibilityIdentifier("settings.speech")
-        }
-    }
-}
-
 struct SpeechSettingsView: View {
     @Bindable private var settings = SpeechSettings.shared
     @Environment(LibraryStore.self) private var store: LibraryStore?

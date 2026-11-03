@@ -73,6 +73,8 @@ struct TabletRootView: View {
             SettingsView(page: sheet.page)
                 .environment(store)
                 .inkThemed()
+                // Flow 8: a large sheet with the groups beside the open one.
+                .presentationSizing(.page)
                 .pairingRequestPrompt(store, isCovering: true)
         }
         .sheet(isPresented: $showsAddDevice) {

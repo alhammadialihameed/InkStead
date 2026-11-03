@@ -2,22 +2,9 @@
 
 import SwiftUI
 
-/// Settings › Speech and AI (AUD-15, AUD-16, AUD-17, AUD-20), next to
-/// Audio. Speech comes first, then the AI settings.
-struct AISettingsSection: View {
-    var body: some View {
-        Section {
-            NavigationLink {
-                AISettingsView()
-            } label: {
-                Label { Text(ai: "Speech and AI") } icon: { Image(systemName: "sparkles") }
-            }
-            .accessibilityIdentifier("settings.ai")
-        }
-    }
-}
-
-/// The settings that sync live in the core; the key lives in the Keychain.
+/// Settings › Audio and AI › AI (AUD-16, AUD-17, AUD-20); Speech sits
+/// beside it in the same group. The settings that sync live in the core;
+/// the key lives in the Keychain.
 struct AISettingsView: View {
     @Environment(LibraryStore.self) private var store: LibraryStore?
     @State private var values = AISettingsValues()
@@ -32,7 +19,6 @@ struct AISettingsView: View {
 
     var body: some View {
         List {
-            SpeechSettingsSection()
             if service == nil {
                 Text(ai: "Open a library to set up AI.")
                     .foregroundStyle(.inkMuted)
@@ -45,7 +31,7 @@ struct AISettingsView: View {
                 logSection
             }
         }
-        .navigationTitle(Text(ai: "Speech and AI"))
+        .navigationTitle(Text(ai: "AI"))
         .navigationBarTitleDisplayMode(.inline)
         .alert(
             Text(ai: "Something went wrong"),

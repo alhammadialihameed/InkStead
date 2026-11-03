@@ -4,26 +4,22 @@ import SwiftUI
 
 /// Settings › Audio: recording, playback and the space recordings take
 /// per notebook (AUD-01, AUD-02, AUD-04 to AUD-06).
-struct AudioSettingsSection: View {
+struct AudioSettingsView: View {
     var body: some View {
-        Section {
-            NavigationLink {
-                AudioSettingsView()
-            } label: {
-                Label { Text(audio: "Audio") } icon: { Image(systemName: "waveform") }
-            }
-            .accessibilityIdentifier("settings.audio")
-        }
+        List { AudioSettingsSections() }
+            .navigationTitle(Text(audio: "Audio"))
+            .navigationBarTitleDisplayMode(.inline)
     }
 }
 
-struct AudioSettingsView: View {
+/// The audio settings, on their own page and in Settings › Audio and AI.
+/// They are kept on this device.
+struct AudioSettingsSections: View {
     @Bindable private var settings = AudioSettings.shared
     @Environment(LibraryStore.self) private var store: LibraryStore?
     @State private var usage: [InkAudioUsage] = []
 
     var body: some View {
-        List {
             Section {
                 Picker(selection: $settings.quality) {
                     ForEach(AudioQuality.allCases) { Text(verbatim: $0.title).tag($0) }
@@ -39,7 +35,7 @@ struct AudioSettingsView: View {
                 Toggle(isOn: $settings.showsNotice) { Text(audio: "“Let others know you are recording” notice") }
                     .onChange(of: settings.showsNotice) { _, on in if on { settings.noticeShown = false } }
             } header: {
-                Text(audio: "Recording")
+                SettingsSectionHeader(Text(audio: "Recording"), scope: .thisDevice)
             } footer: {
                 Text(audio: "Always mono, 48 kHz. Transcripts are made on this device; see Settings › Speech.")
             }
@@ -54,7 +50,7 @@ struct AudioSettingsView: View {
                     Text(audio: "Ask to continue after")
                 }
             } header: {
-                Text(audio: "Long recordings")
+                SettingsSectionHeader(Text(audio: "Long recordings"), scope: .thisDevice)
             } footer: {
                 Text(audio: "Recording goes on in the background and with the screen off, up to 8 hours.")
             }
@@ -77,7 +73,7 @@ struct AudioSettingsView: View {
                 }
                 Toggle(isOn: $settings.keepPlaying) { Text(audio: "Keep playing after leaving the notebook") }
             } header: {
-                Text(audio: "Playback")
+                SettingsSectionHeader(Text(audio: "Playback"), scope: .thisDevice)
             }
 
             Section {
@@ -105,12 +101,10 @@ struct AudioSettingsView: View {
             } footer: {
                 Text(audio: "Delete recordings from the list in a notebook's player. They stay in the trash for 30 days.")
             }
-        }
-        .navigationTitle(Text(audio: "Audio"))
-        .navigationBarTitleDisplayMode(.inline)
-        .task {
-            guard let library = store?.backend as? AudioLibraryBackend else { return }
-            usage = await Task.detached { library.audioUsage() }.value
-        }
+            // On one section: a modifier on all of them would run once per section.
+            .task {
+                guard let library = store?.backend as? AudioLibraryBackend else { return }
+                usage = await Task.detached { library.audioUsage() }.value
+            }
     }
 }
