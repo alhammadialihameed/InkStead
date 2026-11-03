@@ -122,9 +122,18 @@ internal object StartupTrace {
     var reported = false
 }
 
-/** Picks the layout from the window size class and shows the app frame. */
+/**
+ * Picks the layout from the window size class and shows the app frame, under the open notebook
+ * transition. It sits above the loading screen, so the picture of a theme switch covers the new
+ * window from its first frame (the switch starts the activity again).
+ */
 @Composable
 fun InksteadApp() {
+    InkOpenHost(remember { InkOpenTransition() }, LocalInkColors.current.page) { InksteadAppBody() }
+}
+
+@Composable
+private fun InksteadAppBody() {
     val context = LocalContext.current
     // Loading the core and opening the library happen off the main thread; until they are done
     // the app shows a quiet loading screen, never an error (C8).
@@ -250,9 +259,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         org.inkstead.app.collab.LocalCollab provides collab,
         org.inkstead.app.looks.LocalLooks provides looks,
     ) {
-        InkOpenHost(remember { InkOpenTransition() }, LocalInkColors.current.page) {
-            AppFrameBody(layout, coreVersion, repository, encryption)
-        }
+        AppFrameBody(layout, coreVersion, repository, encryption)
         encryption?.let { org.inkstead.app.encryption.EncryptionDialogs(it) }
         looks?.let { org.inkstead.app.looks.LooksDialogs(it) }
     }

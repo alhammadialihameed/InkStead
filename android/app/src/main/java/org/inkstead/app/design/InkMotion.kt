@@ -227,9 +227,16 @@ suspend fun inkToastHold() {
 
 /**
  * One run of the open notebook transition: opening [path] (over [picture]) or closing it; or,
- * with [crossfade], the theme switch fading [picture] into the new theme.
+ * with [crossfade], the theme switch fading [picture] into the new theme. A [hold] keeps the
+ * picture whole until the window goes, or [THEME_PICTURE_MS] at most.
  */
-class InkOpenPlay(val path: String, val opening: Boolean, val picture: ImageBitmap?, val crossfade: Boolean = false)
+class InkOpenPlay(
+    val path: String,
+    val opening: Boolean,
+    val picture: ImageBitmap?,
+    val crossfade: Boolean = false,
+    val hold: Boolean = false,
+)
 
 /** The open notebook transition of one window; the library's tiles tell it where they are. */
 @Stable
@@ -284,9 +291,9 @@ class InkOpenTransition {
 
     /**
      * Theme switch (design/motion.md): a picture of [window] in the old theme fades into the new
-     * one that [change] sets. The change recreates the activity, so the picture is kept for the
-     * window that comes up (which can take a second or two), and that window fades it out. At
-     * once with animations off.
+     * one that [change] sets. The change starts the activity again (which can take a second or
+     * two) and redraws this window in the new theme meanwhile, so this window holds the picture
+     * whole and the window that comes up fades it out. At once with animations off.
      */
     fun themeSwitch(window: Window?, change: () -> Unit) {
         val view = window?.decorView
@@ -299,7 +306,9 @@ class InkOpenTransition {
         val go = { copied: Boolean ->
             if (!done) {
                 done = true
-                pendingTheme = if (copied) ThemePicture(bitmap.asImageBitmap(), SystemClock.uptimeMillis()) else null
+                val picture = if (copied) bitmap.asImageBitmap() else null
+                pendingTheme = picture?.let { ThemePicture(it, SystemClock.uptimeMillis()) }
+                play = picture?.let { InkOpenPlay("", false, it, crossfade = true, hold = true) }
                 change()
             }
         }
@@ -324,9 +333,6 @@ class InkOpenTransition {
 
     private companion object {
         const val COPY_TIMEOUT_MS = 150L
-
-        /** How long the picture of a theme switch waits for the window the switch recreates. */
-        const val THEME_PICTURE_MS = 3000L
 
         /** The picture of a theme switch, for the window the switch recreates. */
         var pendingTheme: ThemePicture? = null
@@ -370,6 +376,8 @@ fun InkOpenHost(transition: InkOpenTransition, page: Color, content: @Composable
         if (play == null) return@LaunchedEffect
         progress.snapTo(0f)
         fade.snapTo(1f)
+        // A window that a theme switch starts again shows the old theme until the new one is up.
+        if (play.hold) delay(THEME_PICTURE_MS)
         progress.animateTo(1f, if (play.crossfade) Motion.themeSwitch.spec() else Motion.openNotebook.spec())
         // The toolbar and the page's template follow once the page has landed.
         if (play.opening && !play.crossfade) fade.animateTo(0f, Motion.crossfade.spec())
@@ -559,6 +567,9 @@ fun InkLoader(outline: Color, door: Color, modifier: Modifier = Modifier) {
 }
 
 private const val LOADER_DRAW_MS = 1200
+
+/** How long the picture of a theme switch waits for the window the switch starts again. */
+private const val THEME_PICTURE_MS = 3000L
 private val LOADER_SIZE = 64.dp
 
 /**
