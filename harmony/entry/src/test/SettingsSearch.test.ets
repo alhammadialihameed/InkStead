@@ -9,7 +9,9 @@ import {
   SettingsHit,
   searchSettings,
   settingsMatch,
-  synonymWord
+  synonymWord,
+  targetGroup,
+  targetPart
 } from '../main/ets/components/SettingsSearch';
 
 export default function settingsSearchTest() {
@@ -78,6 +80,13 @@ export default function settingsSearchTest() {
       let n = 0;
       const hits = searchSettings('pen', entries, (r: Resource): string => `Pen ${n++}`);
       expect(hits.length).assertEqual(MAX_SETTINGS_HITS);
+    });
+
+    it('aTargetNamesItsGroupAndPart', 0, () => {
+      expect(targetGroup('appearance/theme')).assertEqual('appearance');
+      expect(targetPart('appearance/theme')).assertEqual('theme');
+      expect(targetGroup('pen')).assertEqual('pen');
+      expect(targetPart('pen')).assertEqual('');
     });
   });
 }

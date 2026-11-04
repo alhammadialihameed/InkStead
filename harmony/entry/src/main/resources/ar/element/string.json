@@ -2391,6 +2391,10 @@
     {
       "name": "ready_place_phone",
       "value": "توجد على هذا الهاتف، كملفات عادية."
+    },
+    {
+      "name": "settings_language_hint",
+      "value": "يسري على Inkstead فقط، ولا تتغير ملاحظاتك."
     }
   ]
 }

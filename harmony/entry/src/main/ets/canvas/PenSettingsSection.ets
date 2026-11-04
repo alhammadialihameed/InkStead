@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { SettingsSectionHeader } from '../components/SettingsGroups';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import { inkMenu } from '../design/SheetStyle';
@@ -235,12 +236,8 @@ export struct PenSettingsSection {
 
   @Builder
   groupTitle(title: Resource) {
-    Text(title)
-      .fontSize(TypeSize.footnote)
-      .fontWeight(FontWeights.caption)
-      .fontColor(this.c().onSurfaceMuted)
-      .padding({ left: Spacing.s4, top: Spacing.s6, bottom: Spacing.s2 })
-      .accessibilityLevel('yes')
+    // Flow 8: where these settings live.
+    SettingsSectionHeader({ title: title, scope: 'device' })
   }
 
   private unit(): string {

@@ -329,7 +329,10 @@ export function appLibrary(context: common.Context): InkLibrary {
   // UI-15: a new library on this tablet starts with the sample notebook; a picked folder or a
   // joined library never gets it.
   if (library === undefined && hasNativeLibrary() && DeviceSettings.libraryPath().length === 0) {
-    installSampleNotebook(context, dirs.library, AppSettings.languageTag());
+    const sample = installSampleNotebook(context, dirs.library, AppSettings.languageTag());
+    if (sample.length > 0) {
+      DeviceSettings.setSampleFolder(sample);
+    }
   }
   return openInkLibrary(dirs);
 }

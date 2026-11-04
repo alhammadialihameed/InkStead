@@ -40,6 +40,8 @@ import { InkIcon } from './InkIcon';
 import { ItemSource, itemKey } from './ItemSource';
 import { ExchangeProgress, findingTitle, ImportReportView } from './ImportReportView';
 import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
+import { LibraryReadyCard } from './LibraryReadyCard';
+import { DeviceSettings } from '../common/DeviceSettings';
 import { PlannerSpec } from '../canvas/CanvasApi';
 import { PlannerBuilder } from '../planner/PlannerBuilder';
 import { AppLockCenter } from '../encryption/AppLockCenter';
@@ -111,6 +113,10 @@ export function badgeFor(item: LibraryItem): string {
 export struct LibraryView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.libraryVersion') @Watch('reload') libraryVersion: number = 0;
+  /** Flow 11: "Your library is ready" under the library's notebooks after the first run. */
+  @StorageProp('inkstead.readyCard') readyCard: boolean = DeviceSettings.readyCard();
+  /** The sample notebook while it is in the library's root, for the card. */
+  @State sampleItem: LibraryItem | null = null;
   /** M8: lock badges and the item menu follow encryption changes (SYN-23). */
   @StorageProp('inkstead.encryptionVersion') @Watch('onEncryptionChange') encryptionVersion: number = 0;
   @State encryptionAvailable: boolean = false;
@@ -203,6 +209,9 @@ export struct LibraryView {
     this.items = withoutDocSiblings(this.items);
     this.source.setItems(this.items);
     this.itemCount = this.items.length;
+    const sample = DeviceSettings.sampleFolder();
+    this.sampleItem = this.folderPath.length === 0 && sample.length > 0 ?
+      (this.items.find((i: LibraryItem) => i.path === sample) ?? null) : null;
     this.crumbs = this.buildCrumbs();
     this.reloadPinned(api);
     this.mounts = CollabCenter.mountsIn(this.folderPath);
@@ -307,6 +316,12 @@ export struct LibraryView {
         }
         if (this.itemCount === 0 && this.mounts.length === 0) {
           if (this.folderPath.length === 0) {
+            if (this.showsReadyCard()) {
+              Column() {
+                this.readyCardView()
+              }
+              .padding(Spacing.s4)
+            }
             EmptyState({
               icon: IconPaths.notebook,
               message: $r('app.string.empty_library'),
@@ -683,6 +698,13 @@ export struct LibraryView {
           this.tile(item)
         }
       }, (item: LibraryItem) => itemKey(item))
+      if (this.showsReadyCard()) {
+        GridItem() {
+          this.readyCardView()
+        }
+        .columnStart(0)
+        .columnEnd(Math.max(0, this.columns - 1))
+      }
     }
     .columnsTemplate(this.template())
     .columnsGap(Spacing.s4)
@@ -818,6 +840,29 @@ export struct LibraryView {
     }
   }
 
+  private showsReadyCard(): boolean {
+    return this.folderPath.length === 0 && this.readyCard;
+  }
+
+  @Builder
+  readyCardView() {
+    LibraryReadyCard({
+      hasSample: this.sampleItem !== null,
+      onOpenSample: () => {
+        if (this.sampleItem !== null) {
+          this.onOpenItem(this.sampleItem);
+        }
+      },
+      onNewNotebook: () => this.newNotebook(),
+      onDeleteSample: () => {
+        if (this.sampleItem !== null) {
+          this.moveToTrash(this.sampleItem);
+        }
+      },
+      onHide: () => DeviceSettings.setReadyCard(false)
+    })
+  }
+
   @Builder
   listView() {
     List() {
@@ -827,6 +872,14 @@ export struct LibraryView {
         }
         .swipeAction({ end: this.swipeDelete(item) })
       }, (item: LibraryItem) => itemKey(item))
+      if (this.showsReadyCard()) {
+        ListItem() {
+          Column() {
+            this.readyCardView()
+          }
+          .padding(Spacing.s4)
+        }
+      }
     }
     .width('100%')
     .layoutWeight(1)

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { SettingsSectionHeader } from '../components/SettingsGroups';
 import { InkLibrary } from 'libinkstead_ohos.so';
 import { appLibrary } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -60,11 +61,8 @@ export struct TimerSettingsSection {
 
   build() {
     Column() {
-      Text($r('app.string.timer_settings'))
-        .fontSize(TypeSize.footnote)
-        .fontWeight(FontWeights.caption)
-        .fontColor(this.c().onSurfaceMuted)
-        .padding({ left: Spacing.s4, top: Spacing.s6, bottom: Spacing.s2, right: Spacing.s4 })
+      // Flow 8: the timer's settings are synced library settings.
+      SettingsSectionHeader({ title: $r('app.string.timer_settings'), scope: 'follows' })
       Column() {
         ForEach(LENGTHS, (m: Minutes) => {
           Column({ space: Spacing.s2 }) {

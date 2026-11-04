@@ -2391,6 +2391,10 @@
     {
       "name": "ready_place_phone",
       "value": "Ze staat op deze telefoon, als gewone bestanden."
+    },
+    {
+      "name": "settings_language_hint",
+      "value": "Geldt alleen voor Inkstead. Je notities veranderen niet."
     }
   ]
 }

@@ -2391,6 +2391,10 @@
     {
       "name": "ready_place_phone",
       "value": "It lives on this phone, as plain files."
+    },
+    {
+      "name": "settings_language_hint",
+      "value": "Applies to Inkstead only. Your notes are not changed."
     }
   ]
 }
