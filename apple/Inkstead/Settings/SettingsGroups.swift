@@ -196,10 +196,20 @@ private struct SettingsSelectKey: EnvironmentKey {
     static let defaultValue: (SettingsGroup) -> Void = { _ in }
 }
 
+/// Closes the whole sheet, also from a group opened on top of the list.
+private struct SettingsCloseKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+
 extension EnvironmentValues {
     var selectSettingsGroup: (SettingsGroup) -> Void {
         get { self[SettingsSelectKey.self] }
         set { self[SettingsSelectKey.self] = newValue }
+    }
+
+    var closeSettings: () -> Void {
+        get { self[SettingsCloseKey.self] }
+        set { self[SettingsCloseKey.self] = newValue }
     }
 }
 
@@ -339,11 +349,11 @@ struct SettingsGroupPage: View {
                 .onChange(of: jump, initial: true) { _, id in
                     guard let id else { return }
                     DispatchQueue.main.async {
-                        withAnimation { proxy.scrollTo(id, anchor: .center) }
+                        withInkAnimation(Tokens.Motion.panel) { proxy.scrollTo(id, anchor: .center) }
                         jump = nil
                         highlight = id
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                            if highlight == id { withAnimation { highlight = nil } }
+                            if highlight == id { withInkAnimation(Tokens.Motion.crossfade) { highlight = nil } }
                         }
                     }
                 }
@@ -369,7 +379,7 @@ private struct GroupSections: View {
     let group: SettingsGroup
     @Environment(LibraryStore.self) private var store
     @Environment(\.openURL) private var openURL
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.closeSettings) private var close
     @Environment(\.selectSettingsGroup) private var select
     @Environment(\.inkColors) private var colors
     @AppStorage("study.showScratch") private var showScratch = true
@@ -443,7 +453,7 @@ private struct GroupSections: View {
         Section {
             // UI-15: the first run again.
             Button {
-                dismiss()
+                close()
                 FirstRun.shared.showAgain()
             } label: {
                 SettingLabel("Show the welcome again")

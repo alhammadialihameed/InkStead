@@ -325,9 +325,9 @@ struct FolderScreen: View {
                 onOpenSample: { store.open($0, from: title) },
                 onNewNotebook: { newNotebook() },
                 onDeleteSample: { store.trash($0) },
-                onHide: { withAnimation(InkMotion.exitAnimation(Tokens.Motion.crossfade)) { FirstRun.shared.hideReadyCard() } }
+                onHide: { withInkAnimation(Tokens.Motion.crossfade) { FirstRun.shared.hideReadyCard() } }
             )
-            .transition(.opacity)
+            .transition(.inkFade)
         }
     }
 

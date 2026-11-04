@@ -87,6 +87,7 @@ struct SettingsView: View {
             }
         }
         .environment(\.selectSettingsGroup, select)
+        .environment(\.closeSettings, { dismiss() })
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: narrow, initial: false) { _, narrow in
             guard let narrow, narrow != compact || !measured else { return }
