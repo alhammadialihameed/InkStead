@@ -101,8 +101,13 @@ struct FolderScreen: View {
         path.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(path)
     }
 
+    /// Grows with the text size, so at the largest sizes a tile is wide enough
+    /// for the words of its title instead of breaking one in the middle.
+    @ScaledMetric(relativeTo: .subheadline) private var tileScale: CGFloat = 1
+
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: PhoneLayout.tileMinimum(isCompact: sizeClass == .compact), maximum: 180), spacing: Tokens.Spacing.s6, alignment: .top)]
+        let minimum = PhoneLayout.tileMinimum(isCompact: sizeClass == .compact) * min(max(tileScale, 1), 2.2)
+        return [GridItem(.adaptive(minimum: minimum, maximum: max(180, minimum)), spacing: Tokens.Spacing.s6, alignment: .top)]
     }
 
     /// Import from other note apps (ORG-19), each with what to export
@@ -221,6 +226,11 @@ struct FolderScreen: View {
                 header
                     .listRowBackground(colors.surface)
                     .listRowSeparator(.hidden)
+                if !items.isEmpty {
+                    sectionHeading
+                        .listRowBackground(colors.surface)
+                        .listRowSeparator(.hidden)
+                }
                 ForEach(items) { entry in
                     Button { activate(entry) } label: {
                         EntryRow(entry: entry, isDropTarget: dropTarget == entry.path)
@@ -245,6 +255,7 @@ struct FolderScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
                     header
+                    if !items.isEmpty { sectionHeading }
                     LazyVGrid(columns: columns, alignment: .leading, spacing: Tokens.Spacing.s6) {
                         ForEach(items) { entry in
                             Button { activate(entry) } label: {
@@ -316,6 +327,46 @@ struct FolderScreen: View {
         }
     }
 
+    /// Flow 1: "All notes, 16 shown" over the items, with the order beside it.
+    private var sectionHeading: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
+            Text("\(title), \(items.count) shown")
+                .font(.headline)
+                .foregroundStyle(colors.onSurface)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Menu {
+                Picker(selection: $options.sort.key) {
+                    ForEach(SortKey.allCases) { key in
+                        Text(key.title).tag(key)
+                    }
+                } label: {
+                    Text("Sort by")
+                }
+                Picker(selection: $options.sort.ascending) {
+                    Text("Ascending").tag(true)
+                    Text("Descending").tag(false)
+                } label: {
+                    Text("Order")
+                }
+                Toggle(isOn: $options.sort.foldersFirst) {
+                    Text("Folders first")
+                }
+            } label: {
+                HStack(spacing: Tokens.Spacing.s1) {
+                    Text(options.sort.key.title)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(colors.accent)
+                .frame(minHeight: Tokens.Size.hitTarget)
+            }
+            .accessibilityLabel(Text("Sort"))
+            .accessibilityValue(Text(options.sort.key.title))
+            .accessibilityIdentifier("library.sort")
+        }
+    }
+
     /// Flow 11: after the first run, under the library's notebooks.
     @ViewBuilder
     private var readyCard: some View {
@@ -351,27 +402,6 @@ struct FolderScreen: View {
                 .accessibilityIdentifier("library.ask")
             }
 
-            Menu {
-                Picker(selection: $options.sort.key) {
-                    ForEach(SortKey.allCases) { key in
-                        Text(key.title).tag(key)
-                    }
-                } label: {
-                    Text("Sort by")
-                }
-                Picker(selection: $options.sort.ascending) {
-                    Text("Ascending").tag(true)
-                    Text("Descending").tag(false)
-                } label: {
-                    Text("Order")
-                }
-                Toggle(isOn: $options.sort.foldersFirst) {
-                    Text("Folders first")
-                }
-            } label: {
-                Label("Sort", systemImage: "arrow.up.arrow.down")
-            }
-            .accessibilityIdentifier("library.sort")
 
             Button {
                 options.layout = options.layout == .grid ? .list : .grid

@@ -114,10 +114,14 @@ struct EntryTile: View {
                                 .font(.system(size: 30, weight: .semibold))
                                 .foregroundStyle(colors.onAccentContainer)
                         }
+                case .notebook where entry.path == StarterContent.path:
+                    // The sample shows its first page (flow 1, Q-UI-14).
+                    SamplePageArt(entry: entry)
                 case .notebook where entry.cover != nil:
                     NotebookCoverArt(entry: entry)
                 case .notebook:
                     coverShape.fill(CoverColor.color(for: entry.notebookID ?? entry.path))
+                        .overlay(alignment: .topLeading) { CoverLabel(title: entry.shownName) }
                 case .note:
                     NoteCard(entry: entry)
                 case .folder:
@@ -207,6 +211,138 @@ private struct NoteCard: View {
     }
 }
 
+/// The kind on a paper tile ("PDF", "EPUB", "Sample"), bottom trailing, in
+/// the prototype's quiet chip: sunken surface, muted text.
+struct TileKindLabel: View {
+    let text: String
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(.caption2.weight(.semibold))
+            .tracking(0.3)
+            .foregroundStyle(colors.onSurfaceMuted)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).fill(colors.surfaceSunken))
+            .padding(Tokens.Spacing.s2)
+    }
+}
+
+/// A plain notebook cover carries its title on a white label near the top, as
+/// on a paper notebook (flow 1).
+private struct CoverLabel: View {
+    let title: String
+
+    var body: some View {
+        Text(verbatim: title)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Tokens.Ink.inkBlack)
+            .lineLimit(2)
+            .padding(.horizontal, Tokens.Spacing.s2)
+            .padding(.vertical, Tokens.Spacing.s2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).fill(Color.white.opacity(0.92)))
+            .padding(.leading, Tokens.Spacing.s6)
+            .padding(.trailing, Tokens.Spacing.s4)
+            .padding(.top, Tokens.Spacing.s6)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The sample notebook's tile: its first page, drawn from the page's saved
+/// preview on the page color, with "Sample" on it.
+private struct SamplePageArt: View {
+    let entry: LibraryEntry
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @State private var image: UIImage?
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
+            .fill(colors.page)
+            .overlay {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFit()
+                }
+            }
+            .overlay(alignment: .bottomTrailing) { TileKindLabel(text: L10n.tr("Sample")) }
+            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            .task(id: "\(entry.path)#\(entry.modifiedMs)") {
+                guard let folder = store.backend?.fileURL(for: entry.path) else { return }
+                image = await Task.detached(priority: .utility) { Self.firstPage(in: folder) }.value
+            }
+    }
+
+    /// The first page of `book.json` from its SVG preview, without a page color
+    /// (the tile's own shows through, so the dark theme's Tinted pages work too).
+    private static func firstPage(in folder: URL) -> UIImage? {
+        struct Book: Decodable {
+            struct Page: Decodable { let id: String; let order: String }
+            let pages: [Page]
+        }
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent("book.json")),
+              let book = try? JSONDecoder().decode(Book.self, from: data),
+              let first = book.pages.min(by: { $0.order < $1.order }),
+              let text = try? String(contentsOf: folder.appendingPathComponent(first.id + ".svg"), encoding: .utf8),
+              let svg = SVGImage(text.replacingOccurrences(of: ##"<rect width="[^"]*" height="[^"]*" fill="#FFFFFF"/>"##, with: "", options: .regularExpression))
+        else { return nil }
+        let size = CGSize(width: 300, height: 300 * svg.viewBox.height / max(svg.viewBox.width, 1))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let scale = size.width / max(svg.viewBox.width, 1)
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            svg.draw(in: context.cgContext, rect: CGRect(origin: .zero, size: size))
+            // The typed and handwritten lines are text in the preview, which SVGImage leaves out.
+            for line in texts(in: text) {
+                let font = (line.family == "cursive"
+                    ? UIFont(name: line.bold ? "Caveat-SemiBold" : "Caveat-Medium", size: line.size * scale)
+                    : UIFont(descriptor: UIFontDescriptor.preferredFontDescriptor(withTextStyle: .body).withDesign(.serif)
+                        ?? UIFontDescriptor(), size: line.size * scale))
+                    ?? .systemFont(ofSize: line.size * scale)
+                let string = NSAttributedString(string: line.text, attributes: [.font: font, .foregroundColor: line.color])
+                string.draw(at: CGPoint(x: line.x * scale, y: line.y * scale - font.ascender))
+            }
+        }
+    }
+
+    private struct TextLine {
+        var x: CGFloat, y: CGFloat, size: CGFloat
+        var family: String, bold: Bool, color: UIColor, text: String
+    }
+
+    /// "#RRGGBB" as a color; the ink black without one.
+    private static func color(_ hex: String?) -> UIColor {
+        guard let hex, hex.hasPrefix("#"), hex.count == 7, let value = UInt32(hex.dropFirst(), radix: 16) else { return .black }
+        return UIColor(red: CGFloat(value >> 16 & 0xFF) / 255, green: CGFloat(value >> 8 & 0xFF) / 255, blue: CGFloat(value & 0xFF) / 255, alpha: 1)
+    }
+
+    /// The `<text>` elements of a page preview, with their place, size and face.
+    private static func texts(in svg: String) -> [TextLine] {
+        guard let element = try? NSRegularExpression(pattern: #"<text ([^>]*)>([^<]*)</text>"#) else { return [] }
+        let source = svg as NSString
+        return element.matches(in: svg, range: NSRange(location: 0, length: source.length)).compactMap { match in
+            let attributes = source.substring(with: match.range(at: 1))
+            func value(_ name: String) -> String? {
+                guard let range = attributes.range(of: name + "=\"[^\"]*\"", options: .regularExpression) else { return nil }
+                return String(attributes[range].dropFirst(name.count + 2).dropLast())
+            }
+            guard let x = value("x").flatMap(Double.init), let y = value("y").flatMap(Double.init) else { return nil }
+            let text = source.substring(with: match.range(at: 2))
+                .replacingOccurrences(of: "&amp;", with: "&").replacingOccurrences(of: "&lt;", with: "<")
+                .replacingOccurrences(of: "&gt;", with: ">").replacingOccurrences(of: "&quot;", with: "\"")
+            return TextLine(
+                x: x, y: y, size: value("font-size").flatMap(Double.init) ?? 15,
+                family: value("font-family") ?? "serif", bold: (value("font-weight").flatMap(Int.init) ?? 400) >= 600,
+                color: color(value("fill")), text: text
+            )
+        }
+    }
+}
+
 private struct FileArt: View {
     let entry: LibraryEntry
 
@@ -230,13 +366,7 @@ private struct FileArt: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 if !entry.fileExtension.isEmpty {
-                    Text(verbatim: entry.fileExtension.uppercased())
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(colors.onAccentContainer)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.s).fill(colors.accentContainer))
-                        .padding(Tokens.Spacing.s2)
+                    TileKindLabel(text: entry.fileExtension.uppercased())
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))

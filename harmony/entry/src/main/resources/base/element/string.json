@@ -2397,12 +2397,88 @@
       "value": "Applies to Inkstead only. Your notes are not changed."
     },
     {
+      "name": "kn_sorted_by_date",
+      "value": "Sorted by date"
+    },
+    {
+      "name": "kn_sorted_by_priority",
+      "value": "Sorted by priority"
+    },
+    {
+      "name": "kn_sort_by_date",
+      "value": "Sort by date"
+    },
+    {
+      "name": "kn_sort_by_priority",
+      "value": "Sort by priority"
+    },
+    {
+      "name": "kn_all_sources",
+      "value": "All sources"
+    },
+    {
+      "name": "kn_folded",
+      "value": "Folded"
+    },
+    {
+      "name": "kn_unfolded",
+      "value": "Unfolded"
+    },
+    {
+      "name": "kn_nothing_left",
+      "value": "Nothing left to do"
+    },
+    {
+      "name": "kn_no_open_match",
+      "value": "No open tasks match"
+    },
+    {
+      "name": "kn_try_other_filter",
+      "value": "Try another filter, or clear them."
+    },
+    {
+      "name": "kn_checkboxes_show_here",
+      "value": "New checkboxes in your notes show up here."
+    },
+    {
+      "name": "kn_saved_view_open",
+      "value": "Saved view · %1$d open"
+    },
+    {
+      "name": "kn_open_filtered",
+      "value": "%1$d open, filtered"
+    },
+    {
+      "name": "kn_open_from_sources",
+      "value": "%1$d open, from %2$d notes and files"
+    },
+    {
+      "name": "kn_file_line",
+      "value": "%1$s, line %2$d"
+    },
+    {
+      "name": "kn_add_date",
+      "value": "Add date"
+    },
+    {
+      "name": "tile_sample",
+      "value": "Sample"
+    },
+    {
+      "name": "section_shown",
+      "value": "%1$s, %2$d shown"
+    },
+    {
       "name": "study_tap_to_turn",
       "value": "Tap the card to turn it"
     },
     {
       "name": "study_scratch_hint",
       "value": "Write your answer here with the pen or a finger first"
+    },
+    {
+      "name": "kn_move_to_today",
+      "value": "Move to today"
     }
   ]
 }

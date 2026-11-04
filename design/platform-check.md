@@ -65,6 +65,28 @@ and its shelf, a review card with and without the answer, and search with result
 the largest text size. HarmonyOS was built and tested with hypium only. At the largest sizes the side column of
 Study and the search results go to one column; on the iPad the side column also goes under the plan in portrait.
 
+## Made the same in round 3 (flows 1, 2, 3, 9)
+
+Laid next to the prototypes of flow 1 (library and import) and flow 9 (tasks) in `design-flows`, which are the
+same files as the owner's design canvases. Flows 2 (editor) and 3 (Markdown) were not taken in this round; they
+are under "Still open".
+
+| Area | Was | Now |
+|---|---|---|
+| Tasks, head (flow 9) | The iPad: the title in the reading face, "11 open", Save view always shown (dimmed without a filter), and a filter field in the chip row. Android: "New task" and Save view as chips, no count. HarmonyOS: no count. | The title in the sans face with "11 open, from 6 notes and files" under it ("4 open, filtered" with a filter, "Saved view · 3 open" in a saved view); Save view only while a filter is on (and in a saved view on the iPad, to rename or delete it); on the iPad a search button that shows the filter field, and New task as the 44 accent button. On Android Save view and New task are the same 44 buttons beside the count; the title stays in the app's top bar. |
+| Tasks, filters (flow 9) | Capsule chips ("Source", "Folder"...) without icons. | Rounded chips with the prototype's icon, name and caret, on the accent container while they filter; the source chip reads "All sources" until one is picked. At the end of the row "Sorted by date" or "Sorted by priority" and the sort button that switches them. |
+| Tasks, groups (flow 9) | Plain headers; the iPad offered "Move to today" only with two or more overdue tasks; HarmonyOS had none. | A fold chevron, the name (Overdue in the danger color), the count, and "Move to today" on Overdue on all three. Later and No date start folded, as in the prototype. |
+| Tasks, rows (flow 9) | List rows with a round box; date, reminder, repeat and the file name together in the line under the text. | Cards on the screen surface: a rounded square box, the text, and under it the kind of source (pen, note, text file) with "School · The pendulum, line 19"; at the end the repeat, the reminder (bell in the accent), the date (red when overdue, accent today, with a calendar icon) and the priority flag (red, amber, blue). |
+| Tasks, empty (flow 9) | "No open tasks" / "No tasks match". | "Nothing left to do" with "New checkboxes in your notes show up here.", and with a filter "No open tasks match" with "Try another filter, or clear them." |
+| Library tiles (flow 1) | The sample notebook was a colored cover on the iPad, an empty page icon on Android and HarmonyOS; a notebook without a cover was a colored block on the iPad and an icon card on Android; PDF and EPUB labels on the accent container on the iPad. | The sample shows its first page, from the page's saved preview on the page color, with "Sample" on it on all three. A plain notebook cover carries its title on a white label (iPad and Android; HarmonyOS draws its covers in the core). File kinds sit on the quiet sunken chip. |
+| Library, above the grid (flow 1, iPad) | Sort as an icon in the toolbar. | "All notes, 16 shown" over the items with the order beside it ("Date modified ⌄"), as in the prototype; grid or list, Import and New stay in the toolbar as icons (the iPadOS 26 toolbar keeps no room for their names). |
+| Largest text (flow 1) | The iPad tile broke a title inside a word; Android's sidebar cut long rows ("Share libra…"), and the notebook title bar ran into its context line. | The iPad grid's tiles grow with the text size, so a word fits; Android's sidebar rows wrap to a second line at 150% and up, and the title bar grows past 60 dp when the text needs it. |
+
+Photographed on the iPad Air 11-inch simulator (portrait, light, English): the library with the sample's first
+page and Tasks with all groups (`inkstead-round3a-screens` next to the repository). The dark theme, Arabic and
+the largest text were not photographed in this round, nor the Android emulator; they were built and unit tested
+only. HarmonyOS was built and tested with hypium only.
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -103,11 +125,23 @@ one can take them flow by flow.
   sample to a library the core already has open needs the core to import it.
 - **First run** (flow 11): the prototype ends on "Choose how to sync" with Not now; the apps end on "Sync your
   notes?" with Set up sync and Later.
-- **Library tiles**: the sample notebook's tile is a colored cover on the iPad and an empty page icon on
-  Android; the prototype shows the first page with a "Sample" label.
-- **Largest text**: the iPad library tile breaks the title inside a word; Android's sidebar cuts long rows
-  short ("Share libra…", "On this dev…") where the iPad wraps them, and the notebook title bar on Android
-  runs into its own subtitle.
+- **Library and import** (flow 1): the empty library is still the one-line empty state with New notebook and
+  Import, not the prototype's five quick actions, the "Get started" checklist and the empty shelf; Import is a
+  menu with a file picker per app, not the sheet with the app grid, the backup steps, the shelf that fills up
+  and the summary sheet; the sidebar shows no counts beside Pinned, All notes and the folders; the Recent strip
+  keeps its own tiles. On Android and HarmonyOS the order stays in the top bar menu instead of "All notes, 16
+  shown" over the grid, and HarmonyOS keeps its plain notebook tile under a core-drawn cover. Other notebooks
+  show their cover, not their first page. On the iPad Import and New show only their icons, and grid or list
+  is one button, not the prototype's two-part control.
+- **Editor** (flow 2) and **Markdown** (flow 3): not laid next to the chosen boards in this round (Write, Pen,
+  Lasso, Pages and Templates final; Writing A1, Links A1, Properties A2, Templates A1, Table and kanban); the
+  editors are unchanged.
+- **Tasks** (flow 9): handwritten tasks show their recognized text, not the ink with "Read as …"; the date reads "6
+  Nov 2026" rather than "Fri, Nov 6"; the iPad's search button shows the filter field rather than opening search;
+  Android and HarmonyOS keep saved views as chips in the filter row; HarmonyOS adds a task from the field at the
+  top instead of a New task button and keeps its filter sheet instead of the chip menus; the date and reminder
+  picker, the filter menus and the arriving reminder (Reminder, Filters and Notify boards) were not compared in
+  this round.
 - **Hand and pen** step of the first run: left out until handedness (UI-06) exists in the apps; the choice
   would have nothing to change yet.
 - **Language button** on the welcome: the language is in Settings › General on all three.

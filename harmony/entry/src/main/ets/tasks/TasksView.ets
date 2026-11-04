@@ -7,9 +7,10 @@ import { AppSettings } from '../common/AppSettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { edges, isolate } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
+import { IconPaths } from '../design/IconPaths';
 import { appLibrary, errorText } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
+import { FontWeights, Ink, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { isoOfMs, langOf, shortDateLabel } from '../knowledge/Dates';
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { KIcons } from '../knowledge/KnowledgeIcons';
@@ -101,6 +102,8 @@ export struct TasksView {
   @State missed: Reminder[] = [];
   @State newTask: string = '';
   @State saveName: string = '';
+  /** Flow 9: Later and No date start folded. */
+  @State folded: string[] = ['later', 'nodate'];
   private today: string = '';
 
   aboutToAppear(): void {
@@ -136,6 +139,7 @@ export struct TasksView {
   build() {
     Column() {
       this.toolBar()
+      this.summaryBar()
       if (this.notificationsOff) {
         this.banner($r('app.string.kn_notifications_off'), $r('app.string.kn_turn_on'), () => this.askNotifications())
       }
@@ -145,8 +149,13 @@ export struct TasksView {
       if (this.groups.length === 0) {
         Column({ space: Spacing.s2 }) {
           InkIcon({ path: KIcons.checkCircle, color: this.c().onSurfaceMuted, iconSize: 40 })
-          Text(this.all.length === 0 ? $r('app.string.kn_no_tasks') : $r('app.string.kn_no_tasks_view'))
-            .fontSize(TypeSize.body)
+          Text(this.hasFilters() ? $r('app.string.kn_no_open_match') : $r('app.string.kn_nothing_left'))
+            .fontSize(TypeSize.headline)
+            .fontWeight(FontWeights.title)
+            .fontColor(this.c().onSurface)
+            .textAlign(TextAlign.Center)
+          Text(this.hasFilters() ? $r('app.string.kn_try_other_filter') : $r('app.string.kn_checkboxes_show_here'))
+            .fontSize(TypeSize.subhead)
             .fontColor(this.c().onSurfaceMuted)
             .textAlign(TextAlign.Center)
         }
@@ -157,18 +166,18 @@ export struct TasksView {
         List() {
           ForEach(this.groups, (g: TaskGroup) => {
             ListItemGroup({ header: this.groupHeader(g) }) {
-              ForEach(g.tasks, (t: TaskItem) => {
+              ForEach(this.folded.indexOf(g.id) >= 0 ? [] : g.tasks, (t: TaskItem) => {
                 ListItem() {
                   this.taskRow(t, g.id)
                 }
               }, (t: TaskItem) => `${t.id}:${t.done}:${t.due}:${t.reminder}:${t.priority}`)
             }
-          }, (g: TaskGroup) => `${g.id}:${g.tasks.length}`)
+          }, (g: TaskGroup) => `${g.id}:${g.tasks.length}:${this.folded.indexOf(g.id) >= 0}`)
         }
         .sticky(StickyStyle.Header)
         .layoutWeight(1)
         .width('100%')
-        .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s12))
+        .padding(edges(Spacing.s6, Spacing.s6, 0, Spacing.s12))
         .id('taskList')
       }
     }
@@ -344,32 +353,96 @@ export struct TasksView {
     .border({ width: 1, color: this.c().outline })
   }
 
+  /** Flow 9: how many are open and where from, and how the groups are sorted. */
   @Builder
-  groupHeader(g: TaskGroup) {
-    Row() {
-      Text(groupTitle(g.id))
-        .fontSize(TypeSize.footnote)
-        .fontWeight(FontWeights.caption)
-        .fontColor(g.id === 'overdue' ? this.c().danger : this.c().onSurfaceMuted)
-      Text(` ${g.tasks.length}`)
+  summaryBar() {
+    Row({ space: Spacing.s2 }) {
+      Text(this.summary())
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
+        .layoutWeight(1)
+      Text(this.current.byPriority ? $r('app.string.kn_sorted_by_priority') : $r('app.string.kn_sorted_by_date'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .maxLines(1)
+      Button({ type: ButtonType.Normal, stateEffect: true }) {
+        InkIcon({ path: IconPaths.sort, color: this.c().onSurface, iconSize: 18 })
+      }
+      .width(36)
+      .height(36)
+      .borderRadius(Radius.m)
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: 1, color: this.c().outline })
+      .accessibilityText(this.current.byPriority ? $r('app.string.kn_sort_by_date') : $r('app.string.kn_sort_by_priority'))
+      .responseRegion({ x: -4, y: -4, width: Size.hitTarget, height: Size.hitTarget })
+      .onClick(() => {
+        const v = this.copyView();
+        v.byPriority = !v.byPriority;
+        this.current = v;
+        this.regroup();
+      })
+      .id('taskSort')
     }
     .width('100%')
-    .padding(edges(0, 0, Spacing.s3, Spacing.s1))
+    .padding(edges(Spacing.s6, Spacing.s6, 0, Spacing.s2))
+  }
+
+  /** A group's head: the fold chevron, the name (Overdue in red), the count, and Move to today. */
+  @Builder
+  groupHeader(g: TaskGroup) {
+    Row({ space: Spacing.s2 }) {
+      Row({ space: Spacing.s2 }) {
+        InkIcon({
+          path: this.folded.indexOf(g.id) >= 0 ? IconPaths.chevronRight : IconPaths.chevronDown,
+          color: this.c().onSurfaceMuted,
+          iconSize: 16
+        })
+        Text(groupTitle(g.id))
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.title)
+          .fontColor(g.id === 'overdue' ? this.c().danger : this.c().onSurface)
+        Text(`${g.tasks.length}`)
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .height(36)
+      .accessibilityGroup(true)
+      .accessibilityDescription(this.folded.indexOf(g.id) >= 0 ? $r('app.string.kn_folded') : $r('app.string.kn_unfolded'))
+      .onClick(() => {
+        this.folded = this.folded.indexOf(g.id) >= 0 ? this.folded.filter((x: string) => x !== g.id) :
+          this.folded.concat([g.id]);
+      })
+      Blank()
+      if (g.id === 'overdue') {
+        Text($r('app.string.kn_move_to_today'))
+          .fontSize(TypeSize.footnote)
+          .fontWeight(FontWeights.title)
+          .fontColor(this.c().accent)
+          .height(36)
+          .onClick(() => this.moveToToday(g.tasks))
+          .id('moveToToday')
+      }
+    }
+    .width('100%')
+    .padding(edges(0, 0, Spacing.s2, Spacing.s1))
     .backgroundColor(this.c().surface)
   }
 
+  /** One task as a flow 9 card: the box, the text and where it lives, then repeat, reminder, date and flag. */
   @Builder
   taskRow(t: TaskItem, group: string) {
-    Row({ space: Spacing.s3 }) {
+    Row({ space: Spacing.s2 }) {
       Checkbox({ name: t.id })
         .select(t.done)
         .selectedColor(this.c().accent)
-        .shape(CheckBoxShape.CIRCLE)
+        .unselectedColor(this.c().outlineStrong)
+        .shape(CheckBoxShape.ROUNDED_SQUARE)
+        .width(22)
+        .height(22)
+        .margin(edges(Spacing.s3, Spacing.s2, 0, 0))
         .enabled(t.source !== 'notebook')
         .onChange((on: boolean) => this.setDone(t, on))
-      Column({ space: 2 }) {
+      Column({ space: 1 }) {
         // A notebook checkbox with nothing written beside it has no text.
         Text(t.text.length === 0 && t.source === 'notebook' ? $r('app.string.kn_notebook_checkbox') : t.text)
           .fontSize(TypeSize.body)
@@ -377,28 +450,13 @@ export struct TasksView {
           .decoration({ type: t.done ? TextDecorationType.LineThrough : TextDecorationType.None })
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        Row({ space: Spacing.s2 }) {
-          if ((t.due ?? t.scheduled) !== undefined && (t.due ?? t.scheduled) !== null) {
-            Text(this.dueLabel(t))
-              .fontSize(TypeSize.caption)
-              .fontColor(group === 'overdue' ? this.c().danger : this.c().onSurfaceMuted)
-          }
-          if (t.reminder !== undefined && t.reminder !== null) {
-            // Swings when this reminder was just set (design/motion.md, "Reminder").
-            InkIcon({ path: KIcons.bell, color: this.c().onSurfaceMuted, iconSize: 12 })
-              .rotate({ angle: t.id === this.bellTask ? this.bellAngle : 0, centerX: '50%', centerY: 0 })
-            Text(this.reminderTime(t))
-              .fontSize(TypeSize.caption)
-              .fontColor(this.c().onSurfaceMuted)
-          }
-          if (t.recurrence !== undefined && t.recurrence !== null) {
-            InkIcon({ path: KIcons.repeat, color: this.c().onSurfaceMuted, iconSize: 12 })
-          }
-          if (t.priority > 0) {
-            InkIcon({ path: KIcons.flag, color: t.priority <= 2 ? this.c().danger : this.c().onSurfaceMuted,
-              iconSize: 12 })
-          }
-          Text(isolate(t.path))
+        Row({ space: 4 }) {
+          InkIcon({
+            path: t.source === 'notebook' ? KIcons.ink : t.source === 'todotxt' ? IconPaths.text : IconPaths.note,
+            color: this.c().onSurfaceMuted,
+            iconSize: 13
+          })
+          Text(this.whereLabel(t))
             .fontSize(TypeSize.caption)
             .fontColor(this.c().onSurfaceMuted)
             .maxLines(1)
@@ -409,11 +467,106 @@ export struct TasksView {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
+      .padding(edges(0, 0, Spacing.s2, Spacing.s2))
+      Row({ space: Spacing.s3 }) {
+        if (t.recurrence !== undefined && t.recurrence !== null) {
+          InkIcon({ path: KIcons.repeat, color: this.c().onSurfaceMuted, iconSize: 14 })
+        }
+        if (t.reminder !== undefined && t.reminder !== null) {
+          Row({ space: 4 }) {
+            // Swings when this reminder was just set (design/motion.md, "Reminder").
+            InkIcon({ path: KIcons.bell, color: this.c().accent, iconSize: 14 })
+              .rotate({ angle: t.id === this.bellTask ? this.bellAngle : 0, centerX: '50%', centerY: 0 })
+            Text(this.reminderTime(t))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurface)
+          }
+        }
+        if ((t.due ?? t.scheduled) !== undefined && (t.due ?? t.scheduled) !== null) {
+          Row({ space: 4 }) {
+            InkIcon({ path: KIcons.calendar, color: this.dueColor(group), iconSize: 14 })
+            Text(this.dueLabel(t))
+              .fontSize(TypeSize.footnote)
+              .fontWeight(group === 'overdue' || group === 'today' ? FontWeights.title : FontWeights.body)
+              .fontColor(this.dueColor(group))
+          }
+        }
+        Row() {
+          if (t.priority > 0) {
+            InkIcon({ path: KIcons.flag, color: this.priorityColor(t.priority), iconSize: 14 })
+          }
+        }
+        .width(18)
+      }
+      .padding(edges(0, Spacing.s3, 0, 0))
     }
     .width('100%')
-    .constraintSize({ minHeight: Size.hitTarget + Spacing.s2 })
-    .padding(edges(0, 0, Spacing.s1, Spacing.s1))
+    .constraintSize({ minHeight: 60 })
+    .borderRadius(Radius.m)
+    .backgroundColor(this.c().surfaceRaised)
+    .margin(edges(0, 0, 3, 3))
     .onClick(() => this.openDetail(t))
+  }
+
+  private summary(): string {
+    const open = this.groups.reduce((n: number, g: TaskGroup) => n + g.tasks.filter((t: TaskItem) => !t.done).length, 0);
+    const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    if (this.currentName.length > 0) {
+      return ctx.resourceManager.getStringByNameSync('kn_saved_view_open', open);
+    }
+    if (this.hasFilters()) {
+      return ctx.resourceManager.getStringByNameSync('kn_open_filtered', open);
+    }
+    const paths = new Set<string>();
+    this.groups.forEach((g: TaskGroup) => g.tasks.forEach((t: TaskItem) => {
+      if (!t.done) {
+        paths.add(t.path);
+      }
+    }));
+    return ctx.resourceManager.getStringByNameSync('kn_open_from_sources', open, paths.size);
+  }
+
+  /** "School · The pendulum, line 19": the folder, then the note or file. */
+  private whereLabel(t: TaskItem): string {
+    const parts = t.path.split('/');
+    const name = parts[parts.length - 1];
+    const folder = parts.length > 1 ? parts[parts.length - 2] : '';
+    const stem = t.source === 'todotxt' ? name : name.replace(/\.(md|ink|inkstead)$/, '');
+    const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    const file = t.source === 'notebook' ? stem : ctx.resourceManager.getStringByNameSync('kn_file_line', stem, t.line + 1);
+    return isolate(folder.length > 0 ? `${folder} · ${file}` : file);
+  }
+
+  private dueColor(group: string): string {
+    if (group === 'overdue') {
+      return this.c().danger;
+    }
+    return group === 'today' ? this.c().accent : this.c().onSurface;
+  }
+
+  private priorityColor(p: number): string {
+    return p <= 2 ? this.c().danger : p === 3 ? this.c().warning : Ink.inkBlue;
+  }
+
+  /** "Move to today" on Overdue: the date (and a reminder's day) becomes today. */
+  private moveToToday(tasks: TaskItem[]): void {
+    tasks.forEach((t: TaskItem) => {
+      const fields: TaskFields = {
+        due: this.today,
+        scheduled: t.scheduled,
+        start: t.start,
+        recurrence: t.recurrence,
+        reminder: t.reminder !== undefined && t.reminder !== null && t.reminder.length >= 16 ?
+          `${this.today} ${t.reminder.substring(11, 16)}` : t.reminder,
+        priority: t.priority
+      };
+      try {
+        Knowledge.of(getContext(this)).setTaskFields(t.id, fields);
+      } catch (e) {
+        this.fail(e);
+      }
+    });
+    this.changed();
   }
 
   @Builder

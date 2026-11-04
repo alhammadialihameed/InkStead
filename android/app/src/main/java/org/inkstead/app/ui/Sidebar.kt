@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -245,8 +246,11 @@ private fun DrawerRow(
     iconTint: androidx.compose.ui.graphics.Color? = null,
 ) {
     val ink = LocalInkColors.current
+    // At the largest text sizes a long row wraps to a second line, as on the iPad, instead of
+    // being cut short ("Share libra…").
+    val lines = if (LocalDensity.current.fontScale >= 1.5f) 2 else 1
     NavigationDrawerItem(
-        label = { Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        label = { Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = lines, overflow = TextOverflow.Ellipsis) },
         icon = icon?.let {
             {
                 if (iconTint != null) {

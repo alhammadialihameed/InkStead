@@ -15,6 +15,8 @@ final class TasksModel {
     let library: LibraryBackend
     var filter = TaskQuery()
     var sources: Set<TaskSource> = []
+    /// Flow 9: the rows of a group by date (the default) or by priority first.
+    var byPriority = false
     private(set) var tasks: [TaskEntry] = []
     private(set) var isLoading = false
     var errorMessage: String?
@@ -75,10 +77,12 @@ final class TasksModel {
 
     var groups: [GroupSection] {
         let today = DayString.today
+        let byPriority = byPriority
         let sorted = visible.sorted { a, b in
             let da = Self.day(a) ?? "9999", db = Self.day(b) ?? "9999"
-            if da != db { return da < db }
             let pa = a.priority == 0 ? 3 : a.priority, pb = b.priority == 0 ? 3 : b.priority
+            if byPriority, pa != pb { return pa < pb }
+            if da != db { return da < db }
             if pa != pb { return pa < pb }
             return a.text.localizedStandardCompare(b.text) == .orderedAscending
         }
@@ -90,6 +94,11 @@ final class TasksModel {
     }
 
     var openCount: Int { visible.filter { !$0.done }.count }
+
+    /// The notes and files the open tasks come from.
+    var sourceCount: Int { Set(visible.filter { !$0.done }.map(\.path)).count }
+
+    var isFiltered: Bool { !filter.isEmpty || !sources.isEmpty }
 
     // MARK: Changes
 
@@ -173,6 +182,9 @@ struct TasksScreen: View {
     @State private var newDue: Date?
     @State private var saving = false
     @State private var showsDone = false
+    /// Flow 9: Later and No date start folded.
+    @State private var folded: Set<TasksModel.Group> = [.later, .noDate]
+    @State private var searching = false
 
     var body: some View {
         Group {
@@ -197,28 +209,26 @@ struct TasksScreen: View {
     private func content(_ model: TasksModel) -> some View {
         VStack(spacing: 0) {
             header(model)
-            FilterBar(model: model, showsDone: $showsDone)
-            Divider()
+            FilterBar(model: model, showsDone: $showsDone, searching: searching)
             if model.groups.isEmpty, !model.isLoading {
-                ContentUnavailableView {
-                    Label { Text(k: model.filter.isEmpty && model.sources.isEmpty ? "No open tasks" : "No tasks match") } icon: {
-                        Image(systemName: "checkmark.circle")
-                    }
-                } description: {
-                    Text(k: model.filter.isEmpty ? "Write “- [ ] something” in any note, or add a task here." : "Try fewer filters.")
-                } actions: {
-                    if !model.filter.isEmpty || !model.sources.isEmpty {
-                        Button { model.filter = TaskQuery(); model.sources = []; Task { await model.load() } } label: {
-                            Text(k: "Clear filters")
+                InkEmptyState(
+                    systemImage: "checkmark.square",
+                    title: Text(k: model.isFiltered ? "No open tasks match" : "Nothing left to do"),
+                    message: Text(k: model.isFiltered ? "Try another filter, or clear them." : "New checkboxes in your notes show up here."),
+                    primary: model.isFiltered
+                        ? .init(title: "Clear filters", identifier: "tasks.clearFilters") {
+                            model.filter = TaskQuery()
+                            model.sources = []
+                            Task { await model.load() }
                         }
-                    }
-                }
+                        : nil
+                )
                 .frame(maxHeight: .infinity)
             } else {
                 List {
                     ForEach(model.groups) { entry in
                         Section {
-                            ForEach(entry.tasks) { task in
+                            ForEach(folded.contains(entry.group) ? [] : entry.tasks) { task in
                                 TaskRow(task: task, isSelected: selected?.id == task.id,
                                         onToggle: { model.setDone(task, !task.done) },
                                         onDate: { dating = task })
@@ -236,22 +246,24 @@ struct TasksScreen: View {
                                         }
                                         .tint(.green)
                                     }
+                                    .listRowBackground(Color.clear)
+                                    .listRowSeparator(.hidden)
+                                    .listRowInsets(EdgeInsets(top: 3, leading: Tokens.Spacing.s6, bottom: 3, trailing: Tokens.Spacing.s6))
                             }
                         } header: {
-                            HStack {
-                                Text(verbatim: entry.group.title)
-                                    .foregroundStyle(entry.group == .overdue ? colors.danger : colors.onSurfaceMuted)
-                                Text(entry.tasks.count, format: .number).foregroundStyle(colors.onSurfaceMuted)
-                                Spacer()
-                                if entry.group == .overdue, entry.tasks.count > 1 {
-                                    Button { entry.tasks.forEach(model.moveToToday) } label: { Text(k: "Move to today") }
-                                        .font(.caption)
+                            GroupHeader(group: entry.group, count: entry.tasks.count, isFolded: folded.contains(entry.group)) {
+                                withInkAnimation(Tokens.Motion.crossfade) {
+                                    if folded.contains(entry.group) { folded.remove(entry.group) } else { folded.insert(entry.group) }
                                 }
+                            } onMoveToToday: {
+                                entry.tasks.forEach(model.moveToToday)
                             }
                         }
+                        .listSectionSeparator(.hidden)
                     }
                 }
                 .listStyle(.plain)
+                .scrollContentBackground(.hidden)
                 .refreshable { await model.load() }
             }
         }
@@ -295,24 +307,42 @@ struct TasksScreen: View {
 
     private func header(_ model: TasksModel) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: savedView?.name ?? KL.tr("Tasks"))
-                    .font(.reading(.title, weight: .semibold))
+                    .font(.title.bold())
                     .foregroundStyle(colors.onSurface)
-                Text(k: "\(model.openCount) open")
-                    .font(.subheadline)
+                    .accessibilityAddTraits(.isHeader)
+                Text(verbatim: subtitle(model))
+                    .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
             }
             Spacer()
-            Button { saving = true } label: { KLabel("Save view", systemImage: "bookmark") }
-                .buttonStyle(.bordered)
-                .disabled(model.filter.isEmpty && savedView == nil)
+            // A saved view keeps the button, to rename or delete it.
+            if model.isFiltered || savedView != nil {
+                Button { saving = true } label: { KLabel("Save view", systemImage: "bookmark") }
+                    .buttonStyle(.inkBar)
+            }
+            Button {
+                withInkAnimation(Tokens.Motion.crossfade) { searching.toggle() }
+            } label: {
+                Image(systemName: "magnifyingglass")
+            }
+            .buttonStyle(.inkBar)
+            .accessibilityLabel(Text(k: "Search"))
             Button { adding = true } label: { KLabel("New task", systemImage: "plus") }
-                .buttonStyle(.inkProminent)
+                .buttonStyle(.inkBarProminent)
                 .accessibilityIdentifier("tasks.new")
         }
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.vertical, Tokens.Spacing.s3)
+        .overlay(alignment: .bottom) { Rectangle().fill(colors.outline.opacity(0.6)).frame(height: 1) }
+    }
+
+    /// "11 open, from 6 notes and files", "4 open, filtered" or "Saved view · 3 open".
+    private func subtitle(_ model: TasksModel) -> String {
+        if savedView != nil { return KL.tr("Saved view · \(model.openCount) open") }
+        if model.isFiltered { return KL.tr("\(model.openCount) open, filtered") }
+        return KL.tr("\(model.openCount) open, from \(model.sourceCount) notes and files")
     }
 }
 
@@ -321,17 +351,57 @@ struct TasksScreen: View {
 private struct FilterBar: View {
     @Bindable var model: TasksModel
     @Binding var showsDone: Bool
+    /// The search button in the title bar shows the filter field.
+    var searching: Bool
 
     @Environment(\.inkColors) private var colors
 
     var body: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            chips
+            Spacer(minLength: 0)
+            // Flow 9: how the rows of a group are ordered.
+            Text(k: model.byPriority ? "Sorted by priority" : "Sorted by date")
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .lineLimit(1)
+            Button {
+                model.byPriority.toggle()
+            } label: {
+                Image(systemName: "arrow.up.arrow.down")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurface)
+                    .frame(width: 36, height: 36)
+                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+                    .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(k: model.byPriority ? "Sort by date" : "Sort by priority"))
+        }
+        .padding(.horizontal, Tokens.Spacing.s6)
+        .padding(.vertical, Tokens.Spacing.s2)
+    }
+
+    private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Tokens.Spacing.s2) {
-                Image(systemName: "magnifyingglass").foregroundStyle(colors.onSurfaceMuted)
-                TextField(text: $model.filter.query) { Text(k: "Filter") }
-                    .frame(width: 140)
-                    .onSubmit { reload() }
-                chip(KL.tr("Source"), active: !model.sources.isEmpty) {
+                if searching {
+                    HStack(spacing: Tokens.Spacing.s2) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(colors.onSurfaceMuted)
+                        TextField(text: $model.filter.query) { Text(k: "Filter") }
+                            .frame(width: 140)
+                            .onSubmit { reload() }
+                    }
+                    .padding(.horizontal, Tokens.Spacing.s3)
+                    .frame(height: 36)
+                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+                    .transition(.inkFade)
+                }
+                chip(model.sources.isEmpty ? KL.tr("All sources") : model.sources.map(Self.sourceTitle).sorted().joined(separator: ", "),
+                     icon: "square.stack.3d.up", active: !model.sources.isEmpty) {
                     ForEach(TaskSource.allCases, id: \.self) { source in
                         Toggle(isOn: Binding(get: { model.sources.contains(source) },
                                              set: { on in if on { model.sources.insert(source) } else { model.sources.remove(source) } })) {
@@ -339,17 +409,17 @@ private struct FilterBar: View {
                         }
                     }
                 }
-                chip(KL.tr("Folder"), active: !model.filter.folders.isEmpty) {
+                chip(KL.tr("Folder"), icon: "folder", active: !model.filter.folders.isEmpty) {
                     ForEach(model.folders, id: \.self) { folder in
                         toggle(folder, in: \.folders)
                     }
                 }
-                chip(KL.tr("Tag"), active: !model.filter.tags.isEmpty) {
+                chip(KL.tr("Tag"), icon: "number", active: !model.filter.tags.isEmpty) {
                     ForEach(model.tags, id: \.self) { tag in
                         toggle(tag, in: \.tags)
                     }
                 }
-                chip(KL.tr("Priority"), active: !model.filter.priorities.isEmpty) {
+                chip(KL.tr("Priority"), icon: "flag", active: !model.filter.priorities.isEmpty) {
                     ForEach(1...5, id: \.self) { level in
                         Toggle(isOn: Binding(get: { model.filter.priorities.contains(level) }, set: { on in
                             if on { model.filter.priorities.append(level) } else { model.filter.priorities.removeAll { $0 == level } }
@@ -369,8 +439,7 @@ private struct FilterBar: View {
                         .font(.subheadline)
                 }
             }
-            .padding(.horizontal, Tokens.Spacing.s6)
-            .padding(.vertical, Tokens.Spacing.s2)
+            .padding(.vertical, Tokens.Spacing.s1)
         }
     }
 
@@ -387,20 +456,24 @@ private struct FilterBar: View {
         }
     }
 
-    private func chip<Content: View>(_ title: String, active: Bool, @ViewBuilder content: () -> Content) -> some View {
-        Menu {
+    /// A filter chip of flow 9: icon, name and a caret on the raised surface,
+    /// on the accent container while it filters.
+    private func chip<Content: View>(_ title: String, icon: String, active: Bool, @ViewBuilder content: () -> Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+        return Menu {
             content()
         } label: {
-            HStack(spacing: 4) {
-                Text(verbatim: title)
-                Image(systemName: "chevron.down").font(.caption2)
+            HStack(spacing: 6) {
+                Image(systemName: icon).font(.footnote)
+                Text(verbatim: title).lineLimit(1)
+                Image(systemName: "chevron.down").font(.caption2).foregroundStyle(active ? colors.onAccentContainer : colors.onSurfaceMuted)
             }
             .font(.subheadline.weight(.medium))
             .foregroundStyle(active ? colors.onAccentContainer : colors.onSurface)
-            .padding(.horizontal, 10)
-            .frame(height: 32)
-            .background(Capsule().fill(active ? colors.accentContainer : colors.surfaceRaised))
-            .overlay(Capsule().strokeBorder(colors.outline, lineWidth: active ? 0 : 1))
+            .padding(.horizontal, Tokens.Spacing.s3)
+            .frame(minHeight: 36)
+            .background(shape.fill(active ? colors.accentContainer : colors.surfaceRaised))
+            .overlay(shape.strokeBorder(colors.outline, lineWidth: active ? 0 : 1))
         }
     }
 
@@ -440,6 +513,57 @@ final class ReminderBell {
     }
 }
 
+/// A group's heading: the fold chevron, the name (Overdue in the danger
+/// color), the count, and "Move to today" on Overdue.
+private struct GroupHeader: View {
+    let group: TasksModel.Group
+    let count: Int
+    let isFolded: Bool
+    let onToggle: () -> Void
+    let onMoveToToday: () -> Void
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.layoutDirection) private var direction
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            Button(action: onToggle) {
+                HStack(spacing: Tokens.Spacing.s2) {
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .rotationEffect(.degrees(isFolded ? (direction == .rightToLeft ? 90 : -90) : 0))
+                    Text(verbatim: group.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(group == .overdue ? colors.danger : colors.onSurface)
+                    Text(count, format: .number)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(Text(k: isFolded ? "Folded" : "Unfolded"))
+            .accessibilityAddTraits(.isHeader)
+            Spacer()
+            if group == .overdue {
+                Button(action: onMoveToToday) { Text(k: "Move to today") }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.accent)
+                    .buttonStyle(.plain)
+                    .frame(minHeight: 36)
+            }
+        }
+        .textCase(nil)
+        .padding(.horizontal, Tokens.Spacing.s6)
+        .listRowInsets(EdgeInsets())
+        .background(colors.surface)
+    }
+}
+
+/// One task as a card of flow 9: the checkbox, the line with where it comes
+/// from under it, and at the end its repeat, reminder, date and priority.
 struct TaskRow: View {
     let task: TaskEntry
     var isSelected = false
@@ -453,61 +577,129 @@ struct TaskRow: View {
         return day < DayString.today
     }
 
+    private var dueColor: Color {
+        guard !task.done, let day = TasksModel.day(task) else { return colors.onSurfaceMuted }
+        if day < DayString.today { return colors.danger }
+        if day == DayString.today { return colors.accent }
+        return colors.onSurface
+    }
+
+    private var priorityColor: Color {
+        switch task.priority {
+        case 1, 2: colors.danger
+        case 3: colors.warning
+        default: Tokens.Ink.inkBlue
+        }
+    }
+
+    /// "School · Physics lab, line 19": the folder, then the note or file.
+    private var whereText: String {
+        let folder = LibraryPath.lastComponent(LibraryPath.parent(task.path))
+        // todo.txt keeps its extension, as in the sidebar.
+        let stem = task.source == .todotxt ? LibraryPath.lastComponent(task.path) : LibraryPath.stem(task.path)
+        let file = task.source == .notebook ? stem : KL.tr("\(stem), line \(task.line + 1)")
+        return folder.isEmpty ? file : folder + " · " + file
+    }
+
+    private var kindIcon: String {
+        switch task.source {
+        case .notebook: "pencil.tip"
+        case .markdown: "doc.text"
+        case .todotxt: "doc.plaintext"
+        }
+    }
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+        HStack(spacing: Tokens.Spacing.s2) {
             Button(action: onToggle) {
-                Image(systemName: task.done ? "checkmark.square.fill" : "square")
-                    .font(.title3)
-                    .foregroundStyle(task.done ? colors.onSurfaceMuted : colors.accent)
-                    .frame(width: 32, height: 32)
+                Group {
+                    if task.done {
+                        RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
+                            .fill(colors.accent)
+                            .overlay(Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(colors.onAccent))
+                    } else {
+                        RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
+                            .strokeBorder(colors.outlineStrong, lineWidth: 2)
+                    }
+                }
+                .frame(width: 22, height: 22)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             // Notebook checkboxes tick on their page (NotebookTasks), so they
             // toggle here too (LRN-01).
             .accessibilityLabel(Text(k: task.done ? "Mark as not done" : "Mark as done"))
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 1) {
                 // A checkbox whose label is only handwriting has no text yet.
-                Text(verbatim: task.text.isEmpty && task.source == .notebook ? CanvasL10n.tr("Checkbox") : task.text)
-                    .font(.reading(.body))
+                (Text(verbatim: task.text.isEmpty && task.source == .notebook ? CanvasL10n.tr("Checkbox") : task.text)
+                    + Text(verbatim: task.tags.prefix(2).map { " #" + $0 }.joined()).foregroundColor(colors.accent))
+                    .font(.body)
                     .foregroundStyle(task.done ? colors.onSurfaceMuted : colors.onSurface)
                     .strikethrough(task.done && KnowledgeSettings.shared.strikeChecked)
-                HStack(spacing: Tokens.Spacing.s2) {
-                    if task.priority > 0, task.priority < TaskLine.priorityMarks.count {
-                        Text(verbatim: TaskLine.priorityMarks[task.priority])
-                    }
-                    Text(verbatim: LibraryPath.stem(task.path))
-                        .lineLimit(1)
-                    if let rule = task.recurrence {
-                        Label { Text(verbatim: Recurrence.display(rule)) } icon: { Image(systemName: "repeat") }
-                    }
-                    if let reminder = task.reminder {
-                        Label { Text(verbatim: TaskDates.time(reminder)) } icon: {
-                            // Swings when the reminder was just set (design/motion.md, "Reminder").
-                            Image(systemName: "bell").inkBellSwing(ReminderBell.shared.task == task.id ? ReminderBell.shared.count : 0)
-                        }
-                    }
-                    ForEach(task.tags.prefix(2), id: \.self) { Text(verbatim: "#" + $0) }
+                Label { Text(verbatim: whereText).lineLimit(wrappingAtLargeSizes: 1) } icon: { Image(systemName: kindIcon) }
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .labelStyle(.titleAndIcon)
+            }
+            .padding(.vertical, 6)
+            Spacer(minLength: Tokens.Spacing.s2)
+            ViewThatFits(in: .horizontal) {
+                trailing
+                VStack(alignment: .trailing, spacing: 2) { trailing }
+            }
+            .font(.footnote.weight(.medium))
+        }
+        .padding(.leading, Tokens.Spacing.s1)
+        .padding(.trailing, Tokens.Spacing.s3)
+        .frame(minHeight: 60)
+        .background(shape.fill(isSelected ? colors.accentContainer.opacity(0.45) : colors.surfaceRaised))
+        .overlay { if isSelected { shape.strokeBorder(colors.accent, lineWidth: 1.5) } }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var trailing: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            if let rule = task.recurrence {
+                Label { Text(verbatim: Recurrence.display(rule)) } icon: { Image(systemName: "repeat") }
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .labelStyle(.titleAndIcon)
+            }
+            if let reminder = task.reminder {
+                Label { Text(verbatim: TaskDates.time(reminder)).foregroundStyle(colors.onSurface) } icon: {
+                    // Swings when the reminder was just set (design/motion.md, "Reminder").
+                    Image(systemName: "bell")
+                        .foregroundStyle(colors.accent)
+                        .inkBellSwing(ReminderBell.shared.task == task.id ? ReminderBell.shared.count : 0)
                 }
-                .font(.caption)
-                .foregroundStyle(colors.onSurfaceMuted)
                 .labelStyle(.titleAndIcon)
             }
-            Spacer(minLength: 0)
             Button(action: onDate) {
                 if let day = TasksModel.day(task) {
-                    Text(verbatim: TaskDates.display(day))
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(overdue ? colors.danger : colors.onSurfaceMuted)
+                    Label { Text(verbatim: TaskDates.display(day)) } icon: { Image(systemName: "calendar") }
+                        .foregroundStyle(dueColor)
+                        .fontWeight(overdue || day == DayString.today ? .semibold : .medium)
                 } else {
-                    Text(k: "Add date").font(.footnote).foregroundStyle(colors.accent)
+                    Label { Text(k: "Add date") } icon: { Image(systemName: "calendar") }
+                        .foregroundStyle(colors.onSurfaceMuted)
                 }
             }
+            .labelStyle(.titleAndIcon)
             .buttonStyle(.plain)
             .disabled(task.source == .notebook)
+            if task.priority > 0 {
+                Image(systemName: "flag.fill")
+                    .font(.caption)
+                    .foregroundStyle(priorityColor)
+                    .frame(width: 18)
+                    .accessibilityLabel(Text(verbatim: FilterBar.priorityTitle(task.priority)))
+            } else {
+                Color.clear.frame(width: 18, height: 1)
+            }
         }
-        .padding(.vertical, 4)
-        .listRowBackground(isSelected ? colors.accentContainer.opacity(0.5) : Color.clear)
-        .accessibilityElement(children: .combine)
+        .lineLimit(1)
     }
 }
 

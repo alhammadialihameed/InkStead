@@ -44,6 +44,7 @@ import { LibraryReadyCard } from './LibraryReadyCard';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { PlannerSpec } from '../canvas/CanvasApi';
 import { PlannerBuilder } from '../planner/PlannerBuilder';
+import { SamplePage } from './SamplePage';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { lockActionFor } from '../encryption/AppLockModel';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
@@ -766,7 +767,10 @@ export struct LibraryView {
             .height('100%')
             .justifyContent(FlexAlign.Center)
           }
-          if (showsCover(item)) {
+          if (item.kind === 'notebook' && item.path === DeviceSettings.sampleFolder() && item.encrypted !== true) {
+            // The sample shows its first page (flow 1, Q-UI-14).
+            SamplePage({ path: item.path, modifiedMs: item.modifiedMs })
+          } else if (showsCover(item)) {
             // M9: the notebook's cover over the plain tile, once it is drawn.
             NotebookCover({ item: item })
           }
