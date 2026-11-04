@@ -97,8 +97,15 @@ struct CardSideView: View {
     var prominent = true
     /// Cloze gaps (`[...]` on a front, `==…==` on a back) are boxed.
     var cloze = false
+    /// On a deck tile of the shelf: centred, in the size of a headline.
+    var tile = false
 
     @Environment(\.inkColors) private var colors
+
+    private var font: Font {
+        if tile { return .reading(.headline, weight: .semibold) }
+        return prominent ? .reading(size: 28, weight: .semibold, relativeTo: .title) : .reading(.title2, weight: .semibold)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
@@ -106,10 +113,10 @@ struct CardSideView: View {
                 switch piece {
                 case .text(let text):
                     Text(attributed(text))
-                        .font(prominent ? .reading(.title2, weight: .semibold) : .reading(.title3))
+                        .font(font)
                         .foregroundStyle(colors.onSurface)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: tile ? .center : .leading)
                 case .image(let target):
                     if let image = CardImageCache.shared.image(target, note: notePath, library: library) {
                         Image(uiImage: image)
@@ -118,7 +125,7 @@ struct CardSideView: View {
                             .frame(maxHeight: prominent ? 220 : 180)
                             .padding(Tokens.Spacing.s2)
                             .background(colors.page, in: RoundedRectangle(cornerRadius: Tokens.Radius.s))
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(maxWidth: .infinity, alignment: tile ? .center : .leading)
                             .accessibilityLabel(Text(s: "Handwriting"))
                     } else {
                         Label(target, systemImage: "photo")

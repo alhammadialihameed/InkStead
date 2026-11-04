@@ -153,6 +153,7 @@ struct SearchScreen: View {
     @State private var isSearching = false
     @State private var recent = RecentSearches.load()
     @FocusState private var fieldFocused: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -167,6 +168,8 @@ struct SearchScreen: View {
         .background(colors.surface)
         .navigationTitle(Text("Search"))
         .navigationBarTitleDisplayMode(.inline)
+        // The page shows "Search" itself, large, with the count beside it.
+        .toolbar(removing: .title)
         .task(id: "\(query)|\(kind.rawValue)|\(store.revision)|\(store.indexState.ready)") {
             await runSearch()
         }
@@ -175,6 +178,19 @@ struct SearchScreen: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            // "Search" and the count, as in the prototype's header.
+            HStack(alignment: .firstTextBaseline) {
+                Text("Search")
+                    .font(.title.bold())
+                    .foregroundStyle(colors.onSurface)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                if !trimmed.isEmpty, searchedQuery == trimmed {
+                    Text(verbatim: SearchL10n.format("%lld results", shownHits.count) + " " + SearchL10n.format("in %lld items", SearchGroup.group(shownHits).count))
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+            }
             HStack(spacing: Tokens.Spacing.s2) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -203,17 +219,22 @@ struct SearchScreen: View {
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Tokens.Spacing.s2) {
-                    ForEach(SearchSourceTab.allCases) { source in
-                        let count = source.count(in: results.hits)
-                        FilterChip(
-                            title: source.title, count: trimmed.isEmpty ? nil : count,
-                            isOn: tab == source, isDimmed: source != .all && count == 0 && !trimmed.isEmpty
-                        ) {
-                            tab = source
+                HStack(spacing: Tokens.Spacing.s3) {
+                    // The source tabs on one sunken track, the open one raised.
+                    HStack(spacing: Tokens.Spacing.s1) {
+                        ForEach(SearchSourceTab.allCases) { source in
+                            let count = source.count(in: results.hits)
+                            FilterChip(
+                                title: source.title, count: trimmed.isEmpty ? nil : count,
+                                isOn: tab == source, isDimmed: source != .all && count == 0 && !trimmed.isEmpty
+                            ) {
+                                tab = source
+                            }
+                            .accessibilityIdentifier("search.source.\(source.rawValue)")
                         }
-                        .accessibilityIdentifier("search.source.\(source.rawValue)")
                     }
+                    .padding(Tokens.Spacing.s1)
+                    .background(RoundedRectangle(cornerRadius: 13).fill(colors.surfaceSunken))
                     kindMenu
                 }
             }
@@ -222,9 +243,10 @@ struct SearchScreen: View {
                 pendingBanner
             }
         }
-        .padding(.horizontal, Tokens.Spacing.s4)
-        .padding(.vertical, Tokens.Spacing.s3)
-        .frame(maxWidth: 820)
+        .padding(.horizontal, 28)
+        .padding(.top, Tokens.Spacing.s4)
+        .padding(.bottom, Tokens.Spacing.s2)
+        .frame(maxWidth: 1100)
         .frame(maxWidth: .infinity)
     }
 
@@ -257,17 +279,18 @@ struct SearchScreen: View {
     }
 
     private var pendingBanner: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            ProgressView()
-                .controlSize(.small)
+        HStack(spacing: 10) {
+            Image(systemName: "text.viewfinder")
+                .font(.subheadline)
             Text(verbatim: SearchL10n.format("%lld pages are still being recognized. Results fill in as they finish.", results.pendingPages))
                 .font(.footnote)
-                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .foregroundStyle(colors.onSurface)
         .padding(.horizontal, Tokens.Spacing.s3)
-        .padding(.vertical, Tokens.Spacing.s2)
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceSunken))
+        .background(RoundedRectangle(cornerRadius: 12).fill(colors.warningContainer))
         .accessibilityIdentifier("search.pending")
     }
 
@@ -287,23 +310,28 @@ struct SearchScreen: View {
     }
 
     private var resultList: some View {
+        // The items as cards in two columns, each filled in turn like the prototype's.
         let groups = SearchGroup.group(shownHits)
-        return List {
-            Section {
-                ForEach(groups) { group in
-                    SearchGroupView(group: group, onOpen: open)
-                        .listRowBackground(colors.surface)
-                        .listRowSeparatorTint(colors.outline)
+        return GeometryReader { proxy in
+            let columns = proxy.size.width >= 700 && !dynamicTypeSize.isAccessibilitySize ? 2 : 1
+            ScrollView {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(0..<columns, id: \.self) { column in
+                        LazyVStack(spacing: 14) {
+                            ForEach(Array(groups.enumerated()).filter { $0.offset % columns == column }, id: \.element.id) { _, group in
+                                SearchGroupView(group: group, onOpen: open)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .top)
+                    }
                 }
-            } header: {
-                Text(verbatim: SearchL10n.format("%lld results", shownHits.count) + " " + SearchL10n.format("in %lld items", groups.count))
-                    .font(.footnote)
-                    .foregroundStyle(colors.onSurfaceMuted)
+                .padding(.horizontal, 28)
+                .padding(.vertical, Tokens.Spacing.s3)
+                .frame(maxWidth: 1100)
+                .frame(maxWidth: .infinity)
             }
+            .scrollDismissesKeyboard(.immediately)
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .scrollDismissesKeyboard(.immediately)
         .accessibilityIdentifier("search.results")
     }
 
@@ -412,6 +440,7 @@ struct SearchScreen: View {
     }
 }
 
+/// A source tab: raised on the track when open, with its count.
 private struct FilterChip: View {
     let title: String
     var count: Int?
@@ -423,20 +452,28 @@ private struct FilterChip: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: Tokens.Spacing.s1) {
+            HStack(spacing: 6) {
                 Text(verbatim: title)
+                    .fontWeight(.semibold)
                 if let count {
                     Text(verbatim: "\(count)")
-                        .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurfaceMuted)
+                        .fontWeight(.medium)
+                        .foregroundStyle(colors.onSurfaceMuted)
                 }
             }
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
+            .font(.subheadline)
+            .foregroundStyle(colors.onSurface)
             .padding(.horizontal, Tokens.Spacing.s3)
-            .frame(height: 32)
-            .background(Capsule().fill(isOn ? colors.accentContainer : colors.surfaceRaised))
-            .overlay(Capsule().strokeBorder(isOn ? Color.clear : colors.outline, lineWidth: 1))
+            .frame(minHeight: 36)
+            .background {
+                if isOn {
+                    RoundedRectangle(cornerRadius: Tokens.Radius.m)
+                        .fill(colors.surfaceRaised)
+                        .shadow(color: .black.opacity(0.08), radius: 1.5, y: 1)
+                }
+            }
             .opacity(isDimmed ? 0.5 : 1)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -456,16 +493,19 @@ private struct SearchGroupView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+        VStack(alignment: .leading, spacing: 10) {
             Button {
                 if let first = group.hits.first { onOpen(first) }
             } label: {
-                HStack(spacing: Tokens.Spacing.s2) {
+                HStack(spacing: 10) {
                     Image(systemName: group.kind.systemImage)
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.accent)
+                        .frame(width: 34, height: 34)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.accentContainer.opacity(0.5)))
                     VStack(alignment: .leading, spacing: 0) {
                         Text(verbatim: group.title)
-                            .font(.body.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
                             .lineLimit(wrappingAtLargeSizes: 1)
                         let folder = LibraryPath.parent(group.path)
@@ -477,32 +517,37 @@ private struct SearchGroupView: View {
                         }
                     }
                     Spacer(minLength: 0)
+                    if snippets.count > 3 {
+                        Text(verbatim: SearchL10n.format("%lld more", snippets.count - 3))
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(colors.accent)
+                    }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("search.result")
 
-            ForEach(snippets.prefix(3)) { hit in
-                Button {
-                    onOpen(hit)
-                } label: {
-                    SourceHitRow(hit: hit)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.leading, 28)
-                        .contentShape(Rectangle())
+            VStack(spacing: 6) {
+                ForEach(snippets.prefix(3)) { hit in
+                    Button {
+                        onOpen(hit)
+                    } label: {
+                        SourceHitRow(hit: hit)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, Tokens.Spacing.s2)
+                            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surface))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("search.hit.\(hit.source.rawValue)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("search.hit.\(hit.source.rawValue)")
-            }
-            if snippets.count > 3 {
-                Text(verbatim: SearchL10n.format("%lld more", snippets.count - 3))
-                    .font(.caption)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .padding(.leading, 28)
             }
         }
-        .padding(.vertical, Tokens.Spacing.s1)
+        .padding(Tokens.Spacing.s3)
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.l).fill(colors.surfaceRaised))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).strokeBorder(colors.outline.opacity(0.7)))
     }
 }
 
@@ -513,11 +558,12 @@ private struct SourceHitRow: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
             HStack(spacing: Tokens.Spacing.s1) {
                 Image(systemName: SearchHitLabel.systemImage(hit.source))
                     .font(.caption)
                     .foregroundStyle(colors.accent)
+                    .accessibilityHidden(true)
                 Text(verbatim: SearchHitLabel.text(hit))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -549,7 +595,7 @@ struct HighlightedSnippet: View {
     var body: some View {
         Text(attributed)
             .font(.subheadline)
-            .foregroundStyle(colors.onSurfaceMuted)
+            .foregroundStyle(colors.onSurface)
             .lineLimit(lineLimit)
             .multilineTextAlignment(.leading)
     }
@@ -559,8 +605,9 @@ struct HighlightedSnippet: View {
         for part in SnippetText.parts(snippet) {
             var piece = AttributedString(part.text)
             if part.isMatch {
-                piece.foregroundColor = colors.onSurface
-                piece.backgroundColor = Tokens.Ink.hlYellow.opacity(0.45)
+                // Dark ink on the yellow mark in every theme, for contrast.
+                piece.foregroundColor = Tokens.Ink.inkBlack
+                piece.backgroundColor = Tokens.Ink.hlYellow
                 piece.inlinePresentationIntent = .stronglyEmphasized
             }
             result.append(piece)
