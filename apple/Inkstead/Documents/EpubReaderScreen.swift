@@ -650,8 +650,10 @@ struct EpubReaderView: View {
                 .accessibilityHidden(true)
             }
             .popover(isPresented: $showsTypography, arrowEdge: .top) {
+                // The panel reports its own height, so the popover hugs it
+                // and only scrolls when the window is too short for it.
                 EpubTypographyPanel(model: model)
-                    .frame(minWidth: 340, idealWidth: 380, minHeight: 560, idealHeight: 680)
+                    .frame(minWidth: 340, idealWidth: 380)
                     .presentationCompactAdaptation(.sheet)
                     .inkThemed()
             }
@@ -1222,10 +1224,15 @@ struct EpubTypographyPanel: View {
     @Bindable var model: EpubReaderModel
 
     @Environment(\.inkColors) private var colors
+    /// The content's height, so the popover can size to it.
+    @State private var contentHeight: CGFloat = 0
+    /// The narrowest font or theme card; it grows with the text size, so
+    /// large text gets fewer, wider cards rather than cut names.
+    @ScaledMetric(relativeTo: .caption) private var cardMinWidth: CGFloat = 62
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                 Text("Text and display")
                     .font(.headline)
                     .foregroundStyle(colors.onSurface)
@@ -1242,7 +1249,7 @@ struct EpubTypographyPanel: View {
                     }
                 }
                 section("Font") {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: Tokens.Spacing.s2)], spacing: Tokens.Spacing.s2) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: cardMinWidth), spacing: Tokens.Spacing.s2)], spacing: Tokens.Spacing.s2) {
                         ForEach(EpubLayout.Font.allCases) { font in
                             fontCard(font)
                         }
@@ -1287,15 +1294,20 @@ struct EpubTypographyPanel: View {
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurface)
                 section("Theme") {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: Tokens.Spacing.s2)], spacing: Tokens.Spacing.s2) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: cardMinWidth), spacing: Tokens.Spacing.s2)],
+                              alignment: .leading, spacing: Tokens.Spacing.s2) {
                         ForEach([EpubTheme.light, .sepia, .dark, .black, .auto]) { theme in
                             themeCard(theme)
                         }
                     }
                 }
             }
-            .padding(Tokens.Spacing.s4)
+            .padding(.horizontal, Tokens.Spacing.s4)
+            .padding(.vertical, Tokens.Spacing.s3)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(idealHeight: contentHeight > 0 ? contentHeight : 640)
         .background(colors.surfaceRaised)
         .accessibilityIdentifier("epub.typographyPanel")
     }
@@ -1339,10 +1351,11 @@ struct EpubTypographyPanel: View {
                 Text(font.title)
                     .font(.caption2)
                     .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.8)
             }
-            .frame(maxWidth: .infinity, minHeight: 60)
+            .frame(maxWidth: .infinity, minHeight: 56)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surface))
             .overlay(
                 RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
@@ -1373,19 +1386,21 @@ struct EpubTypographyPanel: View {
                 Text(verbatim: "Aa")
                     .font(.system(.title3, design: .serif))
                     .foregroundStyle(shown.text)
-                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
                     .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(shown.background))
                     .overlay(
                         RoundedRectangle(cornerRadius: Tokens.Radius.m)
                             .strokeBorder(selected ? colors.accent : colors.outline, lineWidth: selected ? 2 : 1)
                     )
+                // "Like the app" takes two lines rather than being cut.
                 Text(theme.title)
                     .font(.caption)
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxHeight: .infinity, alignment: .top)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
