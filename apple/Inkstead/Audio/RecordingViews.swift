@@ -109,6 +109,28 @@ struct RecordingCard: View {
     private var large: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
+        // At the accessibility text sizes the card can be taller than the
+        // popover may grow; then it scrolls.
+        ViewThatFits(in: .vertical) {
+            card
+            ScrollView { card }
+        }
+        .frame(width: large ? 520 : 380)
+        .alert(Text(audio: "Name this moment"), isPresented: Binding(get: { naming != nil || newMark }, set: { if !$0 { naming = nil; newMark = false } })) {
+            TextField(AudioL10n.tr("Name"), text: $name)
+            Button(L10n.tr("Cancel"), role: .cancel) {}
+            Button(AudioL10n.tr("Save")) {
+                let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let mark = naming {
+                    recorder.rename(mark, to: label)
+                } else {
+                    _ = recorder.mark(label: label)
+                }
+            }
+        }
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 PulsingDot(color: colors.danger, size: 10, pulses: !recorder.isPaused)
@@ -203,19 +225,6 @@ struct RecordingCard: View {
             .padding(.top, 8)
         }
         .padding(14)
-        .frame(width: large ? 520 : 380)
-        .alert(Text(audio: "Name this moment"), isPresented: Binding(get: { naming != nil || newMark }, set: { if !$0 { naming = nil; newMark = false } })) {
-            TextField(AudioL10n.tr("Name"), text: $name)
-            Button(L10n.tr("Cancel"), role: .cancel) {}
-            Button(AudioL10n.tr("Save")) {
-                let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                if let mark = naming {
-                    recorder.rename(mark, to: label)
-                } else {
-                    _ = recorder.mark(label: label)
-                }
-            }
-        }
     }
 
     private var stateLine: String {
