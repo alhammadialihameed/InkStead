@@ -91,7 +91,6 @@
     <string name="audio_deleted">نُقل إلى سلة المهملات لمدة 30 يومًا.</string>
     <string name="audio_not_on_device">هذا التسجيل غير موجود على هذا الجهاز.</string>
     <string name="audio_tap_while_recording">جارٍ التسجيل. اضغط على الخطوط بعد الإيقاف لسماعها.</string>
-    <string name="audio_tap_tip">يُشغَّل من %1$s، قبل %2$d ثوانٍ من كتابتك لهذا. اضغط مطولًا للمزيد.</string>
     <string name="audio_written_at">كُتب عند %1$s · %2$s</string>
     <string name="audio_play_from_here">التشغيل من هنا</string>
     <string name="audio_copy_time_link">نسخ رابط الوقت</string>
@@ -123,4 +122,14 @@
         <item quantity="many">%1$d تسجيلًا في هذا الدفتر</item>
         <item quantity="other">%1$d تسجيل في هذا الدفتر</item>
     </plurals>
+    <!-- التدفق 5 (التسجيل والمشغّل والنص المفرّغ). -->
+    <string name="audio_tap_tip">يُشغَّل من %1$s، قبل %2$d ثوانٍ من كتابتك لهذا. اضغط مطولًا للمزيد.</string>
+    <string name="audio_saved_transcribing">تم حفظ التسجيل (%1$s). يُفرَّغ على هذا الجهاز، ولا يغادره شيء.</string>
+    <string name="audio_show_in_transcript">إظهار في النص المفرّغ</string>
+    <string name="audio_select_strokes">تحديد الخطوط</string>
+    <string name="audio_make_flashcard">إنشاء بطاقة</string>
+    <string name="audio_written_chip">كُتب عند %1$s</string>
+    <string name="audio_said_chip">قيل عند %1$s</string>
+    <string name="audio_play_part">تشغيل هذا الجزء</string>
+    <string name="audio_clear_selection">مسح التحديد</string>
 </resources>

@@ -128,4 +128,50 @@
     <string name="voice_live_listening">Aan het luisteren…</string>
     <string name="voice_live_label">Live transcript</string>
     <string name="voice_live_paused">Live transcript gepauzeerd om batterij te sparen</string>
+    <!-- Flow 5: het transcriptpaneel en spraaknotities. -->
+    <string name="transcript_close">Transcript sluiten</string>
+    <string name="transcript_on_device">Op dit apparaat</string>
+    <string name="transcript_still">Nog bezig met uitschrijven, %1$d%% klaar</string>
+    <string name="transcript_transcribing_here">Wordt uitgeschreven op dit apparaat</string>
+    <string name="transcript_read_ready">Er gaat niets van het apparaat af. Wat klaar is, kun je al lezen.</string>
+    <string name="transcript_speakers">Sprekers</string>
+    <string name="transcript_tap_to_name">Tik om te benoemen</string>
+    <string name="transcript_name_speaker">Geef deze spreker een naam</string>
+    <string name="transcript_speaker_name">Naam van de spreker</string>
+    <string name="transcript_suggest_teacher">Docent</string>
+    <string name="transcript_suggest_me">Ik</string>
+    <string name="transcript_suggest_guest">Gast</string>
+    <plurals name="transcript_speaker_parts">
+        <item quantity="one">%1$s praat in %2$d deel van deze opname.</item>
+        <item quantity="other">%1$s praat in %2$d delen van deze opname.</item>
+    </plurals>
+    <plurals name="transcript_rename_all">
+        <item quantity="one">Alle %1$d hernoemen</item>
+        <item quantity="other">Alle %1$d hernoemen</item>
+    </plurals>
+    <plurals name="transcript_renamed">
+        <item quantity="one">Hernoemd in %1$d deel</item>
+        <item quantity="other">Hernoemd in alle %1$d delen</item>
+    </plurals>
+    <plurals name="transcript_passages">
+        <item quantity="one">Met wat er gezegd werd terwijl je dit schreef</item>
+        <item quantity="other">Met de %1$d stukken die gezegd werden terwijl je dit schreef</item>
+    </plurals>
+    <string name="transcript_nothing_said">Er werd niets gezegd bij deze lijnen</string>
+    <string name="transcript_copy">Kopiëren</string>
+    <string name="transcript_play">Afspelen</string>
+    <plurals name="transcript_copied">
+        <item quantity="one">%1$d stuk gekopieerd.</item>
+        <item quantity="other">%1$d stukken gekopieerd.</item>
+    </plurals>
+    <string name="transcript_ready">Transcript klaar. Tik op een woord om daarheen te springen.</string>
+    <string name="voice_live_final">Live transcript, de definitieve tekst bij verzenden</string>
+    <string name="voice_release_cancel">Laat hier los om te annuleren</string>
+    <string name="voice_lock">Vastzetten</string>
+    <string name="voice_locked_toast">Vastgezet. Praat zonder handen en tik dan op verzenden.</string>
+    <string name="voice_discarded">Opname weggegooid.</string>
+    <string name="voice_waiting_title">Uitschrijven wacht op een spraakmodel</string>
+    <string name="voice_waiting_body">De audio is bewaard. Download één keer een model en elke notitie wordt offline uitgeschreven.</string>
+    <string name="voice_not_transcribed">Nog niet uitgeschreven</string>
+    <string name="voice_accurate">Nauwkeurig</string>
 </resources>

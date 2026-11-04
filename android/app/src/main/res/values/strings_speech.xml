@@ -128,4 +128,50 @@
     <string name="voice_live_listening">Listening…</string>
     <string name="voice_live_label">Live transcript</string>
     <string name="voice_live_paused">Live transcript paused to save battery</string>
+    <!-- Flow 5: the transcript panel and voice notes. -->
+    <string name="transcript_close">Close transcript</string>
+    <string name="transcript_on_device">On this device</string>
+    <string name="transcript_still">Still transcribing, %1$d%% ready</string>
+    <string name="transcript_transcribing_here">Transcribing on this device</string>
+    <string name="transcript_read_ready">Nothing leaves the device. You can read what is ready.</string>
+    <string name="transcript_speakers">Speakers</string>
+    <string name="transcript_tap_to_name">Tap to name</string>
+    <string name="transcript_name_speaker">Name this speaker</string>
+    <string name="transcript_speaker_name">Speaker name</string>
+    <string name="transcript_suggest_teacher">Teacher</string>
+    <string name="transcript_suggest_me">Me</string>
+    <string name="transcript_suggest_guest">Guest</string>
+    <plurals name="transcript_speaker_parts">
+        <item quantity="one">%1$s talks in %2$d part of this recording.</item>
+        <item quantity="other">%1$s talks in %2$d parts of this recording.</item>
+    </plurals>
+    <plurals name="transcript_rename_all">
+        <item quantity="one">Rename all %1$d</item>
+        <item quantity="other">Rename all %1$d</item>
+    </plurals>
+    <plurals name="transcript_renamed">
+        <item quantity="one">Renamed in %1$d part</item>
+        <item quantity="other">Renamed in all %1$d parts</item>
+    </plurals>
+    <plurals name="transcript_passages">
+        <item quantity="one">With the passage spoken while you wrote this</item>
+        <item quantity="other">With the %1$d passages spoken while you wrote this</item>
+    </plurals>
+    <string name="transcript_nothing_said">Nothing was said near these strokes</string>
+    <string name="transcript_copy">Copy</string>
+    <string name="transcript_play">Play</string>
+    <plurals name="transcript_copied">
+        <item quantity="one">Copied %1$d passage.</item>
+        <item quantity="other">Copied %1$d passages.</item>
+    </plurals>
+    <string name="transcript_ready">Transcript ready. Tap any word to jump there.</string>
+    <string name="voice_live_final">Live transcript, final text when you send</string>
+    <string name="voice_release_cancel">Release here to cancel</string>
+    <string name="voice_lock">Lock</string>
+    <string name="voice_locked_toast">Locked. Talk hands-free, then tap send.</string>
+    <string name="voice_discarded">Recording discarded.</string>
+    <string name="voice_waiting_title">Transcription is waiting for a speech model</string>
+    <string name="voice_waiting_body">The audio is saved. Download a model once and every note is transcribed offline.</string>
+    <string name="voice_not_transcribed">Not transcribed yet</string>
+    <string name="voice_accurate">Accurate</string>
 </resources>

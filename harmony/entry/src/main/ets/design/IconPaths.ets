@@ -105,6 +105,10 @@ export class IconPaths {
   // stand-in
   static readonly sparkle: string = 'M 12 3.5 L 13.6 10.4 L 20.5 12 L 13.6 13.6 L 12 20.5 L 10.4 13.6 L 3.5 12 L 10.4 10.4 Z';
   // stand-in
+  // The inbox (flow 5, voice notes conversations): a tray.
+  static readonly inbox: string = 'M 3.5 13.5 L 6 5.5 L 18 5.5 L 20.5 13.5 L 20.5 19.5 L 3.5 19.5 Z M 3.5 13.5 L 8.5 13.5 L 9.5 16 L 14.5 16 L 15.5 13.5 L 20.5 13.5';
+  // The transcript (flow 5): a page with lines.
+  static readonly transcript: string = 'M 6.5 3.5 L 17.5 3.5 C 18.881 3.5 20 4.619 20 6 L 20 18 C 20 19.381 18.881 20.5 17.5 20.5 L 6.5 20.5 C 5.119 20.5 4 19.381 4 18 L 4 6 C 4 4.619 5.119 3.5 6.5 3.5 Z M 8 8 L 16 8 M 8 12 L 16 12 M 8 16 L 13 16';
   static readonly waveform: string = 'M 4 12 L 7 12 L 9 6.5 L 12 17.5 L 15 9.5 L 17 14.5 L 20 12';
   static readonly play: string = 'M 8 5.5 L 18 12 L 8 18.5 Z';
   static readonly pause: string = 'M 8.5 5.5 L 11 5.5 L 11 18.5 L 8.5 18.5 Z M 13 5.5 L 15.5 5.5 L 15.5 18.5 L 13 18.5 Z';

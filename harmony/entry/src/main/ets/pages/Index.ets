@@ -85,6 +85,8 @@ struct Index {
   /** M8: the share sheet of the open library (CollabCenter.openShareSheet). */
   @State shareSheet: boolean = false;
   @StorageProp('inkstead.shareSheet') @Watch('onShareSheet') shareSheetRequest: number = 0;
+  /** Flow 5: "Open settings" from the transcript or a voice note waiting for a speech model. */
+  @StorageProp('inkstead.openSettings') @Watch('onOpenSettingsRequest') openSettingsRequest: number = 0;
   @StorageProp('inkstead.librarySwitched') @Watch('libraryReplaced') librarySwitched: number = 0;
   /** Settings › Backup (M8), and 'main' or 'restore' inside it. */
   @State showBackup: boolean = false;
@@ -544,6 +546,13 @@ struct Index {
     .backgroundColor(inkColors(this.colorMode).surface)
     .hitTestBehavior(HitTestMode.Block)
     .id('appLockCapture')
+  }
+
+  onOpenSettingsRequest(): void {
+    if (this.openSettingsRequest > 0) {
+      this.settingsPage = '';
+      this.showSettings = true;
+    }
   }
 
   onShareSheet(): void {

@@ -136,4 +136,70 @@
     <string name="voice_live_listening">جارٍ الاستماع…</string>
     <string name="voice_live_label">النص المباشر</string>
     <string name="voice_live_paused">توقف النص المباشر مؤقتًا لتوفير البطارية</string>
+    <!-- التدفق 5: لوحة النص المفرّغ والملاحظات الصوتية. -->
+    <string name="transcript_close">إغلاق النص المفرّغ</string>
+    <string name="transcript_on_device">على هذا الجهاز</string>
+    <string name="transcript_still">ما زال التفريغ جاريًا، جاهز %1$d%%</string>
+    <string name="transcript_transcribing_here">جارٍ التفريغ على هذا الجهاز</string>
+    <string name="transcript_read_ready">لا يغادر شيء الجهاز. يمكنك قراءة ما صار جاهزًا.</string>
+    <string name="transcript_speakers">المتحدثون</string>
+    <string name="transcript_tap_to_name">انقر للتسمية</string>
+    <string name="transcript_name_speaker">سمِّ هذا المتحدث</string>
+    <string name="transcript_speaker_name">اسم المتحدث</string>
+    <string name="transcript_suggest_teacher">المعلّم</string>
+    <string name="transcript_suggest_me">أنا</string>
+    <string name="transcript_suggest_guest">ضيف</string>
+    <plurals name="transcript_speaker_parts">
+        <item quantity="zero">لا يتحدث %1$s في أي جزء من هذا التسجيل.</item>
+        <item quantity="one">يتحدث %1$s في جزء واحد من هذا التسجيل.</item>
+        <item quantity="two">يتحدث %1$s في جزأين من هذا التسجيل.</item>
+        <item quantity="few">يتحدث %1$s في %2$d أجزاء من هذا التسجيل.</item>
+        <item quantity="many">يتحدث %1$s في %2$d جزءًا من هذا التسجيل.</item>
+        <item quantity="other">يتحدث %1$s في %2$d جزء من هذا التسجيل.</item>
+    </plurals>
+    <plurals name="transcript_rename_all">
+        <item quantity="zero">إعادة التسمية</item>
+        <item quantity="one">إعادة تسمية الجزء</item>
+        <item quantity="two">إعادة تسمية الجزأين</item>
+        <item quantity="few">إعادة تسمية الأجزاء الـ%1$d</item>
+        <item quantity="many">إعادة تسمية الأجزاء الـ%1$d</item>
+        <item quantity="other">إعادة تسمية الأجزاء الـ%1$d</item>
+    </plurals>
+    <plurals name="transcript_renamed">
+        <item quantity="zero">لم تُغيَّر أي أجزاء</item>
+        <item quantity="one">أُعيدت التسمية في جزء واحد</item>
+        <item quantity="two">أُعيدت التسمية في الجزأين</item>
+        <item quantity="few">أُعيدت التسمية في الأجزاء الـ%1$d كلها</item>
+        <item quantity="many">أُعيدت التسمية في الأجزاء الـ%1$d كلها</item>
+        <item quantity="other">أُعيدت التسمية في الأجزاء الـ%1$d كلها</item>
+    </plurals>
+    <plurals name="transcript_passages">
+        <item quantity="zero">لم يُقل شيء أثناء كتابتك لهذا</item>
+        <item quantity="one">مع ما قيل أثناء كتابتك لهذا</item>
+        <item quantity="two">مع المقطعين اللذين قيلا أثناء كتابتك لهذا</item>
+        <item quantity="few">مع المقاطع الـ%1$d التي قيلت أثناء كتابتك لهذا</item>
+        <item quantity="many">مع المقاطع الـ%1$d التي قيلت أثناء كتابتك لهذا</item>
+        <item quantity="other">مع المقاطع الـ%1$d التي قيلت أثناء كتابتك لهذا</item>
+    </plurals>
+    <string name="transcript_nothing_said">لم يُقل شيء قرب هذه الخطوط</string>
+    <string name="transcript_copy">نسخ</string>
+    <string name="transcript_play">تشغيل</string>
+    <plurals name="transcript_copied">
+        <item quantity="zero">لم يُنسخ شيء.</item>
+        <item quantity="one">نُسخ مقطع واحد.</item>
+        <item quantity="two">نُسخ مقطعان.</item>
+        <item quantity="few">نُسخت %1$d مقاطع.</item>
+        <item quantity="many">نُسخ %1$d مقطعًا.</item>
+        <item quantity="other">نُسخ %1$d مقطع.</item>
+    </plurals>
+    <string name="transcript_ready">النص المفرّغ جاهز. انقر أي كلمة للانتقال إليها.</string>
+    <string name="voice_live_final">نص مباشر، والنص النهائي عند الإرسال</string>
+    <string name="voice_release_cancel">أفلِت هنا للإلغاء</string>
+    <string name="voice_lock">قفل</string>
+    <string name="voice_locked_toast">مقفل. تحدّث دون يدين ثم انقر إرسال.</string>
+    <string name="voice_discarded">أُهمل التسجيل.</string>
+    <string name="voice_waiting_title">التفريغ ينتظر نموذج كلام</string>
+    <string name="voice_waiting_body">الصوت محفوظ. نزّل نموذجًا مرة واحدة وتُفرَّغ كل ملاحظة دون اتصال.</string>
+    <string name="voice_not_transcribed">لم يُفرَّغ بعد</string>
+    <string name="voice_accurate">دقيق</string>
 </resources>

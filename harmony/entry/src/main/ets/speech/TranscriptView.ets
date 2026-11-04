@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { InkLibrary, SpeechJob, TranscriptCue, TranscriptInfo, TranscriptMatch } from 'libinkstead_ohos.so';
+import { InkLibrary, SpeechJob, TranscriptCue, TranscriptInfo, TranscriptMatch, TranscriptSpeaker } from 'libinkstead_ohos.so';
 import { hasAudioDecoder } from '../audio/AudioDecoder';
 import { mmss } from '../audio/AudioModel';
 import { edges } from '../common/Format';
@@ -8,6 +8,8 @@ import { appLibrary } from '../core/CoreBridge';
 import { ReadingFont } from '../design/ReadingFont';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { InkIcon } from '../components/InkIcon';
+import { IconPaths } from '../design/IconPaths';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { cueText, isRtl, positionAt, WordRef } from './SpeechModel';
 
@@ -22,13 +24,15 @@ class CueWord {
   atMs: number;
   low: boolean;
   here: boolean;
+  future: boolean;
 
-  constructor(key: string, text: string, atMs: number, low: boolean, here: boolean) {
+  constructor(key: string, text: string, atMs: number, low: boolean, here: boolean, future: boolean) {
     this.key = key;
     this.text = text;
     this.atMs = atMs;
     this.low = low;
     this.here = here;
+    this.future = future;
   }
 }
 
@@ -97,31 +101,36 @@ export struct TranscriptView {
         ForEach(this.cues(), (cue: TranscriptCue) => {
           Column({ space: 2 }) {
             if (cue.newParagraph) {
+              // Flow 5: the speaker's dot and name, then the time at the end.
               Row({ space: Spacing.s2 }) {
                 if (cue.speakerName !== null) {
+                  Circle().width(8).height(8).fill(this.speakerColor(cue.speaker))
                   Text(cue.speakerName)
                     .fontSize(TypeSize.caption)
                     .fontWeight(FontWeights.title)
-                    .fontColor(this.c().accent)
+                    .fontColor(this.speakerColor(cue.speaker))
                 }
+                Blank().layoutWeight(1)
                 Text(mmss(cue.startMs))
                   .fontSize(TypeSize.caption)
                   .fontColor(this.c().onSurfaceMuted)
               }
+              .width('100%')
             }
             Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(this.wordsOf(cue), (w: CueWord) => {
                 Text(w.text)
-                  .fontSize(TypeSize.subhead)
+                  .fontSize(16)
+                  .lineHeight(26)
                   .fontFamily(ReadingFont.REGULAR)
-                  .fontColor(w.here ? this.c().onAccentContainer : this.c().onSurface)
-                  .backgroundColor(w.here ? this.c().accentContainer : Color.Transparent)
+                  .fontColor(w.here ? this.c().onAccent : (w.future ? this.c().onSurfaceMuted : this.c().onSurface))
+                  .backgroundColor(w.here ? this.c().accent : Color.Transparent)
                   .decoration({ type: w.low ? TextDecorationType.Underline : TextDecorationType.None,
-                    color: this.c().outlineStrong })
-                  .borderRadius(3)
-                  .padding(edges(1, 3, 0, 0))
+                    color: this.c().warning })
+                  .borderRadius(5)
+                  .padding(edges(w.here ? 3 : 1, 3, 0, 0))
                   .onClick(() => this.onSeek(w.atMs))
-              }, (w: CueWord) => `${w.key}:${w.here}`)
+              }, (w: CueWord) => `${w.key}:${w.here}:${w.future}`)
             }
             .direction(isRtl(cueText(cue)) ? Direction.Rtl : Direction.Ltr)
           }
@@ -141,16 +150,35 @@ export struct TranscriptView {
   @Builder
   empty() {
     if (this.jobState() === 'queued' || this.jobState() === 'running' || this.jobState() === 'paused') {
-      Row({ space: Spacing.s2 }) {
-        LoadingProgress().width(16).height(16).color(this.c().accent)
-        Text($r('app.string.voice_transcribing'))
+      // Flow 5: what is being transcribed here, how far it is, and that nothing leaves the device.
+      Column({ space: Spacing.s2 }) {
+        Row({ space: 10 }) {
+          InkIcon({ path: IconPaths.waveform, color: this.c().accent, iconSize: 18 })
+          Text($r('app.string.transcript_transcribing_here'))
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.title)
+            .fontColor(this.c().onAccentContainer)
+            .layoutWeight(1)
+          Text(`${this.percent()}%`)
+            .fontSize(TypeSize.caption)
+            .fontColor(this.c().onAccentContainer)
+        }
+        .width('100%')
+        Progress({ value: this.percent(), total: 100, type: ProgressType.Linear })
+          .color(this.c().accent)
+          .width('100%')
+        Text($r('app.string.transcript_read_ready'))
           .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurfaceMuted)
+          .fontColor(this.c().onAccentContainer)
       }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .padding(edges(14, 14, 12, 12))
+      .borderRadius(14)
+      .backgroundColor(this.c().accentContainer)
+      .id('transcribingCard')
     } else if (this.jobState() === 'waitingmodel') {
-      Text($r('app.string.speech_waiting_model'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
+      WaitingForModel()
     } else if (hasAudioDecoder()) {
       Row({ space: Spacing.s2 }) {
         Text($r('app.string.transcript_none'))
@@ -172,6 +200,19 @@ export struct TranscriptView {
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
     }
+  }
+
+  private percent(): number {
+    const j = this.job;
+    return j === null || j.durationMs <= 0 ? 0 : Math.min(100, Math.max(0, Math.round(j.doneMs * 100 / j.durationMs)));
+  }
+
+  /** The speaker colors in order: the accent, then the warning hue (the prototype's brown). */
+  private speakerColor(key: string | null): ResourceColor {
+    const t = this.transcript;
+    const i = t === null || key === null ? 0 : Math.max(0, t.speakers.findIndex((s: TranscriptSpeaker) => s.key === key));
+    const colors: ResourceColor[] = [this.c().accent, this.c().warning, this.c().success, this.c().danger];
+    return colors[i % colors.length];
   }
 
   private jobState(): string {
@@ -201,7 +242,8 @@ export struct TranscriptView {
     for (let w = 0; w < cue.words.length; w++) {
       const word = cue.words[w];
       const here = now !== null && now.cue === c && now.word === w;
-      out.push(new CueWord(`${cue.index}.${w}`, word.text, word.atMs, word.lowConfidence, here));
+      const future = this.playing && now !== null && c > now.cue;
+      out.push(new CueWord(`${cue.index}.${w}`, word.text, word.atMs, word.lowConfidence, here, future));
     }
     return out;
   }
@@ -222,6 +264,54 @@ export struct TranscriptView {
     } catch (e) {
       this.hits = [];
     }
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+/**
+ * "Transcription is waiting for a speech model" on the warning container (flow 5, Voice A4): the
+ * audio is kept, and Open settings leads to the model list. Shared with the voice notes.
+ */
+@Component
+export struct WaitingForModel {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+
+  build() {
+    Row({ space: 10 }) {
+      InkIcon({ path: IconPaths.info, color: this.c().onSurface, iconSize: 18 })
+      Column({ space: 4 }) {
+        Text($r('app.string.voice_waiting_title'))
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.title)
+          .fontColor(this.c().onSurface)
+        Text($r('app.string.voice_waiting_body'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurface)
+        Button($r('app.string.speech_open_settings'))
+          .fontSize(TypeSize.callout)
+          .fontWeight(FontWeights.callout)
+          .fontColor(this.c().onAccent)
+          .backgroundColor(this.c().accent)
+          .borderRadius(11)
+          .height(Size.hitTarget - 4)
+          .margin({ top: 6 })
+          .id('transcriptOpenSettings')
+          .onClick(() => {
+            AppStorage.setOrCreate('inkstead.openSettings', Date.now());
+          })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Top)
+    .padding(edges(14, 14, 12, 12))
+    .borderRadius(14)
+    .backgroundColor(this.c().warningContainer)
+    .id('waitingModel')
   }
 
   private c(): ThemeColors {

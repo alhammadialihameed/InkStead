@@ -253,7 +253,10 @@ fun RecordingCard(
                     val values = history.takeLast(n)
                     values.forEachIndexed { i, v ->
                         val h = (size.height * (0.15f + 0.85f * v)).coerceAtLeast(w)
-                        drawRoundRect(bar, Offset(size.width - (values.size - i) * step, (size.height - h) / 2), Size(w, h), CornerRadius(w))
+                        // The newest level at the end of the line: the right, or the left in right-to-left.
+                        val fromEnd = (values.size - i) * step
+                        val x = if (layoutDirection == LayoutDirection.Rtl) fromEnd - w else size.width - fromEnd
+                        drawRoundRect(bar, Offset(x, (size.height - h) / 2), Size(w, h), CornerRadius(w))
                     }
                 }
             }
@@ -269,9 +272,10 @@ fun RecordingCard(
                     tag = "recMark",
                     modifier = Modifier.weight(1f),
                 )
+                // Pause and Resume carry no icon, as in the prototype; Mark and Stop do.
                 CardButton(
                     label = stringResource(if (live.paused) R.string.audio_resume else R.string.audio_pause),
-                    icon = if (live.paused) R.drawable.ic_play else R.drawable.ic_pause,
+                    icon = null,
                     container = ink.surfaceSunken,
                     content = ink.onSurface,
                     onClick = onPause,
@@ -311,7 +315,7 @@ fun RecordingCard(
 @Composable
 private fun TimelineRow(t: String, label: String, color: Color, bold: Boolean) {
     val ink = LocalInkColors.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(32.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.heightIn(min = 32.dp)) {
         Text(t, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.width(52.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -321,7 +325,7 @@ private fun TimelineRow(t: String, label: String, color: Color, bold: Boolean) {
 @Composable
 private fun CardButton(
     label: String,
-    icon: Int,
+    icon: Int?,
     container: Color,
     content: Color,
     onClick: () -> Unit,
@@ -340,8 +344,10 @@ private fun CardButton(
             .combinedClickable(enabled = enabled, role = Role.Button, onClick = onClick, onLongClick = onLongClick)
             .testTag(tag),
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = content, modifier = Modifier.size(17.dp))
-        Spacer(Modifier.width(6.dp))
+        if (icon != null) {
+            Icon(painterResource(icon), contentDescription = null, tint = content, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(6.dp))
+        }
         Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = content)
     }
 }
@@ -398,11 +404,12 @@ fun PlayerCapsule(
         color = ink.surfaceRaised,
         border = popoverBorder(),
         shadowElevation = 8.dp,
-        modifier = modifier.widthIn(max = 680.dp).fillMaxWidth().then(if (compact) Modifier else Modifier.height(52.dp)).testTag("audioPlayer"),
+        modifier = modifier.widthIn(max = 680.dp).fillMaxWidth().then(if (compact) Modifier else Modifier.heightIn(min = 52.dp)).testTag("audioPlayer"),
     ) {
       // On a phone the timeline gets its own row under the buttons; there is no room beside them.
       Column {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.height(52.dp).padding(start = 6.dp, end = 8.dp)) {
+        // 52 high, taller when the text is very large so the time stays under the title.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.heightIn(min = 52.dp).padding(start = 6.dp, end = 8.dp)) {
             // In right-to-left the back and forward buttons swap places with the timeline (AUD-05).
             SkipButton(back = true, seconds = skipS, onClick = onBack)
             Surface(onClick = onPlayPause, shape = CircleShape, color = ink.accent, contentColor = ink.onAccent, modifier = Modifier.size(40.dp).testTag("playPause")) {
@@ -418,7 +425,7 @@ fun PlayerCapsule(
             Column(
                 Modifier
                     .padding(start = 4.dp, end = 6.dp)
-                    .then(if (compact) Modifier.weight(1f) else Modifier.widthIn(max = 160.dp))
+                    .then(if (compact) Modifier.weight(1f) else Modifier.widthIn(max = 200.dp))
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(role = Role.Button, onClick = onTitle)
                     .testTag("playerTitle"),
@@ -432,13 +439,15 @@ fun PlayerCapsule(
                     Text(PlaybackSpeeds.label(speed), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface)
                 }
             }
-            if (onTranscript != null) {
+            // On a tablet the transcript has its own button in the title bar (flow 5); a phone has
+            // no room there, so it stays here.
+            if (onTranscript != null && compact) {
                 IconButton(
                     onClick = onTranscript,
                     colors = IconButtonDefaults.iconButtonColors(containerColor = if (transcriptOpen) ink.accentContainer else Color.Transparent, contentColor = ink.onSurface),
                     modifier = Modifier.size(36.dp).testTag("transcriptButton"),
                 ) {
-                    Icon(painterResource(R.drawable.ic_text), contentDescription = stringResource(R.string.transcript_title))
+                    Icon(painterResource(R.drawable.ic_transcript), contentDescription = stringResource(R.string.transcript_title))
                 }
             }
             IconButton(
@@ -464,22 +473,30 @@ private fun SkipButton(back: Boolean, seconds: Int, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(36.dp).semantics { contentDescription = label }.testTag(if (back) "back15" else "forward15")) {
         Box(contentAlignment = Alignment.Center) {
             Icon(painterResource(if (back) R.drawable.ic_skip_back else R.drawable.ic_skip_forward), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(22.dp))
-            Text(seconds.toString(), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = ink.onSurface, modifier = Modifier.padding(top = 2.dp))
+            // Part of the icon: it keeps its size at every text size.
+            val size = with(androidx.compose.ui.platform.LocalDensity.current) { 7.5.dp.toSp() }
+            Text(seconds.toString(), fontSize = size, fontWeight = FontWeight.Bold, color = ink.onSurface, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
 
-/** The position track with marks (flags) and page turns (ticks); tap or drag to seek. */
+/**
+ * The position as a waveform (flow 5): bars in the accent up to the playhead and muted after it,
+ * a red flag above each mark, a short tick under each page turn and a thin dark playhead. The
+ * bar heights come from the recording's id, not the audio: the core keeps no levels. Tap or
+ * drag to seek.
+ */
 @Composable
 private fun Timeline(rec: Recording, positionMs: Long, durationMs: Long, rtl: Boolean, onSeek: (Float) -> Unit, modifier: Modifier) {
     val ink = LocalInkColors.current
     val markers = remember(rec, durationMs) { AudioTimeline.markers(rec, durationMs) }
+    val bars = remember(rec.id) { waveform(rec.id.hashCode(), 48) }
     val label = stringResource(R.string.audio_position)
     val played = AudioTimeline.fraction(positionMs, durationMs)
     fun frac(x: Float, w: Int) = (x / w.coerceAtLeast(1)).coerceIn(0f, 1f).let { if (rtl) 1f - it else it }
     Canvas(
         modifier
-            .height(30.dp)
+            .height(36.dp)
             .semantics { contentDescription = label }
             .testTag("timeline")
             .pointerInput(rtl) { detectTapGestures { onSeek(frac(it.x, size.width)) } }
@@ -487,17 +504,22 @@ private fun Timeline(rec: Recording, positionMs: Long, durationMs: Long, rtl: Bo
     ) {
         fun x(f: Float) = if (rtl) size.width * (1f - f) else size.width * f
         val cy = size.height / 2 + 3.dp.toPx()
-        val h = 4.dp.toPx()
-        drawRoundRect(ink.outline, Offset(0f, cy - h / 2), Size(size.width, h), CornerRadius(h))
-        val px = x(played)
-        val left = minOf(if (rtl) size.width else 0f, px)
-        drawRoundRect(ink.accent, Offset(left, cy - h / 2), Size(kotlin.math.abs(px - (if (rtl) size.width else 0f)), h), CornerRadius(h))
+        val maxH = 20.dp.toPx()
+        val gap = 2.dp.toPx()
+        val w = ((size.width - gap * (bars.size - 1)) / bars.size).coerceAtLeast(1f)
+        val muted = ink.outlineStrong.copy(alpha = 0.45f)
+        bars.forEachIndexed { i, b ->
+            val f = (i + 0.5f) / bars.size
+            val h = (maxH * b).coerceAtLeast(3.dp.toPx())
+            val left = if (rtl) size.width - (i + 1) * w - i * gap else i * (w + gap)
+            drawRoundRect(if (f < played) ink.accent else muted, Offset(left, cy - h / 2), Size(w, h), CornerRadius(w / 2))
+        }
         for (m in markers) {
             val mx = x(m.fraction)
             if (m.event.isMark) {
-                // A small flag above the track.
-                val top = 1.dp.toPx()
-                val pole = 10.dp.toPx()
+                // A small flag above the bars.
+                val top = 0f
+                val pole = 8.dp.toPx()
                 drawLine(ink.danger, Offset(mx, top), Offset(mx, top + pole), strokeWidth = 1.5.dp.toPx())
                 val flag = Path().apply {
                     moveTo(mx, top)
@@ -507,11 +529,18 @@ private fun Timeline(rec: Recording, positionMs: Long, durationMs: Long, rtl: Bo
                 }
                 drawPath(flag, ink.danger)
             } else {
-                drawLine(ink.onSurfaceMuted, Offset(mx, cy - 6.dp.toPx()), Offset(mx, cy + 6.dp.toPx()), strokeWidth = 1.5.dp.toPx())
+                drawLine(ink.onSurfaceMuted, Offset(mx, cy + maxH / 2 + 1.dp.toPx()), Offset(mx, cy + maxH / 2 + 4.dp.toPx()), strokeWidth = 1.5.dp.toPx())
             }
         }
-        drawRoundRect(ink.onSurface, Offset(px - 1.dp.toPx(), cy - 9.dp.toPx()), Size(2.dp.toPx(), 18.dp.toPx()), CornerRadius(1.dp.toPx()))
+        val px = x(played)
+        drawRoundRect(ink.onSurface, Offset(px - 1.dp.toPx(), cy - maxH / 2 - 3.dp.toPx()), Size(2.dp.toPx(), maxH + 6.dp.toPx()), CornerRadius(1.dp.toPx()))
     }
+}
+
+/** [n] bar heights between 0.2 and 1 from [seed]; the same recording always gets the same shape. */
+internal fun waveform(seed: Int, n: Int): List<Float> {
+    val r = java.util.Random(seed.toLong())
+    return List(n) { 0.2f + r.nextFloat() * 0.8f }
 }
 
 /** The small pill when the player is hidden: title and time; tap to show the player. */
@@ -572,7 +601,8 @@ fun PlaybackOptions(
                 Switch(checked = settings.followPage, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent))
             }
             Text(stringResource(R.string.audio_lead_in), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.padding(start = 2.dp, top = 8.dp, bottom = 6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 AudioChoices.leadIns.forEach { s ->
                     val on = s == leadInS
                     Surface(
@@ -580,9 +610,11 @@ fun PlaybackOptions(
                         shape = RoundedCornerShape(8.dp),
                         color = if (on) ink.accentContainer else ink.surfaceSunken,
                         contentColor = if (on) ink.onAccentContainer else ink.onSurface,
-                        modifier = Modifier.height(32.dp).weight(1f).testTag("leadIn-$s"),
+                        modifier = Modifier.heightIn(min = 32.dp).widthIn(min = 50.dp).testTag("leadIn-$s"),
                     ) {
-                        Box(contentAlignment = Alignment.Center) { Text(stringResource(R.string.audio_seconds_short, s), style = MaterialTheme.typography.labelLarge) }
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                            Text(stringResource(R.string.audio_seconds_short, s), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -625,10 +657,11 @@ private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onPick: (
                 color = if (on) ink.surfaceRaised else Color.Transparent,
                 contentColor = if (on) ink.accent else ink.onSurface,
                 shadowElevation = if (on) 1.dp else 0.dp,
-                modifier = Modifier.weight(1f).height(32.dp).testTag("mode-$value"),
+                modifier = Modifier.weight(1f).heightIn(min = 32.dp).testTag("mode-$value"),
             ) {
+                // Two lines at the largest text sizes ("Dim / future") rather than cut words.
                 Box(contentAlignment = Alignment.Center) {
-                    Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 1.dp))
+                    Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.sp), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 1.dp, vertical = 4.dp))
                 }
             }
         }
@@ -771,9 +804,23 @@ private fun startedLabel(started: String): String {
     }
 }
 
-/** The long-press menu on stamped ink (AUD-02): when it was written, Play from here, Copy time link. */
+/**
+ * The long-press menu on stamped ink (AUD-02, flow 5): when it was written, Play from here, Copy
+ * time link, Show in transcript, Select strokes and Make flashcard. The last three are left out
+ * where the notebook has no transcript, lasso or cards.
+ */
 @Composable
-fun StrokeMenuCard(menu: StrokeMenu, recTitle: String, time: (Long) -> String, onPlay: () -> Unit, onCopyLink: () -> Unit, modifier: Modifier = Modifier) {
+fun StrokeMenuCard(
+    menu: StrokeMenu,
+    recTitle: String,
+    time: (Long) -> String,
+    onPlay: () -> Unit,
+    onCopyLink: () -> Unit,
+    modifier: Modifier = Modifier,
+    onShowTranscript: (() -> Unit)? = null,
+    onSelect: (() -> Unit)? = null,
+    onMakeCard: (() -> Unit)? = null,
+) {
     val ink = LocalInkColors.current
     Surface(shape = RoundedCornerShape(16.dp), color = ink.surfaceRaised, border = popoverBorder(), shadowElevation = 12.dp, modifier = modifier.width(280.dp).testTag("strokeMenu")) {
         Column(Modifier.padding(6.dp)) {
@@ -787,9 +834,15 @@ fun StrokeMenuCard(menu: StrokeMenu, recTitle: String, time: (Long) -> String, o
             )
             MenuRow(R.drawable.ic_play, stringResource(R.string.audio_play_from_here), time(menu.hit.playFromMs), onPlay, "menuPlay")
             MenuRow(R.drawable.ic_link, stringResource(R.string.audio_copy_time_link), null, onCopyLink, "menuLink")
+            onShowTranscript?.let { MenuRow(R.drawable.ic_transcript, stringResource(R.string.audio_show_in_transcript), null, it, "menuTranscript") }
+            onSelect?.let { MenuRow(R.drawable.ic_lasso, stringResource(R.string.audio_select_strokes), null, it, "menuSelect") }
+            onMakeCard?.let { MenuRow(R.drawable.ic_kb_cards, stringResource(R.string.audio_make_flashcard), null, it, "menuCard") }
         }
     }
 }
+
+/** How many rows the stroke menu shows, to place it above or below the ink. */
+fun strokeMenuRows(transcript: Boolean, select: Boolean, card: Boolean): Int = 2 + listOf(transcript, select, card).count { it }
 
 @Composable
 private fun MenuRow(icon: Int, label: String, trailing: String?, onClick: () -> Unit, tag: String) {
@@ -802,5 +855,46 @@ private fun MenuRow(icon: Int, label: String, trailing: String?, onClick: () -> 
         Icon(painterResource(icon), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
         trailing?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted) }
+    }
+}
+
+/**
+ * Over lassoed ink that has a recording (flow 5): "Written at 0:37" on the accent container, then
+ * Play this part, Show in transcript and Clear selection.
+ */
+@Composable
+fun SelectionAudioBar(label: String, onPlay: () -> Unit, onTranscript: (() -> Unit)?, transcriptOpen: Boolean, onClear: () -> Unit) {
+    val ink = LocalInkColors.current
+    Surface(shape = RoundedCornerShape(14.dp), color = ink.surfaceRaised, border = popoverBorder(), shadowElevation = 10.dp, modifier = Modifier.testTag("selectionAudio")) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(5.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .padding(end = 4.dp)
+                    .heightIn(min = 32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(ink.accentContainer)
+                    .padding(horizontal = 10.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_waveform), contentDescription = null, tint = ink.onAccentContainer, modifier = Modifier.size(15.dp))
+                Text(label, style = MaterialTheme.typography.labelLarge, color = ink.onAccentContainer, maxLines = 1)
+            }
+            IconButton(onClick = onPlay, modifier = Modifier.testTag("selectionPlay")) {
+                Icon(painterResource(R.drawable.ic_play), contentDescription = stringResource(R.string.audio_play_part), tint = ink.onSurface)
+            }
+            if (onTranscript != null) {
+                IconButton(
+                    onClick = onTranscript,
+                    colors = IconButtonDefaults.iconButtonColors(containerColor = if (transcriptOpen) ink.accentContainer else Color.Transparent, contentColor = ink.onSurface),
+                    modifier = Modifier.testTag("selectionTranscript"),
+                ) {
+                    Icon(painterResource(R.drawable.ic_transcript), contentDescription = stringResource(R.string.audio_show_in_transcript))
+                }
+            }
+            IconButton(onClick = onClear) {
+                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.audio_clear_selection), tint = ink.onSurface)
+            }
+        }
     }
 }

@@ -355,6 +355,38 @@
     {
       "name": "voice_yesterday",
       "value": "أمس"
+    },
+    {
+      "name": "transcript_transcribing_here",
+      "value": "جارٍ التفريغ على هذا الجهاز"
+    },
+    {
+      "name": "transcript_read_ready",
+      "value": "لا يغادر شيء الجهاز. يمكنك قراءة ما صار جاهزًا."
+    },
+    {
+      "name": "voice_waiting_title",
+      "value": "التفريغ ينتظر نموذج كلام"
+    },
+    {
+      "name": "voice_waiting_body",
+      "value": "الصوت محفوظ. نزّل نموذجًا مرة واحدة وتُفرَّغ كل ملاحظة دون اتصال."
+    },
+    {
+      "name": "voice_not_transcribed",
+      "value": "لم يُفرَّغ بعد"
+    },
+    {
+      "name": "voice_accurate",
+      "value": "دقيق"
+    },
+    {
+      "name": "voice_more",
+      "value": "المزيد"
+    },
+    {
+      "name": "speech_open_settings",
+      "value": "فتح الإعدادات"
     }
   ]
 }

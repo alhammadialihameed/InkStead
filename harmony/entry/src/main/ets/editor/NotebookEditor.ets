@@ -255,6 +255,8 @@ export struct NotebookEditor {
   @State recordingPaused: boolean = false;
   @State recordingElapsed: number = 0;
   @State recordingLevel: number = 0;
+  /** The marks of the running recording, for the recording card's timeline (flow 5). */
+  @State recordingMarks: number[] = [];
   /** Stamped strokes, shown with a dotted underline while the panel is open. */
   @State stampedIds: string[] = [];
   /** The audio long-press menu: the hit and where to show it (view vp). */
@@ -469,6 +471,7 @@ export struct NotebookEditor {
     const ok = await recorder.start(this.notebookId, title, AudioPrefs.bitrate(), this.currentPageId());
     if (ok) {
       this.recording = true;
+      this.recordingMarks = [];
       this.reloadRecordings();
     }
   }
@@ -518,6 +521,7 @@ export struct NotebookEditor {
 
   private markMoment(): void {
     this.recorder?.mark('');
+    this.recordingMarks = this.recordingMarks.concat([this.recordingElapsed]);
   }
 
   private async stopRecording(): Promise<void> {
@@ -881,6 +885,7 @@ export struct NotebookEditor {
               elapsedMs: this.recordingElapsed,
               level: this.recordingLevel,
               paused: this.recordingPaused,
+              marks: this.recordingMarks,
               onMark: () => this.markMoment(),
               onTogglePause: () => this.togglePause(),
               onStop: () => {

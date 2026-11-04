@@ -355,6 +355,38 @@
     {
       "name": "voice_yesterday",
       "value": "Yesterday"
+    },
+    {
+      "name": "transcript_transcribing_here",
+      "value": "Transcribing on this device"
+    },
+    {
+      "name": "transcript_read_ready",
+      "value": "Nothing leaves the device. You can read what is ready."
+    },
+    {
+      "name": "voice_waiting_title",
+      "value": "Transcription is waiting for a speech model"
+    },
+    {
+      "name": "voice_waiting_body",
+      "value": "The audio is saved. Download a model once and every note is transcribed offline."
+    },
+    {
+      "name": "voice_not_transcribed",
+      "value": "Not transcribed yet"
+    },
+    {
+      "name": "voice_accurate",
+      "value": "Accurate"
+    },
+    {
+      "name": "voice_more",
+      "value": "More"
+    },
+    {
+      "name": "speech_open_settings",
+      "value": "Open settings"
     }
   ]
 }

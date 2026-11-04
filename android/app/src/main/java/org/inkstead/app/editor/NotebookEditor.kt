@@ -168,6 +168,17 @@ fun NotebookEditorScreen(
     val cardScope = rememberCoroutineScope()
     // M5: recording and playback (AUD-01 to AUD-06); null without the audio core.
     val audio = org.inkstead.app.audio.rememberNotebookAudio(controller) { show(it) }
+    val audioPlayer by org.inkstead.app.audio.AudioPlayer.state.collectAsState()
+    // Flow 5: "Make flashcard" in the long-press menu on recorded ink makes a card from that ink.
+    if (audio != null) {
+        audio.makeCard = cards?.let { c ->
+            {
+                cardScope.launch {
+                    if (!c.startFlashcard()) show(context.getString(R.string.study_nothing_selected))
+                }
+            }
+        }
+    }
     // M5: summaries and questions (AUD-16, AUD-17); hidden when AI is off or missing.
     val aiSheets = org.inkstead.app.ai.rememberAiSheets(controller.libraryHandle)
     var surface by remember { mutableStateOf<InkSurfaceView?>(null) }
@@ -450,6 +461,15 @@ fun NotebookEditorScreen(
                 },
                 onRecord = audio?.let { a -> { a.onMic() } },
                 recordingHere = audio != null && recordingNotebook == controller.notebookId,
+                // Flow 5: the transcript opens from the title bar, beside the microphone.
+                transcriptButton = audio?.takeIf { it.speech != null && it.recordings.isNotEmpty() }?.let { a ->
+                    {
+                        BarButton(R.drawable.ic_transcript, R.string.transcript_title, pressed = a.transcriptOpen, tag = "transcriptButton") {
+                            a.transcriptOpen = !a.transcriptOpen
+                            if (a.transcriptOpen) a.panelOpen = true
+                        }
+                    }
+                },
             )
             if (!bare) HorizontalDivider(color = ink.outline)
             Row(Modifier.weight(1f)) {
@@ -731,13 +751,29 @@ fun NotebookEditorScreen(
                             )
                         }
                         // Over the pen tray, so the long-press menu near the bottom stays readable.
-                        if (audio != null && !reading) AudioOverlays(audio, surface, cv?.transform, compact)
+                        if (audio != null && !reading) AudioOverlays(audio, surface, cv?.transform, compact, state.selection)
                         if (compact) {
                             cards?.draft?.let {
                                 org.inkstead.app.study.FlashcardPanel(cards, cardScope, ::show, Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.6f))
                             }
                         }
                     }
+                }
+                // Flow 5: the transcript beside the page on a tablet; a phone shows it as a sheet.
+                val speech = audio?.speech
+                val transcriptRec = audio?.let { a -> a.ownPlayer(audioPlayer)?.recording ?: a.selected }
+                if (!compact && !reading && audio != null && audio.transcriptOpen && speech != null && transcriptRec != null) {
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    org.inkstead.app.speech.TranscriptPanel(
+                        controller = controller,
+                        lib = speech,
+                        recording = transcriptRec,
+                        selection = state.selection,
+                        onPlayFrom = { ms -> audio.panelOpen = true; audio.load(transcriptRec, ms, play = true) },
+                        onDismiss = { audio.transcriptOpen = false },
+                        show = { show(it) },
+                        modifier = Modifier.width(420.dp),
+                    )
                 }
                 // M7: the "New flashcard" panel beside the page (on a phone, over its lower half).
                 cards?.draft?.let {
@@ -826,6 +862,8 @@ private fun TitleBar(
     onRecord: (() -> Unit)? = null,
     /** Whether this notebook is recording; on a phone the capsule then stands in for the microphone. */
     recordingHere: Boolean = false,
+    /** The transcript button beside the microphone (flow 5); null when there is nothing to transcribe. */
+    transcriptButton: (@Composable () -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     var more by remember { mutableStateOf(false) }
@@ -869,10 +907,12 @@ private fun TitleBar(
         if (insertGroup != null && !compact) {
             BarDivider()
             insertGroup()
+            transcriptButton?.invoke()
             BarDivider()
         } else if (micButton != null && !compact) {
             BarDivider()
             micButton()
+            transcriptButton?.invoke()
         }
         Box {
             BarButton(R.drawable.ic_more, R.string.more, onClick = { more = true }, tag = "more")

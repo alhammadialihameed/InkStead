@@ -91,7 +91,6 @@
     <string name="audio_deleted">Moved to the trash for 30 days.</string>
     <string name="audio_not_on_device">This recording is not on this device.</string>
     <string name="audio_tap_while_recording">Recording. Tap strokes after you stop to hear them.</string>
-    <string name="audio_tap_tip">Playing from %1$s, %2$d seconds before you wrote this. Hold for more.</string>
     <string name="audio_written_at">Written at %1$s · %2$s</string>
     <string name="audio_play_from_here">Play from here</string>
     <string name="audio_copy_time_link">Copy time link</string>
@@ -119,4 +118,14 @@
         <item quantity="one">%1$d recording in this notebook</item>
         <item quantity="other">%1$d recordings in this notebook</item>
     </plurals>
+    <!-- Flow 5 (recording, player, transcript). -->
+    <string name="audio_tap_tip">Playing from %1$s, %2$d seconds before you wrote this. Long press for more.</string>
+    <string name="audio_saved_transcribing">Recording saved (%1$s). Transcribing on this device, nothing leaves it.</string>
+    <string name="audio_show_in_transcript">Show in transcript</string>
+    <string name="audio_select_strokes">Select strokes</string>
+    <string name="audio_make_flashcard">Make flashcard</string>
+    <string name="audio_written_chip">Written at %1$s</string>
+    <string name="audio_said_chip">Said at %1$s</string>
+    <string name="audio_play_part">Play this part</string>
+    <string name="audio_clear_selection">Clear selection</string>
 </resources>

@@ -91,7 +91,6 @@
     <string name="audio_deleted">30 dagen naar de prullenbak verplaatst.</string>
     <string name="audio_not_on_device">Deze opname staat niet op dit apparaat.</string>
     <string name="audio_tap_while_recording">Opname loopt. Tik na het stoppen op streken om ze te horen.</string>
-    <string name="audio_tap_tip">Speelt af vanaf %1$s, %2$d seconden voordat je dit schreef. Houd vast voor meer.</string>
     <string name="audio_written_at">Geschreven op %1$s · %2$s</string>
     <string name="audio_play_from_here">Vanaf hier afspelen</string>
     <string name="audio_copy_time_link">Tijdlink kopiëren</string>
@@ -119,4 +118,14 @@
         <item quantity="one">%1$d opname in dit notitieboek</item>
         <item quantity="other">%1$d opnamen in dit notitieboek</item>
     </plurals>
+    <!-- Flow 5 (opnemen, speler, transcript). -->
+    <string name="audio_tap_tip">Speelt af vanaf %1$s, %2$d seconden voordat je dit schreef. Lang indrukken voor meer.</string>
+    <string name="audio_saved_transcribing">Opname bewaard (%1$s). Wordt uitgeschreven op dit apparaat, er gaat niets weg.</string>
+    <string name="audio_show_in_transcript">Toon in transcript</string>
+    <string name="audio_select_strokes">Lijnen selecteren</string>
+    <string name="audio_make_flashcard">Flashcard maken</string>
+    <string name="audio_written_chip">Geschreven op %1$s</string>
+    <string name="audio_said_chip">Gezegd op %1$s</string>
+    <string name="audio_play_part">Dit stuk afspelen</string>
+    <string name="audio_clear_selection">Selectie wissen</string>
 </resources>

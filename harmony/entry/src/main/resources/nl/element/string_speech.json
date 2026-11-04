@@ -355,6 +355,38 @@
     {
       "name": "voice_yesterday",
       "value": "Gisteren"
+    },
+    {
+      "name": "transcript_transcribing_here",
+      "value": "Wordt uitgeschreven op dit apparaat"
+    },
+    {
+      "name": "transcript_read_ready",
+      "value": "Er gaat niets van het apparaat af. Wat klaar is, kun je al lezen."
+    },
+    {
+      "name": "voice_waiting_title",
+      "value": "Uitschrijven wacht op een spraakmodel"
+    },
+    {
+      "name": "voice_waiting_body",
+      "value": "De audio is bewaard. Download één keer een model en elke notitie wordt offline uitgeschreven."
+    },
+    {
+      "name": "voice_not_transcribed",
+      "value": "Nog niet uitgeschreven"
+    },
+    {
+      "name": "voice_accurate",
+      "value": "Nauwkeurig"
+    },
+    {
+      "name": "voice_more",
+      "value": "Meer"
+    },
+    {
+      "name": "speech_open_settings",
+      "value": "Instellingen openen"
     }
   ]
 }

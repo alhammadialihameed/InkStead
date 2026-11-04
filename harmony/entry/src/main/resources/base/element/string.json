@@ -2543,6 +2543,34 @@
     {
       "name": "close",
       "value": "Close"
+    },
+    {
+      "name": "audio_capsule_label",
+      "value": "Recording. Show controls"
+    },
+    {
+      "name": "audio_paused",
+      "value": "Paused"
+    },
+    {
+      "name": "audio_now",
+      "value": "Now"
+    },
+    {
+      "name": "audio_started",
+      "value": "Recording started"
+    },
+    {
+      "name": "audio_timeline_so_far",
+      "value": "Timeline so far"
+    },
+    {
+      "name": "audio_hide",
+      "value": "Hide"
+    },
+    {
+      "name": "audio_state_paused",
+      "value": "Paused · tap Resume to go on"
     }
   ]
 }
