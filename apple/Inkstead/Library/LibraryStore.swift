@@ -233,6 +233,13 @@ final class LibraryStore {
                 // A shared library (M8) never opens in cloud folder mode; the
                 // picked folder is this person's own library.
                 let sharedOpen = Self.openSharedFolder != nil && Self.openLibraryURL != Self.libraryURL
+                #if DEBUG
+                // UI tests (AccessibilityUITests): start from an empty library on this iPad.
+                if ProcessInfo.processInfo.arguments.contains("-library.reset"), !sharedOpen, LibraryPlace.folder == nil {
+                    let items = (try? FileManager.default.contentsOfDirectory(at: LibraryPlace.deviceURL, includingPropertiesForKeys: nil)) ?? []
+                    items.forEach { try? FileManager.default.removeItem(at: $0) }
+                }
+                #endif
                 folderUnreachable = !sharedOpen && LibraryPlace.folder != nil && !Self.isInFolder
                 // A new library on this iPad starts with the sample notebook;
                 // a picked folder or a shared library never gets it (UI-15).
