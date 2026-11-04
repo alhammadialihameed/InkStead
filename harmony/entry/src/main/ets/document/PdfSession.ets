@@ -5,6 +5,7 @@ import { image } from '@kit.ImageKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
   Affine,
+  DocBookmark,
   DocHit,
   DocRect,
   DocSize,
@@ -24,6 +25,7 @@ import { appLibrary, errorText, isNativeLibrary, libraryRootPath } from '../core
 import { bytesOf, coreBytes, openInkDocument } from '../core/DocumentBridge';
 import {
   closeDocument,
+  fromCorePage,
   freshHighlight,
   normField,
   normHighlight,
@@ -641,6 +643,41 @@ export class PdfSession {
       }
     }
     this.saveSoon();
+  }
+
+  // Bookmarks (DOC-04, flow 4 Read A1 and Nav A2)
+
+  bookmarks(): DocBookmark[] {
+    try {
+      return this.doc.bookmarks();
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** The pages with a bookmark, 0-based. */
+  bookmarkedPages(): number[] {
+    return this.bookmarks()
+      .map((b: DocBookmark) => fromCorePage(b.page))
+      .filter((p: number) => p >= 0);
+  }
+
+  /** Bookmarks [page], or removes its bookmarks; true when the page is bookmarked after. */
+  toggleBookmark(page: number, title: string): boolean {
+    try {
+      const existing = this.bookmarks().filter((b: DocBookmark) => fromCorePage(b.page) === page);
+      if (existing.length > 0) {
+        existing.forEach((b: DocBookmark) => this.doc.removeBookmark(b.id));
+        this.saveSoon();
+        return false;
+      }
+      this.doc.addBookmark(toCorePage(page), null, title);
+      this.saveSoon();
+      return true;
+    } catch (e) {
+      this.fail('bookmark', e);
+      return false;
+    }
   }
 
   // Highlights (DOC-03)

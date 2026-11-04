@@ -273,13 +273,15 @@ export class ReaderSettings {
    * or a theme the reader picked: 'light', 'sepia', 'dark' or 'black'.
    */
   theme: string = 'auto';
-  /** 'publisher', 'serif', 'sans' or 'dyslexic'. */
+  /** 'publisher', 'serif', 'sans', 'dyslexic' or 'arabic'. */
   font: string = 'publisher';
   /** 1.2 to 2.0; 0 keeps the publisher's. */
   lineHeight: number = 0;
   /** 'narrow', 'normal' or 'wide'. */
   margins: string = 'normal';
-  justify: boolean = false;
+  /** Justified text and hyphenation are on by default (flow 4, ePub A1). */
+  justify: boolean = true;
+  hyphens: boolean = true;
   paginated: boolean = true;
   twoColumns: boolean = true;
   version: number = READER_SETTINGS_VERSION;
@@ -313,7 +315,8 @@ export function parseReaderSettings(raw: string | undefined | null): ReaderSetti
     s.font = str('font', 'publisher');
     s.lineHeight = num('lineHeight') > 0 ? num('lineHeight') : 0;
     s.margins = str('margins', 'normal');
-    s.justify = o['justify'] === true;
+    s.justify = o['justify'] !== false;
+    s.hyphens = o['hyphens'] !== false;
     s.paginated = o['paginated'] !== false;
     s.twoColumns = o['twoColumns'] !== false;
   } catch (e) {
@@ -387,6 +390,8 @@ function fontStack(font: string): string {
       return '"HarmonyOS Sans", "Noto Sans", sans-serif';
     case 'dyslexic':
       return 'OpenDyslexic, "Noto Sans", sans-serif';
+    case 'arabic':
+      return '"HarmonyOS Sans Naskh Arabic", "Noto Naskh Arabic", serif';
     default:
       return '';
   }
@@ -415,9 +420,8 @@ export function readiumStyle(s: ReaderSettings, landscape: boolean, pageTheme?: 
   if (s.lineHeight > 0) {
     parts.push(`--USER__lineHeight: ${Math.max(1.2, Math.min(2, s.lineHeight)).toFixed(1)}`);
   }
-  if (s.justify) {
-    parts.push('--USER__textAlign: justify');
-  }
+  parts.push(s.justify ? '--USER__textAlign: justify' : '--USER__textAlign: start');
+  parts.push(s.hyphens ? '--USER__bodyHyphens: auto' : '--USER__bodyHyphens: none');
   const gap = s.margins === 'narrow' ? 0.5 : (s.margins === 'wide' ? 2 : 1);
   parts.push(`--USER__pageMargins: ${gap}`);
   return parts.join('; ');
@@ -439,6 +443,7 @@ export function settingsJson(s: ReaderSettings, landscape: boolean, pageTheme?: 
     'font': fontStack(s.font),
     'lineHeight': s.lineHeight,
     'justify': s.justify,
+    'hyphens': s.hyphens,
     'columns': s.paginated && s.twoColumns && landscape ? 2 : 1,
     'margins': s.margins
   };
@@ -527,6 +532,14 @@ export function injectReader(html: string, stylesheets: string[], script: string
     return out.substring(0, body) + `<head>${head}</head>` + out.substring(body);
   }
   return `<head>${head}</head>${out}`;
+}
+
+/** Minutes of reading per position: a position is about 1024 characters (flow 4, ePub A1). */
+export const MINUTES_PER_POSITION: number = 0.75;
+
+/** Reading time left from position [pos] to the end of [total] positions, in minutes. */
+export function minutesLeft(pos: number, total: number): number {
+  return Math.round(Math.max(0, total - pos + 1) * MINUTES_PER_POSITION);
 }
 
 /** "Page 12 of 340 · 3%" parts: position, total, percent. */

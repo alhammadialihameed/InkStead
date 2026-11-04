@@ -6,7 +6,7 @@ import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { util } from '@kit.ArkTS';
 import { webview } from '@kit.ArkWeb';
-import { DocHit, Highlight, OutlineEntry } from 'libinkstead_ohos.so';
+import { DocBookmark, DocHit, Highlight, OutlineEntry } from 'libinkstead_ohos.so';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { snippetRuns, SnippetRun } from '../common/TextUtil';
 import { InkIcon } from '../components/InkIcon';
@@ -32,6 +32,7 @@ import {
   isHtmlPath,
   locatorTarget,
   mimeFor,
+  minutesLeft,
   parseLocator,
   positionNumber,
   progressParts,
@@ -201,6 +202,7 @@ export struct EpubReader {
   @State noteText: string = '';
   @State editColor: string = HIGHLIGHT_COLORS[0];
   @State barsVisible: boolean = true;
+  @State bookmarks: DocBookmark[] = [];
   @State landscape: boolean = false;
 
   private session: EpubSession | undefined = undefined;
@@ -222,6 +224,7 @@ export struct EpubReader {
       this.session = s;
       this.title = s.title;
       this.highlights = s.highlights;
+      this.bookmarks = s.bookmarks();
       this.settings = s.loadSettings();
       this.loaded = s.pkg.spine.length > 0;
       if (!this.loaded) {
@@ -366,25 +369,40 @@ export struct EpubReader {
 
   @Builder
   titleBar() {
+    // ePub A1: Library, the chapter over the book's title, then Contents, Search, Text and
+    // display, and Bookmark.
     Row({ space: Spacing.s1 }) {
-      this.barButton(IconPaths.back, $r('app.string.back'), 'epubBack', () => this.close())
-      this.barButton(DocIcons.contents, $r('app.string.doc_sidebar'), 'epubSidebar', () => this.toggleSidebar())
-      Text(this.title)
-        .fontSize(TypeSize.headline)
-        .fontWeight(FontWeights.headline)
-        .fontColor(this.c().onSurface)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
-        .margin({ start: LengthMetrics.vp(Spacing.s2) })
-      this.barButton(DocIcons.textSize, $r('app.string.epub_text_and_display'), 'epubText', () => {
-        this.textPanel = !this.textPanel;
-        this.searchOpen = false;
-      })
+      this.barButton(IconPaths.back, $r('app.string.reader_library'), 'epubBack', () => this.close())
+      Column() {
+        if (this.chapterLine().length > 0) {
+          Text(this.chapterLine())
+            .fontSize(TypeSize.caption)
+            .fontColor(this.c().onSurfaceMuted)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        Text(this.title)
+          .fontSize(TypeSize.headline)
+          .fontWeight(FontWeights.headline)
+          .fontFamily('Inkstead Text')
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      .margin({ start: LengthMetrics.vp(Spacing.s2) })
+      this.barButton(IconPaths.listView, $r('app.string.doc_tab_contents'), 'epubSidebar', () => this.toggleSidebar())
       this.barButton(IconPaths.search, $r('app.string.search'), 'epubSearch', () => {
         this.searchOpen = !this.searchOpen;
         this.textPanel = false;
       })
+      this.barButton(DocIcons.textSize, $r('app.string.epub_text_and_display'), 'epubText', () => {
+        this.textPanel = !this.textPanel;
+        this.searchOpen = false;
+      })
+      this.barButton(IconPaths.bookmark, this.placeBookmarked() ? $r('app.string.reader_remove_bookmark') :
+        $r('app.string.reader_bookmark'), 'epubBookmark', () => this.toggleBookmark())
     }
     .width('100%')
     .height(Size.toolbarHeight)
@@ -394,7 +412,7 @@ export struct EpubReader {
 
   @Builder
   barButton(icon: string, label: Resource, id: string, action: () => void) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
       InkIcon({
         path: icon,
         directional: id === 'epubBack',
@@ -403,23 +421,41 @@ export struct EpubReader {
     }
     .width(Size.hitTarget)
     .height(Size.hitTarget)
+    .borderRadius(Radius.m)
     .backgroundColor(this.barActive(id) ? this.c().accentContainer : Color.Transparent)
     .accessibilityText(label)
+    .accessibilitySelected(this.barActive(id))
     .id(id)
     .onClick(action)
   }
 
   @Builder
   statusLine() {
-    Row() {
+    // ePub A1: a thin progress bar over "Page 112 of 340 · 33 % · 2 h 10 min left in book".
+    Column({ space: Spacing.s2 }) {
+      Stack({ alignContent: Alignment.Start }) {
+        Row()
+          .width('100%')
+          .height(3)
+          .borderRadius(2)
+          .backgroundColor(this.c().outline)
+        Row()
+          .width(`${Math.round(this.bookFraction() * 100)}%`)
+          .height(3)
+          .borderRadius(2)
+          .backgroundColor(this.c().accent)
+      }
+      .width('100%')
       Text(this.progressText())
         .fontSize(TypeSize.caption)
         .fontColor(this.c().onSurfaceMuted)
         .maxLines(1)
     }
     .width('100%')
-    .height(28)
-    .justifyContent(FlexAlign.Center)
+    .padding({ left: this.usesPanel() ? 90 : Spacing.s4, right: this.usesPanel() ? 90 : Spacing.s4, top: Spacing.s2,
+      bottom: Spacing.s3 })
+    .alignItems(HorizontalAlign.Center)
+    .accessibilityGroup(true)
     .backgroundColor(readerThemeColors(this.pageTheme()).background)
   }
 
@@ -443,6 +479,11 @@ export struct EpubReader {
       currentPage: -1,
       pageCount: 0,
       showPages: false,
+      bookmarks: this.bookmarks,
+      onOpenBookmark: (b: DocBookmark) => {
+        this.openHref(b.href ?? '', undefined);
+        this.sidebarSheet = false;
+      },
       currentHref: this.session?.pkg.spine[this.chapter]?.href ?? '',
       onOpenEntry: (e: OutlineEntry) => {
         this.openHref(e.href ?? '', undefined);
@@ -506,11 +547,7 @@ export struct EpubReader {
       }
       .width('100%')
 
-      this.chipRow($r('app.string.epub_theme'), READER_THEMES, this.settings.theme,
-        (v: string) => this.change((s: ReaderSettings) => {
-          s.theme = v;
-        }))
-      this.chipRow($r('app.string.epub_font'), ['publisher', 'serif', 'sans', 'dyslexic'], this.settings.font,
+      this.chipRow($r('app.string.epub_font'), ['publisher', 'serif', 'sans', 'dyslexic', 'arabic'], this.settings.font,
         (v: string) => this.change((s: ReaderSettings) => {
           s.font = v;
         }))
@@ -526,13 +563,22 @@ export struct EpubReader {
         (s: ReaderSettings) => {
           s.justify = on;
         }))
-      this.switchRow($r('app.string.epub_paginated'), this.settings.paginated, (on: boolean) => this.change(
+      this.switchRow($r('app.string.reader_hyphenation'), this.settings.hyphens, (on: boolean) => this.change(
         (s: ReaderSettings) => {
-          s.paginated = on;
+          s.hyphens = on;
         }))
       this.switchRow($r('app.string.epub_two_columns'), this.settings.twoColumns, (on: boolean) => this.change(
         (s: ReaderSettings) => {
           s.twoColumns = on;
+        }))
+      this.switchRow($r('app.string.epub_paginated'), this.settings.paginated, (on: boolean) => this.change(
+        (s: ReaderSettings) => {
+          s.paginated = on;
+        }))
+      // The page themes come last (ePub A1).
+      this.chipRow($r('app.string.epub_theme'), READER_THEMES, this.settings.theme,
+        (v: string) => this.change((s: ReaderSettings) => {
+          s.theme = v;
         }))
     }
     .width(this.breakpoint === Breakpoints.SM ? '94%' : 360)
@@ -1127,9 +1173,74 @@ export struct EpubReader {
     const s = this.session;
     if (s !== undefined && this.positionsReady && s.starts.length > 0) {
       const parts = progressParts(this.chapter, this.inChapter, s.starts);
-      return $r('app.string.epub_progress', parts[0], parts[1], `${parts[2]}%`);
+      return $r('app.string.reader_epub_progress', parts[0], parts[1], `${parts[2]} %`,
+        this.durationText(minutesLeft(parts[0], parts[1])));
     }
     return $r('app.string.epub_progress_chapter', this.chapterPage + 1, this.chapterPages);
+  }
+
+  /** Where the book stands, 0 to 1, for the progress bar. */
+  private bookFraction(): number {
+    const s = this.session;
+    if (s === undefined || !this.positionsReady || s.starts.length === 0) {
+      return 0;
+    }
+    return Math.max(0, Math.min(1, progressParts(this.chapter, this.inChapter, s.starts)[2] / 100));
+  }
+
+  /** "2 h 10 min" or "14 min". */
+  private durationText(minutes: number): string {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    const ctx = getContext(this);
+    try {
+      return h > 0 ? ctx.resourceManager.getStringByNameSync('reader_hours_minutes', h, m) :
+        ctx.resourceManager.getStringByNameSync('reader_minutes', m);
+    } catch (e) {
+      return h > 0 ? `${h} h ${m} min` : `${m} min`;
+    }
+  }
+
+  /** "7 · The pendulum clock": the chapter's number before its name. */
+  private chapterLine(): string {
+    const s = this.session;
+    if (s === undefined || !this.loaded) {
+      return '';
+    }
+    const name = this.chapterTitle(s.pkg.spine[this.chapter]?.href ?? '');
+    if (name.length === 0 || /^\d/.test(name)) {
+      return name;
+    }
+    const n = s.toc.findIndex((e: OutlineEntry) => Number(e.level) === 0 &&
+      s.spineIndex(e.href ?? '') === this.chapter);
+    return n >= 0 ? `${n + 1} · ${name}` : name;
+  }
+
+  /** The bookmark title of the place on screen: chapter and percent, so places in one chapter differ. */
+  private placeTitle(): string {
+    const s = this.session;
+    const pct = s !== undefined && this.positionsReady && s.starts.length > 0 ?
+      progressParts(this.chapter, this.inChapter, s.starts)[2] : 0;
+    return `${this.chapterLine()} · ${pct}%`;
+  }
+
+  private placeHref(): string {
+    return this.session?.pkg.spine[this.chapter]?.href ?? '';
+  }
+
+  private placeBookmarked(): boolean {
+    const href = this.placeHref();
+    const title = this.placeTitle();
+    return this.bookmarks.some((b: DocBookmark) => (b.href ?? '') === href && b.title === title);
+  }
+
+  private toggleBookmark(): void {
+    const s = this.session;
+    if (s === undefined) {
+      return;
+    }
+    s.toggleBookmark(this.placeHref(), this.placeTitle());
+    this.bookmarks = s.bookmarks();
   }
 
   private chapterTitle(href: string): string {
@@ -1166,6 +1277,8 @@ export struct EpubReader {
         return $r('app.string.epub_font_sans');
       case 'dyslexic':
         return $r('app.string.epub_font_dyslexic');
+      case 'arabic':
+        return $r('app.string.reader_font_arabic');
       case '0':
         return $r('app.string.epub_font_publisher');
       case 'narrow':
@@ -1193,6 +1306,9 @@ export struct EpubReader {
     }
     if (id === 'epubText') {
       return this.textPanel;
+    }
+    if (id === 'epubBookmark') {
+      return this.placeBookmarked();
     }
     return id === 'epubSearch' && this.searchOpen;
   }
