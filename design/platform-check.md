@@ -34,6 +34,19 @@ onboarding) and changed until the words, the order and the parts were the protot
 | Pen and audio settings on HarmonyOS | No pen and audio groups. | Pages of their own as on the iPad and Android: the pen (shapes, scribble to erase, the lasso, the ruler, the laser, text boxes, zoom and more) and audio (quality, lead-in, skip, speed), stored on the tablet and used by the editor. |
 | Shared libraries in the sidebar | The iPad showed "My library" and "Share library…" under Tags, Android a "Libraries" row at the end, HarmonyOS nothing. | `app-frame.md` gives them a place, the libraries block under Tags, and all three show it there: the open library ("My library" or the shared one's name) and "Share library…". |
 
+## Made the same in round 2
+
+| Area | Was | Now |
+|---|---|---|
+| Settings layout (UI-03, flow 8) | One scrolling first page with the pen, notes and audio on pages of their own; the iPad also kept Sync, Backup, Eye comfort and the rest behind rows. | The fourteen groups of the prototype in its order (General, Appearance, Pen and handwriting, Toolbar, Gestures and keyboard, Markdown, PDF and ePub, Audio and AI, Study, Sync and devices, Backup and export, Privacy, Accessibility, About Inkstead) in a list on the leading side, with the search field above them and the results in their place while there is a query; the open group beside it under its name and the close button. The iPad shows it as a page-sized sheet. On a phone, in a narrow window or at the accessibility text sizes the list comes first and a group opens on top of it. A result opens its group and marks what it found for two seconds. |
+| Follows you / This device only (UI-03) | Not shown; a few footers said which settings sync. | Every setting row or section says "Follows you" (accent, sync icon) or "This iPad only", "This tablet only", "This phone only" (muted, device icon), after what each app really syncs today: on the iPad theme, language, dark pages, eye comfort, the notes features and AI follow you; on Android also the notes features and AI, but not dark pages; on HarmonyOS also dark pages, the note view and the study timer. The pen, the toolbar, e-ink mode, audio, speech and the app lock stay on the device everywhere. |
+| After the welcome (flow 11) | The library opened with nothing that said where it lives or that the notebook there is a sample. | "Your library is ready" under the notebooks after a first run that made a new library on this device: the mark, the title in the reading face, where the library lives, "Open the sample" and "New notebook" beside it (under it when narrow or with very large text), a close button, and "Don’t need the sample? Delete it", which moves the sample to the trash with Undo; the line then reads "Make your first notebook." It stays until it is closed. |
+| First run (flow 11) | The welcome showed the sentence alone. | The three lines under "Your notes, by pen, in plain files.", each after an accent check mark: a file you can open without us, works offline, bring your notes. |
+
+Photographed on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator: Settings in light and
+dark, in English and Arabic and at the largest text size, search with results, the card with and without the
+sample, and the welcome. HarmonyOS was built and tested with hypium only.
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -58,16 +71,20 @@ arguments by position.
 Against the prototypes, these parts still differ. They are larger than this pass and are listed so the next
 one can take them flow by flow.
 
-- **Settings layout** (flow 8): the prototype is a sheet with the fourteen groups in a list on the left
-  (General, Appearance, Pen and handwriting, Toolbar, Gestures and keyboard, Markdown, PDF and ePub, Audio and
-  AI, Study, Sync and devices, Backup and export, Privacy, Accessibility, About Inkstead), the open group on the
-  right and the search results in the left list. The apps keep one scrolling first page with pages of their
-  own. The "Follows you" / "This iPad only" label under each setting is not built either.
-- **After the welcome** (flow 11): the library's "Your library is ready" card (Open the sample, New notebook,
-  "Don't need the sample? Delete it") and Settings › General › "Add the Welcome notebook again" are not built.
-- **First run** (flow 11): the prototype's welcome lists three lines under "Your notes, by pen, in plain files."
-  (a file you can open without us, works offline, bring your notes) and ends on "Choose how to sync" with Not
-  now; the apps show the sentence alone and end on "Sync your notes?" with Set up sync and Later.
+- **Settings, per group** (flow 8): the groups hold the settings the apps have, not yet all the prototype
+  shows. Not built: Open at startup, Resume where you left off, Show tips, the theme cards and live preview, text
+  size inside the app, writing hand, palm sensitivity, the pen test page, toolbar position on Android and
+  HarmonyOS beside the editor, two- and three-finger taps, keyboard shortcuts on Android and HarmonyOS, the PDF
+  and ePub reading defaults outside the reader (on the iPad only the ePub theme and page turn), the study card
+  limits and reminders, the devices list and plan inside Sync and devices on Android and HarmonyOS (they open their
+  own screen), automatic backup and export inside Backup, lock after, quick capture while locked, the lock
+  screen preview, increase contrast, licenses, and "Restore defaults" per group. On the iPad the sheet is the
+  system page size, a little narrower than the prototype's. The Toolbar group on Android and HarmonyOS is the
+  row that opens the toolbar editor.
+- **Welcome notebook again**: Settings › General › "Add the Welcome notebook again" is not built; adding the
+  sample to a library the core already has open needs the core to import it.
+- **First run** (flow 11): the prototype ends on "Choose how to sync" with Not now; the apps end on "Sync your
+  notes?" with Set up sync and Later.
 - **Library tiles**: the sample notebook's tile is a colored cover on the iPad and an empty page icon on
   Android; the prototype shows the first page with a "Sample" label.
 - **Largest text**: the iPad library tile breaks the title inside a word; Android's sidebar cuts long rows
