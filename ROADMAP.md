@@ -370,10 +370,12 @@ Steps:
   review card as in the prototype, and search results as cards with the source tabs on one track. Round 3
   (flows 1 and 9): the Tasks overview as the prototype's cards, chips, foldable groups and sort; the sample
   notebook's tile as its first page with "Sample"; plain covers with their title; the iPad library's heading
-  with the order; long sidebar rows, the title bar and the tiles at the largest text. Left: the settings the
+  with the order; long sidebar rows, the title bar and the tiles at the largest text. Round 4 (flow 2): the
+  editor's page strip, insert group, tray objects, pen box panel, lasso bar with its menu, pages panel and Add
+  page sheet as in the prototype. Left: the settings the
   prototype shows that the apps do not have yet, "Add the Welcome notebook again", the hand and pen step (after
-  UI-06), the empty library's quick actions and checklist and the import sheet (flow 1), the editor (flow 2)
-  and Markdown (flow 3) screens, the task picker, filters and reminders (flow 9), the PDF and ePub reader (flow
+  UI-06), the empty library's quick actions and checklist and the import sheet (flow 1), the editor's page headings,
+  notebook info and paper options (flow 2), the Markdown (flow 3) screens, the task picker, filters and reminders (flow 9), the PDF and ePub reader (flow
   4), the recording screens (flow 5), scanning (flow 10, no feature yet), and the HarmonyOS screens on a device
   (see "Still open" in the [platform check](design/platform-check.md))
 - [ ] Release
