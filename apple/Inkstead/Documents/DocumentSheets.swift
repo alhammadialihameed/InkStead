@@ -159,20 +159,20 @@ struct ExcerptSheet: View {
                     } else {
                         ProgressView().frame(maxWidth: .infinity, minHeight: 120)
                     }
-                } footer: {
-                    Text("From p. \(area.page + 1) of \(model.title)")
                 }
                 Section {
-                    Button { picking = true } label: { Label("Send to…", systemImage: "arrowshape.turn.up.right") }
-                        .accessibilityIdentifier("excerpt.send")
-                    Button { sendToCollection() } label: { Label("Add to collection", systemImage: "tray.and.arrow.down") }
-                        .accessibilityIdentifier("excerpt.collection")
                     Button {
                         model.copyExcerpt(area)
                         dismiss()
                     } label: {
                         Label("Copy", systemImage: "doc.on.doc")
                     }
+                    Button { picking = true } label: { Label("Send to…", systemImage: "arrowshape.turn.up.right") }
+                        .accessibilityIdentifier("excerpt.send")
+                    Button { sendToCollection() } label: { Label("Add to collection", systemImage: "tray.and.arrow.down") }
+                        .accessibilityIdentifier("excerpt.collection")
+                } footer: {
+                    Text("Keeps a link back to \(model.title), p. \(area.page + 1)")
                 }
                 if !model.allowsCopying {
                     Section {
@@ -217,6 +217,7 @@ struct ExcerptSheet: View {
 /// Picks a Markdown note from the library, with search.
 struct NotePicker: View {
     let library: LibraryBackend
+    var title: LocalizedStringKey = "Send to…"
     let onPick: (String) -> Void
 
     @State private var query = ""
@@ -238,14 +239,24 @@ struct NotePicker: View {
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Find a note"))
-        .navigationTitle("Send to…")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: query) {
             let library = library
             let query = query
             notes = await Task.detached(priority: .userInitiated) {
                 let found = query.isEmpty ? ((try? library.recent(limit: 50)) ?? []) : ((try? library.quickSwitch(query, limit: 50)) ?? [])
-                return found.filter { $0.kind == .note }
+                let notes = found.filter { $0.kind == .note }
+                guard query.isEmpty, notes.isEmpty else { return notes }
+                // Nothing opened lately: the notes in the library's top two levels.
+                var all: [LibraryEntry] = []
+                for entry in (try? library.listFolder("", sort: SortSpec())) ?? [] {
+                    if entry.kind == .note { all.append(entry) }
+                    if entry.kind == .folder {
+                        all += ((try? library.listFolder(entry.path, sort: SortSpec())) ?? []).filter { $0.kind == .note }
+                    }
+                }
+                return Array(all.prefix(50))
             }.value
         }
     }
@@ -428,7 +439,8 @@ struct ShareSheet: UIViewControllerRepresentable {
 
 // MARK: - Margin
 
-/// "Extra margin" (DOC-05): a lined area to the right of the page; the PDF stays as it is.
+/// "Extra margin" (DOC-05, flow 4 Margin A1): lined paper beside the page,
+/// as wide as a share of it; the PDF stays as it is.
 struct MarginSheet: View {
     @Bindable var model: PDFReaderModel
 
@@ -436,6 +448,9 @@ struct MarginSheet: View {
         case page, all
         var id: String { rawValue }
     }
+
+    /// The widths offered, as shares of the page.
+    static let widths: [Double] = [0.2, 0.35, 0.5]
 
     @AppStorage("margin.share") private var share = DocumentUnits.defaultMarginShare
     @State private var scope: Scope = .page
@@ -446,29 +461,41 @@ struct MarginSheet: View {
         scope == .page ? [model.currentPage] : Array(0..<model.pageCount)
     }
 
+    /// The offered width nearest to the stored one.
+    private var width: Double {
+        Self.widths.min { abs($0 - share) < abs($1 - share) } ?? 0.35
+    }
+
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    VStack(alignment: .leading) {
-                        Text("Width: \(share.formatted(.percent.precision(.fractionLength(0)))) of the page")
-                            .monospacedDigit()
-                        Slider(value: $share, in: DocumentUnits.marginShares, step: 0.05)
-                            .accessibilityIdentifier("margin.width")
-                    }
-                }
-                Section {
-                    Picker("Apply to", selection: $scope) {
-                        Text("This page").tag(Scope.page)
-                        Text("All pages").tag(Scope.all)
+                Section("Width") {
+                    Picker(selection: Binding(get: { width }, set: { share = $0 })) {
+                        ForEach(Self.widths, id: \.self) { value in
+                            Text(verbatim: value.formatted(.percent.precision(.fractionLength(0)))).tag(value)
+                        }
+                    } label: {
+                        Text("Width")
                     }
                     .pickerStyle(.segmented)
+                    .accessibilityIdentifier("margin.width")
+                }
+                Section {
+                    Picker(selection: $scope) {
+                        Text("This page").tag(Scope.page)
+                        Text("All pages").tag(Scope.all)
+                    } label: {
+                        Text("Apply to")
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Apply to")
                 } footer: {
                     Text("The PDF file is not changed.")
                 }
                 Section {
                     Button("Add margin") {
-                        model.setMargin(share: share, pages: pages)
+                        model.setMargin(share: width, pages: pages)
                         dismiss()
                     }
                     .accessibilityIdentifier("margin.apply")
@@ -492,6 +519,6 @@ struct MarginSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 }

@@ -3,8 +3,9 @@
 import PDFKit
 import SwiftUI
 
-/// The PDF reader (flow 4): title bar with the tools, the optional sidebar,
-/// the pages, and the bars for a text selection, the pen and forms.
+/// The PDF reader (flow 4, Read A1): the title bar, the page strip or the
+/// sidebar, the pages, a note beside them (Read A3), and the pen tray, the
+/// selection menu and the search panel over the pages.
 struct PDFReaderView: View {
     @Bindable var model: PDFReaderModel
     let backTitle: Text
@@ -18,38 +19,59 @@ struct PDFReaderView: View {
     @State private var showsExport = false
     @State private var showsMargin = false
     @State private var showsHistory = false
+    @State private var showsSearch = false
+    /// The note beside the pages (Read A3), and whether it is on the leading side.
+    @State private var splitNote: String?
+    @State private var noteLeading = false
+    @State private var pickingNote = false
+    @State private var lookUp: LookUpTerm?
+    @State private var flashcard: FlashcardDraft?
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Absent in previews.
     @Environment(LibraryStore.self) private var store: LibraryStore?
 
     private var isCompact: Bool { sizeClass == .compact }
 
-    /// DOC-04: open by default in landscape, closed in portrait.
-    private var sidebarVisible: Bool {
-        showsSidebar ?? (!isCompact && verticalSizeClass == .compact)
-    }
+    /// The sidebar opens on request; the page strip stands in for it (Read A1).
+    private var sidebarVisible: Bool { showsSidebar ?? false }
+
+    private var showsStrip: Bool { !isCompact && !sidebarVisible && splitNote == nil }
 
     var body: some View {
         VStack(spacing: 0) {
             topBar
             HStack(spacing: 0) {
-                if sidebarVisible && !isCompact {
-                    DocumentSidebar(model: model, tab: $sidebarTab)
-                        .frame(width: 300)
-                        .transition(.inkSlide(.leading, Tokens.Motion.panel))
+                if !isCompact {
+                    if sidebarVisible {
+                        DocumentSidebar(model: model, tab: $sidebarTab, onOpenNotesFile: openNotesFile)
+                            .frame(width: 340)
+                            .transition(.inkSlide(.leading, Tokens.Motion.panel))
+                        Rectangle().fill(colors.outline).frame(width: 1)
+                    } else if showsStrip {
+                        PDFPageStrip(model: model)
+                            .frame(width: 96)
+                        Rectangle().fill(colors.outline).frame(width: 1)
+                    }
+                }
+                if let splitNote, noteLeading, !isCompact {
+                    notePane(splitNote)
                     Rectangle().fill(colors.outline).frame(width: 1)
                 }
                 pages
+                if let splitNote, !noteLeading, !isCompact {
+                    Rectangle().fill(colors.outline).frame(width: 1)
+                    notePane(splitNote)
+                }
             }
         }
         .background(colors.surfaceSunken)
         .sheet(isPresented: Binding(get: { sidebarVisible && isCompact }, set: { showsSidebar = $0 })) {
             NavigationStack {
-                DocumentSidebar(model: model, tab: $sidebarTab)
+                DocumentSidebar(model: model, tab: $sidebarTab, onOpenNotesFile: openNotesFile)
                     .navigationTitle(Text(verbatim: model.title))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
@@ -60,6 +82,11 @@ struct PDFReaderView: View {
             }
             .presentationDetents([.medium, .large])
             .inkThemed()
+        }
+        .sheet(isPresented: Binding(get: { showsSearch && isCompact }, set: { showsSearch = $0 })) {
+            DocumentSearchPanel(model: model) { showsSearch = false }
+                .presentationDetents([.medium, .large])
+                .inkThemed()
         }
         .sheet(item: $model.activeHighlight) { highlight in
             HighlightEditorSheet(model: model, highlight: highlight)
@@ -76,6 +103,30 @@ struct PDFReaderView: View {
         .sheet(isPresented: $showsMargin) {
             MarginSheet(model: model)
                 .inkThemed()
+        }
+        .sheet(isPresented: $pickingNote) {
+            NavigationStack {
+                NotePicker(library: model.library, title: "Note side by side") { path in
+                    pickingNote = false
+                    openBeside(path)
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { pickingNote = false }
+                    }
+                }
+            }
+            .inkThemed()
+        }
+        .sheet(item: $lookUp) { term in
+            LookUpView(term: term.text)
+                .ignoresSafeArea()
+        }
+        .sheet(item: $flashcard) { draft in
+            FlashcardSheet(draft: draft, source: L10n.tr("\(model.title), p. \(draft.page + 1)")) { front, back in
+                model.addFlashcard(front: front, back: back, page: draft.page)
+            }
+            .inkThemed()
         }
         .alert("Go to page", isPresented: $askingPage) {
             TextField("Page number or label", text: $pageEntry)
@@ -115,10 +166,27 @@ struct PDFReaderView: View {
                 model.pullRemoteChanges()
             }
         }
+        .onAppear {
+            if splitNote == nil, let saved = UserDefaults.standard.string(forKey: Self.splitKey(model.path)),
+               (try? model.library.item(saved)) != nil {
+                splitNote = saved
+            }
+        }
         .task(id: model.toast) {
             guard model.toast != nil else { return }
             await InkMotion.toastHold()
             withInkExit(Tokens.Motion.toast) { model.toast = nil }
+        }
+    }
+
+    static func splitKey(_ path: String) -> String { "pdf.splitNote.\(path)" }
+
+    /// Opens `File.pdf.md` in place of the reader, when it exists.
+    private var openNotesFile: (() -> Void)? {
+        guard let store, let entry = try? store.backend?.item(model.path + ".md") else { return nil }
+        return {
+            close()
+            store.open(entry, from: model.title)
         }
     }
 
@@ -129,30 +197,135 @@ struct PDFReaderView: View {
             PDFReaderRepresentable(model: model, startPage: startPage)
                 .ignoresSafeArea(edges: .bottom)
                 .accessibilityIdentifier("pdf.pages")
+            if model.textSelection != nil {
+                GeometryReader { proxy in
+                    SelectionMenu(
+                        model: model,
+                        onLookUp: { text in lookUp = LookUpTerm(text: text) },
+                        onFlashcard: { text, page in flashcard = FlashcardDraft(back: text, page: page) }
+                    )
+                    .frame(width: min(484, proxy.size.width - 2 * Tokens.Spacing.s4))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .position(menuCenter(in: proxy.size))
+                }
+                .transition(.inkFade)
+            }
             VStack(spacing: Tokens.Spacing.s3) {
+                if let back = model.backPage, model.textSelection == nil {
+                    BackToPagePill(label: model.pageLabel(back), onBack: model.goBack, onDismiss: model.dismissBack)
+                        .transition(.inkSlide(.bottom))
+                }
                 if let toast = model.toast {
                     ToastBar(toast: LibraryToast(message: toast)) { model.toast = nil }
                         .transition(.inkSlide(.bottom))
                 }
-                if model.textSelection != nil {
-                    SelectionBar(model: model)
+                if model.textSelection == nil, model.tool != .select {
+                    if model.tool == .excerpt {
+                        HintBar(text: Text("Drag a rectangle around the part to clip"))
+                    }
+                    PDFPenTray(model: model)
                         .transition(.inkSlide(.bottom))
-                } else if case .pen(let tool) = model.tool {
-                    PenBar(model: model, tool: tool)
-                        .transition(.inkSlide(.bottom))
-                } else if model.tool == .excerpt {
-                    HintBar(text: Text("Drag a rectangle around the part to clip"))
                 }
             }
             .padding(.bottom, Tokens.Spacing.s4)
-            .inkAnimation(Tokens.Motion.bar, value: model.textSelection)
+            .padding(.horizontal, Tokens.Spacing.s4)
+            .inkAnimation(Tokens.Motion.bar, value: model.tool)
+            .inkAnimation(Tokens.Motion.bar, value: model.backPage)
+        }
+        .overlay(alignment: .trailing) {
+            if !isCompact, model.pageCount > 1 {
+                PageScrubber(model: model)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if showsSearch, !isCompact {
+                DocumentSearchPanel(model: model) {
+                    withInkAnimation(Tokens.Motion.panel) { showsSearch = false }
+                }
+                .frame(width: 380)
+                .frame(maxHeight: 560)
+                .background(
+                    RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
+                        .fill(colors.surfaceRaised)
+                        .shadow(color: .black.opacity(0.16), radius: 22, y: 12)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+                .padding(Tokens.Spacing.s3)
+                .transition(.inkSlide(.top, Tokens.Motion.panel))
+            }
         }
         .overlay(alignment: .top) {
-            if model.hasForm {
+            if model.hasForm, !showsSearch {
                 FormBar(model: model)
                     .padding(.top, Tokens.Spacing.s2)
             }
         }
+    }
+
+    /// Above the selection when there is room, else below it, kept on screen.
+    private func menuCenter(in size: CGSize) -> CGPoint {
+        let height: CGFloat = typeSize.isAccessibilitySize ? 200 : 128
+        let width = min(484, size.width - 2 * Tokens.Spacing.s4)
+        guard let frame = model.selectionFrame else {
+            return CGPoint(x: size.width / 2, y: size.height - height / 2 - Tokens.Spacing.s6)
+        }
+        let x = min(max(frame.midX, width / 2 + Tokens.Spacing.s4), size.width - width / 2 - Tokens.Spacing.s4)
+        var y = frame.minY - Tokens.Spacing.s3 - height / 2
+        if y - height / 2 < Tokens.Spacing.s2 { y = frame.maxY + Tokens.Spacing.s6 + height / 2 }
+        y = min(max(y, height / 2 + Tokens.Spacing.s2), size.height - height / 2 - Tokens.Spacing.s2)
+        return CGPoint(x: x, y: y)
+    }
+
+    // MARK: Note beside the pages (Read A3)
+
+    private func notePane(_ path: String) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: Tokens.Spacing.s2) {
+                Image(systemName: "doc.text")
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityHidden(true)
+                Text(verbatim: LibraryPath.stem(path))
+                    .font(.headline)
+                    .foregroundStyle(colors.onSurface)
+                    .lineLimit(1)
+                Spacer(minLength: Tokens.Spacing.s2)
+                DocBarButton(label: "Swap sides", id: "pdf.split.swap") {
+                    withInkAnimation(Tokens.Motion.panel) { noteLeading.toggle() }
+                } content: {
+                    Image(systemName: "rectangle.split.2x1")
+                }
+                DocBarButton(label: "Close note", id: "pdf.split.close") {
+                    closeSplit()
+                } content: {
+                    Image(systemName: "xmark")
+                }
+            }
+            .padding(.leading, Tokens.Spacing.s4)
+            .padding(.trailing, Tokens.Spacing.s2)
+            .frame(minHeight: 52)
+            .background(colors.surface)
+            .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
+            MarkdownEditorScreen(path: path, line: nil, origin: model.title, onClose: closeSplit)
+                .id(path)
+        }
+        .frame(maxWidth: .infinity)
+        .background(colors.surface)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pdf.split.note")
+    }
+
+    private func openBeside(_ path: String) {
+        UserDefaults.standard.set(path, forKey: Self.splitKey(model.path))
+        withInkAnimation(Tokens.Motion.panel) {
+            splitNote = path
+            showsSidebar = false
+        }
+    }
+
+    private func closeSplit() {
+        UserDefaults.standard.removeObject(forKey: Self.splitKey(model.path))
+        withInkAnimation(Tokens.Motion.panel) { splitNote = nil }
     }
 
     // MARK: Title bar
@@ -169,32 +342,27 @@ struct PDFReaderView: View {
             } content: {
                 InkIconView(icon: .sidebar, size: 20)
             }
-            Button {
-                pageEntry = ""
-                askingPage = true
-            } label: {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(pageLine)
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .lineLimit(1)
-                    Text(verbatim: model.title)
-                        .font(.system(.headline, design: .serif))
-                        .foregroundStyle(colors.onSurface)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: subtitle)
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .lineLimit(1)
+                Text(verbatim: model.title)
+                    .font(.system(.headline, design: .serif))
+                    .foregroundStyle(colors.onSurface)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .buttonStyle(.plain)
             .padding(.leading, Tokens.Spacing.s1)
             .layoutPriority(1)
-            .accessibilityHint(Text("Go to page"))
-            .accessibilityIdentifier("pdf.pageNumber")
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("pdf.title")
 
             Spacer(minLength: Tokens.Spacing.s2)
 
-            toolButtons
+            pageField
             divider
             DocBarButton(label: "Undo", id: "pdf.undo", action: model.undo) {
                 InkIconView(icon: .undo, size: 20)
@@ -209,69 +377,91 @@ struct PDFReaderView: View {
                 .disabled(!model.canRedo)
                 .keyboardShortcut("z", modifiers: [.command, .shift])
                 divider
-                // On a phone Search moves to More too, so the title keeps some room.
-                DocBarButton(label: "Search", id: "pdf.search", isOn: sidebarVisible && sidebarTab == .search) {
-                    sidebarTab = .search
-                    showsSidebar = true
+            }
+            DocBarButton(label: "Annotate", id: "pdf.annotate", isOn: model.tool != .select) {
+                model.tool = model.tool == .select ? .pen(model.lastPen) : .select
+            } content: {
+                InkIconView(icon: .pen, size: 20)
+            }
+            if !isCompact {
+                DocBarButton(label: "Search", id: "pdf.search", isOn: showsSearch) {
+                    withInkAnimation(Tokens.Motion.panel) { showsSearch.toggle() }
                 } content: {
                     Image(systemName: "magnifyingglass")
                 }
                 .keyboardShortcut("f", modifiers: .command)
+                bookmarkButton
+                if splitNote != nil {
+                    DocBarButton(label: "Note side by side", id: "pdf.split", isOn: true) {
+                        closeSplit()
+                    } content: {
+                        Image(systemName: "rectangle.split.2x1")
+                    }
+                }
+                DocBarButton(label: "Share", id: "pdf.share") {
+                    showsExport = true
+                } content: {
+                    Image(systemName: "square.and.arrow.up")
+                }
             }
             moreMenu
         }
         .padding(.horizontal, Tokens.Spacing.s3)
-        .frame(height: 60)
+        .frame(minHeight: 60)
         .background(colors.surface)
         .overlay(alignment: .bottom) {
             Rectangle().fill(colors.outline).frame(height: 1)
         }
     }
 
-    @ViewBuilder
-    private var toolButtons: some View {
-        DocBarButton(label: "Select text", id: "pdf.tool.select", isOn: model.tool == .select) {
-            model.tool = .select
+    /// Filled while the page is bookmarked (Read A1).
+    private var bookmarkButton: some View {
+        let on = model.isBookmarked(model.currentPage)
+        return DocBarButton(text: on ? Text("Remove bookmark") : Text("Bookmark this page"), id: "pdf.bookmark") {
+            model.toggleBookmark(page: model.currentPage)
         } content: {
-            Image(systemName: "character.cursor.ibeam")
+            Image(systemName: on ? "bookmark.fill" : "bookmark")
+                .foregroundStyle(on ? colors.accent : colors.onSurface)
         }
-        if isCompact {
-            Menu {
-                ForEach(InkTool.allCases) { tool in
-                    Button { model.tool = .pen(tool) } label: { Text(tool.name) }
-                }
-                Button { model.tool = .eraser } label: { Text("Eraser") }
-                Button { model.tool = .excerpt } label: { Text("Excerpt pen") }
-            } label: {
-                InkIconView(icon: model.tool.drawsInk ? InkIcon.forTool(model.tool.penTool ?? .ballpoint) : .pen, size: 20)
-                    .foregroundStyle(model.tool == .select ? colors.onSurface : colors.onAccentContainer)
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                    .background(
-                        RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                            .fill(model.tool == .select ? Color.clear : colors.accentContainer)
-                    )
-            }
-            .accessibilityLabel(Text("Tools"))
-            .accessibilityIdentifier("pdf.tools")
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .keyboardShortcut("d", modifiers: .command)
+    }
+
+    /// "112 / 486": opens Go to page.
+    private var pageField: some View {
+        Button {
+            pageEntry = ""
+            askingPage = true
+        } label: {
+            (Text(verbatim: model.pageLabel(model.currentPage)).fontWeight(.semibold).foregroundStyle(colors.onSurface)
+                + Text(verbatim: " / " + L10n.number(model.pageCount)).foregroundStyle(colors.onSurfaceMuted))
+                .font(.subheadline)
+                .monospacedDigit()
+                .lineLimit(1)
+                .padding(.horizontal, Tokens.Spacing.s3)
+                .frame(minHeight: 32)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(colors.surfaceSunken))
+                .frame(minHeight: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Page \(model.currentPage + 1) of \(model.pageCount)"))
+        .accessibilityHint(Text("Go to page"))
+        .accessibilityIdentifier("pdf.pageNumber")
+    }
+
+    /// "Chapter 4 · Page 112 of 486" (Read A1).
+    private var subtitle: String {
+        guard model.pageCount > 0 else { return "" }
+        let page: String
+        let label = model.pdf.page(at: model.currentPage)?.label
+        if let label, label != String(model.currentPage + 1) {
+            page = L10n.tr("Page \(label) · \(model.currentPage + 1) of \(model.pageCount)")
         } else {
-            ForEach(InkTool.allCases) { tool in
-                DocBarButton(text: Text(tool.name), id: "pdf.tool.\(tool.rawValue)", isOn: model.tool == .pen(tool)) {
-                    model.tool = model.tool == .pen(tool) ? .select : .pen(tool)
-                } content: {
-                    InkIconView(icon: InkIcon.forTool(tool), size: 20)
-                }
-            }
-            DocBarButton(label: "Eraser", id: "pdf.tool.eraser", isOn: model.tool == .eraser) {
-                model.tool = model.tool == .eraser ? .select : .eraser
-            } content: {
-                InkIconView(icon: .eraser, size: 20)
-            }
-            DocBarButton(label: "Excerpt pen", id: "pdf.tool.excerpt", isOn: model.tool == .excerpt) {
-                model.tool = model.tool == .excerpt ? .select : .excerpt
-            } content: {
-                Image(systemName: "scissors")
-            }
+            page = L10n.tr("Page \(model.currentPage + 1) of \(model.pageCount)")
         }
+        guard !isCompact, let chapter = model.chapter(forPage: model.currentPage) else { return page }
+        return PDFReaderModel.chapterName(chapter.title) + " · " + page
     }
 
     private var moreMenu: some View {
@@ -280,11 +470,23 @@ struct PDFReaderView: View {
                 Button(action: model.redo) { Label("Redo", systemImage: "arrow.uturn.forward") }
                     .disabled(!model.canRedo)
                 Button {
-                    sidebarTab = .search
-                    showsSidebar = true
+                    showsSearch = true
                 } label: { Label("Search", systemImage: "magnifyingglass") }
+                Button { showsExport = true } label: { Label("Share", systemImage: "square.and.arrow.up") }
+                Button { model.toggleBookmark(page: model.currentPage) } label: {
+                    Label(model.isBookmarked(model.currentPage) ? "Remove bookmark" : "Bookmark this page",
+                          systemImage: model.isBookmarked(model.currentPage) ? "bookmark.fill" : "bookmark")
+                }
             }
             Button { askingPage = true } label: { Label("Go to page", systemImage: "arrow.right.doc.on.clipboard") }
+            if !isCompact {
+                Button {
+                    if splitNote != nil { closeSplit() } else { pickingNote = true }
+                } label: {
+                    Label(splitNote == nil ? "Note side by side" : "Close note", systemImage: "rectangle.split.2x1")
+                }
+                .accessibilityIdentifier("pdf.more.split")
+            }
             Button { showsMargin = true } label: { Label("Extra margin", systemImage: "rectangle.righthalf.inset.filled") }
             Button { showsExport = true } label: { Label("Export as PDF", systemImage: "square.and.arrow.up") }
             if model.hasHistory {
@@ -336,27 +538,12 @@ struct PDFReaderView: View {
             .padding(.horizontal, Tokens.Spacing.s1)
     }
 
-    private var pageLine: String {
-        guard model.pageCount > 0 else { return "" }
-        // A phone bar has room for the short form only.
-        if isCompact { return "\(model.currentPage + 1) / \(model.pageCount)" }
-        let label = model.pdf.page(at: model.currentPage)?.label
-        if let label, label != String(model.currentPage + 1) {
-            return L10n.tr("Page \(label) · \(model.currentPage + 1) of \(model.pageCount)")
-        }
-        return L10n.tr("Page \(model.currentPage + 1) of \(model.pageCount)")
-    }
-
     /// A number, or the PDF's own page label such as "xii" (DOC-04).
     private func goToEnteredPage() {
         let entry = pageEntry.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !entry.isEmpty else { return }
-        if let number = Int(entry), (1...max(1, model.pageCount)).contains(number) {
-            model.go(toPage: number - 1)
-            return
-        }
-        for index in 0..<model.pageCount where model.pdf.page(at: index)?.label?.caseInsensitiveCompare(entry) == .orderedSame {
-            model.go(toPage: index)
+        if let index = model.pageIndex(for: entry) {
+            model.jump(toPage: index)
             return
         }
         model.toast = L10n.tr("There is no page \(entry)")
@@ -376,114 +563,6 @@ extension ReaderTool {
 }
 
 // MARK: - Bars
-
-/// The menu for a text selection: highlight colors, note, copy and clip (DOC-03).
-private struct SelectionBar: View {
-    @Bindable var model: PDFReaderModel
-
-    @Environment(\.inkColors) private var colors
-
-    var body: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            ForEach(HighlightPalette.all) { entry in
-                Button { model.highlightSelection(color: entry.hex) } label: {
-                    Circle()
-                        .fill(entry.color)
-                        .frame(width: Tokens.Size.swatch, height: Tokens.Size.swatch)
-                        .overlay(Circle().strokeBorder(colors.outline, lineWidth: 1))
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("\(entry.title) highlight"))
-                .accessibilityIdentifier("pdf.highlight.\(entry.name.lowercased())")
-            }
-            Rectangle().fill(colors.outline).frame(width: 1, height: 24)
-            Button { model.noteOnSelection() } label: { Label("Add note", systemImage: "text.bubble") }
-            Button { model.copySelection() } label: { Label("Copy", systemImage: "doc.on.doc") }
-                .disabled(!model.allowsCopying)
-            Button {
-                guard let part = model.textSelection?.parts.first else { return }
-                model.tool = .select
-                model.excerptArea = ExcerptArea(page: part.page, rect: InkGeometry.union(part.rects).insetBy(dx: -4, dy: -4))
-                model.textSelection = nil
-                model.display?.clearTextSelection()
-            } label: {
-                Label("Clip to note", systemImage: "scissors")
-            }
-            Button {
-                model.textSelection = nil
-                model.display?.clearTextSelection()
-            } label: {
-                Label("Cancel selection", systemImage: "xmark")
-            }
-        }
-        .labelStyle(.iconOnly)
-        .font(.body)
-        .foregroundStyle(colors.onSurface)
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .frame(height: 56)
-        .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.12), radius: 12, y: 4))
-        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("pdf.selectionBar")
-    }
-}
-
-/// Colors and widths of the active pen.
-private struct PenBar: View {
-    @Bindable var model: PDFReaderModel
-    let tool: InkTool
-
-    @Environment(\.inkColors) private var colors
-
-    var body: some View {
-        let style = model.style(for: tool)
-        HStack(spacing: Tokens.Spacing.s2) {
-            ForEach(InkPalette.quickColors(for: tool) + extraColors) { entry in
-                Button { model.setColor(entry.hex, for: tool) } label: {
-                    Circle()
-                        .fill(entry.color)
-                        .frame(width: Tokens.Size.swatch, height: Tokens.Size.swatch)
-                        .overlay(Circle().strokeBorder(colors.outline, lineWidth: 1))
-                        .padding(3)
-                        .overlay(
-                            Circle().strokeBorder(InkColor.normalized(style.color) == entry.hex ? colors.accent : .clear, lineWidth: 2)
-                        )
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: entry.title))
-                .accessibilityAddTraits(InkColor.normalized(style.color) == entry.hex ? .isSelected : [])
-            }
-            Rectangle().fill(colors.outline).frame(width: 1, height: 24)
-            ForEach(tool.quickWidthsMM, id: \.self) { mm in
-                let width = Float(Units.mm(mm))
-                Button { model.setWidth(width, for: tool) } label: {
-                    Circle()
-                        .fill(colors.onSurface)
-                        .frame(width: min(22, max(4, CGFloat(Units.mm(mm)) * 1.6)), height: min(22, max(4, CGFloat(Units.mm(mm)) * 1.6)))
-                        .frame(width: 36, height: Tokens.Size.hitTarget)
-                        .background(
-                            RoundedRectangle(cornerRadius: Tokens.Radius.s)
-                                .fill(abs(style.width - width) < 0.05 ? colors.accentContainer : .clear)
-                        )
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: String(format: "%.1f mm", mm)))
-            }
-        }
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .frame(height: 56)
-        .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.12), radius: 12, y: 4))
-        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("pdf.penBar")
-    }
-
-    private var extraColors: [InkPalette.Entry] {
-        tool == .highlighter ? Array(InkPalette.highlighters.dropFirst(3)) : [InkPalette.pens[6]]
-    }
-}
 
 /// "This PDF has a form" with the Highlight fields switch (DOC-15).
 private struct FormBar: View {

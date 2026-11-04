@@ -172,6 +172,20 @@ final class CoreDocumentBackend: DocumentBackend {
         try document.deleteHighlight(id: id)
     }
 
+    func bookmarks() -> [DocumentBookmark] {
+        document.bookmarks().map {
+            DocumentBookmark(id: $0.id, page: $0.page.map(Int.init), href: $0.href, title: $0.title, createdMs: $0.createdMs)
+        }
+    }
+
+    func addBookmark(page: Int?, href: String?, title: String) throws -> String {
+        try document.addBookmark(page: page.map { u32($0) }, href: href, title: title)
+    }
+
+    func removeBookmark(id: String) throws {
+        try document.removeBookmark(id: id)
+    }
+
     func formFields(_ page: Int) throws -> [DocFormField] {
         try document.formFields(page: u32(page)).map(DocFormField.init)
     }
