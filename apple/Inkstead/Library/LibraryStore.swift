@@ -79,6 +79,9 @@ final class LibraryStore {
     /// What came of a Goodnotes or Notability import, shown once.
     var notebookImportSummary: String?
     var showsQuickSwitcher = false
+    /// A screen with its own control in the bottom corner (the voice notes
+    /// microphone) hides the tabs pill while it shows.
+    var hidesTabsPill = false
     /// A folder to show, from the quick switcher; the shell navigates to it.
     var folderRequest: String?
 

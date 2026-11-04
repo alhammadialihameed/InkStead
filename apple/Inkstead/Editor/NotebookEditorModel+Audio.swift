@@ -307,7 +307,14 @@ extension NotebookEditorModel {
         case .success(let recording):
             reloadRecordings()
             if let saved = audio.recordings.first(where: { $0.id == recording.id }) { select(saved) }
-            toast = EditorToast(message: AudioL10n.format("Recording saved (%@).", AudioTime.clock(recording.durationMs)))
+            let transcribes = speechLibrary != nil && AudioSettings.shared.afterStop == .always
+            toast = EditorToast(message: transcribes
+                ? AudioL10n.format(
+                    UIDevice.current.userInterfaceIdiom == .pad
+                        ? "Recording saved (%@). Transcribing on this iPad, nothing leaves the device."
+                        : "Recording saved (%@). Transcribing on this iPhone, nothing leaves the device.",
+                    AudioTime.clock(recording.durationMs))
+                : AudioL10n.format("Recording saved (%@).", AudioTime.clock(recording.durationMs)))
             // M5: transcribe it as "After stop" says (AUD-08).
             recordingStopped(recording)
         case .failure(let error):

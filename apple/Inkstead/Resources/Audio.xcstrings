@@ -1451,6 +1451,29 @@
         }
       }
     },
+    "Moment marked at %@. Long press it later to rename it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moment marked at %@. Long press it later to rename it."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moment gemarkeerd op %@. Houd het later ingedrukt om het een naam te geven."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عُلّمت اللحظة عند %@. اضغط عليها مطولًا لاحقًا لإعادة تسميتها."
+          }
+        }
+      }
+    },
     "More" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2275,6 +2298,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opname bewaard (%@)."
+          }
+        }
+      }
+    },
+    "Recording saved (%@). Transcribing on this iPad, nothing leaves the device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording saved (%@). Transcribing on this iPad, nothing leaves the device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opname bewaard (%@). Wordt uitgeschreven op deze iPad, er verlaat niets het apparaat."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُفظ التسجيل (%@). جارٍ التفريغ على هذا الـ iPad، ولا يغادر شيء الجهاز."
+          }
+        }
+      }
+    },
+    "Recording saved (%@). Transcribing on this iPhone, nothing leaves the device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording saved (%@). Transcribing on this iPhone, nothing leaves the device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opname bewaard (%@). Wordt uitgeschreven op deze iPhone, er verlaat niets het apparaat."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُفظ التسجيل (%@). جارٍ التفريغ على هذا الـ iPhone، ولا يغادر شيء الجهاز."
           }
         }
       }

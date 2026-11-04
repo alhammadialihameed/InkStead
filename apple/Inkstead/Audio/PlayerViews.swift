@@ -18,10 +18,13 @@ struct AudioPlayerBar: View {
     @State private var showsList = false
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
-            if compact {
+            // The timeline gets a row of its own on a phone and at the
+            // accessibility text sizes.
+            if compact || typeSize.isAccessibilitySize {
                 VStack(spacing: Tokens.Spacing.s1) {
                     HStack(spacing: 6) {
                         controls
@@ -51,6 +54,9 @@ struct AudioPlayerBar: View {
         }
         .shadow(color: .black.opacity(0.10), radius: 12, y: 8)
         .frame(maxWidth: 680)
+        // A bar of round controls: the icons stop growing at the largest
+        // standard size, the title and time grow up to the second step.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(audio: "Audio player"))
         .accessibilityIdentifier("audio.player")
@@ -89,7 +95,7 @@ struct AudioPlayerBar: View {
                     Text(verbatim: recording?.title ?? AudioL10n.tr("No recordings yet"))
                         .font(.footnote.weight(.semibold))
                         .lineLimit(1)
-                        .frame(maxWidth: compact ? 150 : 140, alignment: .leading)
+                        .frame(maxWidth: typeSize.isAccessibilitySize ? 300 : (compact ? 150 : 140), alignment: .leading)
                     Image(systemName: "chevron.down")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(colors.onSurfaceMuted)
@@ -125,18 +131,6 @@ struct AudioPlayerBar: View {
 
     private var trailing: some View {
         HStack(spacing: 6) {
-            if model.speechLibrary != nil {
-                Button { model.toggleTranscript() } label: {
-                    Image(systemName: "text.quote")
-                        .foregroundStyle(model.audio.showsTranscript ? colors.onAccentContainer : colors.onSurface)
-                        .frame(width: 36, height: 36)
-                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(model.audio.showsTranscript ? colors.accentContainer : .clear))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(speech: "Transcript"))
-                .accessibilityAddTraits(model.audio.showsTranscript ? .isSelected : [])
-                .accessibilityIdentifier("audio.transcript")
-            }
             Button { player.cycleRate() } label: {
                 Text(verbatim: AudioSettings.speedLabel(player.rate))
                     .font(.footnote.weight(.semibold))
@@ -576,6 +570,8 @@ struct StrokeAudioMenu: View {
     let menu: AudioStrokeMenu
     let onPlay: () -> Void
     let onCopyLink: () -> Void
+    /// "Show in transcript", where transcripts are made.
+    var onShowTranscript: (() -> Void)?
 
     @Environment(\.inkColors) private var colors
 
@@ -590,6 +586,9 @@ struct StrokeAudioMenu: View {
                 .padding(.bottom, 8)
             item(AudioL10n.tr("Play from here"), icon: "play", trailing: AudioTime.clock(menu.hit.playFromMs), id: "audio.menu.play", action: onPlay)
             item(AudioL10n.tr("Copy time link"), icon: "link", trailing: nil, id: "audio.menu.link", action: onCopyLink)
+            if let onShowTranscript {
+                item(SpeechL10n.tr("Show in transcript"), icon: "text.quote", trailing: nil, id: "audio.menu.transcript", action: onShowTranscript)
+            }
         }
         .padding(6)
         .frame(width: 280)
