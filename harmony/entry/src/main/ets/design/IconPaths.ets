@@ -130,4 +130,8 @@ export class IconPaths {
   static readonly fit: string = 'M 4 9 L 4 4 L 9 4 M 15 4 L 20 4 L 20 9 M 20 15 L 20 20 L 15 20 M 9 20 L 4 20 L 4 15';
   // stand-in
   static readonly expand: string = 'M 14 4 L 20 4 L 20 10 M 20 4 L 13 11 M 10 20 L 4 20 L 4 14 M 4 20 L 11 13';
+  // Stand-ins for the selection bar (flow 2, Lasso A3), as on Android.
+  static readonly scissors: string = 'M 8.5 7 C 8.5 8.381 7.381 9.5 6 9.5 C 4.619 9.5 3.5 8.381 3.5 7 C 3.5 5.619 4.619 4.5 6 4.5 C 7.381 4.5 8.5 5.619 8.5 7 Z M 8.5 17 C 8.5 18.381 7.381 19.5 6 19.5 C 4.619 19.5 3.5 18.381 3.5 17 C 3.5 15.619 4.619 14.5 6 14.5 C 7.381 14.5 8.5 15.619 8.5 17 Z M 8 8.5 L 19.5 17.5 M 8 15.5 L 19.5 6.5';
+  static readonly copy: string = 'M 8.5 8.5 L 19.5 8.5 L 19.5 19.5 L 8.5 19.5 Z M 15.5 8.5 L 15.5 4.5 L 4.5 4.5 L 4.5 15.5 L 8.5 15.5';
+  static readonly palette: string = 'M 12 3.5 C 7.3 3.5 3.5 7.3 3.5 12 C 3.5 16.7 7.3 20.5 12 20.5 C 13 20.5 13.5 19.8 13.5 19 C 13.5 18 12.8 17.6 12.8 16.8 C 12.8 15.9 13.5 15.3 14.4 15.3 L 16.5 15.3 C 18.7 15.3 20.5 13.5 20.5 11.3 C 20.5 7 16.7 3.5 12 3.5 Z M 8 11.5 L 8.1 11.5 M 10.5 7.8 L 10.6 7.8 M 14.5 7.8 L 14.6 7.8 M 17 11.2 L 17.1 11.2';
 }

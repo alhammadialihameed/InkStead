@@ -2479,6 +2479,26 @@
     {
       "name": "kn_move_to_today",
       "value": "Move to today"
+    },
+    {
+      "name": "paper_note",
+      "value": "Every page can have its own paper. You can change it later from the page menu."
+    },
+    {
+      "name": "canvas_straighten_lines",
+      "value": "Straighten lines"
+    },
+    {
+      "name": "canvas_freeform",
+      "value": "Freeform"
+    },
+    {
+      "name": "canvas_rectangle",
+      "value": "Rectangle"
+    },
+    {
+      "name": "paper_where",
+      "value": "Where"
     }
   ]
 }
