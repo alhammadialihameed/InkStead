@@ -33,8 +33,8 @@ final class AudioUITests: XCTestCase {
             }
             return false
         }
-        // UI-15: past the first run.
-        app.launchArguments += ["-ui.onboarding.completed", "YES"]
+        // UI-15: past the first run, in a new library with only the sample.
+        app.launchArguments += ["-ui.onboarding.completed", "YES", "-library.reset"]
         app.launch()
 
         if !isPad {
