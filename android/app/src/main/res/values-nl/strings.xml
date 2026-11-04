@@ -626,4 +626,6 @@
     <string name="syn_motion">animatie, beweging</string>
     <string name="ready_place_tablet">Ze staat op deze tablet, als gewone bestanden.</string>
     <string name="ready_place_phone">Ze staat op deze telefoon, als gewone bestanden.</string>
+    <string name="study_tap_to_turn">Tik op de kaart om hem om te draaien</string>
+    <string name="study_scratch_hint">Schrijf hier eerst je antwoord, met de pen of een vinger</string>
 </resources>

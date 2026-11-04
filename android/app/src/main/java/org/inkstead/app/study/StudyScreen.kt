@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -20,15 +21,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,7 +40,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -50,8 +53,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Radius
@@ -59,7 +64,6 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.editor.InkRepository
-import org.inkstead.app.knowledge.KbChip
 import org.inkstead.app.knowledge.KbEmpty
 import org.inkstead.app.knowledge.TextPromptDialog
 import org.inkstead.app.library.LibraryItem
@@ -139,14 +143,7 @@ fun StudyScreen(
     }
 
     Column(modifier.fillMaxSize().background(ink.surface).testTag("studyScreen")) {
-        StudyHeader(
-            home = home,
-            tab = tab,
-            onTab = { tab = it },
-            onNewDeck = { naming = true },
-            onStudyAll = { session = StudySessionRequest("", allDecks) },
-        )
-        HorizontalDivider(color = ink.outline)
+        StudyHeader(tab = tab, onTab = { tab = it })
         val h = home
         when {
             tab == 1 -> StudyStatsView(repository)
@@ -159,28 +156,34 @@ fun StudyScreen(
             )
             else -> BoxWithConstraints(Modifier.fillMaxSize()) {
                 val width = maxWidth
-                val wide = width > 760.dp
+                // At the largest text sizes the side column goes under the plan, as on the iPad.
+                val wide = width > 760.dp && LocalDensity.current.fontScale < 1.5f
                 Column(
                     verticalArrangement = Arrangement.spacedBy(Spacing.s8),
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.s6),
                 ) {
                     if (wide) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6)) {
-                            Today(h, Modifier.weight(1f), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, allDecks = allDecks, practiceTitle = practiceTitle)
+                            Today(h, Modifier.weight(1f), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, allDecks = allDecks, practiceTitle = practiceTitle)
                             SideColumn(h, Modifier.width(280.dp))
                         }
                     } else {
-                        Today(h, Modifier.fillMaxWidth(), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, allDecks = allDecks, practiceTitle = practiceTitle)
+                        Today(h, Modifier.fillMaxWidth(), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, allDecks = allDecks, practiceTitle = practiceTitle)
                         SideColumn(h, Modifier.fillMaxWidth())
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.study_decks), style = MaterialTheme.typography.titleLarge, color = ink.onSurface, modifier = Modifier.weight(1f).semantics { heading() })
+                            Text(
+                                stringResource(R.string.study_decks).uppercase(),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp),
+                                color = ink.onSurfaceMuted,
+                                modifier = Modifier.weight(1f).semantics { heading() },
+                            )
                             CountLegend()
                         }
-                        val columns = ((width - Spacing.s6 * 2 + Spacing.s6) / (230.dp + Spacing.s6)).toInt().coerceAtLeast(1)
+                        val columns = ((width - Spacing.s6 * 2 + 26.dp) / (230.dp + 26.dp)).toInt().coerceAtLeast(1)
                         h.overview.shelf.chunked(columns).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(26.dp), modifier = Modifier.padding(bottom = Spacing.s2)) {
                                 row.forEach { deck ->
                                     DeckTile(
                                         deck = deck,
@@ -267,53 +270,93 @@ fun StudyScreen(
 private const val DECK_FOLDER = "Flashcards"
 
 @Composable
-private fun StudyHeader(home: StudyHome?, tab: Int, onTab: (Int) -> Unit, onNewDeck: () -> Unit, onStudyAll: () -> Unit) {
+private fun StudyHeader(tab: Int, onTab: (Int) -> Unit) {
+    // The prototype's header is the two tabs alone: the frame's title bar already says "Study",
+    // and starting a session is the first button of the plan.
     val ink = LocalInkColors.current
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val compact = maxWidth < 600.dp
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(start = Spacing.s6, end = Spacing.s6, top = Spacing.s4, bottom = Spacing.s2),
+    ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s6, vertical = Spacing.s4),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.background(ink.surfaceSunken, RoundedCornerShape(12.dp)).padding(3.dp),
         ) {
-            // The frame's title bar already says "Study".
-            home?.overview?.streak?.takeIf { it > 0 }?.let { StreakChip(it) }
-            Spacer(Modifier.weight(1f))
-            KbChip(stringResource(R.string.study_decks), selected = tab == 0, tag = "studyTabDecks") { onTab(0) }
-            KbChip(stringResource(R.string.study_statistics), selected = tab == 1, tag = "studyTabStats") { onTab(1) }
-            if (!compact) {
-                OutlinedButton(onClick = onNewDeck, modifier = Modifier.testTag("studyNewDeck")) {
-                    Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(Spacing.s1))
-                    Text(stringResource(R.string.study_new_deck))
-                }
-                Button(
-                    onClick = onStudyAll,
-                    enabled = (home?.overview?.waiting ?: 0) > 0,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("studyAll"),
-                ) {
-                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(Spacing.s1))
-                    Text(stringResource(R.string.study_study_all))
-                }
-            }
+            StudyTab(stringResource(R.string.study_decks), selected = tab == 0, tag = "studyTabDecks") { onTab(0) }
+            StudyTab(stringResource(R.string.study_statistics), selected = tab == 1, tag = "studyTabStats") { onTab(1) }
         }
+    }
+}
+
+/** One of the two tabs on their sunken track, the open one raised. */
+@Composable
+private fun StudyTab(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    val shape = RoundedCornerShape(9.dp)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .heightIn(min = 34.dp)
+            .then(if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
+            .clip(shape)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = Spacing.s4)
+            .testTag(tag),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = if (selected) ink.accent else ink.onSurfaceMuted,
+        )
+    }
+}
+
+/** The buttons of today's plan: 40 high with 11 corners, the first filled with the accent. */
+@Composable
+private fun StudyAction(
+    label: String,
+    icon: Int?,
+    tag: String,
+    prominent: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val shape = RoundedCornerShape(11.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        modifier = Modifier
+            .heightIn(min = 40.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .clip(shape)
+            .background(if (prominent) ink.accent else ink.surfaceRaised, shape)
+            .then(if (prominent) Modifier else Modifier.border(1.dp, ink.outline, shape))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp)
+            .testTag(tag),
+    ) {
+        val color = if (prominent) ink.onAccent else ink.onSurface
+        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Today(home: StudyHome, modifier: Modifier, onStudy: (StudySessionRequest) -> Unit, onQuiz: () -> Unit, allDecks: String, practiceTitle: String) {
+private fun Today(home: StudyHome, modifier: Modifier, onStudy: (StudySessionRequest) -> Unit, onQuiz: () -> Unit, onNewDeck: () -> Unit, allDecks: String, practiceTitle: String) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val o = home.overview
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4), modifier = modifier) {
-        Text(
-            LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(StudyFormat.locale(context))),
-            style = MaterialTheme.typography.bodyMedium,
-            color = ink.onSurfaceMuted,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+            Text(
+                LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(StudyFormat.locale(context))),
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink.onSurfaceMuted,
+            )
+            o.streak.takeIf { it > 0 }?.let { StreakChip(it) }
+        }
         Text(
             if (o.waiting > 0) {
                 stringResource(
@@ -333,29 +376,15 @@ private fun Today(home: StudyHome, modifier: Modifier, onStudy: (StudySessionReq
             Text(stringResource(R.string.study_next_back, StudyFormat.whenDue(context, next)), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            Button(
-                onClick = { onStudy(StudySessionRequest("", allDecks)) },
-                enabled = o.waiting > 0,
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.heightIn(min = 48.dp).testTag("studyStart"),
-            ) {
-                Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(Spacing.s2))
-                Text(stringResource(R.string.study_start))
+            StudyAction(stringResource(R.string.study_start), R.drawable.ic_play, "studyStart", prominent = true, enabled = o.waiting > 0) {
+                onStudy(StudySessionRequest("", allDecks))
             }
-            OutlinedButton(onClick = { StudyTimer.start("focus", "") }, modifier = Modifier.heightIn(min = 48.dp).testTag("studyTimer")) {
-                Icon(painterResource(R.drawable.ic_kb_timer), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(Spacing.s2))
-                Text(stringResource(R.string.timer_study_timer))
-            }
-            OutlinedButton(onClick = onQuiz, modifier = Modifier.heightIn(min = 48.dp).testTag("studyQuiz")) {
-                Icon(painterResource(R.drawable.ic_callout_help), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(Spacing.s2))
-                Text(stringResource(R.string.study_quiz))
-            }
+            StudyAction(stringResource(R.string.timer_study_timer), R.drawable.ic_kb_timer, "studyTimer") { StudyTimer.start("focus", "") }
+            StudyAction(stringResource(R.string.study_quiz), R.drawable.ic_callout_help, "studyQuiz", onClick = onQuiz)
+            StudyAction(stringResource(R.string.study_new_deck), R.drawable.ic_plus, "studyNewDeck", onClick = onNewDeck)
             if (o.waiting == 0) {
-                OutlinedButton(onClick = { onStudy(StudySessionRequest("", practiceTitle, practice = true)) }, modifier = Modifier.heightIn(min = 48.dp).testTag("studyPractice")) {
-                    Text(stringResource(R.string.study_practice_more))
+                StudyAction(stringResource(R.string.study_practice_more), null, "studyPractice") {
+                    onStudy(StudySessionRequest("", practiceTitle, practice = true))
                 }
             }
         }
@@ -371,10 +400,10 @@ private fun UpNext(home: StudyHome) {
         Text(stringResource(R.string.study_up_next), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurfaceMuted)
         val shape = RoundedCornerShape(Radius.m)
         for (card in home.upNext) {
-            val color = when (home.phases[card.id]) {
-                "new" -> StudyColors.new
-                "learning", "relearning" -> StudyColors.learning
-                else -> StudyColors.due
+            val (color, phase) = when (home.phases[card.id]) {
+                "new" -> StudyColors.new to R.string.study_new
+                "learning", "relearning" -> StudyColors.learning to R.string.study_learning
+                else -> StudyColors.due to R.string.study_due
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -383,11 +412,13 @@ private fun UpNext(home: StudyHome) {
                     .fillMaxWidth()
                     .background(ink.surfaceRaised, shape)
                     .border(1.dp, ink.outline, shape)
-                    .padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+                    .padding(horizontal = Spacing.s4, vertical = 10.dp),
             ) {
                 Spacer(Modifier.size(7.dp).background(color, CircleShape))
                 Text(
-                    CardPiece.firstLine(card.front, handwriting),
+                    // Isolated, so an English question keeps its punctuation in the Arabic app while
+                    // the row keeps the app's alignment.
+                    "\u2068" + CardPiece.firstLine(card.front, handwriting) + "\u2069",
                     style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont),
                     color = ink.onSurface,
                     maxLines = 1,
@@ -395,6 +426,13 @@ private fun UpNext(home: StudyHome) {
                     modifier = Modifier.weight(1f),
                 )
                 Text(card.deck.substringAfterLast('/'), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+                Text(
+                    stringResource(phase),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = color,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.widthIn(min = 56.dp),
+                )
             }
         }
     }
@@ -405,8 +443,14 @@ private fun SideColumn(home: StudyHome, modifier: Modifier) {
     val o = home.overview
     val s = home.stats
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4), modifier = modifier.widthIn(min = 1.dp)) {
-        if (o.dailyGoal > 0) GoalCard(o.studiedToday, o.dailyGoal)
-        WeekCard(s.rightPerDay.indices.map { s.rightPerDay[it] + s.againPerDay.getOrElse(it) { 0 } }, o.bestStreak)
+        // The goal and the week share one card, as in the prototype.
+        Column(Modifier.fillMaxWidth().studyCard()) {
+            if (o.dailyGoal > 0) {
+                GoalCard(o.studiedToday, o.dailyGoal)
+                HorizontalDivider(color = LocalInkColors.current.outline.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 14.dp))
+            }
+            WeekCard(s.rightPerDay.indices.map { s.rightPerDay[it] + s.againPerDay.getOrElse(it) { 0 } }, o.bestStreak)
+        }
         HeatmapCard(s.heatmap.takeLast(91), stringResource(R.string.study_last_3_months))
     }
 }

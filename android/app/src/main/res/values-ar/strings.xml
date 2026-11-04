@@ -670,4 +670,6 @@
     <string name="syn_motion">حركة، تحريك</string>
     <string name="ready_place_tablet">توجد على هذا الجهاز اللوحي، كملفات عادية.</string>
     <string name="ready_place_phone">توجد على هذا الهاتف، كملفات عادية.</string>
+    <string name="study_tap_to_turn">انقر البطاقة لقلبها</string>
+    <string name="study_scratch_hint">اكتب إجابتك هنا أولًا بالقلم أو بإصبعك</string>
 </resources>
