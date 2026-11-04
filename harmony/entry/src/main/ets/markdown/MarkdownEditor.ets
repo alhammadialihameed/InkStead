@@ -23,6 +23,7 @@ import {
 import { AppSettings, NoteView } from '../common/AppSettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { edges, firstStrongIsRtl, folderOf, isolate } from '../common/Format';
+import { lastSegment } from '../common/TextUtil';
 import { InkIcon } from '../components/InkIcon';
 import { NamePrompt } from '../components/Overlays';
 import { ReadingFont } from '../design/ReadingFont';
@@ -53,7 +54,7 @@ import {
   wikiTarget,
   wrapSelection
 } from './MdRuns';
-import { NoteInfo } from './NoteInfo';
+import { NoteInfo, NoteStats, noteStats } from './NoteInfo';
 import { NoteSession } from './NoteSession';
 import { parseReadingLink, ReadingLink, readingDocument } from './ReadingPage';
 import { deviceInfo, pasteboard } from '@kit.BasicServicesKit';
@@ -152,7 +153,8 @@ class InsertAction {
 }
 
 const INSERT_ACTIONS: InsertAction[] = [
-  new InsertAction('math', $r('app.string.kn_insert_math')),
+  new InsertAction('table', $r('app.string.canvas_insert_table')),
+  new InsertAction('math', $r('app.string.insert_math_block')),
   new InsertAction('mermaid', $r('app.string.kn_insert_diagram')),
   new InsertAction('codeblock', $r('app.string.kn_insert_code')),
   new InsertAction('columns', $r('app.string.kn_insert_columns')),
@@ -173,22 +175,30 @@ class FormatAction {
   }
 }
 
+/** The text group of the formatting bar (flow 3); the heading shows the line's level. */
 const FORMAT_ACTIONS: FormatAction[] = [
-  new FormatAction('h1', 'H1', $r('app.string.fmt_heading1')),
-  new FormatAction('h2', 'H2', $r('app.string.fmt_heading2')),
-  new FormatAction('h3', 'H3', $r('app.string.fmt_heading3')),
   new FormatAction('bold', 'B', $r('app.string.fmt_bold')),
   new FormatAction('italic', 'I', $r('app.string.fmt_italic')),
+  new FormatAction('wikilink', '[[ ]]', $r('app.string.fmt_wikilink'))
+];
+
+/** The formats under "More formatting" at the end of the bar. */
+const MORE_FORMATS: FormatAction[] = [
   new FormatAction('strike', 'S', $r('app.string.fmt_strike')),
   new FormatAction('highlight', '==', $r('app.string.fmt_highlight')),
   new FormatAction('code', '`', $r('app.string.fmt_code')),
-  new FormatAction('wikilink', '[[ ]]', $r('app.string.fmt_wikilink')),
   new FormatAction('link', '( )', $r('app.string.fmt_link')),
-  new FormatAction('task', '☐', $r('app.string.fmt_task')),
-  new FormatAction('bullet', '•', $r('app.string.fmt_bullet')),
-  new FormatAction('numbered', '1.', $r('app.string.fmt_numbered')),
-  new FormatAction('quote', '❝', $r('app.string.fmt_quote'))
+  new FormatAction('numbered', '1.', $r('app.string.fmt_numbered'))
 ];
+
+/** The level of a heading line ("## A" is 2), 0 for any other line. */
+function headingLevelOf(line: string): number {
+  let n = 0;
+  while (n < line.length && line.charAt(n) === '#') {
+    n++;
+  }
+  return n >= 1 && n <= 6 && line.charAt(n) === ' ' ? n : 0;
+}
 
 /**
  * The Markdown editor (MD-01, flow 3 prototype): source and live views on a RichEditor styled
@@ -231,6 +241,7 @@ export struct MarkdownEditor {
   @State infoSheet: boolean = false;
   @State props: NoteProperty[] = [];
   @State outlineEntries: OutlineEntry[] = [];
+  @State infoStats: NoteStats = new NoteStats();
   @State pickerItems: LibraryItem[] = [];
   @State pickerQuery: string = '';
   @State pickerOpen: boolean = false;
@@ -238,6 +249,8 @@ export struct MarkdownEditor {
   // M6: rich blocks, templates, tasks, slides and handwriting blocks.
   @State caretInCode: boolean = false;
   @State caretTask: boolean = false;
+  /** The level of the heading on the caret's line, 0 when it is no heading. */
+  @State headingLevel: number = 0;
   @State dateHint: string = '';
   @State templateSheet: boolean = false;
   @State dateSheet: boolean = false;
@@ -264,6 +277,8 @@ export struct MarkdownEditor {
   private restyleTimer: number = -1;
   private applying: boolean = false;
   private linkQuery: LinkQuery | undefined = undefined;
+  /** Where the link starts whose picker was cancelled, or -1. */
+  private pickerDismissedAt: number = -1;
   /** Caret to restore when the editor is rebuilt after a view change, or -1. */
   private resumeCaret: number = -1;
   private remoteListener: number = -1;
@@ -548,18 +563,47 @@ export struct MarkdownEditor {
       this.barButton(IconPaths.redo, $r('app.string.redo'), 'noteRedo', this.canRedo && this.mode !== 'reading',
         () => this.undoRedo(false))
 
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: this.modeIcon(), color: this.c().onSurface })
+      if (this.usesSidePanel()) {
+        this.barDivider()
+        // The views on a sunken track, the open one raised (flow 3).
+        Row({ space: 2 }) {
+          this.viewTab($r('app.string.view_live'), 'live')
+          this.viewTab($r('app.string.view_source'), 'source')
+          this.viewTab($r('app.string.view_reading'), 'reading')
+        }
+        .padding(3)
+        .backgroundColor(this.c().surfaceSunken)
+        .borderRadius(11)
+        .keyboardShortcut('e', [ModifierKey.CTRL], () => {
+          this.setMode(this.mode === 'source' ? 'live' : 'source');
+        })
+        .id('noteViewMenu')
+      } else {
+        Button({ type: ButtonType.Circle, stateEffect: true }) {
+          InkIcon({ path: this.modeIcon(), color: this.c().onSurface })
+        }
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        .backgroundColor(Color.Transparent)
+        .accessibilityText($r('app.string.note_view'))
+        .bindMenu(this.viewMenu(), inkMenu())
+        .keyboardShortcut('e', [ModifierKey.CTRL], () => {
+          this.setMode(this.mode === 'source' ? 'live' : 'source');
+        })
+        .id('noteViewMenu')
       }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.note_view'))
-      .bindMenu(this.viewMenu(), inkMenu())
-      .keyboardShortcut('e', [ModifierKey.CTRL], () => {
-        this.setMode(this.mode === 'source' ? 'live' : 'source');
-      })
-      .id('noteViewMenu')
+
+      if (this.mode !== 'reading') {
+        Button({ type: ButtonType.Circle, stateEffect: true }) {
+          InkIcon({ path: IconPaths.plus, color: this.c().onSurface })
+        }
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        .backgroundColor(Color.Transparent)
+        .accessibilityText($r('app.string.kn_insert'))
+        .bindMenu(this.insertMenu(), inkMenu())
+        .id('fmt-insert')
+      }
 
       if (this.cardMarks.length > 0) {
         Button({ type: ButtonType.Circle, stateEffect: true }) {
@@ -582,6 +626,10 @@ export struct MarkdownEditor {
       .accessibilityText($r('app.string.note_info'))
       .onClick(() => this.toggleInfo())
       .id('noteInfoButton')
+
+      if (this.usesSidePanel()) {
+        this.barDivider()
+      }
 
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: IconPaths.more, color: this.c().onSurface })
@@ -640,6 +688,23 @@ export struct MarkdownEditor {
     .accessibilityText(label)
     .onClick(action)
     .id(id)
+  }
+
+  /** One view on the title bar's track: the open one raised, in the accent. */
+  @Builder
+  viewTab(label: Resource, mode: NoteView) {
+    Button(label, { type: ButtonType.Normal })
+      .height(32)
+      .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
+      .fontSize(TypeSize.footnote)
+      .fontWeight(FontWeights.headline)
+      .fontColor(this.mode === mode ? this.c().accent : this.c().onSurface)
+      .backgroundColor(this.mode === mode ? this.c().surfaceRaised : Color.Transparent)
+      .borderRadius(8)
+      .shadow(this.mode === mode ? { radius: 3, color: '#1F000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+      .accessibilitySelected(this.mode === mode)
+      .onClick(() => this.setMode(mode))
+      .id(`view-${mode}`)
   }
 
   @Builder
@@ -847,40 +912,105 @@ export struct MarkdownEditor {
       .id('noteReading')
   }
 
+  /**
+   * The floating formatting bar (flow 3): heading, bold, italic and link to a note; list, task
+   * and quote; callout, code block, math and table; the handwriting block; the date hint and
+   * the caret's task and code buttons; "More formatting" at the end.
+   */
   @Builder
   formatBar() {
-    Scroll() {
-      Row({ space: Spacing.s1 }) {
-        ForEach(FORMAT_ACTIONS, (a: FormatAction) => {
-          Button(a.label, { type: ButtonType.Normal, stateEffect: true })
-            .fontSize(TypeSize.callout)
-            .fontWeight(a.id === 'bold' ? FontWeights.title : FontWeights.callout)
-            .fontStyle(a.id === 'italic' ? FontStyle.Italic : FontStyle.Normal)
-            .fontColor(this.c().onSurface)
-            .backgroundColor(Color.Transparent)
-            .borderRadius(Radius.m)
-            .height(Size.hitTarget)
-            .constraintSize({ minWidth: Size.hitTarget })
-            .accessibilityText(a.hint)
-            .onClick(() => this.format(a.id))
-            .id(`fmt-${a.id}`)
-        }, (a: FormatAction) => a.id)
-        this.knowledgeButtons()
+    Row() {
+      Scroll() {
+        Row({ space: 2 }) {
+          this.textButton('heading', this.headingLevel > 0 ? `H${this.headingLevel}` : 'H',
+            $r('app.string.format_heading'), this.headingLevel > 0)
+          ForEach(FORMAT_ACTIONS, (a: FormatAction) => {
+            this.textButton(a.id, a.label, a.hint, a.id === 'wikilink' && this.pickerOpen)
+          }, (a: FormatAction) => a.id)
+          this.barDivider()
+          this.iconButton(KIcons.list, $r('app.string.fmt_bullet'), 'fmt-bullet', () => this.format('bullet'), false)
+          this.iconButton(KIcons.checklist, $r('app.string.fmt_task'), 'fmt-task', () => this.format('task'), this.caretTask)
+          this.iconButton(KIcons.quote, $r('app.string.fmt_quote'), 'fmt-quote', () => this.format('quote'), false)
+          this.barDivider()
+          this.knowledgeButtons()
+        }
+        .padding(edges(Spacing.s2, Spacing.s2, 6, 6))
       }
-      .padding(edges(Spacing.s2, Spacing.s2, 0, 0))
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .constraintSize({ maxWidth: '100%' })
+      .borderRadius(18)
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: 1, color: this.c().outline, radius: 18 })
+      .shadow({ radius: 18, color: '#1A102022', offsetY: 10 })
+      .id('formatBar')
     }
-    .scrollable(ScrollDirection.Horizontal)
-    .scrollBar(BarState.Off)
     .width('100%')
-    .height(Size.hitTarget + Spacing.s2)
-    .backgroundColor(this.c().surfaceRaised)
-    .border({ width: { top: 1 }, color: this.c().outline })
-    .id('formatBar')
+    .justifyContent(FlexAlign.Center)
+    .padding(edges(Spacing.s3, Spacing.s3, Spacing.s2, Spacing.s2))
   }
 
-  /** Insert menu, callouts, and the buttons that depend on where the caret is. */
+  /** A text button of the bar: 40 high with 11 corners, on the accent container while it applies. */
+  @Builder
+  textButton(id: string, label: string, hint: Resource, on: boolean) {
+    Button(label, { type: ButtonType.Normal, stateEffect: true })
+      .fontSize(id === 'italic' ? TypeSize.headline : TypeSize.callout)
+      .fontWeight(id === 'bold' ? FontWeights.title + 200 : FontWeights.headline)
+      .fontStyle(id === 'italic' ? FontStyle.Italic : FontStyle.Normal)
+      .fontFamily(this.barFont(id))
+      .fontColor(on ? this.c().onAccentContainer : this.c().onSurface)
+      .backgroundColor(on ? this.c().accentContainer : Color.Transparent)
+      .borderRadius(11)
+      .height(Size.hitTarget)
+      .padding(edges(6, 6, 0, 0))
+      .constraintSize({ minWidth: Size.hitTarget })
+      .accessibilityText(hint)
+      .accessibilitySelected(on)
+      .onClick(() => this.format(id))
+      .id(`fmt-${id}`)
+  }
+
+  /** The reading face for the heading and italic, the code face for the link, else the app's. */
+  private barFont(id: string): string {
+    if (id === 'heading' || id === 'italic') {
+      return ReadingFont.family(FontWeights.headline, id === 'italic');
+    }
+    return id === 'wikilink' ? 'monospace' : 'HarmonyOS Sans';
+  }
+
+  @Builder
+  barDivider() {
+    Divider()
+      .vertical(true)
+      .height(24)
+      .strokeWidth(1)
+      .color(this.c().outline)
+      .margin(edges(4, 4, 0, 0))
+  }
+
+  /** Callout, code block, math and table, the handwriting block, then what depends on the caret. */
   @Builder
   knowledgeButtons() {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      InkIcon({ path: KIcons.info, color: this.c().onSurface, iconSize: 20 })
+    }
+    .backgroundColor(Color.Transparent)
+    .borderRadius(11)
+    .height(Size.hitTarget)
+    .width(Size.hitTarget)
+    .accessibilityText($r('app.string.kn_insert_callout'))
+    .bindMenu(this.calloutMenu(), inkMenu())
+    .id('fmt-callout')
+    this.iconButton(KIcons.code, $r('app.string.kn_insert_code'), 'fmt-codeblock', () => this.insertBlock('codeblock'), false)
+    this.iconButton(KIcons.math, $r('app.string.format_math'), 'fmt-math', () => this.insertBlock('math'), false)
+    this.iconButton(KIcons.table, $r('app.string.canvas_insert_table'), 'fmt-table', () => this.insertBlock('table'), false)
+    if (InkBlockHost.canCreate()) {
+      this.barDivider()
+      this.iconButton(KIcons.ink, $r('app.string.kn_insert_ink'), 'fmt-ink', () => this.insertBlock('ink'), false)
+    }
+    if (this.dateHint.length > 0 || this.caretTask || this.caretInCode) {
+      this.barDivider()
+    }
     if (this.dateHint.length > 0) {
       Button(this.dateHint, { type: ButtonType.Capsule, stateEffect: true })
         .fontSize(TypeSize.footnote)
@@ -892,40 +1022,41 @@ export struct MarkdownEditor {
         .id('fmt-datehint')
     }
     if (this.caretTask) {
-      this.iconButton(KIcons.calendar, $r('app.string.kn_task_dates'), 'fmt-taskdate', () => this.openDateSheet())
+      this.iconButton(KIcons.calendar, $r('app.string.kn_task_dates'), 'fmt-taskdate', () => this.openDateSheet(), false)
     }
     if (this.caretInCode) {
-      this.iconButton(KIcons.copy, $r('app.string.kn_copy_code'), 'fmt-copycode', () => this.copyCode())
+      this.iconButton(KIcons.copy, $r('app.string.kn_copy_code'), 'fmt-copycode', () => this.copyCode(), false)
     }
     Button({ type: ButtonType.Normal, stateEffect: true }) {
-      InkIcon({ path: KIcons.info, color: this.c().onSurface, iconSize: 20 })
+      InkIcon({ path: IconPaths.more, color: this.c().onSurface, iconSize: 20 })
     }
     .backgroundColor(Color.Transparent)
-    .borderRadius(Radius.m)
+    .borderRadius(11)
     .height(Size.hitTarget)
     .width(Size.hitTarget)
-    .accessibilityText($r('app.string.kn_insert_callout'))
-    .bindMenu(this.calloutMenu(), inkMenu())
-    .id('fmt-callout')
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
-      InkIcon({ path: IconPaths.plus, color: this.c().onSurface, iconSize: 20 })
-    }
-    .backgroundColor(Color.Transparent)
-    .borderRadius(Radius.m)
-    .height(Size.hitTarget)
-    .width(Size.hitTarget)
-    .accessibilityText($r('app.string.kn_insert'))
-    .bindMenu(this.insertMenu(), inkMenu())
-    .id('fmt-insert')
+    .accessibilityText($r('app.string.format_more'))
+    .bindMenu(this.moreFormatsMenu(), inkMenu())
+    .id('fmt-more')
   }
 
   @Builder
-  iconButton(icon: string, label: Resource, id: string, action: () => void) {
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
-      InkIcon({ path: icon, color: this.c().onSurface, iconSize: 20 })
+  moreFormatsMenu() {
+    Menu() {
+      ForEach(MORE_FORMATS, (a: FormatAction) => {
+        MenuItem({ content: a.hint })
+          .onClick(() => this.format(a.id))
+      }, (a: FormatAction) => a.id)
     }
-    .backgroundColor(Color.Transparent)
-    .borderRadius(Radius.m)
+  }
+
+  @Builder
+  iconButton(icon: string, label: Resource, id: string, action: () => void, on: boolean) {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      InkIcon({ path: icon, color: on ? this.c().onAccentContainer : this.c().onSurface, iconSize: 20 })
+    }
+    .backgroundColor(on ? this.c().accentContainer : Color.Transparent)
+    .accessibilitySelected(on)
+    .borderRadius(11)
     .height(Size.hitTarget)
     .width(Size.hitTarget)
     .accessibilityText(label)
@@ -943,17 +1074,19 @@ export struct MarkdownEditor {
     }
   }
 
+  /** The title bar's "+" (flow 3): the handwriting block first, a callout among the blocks. */
   @Builder
   insertMenu() {
     Menu() {
-      ForEach(INSERT_ACTIONS, (a: InsertAction) => {
-        MenuItem({ content: a.label })
-          .onClick(() => this.insertBlock(a.id))
-      }, (a: InsertAction) => a.id)
       if (InkBlockHost.canCreate()) {
         MenuItem({ content: $r('app.string.kn_insert_ink') })
           .onClick(() => this.insertBlock('ink'))
       }
+      MenuItem({ content: $r('app.string.kn_insert_callout'), builder: (): void => this.calloutMenu() })
+      ForEach(INSERT_ACTIONS, (a: InsertAction) => {
+        MenuItem({ content: a.label })
+          .onClick(() => this.insertBlock(a.id))
+      }, (a: InsertAction) => a.id)
     }
   }
 
@@ -990,50 +1123,142 @@ export struct MarkdownEditor {
     .height('100%')
   }
 
+  /**
+   * The note picker for `[[`, as flow 3 draws it: the count, the typed part of each name in bold
+   * accent, the first match marked, "Create note" with its folder, and Cancel.
+   */
   @Builder
   linkPicker() {
     Column() {
-      Text($r('app.string.link_to_note'))
-        .fontSize(TypeSize.footnote)
-        .fontWeight(FontWeights.caption)
-        .fontColor(this.c().onSurfaceMuted)
-        .width('100%')
-        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s1))
-      ForEach(this.pickerItems, (item: LibraryItem) => {
-        Row({ space: Spacing.s2 }) {
-          Text(item.name)
-            .fontSize(TypeSize.body)
-            .fontColor(this.c().onSurface)
-            .maxLines(1)
-            .layoutWeight(1)
-          Text(isolate(item.parent))
-            .fontSize(TypeSize.footnote)
+      Row() {
+        Text($r('app.string.link_to_note'))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+          .layoutWeight(1)
+        Text(this.matchCount())
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .width('100%')
+      .padding(edges(10, 10, 6, Spacing.s2))
+      ForEach(this.pickerItems, (item: LibraryItem, index: number) => {
+        Row({ space: Spacing.s3 }) {
+          InkIcon({
+            path: item.kind === 'notebook' ? IconPaths.notebook : IconPaths.note,
+            color: index === 0 ? this.c().accent : this.c().onSurfaceMuted,
+            iconSize: 18
+          })
+          Text() {
+            Span(this.matchParts(item.name)[0])
+            Span(this.matchParts(item.name)[1])
+              .fontColor(this.c().accent)
+              .fontWeight(FontWeights.title)
+            Span(this.matchParts(item.name)[2])
+          }
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+          Text(isolate(lastSegment(item.parent)))
+            .fontSize(TypeSize.caption)
             .fontColor(this.c().onSurfaceMuted)
             .maxLines(1)
         }
         .width('100%')
-        .height(Size.hitTarget)
-        .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
+        .constraintSize({ minHeight: Size.hitTarget })
+        .padding(edges(10, 10, 0, 0))
+        .borderRadius(10)
+        .backgroundColor(index === 0 ? this.c().accentContainer : Color.Transparent)
         .onClick(() => this.pickLink(item.name))
       }, (item: LibraryItem) => item.path)
       if (this.pickerQuery.trim().length > 0 &&
         !this.pickerItems.some((i: LibraryItem) => i.name.toLowerCase() === this.pickerQuery.trim().toLowerCase())) {
-        Text($r('app.string.create_note_named', this.pickerQuery.trim()))
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().accent)
-          .width('100%')
-          .height(Size.hitTarget)
-          .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-          .onClick(() => this.pickLink(this.pickerQuery.trim()))
+        Divider().color(this.c().outline).margin(edges(4, 4, 6, 6))
+        Row({ space: Spacing.s3 }) {
+          InkIcon({ path: IconPaths.plus, color: this.c().onSurfaceMuted, iconSize: 18 })
+          Text($r('app.string.create_note_named', this.pickerQuery.trim()))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurface)
+            .maxLines(1)
+            .layoutWeight(1)
+          Text($r('app.string.link_create_in', isolate(this.contextLine.length > 0 ?
+            lastSegment(this.contextLine) : this.allNotesName())))
+            .fontSize(TypeSize.caption)
+            .fontColor(this.c().onSurfaceMuted)
+            .maxLines(1)
+        }
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
+        .padding(edges(10, 10, 0, 0))
+        .onClick(() => this.pickLink(this.pickerQuery.trim()))
       }
+      Row() {
+        Text($r('app.string.link_tap_hint'))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+          .layoutWeight(1)
+        Button($r('app.string.cancel'), { type: ButtonType.Normal })
+          .fontSize(TypeSize.caption)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .backgroundColor(this.c().surfaceSunken)
+          .borderRadius(8)
+          .height(28)
+          .padding(edges(Spacing.s2, Spacing.s2, 0, 0))
+          .responseRegion({ x: 0, y: -8, width: '100%', height: 44 })
+          .onClick(() => this.cancelLinkPicker())
+          .id('linkCancel')
+      }
+      .width('100%')
+      .padding(edges(10, 4, Spacing.s2, 4))
     }
     .width('100%')
-    .constraintSize({ maxWidth: READABLE_WIDTH })
-    .borderRadius(Radius.l)
+    .constraintSize({ maxWidth: 420 })
+    .padding(6)
+    .borderRadius(16)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
-    .margin(Spacing.s2)
+    .border({ width: 1, color: this.c().outline, radius: 16 })
+    .shadow({ radius: 22, color: '#29102022', offsetY: 12 })
+    .margin(edges(Spacing.s3, Spacing.s3, Spacing.s2, 0))
     .id('linkPicker')
+  }
+
+  /** The name split around the first match of the query: before, match, after. */
+  private matchParts(name: string): string[] {
+    const q = this.pickerQuery.trim();
+    const at = q.length === 0 ? -1 : name.toLowerCase().indexOf(q.toLowerCase());
+    if (at < 0) {
+      return [name, '', ''];
+    }
+    return [name.substring(0, at), name.substring(at, at + q.length), name.substring(at + q.length)];
+  }
+
+  /** "3 matches" for the picker's head. */
+  private matchCount(): string {
+    try {
+      return this.hostContext().resourceManager.getPluralStringByNameSync('link_matches', this.pickerItems.length);
+    } catch (e) {
+      return `${this.pickerItems.length}`;
+    }
+  }
+
+  private allNotesName(): string {
+    try {
+      return this.hostContext().resourceManager.getStringByNameSync('all_notes');
+    } catch (e) {
+      return '';
+    }
+  }
+
+  private hostContext(): common.UIAbilityContext {
+    return this.getUIContext().getHostContext() as common.UIAbilityContext;
+  }
+
+  /** Cancel: the picker stays closed for this link; a new `[[` opens it again. */
+  private cancelLinkPicker(): void {
+    this.pickerDismissedAt = this.linkQuery?.start ?? -1;
+    this.pickerOpen = false;
   }
 
   @Builder
@@ -1043,6 +1268,17 @@ export struct MarkdownEditor {
       noteTitle: this.title,
       properties: this.props,
       outlineEntries: this.outlineEntries,
+      stats: this.infoStats,
+      onEditYaml: () => {
+        this.infoSheet = false;
+        this.infoOpen = false;
+        this.setMode('source');
+        this.resumeCaret = 0;
+      },
+      onClose: () => {
+        this.infoSheet = false;
+        this.infoOpen = false;
+      },
       onJump: (offset: number) => this.jumpTo(offset),
       onOpenNote: (path: string, line: number) => {
         this.infoSheet = false;
@@ -1134,6 +1370,7 @@ export struct MarkdownEditor {
     this.spans = markdownSpans(text);
     this.props = noteProperties(text);
     this.outlineEntries = outlineOf(text, this.spans);
+    this.infoStats = noteStats(text, this.spans, this.props);
     this.canUndo = this.session.canUndo();
     this.canRedo = this.session.canRedo();
     if (this.mode === 'reading') {
@@ -1313,6 +1550,7 @@ export struct MarkdownEditor {
     this.caretInCode = this.live.codeAt(text, caret) !== undefined;
     const b = lineBounds(text, caret);
     this.caretTask = parseTaskLine(text.substring(b[0], b[1])) !== undefined;
+    this.headingLevel = headingLevelOf(text.substring(b[0], b[1]));
     if (this.pendingDate !== undefined && lineOfOffset(text, caret) !== this.pendingDateLine) {
       this.pendingDate = undefined;
       this.dateHint = '';
@@ -1586,6 +1824,7 @@ export struct MarkdownEditor {
     this.spans = markdownSpans(text);
     this.props = noteProperties(text);
     this.outlineEntries = outlineOf(text, this.spans);
+    this.infoStats = noteStats(text, this.spans, this.props);
     this.canUndo = this.session.canUndo();
     this.canRedo = this.session.canRedo();
     this.applyStyledText(shiftCaret(caret, edits));
@@ -1730,6 +1969,16 @@ export struct MarkdownEditor {
     const s = sel[0];
     const e = sel[1];
     switch (id) {
+      case 'heading': {
+        // H, then H2, H3 and plain text again, as on the iPad and Android.
+        const b = lineBounds(text, caret);
+        const level = headingLevelOf(text.substring(b[0], b[1]));
+        const marks = level > 0 ? level + 1 : 0;
+        const next = level === 0 ? '# ' : (level < 3 ? '#'.repeat(level + 1) + ' ' : '');
+        const shift = next.length - marks;
+        this.applyEdit(new LineEdit(b[0], marks, next, Math.max(b[0], caret + shift)));
+        break;
+      }
       case 'h1':
         this.applyEdit(togglePrefix(text, caret, '# '));
         break;
@@ -1782,6 +2031,10 @@ export struct MarkdownEditor {
     this.linkQuery = q;
     if (q === undefined) {
       this.pickerOpen = false;
+      this.pickerDismissedAt = -1;
+      return;
+    }
+    if (q.start === this.pickerDismissedAt) {
       return;
     }
     this.pickerQuery = q.query;
@@ -1978,6 +2231,9 @@ export struct MarkdownEditor {
 
   private insertBlock(id: string): void {
     switch (id) {
+      case 'table':
+        this.insertAtLine('| Column | Column |\n| --- | --- |\n|  |  |', 36);
+        break;
       case 'math':
         this.insertAtLine('$$\n\n$$', 3);
         break;

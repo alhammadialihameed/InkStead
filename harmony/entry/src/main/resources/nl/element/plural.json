@@ -103,6 +103,19 @@
           "value": "%d resultaten"
         }
       ]
+    },
+    {
+      "name": "link_matches",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d treffer"
+        },
+        {
+          "quantity": "other",
+          "value": "%d treffers"
+        }
+      ]
     }
   ]
 }

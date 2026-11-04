@@ -2479,6 +2479,50 @@
     {
       "name": "kn_move_to_today",
       "value": "نقل إلى اليوم"
+    },
+    {
+      "name": "link_create_in",
+      "value": "في %1$s"
+    },
+    {
+      "name": "link_tap_hint",
+      "value": "اضغط على ملاحظة لربطها"
+    },
+    {
+      "name": "format_more",
+      "value": "تنسيق إضافي"
+    },
+    {
+      "name": "info_tasks_done",
+      "value": "أُنجز %1$d من %2$d"
+    },
+    {
+      "name": "format_math",
+      "value": "رياضيات"
+    },
+    {
+      "name": "insert_math_block",
+      "value": "كتلة رياضية"
+    },
+    {
+      "name": "info_edit_yaml",
+      "value": "تحرير بصيغة YAML"
+    },
+    {
+      "name": "info_details",
+      "value": "التفاصيل"
+    },
+    {
+      "name": "info_words",
+      "value": "الكلمات"
+    },
+    {
+      "name": "info_links_out",
+      "value": "الروابط الصادرة"
+    },
+    {
+      "name": "close",
+      "value": "إغلاق"
     }
   ]
 }

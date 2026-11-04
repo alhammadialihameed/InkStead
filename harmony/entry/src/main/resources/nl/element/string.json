@@ -2479,6 +2479,50 @@
     {
       "name": "kn_move_to_today",
       "value": "Naar vandaag"
+    },
+    {
+      "name": "link_create_in",
+      "value": "in %1$s"
+    },
+    {
+      "name": "link_tap_hint",
+      "value": "Tik op een notitie om ernaar te linken"
+    },
+    {
+      "name": "format_more",
+      "value": "Meer opmaak"
+    },
+    {
+      "name": "info_tasks_done",
+      "value": "%1$d van %2$d klaar"
+    },
+    {
+      "name": "format_math",
+      "value": "Wiskunde"
+    },
+    {
+      "name": "insert_math_block",
+      "value": "Formuleblok"
+    },
+    {
+      "name": "info_edit_yaml",
+      "value": "Bewerk als YAML"
+    },
+    {
+      "name": "info_details",
+      "value": "Details"
+    },
+    {
+      "name": "info_words",
+      "value": "Woorden"
+    },
+    {
+      "name": "info_links_out",
+      "value": "Uitgaande links"
+    },
+    {
+      "name": "close",
+      "value": "Sluiten"
     }
   ]
 }
