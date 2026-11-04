@@ -7,6 +7,7 @@ import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -41,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -48,6 +51,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -66,10 +74,13 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.a11y.ItemA11yAction
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDropdownMenu
+import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -305,12 +316,19 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
                         )
                     }
                     val repository = LocalInkRepository.current
+                    val sample = remember { AppSettings.forApp(context).sampleFolder }
                     // PDFs show their first page and EPUBs their cover (DOC-14).
                     if (item.kind == ItemKind.File && DocFiles.isDocument(item.path) && repository != null && repository.core.isNative) {
                         DocumentThumbnail(repository, item, fallback = icon)
+                        TileKindLabel(item.path.substringAfterLast('.', "").uppercase(), Modifier.align(Alignment.BottomEnd))
+                    } else if (item.kind == ItemKind.Notebook && item.path == sample && repository != null) {
+                        // The sample shows its first page (flow 1, Q-UI-14).
+                        SamplePage(repository, item)
+                        TileKindLabel(stringResource(R.string.tile_sample), Modifier.align(Alignment.BottomEnd))
                     } else if (item.kind == ItemKind.Notebook) {
-                        // M9: the notebook's cover from the core; the plain look without one.
-                        org.inkstead.app.looks.NotebookCover(item, fallback = icon)
+                        // M9: the notebook's cover from the core; the plain look is a colored cover
+                        // with its title on a label, as in flow 1.
+                        org.inkstead.app.looks.NotebookCover(item, fallback = { PlainCover(item) })
                     } else {
                         icon()
                     }
@@ -339,6 +357,83 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
             color = ink.onSurfaceMuted,
             maxLines = 1,
         )
+    }
+}
+
+/** The kind on a paper tile ("PDF", "Sample"), bottom end, in the quiet chip of flow 1. */
+@Composable
+private fun TileKindLabel(text: String, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        color = ink.onSurfaceMuted,
+        modifier = modifier
+            .padding(Spacing.s2)
+            .background(ink.surfaceSunken, RoundedCornerShape(InkTokens.Radius.s))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
+/** Cover colors from the pen palette, picked by a stable key so a notebook keeps its color. */
+private val coverColors = listOf(
+    InkTokens.Ink.inkBlue, InkTokens.Ink.inkRed, InkTokens.Ink.inkGreen, InkTokens.Ink.inkPurple, InkTokens.Ink.inkOrange,
+    InkTokens.Ink.inkBrown, InkTokens.Ink.inkPink, InkTokens.Ink.inkOlive, InkTokens.Ink.inkLightBlue,
+)
+
+/** A notebook without a cover of its own: a colored cover with its title on a white label. */
+@Composable
+private fun PlainCover(item: LibraryItem) {
+    val key = item.path.sumOf { it.code }
+    Box(Modifier.fillMaxSize().background(coverColors[key % coverColors.size])) {
+        Text(
+            shownName(item),
+            style = MaterialTheme.typography.labelMedium,
+            color = InkTokens.Ink.inkBlack,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .padding(start = Spacing.s6, end = Spacing.s4, top = Spacing.s6)
+                .fillMaxWidth()
+                .background(Color.White.copy(alpha = 0.92f), RoundedCornerShape(InkTokens.Radius.s))
+                .padding(Spacing.s2),
+        )
+    }
+}
+
+/** The sample notebook's first page, drawn from its saved SVG preview on the page color. */
+@Composable
+private fun SamplePage(repository: org.inkstead.app.editor.InkRepository, item: LibraryItem) {
+    val ink = LocalInkColors.current
+    val thumb by produceState<org.inkstead.app.editor.Thumbnail?>(null, item.path, item.modifiedMs) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val folder = repository.fileOf(item.path) ?: return@runCatching null
+                val pages = org.json.JSONObject(java.io.File(folder, "book.json").readText()).getJSONArray("pages")
+                val first = (0 until pages.length()).map { pages.getJSONObject(it) }.minByOrNull { it.optString("order") }
+                    ?: return@runCatching null
+                // The preview's white sheet is left out, so the page color of the theme shows.
+                val svg = java.io.File(folder, first.getString("id") + ".svg").readText()
+                    .replace(Regex("<rect width=\"[^\"]*\" height=\"[^\"]*\" fill=\"#FFFFFF\"/>"), "")
+                org.inkstead.app.editor.loadThumbnail(svg)
+            }.getOrNull()
+        }
+    }
+    Canvas(Modifier.fillMaxSize().testTag("samplePage")) {
+        drawRect(ink.page)
+        val t = thumb ?: return@Canvas
+        val img = t.image
+        val k = minOf(size.width / img.viewWidth, size.height / img.viewHeight)
+        withTransform({
+            translate((size.width - img.viewWidth * k) / 2, (size.height - img.viewHeight * k) / 2)
+            scale(k, k, pivot = Offset.Zero)
+            translate(-img.viewX, -img.viewY)
+        }) {
+            for ((path, shape) in t.paths) {
+                shape.fill?.let { drawPath(path, Color(it), style = Fill) }
+                shape.stroke?.let { drawPath(path, Color(it), style = Stroke(width = shape.strokeWidth)) }
+            }
+        }
     }
 }
 
