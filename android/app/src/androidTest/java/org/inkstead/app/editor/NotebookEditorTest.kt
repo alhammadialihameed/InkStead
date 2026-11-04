@@ -78,6 +78,8 @@ class NotebookEditorTest {
 
     @Test
     fun addPageAndOpenThePagesPanel() {
+        // Add page is in More, as in the flow 2 prototype.
+        compose.onNodeWithTag("more").performClick()
         compose.onNodeWithTag("addPage").performClick()
         compose.onNodeWithTag("template-grid").performClick()
         compose.onNodeWithTag("templateConfirm").performClick()

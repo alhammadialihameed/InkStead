@@ -49,7 +49,8 @@ export struct SidebarTabs {
     Text(label)
       .fontSize(TypeSize.subhead)
       .fontWeight(this.selected === id ? FontWeights.headline : FontWeights.callout)
-      .fontColor(this.selected === id ? this.c().onSurface : this.c().onSurfaceMuted)
+      // The open tab raised in the accent, as in the prototype (flow 2, Pages A1 and A4).
+      .fontColor(this.selected === id ? this.c().accent : this.c().onSurface)
       .textAlign(TextAlign.Center)
       .layoutWeight(1)
       .height(32)
@@ -57,6 +58,7 @@ export struct SidebarTabs {
       .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .borderRadius(Radius.s)
       .backgroundColor(this.selected === id ? this.c().surfaceRaised : Color.Transparent)
+      .shadow(this.selected === id ? { radius: 3, color: '#1F102022', offsetY: 1 } : { radius: 0, color: Color.Transparent })
       .id(`sidebar-${id}`)
       .onClick(() => this.onSelect(id))
   }

@@ -80,8 +80,9 @@ struct ToolTray: View {
             .inkThemed()
         }
         // On the tray, not the color button, so the pencil can open it with
-        // any tool active.
-        .popover(isPresented: $model.showsPenBox, arrowEdge: arrowEdge) {
+        // any tool active. The floating tray shows it as a panel above it
+        // instead (flow 2, Pen settings A2), from the editor.
+        .popover(isPresented: placement == .floating ? .constant(false) : $model.showsPenBox, arrowEdge: arrowEdge) {
             PenBoxView(model: model)
                 .inkThemed()
         }
@@ -392,6 +393,33 @@ private struct ToolButton: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
+        if !vertical, !DisplaySettings.shared.eink, let glyph = TrayGlyph(icon) {
+            objectButton(glyph)
+        } else {
+            iconButton
+        }
+    }
+
+    /// The tool as the prototype draws it on the floating row (flow 2, Writing A2): an object
+    /// standing in the tray, the chosen one raised. E-ink and the side rails keep the icons.
+    private func objectButton(_ glyph: TrayGlyph) -> some View {
+        Button(action: action) {
+            TrayObject(glyph: glyph, color: dot ?? colors.accent)
+                .frame(width: 34, height: 100)
+                .offset(y: isSelected ? 0 : 14)
+                .frame(width: 34, height: 84, alignment: .top)
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
+                .inkAnimation(Tokens.Motion.select, value: isSelected)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.bottom, -Tokens.Spacing.s2)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var iconButton: some View {
         Button(action: action) {
             VStack(spacing: Tokens.Spacing.s1) {
                 InkIconView(icon: icon, size: 26)
@@ -418,6 +446,184 @@ private struct ToolButton: View {
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// The tray objects of flow 2, in the prototype's 34 by 100 grid (the same drawing as Android's).
+enum TrayGlyph {
+    case ballpoint, fountain, pencil, highlighter, eraser, lasso, calligraphy, brush, softPaint, tape, shapes, text, laser, measure, space
+
+    init?(_ icon: InkIcon) {
+        switch icon {
+        case .pen: self = .ballpoint
+        case .fountainPen: self = .fountain
+        case .pencil: self = .pencil
+        case .highlighter: self = .highlighter
+        case .eraser: self = .eraser
+        case .lasso: self = .lasso
+        case .calligraphy: self = .calligraphy
+        case .brush: self = .brush
+        case .softpaint: self = .softPaint
+        case .tape: self = .tape
+        case .shapes: self = .shapes
+        case .text: self = .text
+        case .laser: self = .laser
+        case .ruler: self = .measure
+        case .space: self = .space
+        default: return nil
+        }
+    }
+}
+
+private struct TrayObject: View {
+    let glyph: TrayGlyph
+    let color: Color
+
+    private static let barrel = [Color(hex: 0xDFE5E5), Color(hex: 0xFFFFFF), Color(hex: 0xD7DEDE)]
+    private static let metal = [Color(hex: 0xC3CACB), Color(hex: 0xF3F5F5), Color(hex: 0xB9C1C2)]
+    private static let dark = [Color(hex: 0x0D1719), Color(hex: 0x3B4A4C), Color(hex: 0x0B1416)]
+    private static let gold = [Color(hex: 0xB8A674), Color(hex: 0xF1E6C6), Color(hex: 0xA8965F)]
+    private static let wood = [Color(hex: 0xE2C79A), Color(hex: 0xF6E7C8), Color(hex: 0xD9BC8B)]
+    private static let rubber = [Color(hex: 0xE9A29A), Color(hex: 0xF7C4BD), Color(hex: 0xE39990)]
+    private static let ring = Color(hex: 0xB9C1C2)
+    private static let shine = Color.white.opacity(0.9)
+
+    var body: some View {
+        Canvas { ctx, size in
+            ctx.scaleBy(x: size.width / 34, y: size.height / 100)
+            draw(&ctx)
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityHidden(true)
+    }
+
+    private func across(_ colors: [Color], _ x: CGFloat, _ w: CGFloat) -> GraphicsContext.Shading {
+        .linearGradient(Gradient(colors: colors), startPoint: CGPoint(x: x, y: 0), endPoint: CGPoint(x: x + w, y: 0))
+    }
+
+    private func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path {
+        Path(CGRect(x: x, y: y, width: w, height: h))
+    }
+
+    private func poly(_ points: [(CGFloat, CGFloat)]) -> Path {
+        var p = Path()
+        p.addLines(points.map { CGPoint(x: $0.0, y: $0.1) })
+        p.closeSubpath()
+        return p
+    }
+
+    private func circle(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat) -> Path {
+        Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
+    }
+
+    private func draw(_ ctx: inout GraphicsContext) {
+        let ink = GraphicsContext.Shading.color(color)
+        switch glyph {
+        case .ballpoint:
+            ctx.fill(rect(10, 27, 14, 74), with: across(Self.barrel, 10, 14))
+            ctx.fill(poly([(10.5, 27.5), (16, 6.5), (18, 6.5), (23.5, 27.5)]), with: across(Self.metal, 10, 14))
+            ctx.fill(poly([(15.8, 8), (17, 2.6), (18.2, 8)]), with: ink)
+            ctx.fill(rect(10, 26, 14, 2), with: .color(Self.ring))
+            ctx.fill(rect(10, 42, 14, 3), with: ink)
+            ctx.fill(rect(12.4, 30, 1.3, 70), with: .color(Self.shine))
+        case .fountain, .calligraphy:
+            ctx.fill(rect(10, 30, 14, 71), with: across(Self.dark, 10, 14))
+            ctx.fill(rect(10.8, 24, 12.4, 7), with: .color(Color(hex: 0x1B2729)))
+            if glyph == .fountain {
+                var nib = Path()
+                nib.move(to: CGPoint(x: 11.5, y: 25))
+                nib.addCurve(to: CGPoint(x: 17, y: 2), control1: CGPoint(x: 11.5, y: 16), control2: CGPoint(x: 14.5, y: 8))
+                nib.addCurve(to: CGPoint(x: 22.5, y: 25), control1: CGPoint(x: 19.5, y: 8), control2: CGPoint(x: 22.5, y: 16))
+                nib.closeSubpath()
+                ctx.fill(nib, with: across(Self.gold, 11, 12))
+                var slit = Path()
+                slit.move(to: CGPoint(x: 17, y: 6))
+                slit.addLine(to: CGPoint(x: 17, y: 18))
+                ctx.stroke(slit, with: ink, lineWidth: 1)
+                ctx.fill(circle(17, 18.5, 1.4), with: ink)
+            } else {
+                // A broad, flat nib.
+                ctx.fill(poly([(11, 25), (12, 6), (22, 3), (23, 25)]), with: across(Self.gold, 11, 12))
+                var edge = Path()
+                edge.move(to: CGPoint(x: 12, y: 5.5))
+                edge.addLine(to: CGPoint(x: 22, y: 2.5))
+                ctx.stroke(edge, with: ink, lineWidth: 1.6)
+            }
+            ctx.fill(rect(10, 44, 14, 3), with: ink)
+        case .pencil:
+            ctx.fill(rect(10, 27, 14, 74), with: across(Self.barrel, 10, 14))
+            ctx.fill(poly([(10.5, 27.5), (16, 7), (18, 7), (23.5, 27.5)]), with: across(Self.wood, 10, 14))
+            ctx.fill(poly([(15.4, 9), (17, 2.6), (18.6, 9)]), with: ink)
+            ctx.fill(rect(10, 42, 14, 3), with: ink)
+            ctx.fill(rect(12.4, 30, 1.3, 70), with: .color(Self.shine))
+        case .highlighter:
+            ctx.fill(rect(8, 30, 18, 71), with: across(Self.barrel, 8, 18))
+            ctx.fill(rect(9, 18, 16, 13), with: across(Self.metal, 9, 16))
+            ctx.fill(poly([(11, 18.5), (11, 9), (23, 4), (23, 18.5)]), with: ink)
+            ctx.fill(rect(8, 44, 18, 3), with: ink)
+            ctx.fill(rect(10.6, 33, 1.3, 66), with: .color(Self.shine))
+        case .eraser:
+            ctx.fill(Path(roundedRect: CGRect(x: 10, y: 5, width: 14, height: 27), cornerRadius: 4.5), with: across(Self.rubber, 10, 14))
+            ctx.fill(Path(roundedRect: CGRect(x: 9, y: 25, width: 16, height: 76), cornerRadius: 3), with: across(Self.barrel, 9, 16))
+            ctx.fill(rect(9, 38, 16, 2), with: .color(Color(hex: 0xC3CACB)))
+            ctx.fill(rect(11.6, 29, 1.3, 70), with: .color(Self.shine))
+        case .lasso:
+            ctx.fill(rect(10, 27, 14, 74), with: across(Self.barrel, 10, 14))
+            ctx.fill(poly([(10.5, 27.5), (16, 8.5), (18, 8.5), (23.5, 27.5)]), with: across(Self.metal, 10, 14))
+            ctx.fill(rect(10, 26, 14, 2), with: .color(Self.ring))
+            ctx.stroke(circle(17, 11, 6.5), with: ink, style: StrokeStyle(lineWidth: 1.5, dash: [2.4, 2.2]))
+            ctx.fill(rect(10, 42, 14, 3), with: ink)
+        case .brush, .softPaint:
+            ctx.fill(rect(11, 34, 12, 67), with: across(Self.wood, 11, 12))
+            ctx.fill(rect(10, 22, 14, 13), with: across(Self.metal, 10, 14))
+            var tip = Path()
+            tip.move(to: CGPoint(x: 10.5, y: 22.5))
+            tip.addCurve(to: CGPoint(x: 17, y: glyph == .brush ? 2 : 5), control1: CGPoint(x: 10, y: 14), control2: CGPoint(x: 14, y: 6))
+            tip.addCurve(to: CGPoint(x: 23.5, y: 22.5), control1: CGPoint(x: 20, y: 6), control2: CGPoint(x: 24, y: 14))
+            tip.closeSubpath()
+            ctx.fill(tip, with: .color(glyph == .softPaint ? color.opacity(0.7) : color))
+            ctx.fill(rect(11, 46, 12, 3), with: ink)
+        case .tape:
+            ctx.fill(circle(17, 40, 14), with: across(Self.barrel, 3, 28))
+            ctx.stroke(circle(17, 40, 14), with: ink, lineWidth: 5)
+            ctx.fill(circle(17, 40, 5), with: .color(Color(hex: 0xC3CACB)))
+            ctx.fill(rect(17, 50, 14, 6), with: ink)
+        case .shapes:
+            ctx.fill(rect(6, 50, 22, 51), with: across(Self.barrel, 6, 22))
+            ctx.fill(rect(6, 60, 22, 3), with: ink)
+            ctx.stroke(circle(12, 26, 7), with: ink, lineWidth: 1.6)
+            ctx.stroke(poly([(21, 10), (29, 24), (13, 24)]), with: ink, lineWidth: 1.6)
+            ctx.stroke(rect(17, 32, 11, 11), with: ink, lineWidth: 1.6)
+        case .text:
+            ctx.fill(rect(8, 44, 18, 57), with: across(Self.barrel, 8, 18))
+            ctx.fill(rect(7, 8, 20, 3.2), with: ink)
+            ctx.fill(rect(15.4, 8, 3.2, 26), with: ink)
+            ctx.fill(rect(8, 56, 18, 3), with: ink)
+        case .laser:
+            ctx.fill(Path(roundedRect: CGRect(x: 11, y: 26, width: 12, height: 75), cornerRadius: 5), with: across(Self.dark, 11, 12))
+            ctx.fill(circle(17, 14, 7), with: .color(color.opacity(0.25)))
+            ctx.fill(circle(17, 14, 3.4), with: ink)
+            ctx.fill(rect(15.5, 40, 3, 6), with: ink)
+        case .measure:
+            ctx.fill(rect(9, 6, 16, 95), with: across(Self.barrel, 9, 16))
+            var ticks = Path()
+            for k in 0..<9 {
+                let y = 10 + CGFloat(k) * 6
+                ticks.move(to: CGPoint(x: 9, y: y))
+                ticks.addLine(to: CGPoint(x: k % 2 == 0 ? 17 : 13, y: y))
+            }
+            ctx.stroke(ticks, with: .color(Color(hex: 0x41494B)), lineWidth: 0.9)
+            ctx.fill(rect(9, 64, 16, 3), with: ink)
+        case .space:
+            ctx.fill(rect(10, 44, 14, 57), with: across(Self.barrel, 10, 14))
+            var lines = Path()
+            lines.move(to: CGPoint(x: 4, y: 6)); lines.addLine(to: CGPoint(x: 30, y: 6))
+            lines.move(to: CGPoint(x: 4, y: 34)); lines.addLine(to: CGPoint(x: 30, y: 34))
+            lines.move(to: CGPoint(x: 17, y: 10)); lines.addLine(to: CGPoint(x: 17, y: 30))
+            lines.move(to: CGPoint(x: 13, y: 14)); lines.addLine(to: CGPoint(x: 17, y: 9.5)); lines.addLine(to: CGPoint(x: 21, y: 14))
+            lines.move(to: CGPoint(x: 13, y: 26)); lines.addLine(to: CGPoint(x: 17, y: 30.5)); lines.addLine(to: CGPoint(x: 21, y: 26))
+            ctx.stroke(lines, with: ink, lineWidth: 1.6)
+        }
     }
 }
 

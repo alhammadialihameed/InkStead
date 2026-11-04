@@ -87,6 +87,29 @@ page and Tasks with all groups (`inkstead-round3a-screens` next to the repositor
 the largest text were not photographed in this round, nor the Android emulator; they were built and unit tested
 only. HarmonyOS was built and tested with hypium only.
 
+## Made the same in round 4 (flow 2)
+
+Laid next to the editor prototype of flow 2 in `design-flows` (the clickable board and the five boards on the
+"Chosen design" page: Writing A2 and A3, Pen settings A2 and A4, Lasso A3 and A2, Pages A1 and A4, Templates A1).
+
+| Area | Was | Now |
+|---|---|---|
+| Page strip (Writing A3) | With the document panel closed the page had the whole width; the iPad moved between pages with up and down buttons in the title bar. | A 128-wide strip on the leading side while the panel is closed, on all three tablets: the pages at 84 wide with their number, the open one ringed in the accent (2.5) with its number in the accent, and a dashed Add page at the end. The panel button switches between the strip and the full panel. The iPad's page up and down buttons are gone; on a phone nothing changes. |
+| Title bar (Writing) | The iPad: page up and down, the microphone, Audio and the bookmark in the bar. Android: read mode, guides and Insert, then undo and redo, the microphone, the bookmark and Add page. HarmonyOS: the microphone and Audio before undo, the bookmark and Add page at the end. | Undo and redo, then the prototype's insert group on a sunken track with 38 buttons: Text box, Shapes and Image in notebooks with the canvas, and the microphone. The bookmark and Add page moved into More on all three. Audio, read mode, guides and Android's and HarmonyOS's Insert menu stay as they were. |
+| Pen tray (Writing A2) | Android drew the tools as the prototype's objects standing in the tray; the iPad and HarmonyOS showed line icons on an accent square with a color bar, and HarmonyOS had no color wheel. | The iPad and HarmonyOS draw the same objects (ballpoint, fountain pen, pencil, highlighter, eraser, lasso, ruler and the art pens) in the prototype's 34 by 100 grid, the chosen one raised, their band in the pen's color, in an 86-high tray with 30 corners. HarmonyOS has the color wheel after the three colors; it opens the pen box. E-ink mode and the side rails keep the icons. |
+| Pen box (Pen settings A2 and A4) | The iPad: a popover with an arrow from the tray; the pen kind chosen on a dark capsule, widths as bars on the accent container. HarmonyOS: a 400-wide panel with presets as chips, "Save preset" as a text button, round width dots. Android: close to the prototype, without the pen's name in the kinds row. | A panel 620 wide above the floating tray, 22 corners, on all three: "Pen box" with its hint and a close button; the saved pens as 68-wide tiles with a wave in their color and width (the chosen one outlined in the accent) and a dashed + to save the current pen; a divider; the pen's name before its kinds (the chosen kind on the accent container); five 56 by 48 width buttons with a wave, the chosen one dark; then the colors. The docked toolbars keep the popover on the iPad. |
+| Lasso (Lasso A3 and A2) | The iPad: the count, then icon menus (color, copy, arrange, tidy, more), Delete and Done. Android: the count, icon buttons and two menus, Done. HarmonyOS: a pill at the top of the page with words only. | The bar above the tray on all three: Freeform and Rectangle on a sunken track, then Cut, Copy, Duplicate, Color, Delete (in the danger color) and More, each an icon over its name, 58 wide. More opens the rest as the prototype's two-column menu above the bar on the iPad and Android (Straighten lines, Convert to shapes, Make flashcard, Save as sticker, Add link, Move to layer, then arrange, align, group, lock and the others the apps have); HarmonyOS keeps a system menu. The count is a dark tag over the bar. Done is a VoiceOver and TalkBack action. |
+| Pages panel (Pages A1 and A4) | The iPad: a system segmented control with Pages, Bookmarks, Outline, Layers. Android: two rows of tabs with a notebook that has the canvas (Pages, Layers, Outline, and inside Pages again Pages and Bookmarks). HarmonyOS: the same two rows, and Add page as a dashed tile in the grid. | One sunken track in the prototype's order, Pages, Outline, Bookmarks, with Layers last where the canvas has them (HarmonyOS: Pages, Outline, Layers above Pages and Bookmarks), the open one raised in the accent. The current page is ringed at 2.5, and Add page is the button at the foot of the panel on all three. |
+| Add page (Templates A1) | The iPad: a navigation sheet with Cancel and Add page in its bar and "Where" as a segmented control. Android: a dialog with the papers, "Where" as radio buttons in a row and text buttons. HarmonyOS: a half-height sheet with three columns and "After this page / At the end" as chips. | The prototype's sheet on all three: a close button and the title, the papers in a grid of five with their names (the chosen one ringed in the accent), "Where" as radio buttons beside them with "Every page can have its own paper. You can change it later from the page menu.", and at the foot the chosen paper's name, Cancel and Add page (52 high, 14 corners). Narrow windows and very large text put the options under the papers. |
+
+Photographed on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator
+(`inkstead-round4a-screens` next to the repository): in light the editor with the strip and the pen box, the
+lasso bar with its menu, the pages panel and the Add page sheet; in dark the pen box; in Arabic the lasso menu
+(and the pen box on the iPad); at the largest text the lasso bar (and the pen box on the iPad). HarmonyOS was built
+and tested with hypium only. At the largest sizes the iPad's lasso bar and count stop growing at the largest
+standard size (the Large Content Viewer shows the names); the title bar of the editor still runs over its context
+line there, as before this round.
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -133,9 +156,20 @@ one can take them flow by flow.
   shown" over the grid, and HarmonyOS keeps its plain notebook tile under a core-drawn cover. Other notebooks
   show their cover, not their first page. On the iPad Import and New show only their icons, and grid or list
   is one button, not the prototype's two-part control.
-- **Editor** (flow 2) and **Markdown** (flow 3): not laid next to the chosen boards in this round (Write, Pen,
-  Lasso, Pages and Templates final; Writing A1, Links A1, Properties A2, Templates A1, Table and kanban); the
-  editors are unchanged.
+- **Editor** (flow 2): the prototype groups the pages under the headings found in the handwriting ("48
+  pages, grouped by your headings", the heading in the hand's face with its first page), lists bookmarks by
+  their heading and color, and has Notebook info, Share, Find in notebook, Export as PDF and Notebook settings
+  in the title bar and its More menu; the apps have no page headings and no notebook info panel yet, so the
+  panel shows the plain grid and the bookmarks by page number. The Add page sheet's categories (Planners, Study,
+  Music, My templates), paper colors, sizes, orientation, "Use for new pages" and "Import PDF page" wait for
+  the features (only the core's papers are shown: blank, lined, dots and grid). The pen box has no opacity
+  slider; the iPad and Android keep their width slider under the width buttons. Lasso: "Convert to text",
+  "Insert space above" (the iPad and Android) and "Share as image" are not built, and the count is a tag over
+  the bar, not over the selection. HarmonyOS has no "Before this page" and keeps its More menu as a system
+  menu and its sheets as half-sheets. The strip shows the saved previews, so a page that was never saved shows
+  its paper only.
+- **Markdown** (flow 3): not laid next to the chosen boards in this round (Writing A1, Links A1, Properties A2,
+  Templates A1, Table and kanban); the Markdown editor is unchanged.
 - **Tasks** (flow 9): handwritten tasks show their recognized text, not the ink with "Read as …"; the date reads "6
   Nov 2026" rather than "Fri, Nov 6"; the iPad's search button shows the filter field rather than opening search;
   Android and HarmonyOS keep saved views as chips in the filter row; HarmonyOS adds a task from the field at the

@@ -3,6 +3,29 @@
 package org.inkstead.app.editor
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,9 +37,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +44,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +59,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import org.inkstead.app.R
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Spacing
@@ -59,8 +79,10 @@ fun templateName(name: String): String = when (name) {
 }
 
 /**
- * The paper sheet (PAG-03, PAG-04, PAG-07). For a new page it also asks where the page goes; for
- * "Change paper" it only picks the template.
+ * The paper sheet (PAG-03, PAG-04, PAG-07), laid out as flow 2's Templates A1: the close button and
+ * the title, the papers in a grid with the options beside them (under them when narrow or with very
+ * large text), and the summary with Cancel and Add page at the foot. For "Change paper" it only
+ * picks the template.
  */
 @Composable
 fun TemplatePicker(
@@ -73,91 +95,173 @@ fun TemplatePicker(
     val ink = LocalInkColors.current
     var chosen by remember { mutableStateOf(templates.firstOrNull { it == initial } ?: templates.firstOrNull() ?: "blank") }
     var position by remember { mutableStateOf(AddPosition.AfterCurrent) }
-    InkDialog(onDismissRequest = onDismiss) {
+    // As wide as the prototype's sheet (840), not the platform's narrow dialog.
+    InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = ink.surfaceRaised,
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(22.dp),
             modifier = Modifier
-                .widthIn(max = 640.dp)
+                .padding(Spacing.s6)
+                .widthIn(max = 840.dp)
                 .testTag("templatePicker"),
         ) {
-            Column(Modifier.padding(Spacing.s6), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
-                Text(
-                    stringResource(if (forNewPage) R.string.add_page else R.string.change_paper),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = ink.onSurface,
-                )
-                Text(stringResource(R.string.paper), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 96.dp),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.s3),
-                    modifier = Modifier.heightIn(max = 360.dp),
-                ) {
-                    items(templates, key = { it }) { name ->
-                        val on = name == chosen
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
+            BoxWithConstraints {
+                val stacked = maxWidth < 600.dp || LocalDensity.current.fontScale > 1.4f
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                        modifier = Modifier.heightIn(min = 64.dp).padding(horizontal = Spacing.s4),
+                    ) {
+                        val close = stringResource(R.string.close)
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
+                                .size(44.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .selectable(selected = on, role = Role.RadioButton, onClick = { chosen = name })
-                                .padding(Spacing.s1)
-                                .testTag("template-$name"),
+                                .background(ink.surface)
+                                .clickable(onClick = onDismiss)
+                                .semantics { contentDescription = close; role = Role.Button },
                         ) {
-                            TemplatePreview(
-                                name,
-                                Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(PenDefaults.A4_WIDTH / PenDefaults.A4_HEIGHT)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .border(if (on) 3.dp else 1.dp, if (on) ink.accent else ink.outline, RoundedCornerShape(4.dp)),
-                            )
-                            Text(
-                                templateName(name),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (on) ink.accent else ink.onSurface,
-                                modifier = Modifier.padding(top = Spacing.s1),
-                            )
+                            Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = ink.onSurface)
                         }
+                        Text(
+                            stringResource(if (forNewPage) R.string.add_page else R.string.change_paper),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = ink.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f).semantics { heading() },
+                        )
+                        Spacer(Modifier.width(44.dp))
                     }
-                }
-                if (forNewPage) {
-                    Text(stringResource(R.string.where), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalAlignment = Alignment.CenterVertically) {
-                        listOf(
-                            AddPosition.AfterCurrent to R.string.position_after,
-                            AddPosition.BeforeCurrent to R.string.position_before,
-                            AddPosition.AtEnd to R.string.position_end,
-                        ).forEach { (pos, label) ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .selectable(selected = position == pos, role = Role.RadioButton, onClick = { position = pos })
-                                    .padding(end = Spacing.s2),
-                            ) {
-                                RadioButton(
-                                    selected = position == pos,
-                                    onClick = null,
-                                    colors = RadioButtonDefaults.colors(selectedColor = ink.accent),
-                                )
-                                Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+                    HorizontalDivider(color = ink.surfaceSunken)
+                    if (stacked) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = Spacing.s6, vertical = Spacing.s4),
+                        ) {
+                            PaperGrid(templates, chosen, columns = 3) { chosen = it }
+                            PaperOptions(forNewPage, position) { position = it }
+                        }
+                    } else {
+                        Row(Modifier.weight(1f, fill = false).height(IntrinsicSize.Min)) {
+                            Box(Modifier.weight(1f).padding(horizontal = Spacing.s6, vertical = Spacing.s4)) {
+                                PaperGrid(templates, chosen, columns = 5) { chosen = it }
+                            }
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(ink.surfaceSunken))
+                            Box(Modifier.width(240.dp).padding(horizontal = 20.dp, vertical = Spacing.s4)) {
+                                PaperOptions(forNewPage, position) { position = it }
                             }
                         }
                     }
-                    Text(stringResource(R.string.paper_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-                    Spacer(Modifier.width(Spacing.s2))
-                    TextButton(onClick = { onConfirm(chosen, position) }, modifier = Modifier.testTag("templateConfirm")) {
-                        Text(stringResource(if (forNewPage) R.string.add_page else R.string.apply))
+                    HorizontalDivider(color = ink.surfaceSunken)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                        modifier = Modifier.padding(horizontal = Spacing.s6, vertical = 14.dp),
+                    ) {
+                        Text(templateName(chosen), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, ink.outline),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ink.onSurface),
+                            modifier = Modifier.heightIn(min = 52.dp),
+                        ) { Text(stringResource(R.string.cancel), style = MaterialTheme.typography.titleSmall) }
+                        Button(
+                            onClick = { onConfirm(chosen, position) },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                            modifier = Modifier.heightIn(min = 52.dp).testTag("templateConfirm"),
+                        ) { Text(stringResource(if (forNewPage) R.string.add_page else R.string.apply), style = MaterialTheme.typography.titleMedium) }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PaperGrid(templates: List<String>, chosen: String, columns: Int, onPick: (String) -> Unit) {
+    val ink = LocalInkColors.current
+    // A plain grid of rows: the dialog scrolls as a whole when it has to.
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        templates.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                row.forEach { name ->
+                    val on = name == chosen
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .selectable(selected = on, role = Role.RadioButton, onClick = { onPick(name) })
+                            .testTag("template-$name"),
+                    ) {
+                        TemplatePreview(
+                            name,
+                            Modifier
+                                .widthIn(max = 104.dp)
+                                .fillMaxWidth()
+                                .aspectRatio(PenDefaults.A4_WIDTH / PenDefaults.A4_HEIGHT)
+                                .border(if (on) 3.dp else 1.dp, if (on) ink.accent else ink.outline, RoundedCornerShape(6.dp))
+                                .padding(if (on) 3.dp else 1.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                        )
+                        Text(
+                            templateName(name),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = if (on) ink.accent else ink.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = Spacing.s2),
+                        )
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaperOptions(forNewPage: Boolean, position: AddPosition, onPosition: (AddPosition) -> Unit) {
+    val ink = LocalInkColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+        if (forNewPage) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                Text(
+                    stringResource(R.string.where),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ink.onSurfaceMuted,
+                    modifier = Modifier.semantics { heading() },
+                )
+                listOf(
+                    AddPosition.AfterCurrent to R.string.position_after,
+                    AddPosition.BeforeCurrent to R.string.position_before,
+                    AddPosition.AtEnd to R.string.position_end,
+                ).forEach { (pos, label) ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .selectable(selected = position == pos, role = Role.RadioButton, onClick = { onPosition(pos) }),
+                    ) {
+                        RadioButton(
+                            selected = position == pos,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = ink.accent),
+                        )
+                        Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s2))
+                    }
+                }
+            }
+        }
+        Text(stringResource(R.string.paper_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
     }
 }
 

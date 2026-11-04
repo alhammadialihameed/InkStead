@@ -2270,6 +2270,29 @@
         }
       }
     },
+    "Convert to shapes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convert to shapes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omzetten in vormen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحويل إلى أشكال"
+          }
+        }
+      }
+    },
     "Coordinate axes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7376,6 +7399,29 @@
         }
       }
     },
+    "Save as sticker" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save as sticker"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewaren als sticker"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ كملصق"
+          }
+        }
+      }
+    },
     "Scale" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8338,6 +8384,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rechtzetten"
+          }
+        }
+      }
+    },
+    "Straighten lines" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Straighten lines"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lijnen rechttrekken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تقويم الخطوط"
           }
         }
       }

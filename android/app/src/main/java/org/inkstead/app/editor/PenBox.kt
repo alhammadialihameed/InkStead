@@ -151,7 +151,7 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions) {
                             modifier = Modifier
                                 .width(68.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (on) ink.accentContainer else ink.surface)
+                                .background(if (on) ink.accentContainer.copy(alpha = 0.3f) else ink.surface)
                                 .then(if (on) Modifier.border(2.dp, ink.accent, RoundedCornerShape(12.dp)) else Modifier)
                                 .combinedClickable(onClick = { actions.onPreset(preset) }, onLongClick = { menu = true })
                                 .semantics { role = Role.Button; selected = on }
@@ -195,6 +195,14 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.horizontalScroll(rememberScrollState()),
     ) {
+        // The pen's name before its kinds, as in the prototype (flow 2, Pen settings).
+        Text(
+            stringResource(pen.label),
+            style = MaterialTheme.typography.titleSmall,
+            color = ink.onSurface,
+            maxLines = 2,
+            modifier = Modifier.width(110.dp),
+        )
         PenTool.entries.filter { it != PenTool.Tape && (extraPens || it.ordinal <= PenTool.Highlighter.ordinal) }.forEach { t ->
             Chip(stringResource(t.label), selected = t == pen, onClick = { actions.onPenType(t) })
         }
@@ -215,9 +223,17 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
                 val dark = isSystemInDarkTheme()
                 val c = if (on) ink.surfaceRaised else Color(InkColor.toArgb(style.color))
                     .let { if (dark && isDarkNeutral(it)) ink.inkDisplayCap else it }
-                Canvas(Modifier.size(width = 32.dp, height = 24.dp)) {
+                // The prototype's wave, in a 40 by 30 box.
+                Canvas(Modifier.size(width = 36.dp, height = 26.dp)) {
                     val px = (w * 1.6f).coerceIn(1.5f, 16f) * density / 2
-                    drawLine(c, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = px, cap = StrokeCap.Round)
+                    val k = size.width / 40f
+                    val wave = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(5f * k, 22f * k)
+                        cubicTo(9f * k, 8f * k, 15f * k, 6f * k, 17f * k, 16f * k)
+                        cubicTo(19f * k, 26f * k, 23f * k, 28f * k, 27f * k, 18f * k)
+                        cubicTo(31f * k, 8f * k, 33f * k, 8f * k, 35f * k, 12f * k)
+                    }
+                    drawPath(wave, c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = px, cap = StrokeCap.Round))
                 }
             }
         }

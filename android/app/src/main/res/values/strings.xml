@@ -649,4 +649,10 @@
     <string name="section_shown">%1$s, %2$d shown</string>
     <string name="study_tap_to_turn">Tap the card to turn it</string>
     <string name="study_scratch_hint">Write your answer here with the pen or a finger first</string>
+    <string name="cv_straighten_lines">Straighten lines</string>
+    <string name="cv_convert_to_shapes">Convert to shapes</string>
+    <string name="cv_save_as_sticker">Save as sticker</string>
+    <string name="cv_freeform">Freeform</string>
+    <string name="cv_rectangle">Rectangle</string>
+    <string name="cv_color">Color</string>
 </resources>

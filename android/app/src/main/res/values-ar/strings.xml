@@ -690,4 +690,10 @@
     <string name="section_shown">%1$s، %2$d معروضة</string>
     <string name="study_tap_to_turn">انقر البطاقة لقلبها</string>
     <string name="study_scratch_hint">اكتب إجابتك هنا أولًا بالقلم أو بإصبعك</string>
+    <string name="cv_straighten_lines">تقويم الخطوط</string>
+    <string name="cv_convert_to_shapes">تحويل إلى أشكال</string>
+    <string name="cv_save_as_sticker">حفظ كملصق</string>
+    <string name="cv_freeform">شكل حر</string>
+    <string name="cv_rectangle">مستطيل</string>
+    <string name="cv_color">اللون</string>
 </resources>

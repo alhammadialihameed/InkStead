@@ -123,6 +123,11 @@ struct NotebookEditorView: View {
                         .frame(width: 300)
                         .transition(.inkSlide(.leading, Tokens.Motion.panel))
                     Rectangle().fill(colors.outline).frame(width: 1)
+                } else if !isCompact && !focused {
+                    // The page strip stands in for the closed panel (flow 2, Writing A3).
+                    PageStrip(model: model, onAddPage: { paperSheet = .add })
+                        .transition(.inkFade)
+                    Rectangle().fill(colors.outline).frame(width: 1)
                 }
                 pageArea
             }
@@ -323,6 +328,11 @@ struct NotebookEditorView: View {
                     LassoBar(model: model)
                         .transition(.inkPop(anchor: .bottom))
                 }
+                // The pen box as a panel above the floating tray (flow 2, Pen settings A2).
+                if model.showsPenBox, !isCompact, placement == .floating, !model.isReadOnly {
+                    PenBoxView(model: model, asPanel: true)
+                        .transition(.inkPop(anchor: .bottom))
+                }
                 if model.isReadOnly {
                     ReadModeBar(model: model)
                 } else if isCompact {
@@ -335,6 +345,14 @@ struct NotebookEditorView: View {
             }
             .padding(.bottom, Tokens.Spacing.s4)
             .inkAnimation(Tokens.Motion.popover, value: model.selection.isEmpty)
+            .inkAnimation(Tokens.Motion.popover, value: model.showsPenBox)
+            // The pen box panel is for pens: another tool or a selection closes it.
+            .onChange(of: model.tool) { _, tool in
+                if tool.pen == nil, placement == .floating { model.showsPenBox = false }
+            }
+            .onChange(of: model.selection.isEmpty) { _, empty in
+                if !empty, placement == .floating { model.showsPenBox = false }
+            }
             .inkAnimation(Tokens.Motion.bar, value: model.isReadOnly)
             .inkAnimation(Tokens.Motion.toast, value: model.toast)
         }
@@ -477,16 +495,6 @@ private struct EditorTitleBar: View {
                     .padding(.trailing, Tokens.Spacing.s1)
             }
 
-            if !isCompact {
-                BarButton(label: "Previous page", id: "editor.previousPage", action: { model.go(to: model.currentIndex - 1) }) {
-                    Image(systemName: "chevron.up")
-                }
-                .disabled(model.currentIndex == 0)
-                BarButton(label: "Next page", id: "editor.nextPage", action: nextPage) {
-                    Image(systemName: model.currentIndex + 1 < model.pages.count ? "chevron.down" : "plus")
-                }
-                divider
-            }
             BarButton(label: "Undo", id: "editor.undo", action: model.undo) {
                 InkIconView(icon: .undo, size: 20)
             }
@@ -497,29 +505,18 @@ private struct EditorTitleBar: View {
             }
             .disabled(!model.canRedo)
             .keyboardShortcut("z", modifiers: [.command, .shift])
-            if !isCompact { divider }
-            if model.hasAudio {
-                // On a phone the microphone is in More and the capsule shows while
-                // recording, so the title keeps some room (M9).
-                if !isCompact {
-                    recordButton
-                }
-                if !isCompact {
+            // What goes onto the page, grouped on a sunken track (flow 2, Writing):
+            // text box, shapes and image in notebooks with the canvas, and the
+            // microphone. On a phone they live in the tray and More (M9).
+            if !isCompact, model.hasCanvas || model.hasAudio {
+                divider
+                insertGroup
+                if model.hasAudio {
                     BarButton(text: Text(audio: "Audio"), id: "editor.audio", isOn: model.audio.panelOpen, action: model.toggleAudioPanel) {
                         Image(systemName: "waveform")
                     }
                 }
-            }
-            // On a phone the bookmark goes into More, so the title keeps some room (M9).
-            if !isCompact {
-                BarButton(
-                    label: model.currentPage?.bookmarked == true ? "Remove bookmark" : "Bookmark page",
-                    id: "editor.bookmark", isOn: model.currentPage?.bookmarked == true,
-                    action: { if let id = model.currentPage?.id { model.toggleBookmark(id) } }
-                ) {
-                    Image(systemName: model.currentPage?.bookmarked == true ? "bookmark.fill" : "bookmark")
-                        .foregroundStyle(model.currentPage?.bookmarked == true ? Tokens.Ink.inkRed : colors.onSurface)
-                }
+                divider
             }
             moreMenu
         }
@@ -553,6 +550,41 @@ private struct EditorTitleBar: View {
         .accessibilityLabel(Text(audio: here ? "Recording controls" : "Record"))
         .accessibilityAddTraits(here ? .isSelected : [])
         .accessibilityIdentifier("editor.record")
+    }
+
+    private var insertGroup: some View {
+        HStack(spacing: 2) {
+            if model.hasCanvas {
+                insertButton("Text box", text: Text(canvas: "Text"), id: "editor.insert.text", icon: .text, isOn: model.tool == .text) {
+                    model.selectTool(.text)
+                }
+                insertButton("Shapes", text: Text(canvas: "Shapes"), id: "editor.insert.shapes", icon: .shapes, isOn: model.tool == .shape) {
+                    model.selectTool(.shape)
+                }
+                insertButton("Image", text: Text(canvas: "Image"), id: "editor.insert.image", icon: .image, isOn: false) {
+                    model.canvasSheet = .photos
+                }
+            }
+            if model.hasAudio {
+                recordButton
+            }
+        }
+        .padding(3)
+        .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func insertButton(_ key: String, text: Text, id: String, icon: InkIcon, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            InkIconView(icon: icon, size: 21)
+                .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
+                .frame(width: 38, height: 38)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(isOn ? colors.accentContainer : .clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(text)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier(id)
     }
 
     private var pageLine: String {
@@ -593,7 +625,7 @@ private struct EditorTitleBar: View {
                     .accessibilityIdentifier("editor.ask")
                 Divider()
             }
-            if isCompact, let page = model.currentPage {
+            if let page = model.currentPage {
                 Button(page.bookmarked ? LocalizedStringKey("Remove bookmark") : LocalizedStringKey("Bookmark page"),
                        systemImage: page.bookmarked ? "bookmark.slash" : "bookmark") { model.toggleBookmark(page.id) }
                     .accessibilityIdentifier("editor.bookmark")
