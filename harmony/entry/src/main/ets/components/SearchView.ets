@@ -7,7 +7,8 @@ import { errorText } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Ink, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { withAlpha } from '../study/StudyFormat';
 import {
   GROUP_SHOWN,
   groupHits,
@@ -147,6 +148,7 @@ export struct SearchView {
   @State pendingPages: number = 0;
   @State searched: boolean = false;
   @State expanded: string[] = [];
+  @State areaWidth: number = 0;
   /** Opens the hit's item; `line` is the matched line (0-based) for notes, the page for PDFs. */
   onOpenHit: (path: string, line: number) => void = () => {
   };
@@ -173,24 +175,40 @@ export struct SearchView {
         .id('searchField')
 
       if (this.hits.length > 0) {
+        // The source tabs on one sunken track, the open one raised.
         Scroll() {
-          Row({ space: Spacing.s2 }) {
-            ForEach(SEARCH_TABS, (t: SearchTab) => {
-              Text($r('app.string.search_tab_count', this.tabText(t.id), t.count(this.hits)))
-                .fontSize(TypeSize.footnote)
-                .fontWeight(FontWeights.caption)
-                .fontColor(this.tab === t.id ? this.c().onAccentContainer :
-                  (t.count(this.hits) > 0 ? this.c().onSurface : this.c().outlineStrong))
-                .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1 + 2, Spacing.s1 + 2))
-                .borderRadius(Radius.full)
-                .backgroundColor(this.tab === t.id ? this.c().accentContainer : this.c().surfaceSunken)
+          Row() {
+            Row({ space: Spacing.s1 }) {
+              ForEach(SEARCH_TABS, (t: SearchTab) => {
+                Row({ space: 6 }) {
+                  Text(this.tabText(t.id))
+                    .fontSize(TypeSize.subhead)
+                    .fontWeight(FontWeights.headline)
+                    .fontColor(this.c().onSurface)
+                  Text(`${t.count(this.hits)}`)
+                    .fontSize(TypeSize.subhead)
+                    .fontWeight(500)
+                    .fontColor(this.c().onSurfaceMuted)
+                }
+                .height(36)
+                .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
+                .borderRadius(Radius.m)
+                .backgroundColor(this.tab === t.id ? this.c().surfaceRaised : Color.Transparent)
+                .shadow(this.tab === t.id ? { radius: 3, color: '#14000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+                .opacity(t.count(this.hits) > 0 || t.id === 'all' || this.tab === t.id ? 1 : 0.5)
+                .accessibilityText($r('app.string.search_tab_count', this.tabText(t.id), t.count(this.hits)))
+                .accessibilitySelected(this.tab === t.id)
                 .onClick(() => {
                   this.tab = t.id;
                   this.expanded = [];
                   this.regroup();
                 })
                 .id(`tab-${t.id}`)
-            }, (t: SearchTab) => t.id)
+              }, (t: SearchTab) => `${t.id}:${this.tab === t.id}`)
+            }
+            .padding(Spacing.s1)
+            .borderRadius(13)
+            .backgroundColor(this.c().surfaceSunken)
           }
           .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
         }
@@ -220,12 +238,12 @@ export struct SearchView {
       if (this.pendingPages > 0) {
         Text($r('app.plural.search_pending_pages', this.pendingPages, this.pendingPages))
           .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurfaceMuted)
+          .fontColor(this.c().onSurface)
           .width('100%')
-          .padding(edges(Spacing.s3, Spacing.s3, Spacing.s2, Spacing.s2))
+          .padding(edges(Spacing.s3, Spacing.s3, 10, 10))
           .margin(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
-          .borderRadius(Radius.m)
-          .backgroundColor(this.c().surfaceSunken)
+          .borderRadius(12)
+          .backgroundColor(this.c().warningContainer)
           .id('searchPending')
       }
 
@@ -249,106 +267,133 @@ export struct SearchView {
           }
         })
       } else {
-        List() {
-          ForEach(this.rows, (row: GroupRow) => {
-            ListItem() {
-              this.groupRow(row)
-            }
-          }, (row: GroupRow) => `${row.group.path}|${row.lines.length}|${row.more}|${this.tab}`)
+        // The items as cards in two columns on a wide screen, each filled in turn like the
+        // prototype's.
+        Scroll() {
+          Row({ space: 14 }) {
+            ForEach(this.columnIndexes(), (column: number) => {
+              Column({ space: 14 }) {
+                ForEach(this.rows.filter((_: GroupRow, i: number) => i % this.columnIndexes().length === column), (row: GroupRow) => {
+                  this.groupRow(row)
+                }, (row: GroupRow) => `${row.group.path}|${row.lines.length}|${row.more}|${this.tab}`)
+              }
+              .layoutWeight(1)
+            }, (column: number) => `${column}/${this.columnIndexes().length}`)
+          }
+          .alignItems(VerticalAlign.Top)
+          .width('100%')
+          .padding(edges(28, 28, Spacing.s3, Spacing.s3))
         }
         .width('100%')
         .layoutWeight(1)
-        .divider({ strokeWidth: 1, color: this.c().outline, startMargin: Spacing.s4 })
+        .align(Alignment.Top)
+        .scrollBar(BarState.Auto)
         .id('searchResults')
       }
     }
     .width('100%')
     .layoutWeight(1)
+    .onAreaChange((_: Area, area: Area) => {
+      this.areaWidth = Number(area.width);
+    })
+  }
+
+  private columnIndexes(): number[] {
+    return this.areaWidth >= 700 ? [0, 1] : [0];
   }
 
   @Builder
   groupRow(row: GroupRow) {
-    Column({ space: Spacing.s1 }) {
-      Row({ space: Spacing.s3 }) {
-        InkIcon({ path: iconForKind(row.group.kind), color: this.c().onSurfaceMuted })
+    Column({ space: 6 }) {
+      Row({ space: 10 }) {
+        Stack() {
+          InkIcon({ path: iconForKind(row.group.kind), color: this.c().accent, iconSize: 18 })
+        }
+        .width(34)
+        .height(34)
+        .borderRadius(Radius.m)
+        .backgroundColor(withAlpha(this.c().accentContainer, 0.5))
         Column({ space: 2 }) {
           Text(row.group.title)
-            .fontSize(TypeSize.body)
+            .fontSize(TypeSize.subhead)
             .fontWeight(FontWeights.headline)
             .fontColor(this.c().onSurface)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           Text(isolate(row.group.path))
             .fontSize(TypeSize.caption)
-            .fontColor(this.c().outlineStrong)
+            .fontColor(this.c().onSurfaceMuted)
             .maxLines(1)
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
+
+        if (row.more > 0) {
+          Text($r('app.plural.search_more', row.more, row.more))
+            .fontSize(TypeSize.footnote)
+            .fontWeight(500)
+            .fontColor(this.c().accent)
+            .onClick(() => {
+              this.expanded = this.expanded.concat([row.group.path]);
+              this.regroup();
+            })
+        }
       }
       .width('100%')
+      .margin({ bottom: Spacing.s1 })
       .onClick(() => this.open(row.group.hits[0]))
       .id(`hit-${row.group.title}`)
 
       ForEach(row.lines, (line: HitLine) => {
         this.hitLine(line)
       }, (line: HitLine) => line.key)
-
-      if (row.more > 0) {
-        Text($r('app.plural.search_more', row.more, row.more))
-          .fontSize(TypeSize.footnote)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().accent)
-          .padding(edges(36, 0, Spacing.s1, Spacing.s1))
-          .onClick(() => {
-            this.expanded = this.expanded.concat([row.group.path]);
-            this.regroup();
-          })
-      }
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
-    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+    .padding(Spacing.s3)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: withAlpha(this.c().outline, 0.7), radius: Radius.l })
   }
 
   @Builder
   hitLine(line: HitLine) {
-    Row({ space: Spacing.s2 }) {
-      InkIcon({ path: sourceIcon(line.hit), color: this.c().onSurfaceMuted, iconSize: 16 })
-      Column({ space: 2 }) {
+    Column({ space: Spacing.s1 }) {
+      Row({ space: Spacing.s1 }) {
+        InkIcon({ path: sourceIcon(line.hit), color: this.c().accent, iconSize: 14 })
         Text(placeLabel(line.hit))
           .fontSize(TypeSize.caption)
           .fontWeight(FontWeights.caption)
           .fontColor(this.c().onSurfaceMuted)
           .maxLines(1)
-        if (line.runs.length > 0) {
-          Text() {
-            ForEach(line.runs, (run: SnippetRun, i: number) => {
-              Span(run.text)
-                .fontColor(run.hit ? this.c().onAccentContainer : this.c().onSurface)
-                .fontWeight(run.hit ? FontWeights.headline : FontWeights.body)
-                .textBackgroundStyle({
-                  color: run.hit ? this.c().accentContainer : Color.Transparent,
-                  radius: 3
-                })
-            }, (run: SnippetRun, i: number) => `${i}`)
-          }
-          .fontSize(TypeSize.subhead)
-          .maxLines(3)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-        }
-        if (line.hit.likely) {
-          Text($r('app.string.search_likely_reading'))
-            .fontSize(TypeSize.caption)
-            .fontColor(this.c().onSurfaceMuted)
-        }
       }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
+      if (line.runs.length > 0) {
+        Text() {
+          ForEach(line.runs, (run: SnippetRun, i: number) => {
+            // Dark ink on the highlighter's yellow in every theme, for contrast.
+            Span(run.text)
+              .fontColor(run.hit ? Ink.inkBlack : this.c().onSurface)
+              .fontWeight(run.hit ? FontWeights.headline : FontWeights.body)
+              .textBackgroundStyle({
+                color: run.hit ? Ink.hlYellow : Color.Transparent,
+                radius: 3
+              })
+          }, (run: SnippetRun, i: number) => `${i}`)
+        }
+        .fontSize(TypeSize.subhead)
+        .maxLines(3)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      if (line.hit.likely) {
+        Text($r('app.string.search_likely_reading'))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+      }
     }
     .width('100%')
-    .alignItems(VerticalAlign.Top)
-    .padding(edges(36, 0, Spacing.s1, Spacing.s1))
+    .alignItems(HorizontalAlign.Start)
+    .padding(edges(10, 10, Spacing.s2, Spacing.s2))
+    .borderRadius(Radius.m)
+    .backgroundColor(this.c().surface)
     .onClick(() => this.open(line.hit))
   }
 

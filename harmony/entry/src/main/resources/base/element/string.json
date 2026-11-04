@@ -2395,6 +2395,14 @@
     {
       "name": "settings_language_hint",
       "value": "Applies to Inkstead only. Your notes are not changed."
+    },
+    {
+      "name": "study_tap_to_turn",
+      "value": "Tap the card to turn it"
+    },
+    {
+      "name": "study_scratch_hint",
+      "value": "Write your answer here with the pen or a finger first"
     }
   ]
 }

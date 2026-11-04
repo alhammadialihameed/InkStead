@@ -15,6 +15,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -78,6 +79,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -93,14 +95,14 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkDropdownMenu
+import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.Lands
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.design.inkRevealIn
 import org.inkstead.app.design.inkRevealOut
-import org.inkstead.app.design.Lands
-import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.knowledge.KbIconButton
 import kotlin.math.roundToInt
@@ -472,6 +474,10 @@ private fun ReviewTopBar(
             color = ink.onSurfaceMuted,
             modifier = Modifier.padding(horizontal = Spacing.s2),
         )
+        // Focus sits in the bar with its name, as in the prototype.
+        TextButton(onClick = { FocusMode.request(true) }, modifier = Modifier.testTag("studyFocus")) {
+            Text(stringResource(R.string.timer_focus), style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
+        }
         KbIconButton(R.drawable.ic_undo, stringResource(R.string.study_undo), enabled = model.done > 0 && !model.request.practice, tag = "studyUndo") {
             scope.launch { model.undo() }
         }
@@ -500,10 +506,6 @@ private fun ReviewTopBar(
                     })
                 }
                 HorizontalDivider(color = ink.outline)
-                DropdownMenuItem(text = { Text(stringResource(R.string.focus_mode)) }, modifier = Modifier.testTag("studyFocus"), onClick = {
-                    menu = false
-                    FocusMode.request(true)
-                })
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.study_show_scratch)) },
                     trailingIcon = { Checkbox(checked = showScratch, onCheckedChange = null) },
@@ -519,7 +521,7 @@ private fun ReviewTopBar(
     }
 }
 
-/** The card itself: the question, then the answer below a rule once turned, with a 3D turn. */
+/** The card itself: the question, then the answer fading in below a rule once turned. */
 @Composable
 fun FlashcardView(
     card: Flashcard,
@@ -532,19 +534,19 @@ fun FlashcardView(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
-    val shape = RoundedCornerShape(Radius.xl)
+    val shape = RoundedCornerShape(22.dp)
     val turnLabel = stringResource(R.string.study_turn)
     Column(
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
         modifier = modifier
-            .heightIn(min = 280.dp)
-            .shadow(6.dp, shape, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.06f))
+            .heightIn(min = 320.dp)
+            .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.08f))
             .background(ink.surfaceRaised, shape)
             .border(1.dp, ink.outline, shape)
             .clip(shape)
             .clickable(role = Role.Button, onClickLabel = turnLabel, onClick = onTap)
             .semantics { customActions = listOf(CustomAccessibilityAction(turnLabel) { onTap(); true }) }
-            .padding(Spacing.s6)
+            .padding(start = 26.dp, end = 26.dp, top = Spacing.s4, bottom = 22.dp)
             .testTag("studyCard"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -564,7 +566,11 @@ fun FlashcardView(
         if (card.isOcclusion) {
             OcclusionCard(card, flipped, repository)
         } else {
-            CardSide(if (flipped && card.isCloze) card.back else card.front, card.path, repository, cloze = card.isCloze)
+            // Clear of the button in the corner, as in the prototype; a right-to-left question
+            // (an Arabic word) keeps the whole width.
+            val front = if (flipped && card.isCloze) card.back else card.front
+            val ltr = front.firstOrNull { it.isLetter() }?.let { Character.getDirectionality(it) == Character.DIRECTIONALITY_LEFT_TO_RIGHT } ?: true
+            CardSide(front, card.path, repository, cloze = card.isCloze, modifier = Modifier.padding(end = if (ltr) 70.dp else 0.dp))
             // The answer appears below the question, as on the iPad and HarmonyOS; the card
             // doesn't turn over (design/motion.md: no rotation or 3D).
             AnimatedVisibility(visible = flipped && !card.isCloze, enter = inkRevealIn(), exit = inkRevealOut()) {
@@ -582,11 +588,14 @@ fun FlashcardView(
             if (card.source != null) {
                 Text(stringResource(R.string.study_from_handwriting), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
             }
-            Spacer(Modifier.weight(1f))
             val last = state?.lastMs
             if (state != null && state.ratings > 0 && last != null) {
                 val ago = DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
                 Text(pluralStringResource(R.plurals.study_seen, state.ratings, state.ratings, ago), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            }
+            Spacer(Modifier.weight(1f))
+            if (!flipped) {
+                Text(stringResource(R.string.study_tap_to_turn), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
             }
         }
     }
@@ -678,15 +687,25 @@ internal fun occlusionPath(d: String, width: Float, height: Float): Path {
 
 @Composable
 private fun ScratchArea(scratch: ScratchModel, modifier: Modifier) {
+    // Lined paper with its label and Clear on top of the lines and a hint in the middle until
+    // something is written.
     val ink = LocalInkColors.current
-    val shape = RoundedCornerShape(Radius.l)
-    Column(modifier.background(ink.surfaceRaised, shape).border(1.dp, ink.outline, shape).clip(shape)) {
+    val shape = RoundedCornerShape(18.dp)
+    Box(modifier.background(ink.surfaceRaised, shape).border(1.5.dp, ink.outline, shape).clip(shape)) {
+        ScratchPad(scratch, ink = ink.onSurface, line = ink.outline, height = 190.dp)
+        if (scratch.isEmpty) {
+            Text(
+                stringResource(R.string.study_scratch_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink.onSurfaceMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = Spacing.s4),
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = Spacing.s4, end = Spacing.s1)) {
             Text(stringResource(R.string.study_scratch), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
             TextButton(onClick = { scratch.clear() }, enabled = !scratch.isEmpty) { Text(stringResource(R.string.study_clear)) }
         }
-        HorizontalDivider(color = ink.outline)
-        ScratchPad(scratch, ink = ink.onSurface, line = ink.outline)
     }
 }
 
@@ -695,18 +714,21 @@ private fun RatingRow(model: ReviewModel, showIntervals: Boolean, modifier: Modi
     val ink = LocalInkColors.current
     val context = LocalContext.current
     if (!model.flipped && !model.request.practice) {
-        Button(
-            onClick = { model.flipped = true },
-            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-            shape = RoundedCornerShape(Radius.m),
-            modifier = modifier.heightIn(min = 48.dp).testTag("studyFlip"),
-        ) {
-            Text(stringResource(R.string.study_show_answer), style = MaterialTheme.typography.titleMedium)
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Button(
+                onClick = { model.flipped = true },
+                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                shape = RoundedCornerShape(Radius.l),
+                contentPadding = PaddingValues(horizontal = 44.dp),
+                modifier = Modifier.heightIn(min = 58.dp).testTag("studyFlip"),
+            ) {
+                Text(stringResource(R.string.study_show_answer), style = MaterialTheme.typography.titleMedium)
+            }
         }
         return
     }
     val ratings = if (model.request.practice) listOf(1, 3) else model.previews.map { it.rating }
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         for (rating in ratings) {
             val interval = if (showIntervals) model.previews.firstOrNull { it.rating == rating }?.let { StudyFormat.interval(context, it.intervalMs) } else null
             RatingButton(rating, ratings.size == 2, interval, Modifier.weight(1f)) { onRate(rating) }
@@ -717,7 +739,7 @@ private fun RatingRow(model: ReviewModel, showIntervals: Boolean, modifier: Modi
 @Composable
 private fun RatingButton(rating: Int, twoButtons: Boolean, interval: String?, modifier: Modifier, onClick: () -> Unit) {
     val color = StudyColors.rating(rating)
-    val shape = RoundedCornerShape(Radius.m)
+    val shape = RoundedCornerShape(if (twoButtons) 18.dp else Radius.l)
     val title = stringResource(
         if (twoButtons) {
             if (rating == 1) R.string.study_wrong else R.string.study_right
@@ -734,7 +756,7 @@ private fun RatingButton(rating: Int, twoButtons: Boolean, interval: String?, mo
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .heightIn(min = 52.dp)
+            .heightIn(min = if (twoButtons) 64.dp else 60.dp)
             .background(color.copy(alpha = 0.14f), shape)
             .border(1.dp, color.copy(alpha = 0.45f), shape)
             .clip(shape)
@@ -743,7 +765,7 @@ private fun RatingButton(rating: Int, twoButtons: Boolean, interval: String?, mo
             .padding(vertical = Spacing.s2)
             .testTag("studyRate$rating"),
     ) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = color)
+        Text(title, style = (if (twoButtons) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall).copy(fontWeight = FontWeight.SemiBold), color = color)
         if (interval != null) Text(interval, style = MaterialTheme.typography.labelSmall, color = color.copy(alpha = 0.8f))
     }
 }

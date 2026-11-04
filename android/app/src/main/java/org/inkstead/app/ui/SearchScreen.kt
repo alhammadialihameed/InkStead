@@ -2,9 +2,13 @@
 
 package org.inkstead.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,8 +22,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -34,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -41,6 +49,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -49,6 +60,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -68,6 +80,8 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 import org.inkstead.app.R
 import org.inkstead.app.design.InkDialog
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
@@ -88,14 +102,13 @@ import org.inkstead.app.search.SourceResults
 private const val DEBOUNCE_MS = 80L
 private const val SEARCH_LIMIT = 200
 
-/** A snippet with the matched words in bold on the accent container. */
+/** A snippet with the matched words in bold on the highlighter's yellow, in dark ink in every theme. */
 @Composable
 fun snippetText(snippet: String): AnnotatedString {
-    val ink = LocalInkColors.current
     return buildAnnotatedString {
         for (part in Snippets.parts(snippet)) {
             if (part.match) {
-                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, background = ink.accentContainer, color = ink.onAccentContainer)) {
+                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, background = InkTokens.Ink.hlYellow, color = InkTokens.Ink.inkBlack)) {
                     append(part.text)
                 }
             } else {
@@ -233,24 +246,36 @@ fun SearchScreen(
                 },
             )
             else -> {
+                // The items as cards in two columns on a wide screen, each filled in turn like
+                // the prototype's.
                 val groups = SearchGroup.group(shown)
-                LazyColumn(Modifier.fillMaxSize().testTag("searchResults")) {
-                    item {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val columns = if (maxWidth >= 700.dp && LocalDensity.current.fontScale < 1.5f) 2 else 1
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = Spacing.s3).testTag("searchResults"),
+                    ) {
                         Text(
                             pluralStringResource(R.plurals.search_result_count, shown.size, shown.size),
                             style = MaterialTheme.typography.labelMedium,
                             color = ink.onSurfaceMuted,
-                            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
                         )
-                    }
-                    items(groups, key = { it.path }) { group ->
-                        GroupRows(
-                            group,
-                            expanded = group.path in state.expanded,
-                            onMore = { state.expanded = state.expanded + group.path },
-                            onOpenHit = onOpenHit,
-                        )
-                        HorizontalDivider(color = ink.outline, modifier = Modifier.padding(start = 56.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            for (column in 0 until columns) {
+                                Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.weight(1f)) {
+                                    groups.filterIndexed { i, _ -> i % columns == column }.forEach { group ->
+                                        key(group.path) {
+                                            GroupCard(
+                                                group,
+                                                expanded = group.path in state.expanded,
+                                                onMore = { state.expanded = state.expanded + group.path },
+                                                onOpenHit = onOpenHit,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -262,28 +287,39 @@ fun SearchScreen(
 @Composable
 private fun SourceTabs(hits: List<SourceHit>, current: SearchTab, onTab: (SearchTab) -> Unit) {
     val ink = LocalInkColors.current
+    // The source tabs on one sunken track, the open one raised.
     Row(
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-        modifier = Modifier
+        Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = Spacing.s4)
-            .padding(bottom = Spacing.s2)
-            .testTag("sourceTabs"),
+            .padding(bottom = Spacing.s2),
     ) {
-        SearchTab.entries.forEach { tab ->
-            val count = tab.count(hits)
-            FilterChip(
-                selected = current == tab,
-                onClick = { onTab(tab) },
-                label = { Text(stringResource(R.string.search_tab_count, stringResource(tabLabel(tab)), count)) },
-                enabled = count > 0 || tab == SearchTab.All || current == tab,
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = ink.accentContainer,
-                    selectedLabelColor = ink.onAccentContainer,
-                ),
-                modifier = Modifier.testTag("tab-${tab.name}"),
-            )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
+            modifier = Modifier.background(ink.surfaceSunken, RoundedCornerShape(13.dp)).padding(Spacing.s1).testTag("sourceTabs"),
+        ) {
+            SearchTab.entries.forEach { tab ->
+                val count = tab.count(hits)
+                val selected = current == tab
+                val enabled = count > 0 || tab == SearchTab.All || selected
+                val shape = RoundedCornerShape(Radius.m)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .heightIn(min = 36.dp)
+                        .then(if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
+                        .clip(shape)
+                        .selectable(selected = selected, enabled = enabled, role = Role.Tab) { onTab(tab) }
+                        .alpha(if (enabled) 1f else 0.5f)
+                        .padding(horizontal = Spacing.s3)
+                        .testTag("tab-${tab.name}"),
+                ) {
+                    Text(stringResource(tabLabel(tab)), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface)
+                    Text("$count", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium), color = ink.onSurfaceMuted)
+                }
+            }
         }
     }
 }
@@ -304,8 +340,8 @@ private const val RECOGNIZES_HANDWRITING = false
 private fun PendingBanner(pages: Int) {
     val ink = LocalInkColors.current
     Surface(
-        color = ink.surfaceSunken,
-        shape = MaterialTheme.shapes.small,
+        color = ink.warningContainer,
+        shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = Spacing.s4)
@@ -315,8 +351,8 @@ private fun PendingBanner(pages: Int) {
         Text(
             pluralStringResource(R.plurals.search_pending_pages, pages, pages),
             style = MaterialTheme.typography.bodySmall,
-            color = ink.onSurfaceMuted,
-            modifier = Modifier.padding(horizontal = Spacing.s3, vertical = Spacing.s2),
+            color = ink.onSurface,
+            modifier = Modifier.padding(horizontal = Spacing.s3, vertical = 10.dp),
         )
     }
 }
@@ -352,25 +388,35 @@ private fun KindChips(query: String, onQuery: (String) -> Unit) {
     }
 }
 
-/** One item: its name and folder, then up to three hits with where each one is, then "N more". */
+/** One item as a card: its icon, name and folder and "N more", then up to three hits with where each one is. */
 @Composable
-private fun GroupRows(group: SearchGroup, expanded: Boolean, onMore: () -> Unit, onOpenHit: (SourceHit) -> Unit) {
+private fun GroupCard(group: SearchGroup, expanded: Boolean, onMore: () -> Unit, onOpenHit: (SourceHit) -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val shown = if (expanded) group.hits else group.hits.take(SearchGroup.SHOWN)
-    Column(Modifier.fillMaxWidth()) {
+    val shape = RoundedCornerShape(Radius.l)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(ink.surfaceRaised, shape)
+            .border(1.dp, ink.outline.copy(alpha = 0.7f), shape)
+            .padding(Spacing.s3),
+    ) {
         Row(
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClick = { onOpenHit(group.hits[0]) })
-                .padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3, bottom = Spacing.s1)
+                .padding(bottom = Spacing.s1)
                 .testTag("hit-${group.title}"),
         ) {
-            Icon(painterResource(iconFor(group.kind, group.path)), contentDescription = null, tint = ink.onSurfaceMuted)
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(34.dp).background(ink.accentContainer.copy(alpha = 0.5f), RoundedCornerShape(Radius.m))) {
+                Icon(painterResource(iconFor(group.kind, group.path)), contentDescription = null, tint = ink.accent, modifier = Modifier.size(18.dp))
+            }
             Column(Modifier.weight(1f)) {
-                Text(group.title, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(group.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     folderLabel(context, LibraryPaths.parentOf(group.path)),
                     style = MaterialTheme.typography.bodySmall,
@@ -378,54 +424,54 @@ private fun GroupRows(group: SearchGroup, expanded: Boolean, onMore: () -> Unit,
                     maxLines = 1,
                 )
             }
+            val more = group.hits.size - shown.size
+            if (more > 0) {
+                Text(
+                    pluralStringResource(R.plurals.search_more, more, more),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ink.accent,
+                    modifier = Modifier
+                        .clickable(role = Role.Button, onClick = onMore)
+                        .padding(vertical = Spacing.s2, horizontal = Spacing.s1)
+                        .testTag("more-${group.title}"),
+                )
+            }
         }
         for (hit in shown) {
             if (hit.source == HitSource.Title && hit.snippet.isBlank()) continue
             HitLine(hit) { onOpenHit(hit) }
         }
-        val more = group.hits.size - shown.size
-        if (more > 0) {
-            Text(
-                pluralStringResource(R.plurals.search_more, more, more),
-                style = MaterialTheme.typography.labelLarge,
-                color = ink.accent,
-                modifier = Modifier
-                    .padding(start = 56.dp)
-                    .clickable(role = Role.Button, onClick = onMore)
-                    .padding(vertical = Spacing.s2, horizontal = Spacing.s1)
-                    .testTag("more-${group.title}"),
-            )
-        }
-        Spacer(Modifier.height(Spacing.s2))
     }
 }
 
 @Composable
 private fun HitLine(hit: SourceHit, onClick: () -> Unit) {
     val ink = LocalInkColors.current
-    Row(
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+    val shape = RoundedCornerShape(Radius.m)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(Spacing.s1),
         modifier = Modifier
             .fillMaxWidth()
+            .clip(shape)
+            .background(ink.surface, shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 56.dp, end = Spacing.s4, top = Spacing.s1, bottom = Spacing.s1),
+            .padding(horizontal = 10.dp, vertical = Spacing.s2),
     ) {
-        Icon(painterResource(sourceIcon(hit)), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp).padding(top = 2.dp))
-        Column(Modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+            Icon(painterResource(sourceIcon(hit)), contentDescription = null, tint = ink.accent, modifier = Modifier.size(14.dp))
             Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
-            if (hit.snippet.isNotBlank()) {
-                Text(
-                    snippetText(hit.snippet),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink.onSurface,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (hit.likely) {
-                Text(stringResource(R.string.search_likely_reading), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
-            }
+        }
+        if (hit.snippet.isNotBlank()) {
+            Text(
+                snippetText(hit.snippet),
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink.onSurface,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (hit.likely) {
+            Text(stringResource(R.string.search_likely_reading), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
         }
     }
 }

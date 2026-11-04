@@ -21,7 +21,7 @@ import { confirmQuizClose, QuizRun, QuizSetup } from './QuizView';
 import { ReviewSession } from './ReviewSession';
 import { StudyTimer } from './StudyTimer';
 import { emptyOverview, shelfOf, Study, waitingToday } from './StudyCore';
-import { DECK_FOLDER, deckName, deckTitle, firstLine, lastN, minutesFor, newDeckText, StudyColors } from './StudyFormat';
+import { DECK_FOLDER, deckName, deckTitle, firstLine, lastN, minutesFor, newDeckText, StudyColors, withAlpha } from './StudyFormat';
 import { CountLegend, DeckTile, GoalCard, HeatmapCard, StreakChip, WeekCard } from './StudyPieces';
 import { StudyStatsView } from './StudyStatsView';
 import { LeaveFocusButton, StudyTimerOverlay } from './StudyTimerViews';
@@ -134,7 +134,6 @@ export struct StudyView {
     Stack() {
       Column() {
         this.header()
-        Divider().color(this.c().outline)
         if (this.tab === 1) {
           StudyStatsView({ reloadKey: this.statsKey }).layoutWeight(1)
         } else if (!this.loaded) {
@@ -278,80 +277,58 @@ export struct StudyView {
 
   @Builder
   header() {
-    Row({ space: Spacing.s3 }) {
-      // The frame's title bar already says "Study".
-      if (this.overview.streak > 0) {
-        StreakChip({ days: this.overview.streak })
-      }
-      Blank()
-      this.chip($r('app.string.study_decks'), this.tab === 0, 'studyTabDecks', () => {
-        this.tab = 0;
-      })
-      this.chip($r('app.string.study_statistics'), this.tab === 1, 'studyTabStats', () => {
-        this.tab = 1;
-      })
-      Button() {
-        Row({ space: Spacing.s1 }) {
-          InkIcon({ path: KIcons.timer, color: this.c().accent, iconSize: 18 })
-          Text($r('app.string.timer_study_timer')).fontSize(TypeSize.subhead).fontColor(this.c().accent)
-        }
-      }
-      .type(ButtonType.Capsule)
-      .height(40)
-      .padding(edges(Spacing.s3, Spacing.s4, 0, 0))
-      .backgroundColor(this.c().surface)
-      .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
-      .onClick(() => StudyTimer.start('focus', ''))
-      .id('studyTimer')
-      if (this.overview.decks.length > 0) {
-        Button() {
-          Row({ space: Spacing.s1 }) {
-            InkIcon({ path: KIcons.checklist, color: this.c().accent, iconSize: 18 })
-            Text($r('app.string.study_quiz')).fontSize(TypeSize.subhead).fontColor(this.c().accent)
-          }
-        }
-        .type(ButtonType.Capsule)
-        .height(40)
-        .padding(edges(Spacing.s3, Spacing.s4, 0, 0))
-        .backgroundColor(this.c().surface)
-        .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
-        .onClick(() => {
-          this.quizSetupShown = true;
+    // The prototype's header is the two tabs alone: the frame's title bar already says "Study",
+    // and starting a session is the first button of the plan.
+    Row() {
+      Row({ space: 2 }) {
+        this.tabButton($r('app.string.study_decks'), this.tab === 0, 'studyTabDecks', () => {
+          this.tab = 0;
         })
-        .id('studyQuiz')
-      }
-      if (this.areaWidth >= 600) {
-        Button() {
-          Row({ space: Spacing.s1 }) {
-            InkIcon({ path: IconPaths.plus, color: this.c().accent, iconSize: 18 })
-            Text($r('app.string.study_new_deck')).fontSize(TypeSize.subhead).fontColor(this.c().accent)
-          }
-        }
-        .type(ButtonType.Capsule)
-        .height(40)
-        .padding(edges(Spacing.s3, Spacing.s4, 0, 0))
-        .backgroundColor(this.c().surface)
-        .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
-        .onClick(() => {
-          this.naming = true;
+        this.tabButton($r('app.string.study_statistics'), this.tab === 1, 'studyTabStats', () => {
+          this.tab = 1;
         })
-        .id('studyNewDeck')
-        this.startButton($r('app.string.study_study_all'), 'studyAll', 40)
       }
+      .padding(3)
+      .backgroundColor(this.c().surfaceSunken)
+      .borderRadius(12)
     }
     .width('100%')
-    .padding(edges(Spacing.s6, Spacing.s6, Spacing.s4, Spacing.s4))
+    .padding(edges(Spacing.s6, Spacing.s6, Spacing.s4, Spacing.s2))
   }
 
+  /** One of the two tabs on their sunken track, the open one raised. */
   @Builder
-  chip(label: Resource, selected: boolean, id: string, action: () => void) {
-    Button(label, { type: ButtonType.Capsule })
-      .height(36)
+  tabButton(label: Resource, selected: boolean, id: string, action: () => void) {
+    Button(label, { type: ButtonType.Normal })
+      .height(34)
+      .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
       .fontSize(TypeSize.subhead)
-      .fontColor(selected ? this.c().onAccentContainer : this.c().onSurface)
-      .backgroundColor(selected ? this.c().accentContainer : this.c().surfaceSunken)
+      .fontWeight(FontWeights.headline)
+      .fontColor(selected ? this.c().accent : this.c().onSurfaceMuted)
+      .backgroundColor(selected ? this.c().surfaceRaised : Color.Transparent)
+      .borderRadius(9)
+      .shadow(selected ? { radius: 3, color: '#14000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+      .accessibilitySelected(selected)
       .onClick(action)
       .id(id)
+  }
+
+  /** The buttons of today's plan: 40 high with 11 corners, the others raised with an outline. */
+  @Builder
+  actionButton(label: Resource, icon: string, id: string, action: () => void) {
+    Button() {
+      Row({ space: 7 }) {
+        InkIcon({ path: icon, color: this.c().onSurface, iconSize: 16 })
+        Text(label).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onSurface).maxLines(1)
+      }
+    }
+    .type(ButtonType.Normal)
+    .height(40)
+    .padding(edges(14, 14, 0, 0))
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline, radius: 11 })
+    .onClick(action)
+    .id(id)
   }
 
   @Builder
@@ -359,12 +336,13 @@ export struct StudyView {
     Button() {
       Row({ space: Spacing.s2 }) {
         InkIcon({ path: IconPaths.play, color: this.c().onAccent, iconSize: 18 })
-        Text(label).fontSize(TypeSize.subhead).fontColor(this.c().onAccent)
+        Text(label).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onAccent)
       }
     }
-    .type(ButtonType.Capsule)
+    .type(ButtonType.Normal)
+    .borderRadius(11)
     .height(height)
-    .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
+    .padding(edges(14, 14, 0, 0))
     .backgroundColor(this.c().accent)
     .enabled(waitingToday(this.overview) > 0)
     .opacity(waitingToday(this.overview) > 0 ? 1 : 0.5)
@@ -394,19 +372,21 @@ export struct StudyView {
           this.today()
           this.sideColumn()
         }
-        Column({ space: Spacing.s4 }) {
+        Column({ space: Spacing.s3 }) {
           Row() {
             Text($r('app.string.study_decks'))
-              .fontSize(TypeSize.title)
-              .fontWeight(FontWeights.title)
-              .fontColor(this.c().onSurface)
+              .fontSize(TypeSize.caption)
+              .fontWeight(FontWeights.headline)
+              .letterSpacing(0.6)
+              .textCase(TextCase.UpperCase)
+              .fontColor(this.c().onSurfaceMuted)
               .layoutWeight(1)
               .accessibilityRole(AccessibilityRoleType.TITLE_BAR)
             CountLegend()
           }
           .width('100%')
 
-          Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s6), cross: LengthMetrics.vp(Spacing.s6) } }) {
+          Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(26), cross: LengthMetrics.vp(22) } }) {
             ForEach(this.shelf, (s: ShelfDeck) => {
               DeckTile({ deck: s.deck, sample: s.sample })
                 .width(this.tileWidth())
@@ -427,16 +407,21 @@ export struct StudyView {
 
   private tileWidth(): number {
     const inner = Math.max(0, this.areaWidth - 2 * Spacing.s6);
-    const cols = Math.max(1, Math.floor((inner + Spacing.s6) / (230 + Spacing.s6)));
-    return Math.floor((inner - (cols - 1) * Spacing.s6) / cols) - 1;
+    const cols = Math.max(1, Math.floor((inner + 26) / (230 + 26)));
+    return Math.floor((inner - (cols - 1) * 26) / cols) - 1;
   }
 
   @Builder
   today() {
     Column({ space: Spacing.s4 }) {
-      Text(this.dateLine())
-        .fontSize(TypeSize.subhead)
-        .fontColor(this.c().onSurfaceMuted)
+      Row({ space: Spacing.s3 }) {
+        Text(this.dateLine())
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurfaceMuted)
+        if (this.overview.streak > 0) {
+          StreakChip({ days: this.overview.streak })
+        }
+      }
       Text(this.waitingLine())
         .fontSize(TypeSize.largeTitle)
         .fontFamily(ReadingFont.SEMIBOLD)
@@ -448,15 +433,19 @@ export struct StudyView {
           .fontColor(this.c().onSurfaceMuted)
       }
       Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s3), cross: LengthMetrics.vp(Spacing.s2) } }) {
-        this.startButton($r('app.string.study_start'), 'studyStart', 48)
+        this.startButton($r('app.string.study_start'), 'studyStart', 40)
+        this.actionButton($r('app.string.timer_study_timer'), KIcons.timer, 'studyTimer', () => StudyTimer.start('focus', ''))
+        if (this.overview.decks.length > 0) {
+          this.actionButton($r('app.string.study_quiz'), KIcons.checklist, 'studyQuiz', () => {
+            this.quizSetupShown = true;
+          })
+        }
+        this.actionButton($r('app.string.study_new_deck'), IconPaths.plus, 'studyNewDeck', () => {
+          this.naming = true;
+        })
         if (waitingToday(this.overview) === 0) {
-          Button($r('app.string.study_practice_more'), { type: ButtonType.Capsule })
-            .height(48)
-            .fontColor(this.c().accent)
-            .backgroundColor(this.c().surface)
-            .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
-            .onClick(() => this.startSession('', str(getContext(this), $r('app.string.study_practice')), true))
-            .id('studyPractice')
+          this.actionButton($r('app.string.study_practice_more'), KIcons.repeat, 'studyPractice',
+            () => this.startSession('', str(getContext(this), $r('app.string.study_practice')), true))
         }
       }
 
@@ -477,9 +466,15 @@ export struct StudyView {
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
                 .layoutWeight(1)
               Text(deckName(u.card.deck)).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+              Text(this.phaseLabel(u.phase))
+                .fontSize(TypeSize.caption)
+                .fontWeight(FontWeights.headline)
+                .fontColor(StudyColors.phase(u.phase))
+                .textAlign(TextAlign.End)
+                .constraintSize({ minWidth: 56 })
             }
             .width('100%')
-            .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+            .padding(edges(Spacing.s4, Spacing.s4, 10, 10))
             .backgroundColor(this.c().surfaceRaised)
             .border({ width: 1, color: this.c().outline, radius: Radius.m })
           }, (u: UpNext) => `${u.card.id}:${u.phase}`)
@@ -496,13 +491,28 @@ export struct StudyView {
   @Builder
   sideColumn() {
     Column({ space: Spacing.s4 }) {
-      if (this.overview.dailyGoal > 0) {
-        GoalCard({ done: this.overview.studiedToday, goal: this.overview.dailyGoal })
+      // The goal and the week share one card, as in the prototype.
+      Column() {
+        if (this.overview.dailyGoal > 0) {
+          GoalCard({ done: this.overview.studiedToday, goal: this.overview.dailyGoal })
+          Divider().color(withAlpha(this.c().outline, 0.5)).margin({ top: 14, bottom: 14 })
+        }
+        WeekCard({ days: this.week, best: this.overview.bestStreak })
       }
-      WeekCard({ days: this.week, best: this.overview.bestStreak })
+      .width('100%')
+      .padding(Spacing.s4)
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: 1, color: this.c().outline, radius: Radius.l })
       HeatmapCard({ counts: this.months, heading: $r('app.string.study_last_3_months') })
     }
     .width('100%')
+  }
+
+  private phaseLabel(phase: string): Resource {
+    if (phase === 'new') {
+      return $r('app.string.study_new');
+    }
+    return phase === 'learning' || phase === 'relearning' ? $r('app.string.study_learning') : $r('app.string.study_due');
   }
 
   private dateLine(): string {

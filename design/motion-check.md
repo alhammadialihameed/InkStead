@@ -62,7 +62,7 @@ dialogs, navigation pushes): it follows the finger and can be interrupted, and t
 | Tabs, split view | Tab strip scrolls to the new tab: was 200 ms ease-out, now `scroll`. | Platform `animateScrollToItem`. | At once. |
 | Pen toolbar: tool select | Was 200 ms ease-out, now `select` (spring-snappy). | Was 200 ms ease-out, now `select`. | Was at once, now `select` (background fades in). |
 | Tool tray (phone fan) | Was spring-snappy with buttons scaling from 0.4, now `select` with `scale-enter`. | Different design (pens in a tray), `select`. | Different design, `select`. |
-| Squeeze palette, timer | Scaled from 0 (SwiftUI `.scale`), now `popover` from 0.94. | Timer: fade and scale from 0.9 with default springs, now `popover` from 0.94. | At once. |
+| Squeeze palette, timer | Scaled from 0 (SwiftUI `.scale`), now `popover` from 0.94. | Timer: fade and scale from 0.9 with default springs, now `popover` from 0.94. | Was at once; the study timer now pops in and out (`popover` from 0.94) and "Leave focus" slides from the top (`bar`), as on the iPad (round 3). |
 | Ink canvas: stroke end, eraser | Nothing animates on the canvas while the pen is down, on all three (layer actions off on the iPad, direct drawing on Android and HarmonyOS). No change. | | |
 | Lasso menu | Slid up from the bottom, now pops in after the pen lifts (`popover`). | Was at once, now pops in (`popover`). | Was at once, now pops in (`popover`). |
 | Page turns | Platform scroll to the page. | Platform scroll. | Platform scroll. |
@@ -74,7 +74,7 @@ dialogs, navigation pushes): it follows the finger and can be interrupted, and t
 | Handoff banner | Was 300 ms, now `bar` (from the top, where the iPad shows it). | Was default slide and fade, now `bar` (from the bottom, where Android shows it). | Was at once, now `bar` (from the bottom). |
 | Toasts, undo | Editor toast held 3 s, now 4 s with `toast`; library undo stays 10 s (the undo window of ORG-03 and ORG-05). | Editor and PDF toasts held 2.2 s with default fades, now `toast`, 4 s. Library snackbar: platform. | Platform toasts held 1.5 to 3 s, now 4 s; undo bar was a 120 ms fade, now rises with `toast`. |
 | Toasts and the pen (rule 4) | Editor: a toast waits while the pen writes and stays until it lifts; PDF: it stays until the pen lifts. | Editor and PDF: waits and stays. | Editor and PDF: a toast waits until the pen lifts (system toasts can't be held longer). |
-| Flashcards | The answer faded in with a spring of its own, now `disclosure`. | The card turned 360° in 3D (not allowed by rule 2), now the answer fades in below the question (`disclosure`). | The card turned 90° in 3D, now the answer fades in (`disclosure`). |
+| Flashcards | The answer faded in with a spring of its own, now `disclosure`; the card still had a 360° 3D turn that the disclosure animation played as a spin, removed in round 3. | The card turned 360° in 3D (not allowed by rule 2), now the answer fades in below the question (`disclosure`). | The card turned 90° in 3D, now the answer fades in (`disclosure`). |
 | App lock | At once on all three, on purpose: the notes must be hidden on the first frame. | | |
 | Link suggestions (Markdown) | `bar`. | Was default, now `bar`. | Was at once, now `bar`; the info panel `panel`. |
 | Slides | Slide ink fades after its seconds (`crossfade`); chrome at once. | Chrome was default, now `bar`. | At once. |
@@ -104,7 +104,7 @@ dialogs, navigation pushes): it follows the finger and can be interrupted, and t
 - **Sticky notes**: there is no sticky note in the editor yet on any platform, so `sticky-note` is unused.
 - **Theme switch scene**: there is no sample page in Settings or the first run; the whole app crossfades instead.
 - **Recent shelf** (snapping to a cover): not built.
-- **HarmonyOS**: tabs, the study timer and the slides chrome still change at once. Nothing of the HarmonyOS
+- **HarmonyOS**: tabs and the slides chrome still change at once (the study timer pops in since round 3). Nothing of the HarmonyOS
   motion has been seen running (its emulators run only in mainland China); it is checked by `assembleHap`, its
   hypium tests and reading the code.
 - **Onboarding drawn by a single stroke** ("Not used" in `motion.md`): the first run has no motion yet.

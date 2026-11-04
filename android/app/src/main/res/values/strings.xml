@@ -629,4 +629,6 @@
     <string name="syn_motion">animation, movement</string>
     <string name="ready_place_tablet">It lives on this tablet, as plain files.</string>
     <string name="ready_place_phone">It lives on this phone, as plain files.</string>
+    <string name="study_tap_to_turn">Tap the card to turn it</string>
+    <string name="study_scratch_hint">Write your answer here with the pen or a finger first</string>
 </resources>

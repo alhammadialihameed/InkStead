@@ -232,6 +232,10 @@ struct ReviewSessionView: View {
             Text(SL.tr("\(min(model.done + 1, max(model.total, 1))) of \(max(model.total, 1))"))
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(colors.onSurfaceMuted)
+            // Focus sits in the bar with its name, as in the prototype.
+            Button { FocusMode.shared.isActive = true } label: { SLabel("Focus", systemImage: "scope") }
+                .font(.subheadline.weight(.medium))
+                .accessibilityIdentifier("study.focus")
             Button { Task { await model.undo() } } label: { Image(systemName: "arrow.uturn.backward") }
                 .accessibilityLabel(Text(s: "Undo"))
                 .keyboardShortcut("u", modifiers: [])
@@ -252,8 +256,6 @@ struct ReviewSessionView: View {
                     }
                 }
                 Divider()
-                Button { FocusMode.shared.isActive = true } label: { SLabel("Focus mode", systemImage: "scope") }
-                    .accessibilityIdentifier("study.focus")
                 Toggle(isOn: $showScratch) { Text(s: "Show scratch area") }
                 Toggle(isOn: $showIntervals) { Text(s: "Show next interval on buttons") }
             } label: {
@@ -303,27 +305,39 @@ struct ReviewSessionView: View {
     }
 
     private func scratchArea(_ model: ReviewModel) -> some View {
-        VStack(spacing: 0) {
+        // Lined paper with its label and Clear on top of the lines and a
+        // hint in the middle until something is written.
+        ScratchPad(
+            model: model.scratch, library: library, revision: model.scratch.revision,
+            ink: UIColor(colors.onSurface), line: UIColor(colors.outline)
+        )
+        .frame(height: 190)
+        .overlay {
+            if model.scratch.isEmpty {
+                Text(s: "Write your answer here with the pen or a finger first")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, Tokens.Spacing.s4)
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay(alignment: .top) {
             HStack {
                 SLabel("Scratch area, not saved", systemImage: "pencil")
+                    .allowsHitTesting(false)
                 Spacer()
                 Button { model.scratch.clear() } label: { SLabel("Clear", systemImage: "eraser") }
                     .disabled(model.scratch.isEmpty)
             }
-            .font(.caption)
+            .font(.caption.weight(.medium))
             .foregroundStyle(colors.onSurfaceMuted)
             .padding(.horizontal, Tokens.Spacing.s4)
             .padding(.vertical, Tokens.Spacing.s2)
-            Divider()
-            ScratchPad(
-                model: model.scratch, library: library, revision: model.scratch.revision,
-                ink: UIColor(colors.onSurface), line: UIColor(colors.outline)
-            )
-            .frame(height: 150)
         }
-        .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: Tokens.Radius.l))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
-        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.l))
+        .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(colors.outline, lineWidth: 1.5))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
     }
 
     @ViewBuilder
@@ -332,10 +346,13 @@ struct ReviewSessionView: View {
             Button { model.flip() } label: {
                 Text(s: "Show answer")
                     .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .foregroundStyle(colors.onAccent)
+                    .padding(.horizontal, 44)
+                    .frame(minHeight: 58)
+                    .background(colors.accent, in: RoundedRectangle(cornerRadius: Tokens.Radius.l))
+                    .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.l))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(colors.accent)
+            .buttonStyle(.plain)
             .keyboardShortcut(.space, modifiers: [])
             .accessibilityIdentifier("study.flip")
         } else {
@@ -404,16 +421,16 @@ struct RatingButton: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 2) {
-                Text(title).font(.headline)
+            VStack(spacing: 1) {
+                Text(title).font(twoButtons ? .title3.weight(.semibold) : .callout.weight(.semibold))
                 if let interval {
-                    Text(interval).font(.caption).opacity(0.8)
+                    Text(interval).font(.caption).opacity(0.85)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .frame(maxWidth: .infinity, minHeight: twoButtons ? 64 : 60)
             .foregroundStyle(StudyColors.rating(rating))
-            .background(StudyColors.rating(rating).opacity(0.14), in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(StudyColors.rating(rating).opacity(0.45)))
+            .background(StudyColors.rating(rating).opacity(0.14), in: RoundedRectangle(cornerRadius: twoButtons ? 18 : Tokens.Radius.l))
+            .overlay(RoundedRectangle(cornerRadius: twoButtons ? 18 : Tokens.Radius.l).stroke(StudyColors.rating(rating).opacity(0.45)))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(interval.map { "\(title), \($0)" } ?? title))
@@ -421,8 +438,8 @@ struct RatingButton: View {
     }
 }
 
-/// The card itself: question, then the answer below a rule once flipped,
-/// with a 3D turn.
+/// The card itself: question, then the answer fading in below a rule once
+/// turned (cards do not turn over, `motion.md`).
 struct FlashcardView: View {
     let card: FlashcardEntry
     let flipped: Bool
@@ -449,6 +466,8 @@ struct FlashcardView: View {
                 OcclusionCardView(card: card, revealed: flipped, library: library)
             } else {
                 CardSideView(markdown: flipped && card.isCloze ? card.back : card.front, notePath: card.path, library: library, cloze: card.isCloze)
+                    // Clear of the buttons in the corner, as in the prototype.
+                    .padding(.trailing, CardSideView.direction(of: card.front) == .leftToRight ? 70 : 0)
                 if flipped && !card.isCloze {
                     HStack(spacing: Tokens.Spacing.s2) {
                         Text(s: "ANSWER").font(.caption.weight(.semibold)).foregroundStyle(colors.accent)
@@ -469,20 +488,30 @@ struct FlashcardView: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .accessibilityHint(Text(source))
                 }
-                Spacer()
                 if let state, state.ratings > 0, let last = state.lastMs {
                     Text(SL.tr("Seen \(state.ratings) times · last \(Date(studyMs: last).formatted(.relative(presentation: .named).locale(AppSettings.shared.locale)))"))
                         .font(.caption)
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
+                Spacer()
+                if !flipped {
+                    Text(s: "Tap the card to turn it")
+                        .font(.caption)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
             }
         }
-        .padding(Tokens.Spacing.s6)
-        .frame(maxWidth: .infinity, minHeight: 280, alignment: .topLeading)
-        .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: Tokens.Radius.xl))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.xl).stroke(colors.outline))
-        .shadow(color: .black.opacity(0.06), radius: 12, y: 4)
-        .rotation3DEffect(.degrees(flipped ? 360 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
+        .padding(.horizontal, 26)
+        .padding(.top, Tokens.Spacing.s4)
+        .padding(.bottom, 22)
+        .frame(maxWidth: .infinity, minHeight: 320, alignment: .topLeading)
+        // The shadow belongs to the card, not to its text.
+        .background(
+            RoundedRectangle(cornerRadius: 22)
+                .fill(colors.surfaceRaised)
+                .shadow(color: .black.opacity(0.08), radius: 22, y: 18)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(colors.outline))
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
         .accessibilityElement(children: .contain)

@@ -89,6 +89,8 @@ export struct CardSide {
   @Prop notePath: string = '';
   @Prop prominent: boolean = true;
   @Prop cloze: boolean = false;
+  /** On a deck tile of the shelf: centred, in the size of a headline. */
+  @Prop tile: boolean = false;
   /** Bumped when the card's pictures were drawn again. */
   @Prop @Watch('rebuild') revision: number = 0;
   @State pieces: SidePiece[] = [];
@@ -134,7 +136,7 @@ export struct CardSide {
       }, (p: SidePiece) => p.key)
     }
     .width('100%')
-    .alignItems(HorizontalAlign.Start)
+    .alignItems(this.tile ? HorizontalAlign.Center : HorizontalAlign.Start)
   }
 
   @Builder
@@ -149,14 +151,15 @@ export struct CardSide {
       }, (r: InlineRun, i: number) => `${i}:${r.text}`)
     }
     .width('100%')
-    .fontSize(this.prominent ? 24 : 20)
-    .lineHeight(this.prominent ? 32 : 28)
+    // A question as the prototype sets it, an answer a little smaller, a tile a headline.
+    .fontSize(this.tile ? 17 : this.prominent ? 28 : 22)
+    .lineHeight(this.tile ? 23 : this.prominent ? 37 : 30)
     .direction(para.rtl ? Direction.Rtl : Direction.Ltr)
-    .textAlign(TextAlign.Start)
+    .textAlign(this.tile ? TextAlign.Center : TextAlign.Start)
   }
 
   private weight(r: InlineRun): number {
-    return r.bold ? 700 : this.prominent ? 600 : 400;
+    return r.bold ? 700 : 600;
   }
 
   private c(): ThemeColors {

@@ -2395,6 +2395,14 @@
     {
       "name": "settings_language_hint",
       "value": "يسري على Inkstead فقط، ولا تتغير ملاحظاتك."
+    },
+    {
+      "name": "study_tap_to_turn",
+      "value": "انقر البطاقة لقلبها"
+    },
+    {
+      "name": "study_scratch_hint",
+      "value": "اكتب إجابتك هنا أولًا بالقلم أو بإصبعك"
     }
   ]
 }

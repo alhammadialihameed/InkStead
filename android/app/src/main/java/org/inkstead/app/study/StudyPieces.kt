@@ -13,9 +13,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -70,7 +71,7 @@ fun Modifier.studyCard(): Modifier {
 fun GoalCard(done: Int, goal: Int, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     val share = if (goal > 0) (done.toFloat() / goal).coerceAtMost(1f) else 0f
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s4), modifier = modifier.fillMaxWidth().studyCard()) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s4), modifier = modifier.fillMaxWidth()) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(64.dp)) {
             Canvas(Modifier.fillMaxSize().padding(4.dp)) {
                 val stroke = 7.dp.toPx()
@@ -91,7 +92,7 @@ fun GoalCard(done: Int, goal: Int, modifier: Modifier = Modifier) {
 fun WeekCard(days: List<Int>, best: Int, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     val locale = StudyFormat.locale(LocalContext.current)
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = modifier.fillMaxWidth().studyCard()) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.study_this_week), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
             Text(pluralStringResource(R.plurals.study_best_colon, best, best), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
@@ -100,21 +101,24 @@ fun WeekCard(days: List<Int>, best: Int, modifier: Modifier = Modifier) {
         val today = LocalDate.now()
         Row(Modifier.fillMaxWidth()) {
             week.forEachIndexed { i, count ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(26.dp)) {
+                val isToday = i == 6
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(30.dp)) {
                         Canvas(Modifier.fillMaxSize()) {
                             if (count > 0) {
-                                drawCircle(ink.accent)
+                                // Today, once studied, is marked like the streak: in the highlight yellow.
+                                drawCircle(if (isToday) InkTokens.Ink.hlYellow else ink.accent)
                             } else {
-                                drawCircle(ink.accent, style = Stroke(1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))))
+                                val width = (if (isToday) 2.dp else 1.2.dp).toPx()
+                                drawCircle(ink.accent, radius = (size.minDimension - width) / 2, style = Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))))
                             }
                         }
-                        if (count > 0) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = ink.onAccent, modifier = Modifier.size(14.dp))
+                        if (count > 0) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = if (isToday) Color(0xFF3D2F00) else ink.onAccent, modifier = Modifier.size(14.dp))
                     }
                     Text(
                         today.plusDays((i - 6).toLong()).dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ink.onSurfaceMuted,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal),
+                        color = if (isToday) ink.onSurface else ink.onSurfaceMuted,
                     )
                 }
             }
@@ -199,13 +203,15 @@ fun DeckCounts(deck: DeckInfo) {
         return
     }
     val label = stringResource(R.string.study_counts, deck.new, deck.learning, deck.due)
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.clearAndSetSemantics { contentDescription = label }) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.clearAndSetSemantics { contentDescription = label }) {
         for ((count, color) in listOf(deck.new to StudyColors.new, deck.learning to StudyColors.learning, deck.due to StudyColors.due)) {
             RollingCount(count) { n ->
                 Text(
                     if (n == 0) "–" else "$n",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = if (n == 0) ink.onSurfaceMuted else color,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.widthIn(min = 20.dp),
                 )
             }
         }
@@ -217,15 +223,25 @@ fun DeckCounts(deck: DeckInfo) {
 fun DeckTile(deck: DeckInfo, sample: Flashcard?, repository: InkRepository, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(Radius.l)
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = modifier) {
-        Box(Modifier.fillMaxWidth().height(140.dp)) {
-            Box(Modifier.fillMaxSize().padding(horizontal = 10.dp).offset(y = (-6).dp).background(ink.surfaceRaised, shape).border(1.dp, ink.outline, shape))
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = modifier) {
+        // A small stack of three cards, 128 high, as in the prototype.
+        Box(Modifier.fillMaxWidth().height(128.dp).padding(bottom = 8.dp)) {
+            Box(Modifier.fillMaxWidth().height(110.dp).padding(horizontal = 18.dp).background(ink.surfaceRaised, shape).border(1.dp, ink.outline.copy(alpha = 0.7f), shape))
+            Box(Modifier.fillMaxWidth().padding(top = 7.dp).height(110.dp).padding(horizontal = 9.dp).background(ink.surfaceRaised, shape).border(1.dp, ink.outline.copy(alpha = 0.7f), shape))
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize().background(ink.surfaceRaised, shape).border(1.dp, ink.outline, shape).clip(shape).padding(Spacing.s4),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 14.dp)
+                    .height(114.dp)
+                    .shadow(8.dp, shape, ambientColor = Color(0x12102022), spotColor = Color(0x12102022))
+                    .background(ink.surfaceRaised, shape)
+                    .border(1.dp, ink.outline, shape)
+                    .clip(shape)
+                    .padding(horizontal = Spacing.s4, vertical = Spacing.s3),
             ) {
                 if (sample != null && !sample.isOcclusion) {
-                    CardSide(sample.front, sample.path, repository, prominent = false, cloze = sample.isCloze, modifier = Modifier.clearAndSetSemantics {})
+                    CardSide(sample.front, sample.path, repository, prominent = false, cloze = sample.isCloze, tile = true, modifier = Modifier.clearAndSetSemantics {})
                 } else {
                     Icon(painterResource(R.drawable.ic_kb_cards), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(32.dp))
                 }
@@ -233,18 +249,24 @@ fun DeckTile(deck: DeckInfo, sample: Flashcard?, repository: InkRepository, modi
             if (deck.due > 0) {
                 Text(
                     "${deck.due}",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = Color.White,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s3).background(StudyColors.due, RoundedCornerShape(Radius.full)).padding(horizontal = 7.dp, vertical = 3.dp),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 26.dp, end = 10.dp)
+                        .background(StudyColors.due, RoundedCornerShape(Radius.full))
+                        .widthIn(min = 26.dp)
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
                 )
             }
         }
-        Text(deck.name, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(deck.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically) {
             val parent = deck.parent?.substringAfterLast('/')?.let { "$it · " }.orEmpty()
             Text(
                 parent + pluralStringResource(R.plurals.study_card_count, deck.total, deck.total),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = ink.onSurfaceMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

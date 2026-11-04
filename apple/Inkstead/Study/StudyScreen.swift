@@ -95,6 +95,7 @@ struct StudyScreen: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var model: StudyModel?
     @State private var tab = Tab.decks
     @State private var session: StudySessionRequest?
@@ -116,7 +117,6 @@ struct StudyScreen: View {
             if let model {
                 VStack(spacing: 0) {
                     header(model)
-                    Divider()
                     switch tab {
                     case .decks: decks(model)
                     case .statistics: StudyStatsView(library: model.library)
@@ -180,43 +180,15 @@ struct StudyScreen: View {
     // MARK: Header
 
     private func header(_ model: StudyModel) -> some View {
+        // The prototype's header is the two tabs alone: the sidebar already
+        // says Study, and starting a session is the first button of the plan.
         HStack(spacing: Tokens.Spacing.s3) {
-            Text(s: "Study")
-                .font(.largeTitle.bold())
-                .foregroundStyle(colors.onSurface)
-            if model.overview.streak > 0 {
-                StreakChip(days: model.overview.streak)
-            }
+            StudyTabs(tab: $tab)
             Spacer()
-            Picker(selection: $tab) {
-                Text(s: "Decks").tag(Tab.decks)
-                Text(s: "Statistics").tag(Tab.statistics)
-            } label: {
-                EmptyView()
-            }
-            .pickerStyle(.segmented)
-            .frame(maxWidth: 220)
-            .accessibilityIdentifier("study.tabs")
-            if sizeClass != .compact {
-                Button {
-                    naming = true
-                } label: {
-                    SLabel("New deck", systemImage: "plus")
-                }
-                .buttonStyle(.bordered)
-            }
-            Button {
-                session = StudySessionRequest(deck: "", title: SL.tr("All decks"))
-            } label: {
-                SLabel("Study all", systemImage: "play")
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(colors.accent)
-            .disabled(model.overview.waiting == 0)
-            .accessibilityIdentifier("study.all")
         }
         .padding(.horizontal, Tokens.Spacing.s6)
-        .padding(.vertical, Tokens.Spacing.s4)
+        .padding(.top, Tokens.Spacing.s4)
+        .padding(.bottom, Tokens.Spacing.s2)
     }
 
     // MARK: Decks tab
@@ -237,13 +209,22 @@ struct StudyScreen: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s8) {
-                    if sizeClass == .compact {
+                    // At the accessibility text sizes the side column goes under the plan.
+                    if sizeClass == .compact || dynamicTypeSize.isAccessibilitySize {
                         today(model)
                         sideColumn(model)
                     } else {
-                        HStack(alignment: .top, spacing: Tokens.Spacing.s6) {
-                            today(model).frame(maxWidth: .infinity, alignment: .leading)
-                            sideColumn(model).frame(width: 260)
+                        // Beside the plan when there is room for both (landscape),
+                        // under it otherwise (portrait beside the sidebar).
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .top, spacing: Tokens.Spacing.s6) {
+                                today(model).frame(minWidth: 460, maxWidth: .infinity, alignment: .leading)
+                                sideColumn(model).frame(width: 260)
+                            }
+                            VStack(alignment: .leading, spacing: Tokens.Spacing.s8) {
+                                today(model)
+                                sideColumn(model)
+                            }
                         }
                     }
                     shelf(model)
@@ -257,9 +238,14 @@ struct StudyScreen: View {
 
     private func today(_ model: StudyModel) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-            Text(Date().formatted(Date.FormatStyle(date: .complete, time: .omitted).locale(AppSettings.shared.locale)))
-                .font(.subheadline)
-                .foregroundStyle(colors.onSurfaceMuted)
+            HStack(spacing: Tokens.Spacing.s3) {
+                Text(Date().formatted(Date.FormatStyle(date: .complete, time: .omitted).locale(AppSettings.shared.locale)))
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                if model.overview.streak > 0 {
+                    StreakChip(days: model.overview.streak)
+                }
+            }
             Group {
                 if model.overview.waiting > 0 {
                     Text(SL.tr("\(model.overview.waiting) cards are waiting, about \(model.minutes) minutes."))
@@ -274,41 +260,49 @@ struct StudyScreen: View {
                 Text(SL.tr("The next card comes back \(SL.when(ms: next))."))
                     .foregroundStyle(colors.onSurfaceMuted)
             }
-            HStack(spacing: Tokens.Spacing.s3) {
-                Button {
-                    session = StudySessionRequest(deck: "", title: SL.tr("All decks"))
-                } label: {
-                    SLabel("Start studying", systemImage: "play")
-                        .padding(.horizontal, Tokens.Spacing.s3)
-                        .padding(.vertical, Tokens.Spacing.s2)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(colors.accent)
-                .disabled(model.overview.waiting == 0)
-                .accessibilityIdentifier("study.start")
-                Button { StudyTimer.shared.start("focus", subject: "") } label: {
-                    SLabel("Study timer", systemImage: "timer")
-                }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("study.timer")
-                Button { settingUpQuiz = true } label: {
-                    SLabel("Quiz", systemImage: "questionmark.square")
-                }
-                .buttonStyle(.bordered)
-                .disabled(model.overview.decks.isEmpty)
-                .accessibilityIdentifier("study.quiz")
-                if model.overview.waiting == 0 && !model.overview.decks.isEmpty {
-                    Button {
-                        session = StudySessionRequest(deck: "", title: SL.tr("Practice"), practice: true)
-                    } label: {
-                        SLabel("Practice more", systemImage: "arrow.clockwise")
-                    }
-                    .buttonStyle(.bordered)
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Tokens.Spacing.s3) { actions(model) }
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s3) { actions(model) }
             }
             if !model.upNext.isEmpty {
                 upNext(model)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func actions(_ model: StudyModel) -> some View {
+        Button {
+            session = StudySessionRequest(deck: "", title: SL.tr("All decks"))
+        } label: {
+            SLabel("Start studying", systemImage: "play")
+        }
+        .buttonStyle(StudyActionStyle(prominent: true))
+        .disabled(model.overview.waiting == 0)
+        .accessibilityIdentifier("study.start")
+        Button { StudyTimer.shared.start("focus", subject: "") } label: {
+            SLabel("Study timer", systemImage: "timer")
+        }
+        .buttonStyle(StudyActionStyle())
+        .accessibilityIdentifier("study.timer")
+        Button { settingUpQuiz = true } label: {
+            SLabel("Quiz", systemImage: "questionmark.square")
+        }
+        .buttonStyle(StudyActionStyle())
+        .disabled(model.overview.decks.isEmpty)
+        .accessibilityIdentifier("study.quiz")
+        Button { naming = true } label: {
+            SLabel("New deck", systemImage: "plus")
+        }
+        .buttonStyle(StudyActionStyle())
+        .accessibilityIdentifier("study.newDeck")
+        if model.overview.waiting == 0 && !model.overview.decks.isEmpty {
+            Button {
+                session = StudySessionRequest(deck: "", title: SL.tr("Practice"), practice: true)
+            } label: {
+                SLabel("Practice more", systemImage: "arrow.clockwise")
+            }
+            .buttonStyle(StudyActionStyle())
         }
     }
 
@@ -325,16 +319,30 @@ struct StudyScreen: View {
                         .font(.reading(.body))
                         .lineLimit(1)
                         .foregroundStyle(colors.onSurface)
-                    Spacer()
+                        .layoutPriority(1)
+                    Spacer(minLength: 0)
                     Text(card.deck.components(separatedBy: "/").last ?? card.deck)
                         .font(.caption)
+                        .lineLimit(1)
                         .foregroundStyle(colors.onSurfaceMuted)
+                    Text(s: phaseKey(of: card, model))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(color(of: card, model))
+                        .frame(minWidth: 56, alignment: .trailing)
                 }
                 .padding(.horizontal, Tokens.Spacing.s4)
-                .padding(.vertical, Tokens.Spacing.s3)
+                .padding(.vertical, 10)
                 .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
                 .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outline))
             }
+        }
+    }
+
+    private func phaseKey(of card: FlashcardEntry, _ model: StudyModel) -> LocalizedStringKey {
+        switch model.phases[card.id] {
+        case "new": "New"
+        case "learning", "relearning": "Learning"
+        default: "Due"
         }
     }
 
@@ -357,10 +365,15 @@ struct StudyScreen: View {
 
     private func sideColumn(_ model: StudyModel) -> some View {
         VStack(spacing: Tokens.Spacing.s4) {
-            if model.overview.dailyGoal > 0 {
-                GoalCard(done: model.overview.studiedToday, goal: model.overview.dailyGoal)
+            // The goal and the week share one card, as in the prototype.
+            VStack(alignment: .leading, spacing: 0) {
+                if model.overview.dailyGoal > 0 {
+                    GoalCard(done: model.overview.studiedToday, goal: model.overview.dailyGoal)
+                    Rectangle().fill(colors.outline.opacity(0.5)).frame(height: 1).padding(.vertical, 14)
+                }
+                WeekCard(days: Array(model.stats.rightPerDay.indices.map { model.stats.rightPerDay[$0] + model.stats.againPerDay[$0] }), best: model.overview.bestStreak)
             }
-            WeekCard(days: Array(model.stats.rightPerDay.indices.map { model.stats.rightPerDay[$0] + model.stats.againPerDay[$0] }), best: model.overview.bestStreak)
+            .studyCard()
             HeatmapCard(counts: Array(model.stats.heatmap.suffix(91)), title: SL.tr("Last 3 months"), columns: 13)
         }
     }
@@ -368,13 +381,18 @@ struct StudyScreen: View {
     // MARK: Shelf
 
     private func shelf(_ model: StudyModel) -> some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             HStack {
-                Text(s: "Decks").font(.title3.weight(.semibold)).foregroundStyle(colors.onSurface)
+                Text(s: "Decks")
+                    .textCase(.uppercase)
+                    .font(.caption.weight(.semibold))
+                    .tracking(0.6)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 CountLegend()
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: Tokens.Spacing.s6)], spacing: Tokens.Spacing.s6) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 26)], spacing: 22) {
                 ForEach(model.shelf) { deck in
                     Button {
                         session = StudySessionRequest(deck: deck.deck, title: deck.deck.replacingOccurrences(of: "/", with: " / "))
@@ -441,12 +459,12 @@ struct DeckCounts: View {
                 .font(.caption.weight(.medium))
                 .foregroundStyle(StudyColors.due)
         } else {
-            HStack(spacing: Tokens.Spacing.s3) {
+            HStack(spacing: 10) {
                 count(deck.new, StudyColors.new)
                 count(deck.learning, StudyColors.learning)
                 count(deck.due, StudyColors.due)
             }
-            .font(.caption.monospacedDigit().weight(.semibold))
+            .font(.footnote.monospacedDigit().weight(.semibold))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(SL.tr("\(deck.new) new, \(deck.learning) learning, \(deck.due) due")))
         }
@@ -454,6 +472,7 @@ struct DeckCounts: View {
 
     private func count(_ n: Int, _ color: Color) -> some View {
         Text(n == 0 ? "–" : "\(n)").foregroundStyle(n == 0 ? colors.onSurfaceMuted : color).inkRollingCount(n)
+            .frame(minWidth: 20, alignment: .trailing)
     }
 }
 
@@ -467,22 +486,30 @@ struct DeckTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             ZStack(alignment: .topTrailing) {
-                // A small stack of cards.
+                // A small stack of three cards, 128 high, as in the prototype.
+                RoundedRectangle(cornerRadius: Tokens.Radius.l)
+                    .fill(colors.surfaceRaised)
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline.opacity(0.7)))
+                    .frame(height: 110)
+                    .padding(.horizontal, 18)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                RoundedRectangle(cornerRadius: Tokens.Radius.l)
+                    .fill(colors.surfaceRaised)
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline.opacity(0.7)))
+                    .frame(height: 110)
+                    .padding(.horizontal, 9)
+                    .padding(.top, 7)
+                    .frame(maxHeight: .infinity, alignment: .top)
                 RoundedRectangle(cornerRadius: Tokens.Radius.l)
                     .fill(colors.surfaceRaised)
                     .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
-                    .offset(y: -6)
-                    .padding(.horizontal, 10)
-                RoundedRectangle(cornerRadius: Tokens.Radius.l)
-                    .fill(colors.surfaceRaised)
-                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
-                    .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+                    .shadow(color: .black.opacity(0.07), radius: 11, y: 8)
                     .overlay {
                         Group {
                             if let sample {
                                 CardSideView(
                                     markdown: sample.front, notePath: sample.path, library: library,
-                                    prominent: false, cloze: sample.isCloze
+                                    prominent: false, cloze: sample.isCloze, tile: true
                                 )
                                 .lineLimit(3)
                                 .multilineTextAlignment(.center)
@@ -490,23 +517,28 @@ struct DeckTile: View {
                                 Image(systemName: "rectangle.on.rectangle").font(.title).foregroundStyle(colors.onSurfaceMuted)
                             }
                         }
-                        .padding(Tokens.Spacing.s4)
+                        .padding(.horizontal, Tokens.Spacing.s4)
+                        .padding(.vertical, Tokens.Spacing.s3)
                         .allowsHitTesting(false)
                     }
                     .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.l))
+                    .padding(.top, 14)
                 if deck.due > 0 {
                     Text("\(deck.due)")
-                        .font(.caption.weight(.bold).monospacedDigit())
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .frame(minWidth: 12)
                         .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
+                        .frame(height: 22)
                         .background(StudyColors.due, in: Capsule())
                         .foregroundStyle(.white)
-                        .padding(Tokens.Spacing.s3)
+                        .padding(.top, 26)
+                        .padding(.trailing, 10)
                 }
             }
-            .frame(height: 140)
+            .frame(height: 128)
+            .padding(.bottom, 2)
             Text(deck.name)
-                .font(.headline)
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
                 .lineLimit(1)
             HStack {
@@ -515,7 +547,7 @@ struct DeckTile: View {
                 Spacer()
                 DeckCounts(deck: deck)
             }
-            .font(.caption)
+            .font(.footnote)
             .foregroundStyle(colors.onSurfaceMuted)
         }
         .contentShape(Rectangle())
@@ -539,11 +571,10 @@ struct GoalCard: View {
             .frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 2) {
                 Text(s: "Daily goal").font(.subheadline.weight(.semibold))
-                Text(SL.tr("\(done) of \(goal) cards done")).font(.caption).foregroundStyle(colors.onSurfaceMuted)
+                Text(SL.tr("\(done) of \(goal) cards done")).font(.footnote).foregroundStyle(colors.onSurfaceMuted)
             }
             Spacer()
         }
-        .studyCard()
     }
 }
 
@@ -563,24 +594,27 @@ struct WeekCard: View {
             HStack(spacing: 0) {
                 ForEach(Array(days.suffix(7).enumerated()), id: \.offset) { index, count in
                     let date = Calendar.current.date(byAdding: .day, value: index - 6, to: Date()) ?? Date()
-                    VStack(spacing: 4) {
+                    let today = index == min(days.count, 7) - 1
+                    VStack(spacing: 6) {
                         ZStack {
-                            Circle().fill(count > 0 ? colors.accent : Color.clear)
-                            Circle().strokeBorder(colors.accent, style: StrokeStyle(lineWidth: 1.2, dash: count > 0 ? [] : [3, 2]))
-                            if count > 0 {
-                                Image(systemName: "checkmark").font(.caption2.bold()).foregroundStyle(colors.onAccent)
+                            // Today, once studied, is marked like the streak: in the highlight yellow.
+                            Circle().fill(count > 0 ? (today ? Tokens.Ink.hlYellow : colors.accent) : Color.clear)
+                            if count == 0 {
+                                Circle().strokeBorder(colors.accent, style: StrokeStyle(lineWidth: today ? 2 : 1.2, dash: [3, 2]))
+                            } else {
+                                Image(systemName: "checkmark").font(.caption2.bold())
+                                    .foregroundStyle(today ? Color(hex: 0x3D2F00) : colors.onAccent)
                             }
                         }
-                        .frame(width: 26, height: 26)
+                        .frame(width: 30, height: 30)
                         Text(date.formatted(Date.FormatStyle().weekday(.narrow).locale(AppSettings.shared.locale)))
-                            .font(.caption2)
-                            .foregroundStyle(colors.onSurfaceMuted)
+                            .font(today ? .caption.weight(.semibold) : .caption)
+                            .foregroundStyle(today ? colors.onSurface : colors.onSurfaceMuted)
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
         }
-        .studyCard()
     }
 }
 
@@ -655,6 +689,71 @@ struct Heatmap: View {
         }
         .accessibilityElement()
         .accessibilityLabel(Text(SL.tr("Studied on \(counts.filter { $0 > 0 }.count) of \(counts.count) days")))
+    }
+}
+
+/// Decks and Statistics as the prototype draws them: two tabs on a sunken
+/// track, the open one raised.
+struct StudyTabs: View {
+    @Binding var tab: StudyScreen.Tab
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: 2) {
+            item(.decks, "Decks")
+            item(.statistics, "Statistics")
+        }
+        .padding(3)
+        .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityIdentifier("study.tabs")
+    }
+
+    private func item(_ value: StudyScreen.Tab, _ key: LocalizedStringKey) -> some View {
+        let selected = tab == value
+        return Button {
+            withInkAnimation(Tokens.Motion.select) { tab = value }
+        } label: {
+            Text(s: key)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(selected ? colors.accent : colors.onSurfaceMuted)
+                .padding(.horizontal, Tokens.Spacing.s4)
+                .frame(minHeight: 34)
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 9)
+                            .fill(colors.surfaceRaised)
+                            .shadow(color: .black.opacity(0.08), radius: 1.5, y: 1)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+}
+
+/// The buttons of today's plan: 40 high with 11 corners, the first filled
+/// with the accent, the others raised with an outline.
+struct StudyActionStyle: ButtonStyle {
+    var prominent = false
+    @Environment(\.inkColors) private var colors
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(1)
+            .foregroundStyle(prominent ? colors.onAccent : colors.onSurface)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 40)
+            .background(prominent ? colors.accent : colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 11))
+            .overlay {
+                if !prominent {
+                    RoundedRectangle(cornerRadius: 11).strokeBorder(colors.outline)
+                }
+            }
+            .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
+            .contentShape(RoundedRectangle(cornerRadius: 11))
     }
 }
 
