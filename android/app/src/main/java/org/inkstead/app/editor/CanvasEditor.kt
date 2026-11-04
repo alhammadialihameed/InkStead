@@ -12,7 +12,20 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -456,4 +469,58 @@ fun CanvasMoreItems(screen: CanvasScreenState, close: () -> Unit) {
     }
     item(R.string.cv_export_pdf) { screen.dialog = CanvasDialog.Export }
     if (org.inkstead.app.BuildConfig.DEBUG) item(R.string.cv_inkblock_scratch) { screen.dialog = CanvasDialog.InkBlockScratch }
+}
+
+/**
+ * What goes onto the page, grouped on a sunken track after undo and redo (flow 2, Writing): text box,
+ * shapes and image in notebooks with the canvas, then [mic] when the notebook records.
+ */
+@Composable
+fun InsertGroup(screen: CanvasScreenState?, tool: EditorTool, mic: (@Composable () -> Unit)?) {
+    val ink = org.inkstead.app.design.LocalInkColors.current
+    androidx.compose.foundation.layout.Row(
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        modifier = androidx.compose.ui.Modifier
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            .background(ink.surfaceSunken)
+            .padding(3.dp),
+    ) {
+        if (screen != null) {
+            val editor = screen.canvas.editor
+            val pickers = rememberCanvasPickers(screen) {}
+            InsertButton(R.drawable.ic_text, R.string.cv_tool_text, on = tool == EditorTool.Text, tag = "insertText") { editor.selectTool(EditorTool.Text) }
+            InsertButton(R.drawable.ic_shapes, R.string.cv_tool_shapes, on = tool == EditorTool.Shapes, tag = "insertShapes") { editor.selectTool(EditorTool.Shapes) }
+            InsertButton(R.drawable.ic_image, R.string.cv_insert_photos, tag = "insertImage") { pickers.photos() }
+        }
+        mic?.invoke()
+    }
+}
+
+/** A 38 dp button of the insert group, on the accent container while its tool is on. */
+@Composable
+fun InsertButton(icon: Int, label: Int, on: Boolean = false, danger: Boolean = false, tag: String? = null, onClick: () -> Unit) {
+    val ink = org.inkstead.app.design.LocalInkColors.current
+    val name = stringResource(label)
+    androidx.compose.foundation.layout.Box(
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+        modifier = androidx.compose.ui.Modifier
+            .size(38.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+            .background(if (on) ink.accentContainer else if (danger) ink.dangerContainer else androidx.compose.ui.graphics.Color.Transparent)
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = name
+                role = Role.Button
+                selected = on
+            }
+            .then(if (tag != null) androidx.compose.ui.Modifier.testTag(tag) else androidx.compose.ui.Modifier),
+    ) {
+        androidx.compose.material3.Icon(
+            painterResource(icon),
+            contentDescription = null,
+            tint = if (on) ink.onAccentContainer else if (danger) ink.danger else ink.onSurface,
+            modifier = androidx.compose.ui.Modifier.size(21.dp),
+        )
+    }
 }

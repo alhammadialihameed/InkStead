@@ -46,6 +46,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -85,8 +86,9 @@ class SelectionActions(
 )
 
 /**
- * The lasso bar (PEN-13, PEN-24, PAG-19): count, copy, delete and a More menu with arrange,
- * group, lock, layers, pages, alignment, tidying and links.
+ * The selection bar above the tray (flow 2, Lasso A3 and A2; PEN-13, PEN-24, PAG-19): freeform or
+ * rectangle, then Cut, Copy, Duplicate, Color, Delete and More, each an icon over its name. More
+ * opens the rest as a two-column menu above the bar. The count sits over the bar as a dark tag.
  */
 @Composable
 fun CanvasSelectionBar(
@@ -99,85 +101,185 @@ fun CanvasSelectionBar(
     actions: SelectionActions,
 ) {
     val ink = LocalInkColors.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     var menu by remember { mutableStateOf<String?>(null) }
-    CvCard(modifier = Modifier.testTag("selectionBar")) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
-            modifier = Modifier
-                .padding(horizontal = 10.dp, vertical = 6.dp)
-                .horizontalScroll(rememberScrollState()),
-        ) {
-            Column(Modifier.padding(horizontal = Spacing.s2)) {
-                Text(stringResource(R.string.selection_count, count), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
+    var more by remember { mutableStateOf(false) }
+    val doneLabel = stringResource(R.string.done)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        if (more) {
+            MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(ink.onSurface)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            ) {
+                Text(stringResource(R.string.selection_count, count), style = MaterialTheme.typography.labelMedium, color = ink.surface)
                 if (lockedSkipped > 0) {
-                    Text(stringResource(R.string.cv_locked_skipped, lockedSkipped), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
+                    Text(stringResource(R.string.cv_locked_skipped, lockedSkipped), style = MaterialTheme.typography.labelSmall, color = ink.surface)
                 }
             }
-            BarIcon(R.drawable.ic_copy, R.string.cv_copy, actions.onCopy)
-            BarIcon(R.drawable.ic_scissors, R.string.cv_cut, actions.onCut)
-            BarIcon(R.drawable.ic_duplicate, R.string.cv_duplicate) { canvas.duplicate() }
-            actions.onEditText?.let { BarIcon(R.drawable.ic_text, R.string.cv_edit_text, it) }
-            actions.editMath?.let { (label, edit) -> BarIcon(R.drawable.ic_text, label, edit) }
-            Box {
-                BarIcon(R.drawable.ic_cv_arrange, R.string.cv_arrange) { menu = "arrange" }
-                InkDropdownMenu(expanded = menu == "arrange", onDismissRequest = { menu = null }) {
-                    Item(R.string.cv_bring_front) { menu = null; canvas.reorder("front") }
-                    Item(R.string.cv_bring_forward) { menu = null; canvas.reorder("forward") }
-                    Item(R.string.cv_send_backward) { menu = null; canvas.reorder("backward") }
-                    Item(R.string.cv_send_back) { menu = null; canvas.reorder("back") }
-                    HorizontalDivider()
-                    Item(R.string.cv_align_left) { menu = null; canvas.align("left") }
-                    Item(R.string.cv_align_center) { menu = null; canvas.align("center") }
-                    Item(R.string.cv_align_right) { menu = null; canvas.align("right") }
-                    Item(R.string.cv_align_top) { menu = null; canvas.align("top") }
-                    Item(R.string.cv_align_middle) { menu = null; canvas.align("middle") }
-                    Item(R.string.cv_align_bottom) { menu = null; canvas.align("bottom") }
-                    Item(R.string.cv_distribute_h) { menu = null; canvas.distribute("horizontal") }
-                    Item(R.string.cv_distribute_v) { menu = null; canvas.distribute("vertical") }
+        }
+        CvCard(
+            modifier = Modifier
+                .testTag("selectionBar")
+                .semantics { customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(doneLabel) { actions.onDone(); true }) },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .horizontalScroll(rememberScrollState()),
+            ) {
+                SegmentedTabs(
+                    tabs = listOf(stringResource(R.string.cv_freeform), stringResource(R.string.cv_rectangle)),
+                    selected = if (state.prefs.lassoRect) 1 else 0,
+                    onSelect = { i ->
+                        val p = state.prefs.copy(lassoRect = i == 1)
+                        canvas.setPrefs(p)
+                        CanvasPrefsStore(context).save(p)
+                    },
+                    modifier = Modifier.widthIn(max = 190.dp),
+                )
+                Box(Modifier.padding(horizontal = 6.dp).size(width = 1.dp, height = 28.dp).background(ink.outline))
+                LabeledAction(R.drawable.ic_scissors, R.string.cv_cut, tag = "selectionCut", onClick = actions.onCut)
+                LabeledAction(R.drawable.ic_copy, R.string.cv_copy, tag = "selectionCopy", onClick = actions.onCopy)
+                LabeledAction(R.drawable.ic_duplicate, R.string.cv_duplicate, tag = "selectionDuplicate") { canvas.duplicate() }
+                Box {
+                    LabeledAction(R.drawable.ic_palette, R.string.cv_color, tag = "selectionColor") { menu = "color" }
+                    InkDropdownMenu(expanded = menu == "color", onDismissRequest = { menu = null }) {
+                        org.inkstead.app.ink.PenDefaults.palette.take(8).forEach { c ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(org.inkstead.app.a11y.ColorNames.of(c))) },
+                                leadingIcon = { Box(Modifier.size(18.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(InkColor.toArgb(c)))) },
+                                onClick = { menu = null; canvas.setStyle(c, null) },
+                            )
+                        }
+                    }
+                }
+                LabeledAction(R.drawable.ic_trash, R.string.delete, tint = ink.danger, tag = "deleteSelection", onClick = actions.onDelete)
+                LabeledAction(R.drawable.ic_more, R.string.more, on = more, tag = "selectionMore") { more = !more }
+            }
+        }
+    }
+}
+
+/** An icon over its name, 58 dp wide at least, as in the prototype. */
+@Composable
+private fun LabeledAction(icon: Int, label: Int, tint: Color? = null, on: Boolean = false, tag: String? = null, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    val color = if (on) ink.accent else tint ?: ink.onSurface
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = Modifier
+            .widthIn(min = 58.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (on) ink.accentContainer else Color.Transparent)
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) { role = Role.Button; selected = on }
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier)
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(21.dp))
+        Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+    }
+}
+
+/** The rest of the selection's actions (flow 2, Lasso A2): two columns of rows 42 dp high. */
+@Composable
+private fun MoreActions(
+    canvas: CanvasController,
+    state: CanvasState,
+    pages: List<PageSummary>,
+    currentPage: Int,
+    actions: SelectionActions,
+    onClose: () -> Unit,
+) {
+    val ink = LocalInkColors.current
+    var sub by remember { mutableStateOf<String?>(null) }
+    val rows = buildList<Pair<Int, () -> Unit>> {
+        add(R.string.cv_straighten_lines to { canvas.straighten() })
+        add(R.string.cv_convert_to_shapes to { canvas.convertToShapes() })
+        actions.onFlashcard?.let { add(R.string.study_make_flashcard to it) }
+        actions.onOcclusion?.let { add(R.string.study_occlusion_card to it) }
+        add(R.string.cv_save_as_sticker to actions.onMakeSticker)
+        add(R.string.cv_add_link to actions.onLink)
+        if (state.layers.count { !it.isDeleted } > 1) add(R.string.cv_move_to_layer to { sub = "layer" })
+        if (pages.size > 1) add(R.string.cv_move_to_page to { sub = "page" })
+        add(R.string.cv_arrange to { sub = "arrange" })
+        actions.onEditText?.let { add(R.string.cv_edit_text to it) }
+        actions.editMath?.let { (label, edit) -> add(label to edit) }
+        canvas.selectedImage()?.let { image ->
+            actions.onCrop?.let { crop -> add(R.string.cv_crop to { crop(image.id) }) }
+            add(R.string.cv_rotate_90 to { canvas.rotateSelection(90f) })
+            add(R.string.cv_flip_h to { canvas.flipImage(image.id, horizontal = true) })
+            add(R.string.cv_flip_v to { canvas.flipImage(image.id, horizontal = false) })
+        }
+        add(R.string.cv_group to { canvas.group() })
+        add(R.string.cv_ungroup to { canvas.ungroup() })
+        add(R.string.cv_lock to { canvas.setLocked(true) })
+        actions.onMath?.let { add(R.string.math_math to it) }
+        add(R.string.cv_reflow to { canvas.reflow(canvas.editor.state.currentPage.width * 0.8f) })
+        add(R.string.cv_restyle to { canvas.startRestyle() })
+        if (canvas.canRestoreOriginal) add(R.string.cv_restore_original to { canvas.restoreOriginal() })
+        add(R.string.cv_measure to { canvas.measureSelection() })
+        add(R.string.cv_copy_mermaid to actions.onCopyMermaid)
+    }
+    // Submenus keep their place: a row that opens one does not close the menu.
+    val keepsOpen = setOf(R.string.cv_move_to_layer, R.string.cv_move_to_page, R.string.cv_arrange)
+    CvCard(radius = 16.dp, modifier = Modifier.widthIn(max = 440.dp).testTag("selectionMoreMenu")) {
+        Box {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.heightIn(max = 360.dp).padding(6.dp),
+            ) {
+                items(rows) { (label, action) ->
+                    Text(
+                        stringResource(label),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = ink.onSurface,
+                        maxLines = 2,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 42.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                if (label !in keepsOpen) onClose()
+                                action()
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
                 }
             }
-            Box {
-                BarIcon(R.drawable.ic_more, R.string.more) { menu = "more" }
-                InkDropdownMenu(expanded = menu == "more", onDismissRequest = { menu = null }) {
-                    canvas.selectedImage()?.let { image ->
-                        actions.onCrop?.let { crop -> Item(R.string.cv_crop) { menu = null; crop(image.id) } }
-                        Item(R.string.cv_rotate_90) { menu = null; canvas.rotateSelection(90f) }
-                        Item(R.string.cv_flip_h) { menu = null; canvas.flipImage(image.id, horizontal = true) }
-                        Item(R.string.cv_flip_v) { menu = null; canvas.flipImage(image.id, horizontal = false) }
-                        HorizontalDivider()
-                    }
-                    Item(R.string.cv_group) { menu = null; canvas.group() }
-                    Item(R.string.cv_ungroup) { menu = null; canvas.ungroup() }
-                    Item(R.string.cv_lock) { menu = null; canvas.setLocked(true) }
-                    Item(R.string.cv_straighten) { menu = null; canvas.straighten() }
-                    Item(R.string.cv_convert_shapes) { menu = null; canvas.convertToShapes() }
-                    actions.onMath?.let { math -> Item(R.string.math_math) { menu = null; math() } }
-                    actions.onFlashcard?.let { make -> Item(R.string.study_make_flashcard) { menu = null; make() } }
-                    actions.onOcclusion?.let { make -> Item(R.string.study_occlusion_card) { menu = null; make() } }
-                    Item(R.string.cv_reflow) { menu = null; canvas.reflow(canvas.editor.state.currentPage.width * 0.8f) }
-                    Item(R.string.cv_restyle) { menu = null; canvas.startRestyle() }
-                    if (canvas.canRestoreOriginal) Item(R.string.cv_restore_original) { menu = null; canvas.restoreOriginal() }
-                    Item(R.string.cv_measure) { menu = null; canvas.measureSelection() }
-                    Item(R.string.cv_add_link) { menu = null; actions.onLink() }
-                    Item(R.string.cv_copy_mermaid) { menu = null; actions.onCopyMermaid() }
-                    Item(R.string.cv_make_sticker) { menu = null; actions.onMakeSticker() }
-                    if (state.layers.count { !it.isDeleted } > 1) Item(R.string.cv_move_to_layer) { menu = "layer" }
-                    if (pages.size > 1) Item(R.string.cv_move_to_page) { menu = "page" }
-                }
-                InkDropdownMenu(expanded = menu == "layer", onDismissRequest = { menu = null }) {
-                    state.layers.filter { !it.isDeleted }.sortedByDescending { it.order }.forEach { l ->
-                        DropdownMenuItem(text = { Text(l.name) }, onClick = { menu = null; canvas.moveToLayer(l.id) })
-                    }
-                }
-                InkDropdownMenu(expanded = menu == "page", onDismissRequest = { menu = null }) {
-                    pages.forEachIndexed { i, p ->
-                        if (i != currentPage) DropdownMenuItem(text = { Text(stringResource(R.string.cv_page_n, i + 1)) }, onClick = { menu = null; canvas.moveToPage(p.id) })
-                    }
+            InkDropdownMenu(expanded = sub == "arrange", onDismissRequest = { sub = null }) {
+                Item(R.string.cv_bring_front) { sub = null; onClose(); canvas.reorder("front") }
+                Item(R.string.cv_bring_forward) { sub = null; onClose(); canvas.reorder("forward") }
+                Item(R.string.cv_send_backward) { sub = null; onClose(); canvas.reorder("backward") }
+                Item(R.string.cv_send_back) { sub = null; onClose(); canvas.reorder("back") }
+                HorizontalDivider()
+                Item(R.string.cv_align_left) { sub = null; onClose(); canvas.align("left") }
+                Item(R.string.cv_align_center) { sub = null; onClose(); canvas.align("center") }
+                Item(R.string.cv_align_right) { sub = null; onClose(); canvas.align("right") }
+                Item(R.string.cv_align_top) { sub = null; onClose(); canvas.align("top") }
+                Item(R.string.cv_align_middle) { sub = null; onClose(); canvas.align("middle") }
+                Item(R.string.cv_align_bottom) { sub = null; onClose(); canvas.align("bottom") }
+                Item(R.string.cv_distribute_h) { sub = null; onClose(); canvas.distribute("horizontal") }
+                Item(R.string.cv_distribute_v) { sub = null; onClose(); canvas.distribute("vertical") }
+            }
+            InkDropdownMenu(expanded = sub == "layer", onDismissRequest = { sub = null }) {
+                state.layers.filter { !it.isDeleted }.sortedByDescending { it.order }.forEach { l ->
+                    DropdownMenuItem(text = { Text(l.name) }, onClick = { sub = null; onClose(); canvas.moveToLayer(l.id) })
                 }
             }
-            BarIcon(R.drawable.ic_trash, R.string.delete, actions.onDelete)
-            TextButton(onClick = actions.onDone) { Text(stringResource(R.string.done), color = ink.accent) }
+            InkDropdownMenu(expanded = sub == "page", onDismissRequest = { sub = null }) {
+                pages.forEachIndexed { i, p ->
+                    if (i != currentPage) DropdownMenuItem(text = { Text(stringResource(R.string.cv_page_n, i + 1)) }, onClick = { sub = null; onClose(); canvas.moveToPage(p.id) })
+                }
+            }
         }
     }
 }

@@ -646,4 +646,10 @@
     <string name="section_shown">%1$s, %2$d getoond</string>
     <string name="study_tap_to_turn">Tik op de kaart om hem om te draaien</string>
     <string name="study_scratch_hint">Schrijf hier eerst je antwoord, met de pen of een vinger</string>
+    <string name="cv_straighten_lines">Lijnen rechttrekken</string>
+    <string name="cv_convert_to_shapes">Omzetten in vormen</string>
+    <string name="cv_save_as_sticker">Bewaren als sticker</string>
+    <string name="cv_freeform">Vrije vorm</string>
+    <string name="cv_rectangle">Rechthoek</string>
+    <string name="cv_color">Kleur</string>
 </resources>

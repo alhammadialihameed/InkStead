@@ -19,6 +19,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -70,73 +80,146 @@ class PageActions(
     val loadSvg: (String) -> String,
 )
 
-private enum class PanelTab(val label: Int) { Pages(R.string.tab_pages), Bookmarks(R.string.tab_bookmarks) }
+/** A tab the canvas adds to the panel: Outline after Pages, Layers at the end. */
+class PanelExtra(val label: Int, val onShow: () -> Unit = {}, val content: @Composable () -> Unit)
 
 /**
- * The document panel on the leading side (PAG-08, PAG-10): page thumbnails with numbers and
- * bookmark markers, and a Bookmarks tab. Long press a page for its actions.
+ * The document panel on the leading side (PAG-08, PAG-10; flow 2, Pages A1 and A4): Pages, then the
+ * canvas's Outline, Bookmarks and the canvas's Layers on a sunken track, the open one raised. Page
+ * thumbnails with numbers and bookmark ribbons; long press a page for its actions. Add page at the foot.
  */
 @Composable
-fun PagesPanel(state: EditorState, actions: PageActions, modifier: Modifier = Modifier) {
+fun PagesPanel(
+    state: EditorState,
+    actions: PageActions,
+    modifier: Modifier = Modifier,
+    outline: PanelExtra? = null,
+    layers: PanelExtra? = null,
+) {
     val ink = LocalInkColors.current
-    var tab by rememberSaveable { mutableStateOf(PanelTab.Pages) }
+    val pages = PanelExtra(R.string.tab_pages) { PageGrid(state, actions) }
+    val bookmarks = PanelExtra(R.string.tab_bookmarks) { BookmarkList(state, actions) }
+    val tabs = listOfNotNull(pages, outline, bookmarks, layers)
+    var tab by rememberSaveable { mutableStateOf(0) }
+    val open = tabs.getOrElse(tab) { pages }
     Surface(color = ink.surface, modifier = modifier.fillMaxHeight().testTag("pagesPanel")) {
         Column {
-            Row(
-                modifier = Modifier
-                    .padding(Spacing.s3)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(ink.surfaceSunken)
-                    .padding(3.dp),
-            ) {
-                PanelTab.entries.forEach { t ->
-                    val on = t == tab
-                    Text(
-                        text = stringResource(t.label),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (on) ink.accent else ink.onSurface,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (on) ink.surfaceRaised else ink.surfaceSunken)
-                            .clickable { tab = t }
-                            .semantics { role = Role.Tab; selected = on }
-                            .padding(vertical = 8.dp),
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-            Box(Modifier.weight(1f)) {
-                when (tab) {
-                    PanelTab.Pages -> PageGrid(state, actions)
-                    PanelTab.Bookmarks -> BookmarkList(state, actions)
-                }
-            }
-            Surface(
-                color = ink.surfaceRaised,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, ink.outline),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(Spacing.s3)
-                    .heightIn(min = Size.hitTarget)
-                    .clickable(onClick = actions.onAddPage)
-                    .testTag("panelAddPage"),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(Spacing.s3),
+            org.inkstead.app.canvas.SegmentedTabs(
+                tabs = tabs.map { stringResource(it.label) },
+                selected = tabs.indexOf(open),
+                onSelect = { i ->
+                    tab = i
+                    tabs[i].onShow()
+                },
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 10.dp),
+            )
+            Box(Modifier.weight(1f)) { open.content() }
+            if (open === pages || open === bookmarks) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(ink.surfaceSunken))
+                Surface(
+                    color = ink.surfaceRaised,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, ink.outline),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = Spacing.s3)
+                        .heightIn(min = Size.hitTarget)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = actions.onAddPage)
+                        .testTag("panelAddPage"),
                 ) {
-                    Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.onSurface)
-                    Text(
-                        stringResource(R.string.add_page),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = ink.onSurface,
-                        modifier = Modifier.padding(start = Spacing.s2),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(Spacing.s3),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.onSurface)
+                        Text(
+                            stringResource(R.string.add_page),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = ink.onSurface,
+                            modifier = Modifier.padding(start = Spacing.s2),
+                        )
+                    }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The page strip (flow 2, Writing A3): the pages in a 128 dp column on the leading side while the
+ * panel is closed, the open page ringed in the accent, and a dashed Add page at the end.
+ */
+@Composable
+fun PageStrip(state: EditorState, actions: PageActions, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val list = rememberLazyListState()
+    LaunchedEffect(state.currentIndex) {
+        list.animateScrollToItem(maxOf(0, state.currentIndex - 1))
+    }
+    LazyColumn(
+        state = list,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+        contentPadding = PaddingValues(vertical = 14.dp),
+        modifier = modifier
+            .width(128.dp)
+            .fillMaxHeight()
+            .background(ink.surface)
+            .testTag("pageStrip"),
+    ) {
+        itemsIndexed(state.pages, key = { _, p -> p.id }) { index, page ->
+            val current = index == state.currentIndex
+            val label = stringResource(R.string.page_number, index + 1)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .clickable { actions.onOpen(index) }
+                    .semantics(mergeDescendants = true) { contentDescription = label; selected = current }
+                    .testTag("stripPage-$index"),
+            ) {
+                PageThumbnail(
+                    page = page,
+                    version = state.savedVersions[page.id] ?: 0,
+                    loadSvg = actions.loadSvg,
+                    modifier = Modifier
+                        .width(84.dp)
+                        .aspectRatio(page.width / page.height)
+                        .shadow(2.dp, RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(4.dp))
+                        .border(if (current) 2.5.dp else 1.dp, if (current) ink.accent else ink.outline, RoundedCornerShape(4.dp)),
+                )
+                Text(
+                    text = "${index + 1}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (current) ink.accent else ink.onSurfaceMuted,
+                    modifier = Modifier.padding(top = Spacing.s1),
+                )
+            }
+        }
+        item(key = "add") {
+            val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 7f))
+            val label = stringResource(R.string.add_page)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .width(84.dp)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .drawBehind {
+                        drawRoundRect(
+                            ink.outline,
+                            cornerRadius = CornerRadius(10.dp.toPx()),
+                            style = Stroke(width = 1.5.dp.toPx(), pathEffect = dash),
+                        )
+                    }
+                    .clickable(onClick = actions.onAddPage)
+                    .semantics { contentDescription = label; role = Role.Button }
+                    .testTag("stripAddPage"),
+            ) {
+                Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -172,8 +255,8 @@ private fun PageTile(index: Int, page: PageSummary, state: EditorState, actions:
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(page.width / page.height)
-                    .clip(RoundedCornerShape(3.dp))
-                    .border(if (current) 2.5.dp else 1.dp, if (current) ink.accent else ink.outline, RoundedCornerShape(3.dp))
+                    .clip(RoundedCornerShape(4.dp))
+                    .border(if (current) 2.5.dp else 1.dp, if (current) ink.accent else ink.outline, RoundedCornerShape(4.dp))
                     .combinedClickable(onClick = { actions.onOpen(index) }, onLongClick = { menu = true })
                     .semantics { contentDescription = label; selected = current }
                     .testTag("pageThumb-$index"),
