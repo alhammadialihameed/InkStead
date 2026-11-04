@@ -30,6 +30,12 @@ class StubTransportsTest {
         val peers = sync.lanPeers()
         assertEquals(1, peers.size)
         assertTrue(peers.single().connected)
+        // The core only finds devices of the library, so the peer is in the device list too.
+        assertEquals(peers.single().deviceId, sync.devices().single { !it.thisDevice }.id)
+        assertEquals(2, sync.syncStatus().deviceCount)
+        sync.setLanEnabled(false)
+        assertEquals(1, sync.devices().size)
+        assertEquals(1, sync.syncStatus().deviceCount)
     }
 
     @Test
