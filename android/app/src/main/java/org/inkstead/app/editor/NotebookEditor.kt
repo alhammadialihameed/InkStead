@@ -74,7 +74,6 @@ import kotlinx.coroutines.launch
 import org.inkstead.app.R
 import org.inkstead.app.audio.AudioOverlays
 import org.inkstead.app.canvas.CanvasSelectionBar
-import org.inkstead.app.canvas.CanvasSidebar
 import org.inkstead.app.canvas.EraserFilterBar
 import org.inkstead.app.canvas.Minimap
 import org.inkstead.app.canvas.ReadModePill
@@ -97,6 +96,8 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.PopsIn
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.design.inkFadeIn
+import org.inkstead.app.design.inkFadeOut
 import org.inkstead.app.design.inkSlideIn
 import org.inkstead.app.design.inkSlideOut
 import org.inkstead.app.display.ToolbarPlacement
@@ -431,6 +432,22 @@ fun NotebookEditorScreen(
                 },
                 recordCapsule = audio?.let { a -> { org.inkstead.app.audio.AudioCapsuleItem(a) } },
                 micButton = audio?.let { a -> { org.inkstead.app.audio.AudioMicItem(a) } },
+                insertGroup = if (cv != null || audio != null) {
+                    {
+                        InsertGroup(
+                            screen = cv,
+                            tool = state.tool,
+                            mic = audio?.let { a ->
+                                {
+                                    val here = recordingNotebook == controller.notebookId
+                                    InsertButton(R.drawable.ic_mic, R.string.audio_record, danger = here, tag = "record") { a.onMic() }
+                                }
+                            },
+                        )
+                    }
+                } else {
+                    null
+                },
                 onRecord = audio?.let { a -> { a.onMic() } },
                 recordingHere = audio != null && recordingNotebook == controller.notebookId,
             )
@@ -438,21 +455,32 @@ fun NotebookEditorScreen(
             Row(Modifier.weight(1f)) {
                 AnimatedVisibility(panelOpen && !bare, enter = inkSlideIn(InkEdge.Start, Motion.panel), exit = inkSlideOut(InkEdge.Start, Motion.panel)) {
                     val panelModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(300.dp)
-                    if (cv != null) {
-                        CanvasSidebar(cv.canvas, cv.state, onOutlineHere = {
-                            val (_, y) = cv.viewCentre()
-                            guarded { cv.canvas.addOutline(context.getString(R.string.cv_outline_new_heading, state.currentIndex + 1), y) }
-                        }, modifier = panelModifier) {
-                            PagesPanel(state = state, actions = pageActions)
-                        }
-                    } else {
-                        PagesPanel(
-                            state = state,
-                            actions = pageActions,
-                            modifier = panelModifier,
-                        )
-                    }
+                    PagesPanel(
+                        state = state,
+                        actions = pageActions,
+                        modifier = panelModifier,
+                        outline = cv?.let { screen ->
+                            PanelExtra(R.string.cv_tab_outline, onShow = { screen.canvas.refreshOutline() }) {
+                                org.inkstead.app.canvas.OutlinePanel(screen.canvas, screen.state, onAddHere = {
+                                    val (_, y) = screen.viewCentre()
+                                    guarded { screen.canvas.addOutline(context.getString(R.string.cv_outline_new_heading, state.currentIndex + 1), y) }
+                                })
+                            }
+                        },
+                        layers = cv?.let { screen ->
+                            PanelExtra(R.string.cv_tab_layers, onShow = { screen.canvas.refreshLayers() }) {
+                                org.inkstead.app.canvas.LayersPanel(screen.canvas, screen.state)
+                            }
+                        },
+                    )
                     if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                }
+                // The page strip stands in for the closed panel on a tablet (flow 2, Writing A3).
+                AnimatedVisibility(!panelOpen && !bare && !compact && !reading, enter = inkFadeIn(Motion.panel), exit = inkFadeOut(Motion.panel)) {
+                    Row {
+                        PageStrip(state = state, actions = pageActions)
+                        Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    }
                 }
                 if (!(compact && panelOpen)) {
                     // M9: text, lasso selections and images dragged from the other side of the workspace.
@@ -792,6 +820,8 @@ private fun TitleBar(
     recordCapsule: (@Composable () -> Unit)? = null,
     /** The microphone button (M5), after redo. */
     micButton: (@Composable () -> Unit)? = null,
+    /** The insert group after redo (flow 2, Writing): text box, shapes, image and the microphone. */
+    insertGroup: (@Composable () -> Unit)? = null,
     /** Starts a recording from More on a phone, where the microphone is not in the bar (M9). */
     onRecord: (() -> Unit)? = null,
     /** Whether this notebook is recording; on a phone the capsule then stands in for the microphone. */
@@ -834,36 +864,32 @@ private fun TitleBar(
         canvasActions?.invoke()
         BarButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, onClick = onUndo, tag = "undo")
         BarButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, onClick = onRedo, tag = "redo")
-        if (micButton != null && !compact) {
+        // Text box, shapes, image and the microphone on a sunken track (flow 2, Writing); the
+        // bookmark and Add page are in More, as in the prototype.
+        if (insertGroup != null && !compact) {
+            BarDivider()
+            insertGroup()
+            BarDivider()
+        } else if (micButton != null && !compact) {
             BarDivider()
             micButton()
-        }
-        if (!compact) {
-            BarDivider()
-            BarButton(
-                R.drawable.ic_bookmark,
-                if (state.currentPage.bookmarked) R.string.remove_bookmark else R.string.bookmark_page,
-                pressed = state.currentPage.bookmarked,
-                onClick = onToggleBookmark,
-                tag = "bookmark",
-            )
-            BarButton(R.drawable.ic_plus, R.string.add_page, onClick = onAddPage, tag = "addPage")
         }
         Box {
             BarButton(R.drawable.ic_more, R.string.more, onClick = { more = true }, tag = "more")
             InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                if (compact) {
-                    if (onRecord != null && !recordingHere) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.audio_record)) },
-                            onClick = { more = false; onRecord() },
-                            modifier = Modifier.testTag("recordFromMore"),
-                        )
-                    }
-                    DropdownMenuItem(text = { Text(stringResource(R.string.add_page)) }, onClick = { more = false; onAddPage() })
+                if (compact && onRecord != null && !recordingHere) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.audio_record)) },
+                        onClick = { more = false; onRecord() },
+                        modifier = Modifier.testTag("recordFromMore"),
+                    )
+                }
+                run {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.add_page)) }, onClick = { more = false; onAddPage() }, modifier = Modifier.testTag("addPage"))
                     DropdownMenuItem(
                         text = { Text(stringResource(if (state.currentPage.bookmarked) R.string.remove_bookmark else R.string.bookmark_page)) },
                         onClick = { more = false; onToggleBookmark() },
+                        modifier = Modifier.testTag("bookmark"),
                     )
                 }
                 DropdownMenuItem(text = { Text(stringResource(R.string.change_paper)) }, onClick = { more = false; onChangePaper() })

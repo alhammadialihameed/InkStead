@@ -646,16 +646,22 @@
     <string name="section_shown">%1$s, %2$d getoond</string>
     <string name="study_tap_to_turn">Tik op de kaart om hem om te draaien</string>
     <string name="study_scratch_hint">Schrijf hier eerst je antwoord, met de pen of een vinger</string>
-    <plurals name="link_matches">
-        <item quantity="one">%d treffer</item>
-        <item quantity="other">%d treffers</item>
-    </plurals>
+    <string name="cv_straighten_lines">Lijnen rechttrekken</string>
+    <string name="cv_convert_to_shapes">Omzetten in vormen</string>
+    <string name="cv_save_as_sticker">Bewaren als sticker</string>
+    <string name="cv_freeform">Vrije vorm</string>
+    <string name="cv_rectangle">Rechthoek</string>
+    <string name="cv_color">Kleur</string>
     <string name="link_create_in">in %1$s</string>
     <string name="link_tap_hint">Tik op een notitie om ernaar te linken</string>
     <string name="format_more">Meer opmaak</string>
     <string name="info_tasks_done">%1$d van %2$d klaar</string>
     <string name="format_math">Wiskunde</string>
     <string name="insert_math_block">Formuleblok</string>
+    <plurals name="link_matches">
+        <item quantity="one">%d treffer</item>
+        <item quantity="other">%d treffers</item>
+    </plurals>
     <string name="info_edit_yaml">Bewerk als YAML</string>
     <string name="info_details">Details</string>
     <string name="info_words">Woorden</string>

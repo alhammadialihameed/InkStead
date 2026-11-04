@@ -15,6 +15,9 @@ import { drawItems, drawTemplateArt, outlinePath, RenderEnv } from '../canvas/Ca
 import { handlesOf } from '../canvas/SelectionMath';
 import { liveLayers } from '../canvas/LayerModel';
 import { ToolSettings } from '../canvas/ToolSettings';
+import { CanvasPrefs } from '../canvas/CanvasPrefs';
+import { InkIcon } from '../components/InkIcon';
+import { IconPaths } from '../design/IconPaths';
 import {
   fingerAngle,
   laserColor,
@@ -143,6 +146,8 @@ export struct PageCanvas {
   @Prop stampedIds: string[] = [];
 
   @State private selectionCount: number = 0;
+  /** The lasso's shape, mirrored from the settings for the selection bar. */
+  @State private lassoRect: boolean = false;
   @State private pasteAt: number[] = [];
   @State private layerList: LayerInfo[] = [];
   private dropId: string = `pageDrop${nextDropId++}`;
@@ -206,6 +211,7 @@ export struct PageCanvas {
   private rulerStartFingers: number = 0;
 
   aboutToAppear(): void {
+    this.lassoRect = this.settings.lassoRect;
     this.unknownLabel = this.text($r('app.string.canvas_unknown_object'));
     const c = this.controller;
     if (c !== undefined) {
@@ -350,77 +356,128 @@ export struct PageCanvas {
     })
   }
 
-  // The lasso bar (flow 2, A1) with the menu (A2) and the inspector entries (A4).
+  // The selection bar above the tray (flow 2, Lasso A3) with the More menu (A2): freeform or
+  // rectangle, then Cut, Copy, Duplicate, Color, Delete and More, each an icon over its name.
+  // The count sits over the bar as a dark tag.
 
   @Builder
   selectionBar() {
-    Row({ space: 0 }) {
-      // M9: hold and drag the grip to take the selection to the other side of a split view.
-      Text('⠿')
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurfaceMuted)
-        .height(Size.hitTarget)
-        .padding({ start: LengthMetrics.vp(Spacing.s3) })
-        .accessibilityText($r('app.string.tabs_drag_selection'))
-        .id('selectionDrag')
-        .onDragStart((event: DragEvent): DragItemInfo => this.startSelectionDrag(event))
-        .onDragEnd(() => {
-          PaneDrag.sourceId = '';
-        })
+    Column({ space: Spacing.s2 }) {
       Text($r('app.string.selection_count', this.selectionCount))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-        .padding({ start: LengthMetrics.vp(Spacing.s2), end: LengthMetrics.vp(Spacing.s2) })
-      this.barAction($r('app.string.canvas_cut'), 'selectionCut', () => this.input?.cutSelection())
-      this.barAction($r('app.string.canvas_copy'), 'selectionCopy', () => this.input?.copySelection())
-      this.barAction($r('app.string.canvas_duplicate'), 'selectionDuplicate', () => this.input?.duplicateSelection())
-      Button($r('app.string.canvas_color'))
-        .fontSize(TypeSize.callout)
-        .fontWeight(FontWeights.callout)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(Color.Transparent)
-        .height(Size.hitTarget)
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().surface)
+        .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+        .borderRadius(8)
+        .backgroundColor(this.c().onSurface)
+      Row({ space: 2 }) {
+        // M9: hold and drag the grip to take the selection to the other side of a split view.
+        Text('⠿')
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurfaceMuted)
+          .height(Size.hitTarget)
+          .padding({ start: LengthMetrics.vp(Spacing.s1), end: LengthMetrics.vp(Spacing.s1) })
+          .accessibilityText($r('app.string.tabs_drag_selection'))
+          .id('selectionDrag')
+          .onDragStart((event: DragEvent): DragItemInfo => this.startSelectionDrag(event))
+          .onDragEnd(() => {
+            PaneDrag.sourceId = '';
+          })
+        Row({ space: 0 }) {
+          this.modeItem($r('app.string.canvas_freeform'), false)
+          this.modeItem($r('app.string.canvas_rectangle'), true)
+        }
+        .padding(3)
+        .borderRadius(10)
+        .backgroundColor(this.c().surfaceSunken)
+        Divider().vertical(true).height(28).color(this.c().outline).margin({ left: 6, right: 6 })
+        this.barAction(IconPaths.scissors, $r('app.string.canvas_cut'), 'selectionCut', () => this.input?.cutSelection())
+        this.barAction(IconPaths.copy, $r('app.string.canvas_copy'), 'selectionCopy', () => this.input?.copySelection())
+        this.barAction(IconPaths.duplicate, $r('app.string.canvas_duplicate'), 'selectionDuplicate',
+          () => this.input?.duplicateSelection())
+        Column({ space: 3 }) {
+          InkIcon({ path: IconPaths.palette, color: this.c().onSurface, iconSize: 21 })
+          Text($r('app.string.canvas_color'))
+            .fontSize(TypeSize.caption)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.c().onSurface)
+            .maxLines(1)
+        }
+        .constraintSize({ minWidth: 58, minHeight: Size.hitTarget })
+        .justifyContent(FlexAlign.Center)
+        .padding({ left: 6, right: 6, top: 8, bottom: 8 })
+        .borderRadius(12)
         .bindMenu(this.colorMenu(), inkMenu())
+        .accessibilityText($r('app.string.canvas_color'))
         .id('selectionColor')
-      this.barAction($r('app.string.canvas_straighten'), 'selectionStraighten',
-        () => this.input?.straightenSelection())
-      Button($r('app.string.delete'))
-        .fontSize(TypeSize.callout)
-        .fontWeight(FontWeights.callout)
-        .fontColor(this.c().danger)
-        .backgroundColor(Color.Transparent)
-        .height(Size.hitTarget)
-        .id('selectionDelete')
-        .onClick(() => this.input?.deleteSelection())
-      Button($r('app.string.more'))
-        .fontSize(TypeSize.callout)
-        .fontWeight(FontWeights.callout)
-        .fontColor(this.c().accent)
-        .backgroundColor(Color.Transparent)
-        .height(Size.hitTarget)
+        this.barAction(IconPaths.trash, $r('app.string.delete'), 'selectionDelete', () => this.input?.deleteSelection(), true)
+        Column({ space: 3 }) {
+          InkIcon({ path: IconPaths.more, color: this.c().onSurface, iconSize: 21 })
+          Text($r('app.string.more'))
+            .fontSize(TypeSize.caption)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.c().onSurface)
+            .maxLines(1)
+        }
+        .constraintSize({ minWidth: 58, minHeight: Size.hitTarget })
+        .justifyContent(FlexAlign.Center)
+        .padding({ left: 6, right: 6, top: 8, bottom: 8 })
+        .borderRadius(12)
         .bindMenu(this.selectionMenu(), inkMenu())
+        .accessibilityText($r('app.string.more'))
         .id('selectionMore')
+      }
+      .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+      .borderRadius(20)
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: 1, color: this.c().outline })
+      .shadow(ShadowStyle.OUTER_DEFAULT_SM)
     }
-    .padding({ left: Spacing.s1, right: Spacing.s1 })
-    .margin({ top: Spacing.s3 })
-    .borderRadius(Radius.full)
-    .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
-    .shadow(ShadowStyle.OUTER_DEFAULT_SM)
+    // Above the floating tray, as in the prototype.
+    .position({ x: '50%', y: '100%' })
+    .markAnchor({ x: '50%', y: '100%' })
+    .offset({ y: -(86 + Spacing.s6 + Spacing.s4) })
+    .constraintSize({ maxWidth: '96%' })
     // The lasso menu fades in once the pen has lifted (design/motion.md).
     .transition(InkMotion.pop())
   }
 
   @Builder
-  barAction(label: Resource, id: string, action: () => void) {
-    Button(label)
-      .fontSize(TypeSize.callout)
-      .fontWeight(FontWeights.callout)
-      .fontColor(this.c().onSurface)
-      .backgroundColor(Color.Transparent)
-      .height(Size.hitTarget)
-      .id(id)
-      .onClick(action)
+  modeItem(label: Resource, rect: boolean) {
+    Text(label)
+      .fontSize(TypeSize.footnote)
+      .fontWeight(this.lassoRect === rect ? FontWeights.headline : FontWeights.callout)
+      .fontColor(this.lassoRect === rect ? this.c().accent : this.c().onSurface)
+      .padding({ left: 10, right: 10, top: 7, bottom: 7 })
+      .borderRadius(8)
+      .backgroundColor(this.lassoRect === rect ? this.c().surfaceRaised : Color.Transparent)
+      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+      .id(rect ? 'lassoRect' : 'lassoFree')
+      .onClick(() => {
+        this.lassoRect = rect;
+        this.settings.lassoRect = rect;
+        CanvasPrefs.set('lassoRect', rect);
+      })
+  }
+
+  /** An icon over its name, 58 vp wide at least. */
+  @Builder
+  barAction(icon: string, label: Resource, id: string, action: () => void, danger: boolean = false) {
+    Column({ space: 3 }) {
+      InkIcon({ path: icon, color: danger ? this.c().danger : this.c().onSurface, iconSize: 21 })
+      Text(label)
+        .fontSize(TypeSize.caption)
+        .fontWeight(FontWeights.callout)
+        .fontColor(danger ? this.c().danger : this.c().onSurface)
+        .maxLines(1)
+    }
+    .constraintSize({ minWidth: 58, minHeight: Size.hitTarget })
+    .justifyContent(FlexAlign.Center)
+    .padding({ left: 6, right: 6, top: 8, bottom: 8 })
+    .borderRadius(12)
+    .accessibilityText(label)
+    .id(id)
+    .onClick(action)
   }
 
   @Builder
@@ -447,6 +504,9 @@ export struct PageCanvas {
   @Builder
   selectionMenu() {
     Menu() {
+      MenuItem({ content: $r('app.string.canvas_straighten_lines') })
+        .onClick(() => this.input?.straightenSelection())
+        .id('selectionStraighten')
       MenuItem({ content: $r('app.string.canvas_insert_space_above') })
         .onClick(() => this.input?.insertSpaceAbove(48))
       MenuItem({ content: $r('app.string.canvas_save_sticker') })

@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDropdownMenu
@@ -61,8 +62,6 @@ import org.inkstead.app.ink.LayerInfo
 import java.util.concurrent.TimeUnit
 
 /** The tabs of the editor's sidebar once the canvas is there (PEN-20, PAG-11). */
-enum class SidebarTab(val label: Int) { Pages(R.string.cv_tab_pages), Layers(R.string.cv_tab_layers), Outline(R.string.cv_tab_outline) }
-
 /** A pill in the Style A look: accent container when on, raised surface otherwise. */
 @Composable
 fun CvChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -109,7 +108,8 @@ fun SegmentedTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
             val on = i == selected
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                // 13 sp as in the prototype's tabs, so four of them fit the 300 dp panel.
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                 fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                 color = if (on) ink.accent else ink.onSurface,
                 textAlign = TextAlign.Center,
@@ -122,43 +122,6 @@ fun SegmentedTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
                     .semantics { role = Role.Tab; this.selected = on }
                     .padding(vertical = 8.dp),
             )
-        }
-    }
-}
-
-/**
- * The sidebar with Pages, Layers and Outline. [pages] is the M1 pages panel, shown as it was;
- * the other two come from the canvas.
- */
-@Composable
-fun CanvasSidebar(
-    canvas: CanvasController,
-    state: CanvasState,
-    onOutlineHere: () -> Unit,
-    modifier: Modifier = Modifier,
-    pages: @Composable () -> Unit,
-) {
-    val ink = LocalInkColors.current
-    var tab by rememberSaveable { mutableStateOf(SidebarTab.Pages) }
-    Surface(color = ink.surface, modifier = modifier.fillMaxHeight().testTag("canvasSidebar")) {
-        Column {
-            SegmentedTabs(
-                tabs = SidebarTab.entries.map { stringResource(it.label) },
-                selected = tab.ordinal,
-                onSelect = { i ->
-                    tab = SidebarTab.entries[i]
-                    if (tab == SidebarTab.Layers) canvas.refreshLayers()
-                    if (tab == SidebarTab.Outline) canvas.refreshOutline()
-                },
-                modifier = Modifier.padding(start = Spacing.s3, end = Spacing.s3, top = Spacing.s3),
-            )
-            Box(Modifier.weight(1f)) {
-                when (tab) {
-                    SidebarTab.Pages -> pages()
-                    SidebarTab.Layers -> LayersPanel(canvas, state)
-                    SidebarTab.Outline -> OutlinePanel(canvas, state, onOutlineHere)
-                }
-            }
         }
     }
 }

@@ -70,7 +70,7 @@ import { hasNativeMath, MathPrefs, newFormulaJson, newGraphJson } from '../math/
 import { readFormula } from '../math/MathReader';
 import { takeSearchJump } from '../search/SearchModel';
 import { EditorController, windowKey } from './EditorController';
-import { PageOverview, PaperSheet } from './PageOverview';
+import { PageOverview, PageStrip, PaperSheet } from './PageOverview';
 import { PageCanvas } from './PageCanvas';
 import {
   DEFAULT_PEN_COLORS,
@@ -903,6 +903,17 @@ export struct NotebookEditor {
             .height('100%')
             .transition(InkMotion.slide(TransitionEdge.START, Motion.panel))
             Divider().vertical(true).color(this.c().outline)
+          } else if (this.usesPanel() && !this.focus && !this.readMode) {
+            // The page strip stands in for the closed panel (flow 2, Writing A3).
+            PageStrip({
+              controller: this.controller,
+              pages: this.pages,
+              currentIndex: this.pageIndex,
+              onOpen: (i: number) => this.controller?.openPageAt(i),
+              onAdd: () => this.openAddPage()
+            })
+              .transition(InkMotion.fade(Motion.panel))
+            Divider().vertical(true).color(this.c().outline)
           }
 
           Stack({ alignContent: Alignment.Bottom }) {
@@ -1076,7 +1087,7 @@ export struct NotebookEditor {
       .height('100%')
       .backgroundColor(this.c().surface)
       .bindSheet($$this.paperSheet, this.paperSheetContent(), inkSheet({
-        height: SheetSize.MEDIUM,
+        height: SheetSize.LARGE,
         dragBar: true,
         onDisappear: () => {
           this.paperSheet = false;
@@ -1295,14 +1306,35 @@ export struct NotebookEditor {
       if (this.plannerDate.length > 0) {
         this.barButton(IconPaths.today, $r('app.string.planner_today'), 'plannerToday', () => this.plannerToday())
       }
-      if (this.controller !== undefined && this.library !== undefined) {
-        this.barButton(IconPaths.mic, $r('app.string.audio_record'), 'audioRecord', () => {
-          this.onMicPress();
-        })
-        this.barButton(IconPaths.waveform, $r('app.string.audio_panel_title'), 'audioPanel', () => this.toggleAudioPanel())
-      }
       this.barButton(IconPaths.undo, $r('app.string.undo'), 'undo', () => this.undo())
       this.barButton(IconPaths.redo, $r('app.string.redo'), 'redo', () => this.redo())
+      // What goes onto the page on a sunken track (flow 2, Writing): text box, shapes and image
+      // with the canvas, then the microphone. The bookmark and Add page are in More.
+      if ((this.canvasTools && !this.readMode) || this.hasAudio()) {
+        Divider().vertical(true).height(24).color(this.c().outline).margin({ left: Spacing.s1, right: Spacing.s1 })
+        Row({ space: 2 }) {
+          if (this.canvasTools && !this.readMode) {
+            this.insertButton(IconPaths.text, $r('app.string.tool_text'), 'insertText', () => this.pickTool('text'))
+            this.insertButton(CanvasIcons.shapes, $r('app.string.tool_shapes'), 'insertShapes', () => {
+              this.pickTool('shape');
+              this.toolPanel = 'shapes';
+            })
+            this.insertButton(IconPaths.image, $r('app.string.canvas_insert_image'), 'insertImage', () => this.insertImage())
+          }
+          if (this.hasAudio()) {
+            this.insertButton(IconPaths.mic, $r('app.string.audio_record'), 'audioRecord', () => {
+              this.onMicPress();
+            })
+          }
+        }
+        .padding(3)
+        .borderRadius(12)
+        .backgroundColor(this.c().surfaceSunken)
+        if (this.hasAudio()) {
+          this.barButton(IconPaths.waveform, $r('app.string.audio_panel_title'), 'audioPanel', () => this.toggleAudioPanel())
+        }
+        Divider().vertical(true).height(24).color(this.c().outline).margin({ left: Spacing.s1, right: Spacing.s1 })
+      }
       if (this.canvasTools && !this.readMode) {
         Button({ type: ButtonType.Circle, stateEffect: true }) {
           InkIcon({ path: IconPaths.plus, color: this.c().onSurface })
@@ -1313,9 +1345,6 @@ export struct NotebookEditor {
         .accessibilityText($r('app.string.canvas_insert'))
         .bindMenu(this.insertMenu(), inkMenu())
         .id('editorInsert')
-      } else {
-        this.barButton(IconPaths.bookmark, $r('app.string.bookmark_page'), 'bookmark', () => this.toggleBookmark())
-        this.barButton(IconPaths.plus, $r('app.string.add_page'), 'addPage', () => this.openAddPage())
       }
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: IconPaths.more, color: this.c().onSurface })
@@ -1352,6 +1381,39 @@ export struct NotebookEditor {
     .accessibilityText(label)
     .id(id)
     .onClick(action)
+  }
+
+  /** A 38 vp button of the insert group, on the accent container while its tool or the recording is on. */
+  @Builder
+  insertButton(icon: string, label: Resource, id: string, action: () => void) {
+    Column() {
+      InkIcon({
+        path: icon,
+        color: this.insertActive(id) ? (id === 'audioRecord' ? this.c().danger : this.c().onAccentContainer) : this.c().onSurface
+      })
+    }
+    .justifyContent(FlexAlign.Center)
+    .width(38)
+    .height(38)
+    .borderRadius(10)
+    .backgroundColor(this.insertActive(id) ? (id === 'audioRecord' ? this.c().dangerContainer : this.c().accentContainer) :
+      Color.Transparent)
+    // A 48 vp touch target around the smaller visual (design/accessibility.md).
+    .responseRegion({ x: -2, y: -5, width: 42, height: 48 })
+    .accessibilityText(label)
+    .id(id)
+    .onClick(action)
+  }
+
+  private insertActive(id: string): boolean {
+    if (id === 'audioRecord') {
+      return this.recording;
+    }
+    return (id === 'insertText' && this.tool === 'text') || (id === 'insertShapes' && this.tool === 'shape');
+  }
+
+  private hasAudio(): boolean {
+    return this.controller !== undefined && this.library !== undefined;
   }
 
   /** Insert (flow 6): text, shapes, image, sticker, table, checkbox, frame and link. */
@@ -1423,6 +1485,16 @@ export struct NotebookEditor {
             Announcer.say(getContext(this).resourceManager.getStringSync($r('app.string.a11y_notebook_locked').id));
           })
           .id('lockNow')
+      }
+      MenuItem({ content: $r('app.string.add_page') })
+        .onClick(() => this.openAddPage())
+        .id('addPage')
+      if (!this.canvasTools) {
+        MenuItem({ content: $r('app.string.bookmark_page') })
+          .selected(this.isBookmarked())
+          .selectIcon(true)
+          .onClick(() => this.toggleBookmark())
+          .id('bookmark')
       }
       MenuItem({ content: $r('app.string.change_paper') })
         .onClick(() => this.openChangePaper(this.currentPageId()))
@@ -1623,7 +1695,7 @@ export struct NotebookEditor {
   toolPanels() {
     if (this.penBoxOpen) {
       PenBox({
-        panelWidth: this.breakpoint === Breakpoints.SM ? 328 : 400,
+        panelWidth: this.breakpoint === Breakpoints.SM ? 328 : 620,
         tool: this.penToolForBox(),
         color: this.currentColor(),
         penWidth: this.currentWidth(),
@@ -1644,6 +1716,9 @@ export struct NotebookEditor {
         onWidth: (w: number) => this.setWidth(w),
         onColor: (color: string) => this.setColor(color),
         onSavePreset: () => this.savePreset(),
+        onClose: () => {
+          this.penBoxOpen = false;
+        },
         onNib: (angle: number, ratio: number) => {
           this.nibAngle = angle;
           this.nibRatio = ratio;
@@ -1907,7 +1982,12 @@ export struct NotebookEditor {
       onPick: (t: string) => this.pickTool(t),
       onColor: (color: string) => this.setColor(color),
       onRuler: () => this.toggleRuler(),
-      onTools: () => this.togglePanel('tools')
+      onTools: () => this.togglePanel('tools'),
+      onOpenPenBox: () => {
+        this.penBoxOpen = !this.penBoxOpen;
+        this.eraserOpen = false;
+        this.toolPanel = '';
+      }
     })
   }
 

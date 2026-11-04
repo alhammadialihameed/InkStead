@@ -2481,6 +2481,26 @@
       "value": "نقل إلى اليوم"
     },
     {
+      "name": "paper_note",
+      "value": "يمكن أن يكون لكل صفحة ورقها الخاص. يمكنك تغييره لاحقًا من قائمة الصفحة."
+    },
+    {
+      "name": "canvas_straighten_lines",
+      "value": "تقويم الخطوط"
+    },
+    {
+      "name": "canvas_freeform",
+      "value": "شكل حر"
+    },
+    {
+      "name": "canvas_rectangle",
+      "value": "مستطيل"
+    },
+    {
+      "name": "paper_where",
+      "value": "الموضع"
+    },
+    {
       "name": "link_create_in",
       "value": "في %1$s"
     },

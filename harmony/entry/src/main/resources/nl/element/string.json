@@ -2481,6 +2481,26 @@
       "value": "Naar vandaag"
     },
     {
+      "name": "paper_note",
+      "value": "Elke pagina kan haar eigen papier hebben. Je kunt het later wijzigen in het paginamenu."
+    },
+    {
+      "name": "canvas_straighten_lines",
+      "value": "Lijnen rechttrekken"
+    },
+    {
+      "name": "canvas_freeform",
+      "value": "Vrije vorm"
+    },
+    {
+      "name": "canvas_rectangle",
+      "value": "Rechthoek"
+    },
+    {
+      "name": "paper_where",
+      "value": "Waar"
+    },
+    {
       "name": "link_create_in",
       "value": "in %1$s"
     },
