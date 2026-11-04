@@ -626,4 +626,22 @@
     <string name="syn_motion">animatie, beweging</string>
     <string name="ready_place_tablet">Ze staat op deze tablet, als gewone bestanden.</string>
     <string name="ready_place_phone">Ze staat op deze telefoon, als gewone bestanden.</string>
+    <string name="kb_sorted_by_date">Op datum</string>
+    <string name="kb_sorted_by_priority">Op prioriteit</string>
+    <string name="kb_sort_by_date">Sorteer op datum</string>
+    <string name="kb_sort_by_priority">Sorteer op prioriteit</string>
+    <string name="kb_all_sources">Alle bronnen</string>
+    <string name="kb_folded">Ingeklapt</string>
+    <string name="kb_unfolded">Uitgeklapt</string>
+    <string name="kb_nothing_left">Niets meer te doen</string>
+    <string name="kb_no_open_match">Geen open taken gevonden</string>
+    <string name="kb_try_other_filter">Probeer een ander filter, of wis ze.</string>
+    <string name="kb_checkboxes_show_here">Nieuwe vinkjes in je notities komen hier.</string>
+    <string name="kb_saved_view_open">Bewaarde weergave · %1$d open</string>
+    <string name="kb_open_filtered">%1$d open, gefilterd</string>
+    <string name="kb_open_from_sources">%1$d open, uit %2$d notities en bestanden</string>
+    <string name="kb_file_line">%1$s, regel %2$d</string>
+    <string name="kb_add_date">Datum toevoegen</string>
+    <string name="tile_sample">Voorbeeld</string>
+    <string name="section_shown">%1$s, %2$d getoond</string>
 </resources>

@@ -670,4 +670,22 @@
     <string name="syn_motion">حركة، تحريك</string>
     <string name="ready_place_tablet">توجد على هذا الجهاز اللوحي، كملفات عادية.</string>
     <string name="ready_place_phone">توجد على هذا الهاتف، كملفات عادية.</string>
+    <string name="kb_sorted_by_date">حسب التاريخ</string>
+    <string name="kb_sorted_by_priority">حسب الأولوية</string>
+    <string name="kb_sort_by_date">رتّب حسب التاريخ</string>
+    <string name="kb_sort_by_priority">رتّب حسب الأولوية</string>
+    <string name="kb_all_sources">كل المصادر</string>
+    <string name="kb_folded">مطويّة</string>
+    <string name="kb_unfolded">مفتوحة</string>
+    <string name="kb_nothing_left">لا شيء متبقٍّ</string>
+    <string name="kb_no_open_match">لا مهام مفتوحة مطابقة</string>
+    <string name="kb_try_other_filter">جرّب مرشّحًا آخر، أو امسحها.</string>
+    <string name="kb_checkboxes_show_here">تظهر هنا مربّعات الاختيار الجديدة في ملاحظاتك.</string>
+    <string name="kb_saved_view_open">عرض محفوظ · %1$d مفتوحة</string>
+    <string name="kb_open_filtered">%1$d مفتوحة، مع مرشّح</string>
+    <string name="kb_open_from_sources">%1$d مفتوحة، من %2$d ملاحظات وملفات</string>
+    <string name="kb_file_line">%1$s، السطر %2$d</string>
+    <string name="kb_add_date">إضافة تاريخ</string>
+    <string name="tile_sample">نموذج</string>
+    <string name="section_shown">%1$s، %2$d معروضة</string>
 </resources>

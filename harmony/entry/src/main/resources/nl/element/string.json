@@ -2395,6 +2395,78 @@
     {
       "name": "settings_language_hint",
       "value": "Geldt alleen voor Inkstead. Je notities veranderen niet."
+    },
+    {
+      "name": "kn_sorted_by_date",
+      "value": "Op datum"
+    },
+    {
+      "name": "kn_sorted_by_priority",
+      "value": "Op prioriteit"
+    },
+    {
+      "name": "kn_sort_by_date",
+      "value": "Sorteer op datum"
+    },
+    {
+      "name": "kn_sort_by_priority",
+      "value": "Sorteer op prioriteit"
+    },
+    {
+      "name": "kn_all_sources",
+      "value": "Alle bronnen"
+    },
+    {
+      "name": "kn_folded",
+      "value": "Ingeklapt"
+    },
+    {
+      "name": "kn_unfolded",
+      "value": "Uitgeklapt"
+    },
+    {
+      "name": "kn_nothing_left",
+      "value": "Niets meer te doen"
+    },
+    {
+      "name": "kn_no_open_match",
+      "value": "Geen open taken gevonden"
+    },
+    {
+      "name": "kn_try_other_filter",
+      "value": "Probeer een ander filter, of wis ze."
+    },
+    {
+      "name": "kn_checkboxes_show_here",
+      "value": "Nieuwe vinkjes in je notities komen hier."
+    },
+    {
+      "name": "kn_saved_view_open",
+      "value": "Bewaarde weergave · %1$d open"
+    },
+    {
+      "name": "kn_open_filtered",
+      "value": "%1$d open, gefilterd"
+    },
+    {
+      "name": "kn_open_from_sources",
+      "value": "%1$d open, uit %2$d notities en bestanden"
+    },
+    {
+      "name": "kn_file_line",
+      "value": "%1$s, regel %2$d"
+    },
+    {
+      "name": "kn_add_date",
+      "value": "Datum toevoegen"
+    },
+    {
+      "name": "tile_sample",
+      "value": "Voorbeeld"
+    },
+    {
+      "name": "section_shown",
+      "value": "%1$s, %2$d getoond"
     }
   ]
 }

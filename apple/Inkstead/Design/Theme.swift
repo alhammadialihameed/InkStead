@@ -104,3 +104,33 @@ struct InkProminentButtonStyle: PrimitiveButtonStyle {
 extension PrimitiveButtonStyle where Self == InkProminentButtonStyle {
     static var inkProminent: InkProminentButtonStyle { InkProminentButtonStyle() }
 }
+
+/// The buttons of a screen's title bar in the prototypes (flows 1 and 9): 44
+/// high, the `m` radius, the label in semibold. Prominent is the accent with
+/// `on-accent`; outlined is the raised surface with the outline.
+struct InkBarButtonStyle: ButtonStyle {
+    var prominent = false
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .labelStyle(.titleAndIcon)
+            .foregroundStyle(prominent ? colors.onAccent : colors.onSurface)
+            .padding(.horizontal, Tokens.Spacing.s4)
+            .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+            .background(shape.fill(prominent ? colors.accent : colors.surfaceRaised))
+            .overlay { if !prominent { shape.strokeBorder(colors.outline, lineWidth: 1) } }
+            .contentShape(shape)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+    }
+}
+
+extension ButtonStyle where Self == InkBarButtonStyle {
+    static var inkBar: InkBarButtonStyle { InkBarButtonStyle() }
+    static var inkBarProminent: InkBarButtonStyle { InkBarButtonStyle(prominent: true) }
+}

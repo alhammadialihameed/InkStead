@@ -28,13 +28,12 @@ object TaskGroups {
     }
 
     /** Tasks by group, each group sorted by date, then priority (1 first, none last), then text. */
-    fun group(tasks: List<TaskItem>, today: LocalDate): List<Pair<TaskGroup, List<TaskItem>>> {
+    fun group(tasks: List<TaskItem>, today: LocalDate, byPriority: Boolean = false): List<Pair<TaskGroup, List<TaskItem>>> {
         val byGroup = tasks.groupBy { groupOf(it, today) }
-        return TaskGroup.entries.mapNotNull { g ->
-            byGroup[g]?.sortedWith(
-                compareBy<TaskItem>({ dateOf(it) ?: LocalDate.MAX }, { if (it.priority == 0) 9 else it.priority }, { it.text.lowercase() }),
-            )?.let { g to it }
-        }
+        val byDate = compareBy<TaskItem>({ dateOf(it) ?: LocalDate.MAX }, { if (it.priority == 0) 9 else it.priority }, { it.text.lowercase() })
+        // Flow 9: "Sorted by priority" puts the priority before the date inside a group.
+        val order = if (byPriority) compareBy<TaskItem> { if (it.priority == 0) 9 else it.priority }.then(byDate) else byDate
+        return TaskGroup.entries.mapNotNull { g -> byGroup[g]?.sortedWith(order)?.let { g to it } }
     }
 
     /** Where a task comes from, for the source filter: "markdown", "todotxt" or "notebook". */

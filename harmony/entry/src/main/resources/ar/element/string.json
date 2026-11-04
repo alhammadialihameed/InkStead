@@ -2395,6 +2395,78 @@
     {
       "name": "settings_language_hint",
       "value": "يسري على Inkstead فقط، ولا تتغير ملاحظاتك."
+    },
+    {
+      "name": "kn_sorted_by_date",
+      "value": "حسب التاريخ"
+    },
+    {
+      "name": "kn_sorted_by_priority",
+      "value": "حسب الأولوية"
+    },
+    {
+      "name": "kn_sort_by_date",
+      "value": "رتّب حسب التاريخ"
+    },
+    {
+      "name": "kn_sort_by_priority",
+      "value": "رتّب حسب الأولوية"
+    },
+    {
+      "name": "kn_all_sources",
+      "value": "كل المصادر"
+    },
+    {
+      "name": "kn_folded",
+      "value": "مطويّة"
+    },
+    {
+      "name": "kn_unfolded",
+      "value": "مفتوحة"
+    },
+    {
+      "name": "kn_nothing_left",
+      "value": "لا شيء متبقٍّ"
+    },
+    {
+      "name": "kn_no_open_match",
+      "value": "لا مهام مفتوحة مطابقة"
+    },
+    {
+      "name": "kn_try_other_filter",
+      "value": "جرّب مرشّحًا آخر، أو امسحها."
+    },
+    {
+      "name": "kn_checkboxes_show_here",
+      "value": "تظهر هنا مربّعات الاختيار الجديدة في ملاحظاتك."
+    },
+    {
+      "name": "kn_saved_view_open",
+      "value": "عرض محفوظ · %1$d مفتوحة"
+    },
+    {
+      "name": "kn_open_filtered",
+      "value": "%1$d مفتوحة، مع مرشّح"
+    },
+    {
+      "name": "kn_open_from_sources",
+      "value": "%1$d مفتوحة، من %2$d ملاحظات وملفات"
+    },
+    {
+      "name": "kn_file_line",
+      "value": "%1$s، السطر %2$d"
+    },
+    {
+      "name": "kn_add_date",
+      "value": "إضافة تاريخ"
+    },
+    {
+      "name": "tile_sample",
+      "value": "نموذج"
+    },
+    {
+      "name": "section_shown",
+      "value": "%1$s، %2$d معروضة"
     }
   ]
 }
