@@ -224,7 +224,7 @@ private struct StripCell: View {
         Button {
             model.go(toPage: page.id)
         } label: {
-            VStack(spacing: Tokens.Spacing.s1) {
+            VStack(spacing: Tokens.Spacing.s2) {
                 PageThumbnail(model: model, page: page)
                     .frame(width: 84)
                     .padding(isCurrent ? 2.5 : 1)
@@ -238,6 +238,8 @@ private struct StripCell: View {
                     .font(.caption.weight(isCurrent ? .semibold : .regular))
                     .monospacedDigit()
                     .foregroundStyle(isCurrent ? colors.accent : colors.onSurfaceMuted)
+                    // The cell says "Page N"; the bare digit is for the eye.
+                    .accessibilityHidden(true)
             }
         }
         .buttonStyle(.plain)
