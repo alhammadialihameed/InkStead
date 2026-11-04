@@ -403,16 +403,15 @@ struct FolderScreen: View {
             }
 
 
-            // Flow 1: grid and list side by side, the current one raised.
-            Picker(selection: $options.layout) {
-                Label("Show as grid", systemImage: "square.grid.2x2").tag(FolderViewOptions.Layout.grid)
-                Label("Show as list", systemImage: "list.bullet").tag(FolderViewOptions.Layout.list)
+            Button {
+                options.layout = options.layout == .grid ? .list : .grid
             } label: {
-                Text("View")
+                if options.layout == .grid {
+                    Label("Show as list", systemImage: "list.bullet")
+                } else {
+                    Label("Show as grid", systemImage: "square.grid.2x2")
+                }
             }
-            .pickerStyle(.segmented)
-            .labelStyle(.iconOnly)
-            .fixedSize()
             .accessibilityIdentifier("library.layout")
 
             Menu {
@@ -436,7 +435,6 @@ struct FolderScreen: View {
                 }
             } label: {
                 Label("Import", systemImage: "square.and.arrow.down")
-                    .labelStyle(.titleAndIcon)
             }
             .disabled(store.backend == nil)
             .accessibilityIdentifier("library.import")
@@ -457,10 +455,7 @@ struct FolderScreen: View {
                     .accessibilityIdentifier("new.webPage")
             } label: {
                 Label("New", systemImage: "plus")
-                    .labelStyle(.titleAndIcon)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(colors.accent)
             .disabled(store.backend == nil)
             .accessibilityIdentifier("library.new")
         }

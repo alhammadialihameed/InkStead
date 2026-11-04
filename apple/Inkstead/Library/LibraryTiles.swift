@@ -293,8 +293,52 @@ private struct SamplePageArt: View {
         let size = CGSize(width: 300, height: 300 * svg.viewBox.height / max(svg.viewBox.width, 1))
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
+        let scale = size.width / max(svg.viewBox.width, 1)
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             svg.draw(in: context.cgContext, rect: CGRect(origin: .zero, size: size))
+            // The typed and handwritten lines are text in the preview, which SVGImage leaves out.
+            for line in texts(in: text) {
+                let font = (line.family == "cursive"
+                    ? UIFont(name: line.bold ? "Caveat-SemiBold" : "Caveat-Medium", size: line.size * scale)
+                    : UIFont(descriptor: UIFontDescriptor.preferredFontDescriptor(withTextStyle: .body).withDesign(.serif)
+                        ?? UIFontDescriptor(), size: line.size * scale))
+                    ?? .systemFont(ofSize: line.size * scale)
+                let string = NSAttributedString(string: line.text, attributes: [.font: font, .foregroundColor: line.color])
+                string.draw(at: CGPoint(x: line.x * scale, y: line.y * scale - font.ascender))
+            }
+        }
+    }
+
+    private struct TextLine {
+        var x: CGFloat, y: CGFloat, size: CGFloat
+        var family: String, bold: Bool, color: UIColor, text: String
+    }
+
+    /// "#RRGGBB" as a color; the ink black without one.
+    private static func color(_ hex: String?) -> UIColor {
+        guard let hex, hex.hasPrefix("#"), hex.count == 7, let value = UInt32(hex.dropFirst(), radix: 16) else { return .black }
+        return UIColor(red: CGFloat(value >> 16 & 0xFF) / 255, green: CGFloat(value >> 8 & 0xFF) / 255, blue: CGFloat(value & 0xFF) / 255, alpha: 1)
+    }
+
+    /// The `<text>` elements of a page preview, with their place, size and face.
+    private static func texts(in svg: String) -> [TextLine] {
+        guard let element = try? NSRegularExpression(pattern: #"<text ([^>]*)>([^<]*)</text>"#) else { return [] }
+        let source = svg as NSString
+        return element.matches(in: svg, range: NSRange(location: 0, length: source.length)).compactMap { match in
+            let attributes = source.substring(with: match.range(at: 1))
+            func value(_ name: String) -> String? {
+                guard let range = attributes.range(of: name + "=\"[^\"]*\"", options: .regularExpression) else { return nil }
+                return String(attributes[range].dropFirst(name.count + 2).dropLast())
+            }
+            guard let x = value("x").flatMap(Double.init), let y = value("y").flatMap(Double.init) else { return nil }
+            let text = source.substring(with: match.range(at: 2))
+                .replacingOccurrences(of: "&amp;", with: "&").replacingOccurrences(of: "&lt;", with: "<")
+                .replacingOccurrences(of: "&gt;", with: ">").replacingOccurrences(of: "&quot;", with: "\"")
+            return TextLine(
+                x: x, y: y, size: value("font-size").flatMap(Double.init) ?? 15,
+                family: value("font-family") ?? "serif", bold: (value("font-weight").flatMap(Int.init) ?? 400) >= 600,
+                color: color(value("fill")), text: text
+            )
         }
     }
 }
