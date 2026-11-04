@@ -12,6 +12,7 @@ import UIKit
 /// What the stub remembers about one document between opens.
 private final class StubDocumentState {
     var highlights: [DocHighlight] = []
+    var bookmarks: [DocumentBookmark] = []
     var margins: [Int: CGFloat] = [:]
     var formValues: [String: String] = [:]
     var position: EpubPosition?
@@ -177,6 +178,22 @@ final class StubDocumentBackend: DocumentBackend {
 
     func deleteHighlight(id: String) throws {
         locked { state.highlights.removeAll { $0.id == id } }
+    }
+
+    func bookmarks() -> [DocumentBookmark] {
+        locked { state.bookmarks }
+    }
+
+    func addBookmark(page: Int?, href: String?, title: String) throws -> String {
+        let bookmark = DocumentBookmark(
+            id: String(newID("b").suffix(6)).lowercased(), page: page, href: href, title: title, createdMs: nowMs()
+        )
+        locked { state.bookmarks.append(bookmark) }
+        return bookmark.id
+    }
+
+    func removeBookmark(id: String) throws {
+        locked { state.bookmarks.removeAll { $0.id == id } }
     }
 
     func formFields(_ page: Int) throws -> [DocFormField] { [] }

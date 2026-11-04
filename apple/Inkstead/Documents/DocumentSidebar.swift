@@ -4,7 +4,7 @@ import PDFKit
 import SwiftUI
 
 enum DocumentSidebarTab: String, CaseIterable, Identifiable {
-    case contents, pages, notes
+    case contents, pages, bookmarks, notes
 
     var id: String { rawValue }
 
@@ -12,6 +12,7 @@ enum DocumentSidebarTab: String, CaseIterable, Identifiable {
         switch self {
         case .contents: "Contents"
         case .pages: "Pages"
+        case .bookmarks: "Bookmarks"
         case .notes: "Notes"
         }
     }
@@ -29,6 +30,27 @@ struct DocumentSidebar: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                tabRow
+                ScrollView(.horizontal, showsIndicators: false) { tabRow }
+            }
+            .padding(.horizontal, Tokens.Spacing.s3)
+            .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1).padding(.horizontal, Tokens.Spacing.s4) }
+            Group {
+                switch tab {
+                case .contents: OutlineList(model: model)
+                case .pages: PageGrid(model: model)
+                case .bookmarks: BookmarkList(model: model)
+                case .notes: AnnotationList(model: model, onOpenNotesFile: onOpenNotesFile)
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .background(colors.surface)
+    }
+
+    /// The tabs; they scroll sideways at the largest text sizes.
+    private var tabRow: some View {
             HStack(spacing: Tokens.Spacing.s1) {
                 ForEach(DocumentSidebarTab.allCases) { item in
                     Button { tab = item } label: {
@@ -36,8 +58,8 @@ struct DocumentSidebar: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(tab == item ? colors.accent : colors.onSurfaceMuted)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .padding(.horizontal, Tokens.Spacing.s3)
+                            .fixedSize()
+                            .padding(.horizontal, Tokens.Spacing.s2)
                             .frame(minHeight: 42)
                             .overlay(alignment: .bottom) {
                                 Rectangle().fill(tab == item ? colors.accent : .clear).frame(height: 2)
@@ -50,18 +72,6 @@ struct DocumentSidebar: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, Tokens.Spacing.s3)
-            .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1).padding(.horizontal, Tokens.Spacing.s4) }
-            Group {
-                switch tab {
-                case .contents: OutlineList(model: model)
-                case .pages: PageGrid(model: model)
-                case .notes: AnnotationList(model: model, onOpenNotesFile: onOpenNotesFile)
-                }
-            }
-            .frame(maxHeight: .infinity)
-        }
-        .background(colors.surface)
     }
 }
 
@@ -254,7 +264,7 @@ private struct OutlineList: View {
 private struct PageGrid: View {
     @Bindable var model: PDFReaderModel
 
-    enum Filter: Hashable { case all, annotated, chapter }
+    enum Filter: Hashable { case all, annotated, bookmarked, chapter }
 
     @State private var filter: Filter = .all
     @State private var shared: SharedFile?
@@ -266,6 +276,7 @@ private struct PageGrid: View {
         switch filter {
         case .all: Array(0..<model.pageCount)
         case .annotated: (0..<model.pageCount).filter(hasNotes)
+        case .bookmarked: model.bookmarkedPages.sorted()
         case .chapter: chapter.map { Array(model.pages(of: $0)) } ?? Array(0..<model.pageCount)
         }
     }
@@ -273,25 +284,15 @@ private struct PageGrid: View {
     var body: some View {
         VStack(spacing: 0) {
             GoToPageField(model: model)
-            HStack(spacing: Tokens.Spacing.s2) {
-                HStack(spacing: 2) {
-                    chip("All", .all)
-                    chip("Annotated", .annotated)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Tokens.Spacing.s2) {
+                    filters
+                    Spacer(minLength: Tokens.Spacing.s1)
+                    chapterFilter
                 }
-                .padding(3)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
-                Spacer(minLength: Tokens.Spacing.s1)
-                if let chapter {
-                    Button { filter = filter == .chapter ? .all : .chapter } label: {
-                        Text(verbatim: PDFReaderModel.chapterName(chapter.title))
-                            .font(.subheadline.weight(filter == .chapter ? .semibold : .regular))
-                            .foregroundStyle(filter == .chapter ? colors.accent : colors.onSurfaceMuted)
-                            .lineLimit(1)
-                            .frame(minHeight: Tokens.Size.hitTarget)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(filter == .chapter ? .isSelected : [])
-                    .accessibilityIdentifier("pdf.pages.chapter")
+                VStack(alignment: .leading, spacing: 0) {
+                    ScrollView(.horizontal, showsIndicators: false) { filters }
+                    chapterFilter
                 }
             }
             .padding(.horizontal, Tokens.Spacing.s4)
@@ -323,13 +324,41 @@ private struct PageGrid: View {
         }
     }
 
+    private var filters: some View {
+        HStack(spacing: 2) {
+            chip("All", .all)
+            chip("Annotated", .annotated)
+            chip("Bookmarked", .bookmarked)
+        }
+        .padding(3)
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
+    }
+
+    @ViewBuilder
+    private var chapterFilter: some View {
+        if let chapter {
+            Button { filter = filter == .chapter ? .all : .chapter } label: {
+                Text(verbatim: PDFReaderModel.chapterName(chapter.title))
+                    .font(.subheadline.weight(filter == .chapter ? .semibold : .regular))
+                    .foregroundStyle(filter == .chapter ? colors.accent : colors.onSurfaceMuted)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .frame(minHeight: Tokens.Size.hitTarget)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(filter == .chapter ? .isSelected : [])
+            .accessibilityIdentifier("pdf.pages.chapter")
+        }
+    }
+
     private func chip(_ title: LocalizedStringKey, _ value: Filter) -> some View {
         Button { filter = value } label: {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(filter == value ? colors.accent : colors.onSurface)
                 .lineLimit(1)
-                .padding(.horizontal, Tokens.Spacing.s3)
+                .fixedSize()
+                .padding(.horizontal, Tokens.Spacing.s2 + 2)
                 .frame(minHeight: 36)
                 .background(
                     RoundedRectangle(cornerRadius: Tokens.Radius.s + 2, style: .continuous)
@@ -354,7 +383,9 @@ private struct PageGrid: View {
                             .strokeBorder(current ? colors.accent : colors.outline, lineWidth: current ? 2.5 : 1)
                     )
                     .overlay(alignment: .topTrailing) {
-                        if hasNotes(index) {
+                        if model.isBookmarked(index) {
+                            BookmarkRibbon(width: 14).padding(.trailing, 6)
+                        } else if hasNotes(index) {
                             Circle().fill(colors.accent).frame(width: 8, height: 8).padding(4)
                         }
                     }
@@ -367,8 +398,13 @@ private struct PageGrid: View {
         .buttonStyle(.plain)
         .id(index)
         .accessibilityLabel(Text("Page \(index + 1)"))
+        .accessibilityValue(model.isBookmarked(index) ? Text("Bookmarked") : Text(verbatim: ""))
         .accessibilityAddTraits(current ? .isSelected : [])
         .contextMenu {
+            Button { model.toggleBookmark(page: index) } label: {
+                Label(model.isBookmarked(index) ? "Remove bookmark" : "Bookmark page",
+                      systemImage: model.isBookmarked(index) ? "bookmark.slash" : "bookmark")
+            }
             Button { model.copyPageImage(index) } label: { Label("Copy page as image", systemImage: "photo.on.rectangle") }
             Button {
                 if let url = model.exportPage(index) { shared = SharedFile(url: url) }
@@ -419,6 +455,62 @@ struct PDFPageThumbnail: View {
 /// PDFKit pages can be drawn off the main thread.
 struct UncheckedPage: @unchecked Sendable {
     let page: PDFPage
+}
+
+// MARK: - Bookmarks (Nav A1)
+
+private struct BookmarkList: View {
+    @Bindable var model: PDFReaderModel
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(spacing: 0) {
+            GoToPageField(model: model)
+            if model.bookmarks.isEmpty {
+                Text("No bookmarks yet. Tap the bookmark at the top to keep a page.")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, Tokens.Spacing.s4)
+                    .padding(.vertical, Tokens.Spacing.s6)
+                Spacer(minLength: 0)
+            } else {
+                List {
+                    ForEach(model.bookmarks) { bookmark in
+                        let page = bookmark.page ?? 0
+                        Button { model.jump(toPage: page) } label: {
+                            HStack(spacing: Tokens.Spacing.s3) {
+                                BookmarkRibbon(width: 12)
+                                Text(verbatim: bookmark.title)
+                                    .font(.subheadline.weight(page == model.currentPage ? .semibold : .regular))
+                                    .foregroundStyle(page == model.currentPage ? colors.accent : colors.onSurface)
+                                    .lineLimit(2)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Text(verbatim: model.pageLabel(page))
+                                    .font(.subheadline)
+                                    .monospacedDigit()
+                                    .foregroundStyle(colors.onSurfaceMuted)
+                            }
+                            .frame(minHeight: Tokens.Size.hitTarget)
+                            .wholeRowTappable()
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(Color.clear)
+                        .accessibilityLabel(Text(verbatim: bookmark.title) + Text(verbatim: ", ") + Text("Page \(page + 1)"))
+                        .swipeActions {
+                            Button(role: .destructive) { model.remove(bookmark) } label: { Label("Remove bookmark", systemImage: "bookmark.slash") }
+                        }
+                        .contextMenu {
+                            Button(role: .destructive) { model.remove(bookmark) } label: { Label("Remove bookmark", systemImage: "bookmark.slash") }
+                        }
+                    }
+                }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+            }
+        }
+    }
 }
 
 // MARK: - Notes (Nav A4)

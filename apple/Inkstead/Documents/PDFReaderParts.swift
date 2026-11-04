@@ -32,7 +32,9 @@ struct PDFPageStrip: View {
                                             .strokeBorder(current ? colors.accent : colors.outline, lineWidth: current ? 2.5 : 1)
                                     )
                                     .overlay(alignment: .topTrailing) {
-                                        if hasNotes(index) {
+                                        if model.isBookmarked(index) {
+                                            BookmarkRibbon().padding(.trailing, 4)
+                                        } else if hasNotes(index) {
                                             Circle().fill(colors.accent).frame(width: 7, height: 7).padding(4)
                                         }
                                     }
@@ -48,6 +50,7 @@ struct PDFPageStrip: View {
                         .buttonStyle(.plain)
                         .id(index)
                         .accessibilityLabel(Text("Page \(index + 1)"))
+                        .accessibilityValue(model.isBookmarked(index) ? Text("Bookmarked") : Text(verbatim: ""))
                         .accessibilityAddTraits(current ? .isSelected : [])
                     }
                 }
@@ -527,4 +530,31 @@ struct FlashcardSheet: View {
 struct SharedFile: Identifiable {
     let url: URL
     var id: String { url.path(percentEncoded: false) }
+}
+
+/// The red ribbon on a bookmarked page (Read A1, Nav A2).
+struct BookmarkRibbon: View {
+    var width: CGFloat = 10
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        RibbonShape()
+            .fill(colors.danger)
+            .frame(width: width, height: width * 1.5)
+            .accessibilityHidden(true)
+    }
+
+    private struct RibbonShape: Shape {
+        func path(in rect: CGRect) -> Path {
+            var p = Path()
+            p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY - rect.width * 0.4))
+            p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            p.closeSubpath()
+            return p
+        }
+    }
 }

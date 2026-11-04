@@ -22,6 +22,8 @@ final class EpubReaderModel: EpubNavigatorEvents {
     private(set) var page: Int?
     private(set) var chapter: String?
     private(set) var highlights: [DocHighlight] = []
+    /// Bookmarked chapters (DOC-08), by href, kept in `Book.epub.md` by the core.
+    private(set) var bookmarks: [DocumentBookmark] = []
     private(set) var failure: String?
     var activeHighlight: DocHighlight?
     var searchQuery = ""
@@ -75,6 +77,7 @@ final class EpubReaderModel: EpubNavigatorEvents {
         scroll = defaults.object(forKey: book + ".scroll") as? Bool ?? defaults.bool(forKey: "epub.scroll")
         layout = Self.storedLayout(book: book, defaults: defaults)
         highlights = (try? backend.highlights()) ?? []
+        bookmarks = backend.bookmarks().filter { $0.href != nil }
     }
 
     /// The layout picked for this book, else the last one picked for any book.
@@ -290,6 +293,40 @@ final class EpubReaderModel: EpubNavigatorEvents {
         }
     }
 
+    // MARK: Bookmarks
+
+    /// The bookmark of the chapter on screen, if it has one.
+    var currentBookmark: DocumentBookmark? {
+        guard let href = position?.href else { return nil }
+        return bookmarks.first { $0.href.map { Self.sameFile($0, href) } ?? false }
+    }
+
+    /// Bookmarks the chapter on screen under its title, or removes its bookmark.
+    func toggleBookmark() {
+        do {
+            if let bookmark = currentBookmark {
+                try backend.removeBookmark(id: bookmark.id)
+                toast = L10n.tr("Bookmark removed")
+            } else if let href = position?.href {
+                let name = currentChapter?.title ?? chapter ?? self.title
+                try backend.addBookmark(page: nil, href: Self.bare(href), title: name)
+                toast = L10n.tr("Bookmarked")
+            }
+            bookmarks = backend.bookmarks().filter { $0.href != nil }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func remove(_ bookmark: DocumentBookmark) {
+        do {
+            try backend.removeBookmark(id: bookmark.id)
+            bookmarks = backend.bookmarks().filter { $0.href != nil }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     func reloadHighlights() {
         highlights = (try? backend.highlights()) ?? highlights
         navigator?.show(highlights)
@@ -347,6 +384,7 @@ final class EpubReaderModel: EpubNavigatorEvents {
     }
 
     func pullRemoteChanges() {
+        bookmarks = backend.bookmarks().filter { $0.href != nil }
         reloadHighlights()
     }
 }
@@ -617,6 +655,16 @@ struct EpubReaderView: View {
                     .presentationCompactAdaptation(.sheet)
                     .inkThemed()
             }
+            DocBarButton(
+                text: model.currentBookmark == nil ? Text("Bookmark this page") : Text("Remove bookmark"), id: "epub.bookmark"
+            ) {
+                model.toggleBookmark()
+            } content: {
+                Image(systemName: model.currentBookmark == nil ? "bookmark" : "bookmark.fill")
+                    .foregroundStyle(model.currentBookmark == nil ? ink : colors.accent)
+            }
+            .accessibilityAddTraits(model.currentBookmark == nil ? [] : .isSelected)
+            .keyboardShortcut("d", modifiers: .command)
             moreMenu
         }
         .padding(.horizontal, Tokens.Spacing.s3)
@@ -821,13 +869,14 @@ struct EpubNavigatorRepresentable: UIViewControllerRepresentable {
 // MARK: - Contents (ePub A3)
 
 enum EpubSidebarTab: String, CaseIterable, Identifiable {
-    case contents, highlights
+    case contents, highlights, bookmarks
     var id: String { rawValue }
 
     var title: LocalizedStringKey {
         switch self {
         case .contents: "Contents"
         case .highlights: "Highlights"
+        case .bookmarks: "Bookmarks"
         }
     }
 }
@@ -874,8 +923,10 @@ struct EpubContentsPanel: View {
                 } else {
                     results
                 }
-            } else {
+            } else if tab == .highlights {
                 notes
+            } else {
+                bookmarkList
             }
         }
         .background(colors.surface)
@@ -1080,6 +1131,42 @@ struct EpubContentsPanel: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+    }
+
+    private var bookmarkList: some View {
+        List(model.bookmarks) { bookmark in
+            Button {
+                if let href = bookmark.href { model.navigator?.go(toHref: href) }
+                onClose()
+            } label: {
+                HStack(spacing: Tokens.Spacing.s3) {
+                    BookmarkRibbon(width: 12)
+                    Text(verbatim: EpubReaderModel.splitNumber(bookmark.title).rest)
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurface)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(minHeight: Tokens.Size.hitTarget)
+                .wholeRowTappable()
+            }
+            .buttonStyle(.plain)
+            .listRowBackground(Color.clear)
+            .swipeActions {
+                Button(role: .destructive) { model.remove(bookmark) } label: { Label("Remove bookmark", systemImage: "bookmark.slash") }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .overlay {
+            if model.bookmarks.isEmpty {
+                Text("No bookmarks yet. Tap the bookmark at the top to keep a page.")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .multilineTextAlignment(.center)
+                    .padding(Tokens.Spacing.s6)
+            }
+        }
     }
 
     private var notes: some View {

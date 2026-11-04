@@ -390,6 +390,7 @@ struct PDFReaderView: View {
                     Image(systemName: "magnifyingglass")
                 }
                 .keyboardShortcut("f", modifiers: .command)
+                bookmarkButton
                 if splitNote != nil {
                     DocBarButton(label: "Note side by side", id: "pdf.split", isOn: true) {
                         closeSplit()
@@ -411,6 +412,19 @@ struct PDFReaderView: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(colors.outline).frame(height: 1)
         }
+    }
+
+    /// Filled while the page is bookmarked (Read A1).
+    private var bookmarkButton: some View {
+        let on = model.isBookmarked(model.currentPage)
+        return DocBarButton(text: on ? Text("Remove bookmark") : Text("Bookmark this page"), id: "pdf.bookmark") {
+            model.toggleBookmark(page: model.currentPage)
+        } content: {
+            Image(systemName: on ? "bookmark.fill" : "bookmark")
+                .foregroundStyle(on ? colors.accent : colors.onSurface)
+        }
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .keyboardShortcut("d", modifiers: .command)
     }
 
     /// "112 / 486": opens Go to page.
@@ -459,6 +473,10 @@ struct PDFReaderView: View {
                     showsSearch = true
                 } label: { Label("Search", systemImage: "magnifyingglass") }
                 Button { showsExport = true } label: { Label("Share", systemImage: "square.and.arrow.up") }
+                Button { model.toggleBookmark(page: model.currentPage) } label: {
+                    Label(model.isBookmarked(model.currentPage) ? "Remove bookmark" : "Bookmark this page",
+                          systemImage: model.isBookmarked(model.currentPage) ? "bookmark.fill" : "bookmark")
+                }
             }
             Button { askingPage = true } label: { Label("Go to page", systemImage: "arrow.right.doc.on.clipboard") }
             if !isCompact {

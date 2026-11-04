@@ -58,6 +58,17 @@ struct DocHighlight: Identifiable, Hashable {
     var bounds: CGRect { InkGeometry.union(rects) }
 }
 
+/// A bookmark at a PDF page or an EPUB href (DOC-04), kept in `File.pdf.md`.
+struct DocumentBookmark: Identifiable, Hashable {
+    var id: String
+    /// PDF: the page, from 0.
+    var page: Int?
+    /// EPUB: the chapter href.
+    var href: String?
+    var title: String
+    var createdMs: Int64
+}
+
 /// One line of text in reading order, with a rectangle per character run.
 struct DocTextLine: Hashable {
     var text: String
@@ -225,6 +236,10 @@ protocol DocumentBackend: AnyObject {
     func addHighlight(page: Int?, rects: [CGRect], cfi: String?, quote: String, color: String, note: String) throws -> DocHighlight
     func updateHighlight(id: String, color: String, note: String) throws
     func deleteHighlight(id: String) throws
+    func bookmarks() -> [DocumentBookmark]
+    /// Returns the new bookmark's id.
+    @discardableResult func addBookmark(page: Int?, href: String?, title: String) throws -> String
+    func removeBookmark(id: String) throws
     func formFields(_ page: Int) throws -> [DocFormField]
     func setFormValue(fieldID: String, value: String) throws
     /// Ink, highlights and form values into a new file at an absolute path.

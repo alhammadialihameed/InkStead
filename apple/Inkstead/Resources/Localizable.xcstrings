@@ -2261,6 +2261,52 @@
         }
       }
     },
+    "Bookmark removed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark removed"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bladwijzer verwijderd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُزيلت الإشارة المرجعية"
+          }
+        }
+      }
+    },
+    "Bookmark this page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark this page"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bladwijzer voor deze pagina"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة إشارة مرجعية لهذه الصفحة"
+          }
+        }
+      }
+    },
     "Bookmarked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7914,6 +7960,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لا توجد إشارات مرجعية بعد"
+          }
+        }
+      }
+    },
+    "No bookmarks yet. Tap the bookmark at the top to keep a page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No bookmarks yet. Tap the bookmark at the top to keep a page."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen bladwijzers. Tik bovenaan op de bladwijzer om een pagina te bewaren."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا إشارات مرجعية بعد. انقر الإشارة في الأعلى لحفظ صفحة."
           }
         }
       }

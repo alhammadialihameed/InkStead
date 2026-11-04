@@ -97,6 +97,9 @@ final class PDFReaderModel {
 
     private(set) var outline: [DocOutlineItem] = []
     private(set) var highlights: [DocHighlight] = []
+    /// Bookmarked pages (DOC-04), kept in `File.pdf.md` by the core.
+    private(set) var bookmarks: [DocumentBookmark] = []
+    private(set) var bookmarkedPages: Set<Int> = []
     private(set) var highlightsByPage: [Int: [DocHighlight]] = [:]
     var textSelection: PDFTextSelection?
     var activeHighlight: DocHighlight?
@@ -178,6 +181,7 @@ final class PDFReaderModel {
                 guard let self else { return }
                 self.outline = outline.isEmpty ? self.pdfKitOutline() : outline
                 self.setHighlights(highlights)
+                self.reloadBookmarks()
                 self.fieldsByPage.merge(fields) { _, new in new }
                 self.hasForm = !fields.isEmpty
                 if !widths.isEmpty { self.display?.reloadLayout() }
@@ -697,6 +701,46 @@ final class PDFReaderModel {
         toast = L10n.tr("Copied with a link to p. \(area.page + 1)")
     }
 
+    // MARK: Bookmarks (DOC-04, flow 4 Read A1 and Nav A1)
+
+    func reloadBookmarks() {
+        bookmarks = backend.bookmarks().filter { $0.page != nil }.sorted { ($0.page ?? 0) < ($1.page ?? 0) }
+        bookmarkedPages = Set(bookmarks.compactMap(\.page))
+    }
+
+    func isBookmarked(_ page: Int) -> Bool { bookmarkedPages.contains(page) }
+
+    /// Bookmarks the page under its section's title, or removes its bookmark.
+    func toggleBookmark(page: Int) {
+        do {
+            let existing = bookmarks.filter { $0.page == page }
+            if existing.isEmpty {
+                let title = section(forPage: page).map { $0.title.replacingOccurrences(of: "  ", with: " ") }
+                    ?? L10n.tr("Page \(page + 1)")
+                try backend.addBookmark(page: page, href: nil, title: title)
+                toast = L10n.tr("Bookmarked")
+            } else {
+                for bookmark in existing { try backend.removeBookmark(id: bookmark.id) }
+                toast = L10n.tr("Bookmark removed")
+            }
+            reloadBookmarks()
+            display?.refreshOverlays(pages: [page])
+            scheduleSave()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func remove(_ bookmark: DocumentBookmark) {
+        do {
+            try backend.removeBookmark(id: bookmark.id)
+            reloadBookmarks()
+            scheduleSave()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     // MARK: Pages menu (flow 4, Nav A2)
 
     /// The page with its ink as a picture on the clipboard.
@@ -795,6 +839,7 @@ final class PDFReaderModel {
     func pullRemoteChanges() {
         for ink in inkPages.values { _ = ink.takeRemoteChange() }
         setHighlights((try? backend.highlights()) ?? highlights)
+        reloadBookmarks()
         fieldsByPage = [:]
         display?.refreshOverlays(pages: nil)
     }
