@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -36,8 +38,8 @@ import org.inkstead.app.knowledge.Callouts
 import org.inkstead.app.library.TextEdit
 
 /**
- * The M6 part of the formatting bar: callout, formula, diagram, columns, code, a handwriting
- * block (when the ink side registered one) and the task date picker on a task line.
+ * The block group of the formatting bar (flow 3): callout, code block, math and table, then the
+ * handwriting block, and the task's date and reminder while the cursor is on a task.
  */
 @Composable
 fun RichFormatButtons(
@@ -46,59 +48,120 @@ fun RichFormatButtons(
     onAction: ((TextEdit) -> TextEdit) -> Unit,
     onTaskDate: (() -> Unit)?,
 ) {
-    val ink = LocalInkColors.current
     var callouts by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(1.dp).heightIn(min = 24.dp).background(ink.outline))
-        if (onTaskDate != null) {
-            RichButton(R.drawable.ic_kb_clock, stringResource(R.string.kb_task_date), "taskDate", onClick = onTaskDate)
-        }
+        BarDivider()
         Box {
-            RichButton(R.drawable.ic_callout_pencil, stringResource(R.string.kb_insert_callout), "insertCallout") { callouts = true }
-            InkDropdownMenu(expanded = callouts, onDismissRequest = { callouts = false }) {
-                calloutChoices(env).forEach { type ->
-                    val (resolved, _) = Callouts.resolve(type.name, calloutChoices(env))
-                    val color = Callouts.parseColor(resolved.color)?.let { Color(it) } ?: ink.accent
-                    DropdownMenuItem(
-                        leadingIcon = {
-                            Icon(painterResource(calloutIcon(resolved.icon)), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-                        },
-                        text = { Text(Callouts.defaultTitle(type.name)) },
-                        onClick = {
-                            callouts = false
-                            onAction { BlockInsert.callout(it, type.name) }
-                        },
-                        modifier = Modifier.testTag("callout-${type.name}"),
-                    )
-                }
-            }
+            RichButton(R.drawable.ic_info, stringResource(R.string.kb_insert_callout), "insertCallout") { callouts = true }
+            CalloutMenu(env, callouts, onDismiss = { callouts = false }) { type -> onAction { BlockInsert.callout(it, type) } }
         }
-        RichButton(R.drawable.ic_kb_math, stringResource(R.string.kb_insert_math), "insertMath") { onAction(BlockInsert::math) }
-        RichButton(R.drawable.ic_kb_diagram, stringResource(R.string.kb_insert_diagram), "insertDiagram") { onAction(BlockInsert::mermaid) }
-        RichButton(R.drawable.ic_kb_columns, stringResource(R.string.kb_insert_columns), "insertColumns") { onAction { BlockInsert.columns(it, 2) } }
         RichButton(R.drawable.ic_code, stringResource(R.string.kb_insert_code), "insertCode") { onAction { BlockInsert.code(it, "") } }
+        RichButton(R.drawable.ic_kb_math, stringResource(R.string.format_math), "insertMath") { onAction(BlockInsert::math) }
+        RichButton(R.drawable.ic_kb_table, stringResource(R.string.cv_insert_table), "insertTable") { onAction(BlockInsert::table) }
         InkBlockHost.create?.let { create ->
-            RichButton(R.drawable.ic_kb_pen, stringResource(R.string.kb_handwriting), "insertInk") {
+            BarDivider()
+            RichButton(R.drawable.ic_kb_pen, stringResource(R.string.cv_inkblock_label), "insertInk") {
                 val embed = runCatching { create(notePath) }.getOrNull()
                 if (embed != null) onAction { BlockInsert.inkBlock(it, embed) }
             }
         }
+        if (onTaskDate != null) {
+            BarDivider()
+            RichButton(R.drawable.ic_kb_clock, stringResource(R.string.kb_task_date), "taskDate", onClick = onTaskDate)
+        }
+    }
+}
+
+/** A thin rule between the formatting bar's groups. */
+@Composable
+fun BarDivider() {
+    Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(24.dp).background(LocalInkColors.current.outline))
+}
+
+@Composable
+private fun CalloutMenu(env: BlockEnv?, expanded: Boolean, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    val ink = LocalInkColors.current
+    InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        calloutChoices(env).forEach { type ->
+            val (resolved, _) = Callouts.resolve(type.name, calloutChoices(env))
+            val color = Callouts.parseColor(resolved.color)?.let { Color(it) } ?: ink.accent
+            DropdownMenuItem(
+                leadingIcon = {
+                    Icon(painterResource(calloutIcon(resolved.icon)), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+                },
+                text = { Text(Callouts.defaultTitle(type.name)) },
+                onClick = {
+                    onDismiss()
+                    onPick(type.name)
+                },
+                modifier = Modifier.testTag("callout-${type.name}"),
+            )
+        }
+    }
+}
+
+/**
+ * The "+" button of the title bar (flow 3): handwriting block, table, callout, math block, code
+ * block, diagram, columns and a template.
+ */
+@Composable
+fun InsertMenuButton(
+    env: BlockEnv?,
+    notePath: String,
+    onAction: ((TextEdit) -> TextEdit) -> Unit,
+    onTemplate: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    var callouts by remember { mutableStateOf(false) }
+    Box {
+        RichButton(R.drawable.ic_plus, stringResource(R.string.insert_menu), "insertMenu") { open = true }
+        InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            @Composable
+            fun item(icon: Int, label: Int, tag: String, action: () -> Unit) {
+                DropdownMenuItem(
+                    leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                    text = { Text(stringResource(label)) },
+                    onClick = {
+                        open = false
+                        action()
+                    },
+                    modifier = Modifier.testTag(tag),
+                )
+            }
+            InkBlockHost.create?.let { create ->
+                item(R.drawable.ic_kb_pen, R.string.cv_inkblock_label, "menuInk") {
+                    val embed = runCatching { create(notePath) }.getOrNull()
+                    if (embed != null) onAction { BlockInsert.inkBlock(it, embed) }
+                }
+            }
+            item(R.drawable.ic_kb_table, R.string.cv_insert_table, "menuTable") { onAction(BlockInsert::table) }
+            item(R.drawable.ic_info, R.string.kb_insert_callout, "menuCallout") { callouts = true }
+            item(R.drawable.ic_kb_math, R.string.insert_math_block, "menuMath") { onAction(BlockInsert::math) }
+            item(R.drawable.ic_code, R.string.kb_insert_code, "menuCode") { onAction { BlockInsert.code(it, "") } }
+            item(R.drawable.ic_kb_diagram, R.string.kb_insert_diagram, "menuDiagram") { onAction(BlockInsert::mermaid) }
+            item(R.drawable.ic_kb_columns, R.string.kb_insert_columns, "menuColumns") { onAction { BlockInsert.columns(it, 2) } }
+            item(R.drawable.ic_kb_template, R.string.kb_insert_template, "menuTemplate", onTemplate)
+        }
+        CalloutMenu(env, callouts, onDismiss = { callouts = false }) { type -> onAction { BlockInsert.callout(it, type) } }
     }
 }
 
 @Composable
-private fun RichButton(icon: Int, label: String, tag: String, onClick: () -> Unit) {
+fun RichButton(icon: Int, label: String, tag: String, pressed: Boolean = false, onClick: () -> Unit) {
     val ink = LocalInkColors.current
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(11.dp)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .heightIn(min = 44.dp)
             .widthIn(min = 44.dp)
+            .clip(shape)
+            .background(if (pressed) ink.accentContainer else Color.Transparent, shape)
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
-            .padding(horizontal = Spacing.s2)
+            .padding(horizontal = 6.dp)
             .testTag(tag),
     ) {
-        Icon(painterResource(icon), contentDescription = label, tint = ink.onSurface, modifier = Modifier.size(22.dp))
+        Icon(painterResource(icon), contentDescription = label, tint = if (pressed) ink.onAccentContainer else ink.onSurface, modifier = Modifier.size(22.dp))
     }
 }
 

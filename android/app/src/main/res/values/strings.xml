@@ -649,4 +649,19 @@
     <string name="section_shown">%1$s, %2$d shown</string>
     <string name="study_tap_to_turn">Tap the card to turn it</string>
     <string name="study_scratch_hint">Write your answer here with the pen or a finger first</string>
+    <plurals name="link_matches">
+        <item quantity="one">%d match</item>
+        <item quantity="other">%d matches</item>
+    </plurals>
+    <string name="link_create_in">in %1$s</string>
+    <string name="link_tap_hint">Tap a note to link it</string>
+    <string name="format_more">More formatting</string>
+    <string name="info_tasks_done">%1$d of %2$d done</string>
+    <string name="format_math">Math</string>
+    <string name="insert_math_block">Math block</string>
+    <string name="info_edit_yaml">Edit as YAML</string>
+    <string name="info_details">Details</string>
+    <string name="info_words">Words</string>
+    <string name="info_links_out">Links out</string>
+    <string name="insert_menu">Insert</string>
 </resources>

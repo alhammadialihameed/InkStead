@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
@@ -52,6 +54,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -64,13 +68,19 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -354,6 +364,9 @@ private fun NoteEditor(
         null
     }
     val queryText = query?.let { value.text.substring(it) }
+    // Cancel closes the picker for this link; a new `[[` opens it again.
+    var dismissedAt by remember { mutableStateOf(-1) }
+    LaunchedEffect(query) { if (query == null) dismissedAt = -1 }
     LaunchedEffect(queryText) {
         if (queryText == null) {
             suggestions = emptyList()
@@ -562,6 +575,13 @@ private fun NoteEditor(
         runCatching { focus.requestFocus() }
     }
 
+    /** "Edit as YAML": the source view, at the front matter. */
+    fun editYaml() {
+        infoOpen = false
+        setView(NoteView.Source)
+        jump(0)
+    }
+
     BoxWithConstraints(
         modifier
             .fillMaxSize()
@@ -588,6 +608,16 @@ private fun NoteEditor(
                 onUndo = ::undo,
                 onRedo = ::redo,
                 onView = ::setView,
+                insert = {
+                    if (view != NoteView.Reading) {
+                        InsertMenuButton(
+                            env = blockEnv,
+                            notePath = path,
+                            onAction = { action -> apply(action(current())) },
+                            onTemplate = { insertingTemplate = true },
+                        )
+                    }
+                },
                 extra = {
                     NoteMoreMenu(
                         onInsertTemplate = if (view != NoteView.Reading) ({ insertingTemplate = true }) else null,
@@ -732,13 +762,15 @@ private fun NoteEditor(
                             }
                         }
                         AnimatedVisibility(
-                            visible = suggestions.isNotEmpty() || queryText != null,
+                            visible = (suggestions.isNotEmpty() || queryText != null) && query?.first != dismissedAt,
                             enter = inkSlideIn(InkEdge.Bottom),
                             exit = inkSlideOut(InkEdge.Bottom),
                         ) {
                             LinkSuggestions(
                                 query = queryText.orEmpty(),
+                                folder = LibraryPaths.parentOf(path),
                                 items = suggestions,
+                                onCancel = { dismissedAt = query?.first ?: -1 },
                                 onPick = { complete(linkName(it)) },
                                 onCreate = { name ->
                                     scope.launch {
@@ -757,6 +789,9 @@ private fun NoteEditor(
                             tag = tagAt(value.text, spans, value.selection.start),
                             onOpenLink = ::openTarget,
                             onTag = navigation.onTag,
+                            headingLevel = headingLevelAt(value.text, value.selection.start),
+                            onTask = taskLine != null,
+                            linking = queryText != null,
                             modifier = Modifier.imePadding(),
                             extra = {
                                 org.inkstead.app.workspace.TextDragHandle(value.text.substring(minOf(value.selection.start, value.selection.end), maxOf(value.selection.start, value.selection.end)))
@@ -773,8 +808,8 @@ private fun NoteEditor(
                 }
                 if (wide && infoOpen && info != null) {
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                    Column(Modifier.width(320.dp).fillMaxHeight()) {
-                        InfoTabs(infoTab) { infoTab = it }
+                    Column(Modifier.width(340.dp).fillMaxHeight()) {
+                        InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false })
                         if (infoTab == InfoTab.Graph) {
                             GraphPanel(
                                 repository, path, onOpen = ::openGraphNode, onExpand = { graphFullScreen = true },
@@ -786,6 +821,7 @@ private fun NoteEditor(
                                 onOpenRef = { navigation.onOpenPath(it.sourcePath, it.line) },
                                 onTag = navigation.onTag,
                                 onLinkMention = ::linkMention,
+                                onEditYaml = ::editYaml,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -850,7 +886,7 @@ private fun NoteEditor(
                 onDismissRequest = { infoOpen = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             ) {
-                InfoTabs(infoTab) { infoTab = it }
+                InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false })
                 if (infoTab == InfoTab.Graph) {
                     GraphPanel(
                         repository, path,
@@ -870,6 +906,7 @@ private fun NoteEditor(
                         },
                         onTag = navigation.onTag,
                         onLinkMention = ::linkMention,
+                        onEditYaml = ::editYaml,
                         modifier = Modifier.heightIn(max = 560.dp),
                     )
                 }
@@ -901,6 +938,14 @@ private fun NoteEditor(
     }
 }
 
+/** The level of the heading on the cursor's line, 0 when it is no heading. */
+private fun headingLevelAt(text: String, offset: Int): Int {
+    val start = MarkdownEditing.lineStart(text, offset.coerceIn(0, text.length))
+    var n = 0
+    while (start + n < text.length && text[start + n] == '#') n++
+    return if (n in 1..6 && start + n < text.length && text[start + n] == ' ') n else 0
+}
+
 /** The tag under the cursor ("a/b"), for the formatting bar's chip. */
 private fun tagAt(text: String, spans: List<MdSpan>, offset: Int): String? =
     spans.firstOrNull { it.kind == MdSpanKind.Tag && offset in it.start..it.end && it.end <= text.length }
@@ -928,7 +973,17 @@ private fun rememberNoteInfo(
             .map { it.trim().removePrefix("#") }
         (inText + inProperties).filter { it.isNotEmpty() }.distinct()
     }
-    return NoteInfo(properties, tags, refs.first, refs.second, path)
+    // Details: words outside the front matter, tasks and links out, from the core's spans.
+    val counts = remember(text, spans) {
+        val front = spans.firstOrNull { it.kind == MdSpanKind.FrontMatter && it.end <= text.length }
+        val body = if (front != null) text.removeRange(front.start, front.end) else text
+        val words = body.split(Regex("\\s+")).count { w -> w.any { it.isLetterOrDigit() } }
+        val done = spans.count { it.kind == MdSpanKind.TaskDone }
+        val open = spans.count { it.kind == MdSpanKind.TaskOpen }
+        val links = spans.count { it.kind == MdSpanKind.Link || it.kind == MdSpanKind.Wikilink || it.kind == MdSpanKind.Embed }
+        intArrayOf(words, done, done + open, links)
+    }
+    return NoteInfo(properties, tags, refs.first, refs.second, path, counts[0], counts[1], counts[2], counts[3])
 }
 
 @Composable
@@ -947,11 +1002,17 @@ private fun NoteTitleBar(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onView: (NoteView) -> Unit,
+    insert: @Composable () -> Unit = {},
     extra: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     var viewMenu by remember { mutableStateOf(false) }
+    val views = listOf(
+        NoteView.Live to R.string.view_live,
+        NoteView.Source to R.string.view_source,
+        NoteView.Reading to R.string.view_reading,
+    )
     // On a phone (M9) the outline is in the view menu, redo shows once there is something to
     // redo and the buttons sit closer, so the title keeps some room.
     Row(
@@ -959,7 +1020,8 @@ private fun NoteTitleBar(
         horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(60.dp)
+            // 60 high, taller when the text size needs it.
+            .heightIn(min = 60.dp)
             .background(ink.surface)
             .padding(horizontal = if (compact) Spacing.s1 else Spacing.s3),
     ) {
@@ -987,47 +1049,81 @@ private fun NoteTitleBar(
         if (!compact || canRedo) {
             BarButton(R.drawable.ic_redo, R.string.redo, enabled = canRedo, onClick = onRedo, tag = "noteRedo")
         }
-        Box {
-            BarButton(
-                when (view) {
-                    NoteView.Source -> R.drawable.ic_code
-                    NoteView.Live -> R.drawable.ic_text
-                    NoteView.Reading -> R.drawable.ic_eye
-                },
-                R.string.view_mode,
-                onClick = { viewMenu = true },
-                tag = "viewMode",
-            )
-            InkDropdownMenu(expanded = viewMenu, onDismissRequest = { viewMenu = false }) {
-                listOf(
-                    NoteView.Source to R.string.view_source,
-                    NoteView.Live to R.string.view_live,
-                    NoteView.Reading to R.string.view_reading,
-                ).forEach { (mode, label) ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(label)) },
-                        trailingIcon = { if (mode == view) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-                        onClick = {
-                            viewMenu = false
-                            onView(mode)
-                        },
-                        modifier = Modifier.testTag("view-${mode.name}"),
-                    )
+        // The views as a menu on a phone and at the largest text sizes, where the track would
+        // push the title out of the bar.
+        if (!compact && LocalDensity.current.fontScale < 1.5f) {
+            BarDivider()
+            // The views on a sunken track, the open one raised (flow 3).
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier
+                    .background(ink.surfaceSunken, RoundedCornerShape(11.dp))
+                    .padding(3.dp)
+                    .testTag("viewMode"),
+            ) {
+                views.forEach { (mode, label) ->
+                    val selected = mode == view
+                    val shape = RoundedCornerShape(8.dp)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .heightIn(min = 32.dp)
+                            .then(if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
+                            .clip(shape)
+                            .selectable(selected = selected, role = Role.Tab) { onView(mode) }
+                            .padding(horizontal = Spacing.s3)
+                            .testTag("view-${mode.name}"),
+                    ) {
+                        Text(
+                            stringResource(label),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (selected) ink.accent else ink.onSurface,
+                            maxLines = 1,
+                        )
+                    }
                 }
-                if (compact) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.outline)) },
-                        trailingIcon = { if (outlineOpen) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-                        onClick = {
-                            viewMenu = false
-                            onOutline()
-                        },
-                        modifier = Modifier.testTag("toggleOutline"),
-                    )
+            }
+        } else {
+            Box {
+                BarButton(
+                    when (view) {
+                        NoteView.Source -> R.drawable.ic_code
+                        NoteView.Live -> R.drawable.ic_text
+                        NoteView.Reading -> R.drawable.ic_eye
+                    },
+                    R.string.view_mode,
+                    onClick = { viewMenu = true },
+                    tag = "viewMode",
+                )
+                InkDropdownMenu(expanded = viewMenu, onDismissRequest = { viewMenu = false }) {
+                    views.forEach { (mode, label) ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(label)) },
+                            trailingIcon = { if (mode == view) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                            onClick = {
+                                viewMenu = false
+                                onView(mode)
+                            },
+                            modifier = Modifier.testTag("view-${mode.name}"),
+                        )
+                    }
+                    if (compact) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.outline)) },
+                            trailingIcon = { if (outlineOpen) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                            onClick = {
+                                viewMenu = false
+                                onOutline()
+                            },
+                            modifier = Modifier.testTag("toggleOutline"),
+                        )
+                    }
                 }
             }
         }
+        insert()
         BarButton(R.drawable.ic_info, R.string.note_info, pressed = infoOpen, onClick = onInfo, tag = "toggleInfo")
+        if (!compact) BarDivider()
         extra()
     }
 }
@@ -1049,54 +1145,135 @@ private fun BarButton(icon: Int, label: Int, enabled: Boolean = true, pressed: B
     }
 }
 
-/** The note picker for `[[`: matching notes, and "Create note" for a new name. */
+/**
+ * The note picker for `[[`, as flow 3 draws it: the count, the typed part of each name in bold
+ * accent, the first match marked, "Create note" with its folder, and Cancel.
+ */
 @Composable
-private fun LinkSuggestions(query: String, items: List<LibraryItem>, onPick: (LibraryItem) -> Unit, onCreate: (String) -> Unit) {
+private fun LinkSuggestions(
+    query: String,
+    folder: String,
+    items: List<LibraryItem>,
+    onPick: (LibraryItem) -> Unit,
+    onCreate: (String) -> Unit,
+    onCancel: () -> Unit,
+) {
     val ink = LocalInkColors.current
+    val context = LocalContext.current
     val name = LibraryPaths.cleanName(query)
-    Surface(color = ink.surfaceRaised, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth().testTag("linkSuggestions")) {
-        Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
-            Text(
-                stringResource(R.string.link_to_note),
-                style = MaterialTheme.typography.labelMedium,
-                color = ink.onSurfaceMuted,
-                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
-            )
-            items.forEach { item ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(role = Role.Button) { onPick(item) }
-                        .heightIn(min = 44.dp)
-                        .padding(horizontal = Spacing.s4),
-                ) {
-                    Icon(painterResource(iconFor(item.kind, item.path)), contentDescription = null, tint = ink.onSurfaceMuted)
-                    Text(item.name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, modifier = Modifier.weight(1f))
-                    Text(folderLabel(LocalContext.current, item.parent), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
+    val rowShape = RoundedCornerShape(10.dp)
+    Box(Modifier.fillMaxWidth().padding(horizontal = Spacing.s3), contentAlignment = Alignment.Center) {
+        Surface(
+            color = ink.surfaceRaised,
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
+            shadowElevation = 8.dp,
+            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().testTag("linkSuggestions"),
+        ) {
+            Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(6.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp)) {
+                    Text(stringResource(R.string.link_to_note), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
+                    Text(
+                        pluralStringResource(R.plurals.link_matches, items.size, items.size),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ink.onSurfaceMuted,
+                    )
                 }
-            }
-            if (name != null && items.none { it.name.equals(name, ignoreCase = true) }) {
+                items.forEachIndexed { index, item ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(rowShape)
+                            .background(if (index == 0) ink.accentContainer.copy(alpha = 0.55f) else Color.Transparent, rowShape)
+                            .clickable(role = Role.Button) { onPick(item) }
+                            .heightIn(min = 44.dp)
+                            .padding(horizontal = 10.dp),
+                    ) {
+                        Icon(painterResource(iconFor(item.kind, item.path)), contentDescription = null, tint = if (index == 0) ink.accent else ink.onSurfaceMuted)
+                        Text(
+                            matched(item.name, query, ink.accent),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = ink.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(folderLabel(context, item.parent), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
+                    }
+                }
+                if (name != null && items.none { it.name.equals(name, ignoreCase = true) }) {
+                    HorizontalDivider(color = ink.outline, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(rowShape)
+                            .clickable(role = Role.Button) { onCreate(name) }
+                            .heightIn(min = 44.dp)
+                            .padding(horizontal = 10.dp)
+                            .testTag("createLinked"),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.onSurfaceMuted)
+                        Text(
+                            stringResource(R.string.create_note_named, isolate(name)),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = ink.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            stringResource(R.string.link_create_in, folderLabel(context, folder)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ink.onSurfaceMuted,
+                            maxLines = 1,
+                        )
+                    }
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(role = Role.Button) { onCreate(name) }
-                        .heightIn(min = 44.dp)
-                        .padding(horizontal = Spacing.s4)
-                        .testTag("createLinked"),
+                    modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp),
                 ) {
-                    Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.accent)
-                    Text(stringResource(R.string.create_note_named, isolate(name)), style = MaterialTheme.typography.bodyLarge, color = ink.accent)
+                    Text(stringResource(R.string.link_tap_hint), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .clickable(role = Role.Button, onClick = onCancel)
+                            .padding(horizontal = 4.dp)
+                            .testTag("linkCancel"),
+                    ) {
+                        Text(
+                            stringResource(R.string.cancel),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = ink.onSurface,
+                            modifier = Modifier
+                                .background(ink.surfaceSunken.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/** The formatting bar above the keyboard (MD-01): the common actions, plus link and tag chips. */
+/** [name] with the first match of [query] in bold [accent]. */
+private fun matched(name: String, query: String, accent: Color): androidx.compose.ui.text.AnnotatedString {
+    val q = query.trim()
+    val at = if (q.isEmpty()) -1 else name.indexOf(q, ignoreCase = true)
+    return androidx.compose.ui.text.buildAnnotatedString {
+        append(name)
+        if (at >= 0) addStyle(androidx.compose.ui.text.SpanStyle(color = accent, fontWeight = FontWeight.Bold), at, at + q.length)
+    }
+}
+
+/**
+ * The floating formatting bar (MD-01, flow 3): heading, bold, italic and link to a note; list,
+ * task and quote; then [extra] (the blocks). Strikethrough, highlight, code, web link and
+ * numbered list are under "More formatting" at the end. The link and tag chips come first.
+ */
 @Composable
 private fun FormattingBar(
     onAction: ((TextEdit) -> TextEdit) -> Unit,
@@ -1104,19 +1281,29 @@ private fun FormattingBar(
     tag: String?,
     onOpenLink: (String) -> Unit,
     onTag: (String) -> Unit,
+    headingLevel: Int,
+    onTask: Boolean,
+    linking: Boolean,
     modifier: Modifier = Modifier,
     extra: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
-    Surface(color = ink.surfaceRaised, modifier = modifier.fillMaxWidth().testTag("formattingBar")) {
-        Column {
-            HorizontalDivider(color = ink.outline)
+    val shape = RoundedCornerShape(18.dp)
+    var more by remember { mutableStateOf(false) }
+    Box(modifier.fillMaxWidth().padding(horizontal = Spacing.s3, vertical = Spacing.s2), contentAlignment = Alignment.Center) {
+        Surface(
+            color = ink.surfaceRaised,
+            shape = shape,
+            border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
+            shadowElevation = 6.dp,
+            modifier = Modifier.testTag("formattingBar"),
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier
-                    .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = Spacing.s2),
+                    .padding(horizontal = Spacing.s2, vertical = 6.dp),
             ) {
                 if (link != null) {
                     Chip(stringResource(R.string.open_link, isolate(link))) { onOpenLink(link) }
@@ -1124,38 +1311,87 @@ private fun FormattingBar(
                 if (tag != null) {
                     Chip(isolate("#$tag")) { onTag(tag) }
                 }
-                FormatButton("H", R.string.format_heading) { onAction(MarkdownEditing::cycleHeading) }
-                FormatButton("B", R.string.format_bold) { onAction { MarkdownEditing.wrap(it, "**") } }
-                FormatButton("I", R.string.format_italic) { onAction { MarkdownEditing.wrap(it, "*") } }
-                FormatButton("S", R.string.format_strike) { onAction { MarkdownEditing.wrap(it, "~~") } }
-                FormatButton("==", R.string.format_highlight) { onAction { MarkdownEditing.wrap(it, "==") } }
-                FormatButton("`", R.string.format_code) { onAction { MarkdownEditing.wrap(it, "`") } }
-                FormatButton("[ ]( )", R.string.format_link) { onAction(MarkdownEditing::insertLink) }
-                FormatButton("[[ ]]", R.string.format_wikilink) { onAction(MarkdownEditing::insertWikilink) }
-                FormatButton("☐", R.string.format_task) { onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") } }
-                FormatButton("•", R.string.format_bullets) { onAction { MarkdownEditing.toggleLinePrefix(it, "- ") } }
-                FormatButton("1.", R.string.format_numbers) { onAction { MarkdownEditing.toggleLinePrefix(it, "1. ") } }
-                FormatButton("❝", R.string.format_quote) { onAction { MarkdownEditing.toggleLinePrefix(it, "> ") } }
+                FormatButton(if (headingLevel > 0) "H$headingLevel" else "H", R.string.format_heading, pressed = headingLevel > 0, family = ReadingFont) {
+                    onAction(MarkdownEditing::cycleHeading)
+                }
+                FormatButton("B", R.string.format_bold, weight = FontWeight.ExtraBold) { onAction { MarkdownEditing.wrap(it, "**") } }
+                FormatButton("I", R.string.format_italic, family = ReadingFont, italic = true) { onAction { MarkdownEditing.wrap(it, "*") } }
+                FormatButton("[[ ]]", R.string.format_wikilink, pressed = linking, family = FontFamily.Monospace) {
+                    onAction(MarkdownEditing::insertWikilink)
+                }
+                BarDivider()
+                RichButton(R.drawable.ic_list, stringResource(R.string.format_bullets), "fmtBullets") {
+                    onAction { MarkdownEditing.toggleLinePrefix(it, "- ") }
+                }
+                RichButton(R.drawable.ic_kb_checklist, stringResource(R.string.format_task), "fmtTask", pressed = onTask) {
+                    onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") }
+                }
+                RichButton(R.drawable.ic_callout_quote, stringResource(R.string.format_quote), "fmtQuote") {
+                    onAction { MarkdownEditing.toggleLinePrefix(it, "> ") }
+                }
                 extra()
+                Box {
+                    RichButton(R.drawable.ic_more, stringResource(R.string.format_more), "fmtMore") { more = true }
+                    InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                        listOf<Pair<Int, (TextEdit) -> TextEdit>>(
+                            R.string.format_strike to { e: TextEdit -> MarkdownEditing.wrap(e, "~~") },
+                            R.string.format_highlight to { e: TextEdit -> MarkdownEditing.wrap(e, "==") },
+                            R.string.format_code to { e: TextEdit -> MarkdownEditing.wrap(e, "`") },
+                            R.string.format_link to { e: TextEdit -> MarkdownEditing.insertLink(e) },
+                            R.string.format_numbers to { e: TextEdit -> MarkdownEditing.toggleLinePrefix(e, "1. ") },
+                        ).forEach { (label, action) ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(label)) },
+                                onClick = {
+                                    more = false
+                                    onAction(action)
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
+/** A text button of the formatting bar: 40 high with 11 corners, on the accent container while it applies. */
 @Composable
-private fun FormatButton(symbol: String, label: Int, onClick: () -> Unit) {
+private fun FormatButton(
+    symbol: String,
+    label: Int,
+    pressed: Boolean = false,
+    family: FontFamily? = null,
+    weight: FontWeight = FontWeight.SemiBold,
+    italic: Boolean = false,
+    onClick: () -> Unit,
+) {
     val ink = LocalInkColors.current
     val description = stringResource(label)
+    val shape = RoundedCornerShape(11.dp)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .heightIn(min = 44.dp)
             .widthIn(min = 44.dp)
+            .clip(shape)
+            .background(if (pressed) ink.accentContainer else Color.Transparent, shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = description }
-            .padding(horizontal = Spacing.s2),
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                selected = pressed
+            }
+            .padding(horizontal = 6.dp),
     ) {
-        Text(symbol, style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+        Text(
+            symbol,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = family,
+                fontWeight = weight,
+                fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
+            ),
+            color = if (pressed) ink.onAccentContainer else ink.onSurface,
+        )
     }
 }
 

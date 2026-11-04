@@ -6,8 +6,8 @@ import org.inkstead.app.library.MarkdownEditing
 import org.inkstead.app.library.TextEdit
 
 /**
- * The formatting bar's M6 inserts: callouts, formulas, columns, code blocks and handwriting
- * blocks. Each takes the text with its selection and returns the new text and cursor. Blocks
+ * The formatting bar's and the Insert menu's blocks: callouts, formulas, tables, columns, code
+ * blocks and handwriting blocks. Each takes the text with its selection and returns the new text and cursor. Blocks
  * go on lines of their own, so they never join the paragraph around them.
  */
 object BlockInsert {
@@ -77,6 +77,12 @@ object BlockInsert {
         val inner = edit.text.substring(edit.selMin, edit.selMax).trimEnd('\n')
         val open = "```$lang\n"
         return block(edit, "$open$inner\n```", open.length + inner.length)
+    }
+
+    /** A table of two columns and one empty row, the cursor in its first cell. */
+    fun table(edit: TextEdit): TextEdit {
+        val head = "| Column | Column |\n| --- | --- |\n| "
+        return block(edit, "$head |  |", head.length)
     }
 
     /** A Mermaid diagram with a small start, so the preview shows something right away. */
