@@ -134,6 +134,30 @@ and tested with hypium only. At the largest sizes the iPad's lasso bar and count
 standard size (the Large Content Viewer shows the names); the title bar of the editor still runs over its context
 line there, as before this round.
 
+## Made the same in round 5 (flow 4)
+
+Laid next to the PDF and ePub boards of flow 4 (Read A1 with A3 always available, Mark A1, Nav A1 to A4, Margin
+A1 to A4, ePub A1 to A4), with a 40-page PDF that has an outline and a ten-chapter ePub with a footnote.
+
+| Area | Was | Now |
+|---|---|---|
+| PDF title bar (flow 4, Read A1) | The page number in the title, the pens in the bar, no page field. | Library, the sidebar, "Chapter 4 · Page 21 of 40" over the title in the reading face (the chapter only when the PDF has an outline), the "21 / 40" page field that opens Go to page, undo and redo, then Annotate, Search, Bookmark, Share and More. In a narrow pane the page field and Share move into More. |
+| Pen tray (flow 4, Read A1) | The pens in the title bar. | Annotate brings up the tray at the foot of the page: ballpoint, fountain pen, pencil, highlighter, eraser, the excerpt pen, three quick colors and the color wheel. With Annotate off a finger selects text and "Press and drag to select text" says so. |
+| Page strip (flow 4, Read A1) | Pages only in the sidebar. | A strip of pages on the leading side while the sidebar is closed, the current page ringed, bookmarked pages with a ribbon. |
+| Beside a note (flow 4, Read A3) | Only through the workspace split. | "Side by side" picks a note and opens it beside the pages; Swap sides and Close note (iPad in the note's header, Android and HarmonyOS in the tab strip). |
+| Selection menu (flow 4, Mark A1) | The system menu with Highlight, Note and Copy. | A card by the selection: five highlight colors over a rule, then Copy, Add note, Look up, Clip to note, Flashcard (iPad) and More. On the iPad Flashcard writes `front::back` with a link to the page into `Flashcards/<file>.md`. |
+| Sidebar (flow 4, Nav A1 to A4) | Contents and thumbnails as a list. | Tabs Contents, Pages, Bookmarks, Notes with "Go to page … of N". Contents folds by chapter with page numbers and "Here" on the current section; Pages filters All, Annotated, Bookmarked and the chapter, with Copy page as image and Export page on each page; Notes groups by page with a color filter and the card naming the `.pdf.md` file beside the PDF. Bookmarks use the core's bookmarks on all three. |
+| PDF search (flow 4, Nav A3) | A plain result list. | A floating card with Whole book, This chapter and My notes, the count, results grouped by chapter with the match on the highlighter's yellow, and "3 of 27" with previous and next. |
+| Jumping (flow 4, Nav A1, A4) | No way back after a jump. | The page scrubber shows "Page 21 · 4.2 The simple pendulum" while it moves; "Back to page N" appears after a jump. |
+| Extra margin and excerpts (flow 4, Margin A1, A3) | A sheet with the width alone. | Width, Apply to This page or All pages, and "The PDF file is not changed." The excerpt menu: Copy, Send to…, Add to collection, with "Keeps a link back to …, p. N". |
+| ePub title bar and footer (flow 4, ePub A1) | The book title, the chapter in the footer. | Library, "7 · The pendulum clock" over the book title, Contents, Search, Text and display, Bookmark, More; at the foot a thin progress bar over "Page 37 of 61 · 59 % · 16 min left in book". |
+| Text and display (flow 4, ePub A1) | Size, theme and page turn in a sheet. | One panel: text size, font (Publisher, Serif, Sans, Dyslexia, Arabic), line spacing, margins, Justify text, Hyphenation, Two columns in landscape, Scroll instead of turning pages, and the themes. "Like the app" stays as a fifth theme, so a book can follow the app again. |
+| Footnotes and contents (flow 4, ePub A2, A3) | Footnotes opened as a page; contents as a list. | A footnote opens in a card with Go to notes and Copy. The contents panel has the cover, the author, "59 % read · 16 min left", tabs Contents, Highlights and Bookmarks, "Search in this book", and numbered chapters with the minutes left. On the iPad a tap in the middle hides the bars and leaves a running head (ePub A2). |
+
+HarmonyOS follows Android in the bar order, words, Annotate, bookmarks, "Here", the page filters, the search
+scopes, the selection and excerpt menus and the ePub bar, footer and hyphenation; it keeps its margin and export
+sheets and has no Look up. It was built and tested with hypium only.
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -221,8 +245,13 @@ one can take them flow by flow.
 - **Recording and search** (flow 5): handwriting hits show the recognized words, not a picture of the ink with
   the word boxed; the recording capsule, the player, the transcript panel and voice notes were not compared in
   this round (no recording was made on the simulator).
-- **PDF and ePub** (flow 4): not laid next to the prototype in this round (Read A1 and A3, Mark A1, Nav A1 to A4,
-  Margin A1 to A4, ePub A1 to A4); the reader screens are unchanged.
+- **PDF and ePub** (flow 4): Underline and Strikethrough in the selection menu need a highlight style in the core;
+  the fifth highlight color is still orange where the boards show purple (stored data on all three); "Your
+  outline" and "Insert page after" need the core; the extra margin keeps one right-hand lined margin (Side Left
+  or Both, the paper and "Selected pages" need the core); pulling the page edge (Margin A2), the loop shape of the
+  excerpt pen and the excerpt collection (Margin A4) are not built; ink notes beside ePub text (ePub A4) need the
+  core; Lasso and Ruler are not in the PDF tray; Flashcard is iPad only (Android's card maker works on lasso
+  selections); the ePub running head (ePub A2) is iPad only.
 - **Scan** (flow 10): no app can scan paper yet (New › Scan, the camera screen, crop, Save as and the scan
   bar); the whole flow waits for the feature (DOC-01, DOC-13).
 - **HarmonyOS** screens were not seen running (no emulator here); check them on a device.
