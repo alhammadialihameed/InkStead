@@ -2,35 +2,53 @@
 
 package org.inkstead.app.markdown
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.library.LinkRef
 import org.inkstead.app.library.MarkdownEditing
 import org.inkstead.app.library.NoteProperty
@@ -106,23 +124,52 @@ fun OutlinePanel(headings: List<MarkdownEditing.Heading>, onJump: (Int) -> Unit,
 /** The info panel's tabs: the note's info, and its local graph (MD-22, M9). */
 enum class InfoTab { Info, Graph }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+/** "Note info" (or "Graph") and the close button, then the two tabs on a sunken track. */
 @Composable
-fun InfoTabs(tab: InfoTab, onTab: (InfoTab) -> Unit) {
-    SingleChoiceSegmentedButtonRow(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.s3, vertical = Spacing.s2)
-            .testTag("infoTabs"),
-    ) {
-        listOf(InfoTab.Info to R.string.graph_info_tab, InfoTab.Graph to R.string.graph).forEachIndexed { i, (value, label) ->
-            SegmentedButton(
-                selected = tab == value,
-                onClick = { onTab(value) },
-                shape = SegmentedButtonDefaults.itemShape(i, 2),
-                icon = {},
-                modifier = Modifier.testTag("infoTab-${value.name}"),
-            ) { Text(stringResource(label)) }
+fun InfoTabs(tab: InfoTab, onTab: (InfoTab) -> Unit, onClose: (() -> Unit)? = null) {
+    val ink = LocalInkColors.current
+    Column(Modifier.fillMaxWidth().padding(start = Spacing.s4, end = Spacing.s2, top = Spacing.s2, bottom = Spacing.s3)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(if (tab == InfoTab.Graph) R.string.graph else R.string.note_info),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = ink.onSurface,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            if (onClose != null) {
+                IconButton(onClick = onClose, modifier = Modifier.testTag("infoClose")) {
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
+                }
+            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier
+                .padding(top = Spacing.s2)
+                .background(ink.surfaceSunken, RoundedCornerShape(11.dp))
+                .padding(3.dp)
+                .testTag("infoTabs"),
+        ) {
+            listOf(InfoTab.Info to R.string.graph_info_tab, InfoTab.Graph to R.string.graph).forEach { (value, label) ->
+                val selected = tab == value
+                val shape = RoundedCornerShape(8.dp)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .heightIn(min = 32.dp)
+                        .then(if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
+                        .clip(shape)
+                        .selectable(selected = selected, role = Role.Tab) { onTab(value) }
+                        .padding(horizontal = Spacing.s3)
+                        .testTag("infoTab-${value.name}"),
+                ) {
+                    Text(
+                        stringResource(label),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (selected) ink.accent else ink.onSurface,
+                    )
+                }
+            }
         }
     }
 }
@@ -134,9 +181,17 @@ class NoteInfo(
     val backlinks: List<LinkRef>,
     val mentions: List<LinkRef>,
     val path: String,
+    val words: Int = 0,
+    val tasksDone: Int = 0,
+    val tasks: Int = 0,
+    val linksOut: Int = 0,
 )
 
-/** The info panel: properties, tags, backlinks and unlinked mentions, file path (MD-08, 09, 10). */
+/**
+ * The info panel as flow 3 draws it (MD-08, 09, 10): Properties with "Edit as YAML" on a card of
+ * name and value rows, the tags, linked and unlinked mentions as cards, Details (words, tasks,
+ * links out) and the file path on the sunken surface.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InfoPanel(
@@ -144,51 +199,156 @@ fun InfoPanel(
     onOpenRef: (LinkRef) -> Unit,
     onTag: (String) -> Unit,
     onLinkMention: (LinkRef) -> Unit,
+    onEditYaml: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val ink = LocalInkColors.current
-    LazyColumn(modifier.testTag("infoPanel")) {
-        item { SectionLabel(stringResource(R.string.properties)) }
+    LazyColumn(
+        modifier.testTag("infoPanel"),
+        contentPadding = PaddingValues(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s4),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+    ) {
         item {
-            if (info.properties.isEmpty()) {
-                EmptyLine(stringResource(R.string.properties_empty))
+            @Composable
+            fun yaml() {
+                if (onEditYaml != null) {
+                    Text(
+                        stringResource(R.string.info_edit_yaml),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = ink.accent,
+                        modifier = Modifier
+                            .clickable(role = Role.Button, onClick = onEditYaml)
+                            .heightIn(min = 44.dp)
+                            .wrapContentHeight()
+                            .testTag("editYaml"),
+                    )
+                }
+            }
+            // "Edit as YAML" under the label when the text is large.
+            if (LocalDensity.current.fontScale >= 1.5f) {
+                Column {
+                    CapsLabel(stringResource(R.string.properties))
+                    yaml()
+                }
             } else {
-                PropertiesBlock(info.properties, Modifier.padding(horizontal = Spacing.s3))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CapsLabel(stringResource(R.string.properties), Modifier.weight(1f))
+                    yaml()
+                }
             }
         }
-        item { SectionLabel(stringResource(R.string.tags)) }
         item {
-            if (info.tags.isEmpty()) {
-                EmptyLine(stringResource(R.string.empty_tags))
-            } else {
+            InfoCard {
+                if (info.properties.isEmpty()) {
+                    Text(
+                        stringResource(R.string.properties_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(vertical = 10.dp),
+                    )
+                } else {
+                    info.properties.forEach { p -> InfoRow(p.key, propertyText(p.value)) }
+                }
+            }
+        }
+        if (info.tags.isNotEmpty()) {
+            item { CapsLabel(stringResource(R.string.tags)) }
+            item {
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.s2),
-                    modifier = Modifier.padding(horizontal = Spacing.s4),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     info.tags.forEach { tag ->
                         Surface(
                             color = ink.accentContainer,
                             contentColor = ink.onAccentContainer,
-                            shape = MaterialTheme.shapes.small,
+                            shape = RoundedCornerShape(6.dp),
                             modifier = Modifier.clickable(role = Role.Button) { onTag(tag) },
                         ) {
-                            Text(isolate("#$tag"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            Text(isolate("#$tag"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
                         }
                     }
                 }
             }
         }
         refSection(R.string.backlinks, info.backlinks, R.string.empty_backlinks, onOpenRef, null)
-        refSection(R.string.unlinked_mentions, info.mentions, R.string.unlinked_mentions_empty, onOpenRef, onLinkMention)
-        item { SectionLabel(stringResource(R.string.file_path)) }
+        if (info.mentions.isNotEmpty()) {
+            refSection(R.string.unlinked_mentions, info.mentions, R.string.unlinked_mentions_empty, onOpenRef, onLinkMention)
+        }
+        item { CapsLabel(stringResource(R.string.info_details)) }
         item {
-            Text(
-                info.path,
-                style = MaterialTheme.typography.bodySmall,
-                color = ink.onSurfaceMuted,
-                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s1),
-            )
+            InfoCard {
+                InfoRow(stringResource(R.string.info_words), info.words.toString())
+                if (info.tasks > 0) InfoRow(stringResource(R.string.tasks), stringResource(R.string.info_tasks_done, info.tasksDone, info.tasks))
+                InfoRow(stringResource(R.string.info_links_out), info.linksOut.toString())
+            }
+        }
+        item {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ink.surfaceSunken.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .semantics(mergeDescendants = true) {},
+            ) {
+                Icon(painterResource(R.drawable.ic_folder), contentDescription = stringResource(R.string.file_path), tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
+                Text(
+                    isolate(info.path),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    color = ink.onSurfaceMuted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** A small capital label over a group. */
+@Composable
+private fun CapsLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp),
+        color = LocalInkColors.current.onSurfaceMuted,
+        modifier = modifier.padding(horizontal = 2.dp).padding(top = Spacing.s1).semantics { heading() },
+    )
+}
+
+/** Rows on a raised card with 14 corners. */
+@Composable
+private fun InfoCard(content: @Composable () -> Unit) {
+    val ink = LocalInkColors.current
+    Surface(
+        color = ink.surfaceRaised,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, ink.outline.copy(alpha = 0.7f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) { content() }
+    }
+}
+
+/** The name in a 96 wide column, the value beside it; under each other when the text is large. */
+@Composable
+private fun InfoRow(name: String, value: String) {
+    val ink = LocalInkColors.current
+    val large = LocalDensity.current.fontScale >= 1.5f
+    if (large) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).semantics(mergeDescendants = true) {}) {
+            Text(name, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+            Text(value, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+        }
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).semantics(mergeDescendants = true) {},
+        ) {
+            Text(name, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(96.dp))
+            Text(value, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -200,30 +360,43 @@ private fun LazyListScope.refSection(
     onOpen: (LinkRef) -> Unit,
     onLink: ((LinkRef) -> Unit)?,
 ) {
-    item { SectionLabel(stringResource(title)) }
+    item { CapsLabel(stringResource(title)) }
     if (refs.isEmpty()) {
-        item { EmptyLine(stringResource(empty)) }
+        item { InfoCard { Text(stringResource(empty), style = MaterialTheme.typography.bodyMedium, color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.padding(vertical = 10.dp)) } }
     }
     items(refs, key = { "$title:${it.sourcePath}:${it.line}" }) { ref ->
         val ink = LocalInkColors.current
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clickable(role = Role.Button) { onOpen(ref) }
-                .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
-                .testTag("ref-${ref.sourceTitle}"),
+        Surface(
+            color = ink.surfaceRaised,
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, ink.outline.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(ref) }.testTag("ref-${ref.sourceTitle}"),
         ) {
-            Text(ref.sourceTitle, style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
-            Text(ref.context.trim(), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (onLink != null) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                    Icon(painterResource(R.drawable.ic_note), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
+                    Text(ref.sourceTitle, style = MaterialTheme.typography.titleSmall, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 Text(
-                    stringResource(R.string.link_mention),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = ink.accent,
-                    modifier = Modifier
-                        .padding(top = Spacing.s1)
-                        .clickable(role = Role.Button) { onLink(ref) },
+                    ref.context.trim(),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = ReadingFont),
+                    color = ink.onSurface,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
+                if (onLink != null) {
+                    Text(
+                        stringResource(R.string.link_mention),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ink.accent,
+                        modifier = Modifier
+                            .padding(top = Spacing.s1)
+                            .clickable(role = Role.Button) { onLink(ref) }
+                            .heightIn(min = 44.dp)
+                            .wrapContentHeight(),
+                    )
+                }
             }
         }
     }

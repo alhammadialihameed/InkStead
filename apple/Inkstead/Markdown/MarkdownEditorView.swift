@@ -433,8 +433,7 @@ struct MarkdownEditorView: View {
                             DateSuggestionChip(match: suggestion.match, onAccept: model.acceptDateSuggestion,
                                                onDismiss: model.dismissDateSuggestion)
                         }
-                        FormattingBar(model: model, onTemplate: { showsTemplates = true },
-                                      onTaskDate: { showsTaskDate = true })
+                        FormattingBar(model: model, onTaskDate: { showsTaskDate = true })
                     }
                     .padding(.horizontal, Tokens.Spacing.s3)
                     .padding(.bottom, Tokens.Spacing.s2)
@@ -622,6 +621,11 @@ private struct MarkdownTitleBar: View {
     let exchange: ExchangeController
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The views as a menu on a phone and at the accessibility text sizes,
+    /// where the track would push the title out of the bar.
+    private var viewsAsMenu: Bool { isCompact || typeSize.isAccessibilitySize }
 
     private var context: String {
         let folder = LibraryPath.parent(model.path)
@@ -671,13 +675,20 @@ private struct MarkdownTitleBar: View {
                     Image(systemName: "arrow.uturn.forward")
                 }
                 .disabled(!model.canRedo)
-                Divider().frame(height: 24).padding(.horizontal, Tokens.Spacing.s1)
+                barDivider
             }
 
             modePicker
 
+            // Flow 3: the blocks to insert sit beside the view switch.
+            if model.mode != .reading {
+                InsertBlockMenu(model: model, onTemplate: onTemplate)
+            }
             TitleBarButton(label: Text("Note info"), id: "markdown.info", isOn: showsInfo, action: onInfo) {
                 Image(systemName: "info.circle")
+            }
+            if !isCompact {
+                barDivider
             }
             if !isCompact, let url = model.library.fileURL(for: model.path) {
                 ShareLink(item: url) {
@@ -724,17 +735,22 @@ private struct MarkdownTitleBar: View {
         }
         .font(.body)
         .padding(.horizontal, Tokens.Spacing.s3)
-        .frame(height: 60)
+        // 60 high, taller when the text sizes need it.
+        .frame(minHeight: 60)
         .background(colors.surface)
         .overlay(alignment: .bottom) {
             Rectangle().fill(colors.outline).frame(height: 1)
         }
     }
 
+    private var barDivider: some View {
+        Rectangle().fill(colors.outline).frame(width: 1, height: 24).padding(.horizontal, Tokens.Spacing.s1)
+    }
+
     @ViewBuilder
     private var modePicker: some View {
         let selection = Binding(get: { model.mode }, set: { model.setMode($0) })
-        if isCompact {
+        if viewsAsMenu {
             Menu {
                 Picker(selection: selection) {
                     ForEach(MarkdownMode.allCases) { mode in
@@ -751,15 +767,37 @@ private struct MarkdownTitleBar: View {
             .accessibilityLabel(Text("View"))
             .accessibilityIdentifier("markdown.mode")
         } else {
-            Picker(selection: selection) {
+            // The views on a sunken track, the open one raised (flow 3).
+            HStack(spacing: 2) {
                 ForEach(MarkdownMode.allCases) { mode in
-                    Text(mode.title).tag(mode)
+                    let selected = model.mode == mode
+                    Button {
+                        withInkAnimation(Tokens.Motion.select) { selection.wrappedValue = mode }
+                    } label: {
+                        Text(mode.title)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(selected ? colors.accent : colors.onSurface)
+                            .lineLimit(1)
+                            .padding(.horizontal, Tokens.Spacing.s3)
+                            .frame(minHeight: 30)
+                            .background {
+                                if selected {
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(colors.surfaceRaised)
+                                        .shadow(color: .black.opacity(0.12), radius: 1.5, y: 1)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? [.isSelected] : [])
                 }
-            } label: {
-                Text("View")
             }
-            .pickerStyle(.segmented)
+            .padding(3)
+            .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .fixedSize()
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text("View"))
             .accessibilityIdentifier("markdown.mode")
         }
         // Cmd-E switches views (MD-01 step 2).
@@ -801,56 +839,36 @@ private struct TitleBarButton<Content: View>: View {
 
 // MARK: - Formatting bar
 
-/// The formatting bar (MD-01 step 3): heading, bold, italic, strikethrough,
-/// highlight, code, link, wikilink, task, lists and quote.
+/// The floating formatting bar (MD-01 step 3, flow 3): heading, bold,
+/// italic and link to a note; list, task and quote; callout, code block,
+/// math and table; the handwriting block. Strikethrough, highlight, code,
+/// web link and numbered list are under "More formatting" at the end.
 private struct FormattingBar: View {
     let model: MarkdownEditorModel
-    var onTemplate: () -> Void = {}
     var onTaskDate: () -> Void = {}
 
     @Environment(\.inkColors) private var colors
 
+    /// The level of the heading on the cursor's line, 0 when it is no heading.
+    private var headingLevel: Int {
+        let ns = model.text as NSString
+        guard ns.length > 0 else { return 0 }
+        let line = ns.substring(with: MarkdownText.lineRange(in: ns, at: min(model.selection.location, ns.length)))
+        let marks = line.prefix { $0 == "#" }.count
+        return (1...6).contains(marks) && line.dropFirst(marks).first == " " ? marks : 0
+    }
+
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 2) {
-                button(.heading, Text("Heading")) { Text(verbatim: "H").font(.reading(.body, weight: .semibold)) }
-                button(.bold, Text("Bold")) { Image(systemName: "bold") }
-                button(.italic, Text("Italic")) { Image(systemName: "italic") }
-                button(.strike, Text("Strikethrough")) { Image(systemName: "strikethrough") }
-                button(.highlight, Text("Highlight")) { Image(systemName: "highlighter") }
-                button(.code, Text("Code")) { Image(systemName: "chevron.left.forwardslash.chevron.right") }
-                divider
-                button(.link, Text("Link")) { Image(systemName: "link") }
-                button(.wikilink, Text("Link to a note")) { Text(verbatim: "[[ ]]").font(.system(.footnote, design: .monospaced).weight(.semibold)) }
-                divider
-                button(.task, Text("Task")) { Image(systemName: "checkmark.square") }
-                button(.bullet, Text("Bulleted list")) { Image(systemName: "list.bullet") }
-                button(.numbered, Text("Numbered list")) { Image(systemName: "list.number") }
-                button(.quote, Text("Quote")) { Image(systemName: "text.quote") }
-                divider
-                // Date and reminder for the task on the cursor's line (LRN-01 step 3).
-                if model.currentTaskLine != nil {
-                    Button(action: onTaskDate) {
-                        Image(systemName: "calendar.badge.clock")
-                            .foregroundStyle(colors.onSurface)
-                            .frame(minWidth: 40, minHeight: 40)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(k: "Date and reminder"))
-                    .accessibilityIdentifier("format.taskDate")
-                }
-                InsertBlockMenu(model: model, onTemplate: onTemplate)
-            }
-            .padding(.horizontal, Tokens.Spacing.s2)
-            .padding(.vertical, 6)
+        // The whole bar when it fits, otherwise it scrolls.
+        ViewThatFits(in: .horizontal) {
+            buttons
+            ScrollView(.horizontal, showsIndicators: false) { buttons }
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: 620)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(colors.surfaceRaised)
-                .shadow(color: .black.opacity(0.08), radius: 14, y: 6)
+                .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
+                .shadow(color: .black.opacity(0.10), radius: 18, y: 14)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -861,33 +879,129 @@ private struct FormattingBar: View {
         .accessibilityIdentifier("markdown.formatting")
     }
 
+    private var buttons: some View {
+        HStack(spacing: 2) {
+            button(.heading, Text("Heading"), isOn: headingLevel > 0) {
+                HStack(alignment: .lastTextBaseline, spacing: 1) {
+                    Text(verbatim: "H").font(.reading(.body, weight: .semibold))
+                    if headingLevel > 0 {
+                        Text(verbatim: "\(headingLevel)").font(.caption2.weight(.semibold))
+                    }
+                }
+            }
+            button(.bold, Text("Bold")) { Text(verbatim: "B").font(.body.weight(.heavy)) }
+            button(.italic, Text("Italic")) { Text(verbatim: "I").font(.reading(.title3).italic()) }
+            button(.wikilink, Text("Link to a note"), isOn: model.linkQuery != nil, minWidth: 46) {
+                Text(verbatim: "[[ ]]").font(.system(.footnote, design: .monospaced).weight(.semibold)).kerning(-1)
+            }
+            divider
+            button(.bullet, Text("Bulleted list")) { Image(systemName: "list.bullet") }
+            button(.task, Text("Task"), isOn: model.currentTaskLine != nil) { Image(systemName: "checkmark.square") }
+            button(.quote, Text("Quote")) { Image(systemName: "text.quote") }
+            divider
+            Menu {
+                InsertBlockMenu.calloutButtons(model)
+            } label: {
+                barLabel { Image(systemName: "text.bubble") }
+            }
+            .accessibilityLabel(Text(k: "Callout"))
+            .accessibilityIdentifier("format.callout")
+            blockButton(Text(k: "Code block"), id: "format.codeBlock", action: { InsertBlockMenu.insertCode(model) }) {
+                Image(systemName: "chevron.left.forwardslash.chevron.right")
+            }
+            blockButton(Text(k: "Math"), id: "format.math", action: { InsertBlockMenu.insertMath(model) }) {
+                // The sigma reads the same way in both directions.
+                Image(systemName: "sum").environment(\.layoutDirection, .leftToRight)
+            }
+            blockButton(Text(k: "Table"), id: "format.table", action: { InsertBlockMenu.insertTable(model) }) {
+                Image(systemName: "tablecells")
+            }
+            if InkBlockHost.canCreate {
+                divider
+                blockButton(Text(k: "Handwriting block"), id: "format.ink", action: model.insertInkBlock) {
+                    Image(systemName: "pencil")
+                }
+            }
+            // Date and reminder for the task on the cursor's line (LRN-01 step 3).
+            if model.currentTaskLine != nil {
+                divider
+                blockButton(Text(k: "Date and reminder"), id: "format.taskDate", action: onTaskDate) {
+                    Image(systemName: "calendar.badge.clock")
+                }
+            }
+            Menu {
+                menuButton(.strike, "Strikethrough", "strikethrough")
+                menuButton(.highlight, "Highlight", "highlighter")
+                menuButton(.code, "Code", "chevron.left.forwardslash.chevron.right")
+                menuButton(.link, "Link", "link")
+                menuButton(.numbered, "Numbered list", "list.number")
+            } label: {
+                barLabel { Image(systemName: "ellipsis") }
+            }
+            .accessibilityLabel(Text("More formatting"))
+            .accessibilityIdentifier("format.more")
+        }
+        .padding(.horizontal, Tokens.Spacing.s2)
+        .padding(.vertical, 6)
+        .fixedSize()
+    }
+
     private var divider: some View {
         Rectangle().fill(colors.outline).frame(width: 1, height: 24).padding(.horizontal, 4)
     }
 
-    private func button<Icon: View>(_ action: MarkdownFormatting.Action, _ label: Text, @ViewBuilder icon: () -> Icon) -> some View {
+    /// 40 by 40 with 11 corners, on the accent container while it applies.
+    private func barLabel<Icon: View>(isOn: Bool = false, minWidth: CGFloat = 40, @ViewBuilder icon: () -> Icon) -> some View {
+        icon()
+            .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
+            .padding(.horizontal, 6)
+            .frame(minWidth: minWidth, minHeight: 40)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(isOn ? colors.accentContainer : Color.clear)
+            )
+            .contentShape(Rectangle())
+    }
+
+    private func button<Icon: View>(_ action: MarkdownFormatting.Action, _ label: Text, isOn: Bool = false, minWidth: CGFloat = 40,
+                                    @ViewBuilder icon: () -> Icon) -> some View {
         Button {
             model.format(action)
         } label: {
-            icon()
-                .foregroundStyle(colors.onSurface)
-                .frame(minWidth: 40, minHeight: 40)
-                .contentShape(Rectangle())
+            barLabel(isOn: isOn, minWidth: minWidth, icon: icon)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityIdentifier("format.\(action.rawValue)")
+        .accessibilityAddTraits(isOn ? [.isSelected] : [])
+    }
+
+    private func blockButton<Icon: View>(_ label: Text, id: String, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) -> some View {
+        Button(action: action) {
+            barLabel(icon: icon)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+
+    private func menuButton(_ action: MarkdownFormatting.Action, _ title: LocalizedStringKey, _ systemImage: String) -> some View {
+        Button { model.format(action) } label: { Label(title, systemImage: systemImage) }
+            .accessibilityIdentifier("format.\(action.rawValue)")
     }
 }
 
 // MARK: - Wikilink picker
 
-/// The note picker that opens after `[[` (MD-01 step 4, MD-05 step 7).
+/// The note picker that opens after `[[` (MD-01 step 4, MD-05 step 7), as
+/// flow 3 draws it: the count, the typed part of each name in the accent,
+/// the first match marked, "Create note" with its folder, and Cancel.
 private struct LinkPicker: View {
     let model: MarkdownEditorModel
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var query: String { model.linkQuery?.query ?? "" }
 
@@ -896,70 +1010,129 @@ private struct LinkPicker: View {
         return !q.isEmpty && !model.linkSuggestions.contains { $0.name.caseInsensitiveCompare(q) == .orderedSame }
     }
 
+    private var folderName: String {
+        let folder = LibraryPath.parent(model.path)
+        return folder.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(folder)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Link to a note")
                 Spacer()
-                Text(model.linkSuggestions.count, format: .number)
+                Text("\(model.linkSuggestions.count) matches")
             }
             .font(.caption)
             .foregroundStyle(colors.onSurfaceMuted)
-            .padding(.horizontal, Tokens.Spacing.s3)
-            .padding(.vertical, Tokens.Spacing.s2)
+            .padding(.horizontal, 10)
+            .padding(.top, 6)
+            .padding(.bottom, Tokens.Spacing.s2)
 
-            ForEach(model.linkSuggestions) { entry in
+            ForEach(Array(model.linkSuggestions.enumerated()), id: \.element.id) { index, entry in
                 Button {
                     model.completeLink(with: MarkdownEditorModel.linkName(for: entry))
                 } label: {
-                    HStack(spacing: Tokens.Spacing.s3) {
-                        Image(systemName: entry.kind.systemImage)
-                            .foregroundStyle(colors.accent)
-                        Text(verbatim: entry.shownName)
-                            .foregroundStyle(colors.onSurface)
-                            .lineLimit(wrappingAtLargeSizes: 1)
-                        Spacer(minLength: 0)
-                        Text(verbatim: entry.parent.isEmpty ? "" : LibraryPath.lastComponent(entry.parent))
-                            .font(.caption)
-                            .foregroundStyle(colors.onSurfaceMuted)
-                    }
-                    .padding(.horizontal, Tokens.Spacing.s3)
-                    .frame(minHeight: Tokens.Size.hitTarget)
-                    .contentShape(Rectangle())
+                    row(icon: entry.kind.systemImage, iconColor: index == 0 ? colors.accent : colors.onSurfaceMuted,
+                        title: Text(highlighted(entry.shownName)),
+                        detail: entry.parent.isEmpty ? "" : LibraryPath.lastComponent(entry.parent),
+                        marked: index == 0)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("linkPicker.note")
             }
 
             if canCreate {
-                Divider().padding(.horizontal, Tokens.Spacing.s1)
+                Rectangle().fill(colors.outline.opacity(0.6)).frame(height: 1)
+                    .padding(.horizontal, Tokens.Spacing.s1)
+                    .padding(.vertical, 6)
                 Button(action: create) {
-                    HStack(spacing: Tokens.Spacing.s3) {
-                        Image(systemName: "plus")
-                        Text("Create note “\(query)”")
-                            .lineLimit(wrappingAtLargeSizes: 1)
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(colors.accent)
-                    .padding(.horizontal, Tokens.Spacing.s3)
-                    .frame(minHeight: Tokens.Size.hitTarget)
-                    .contentShape(Rectangle())
+                    row(icon: "plus", iconColor: colors.onSurfaceMuted,
+                        title: Text("Create note “\(query)”"), detail: L10n.tr("in \(folderName)"), marked: false)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("linkPicker.create")
             }
+
+            HStack(spacing: Tokens.Spacing.s3) {
+                Text("Tap a note to link it")
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                Spacer(minLength: 0)
+                Button {
+                    withInkAnimation(Tokens.Motion.bar) { model.dismissLinkPicker() }
+                } label: {
+                    Text("Cancel")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .padding(.horizontal, Tokens.Spacing.s2)
+                        .padding(.vertical, 4)
+                        .background(colors.surfaceSunken.opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("linkPicker.cancel")
+            }
+            .padding(.leading, 10)
+            .padding(.trailing, 4)
         }
-        .padding(Tokens.Spacing.s1)
-        .frame(maxWidth: 440)
+        .padding(6)
+        .frame(maxWidth: typeSize.isAccessibilitySize ? 680 : 420)
         .background(
-            RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(colors.surfaceRaised)
-                .shadow(color: .black.opacity(0.12), radius: 22, y: 10)
+                .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
+                .shadow(color: .black.opacity(0.16), radius: 22, y: 18)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(colors.outline, lineWidth: 1)
         )
+    }
+
+    /// The folder sits at the end, or under the name at the accessibility sizes.
+    private func row(icon: String, iconColor: Color, title: Text, detail: String, marked: Bool) -> some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Image(systemName: icon)
+                .foregroundStyle(iconColor)
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 0) {
+                    title.foregroundStyle(colors.onSurface)
+                    if !detail.isEmpty {
+                        Text(verbatim: detail).font(.caption).foregroundStyle(colors.onSurfaceMuted)
+                    }
+                }
+                Spacer(minLength: 0)
+            } else {
+                title
+                    .foregroundStyle(colors.onSurface)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Text(verbatim: detail)
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .lineLimit(1)
+            }
+        }
+        .font(.subheadline)
+        .padding(.horizontal, 10)
+        .frame(minHeight: Tokens.Size.hitTarget)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(marked ? colors.accentContainer.opacity(0.55) : Color.clear)
+        )
+        .contentShape(Rectangle())
+    }
+
+    /// The name with the typed part in bold accent.
+    private func highlighted(_ name: String) -> AttributedString {
+        var text = AttributedString(name)
+        let q = query.trimmingCharacters(in: .whitespaces)
+        if !q.isEmpty, let range = text.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) {
+            text[range].foregroundColor = colors.accent
+            text[range].inlinePresentationIntent = .stronglyEmphasized
+        }
+        return text
     }
 
     private func create() {
@@ -981,30 +1154,16 @@ private struct PropertiesStrip: View {
     let properties: [PropertyEntry]
     let onOpen: () -> Void
 
-    @Environment(\.inkColors) private var colors
-
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Tokens.Spacing.s2) {
                 ForEach(properties) { property in
-                    if property.key == "tags" || property.key == "tag" {
+                    if PropertyChip.isTags(property) {
                         ForEach(property.listValues, id: \.self) { tag in
-                            Text(verbatim: tag.hasPrefix("#") ? tag : "#" + tag)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(colors.onAccentContainer)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background(RoundedRectangle(cornerRadius: Tokens.Radius.s).fill(colors.accentContainer))
+                            TagChip(tag: tag)
                         }
                     } else {
-                        Text(verbatim: property.displayValue)
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(colors.onSurface)
-                            .padding(.horizontal, 9)
-                            .frame(height: 24)
-                            .background(RoundedRectangle(cornerRadius: 7).fill(colors.surfaceRaised))
-                            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(colors.outline, lineWidth: 1))
-                            .accessibilityLabel(Text(verbatim: "\(property.key): \(property.displayValue)"))
+                        PropertyChip(property: property)
                     }
                 }
             }
@@ -1012,6 +1171,63 @@ private struct PropertiesStrip: View {
         .onTapGesture(perform: onOpen)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Properties"))
+    }
+}
+
+/// A property value as flow 3 draws it: 24 high with 7 corners, on the
+/// raised surface with an outline, or in a status's tone (draft and the
+/// like on the warning container, done on the success container).
+struct PropertyChip: View {
+    let property: PropertyEntry
+
+    @Environment(\.inkColors) private var colors
+
+    static func isTags(_ property: PropertyEntry) -> Bool {
+        property.key == "tags" || property.key == "tag"
+    }
+
+    /// The tone of a `status` value, nil for any other property.
+    private var tone: (fill: Color, text: Color)? {
+        guard property.key.lowercased() == "status" else { return nil }
+        switch property.displayValue.lowercased() {
+        case "done", "finished", "complete", "completed": return (colors.successContainer, colors.onSurface)
+        case "draft", "planned", "todo", "to do", "waiting", "in progress", "doing": return (colors.warningContainer, colors.warning)
+        default: return nil
+        }
+    }
+
+    var body: some View {
+        let tone = tone
+        Text(verbatim: property.displayValue)
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(tone?.text ?? colors.onSurface)
+            .lineLimit(1)
+            .padding(.horizontal, 9)
+            .frame(minHeight: 24)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tone?.fill ?? colors.surfaceRaised))
+            .overlay {
+                if tone == nil {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outline, lineWidth: 1)
+                }
+            }
+            .accessibilityLabel(Text(verbatim: "\(property.key): \(property.displayValue)"))
+    }
+}
+
+/// A tag, `#name` on the accent container with 6 corners.
+struct TagChip: View {
+    let tag: String
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Text(verbatim: tag.hasPrefix("#") ? tag : "#" + tag)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(colors.onAccentContainer)
+            .lineLimit(1)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(colors.accentContainer))
     }
 }
 

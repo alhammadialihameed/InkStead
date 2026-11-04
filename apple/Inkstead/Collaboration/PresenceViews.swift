@@ -32,10 +32,13 @@ struct SidebarCollabBlock: View {
         }
     }
 
+    /// The icon's slot grows with the text, so a large icon never covers the name.
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
+
     private func row(title: String, icon: String, badge: Int?, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: Tokens.Spacing.s3) {
-                Image(systemName: icon).frame(width: 24)
+                Image(systemName: icon).frame(width: iconWidth)
                 Text(verbatim: title).font(.subheadline.weight(.medium)).lineLimit(wrappingAtLargeSizes: 1)
                 Spacer(minLength: 0)
                 if let badge {

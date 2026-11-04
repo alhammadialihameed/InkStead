@@ -171,6 +171,8 @@ private struct SidebarFolderRow: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    /// The folder icon's slot grows with the text, so it never covers the name.
+    @ScaledMetric(relativeTo: .body) private var glyphWidth: CGFloat = 22
     @State private var isExpanded = false
     @State private var isTargeted = false
 
@@ -198,7 +200,7 @@ private struct SidebarFolderRow: View {
                 Button { onSelect(.folder(folder.path)) } label: {
                     HStack(spacing: Tokens.Spacing.s3) {
                         FolderGlyph(entry: folder, filled: isTargeted, fallback: isSelected ? colors.accent : colors.onSurface)
-                            .frame(width: 22)
+                            .frame(width: glyphWidth)
                         Text(verbatim: folder.name)
                             .font(.subheadline.weight(.medium))
                             .lineLimit(wrappingAtLargeSizes: 1)
@@ -304,13 +306,15 @@ struct SidebarRow: View {
     let action: () -> Void
 
     @Environment(\.inkColors) private var colors
+    /// The icon's slot grows with the text, so a large icon never covers the name.
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: Tokens.Spacing.s3) {
                 Image(systemName: section.systemImage)
                     .font(.body)
-                    .frame(width: 24)
+                    .frame(width: iconWidth)
                 Text(section.title)
                     .font(.subheadline.weight(.medium))
                     .lineLimit(wrappingAtLargeSizes: 1)

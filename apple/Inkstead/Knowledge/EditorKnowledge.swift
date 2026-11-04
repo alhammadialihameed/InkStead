@@ -9,60 +9,72 @@ import UIKit
 
 // MARK: - Insert menu
 
-/// The "+" menu in the formatting bar.
+/// The "+" menu in the editor's title bar (flow 3): the handwriting block
+/// and the table first, then callouts, math and the other blocks.
 struct InsertBlockMenu: View {
     let model: MarkdownEditorModel
     let onTemplate: () -> Void
 
     @Environment(\.inkColors) private var colors
 
-    private static let callouts = ["note", "tip", "info", "warning", "question", "success", "danger", "quote"]
+    static let callouts = ["note", "tip", "info", "warning", "question", "success", "danger", "quote"]
 
     var body: some View {
         Menu {
-            Menu {
-                ForEach(Self.callouts, id: \.self) { type in
-                    Button {
-                        let snippet = "> [!\(type)]\n> \n"
-                        model.insertBlock(snippet, caret: (snippet as NSString).length - 1)
-                    } label: {
-                        Label(CalloutCatalog.builtIn.resolve(type).defaultTitle,
-                              systemImage: CalloutCatalog.builtIn.resolve(type).style.icon)
-                    }
-                }
-            } label: {
-                KLabel("Callout", systemImage: "exclamationmark.bubble")
+            if InkBlockHost.canCreate {
+                Button { model.insertInkBlock() } label: { KLabel("Handwriting block", systemImage: "pencil.tip") }
             }
-            Button { model.insertBlock("$$\n\n$$\n", caret: 3) } label: {
-                KLabel("Formula", systemImage: "function")
+            Button { Self.insertTable(model) } label: { KLabel("Table", systemImage: "tablecells") }
+            Menu {
+                Self.calloutButtons(model)
+            } label: {
+                KLabel("Callout", systemImage: "text.bubble")
+            }
+            Button { Self.insertMath(model) } label: { KLabel("Math block", systemImage: "sum") }
+            Button { Self.insertCode(model) } label: {
+                KLabel("Code block", systemImage: "chevron.left.forwardslash.chevron.right")
             }
             Button { model.insertBlock("```mermaid\nflowchart LR\n  A --> B\n```\n", caret: 24) } label: {
                 KLabel("Diagram", systemImage: "point.3.connected.trianglepath.dotted")
             }
-            Button { model.insertBlock("```\n\n```\n", caret: 3) } label: {
-                KLabel("Code block", systemImage: "chevron.left.forwardslash.chevron.right")
-            }
-            Divider()
             Button { insertColumns(2) } label: { KLabel("Two columns", systemImage: "rectangle.split.2x1") }
             Button { insertColumns(3) } label: { KLabel("Three columns", systemImage: "rectangle.split.3x1") }
-            Button {
-                model.insertBlock("| Column | Column |\n| --- | --- |\n|  |  |\n", caret: 36)
-            } label: {
-                KLabel("Table", systemImage: "tablecells")
-            }
-            if InkBlockHost.canCreate {
-                Button { model.insertInkBlock() } label: { KLabel("Handwriting block", systemImage: "pencil.tip") }
-            }
             Divider()
             Button(action: onTemplate) { KLabel("Insert template", systemImage: "doc.on.doc") }
         } label: {
-            Image(systemName: "plus.square")
+            Image(systemName: "plus")
                 .foregroundStyle(colors.onSurface)
-                .frame(minWidth: 40, minHeight: 40)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(k: "Insert"))
         .accessibilityIdentifier("format.insert")
+    }
+
+    /// The callout types, for this menu and the formatting bar's callout button.
+    @ViewBuilder
+    static func calloutButtons(_ model: MarkdownEditorModel) -> some View {
+        ForEach(callouts, id: \.self) { type in
+            Button {
+                let snippet = "> [!\(type)]\n> \n"
+                model.insertBlock(snippet, caret: (snippet as NSString).length - 1)
+            } label: {
+                Label(CalloutCatalog.builtIn.resolve(type).defaultTitle,
+                      systemImage: CalloutCatalog.builtIn.resolve(type).style.icon)
+            }
+        }
+    }
+
+    static func insertTable(_ model: MarkdownEditorModel) {
+        model.insertBlock("| Column | Column |\n| --- | --- |\n|  |  |\n", caret: 36)
+    }
+
+    static func insertMath(_ model: MarkdownEditorModel) {
+        model.insertBlock("$$\n\n$$\n", caret: 3)
+    }
+
+    static func insertCode(_ model: MarkdownEditorModel) {
+        model.insertBlock("```\n\n```\n", caret: 3)
     }
 
     /// Pandoc columns (MD-17), with the cursor in the first column.

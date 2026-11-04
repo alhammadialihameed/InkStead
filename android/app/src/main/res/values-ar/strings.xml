@@ -696,4 +696,23 @@
     <string name="cv_freeform">شكل حر</string>
     <string name="cv_rectangle">مستطيل</string>
     <string name="cv_color">اللون</string>
+    <string name="link_create_in">في %1$s</string>
+    <string name="link_tap_hint">اضغط على ملاحظة لربطها</string>
+    <string name="format_more">تنسيق إضافي</string>
+    <string name="info_tasks_done">أُنجز %1$d من %2$d</string>
+    <string name="format_math">رياضيات</string>
+    <string name="insert_math_block">كتلة رياضية</string>
+    <plurals name="link_matches">
+        <item quantity="zero">لا تطابق</item>
+        <item quantity="one">تطابق واحد</item>
+        <item quantity="two">تطابقان</item>
+        <item quantity="few">%d تطابقات</item>
+        <item quantity="many">%d تطابقًا</item>
+        <item quantity="other">%d تطابق</item>
+    </plurals>
+    <string name="info_edit_yaml">تحرير بصيغة YAML</string>
+    <string name="info_details">التفاصيل</string>
+    <string name="info_words">الكلمات</string>
+    <string name="info_links_out">الروابط الصادرة</string>
+    <string name="insert_menu">إدراج</string>
 </resources>

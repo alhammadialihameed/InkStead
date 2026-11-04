@@ -652,4 +652,19 @@
     <string name="cv_freeform">Vrije vorm</string>
     <string name="cv_rectangle">Rechthoek</string>
     <string name="cv_color">Kleur</string>
+    <string name="link_create_in">in %1$s</string>
+    <string name="link_tap_hint">Tik op een notitie om ernaar te linken</string>
+    <string name="format_more">Meer opmaak</string>
+    <string name="info_tasks_done">%1$d van %2$d klaar</string>
+    <string name="format_math">Wiskunde</string>
+    <string name="insert_math_block">Formuleblok</string>
+    <plurals name="link_matches">
+        <item quantity="one">%d treffer</item>
+        <item quantity="other">%d treffers</item>
+    </plurals>
+    <string name="info_edit_yaml">Bewerk als YAML</string>
+    <string name="info_details">Details</string>
+    <string name="info_words">Woorden</string>
+    <string name="info_links_out">Uitgaande links</string>
+    <string name="insert_menu">Invoegen</string>
 </resources>

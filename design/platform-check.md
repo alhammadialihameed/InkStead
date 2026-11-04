@@ -84,8 +84,32 @@ are under "Still open".
 
 Photographed on the iPad Air 11-inch simulator (portrait, light, English): the library with the sample's first
 page and Tasks with all groups (`inkstead-round3a-screens` next to the repository). The dark theme, Arabic and
-the largest text were not photographed in this round, nor the Android emulator; they were built and unit tested
-only. HarmonyOS was built and tested with hypium only.
+the largest text on the iPad, and the Android emulator, followed in round 4 (below). HarmonyOS was built and
+tested with hypium only.
+
+## Made the same in round 4 (flow 3)
+
+Laid next to the Markdown prototype of flow 3 in `design-flows` and its chosen boards (Writing A1, Links A1,
+Properties A2). The round 3 screens of flows 1 and 9 were photographed in the dark theme, in Arabic and at the
+largest text size, and what broke there is fixed here too.
+
+| Area | Was | Now |
+|---|---|---|
+| Editor title bar (flow 3) | The view as a system segmented control (iPad) or a menu behind one icon (Android, HarmonyOS); Insert sat in the formatting bar; no rules between the groups. | Undo and redo, a rule, the views (Live, Source, Reading) on a sunken track with the open one raised in the accent, the Insert button (+), Note info, a rule, then share and more, as in the prototype. On a phone, in a narrow window and at the accessibility text sizes the views stay a menu; the iPad bar grows taller when the text needs it. |
+| Insert menu (flow 3) | Formula, diagram, code block, columns, table and the handwriting block in the formatting bar's "+" (Android: callout, math, diagram, columns and code as separate buttons). | In the title bar: Handwriting block, Table, Callout, Math block, Code block, Diagram, Columns, then Insert template. Android and HarmonyOS gained the table, the iPad had it. |
+| Formatting bar (flow 3) | A bar of up to fourteen symbols in the app's order (H, B, I, S, ==, code, link, wikilink, task, list, numbered, quote, …), docked full width on Android and HarmonyOS. | One floating card with 18 corners in the prototype's groups: heading (showing the line's level, "H2"), bold, italic, link to a note; bulleted list, task, quote; callout, code block, math, table; the handwriting block. The heading, task and link buttons sit on the accent container while they apply. Strikethrough, highlight, inline code, web link and numbered list are under "More formatting" (…) at the end, so none of them is lost; the task's date button and the date chip stay where they were. |
+| Link picker (flow 3, Links A1) | A list headed "Link to a note" (iPad: with a bare number), the create row in the accent, no way to close it but moving the cursor; full width on Android and HarmonyOS. | A floating card: "Link to a note" with "3 matches", the typed part of each name in bold accent, the first match marked, the folder at the end; "Create note “Sim”" with "in Lab notes"; "Tap a note to link it" and Cancel at the foot. |
+| Note info (flow 3, Properties A2) | iPad: a system list with "Done" and the Info/Graph switch in its bar; Android: the Material segmented row; HarmonyOS: two chips. Properties as plain rows, the path as a line of text. | "Note info" (or "Graph") with a close button, the two tabs on a sunken track, then small-capital labels over cards: Properties with "Edit as YAML" beside the label, name and value rows with the status and course as chips; Tags; linked and unlinked mentions as cards with the line in the reading face; Details (words, tasks done, links out, and on the iPad modified); the file path in the code face on the sunken surface. HarmonyOS keeps its outline inside the panel. |
+| Property chips (iPad) | Every value on the raised surface. | 24 high with 7 corners; a `status` of draft, planned or doing on the warning container, done on the success container, tags on the accent container. |
+| Largest text, iPad (flows 1, 3, 9) | The ready card's two buttons stayed side by side and made the whole library wider than the screen (cut off at the leading edge); the sidebar's icons covered their names; "Name" broke inside the word; the Recent tiles broke titles; the Markdown title bar covered the tab strip; the Tasks order covered the filter chips. | The ready card's buttons and its delete line go under each other; the sidebar's icon slots grow with the text; the order and the Recent tiles keep whole words; the title bar grows; the Tasks order goes under the chips and the task box grows with the text. |
+| Math button (iPad, Arabic) | The sigma was mirrored. | It reads the same in both directions. |
+
+Photographed on the iPad Air 11-inch simulator: the Markdown editor with the link picker and Note info (landscape)
+in light, dark, Arabic and at the largest text size, and the round 3 library and Tasks (portrait) in dark, Arabic
+and at the largest size (`inkstead-round4b-screens` and `inkstead-round3a-screens`). On the Android tablet
+emulator the same Markdown screens and the round 3 library (with the sample) and Tasks in light, dark, Arabic and
+at the largest text (200%); there the title bar now grows instead of cutting the title, the views become a menu
+and "Edit as YAML" goes under its label at the largest sizes. HarmonyOS was built and tested with hypium only.
 
 ## Made the same in round 4 (flow 2)
 
@@ -168,8 +192,16 @@ one can take them flow by flow.
   the bar, not over the selection. HarmonyOS has no "Before this page" and keeps its More menu as a system
   menu and its sheets as half-sheets. The strip shows the saved previews, so a page that was never saved shows
   its paper only.
-- **Markdown** (flow 3): not laid next to the chosen boards in this round (Writing A1, Links A1, Properties A2,
-  Templates A1, Table and kanban); the Markdown editor is unchanged.
+- **Markdown** (flow 3): the properties are chips above the text, not under the note's title as in the prototype;
+  the source view is the same text view in the code face, not a card with line numbers; the link picker sits
+  above the formatting bar, not under the caret; the formatting bar has no image and voice note buttons (the
+  editors cannot insert either yet), and Note info shows no "Add property", "Add tag", "Created" or "Synced"
+  (no feature behind them yet); the Status chip is not tappable to cycle. The template gallery (Templates A1: the
+  gallery with categories, previews and "Use as the default for this folder") and the table and kanban views
+  (Views A1 to A4) were not laid next to the app's template picker and base views in this round. HarmonyOS keeps
+  its outline in the info panel instead of a panel button. On Android in Arabic the editor lays out English lines
+  right to left (list markers at the end), and the live formula block on the iPad simulator shows a KaTeX error
+  ("window.katex.renderToString"); both were there before this round.
 - **Tasks** (flow 9): handwritten tasks show their recognized text, not the ink with "Read as …"; the date reads "6
   Nov 2026" rather than "Fri, Nov 6"; the iPad's search button shows the filter field rather than opening search;
   Android and HarmonyOS keep saved views as chips in the filter row; HarmonyOS adds a task from the field at the

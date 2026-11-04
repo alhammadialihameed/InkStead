@@ -359,6 +359,7 @@ struct FolderScreen: View {
                 }
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(colors.accent)
+                .fixedSize()
                 .frame(minHeight: Tokens.Size.hitTarget)
             }
             .accessibilityLabel(Text("Sort"))

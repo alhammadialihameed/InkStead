@@ -231,6 +231,35 @@
           "value": "%d نتيجة"
         }
       ]
+    },
+    {
+      "name": "link_matches",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا تطابق"
+        },
+        {
+          "quantity": "one",
+          "value": "تطابق واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "تطابقان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d تطابقات"
+        },
+        {
+          "quantity": "many",
+          "value": "%d تطابقًا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d تطابق"
+        }
+      ]
     }
   ]
 }

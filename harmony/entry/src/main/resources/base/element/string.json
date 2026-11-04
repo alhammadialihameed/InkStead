@@ -2499,6 +2499,50 @@
     {
       "name": "paper_where",
       "value": "Where"
+    },
+    {
+      "name": "link_create_in",
+      "value": "in %1$s"
+    },
+    {
+      "name": "link_tap_hint",
+      "value": "Tap a note to link it"
+    },
+    {
+      "name": "format_more",
+      "value": "More formatting"
+    },
+    {
+      "name": "info_tasks_done",
+      "value": "%1$d of %2$d done"
+    },
+    {
+      "name": "format_math",
+      "value": "Math"
+    },
+    {
+      "name": "insert_math_block",
+      "value": "Math block"
+    },
+    {
+      "name": "info_edit_yaml",
+      "value": "Edit as YAML"
+    },
+    {
+      "name": "info_details",
+      "value": "Details"
+    },
+    {
+      "name": "info_words",
+      "value": "Words"
+    },
+    {
+      "name": "info_links_out",
+      "value": "Links out"
+    },
+    {
+      "name": "close",
+      "value": "Close"
     }
   ]
 }

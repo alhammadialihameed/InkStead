@@ -43,7 +43,9 @@ struct LibraryReadyCard: View {
                             mark
                             words
                         }
-                        HStack(spacing: Tokens.Spacing.s3) { buttons }
+                        // Under each other at the accessibility sizes, so the
+                        // card never grows wider than the library.
+                        buttonStack { buttons }
                     }
                 }
                 Button(action: onHide) {
@@ -64,29 +66,46 @@ struct LibraryReadyCard: View {
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(colors.outline.opacity(0.7)))
 
             if let sample {
-                HStack(spacing: Tokens.Spacing.s2) {
-                    Image(systemName: "info.circle")
-                        .foregroundStyle(colors.onSurfaceMuted)
-                    Text("Don’t need the sample?")
-                        .foregroundStyle(colors.onSurfaceMuted)
-                    Button {
-                        onDeleteSample(sample)
-                    } label: {
-                        Text("Delete it")
-                            .fontWeight(.semibold)
-                            .foregroundStyle(colors.accent)
-                            .frame(minHeight: Tokens.Size.hitTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("library.ready.deleteSample")
-                }
-                .font(.footnote)
+                deleteLine(sample)
+                    .font(.footnote)
             }
         }
         .onGeometryChange(for: Bool.self) { $0.size.width >= 640 } action: { hasRoom = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library.ready")
+    }
+
+    private var buttonStack: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s3))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
+    }
+
+    /// "Don’t need the sample? Delete it": on one line, or the button under
+    /// the question at the accessibility sizes.
+    private func deleteLine(_ sample: LibraryEntry) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))
+        return layout {
+            HStack(spacing: Tokens.Spacing.s2) {
+                Image(systemName: "info.circle")
+                    .foregroundStyle(colors.onSurfaceMuted)
+                Text("Don’t need the sample?")
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+            Button {
+                onDeleteSample(sample)
+            } label: {
+                Text("Delete it")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(colors.accent)
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("library.ready.deleteSample")
+        }
     }
 
     private var mark: some View {

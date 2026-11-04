@@ -477,6 +477,9 @@ struct RecentTile: View {
     let entry: LibraryEntry
 
     @Environment(\.inkColors) private var colors
+    /// Grows with the text size, so a title's words are not broken in the
+    /// middle at the largest sizes.
+    @ScaledMetric(relativeTo: .subheadline) private var width: CGFloat = 236
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
@@ -513,7 +516,7 @@ struct RecentTile: View {
             Spacer(minLength: 0)
         }
         .padding(10)
-        .frame(width: 236)
+        .frame(width: min(max(width, 236), 440))
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surfaceRaised)
         )
