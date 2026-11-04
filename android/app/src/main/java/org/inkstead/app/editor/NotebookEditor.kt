@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -804,14 +805,15 @@ private fun TitleBar(
         horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(60.dp)
+            // 60 dp, taller when the text is very large so the title never runs into its context line.
+            .heightIn(min = 60.dp)
             .background(ink.surface)
             .padding(horizontal = if (compact) Spacing.s1 else Spacing.s3)
             .guardActivationKeys(keyNav),
     ) {
         BarButton(R.drawable.ic_back, R.string.editor_back, onClick = onBack)
         BarButton(R.drawable.ic_sidebar, R.string.editor_pages_panel, pressed = panelOpen, onClick = onTogglePanel, tag = "togglePanel")
-        Column(Modifier.weight(1f).padding(start = 4.dp)) {
+        Column(Modifier.weight(1f).padding(start = 4.dp, top = 2.dp, bottom = 2.dp)) {
             Text(
                 stringResource(R.string.editor_context, state.currentIndex + 1, state.pages.size),
                 style = MaterialTheme.typography.labelSmall,
