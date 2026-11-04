@@ -47,6 +47,24 @@ Photographed on the iPad Air 11-inch simulator (landscape) and the Android table
 dark, in English and Arabic and at the largest text size, search with results, the card with and without the
 sample, and the welcome. HarmonyOS was built and tested with hypium only.
 
+## Made the same in round 3 (flows 4, 5, 6, 10)
+
+Each screen was laid next to the clickable prototype of its flow in `design-flows` (with the boards marked chosen
+for the parts the prototype leaves out) and changed until the parts, their order and their sizes were the
+prototype's on all three platforms.
+
+| Area | Was | Now |
+|---|---|---|
+| Study overview (flow 6) | A large "Study" title (iPad) or the streak alone (Android, HarmonyOS) above a row of chips and buttons: Decks and Statistics as a system segmented control or chips, New deck and Study all in the header, and on HarmonyOS the study timer and the quiz there too. The streak sat in the header, the goal and the week were two cards, "Decks" was a title, and the deck tiles were a two-card stack 140 high. | The prototype's layout: the two tabs alone at the top on a sunken track with the open one raised; the date with the streak beside it; the plan's buttons in one row, 40 high with 11 corners (Start studying filled, then Study timer, Quiz and New deck outlined); "Study all", which did the same as Start studying, is gone. Up next names each card's state (New, Learning, Due) in its color. The daily goal and the week share one card, today is marked (bold, its circle in the highlighter's yellow once studied), and "DECKS" is a small capital label over a shelf of three-card stacks 128 high with the question centred in the reading face. The waiting line on the iPad now says "1 card is waiting, about 1 minute" instead of "1 minutes". |
+| Review session (flow 6) | A full-width Show answer bar (on the iPad its label was black on the accent), a card with 24 corners, a scratch area with its label above a rule, and Focus mode only in the More menu. The iPad card still had a 3D turn of 360 degrees, which played as a spin with the disclosure animation. | The card as the prototype draws it: 22 corners, 28 pt question with room for the corner buttons, "Tap the card to turn it" until it is turned, and the answer fading in below it (no turn on any platform, `motion.md` rule 2). The scratch area is lined paper with its label and Clear on the lines and "Write your answer here with the pen or a finger first" in the middle until something is written. Show answer is a centred button 58 high; the rating buttons are 60 high with 16 corners (Wrong and Right 64 and 18). Focus sits in the title bar with its name. |
+| Search (flow 5) | Results as a plain list with dividers, source tabs as chips (accent container when on), the "still being recognized" note on a grey strip, and matches marked in the accent container (Android, HarmonyOS) or a pale yellow (iPad). | The prototype's results: each item a card (its kind's icon on a tinted square, name, folder, "N more" in the accent), its hits in sunken boxes with their place, two columns on a tablet and one on a phone or at the accessibility sizes. The source tabs sit on one sunken track with their counts, the open one raised; the note about pages still being recognized is on the warning container; matches are on the highlighter's yellow in dark ink in every theme. The iPad shows "Search" and the count above them, as the prototype does. |
+| Study timer on HarmonyOS (motion) | The timer pill and the "Leave focus" button appeared and went at once. | The pill pops in and out like a popover (`popover`, from 0.94) and "Leave focus" slides from the top (`bar`), as on the iPad and Android. |
+
+Photographed on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator: the Study overview
+and its shelf, a review card with and without the answer, and search with results, in light, dark, Arabic and at
+the largest text size. HarmonyOS was built and tested with hypium only. At the largest sizes the side column of
+Study and the search results go to one column; on the iPad the side column also goes under the plan in portrait.
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -95,4 +113,16 @@ one can take them flow by flow.
 - **Language button** on the welcome: the language is in Settings › General on all three.
 - **Settings icon**: a gear on the iPad, the sliders icon on Android and HarmonyOS (`design/icons` has no
   gear yet).
+- **Study** (flow 6): the card's star (marking a card) has no feature behind it yet; "Source" in the prototype
+  shows the card's page beside it (Review A3), the apps open the note instead (More › Open source); the plan's
+  third button is "Make cards" (lasso cards in a note) in the prototype and New deck and Quiz in the apps; the
+  card makers (lasso and side panel, quick mode), tape cards and the statistics tab were not laid next to their
+  boards in this round.
+- **Recording and search** (flow 5): handwriting hits show the recognized words, not a picture of the ink with
+  the word boxed; the recording capsule, the player, the transcript panel and voice notes were not compared in
+  this round (no recording was made on the simulator).
+- **PDF and ePub** (flow 4): not laid next to the prototype in this round (Read A1 and A3, Mark A1, Nav A1 to A4,
+  Margin A1 to A4, ePub A1 to A4); the reader screens are unchanged.
+- **Scan** (flow 10): no app can scan paper yet (New › Scan, the camera screen, crop, Save as and the scan
+  bar); the whole flow waits for the feature (DOC-01, DOC-13).
 - **HarmonyOS** screens were not seen running (no emulator here); check them on a device.
