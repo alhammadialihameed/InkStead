@@ -17,7 +17,8 @@ struct PagePanel: View {
     @Environment(\.inkColors) private var colors
 
     enum PanelTab: String, CaseIterable, Identifiable {
-        case pages, bookmarks, outline, layers
+        // The prototype's order (flow 2, Pages A1 and A4); layers come last.
+        case pages, outline, bookmarks, layers
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -31,12 +32,10 @@ struct PagePanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Show", selection: $tab) {
-                ForEach(PanelTab.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, Tokens.Spacing.s3 + 2)
-            .padding(.vertical, Tokens.Spacing.s3)
+            tabs
+                .padding(.horizontal, Tokens.Spacing.s3 + 2)
+                .padding(.top, Tokens.Spacing.s3 + 2)
+                .padding(.bottom, Tokens.Spacing.s3)
 
             switch tab {
             case .pages: pagesGrid
@@ -68,6 +67,38 @@ struct PagePanel: View {
         }
         .background(colors.surface)
         .onAppear { model.saveNow() }
+    }
+
+    /// The tabs on a sunken track, the open one raised in the accent.
+    private var tabs: some View {
+        HStack(spacing: 2) {
+            ForEach(PanelTab.allCases) { item in
+                let selected = tab == item
+                Button {
+                    withInkAnimation(Tokens.Motion.select) { tab = item }
+                } label: {
+                    Text(verbatim: item.title)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(selected ? colors.accent : colors.onSurface)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .background {
+                            if selected {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(colors.surfaceRaised)
+                                    .shadow(color: .black.opacity(0.12), radius: 1.5, y: 1)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? [.isSelected] : [])
+                .accessibilityIdentifier("pages.tab.\(item.rawValue)")
+            }
+        }
+        .padding(3)
+        .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private var pagesGrid: some View {
@@ -134,6 +165,88 @@ struct PagePanel: View {
     }
 }
 
+/// The page strip (flow 2, Writing A3): the pages in a narrow column on the
+/// leading side while the document panel is closed, the open page ringed in
+/// the accent, and a dashed Add page at the end.
+struct PageStrip: View {
+    @Bindable var model: NotebookEditorModel
+    let onAddPage: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(spacing: Tokens.Spacing.s3) {
+                    ForEach(Array(model.pages.enumerated()), id: \.element.id) { index, page in
+                        StripCell(model: model, page: page, number: index + 1)
+                            .id(page.id)
+                    }
+                    Button(action: onAddPage) {
+                        InkIconView(icon: .plus, size: 18)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .frame(width: 84, height: 40)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(colors.outline, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Add page")
+                    .accessibilityIdentifier("strip.add")
+                }
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity)
+            }
+            .onChange(of: model.currentPage?.id, initial: true) { _, id in
+                if let id { proxy.scrollTo(id, anchor: .center) }
+            }
+        }
+        .frame(width: 128)
+        .background(colors.surface)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Pages")
+        .accessibilityIdentifier("pageStrip")
+    }
+}
+
+private struct StripCell: View {
+    let model: NotebookEditorModel
+    let page: InkPageInfo
+    let number: Int
+
+    @Environment(\.inkColors) private var colors
+
+    private var isCurrent: Bool { model.currentPage?.id == page.id }
+
+    var body: some View {
+        Button {
+            model.go(toPage: page.id)
+        } label: {
+            VStack(spacing: Tokens.Spacing.s1) {
+                PageThumbnail(model: model, page: page)
+                    .frame(width: 84)
+                    .padding(isCurrent ? 2.5 : 1)
+                    .background(
+                        RoundedRectangle(cornerRadius: isCurrent ? 6 : 5)
+                            .fill(isCurrent ? colors.accent : colors.outline)
+                    )
+                    .padding(isCurrent ? 0 : 1.5)
+                    .shadow(color: .black.opacity(0.06), radius: 3, y: 2)
+                Text(verbatim: "\(number)")
+                    .font(.caption.weight(isCurrent ? .semibold : .regular))
+                    .monospacedDigit()
+                    .foregroundStyle(isCurrent ? colors.accent : colors.onSurfaceMuted)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Page \(number)")
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .accessibilityIdentifier("strip.page.\(number)")
+    }
+}
+
 private struct PageCell: View {
     let model: NotebookEditorModel
     let page: InkPageInfo
@@ -154,7 +267,7 @@ private struct PageCell: View {
                 PageThumbnail(model: model, page: page)
                     .overlay(
                         RoundedRectangle(cornerRadius: 4)
-                            .strokeBorder(isCurrent || isTargeted ? colors.accent : colors.outline, lineWidth: isCurrent || isTargeted ? 2 : 1)
+                            .strokeBorder(isCurrent || isTargeted ? colors.accent : colors.outline, lineWidth: isCurrent || isTargeted ? 2.5 : 1)
                     )
                     .overlay(alignment: .topTrailing) {
                         if page.bookmarked {
@@ -248,7 +361,9 @@ struct PageThumbnail: View {
     }
 }
 
-/// Picks the paper for a new page, or changes the paper of a page (PAG-03, PAG-04, PAG-07).
+/// Picks the paper for a new page, or changes the paper of a page (PAG-03,
+/// PAG-04, PAG-07), laid out as flow 2's Templates A1: the papers in a grid, the
+/// options beside them, and the summary with the buttons at the foot.
 struct TemplatePickerSheet: View {
     let model: NotebookEditorModel
     let sheet: PaperSheet
@@ -258,66 +373,46 @@ struct TemplatePickerSheet: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var isAdding: Bool { sheet == .add }
+    /// At the accessibility sizes the options go under the papers.
+    private var stacked: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 140), spacing: Tokens.Spacing.s3)],
-                              spacing: Tokens.Spacing.s6) {
-                        ForEach(model.templates, id: \.self) { name in
-                            Button {
-                                template = name
-                            } label: {
-                                VStack(spacing: Tokens.Spacing.s2) {
-                                    TemplatePreview(name: name)
-                                        .frame(width: 104)
-                                        .padding(3)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: Tokens.Radius.s + 2, style: .continuous)
-                                                .strokeBorder(template == name ? colors.accent : Color.clear, lineWidth: 2)
-                                        )
-                                    Text(PaperTemplate.title(name))
-                                        .font(.footnote.weight(.medium))
-                                        .foregroundStyle(template == name ? colors.accent : colors.onSurface)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(PaperTemplate.title(name))
-                            .accessibilityAddTraits(template == name ? .isSelected : [])
-                            .accessibilityIdentifier("template.\(name)")
-                        }
+        VStack(spacing: 0) {
+            header
+            Rectangle().fill(colors.surfaceSunken).frame(height: 1)
+            if stacked {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
+                        grid
+                        options
                     }
-                    if isAdding {
-                        Picker("Where", selection: $position) {
-                            ForEach(PagePosition.allCases) { Text($0.title).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                    }
+                    .padding(.horizontal, Tokens.Spacing.s6)
+                    .padding(.vertical, Tokens.Spacing.s4)
                 }
-                .padding(Tokens.Spacing.s6)
-            }
-            .background(colors.surfaceRaised)
-            .navigationTitle(isAdding ? "Add page" : "Change paper")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(isAdding ? "Add page" : "Apply") {
-                        switch sheet {
-                        case .add: model.addPage(template: template, position: position)
-                        case .change(let id): model.setTemplate(template, for: id)
-                        }
-                        dismiss()
+            } else {
+                HStack(spacing: 0) {
+                    ScrollView {
+                        grid
+                            .padding(.horizontal, Tokens.Spacing.s6)
+                            .padding(.vertical, Tokens.Spacing.s4)
                     }
-                    .accessibilityIdentifier("template.confirm")
+                    Rectangle().fill(colors.surfaceSunken).frame(width: 1)
+                    ScrollView {
+                        options
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, Tokens.Spacing.s4)
+                    }
+                    .frame(width: 240)
                 }
             }
+            Rectangle().fill(colors.surfaceSunken).frame(height: 1)
+            footer
         }
+        .background(colors.surfaceRaised)
+        .presentationSizing(.page)
         .onAppear {
             // New pages get the current page's paper by default (PAG-04).
             switch sheet {
@@ -327,5 +422,151 @@ struct TemplatePickerSheet: View {
                 template = model.pages.first { $0.id == id }?.template ?? "blank"
             }
         }
+    }
+
+    private var header: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surface))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close")
+            .accessibilityIdentifier("template.close")
+            Text(isAdding ? "Add page" : "Change paper")
+                .font(.headline)
+                .foregroundStyle(colors.onSurface)
+                .frame(maxWidth: .infinity)
+                .accessibilityAddTraits(.isHeader)
+            Color.clear.frame(width: Tokens.Size.hitTarget, height: 1)
+        }
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .frame(minHeight: 64)
+    }
+
+    private var grid: some View {
+        // Five papers to a row as in the prototype; at the accessibility sizes as many as fit.
+        LazyVGrid(columns: stacked
+                  ? [GridItem(.adaptive(minimum: 110), spacing: Tokens.Spacing.s3)]
+                  : Array(repeating: GridItem(.flexible(minimum: 110), spacing: Tokens.Spacing.s3), count: 5),
+                  spacing: 20) {
+            ForEach(model.templates, id: \.self) { name in
+                let selected = template == name
+                Button {
+                    template = name
+                } label: {
+                    VStack(spacing: Tokens.Spacing.s2) {
+                        TemplatePreview(name: name)
+                            .frame(width: 104, height: 138)
+                            .padding(3)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .strokeBorder(selected ? colors.accent : Color.clear, lineWidth: 3)
+                            )
+                        Text(PaperTemplate.title(name))
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(selected ? colors.accent : colors.onSurface)
+                            .multilineTextAlignment(.center)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(PaperTemplate.title(name))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("template.\(name)")
+            }
+        }
+    }
+
+    private var options: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+            if isAdding {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    Text("Where")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(PagePosition.allCases) { place in
+                        radio(place)
+                    }
+                }
+            }
+            Text("Every page can have its own paper. You can change it later from the page menu.")
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func radio(_ place: PagePosition) -> some View {
+        let selected = position == place
+        return Button {
+            position = place
+        } label: {
+            HStack(spacing: Tokens.Spacing.s2) {
+                ZStack {
+                    Circle().strokeBorder(selected ? colors.accent : colors.outlineStrong, lineWidth: 1.5)
+                    if selected { Circle().fill(colors.accent).padding(5) }
+                }
+                .frame(width: 20, height: 20)
+                Text(verbatim: place.title)
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurface)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 32)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("template.where.\(place.rawValue)")
+    }
+
+    private var footer: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Text(verbatim: PaperTemplate.title(template))
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                dismiss()
+            } label: {
+                Text("Cancel")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .padding(.horizontal, 22)
+                    .frame(minHeight: 52)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(colors.outline, lineWidth: 1)
+                    )
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Button {
+                switch sheet {
+                case .add: model.addPage(template: template, position: position)
+                case .change(let id): model.setTemplate(template, for: id)
+                }
+                dismiss()
+            } label: {
+                Text(isAdding ? "Add page" : "Apply")
+                    .font(.headline)
+                    .foregroundStyle(colors.onAccent)
+                    .padding(.horizontal, 26)
+                    .frame(minHeight: 52)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.accent))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("template.confirm")
+        }
+        .padding(.horizontal, Tokens.Spacing.s6)
+        .padding(.vertical, 14)
     }
 }

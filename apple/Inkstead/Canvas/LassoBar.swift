@@ -2,103 +2,159 @@
 
 import SwiftUI
 
-/// The bar over a selection (flow 2 lasso bar, PEN-13, PAG-19): color, copy,
-/// arrange, tidy and the options of the selected object, then Delete and Done.
+/// The selection bar above the tray (flow 2, Lasso A3 and A2): freeform or
+/// rectangle, then Cut, Copy, Duplicate, Color, Delete and More, each an icon
+/// over its name. More opens the rest of the actions as a two-column menu
+/// above the bar (PEN-13, PAG-19).
 struct LassoBar: View {
     @Bindable var model: NotebookEditorModel
+    @Bindable private var settings = CanvasSettings.shared
+    @State private var showsMore = false
 
     @Environment(\.inkColors) private var colors
 
     private var countText: String {
         let selection = model.canvasSelection
         if selection.objects.isEmpty {
-            return CanvasL10n.format("%lld strokes", selection.strokes.count)
+            return CanvasL10n.format("%lld strokes", max(selection.strokes.count, model.selection.count))
         }
         return CanvasL10n.format("%lld items", selection.count)
     }
 
     var body: some View {
-        HStack(spacing: Tokens.Spacing.s1) {
-            Text(verbatim: countText)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(colors.onSurfaceMuted)
-                .padding(.horizontal, Tokens.Spacing.s3)
-                .accessibilityIdentifier("selection.count")
-            divider
+        VStack(spacing: Tokens.Spacing.s2) {
+            if showsMore {
+                LassoMoreMenu(model: model) { showsMore = false }
+                    .transition(.inkPop(anchor: .bottom))
+            } else {
+                // The count, as the dark tag the prototype puts over the selection.
+                Text(verbatim: countText)
+                    .font(.caption)
+                    .foregroundStyle(colors.surface)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(colors.onSurface))
+                    .accessibilityIdentifier("selection.count")
+            }
+            bar
+        }
+        // Names under icons and the count tag stop growing at the largest standard size, so the
+        // bar keeps to one row; VoiceOver and Large Content Viewer still read every name.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .inkAnimation(Tokens.Motion.popover, value: showsMore)
+        .onChange(of: model.selection) { _, _ in showsMore = false }
+    }
 
+    private var bar: some View {
+        HStack(spacing: 2) {
             if model.hasCanvas {
+                modeTrack
+                Rectangle().fill(colors.outline).frame(width: 1, height: 28).padding(.horizontal, 6)
                 if model.selectionIsLocked {
                     barButton(CanvasL10n.tr("Unlock"), symbol: "lock.open", id: "selection.unlock") { model.setSelectionLocked(false) }
                 } else {
+                    barButton(CanvasL10n.tr("Cut"), symbol: "scissors", id: "selection.cut") { model.copySelection(cut: true) }
+                    barButton(CanvasL10n.tr("Copy"), symbol: "doc.on.doc", id: "selection.copy") { model.copySelection() }
+                    barButton(CanvasL10n.tr("Duplicate"), symbol: "plus.square.on.square", id: "selection.duplicate") { model.duplicateSelection() }
                     colorMenu
-                    copyMenu
-                    SelectionDragHandle(model: model)
-                    arrangeMenu
-                    tidyMenu
-                    objectMenu
-                    moreMenu
                 }
-                divider
             }
-
-            Button(role: .destructive, action: model.deleteSelection) {
-                Label(L10n.tr("Delete"), systemImage: "trash")
-                    .labelStyle(.iconOnly)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(colors.danger)
-                    .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+            barButton(L10n.tr("Delete"), symbol: "trash", id: "selection.delete", tint: colors.danger, action: model.deleteSelection)
+                .disabled(model.selectionIsLocked)
+            if model.hasCanvas, !model.selectionIsLocked {
+                barButton(CanvasL10n.tr("More"), symbol: "ellipsis", id: "selection.more", isOn: showsMore) {
+                    showsMore.toggle()
+                }
             }
-            .disabled(model.selectionIsLocked)
-            .accessibilityIdentifier("selection.delete")
-            Button(action: model.clearSelection) {
-                Text(L10n.tr("Done"))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(colors.accent)
-                    .padding(.horizontal, Tokens.Spacing.s3)
-                    .frame(minHeight: Tokens.Size.hitTarget)
-            }
-            .accessibilityIdentifier("selection.done")
         }
-        .buttonStyle(.plain)
-        .padding(.horizontal, Tokens.Spacing.s2)
-        .padding(.vertical, Tokens.Spacing.s1)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
         .background(
-            RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(colors.surfaceRaised)
-                .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
+                .shadow(color: .black.opacity(DisplaySettings.shared.eink ? 0 : 0.14), radius: 16, y: 12)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(colors.outline, lineWidth: 1)
         )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(verbatim: countText))
+        .accessibilityAction(named: Text(L10n.tr("Done")), model.clearSelection)
+        .accessibilityIdentifier("selectionBar")
     }
 
-    private var divider: some View {
-        Rectangle().fill(colors.outline).frame(width: 1, height: 28)
+    /// Freeform or rectangle on a sunken track, the chosen one raised.
+    private var modeTrack: some View {
+        HStack(spacing: 0) {
+            modeItem(CanvasL10n.tr("Freeform"), rectangle: false)
+            modeItem(CanvasL10n.tr("Rectangle"), rectangle: true)
+        }
+        .padding(3)
+        .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityIdentifier("lasso.mode")
     }
 
-    private func barButton(_ title: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.body)
-                .foregroundStyle(colors.onSurface)
-                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+    private func modeItem(_ title: String, rectangle: Bool) -> some View {
+        let selected = settings.lassoRectangle == rectangle
+        return Button {
+            withInkAnimation(Tokens.Motion.select) { settings.lassoRectangle = rectangle }
+        } label: {
+            Text(verbatim: title)
+                .font(.footnote.weight(selected ? .semibold : .medium))
+                .foregroundStyle(selected ? colors.accent : colors.onSurface)
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(colors.surfaceRaised)
+                            .shadow(color: .black.opacity(0.12), radius: 1.5, y: 1)
+                    }
+                }
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel(title)
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+
+    /// An icon over its name, 58 wide at least, as in the prototype.
+    private func barLabel(_ title: String, symbol: String, tint: Color? = nil, isOn: Bool = false) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: symbol)
+                .font(.system(size: 19))
+                .frame(height: 21)
+            Text(verbatim: title)
+                .font(.caption.weight(.medium))
+                .lineLimit(1)
+        }
+        .foregroundStyle(isOn ? colors.accent : (tint ?? colors.onSurface))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 8)
+        .frame(minWidth: 58, minHeight: Tokens.Size.hitTarget)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(isOn ? colors.accentContainer : Color.clear)
+        )
+        .contentShape(Rectangle())
+    }
+
+    private func barButton(
+        _ title: String, symbol: String, id: String, tint: Color? = nil, isOn: Bool = false, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            barLabel(title, symbol: symbol, tint: tint, isOn: isOn)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityAddTraits(isOn ? [.isSelected] : [])
+        .accessibilityShowsLargeContentViewer {
+            Image(systemName: symbol)
+            Text(verbatim: title)
+        }
         .accessibilityIdentifier(id)
     }
-
-    private func menuLabel(_ title: String, symbol: String) -> some View {
-        Image(systemName: symbol)
-            .font(.body)
-            .foregroundStyle(colors.onSurface)
-            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-            .contentShape(Rectangle())
-            .accessibilityLabel(title)
-    }
-
-    // MARK: Menus
 
     private var colorMenu: some View {
         Menu {
@@ -112,154 +168,184 @@ struct LassoBar: View {
                 }
             }
         } label: {
-            menuLabel(CanvasL10n.tr("Color"), symbol: "paintpalette")
+            barLabel(CanvasL10n.tr("Color"), symbol: "paintpalette")
         }
+        .accessibilityLabel(CanvasL10n.tr("Color"))
         .accessibilityIdentifier("selection.color")
     }
+}
 
-    private var copyMenu: some View {
-        Menu {
-            Button(CanvasL10n.tr("Copy"), systemImage: "doc.on.doc") { model.copySelection() }
-            Button(CanvasL10n.tr("Cut"), systemImage: "scissors") { model.copySelection(cut: true) }
-            Button(CanvasL10n.tr("Duplicate"), systemImage: "plus.square.on.square") { model.duplicateSelection() }
-            Button(CanvasL10n.tr("Copy as Mermaid"), systemImage: "point.3.connected.trianglepath.dotted") { model.copySelectionAsMermaid() }
-        } label: {
-            menuLabel(CanvasL10n.tr("Copy"), symbol: "doc.on.doc")
-        }
-        .accessibilityIdentifier("selection.copy")
-    }
+/// The rest of the selection's actions (flow 2, Lasso A2): a two-column menu
+/// above the bar, rows 42 high with an icon and the action's name.
+private struct LassoMoreMenu: View {
+    @Bindable var model: NotebookEditorModel
+    let onClose: () -> Void
 
-    private var arrangeMenu: some View {
-        Menu {
-            Button(CanvasL10n.tr("Bring to front"), systemImage: "square.3.layers.3d.top.filled") { model.reorderSelection("front") }
-            Button(CanvasL10n.tr("Bring forward"), systemImage: "square.2.layers.3d.top.filled") { model.reorderSelection("forward") }
-            Button(CanvasL10n.tr("Send backward"), systemImage: "square.2.layers.3d.bottom.filled") { model.reorderSelection("backward") }
-            Button(CanvasL10n.tr("Send to back"), systemImage: "square.3.layers.3d.bottom.filled") { model.reorderSelection("back") }
-            Divider()
-            if model.selectionIsGrouped {
-                Button(CanvasL10n.tr("Ungroup"), systemImage: "rectangle.3.group") { model.ungroupSelection() }
-            } else if model.canvasSelection.count > 1 {
-                Button(CanvasL10n.tr("Group"), systemImage: "rectangle.3.group.fill") { model.groupSelection() }
-            }
-            Button(CanvasL10n.tr("Lock"), systemImage: "lock") { model.setSelectionLocked(true) }
-            Divider()
-            let live = model.layers.filter { !$0.isDeleted && $0.id != model.activeLayerID }
-            if !live.isEmpty {
-                Menu(CanvasL10n.tr("Move to layer")) {
-                    ForEach(live) { layer in
-                        Button(layer.displayName) { model.moveSelection(toLayer: layer.id) }
-                    }
-                }
-            }
-            Button(CanvasL10n.tr("Move to page…"), systemImage: "arrow.right.doc.on.clipboard") { model.canvasSheet = .moveToPage }
-        } label: {
-            menuLabel(CanvasL10n.tr("Arrange"), symbol: "square.3.layers.3d")
-        }
-        .accessibilityIdentifier("selection.arrange")
-    }
+    @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var tidyMenu: some View {
-        Menu {
-            if model.canvasSelection.count > 1 {
-                Menu(CanvasL10n.tr("Align")) {
-                    ForEach(AlignMode.allCases) { mode in
-                        Button(mode.title) { model.align(mode) }
-                    }
-                }
-                if model.canvasSelection.count > 2 {
-                    Button(CanvasL10n.tr("Space evenly across"), systemImage: "distribute.horizontal.center") { model.distribute(horizontally: true) }
-                    Button(CanvasL10n.tr("Space evenly down"), systemImage: "distribute.vertical.center") { model.distribute(horizontally: false) }
-                }
+    private var hasStrokes: Bool { !model.canvasSelection.strokes.isEmpty }
+
+    var body: some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: typeSize.isAccessibilitySize ? 1 : 2),
+                alignment: .leading, spacing: 0
+            ) {
+                rows
             }
-            if !model.canvasSelection.strokes.isEmpty {
-                Button(CanvasL10n.tr("Straighten"), systemImage: "line.diagonal") { model.straightenSelection() }
-                Button(CanvasL10n.tr("Convert to shape"), systemImage: "square.on.circle") { model.convertSelectionToShapes() }
-                Button(MathL10n.tr("Math"), systemImage: "function") { model.openMathForSelection() }
-                Button(CanvasL10n.tr("Reflow"), systemImage: "text.justify.leading") { model.reflowSelection() }
-                Button(CanvasL10n.tr("Restyle…"), systemImage: "wand.and.stars") { model.canvasSheet = .restyle }
-                Button(CanvasL10n.tr("Restore original"), systemImage: "arrow.uturn.backward") { model.restorOriginalSelection() }
-            }
-        } label: {
-            menuLabel(CanvasL10n.tr("Tidy"), symbol: "wand.and.rays")
+            .padding(6)
         }
-        .accessibilityIdentifier("selection.tidy")
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(width: typeSize.isAccessibilitySize ? 380 : 440)
+        .frame(maxHeight: 360)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(colors.surfaceRaised)
+                .shadow(color: .black.opacity(DisplaySettings.shared.eink ? 0 : 0.18), radius: 20, y: 16)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(colors.outline, lineWidth: 1)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("selection.moreMenu")
     }
 
     @ViewBuilder
-    private var objectMenu: some View {
+    private var rows: some View {
+        if hasStrokes {
+            row(CanvasL10n.tr("Straighten lines"), "line.diagonal") { model.straightenSelection() }
+            row(CanvasL10n.tr("Convert to shapes"), "square.on.circle") { model.convertSelectionToShapes() }
+            row(SL.tr("Make flashcard"), "rectangle.on.rectangle", id: "selection.flashcard") { model.startFlashcard() }
+            row(SL.tr("Occlusion card"), "rectangle.dashed", id: "selection.occlusion") { model.startOcclusion() }
+        }
+        row(CanvasL10n.tr("Save as sticker"), "face.smiling") {
+            model.makeStickerFromSelection(name: CanvasL10n.tr("My sticker"), packID: "custom")
+        }
+        row(CanvasL10n.tr("Add link…"), "link") { model.canvasSheet = .link }
+        let live = model.layers.filter { !$0.isDeleted && $0.id != model.activeLayerID }
+        if !live.isEmpty {
+            menuRow(CanvasL10n.tr("Move to layer"), "square.3.layers.3d.down.right") {
+                ForEach(live) { layer in
+                    Button(layer.displayName) { act { model.moveSelection(toLayer: layer.id) } }
+                }
+            }
+        }
+        row(CanvasL10n.tr("Move to page…"), "arrow.right.doc.on.clipboard") { model.canvasSheet = .moveToPage }
+        menuRow(CanvasL10n.tr("Arrange"), "square.3.layers.3d") {
+            Button(CanvasL10n.tr("Bring to front"), systemImage: "square.3.layers.3d.top.filled") { act { model.reorderSelection("front") } }
+            Button(CanvasL10n.tr("Bring forward"), systemImage: "square.2.layers.3d.top.filled") { act { model.reorderSelection("forward") } }
+            Button(CanvasL10n.tr("Send backward"), systemImage: "square.2.layers.3d.bottom.filled") { act { model.reorderSelection("backward") } }
+            Button(CanvasL10n.tr("Send to back"), systemImage: "square.3.layers.3d.bottom.filled") { act { model.reorderSelection("back") } }
+        }
+        if model.canvasSelection.count > 1 {
+            menuRow(CanvasL10n.tr("Align"), "align.horizontal.left") {
+                ForEach(AlignMode.allCases) { mode in
+                    Button(mode.title) { act { model.align(mode) } }
+                }
+                if model.canvasSelection.count > 2 {
+                    Divider()
+                    Button(CanvasL10n.tr("Space evenly across"), systemImage: "distribute.horizontal.center") { act { model.distribute(horizontally: true) } }
+                    Button(CanvasL10n.tr("Space evenly down"), systemImage: "distribute.vertical.center") { act { model.distribute(horizontally: false) } }
+                }
+            }
+        }
+        if model.selectionIsGrouped {
+            row(CanvasL10n.tr("Ungroup"), "rectangle.3.group") { model.ungroupSelection() }
+        } else if model.canvasSelection.count > 1 {
+            row(CanvasL10n.tr("Group"), "rectangle.3.group.fill") { model.groupSelection() }
+        }
+        row(CanvasL10n.tr("Lock"), "lock") { model.setSelectionLocked(true) }
+        if hasStrokes {
+            row(MathL10n.tr("Math"), "function") { model.openMathForSelection() }
+            row(CanvasL10n.tr("Reflow"), "text.justify.leading") { model.reflowSelection() }
+            row(CanvasL10n.tr("Restyle…"), "wand.and.stars") { model.canvasSheet = .restyle }
+            row(CanvasL10n.tr("Restore original"), "arrow.uturn.backward") { model.restorOriginalSelection() }
+            row(CanvasL10n.tr("Measure"), "ruler") { model.measureSelection() }
+            if model.selectedStrokes.contains(where: { $0.mirrorOf != nil || $0.group != nil }) {
+                row(CanvasL10n.tr("Select mirrored ink"), "arrow.left.and.right") { model.selectMirrorGroup() }
+            }
+        }
+        row(CanvasL10n.tr("Copy as Mermaid"), "point.3.connected.trianglepath.dotted") { model.copySelectionAsMermaid() }
+        objectRows
+    }
+
+    @ViewBuilder
+    private var objectRows: some View {
         if let image = model.selectedObject(of: .image) {
-            Menu {
-                Button(CanvasL10n.tr("Crop"), systemImage: "crop") { model.canvasSheet = .crop(image.id) }
-                Button(CanvasL10n.tr("Flip horizontally"), systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right") {
-                    model.flipImage(image, horizontal: true)
-                }
-                Button(CanvasL10n.tr("Flip vertically"), systemImage: "arrow.up.and.down.righttriangle.up.righttriangle.down") {
-                    model.flipImage(image, horizontal: false)
-                }
-                Menu(CanvasL10n.tr("Opacity")) {
-                    ForEach([1.0, 0.75, 0.5, 0.25], id: \.self) { value in
-                        Button {
-                            model.updateObject(image.id, ["opacity": value])
-                        } label: {
-                            Text(verbatim: "\(Int(value * 100)) %")
-                        }
+            row(CanvasL10n.tr("Crop"), "crop") { model.canvasSheet = .crop(image.id) }
+            row(CanvasL10n.tr("Flip horizontally"), "arrow.left.and.right.righttriangle.left.righttriangle.right") {
+                model.flipImage(image, horizontal: true)
+            }
+            row(CanvasL10n.tr("Flip vertically"), "arrow.up.and.down.righttriangle.up.righttriangle.down") {
+                model.flipImage(image, horizontal: false)
+            }
+            menuRow(CanvasL10n.tr("Opacity"), "circle.lefthalf.filled") {
+                ForEach([1.0, 0.75, 0.5, 0.25], id: \.self) { value in
+                    Button {
+                        act { model.updateObject(image.id, ["opacity": value]) }
+                    } label: {
+                        Text(verbatim: "\(Int(value * 100)) %")
                     }
                 }
-                Button(CanvasL10n.tr("Alt text"), systemImage: "text.below.photo") { model.canvasSheet = .altText(image.id) }
-            } label: {
-                menuLabel(CanvasL10n.tr("Image"), symbol: "photo")
             }
-            .accessibilityIdentifier("selection.image")
+            row(CanvasL10n.tr("Alt text"), "text.below.photo") { model.canvasSheet = .altText(image.id) }
         } else if let table = model.selectedObject(of: .table) {
-            Menu {
-                Button(CanvasL10n.tr("Add row"), systemImage: "plus") {
-                    model.tableActionAtEnd(table, op: "insertRow")
-                }
-                Button(CanvasL10n.tr("Add column"), systemImage: "plus") {
-                    model.tableActionAtEnd(table, op: "insertCol")
-                }
-                Divider()
-                Button(CanvasL10n.tr("Copy as Markdown"), systemImage: "doc.on.doc") { model.copyTable(table, markdown: true) }
-                Button(CanvasL10n.tr("Copy for a spreadsheet"), systemImage: "tablecells") { model.copyTable(table, markdown: false) }
-            } label: {
-                menuLabel(CanvasL10n.tr("Table"), symbol: "tablecells")
-            }
-            .accessibilityIdentifier("selection.table")
+            row(CanvasL10n.tr("Add row"), "plus") { model.tableActionAtEnd(table, op: "insertRow") }
+            row(CanvasL10n.tr("Add column"), "plus") { model.tableActionAtEnd(table, op: "insertCol") }
+            row(CanvasL10n.tr("Copy as Markdown"), "doc.on.doc") { model.copyTable(table, markdown: true) }
+            row(CanvasL10n.tr("Copy for a spreadsheet"), "tablecells") { model.copyTable(table, markdown: false) }
         } else if let text = model.selectedObject(of: .text) {
-            barButton(CanvasL10n.tr("Edit text"), symbol: "character.cursor.ibeam", id: "selection.editText") {
-                model.beginEditing(text, cell: nil)
-            }
+            row(CanvasL10n.tr("Edit text"), "character.cursor.ibeam", id: "selection.editText") { model.beginEditing(text, cell: nil) }
         } else if let math = model.selectedMathObject {
-            barButton(
-                math.isGraph ? MathL10n.tr("Edit graph") : MathL10n.tr("Edit formula"),
-                symbol: math.isGraph ? "chart.xyaxis.line" : "function", id: "selection.editMath"
-            ) {
+            row(math.isGraph ? MathL10n.tr("Edit graph") : MathL10n.tr("Edit formula"),
+                math.isGraph ? "chart.xyaxis.line" : "function", id: "selection.editMath") {
                 model.openMath(for: math)
             }
         }
     }
 
-    private var moreMenu: some View {
-        Menu {
-            Button(CanvasL10n.tr("Add link…"), systemImage: "link") { model.canvasSheet = .link }
-            if !model.canvasSelection.strokes.isEmpty {
-                Button(CanvasL10n.tr("Measure"), systemImage: "ruler") { model.measureSelection() }
-                if model.selectedStrokes.contains(where: { $0.mirrorOf != nil || $0.group != nil }) {
-                    Button(CanvasL10n.tr("Select mirrored ink"), systemImage: "arrow.left.and.right") { model.selectMirrorGroup() }
-                }
-            }
-            Button(CanvasL10n.tr("Make a sticker"), systemImage: "face.smiling") { model.makeStickerFromSelection(name: CanvasL10n.tr("My sticker"), packID: "custom") }
-            if !model.canvasSelection.strokes.isEmpty {
-                Divider()
-                Button(SL.tr("Make flashcard"), systemImage: "rectangle.on.rectangle") { model.startFlashcard() }
-                    .accessibilityIdentifier("selection.flashcard")
-                Button(SL.tr("Occlusion card"), systemImage: "rectangle.dashed") { model.startOcclusion() }
-                    .accessibilityIdentifier("selection.occlusion")
-            }
-        } label: {
-            menuLabel(CanvasL10n.tr("More"), symbol: "ellipsis")
+    private func act(_ action: () -> Void) {
+        onClose()
+        action()
+    }
+
+    private func rowLabel(_ title: String, _ symbol: String) -> some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Image(systemName: symbol)
+                .font(.system(size: 17))
+                .frame(width: 20)
+            Text(verbatim: title)
+                .font(.subheadline)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
         }
-        .accessibilityIdentifier("selection.more")
+        .foregroundStyle(colors.onSurface)
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private func row(_ title: String, _ symbol: String, id: String? = nil, action: @escaping () -> Void) -> some View {
+        Button {
+            onClose()
+            action()
+        } label: {
+            rowLabel(title, symbol)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id ?? "selection.more.\(symbol)")
+    }
+
+    private func menuRow<Content: View>(_ title: String, _ symbol: String, @ViewBuilder content: () -> Content) -> some View {
+        Menu {
+            content()
+        } label: {
+            rowLabel(title, symbol)
+        }
     }
 }
 

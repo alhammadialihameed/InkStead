@@ -5,31 +5,60 @@ import SwiftUI
 /// The pen box (PEN-08, PEN-09): presets, pen type, width and color.
 struct PenBoxView: View {
     @Bindable var model: NotebookEditorModel
+    /// Shown as the panel above the floating tray rather than in a popover.
+    var asPanel = false
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dismiss) private var dismiss
 
     private var pen: InkTool { model.tool.pen ?? model.lastPen }
+    @Environment(\.colorScheme) private var scheme
+    /// The current pen's color as shown on screen.
+    private var penColor: Color {
+        InkColor(hex: style.color)?.uiColor(scheme: scheme, colors: colors) ?? colors.onSurface
+    }
     private var style: InkStyle { model.styles[pen] ?? model.activeStyleValue }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-                header
-                presetsRow
-                Rectangle().fill(colors.outline).frame(height: 1)
-                typeRow
-                widthRow
-                colorRow
+        if asPanel {
+            // The panel above the floating tray (flow 2, Pen settings A2): 620
+            // wide with 22 corners, raised and outlined like the tray.
+            content
+                .frame(width: 620)
+                .background(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(colors.surfaceRaised)
+                        .shadow(color: .black.opacity(DisplaySettings.shared.eink ? 0 : 0.14), radius: 20, y: 16)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(colors.outline, lineWidth: 1)
+                )
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("penBox")
+        } else {
+            ScrollView {
+                content
             }
-            .padding(.horizontal, Tokens.Spacing.s4 + 2)
-            .padding(.vertical, Tokens.Spacing.s4)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(minWidth: sizeClass == .regular ? 600 : nil, idealHeight: 420)
+            .background(colors.surfaceRaised)
+            .accessibilityIdentifier("penBox")
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(minWidth: sizeClass == .regular ? 600 : nil, idealHeight: 420)
-        .background(colors.surfaceRaised)
-        .accessibilityIdentifier("penBox")
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            header
+            presetsRow
+            Rectangle().fill(colors.surfaceSunken).frame(height: 1)
+            typeRow
+            widthRow
+            colorRow
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, Tokens.Spacing.s4)
     }
 
     private var header: some View {
@@ -43,7 +72,8 @@ struct PenBoxView: View {
             Spacer()
             Button {
                 model.showsPenBox = false
-                dismiss()
+                // The panel is part of the editor; only the popover is presented.
+                if !asPanel { dismiss() }
             } label: {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.semibold))
@@ -95,6 +125,7 @@ struct PenBoxView: View {
         HStack(spacing: Tokens.Spacing.s2) {
             Text(pen.name)
                 .font(.subheadline.weight(.semibold))
+                .lineLimit(2)
                 .foregroundStyle(colors.onSurface)
                 .frame(width: 110, alignment: .leading)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -106,11 +137,11 @@ struct PenBoxView: View {
                         } label: {
                             Text(tool.name)
                                 .font(.footnote.weight(.medium))
-                                .foregroundStyle(selected ? colors.onAccent : colors.onSurface)
+                                .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
                                 .padding(.horizontal, Tokens.Spacing.s3)
                                 .padding(.vertical, 7)
-                                .background(Capsule().fill(selected ? colors.onSurface : Color.clear))
-                                .overlay(Capsule().strokeBorder(selected ? Color.clear : colors.outline, lineWidth: 1))
+                                .background(Capsule().fill(selected ? colors.accentContainer : colors.surfaceRaised))
+                                .overlay(Capsule().strokeBorder(selected ? colors.accentContainer : colors.outline, lineWidth: 1))
                                 .frame(minHeight: Tokens.Size.hitTarget)
                         }
                         .buttonStyle(.plain)
@@ -130,13 +161,16 @@ struct PenBoxView: View {
                     Button {
                         model.setWidth(points)
                     } label: {
-                        Capsule()
-                            .fill(colors.onSurface)
-                            .frame(width: 28, height: max(1.5, min(points * 1.3, 18)))
+                        // The width as a stroke of the pen's color; the chosen one
+                        // inverted on a dark button, as in the prototype.
+                        PenWave(kind: .width)
+                            .stroke(selected ? colors.surface : penColor,
+                                    style: StrokeStyle(lineWidth: max(1.2, min(points * 1.6, 9)), lineCap: .round))
+                            .frame(width: 36, height: 26)
                             .frame(width: 56, height: 48)
                             .background(
                                 RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous)
-                                    .fill(selected ? colors.accentContainer : colors.surface)
+                                    .fill(selected ? colors.onSurface : colors.surface)
                             )
                     }
                     .buttonStyle(.plain)
@@ -197,13 +231,10 @@ private struct PresetButton: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 2) {
-                InkIconView(icon: InkIcon.forTool(preset.style.tool), size: 20)
-                    .foregroundStyle(swatch)
-                Capsule()
-                    .fill(swatch)
-                    .opacity(preset.style.tool == .highlighter ? 0.6 : 1)
-                    .frame(width: 30, height: max(1.5, min(CGFloat(preset.style.width) * 1.2, 10)))
-                    .frame(height: 10)
+                PenWave(kind: .preset)
+                    .stroke(swatch.opacity(preset.style.tool == .highlighter ? 0.6 : 1),
+                            style: StrokeStyle(lineWidth: max(1.2, min(CGFloat(preset.style.width), 9)), lineCap: .round))
+                    .frame(width: 44, height: 20)
                 Text(preset.name)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
@@ -213,15 +244,43 @@ private struct PresetButton: View {
             .padding(.vertical, 6)
             .background(
                 RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous)
-                    .fill(isSelected ? colors.accentContainer : colors.surface)
+                    .fill(isSelected ? colors.accentContainer.opacity(0.3) : colors.surface)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous)
-                    .strokeBorder(isSelected ? colors.accent : Color.clear, lineWidth: 1.5)
+                    .strokeBorder(isSelected ? colors.accent : Color.clear, lineWidth: 2)
             )
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(preset.name), \(preset.style.tool.name)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// The little wave that stands for a pen in the pen box (flow 2, Pen
+/// settings): the prototype's two curves, in a 44 by 22 or 40 by 30 box.
+struct PenWave: Shape {
+    enum Kind { case preset, width }
+    let kind: Kind
+
+    func path(in rect: CGRect) -> Path {
+        let box: CGSize = kind == .preset ? CGSize(width: 44, height: 22) : CGSize(width: 40, height: 30)
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + x / box.width * rect.width, y: rect.minY + y / box.height * rect.height)
+        }
+        var path = Path()
+        switch kind {
+        case .preset:
+            path.move(to: p(4, 14))
+            path.addCurve(to: p(18, 12), control1: p(10, 6), control2: p(14, 6))
+            path.addCurve(to: p(30, 10), control1: p(22, 18), control2: p(26, 18))
+            path.addCurve(to: p(40, 8), control1: p(34, 2), control2: p(38, 4))
+        case .width:
+            path.move(to: p(5, 22))
+            path.addCurve(to: p(17, 16), control1: p(9, 8), control2: p(15, 6))
+            path.addCurve(to: p(27, 18), control1: p(19, 26), control2: p(23, 28))
+            path.addCurve(to: p(35, 12), control1: p(31, 8), control2: p(33, 8))
+        }
+        return path
     }
 }

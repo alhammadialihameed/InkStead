@@ -17591,6 +17591,29 @@
           }
         }
       }
+    },
+    "Every page can have its own paper. You can change it later from the page menu." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every page can have its own paper. You can change it later from the page menu."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elke pagina kan haar eigen papier hebben. Je kunt het later wijzigen in het paginamenu."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكن أن يكون لكل صفحة ورقها الخاص. يمكنك تغييره لاحقًا من قائمة الصفحة."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
