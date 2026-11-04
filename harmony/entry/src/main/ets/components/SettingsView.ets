@@ -3,7 +3,8 @@
 import { DisplaySettingsSection } from './DisplaySettingsSection';
 import { bundleManager } from '@kit.AbilityKit';
 import { componentUtils } from '@kit.ArkUI';
-import { searchSettings, SETTINGS_PAGES, SettingsHit, settingsIndex } from './SettingsSearch';
+import { searchSettings, SettingsHit, settingsIndex, targetGroup, targetPart } from './SettingsSearch';
+import { SettingsGroupInfo, settingsGroups, settingsGroupTitle, ScopeLabel, SettingsSectionHeader } from './SettingsGroups';
 import {
   AppSettings,
   DarkPagesChoice,
@@ -79,26 +80,10 @@ const LANGUAGES: Choice[] = [
   new Choice('ar', '\u0627\u0644\u0639\u0631\u0628\u064A\u0629')
 ];
 
-/** The groups of Settings that open as a page of their own, as on Android and the iPad. */
-export type SettingsPageId = '' | 'pen' | 'notes' | 'audio';
-
-function pageTitle(page: string): Resource {
-  switch (page) {
-    case 'pen':
-      return $r('app.string.settings_page_pen');
-    case 'notes':
-      return $r('app.string.settings_page_notes');
-    case 'audio':
-      return $r('app.string.settings_page_audio');
-    default:
-      return $r('app.string.settings');
-  }
-}
-
 /**
- * Settings, in the order of UI-03: General (language, the welcome again), Appearance, the display,
- * pages for the pen, notes and tasks, and audio, speech and AI, Study, Sync and devices with the
- * library's place, Backup and export, Privacy (encrypted notes, app lock, crash reports), and About.
+ * Settings (UI-03, flow 8): the fourteen groups in a list with the search field, and the open group
+ * beside it on a wide screen; on a phone, or with very large text, the list comes first and a group
+ * opens on top of it. Every setting says whether it follows you or stays on this tablet.
  */
 @Component
 export struct SettingsView {
@@ -107,8 +92,13 @@ export struct SettingsView {
   @State darkPages: string = AppSettings.darkPages();
   @State language: string = AppSettings.language();
   @State noteView: string = AppSettings.defaultNoteView();
-  /** The page open inside Settings ('' for the first one); Index owns it so Back steps back. */
+  /**
+   * The open group's id ('' for none: the list on a phone, General beside the list); Index owns it
+   * so Back steps back.
+   */
   @Link page: string;
+  /** The width Settings has, which decides whether the list and the group sit side by side. */
+  @State areaWidth: number = 0;
   /** UI-03 item 3: what the search field holds. */
   @State query: string = '';
   /** The group a search result led to, on the search highlight for a moment (flow 8). */
@@ -154,68 +144,141 @@ export struct SettingsView {
 
   build() {
     Column() {
-      Row({ space: Spacing.s1 }) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.back'))
-        .onClick(() => {
-          if (this.page.length > 0) {
-            this.page = '';
-          } else {
-            this.onBack();
+      if (this.wide()) {
+        Row() {
+          Scroll() {
+            Column() {
+              Text($r('app.string.settings'))
+                .fontSize(TypeSize.title)
+                .fontWeight(FontWeights.largeTitle)
+                .fontColor(this.c().onSurface)
+                .padding({ left: 6, right: 6 })
+                .accessibilityLevel('yes')
+              this.listPage()
+            }
+            .alignItems(HorizontalAlign.Start)
+            .padding({ left: 14, right: 14, top: Spacing.s6, bottom: 14 })
           }
-        })
-        Text(pageTitle(this.page))
-          .fontSize(TypeSize.title)
-          .fontWeight(FontWeights.title)
-          .fontColor(this.c().onSurface)
-      }
-      .width('100%')
-      .height(Size.toolbarHeight)
-      .padding(edges(Spacing.s2, Spacing.s4, 0, 0))
-
-      Scroll(this.scroller) {
-        Column() {
-          if (this.page === 'pen') {
-            PenSettingsSection()
-          } else if (this.page === 'notes') {
-            this.notesPage()
-          } else if (this.page === 'audio') {
-            AudioSettingsSection()
-            // M5: voice notes, transcription and speech models (AUD-07 to AUD-09).
-            SpeechSettingsSection()
-            // M5: the AI engine, summaries, questions, privacy and the AI log (AUD-15 to AUD-20).
-            AiSettingsSection()
-          } else {
-            this.mainPage()
+          .width(280)
+          .height('100%')
+          .align(Alignment.Top)
+          .backgroundColor(this.c().surfaceSunken)
+          Divider().vertical(true).color(this.c().outline)
+          Column() {
+            Row() {
+              Text(settingsGroupTitle(this.shown()))
+                .fontSize(28)
+                .fontWeight(FontWeights.largeTitle)
+                .fontColor(this.c().onSurface)
+                .layoutWeight(1)
+                .accessibilityLevel('yes')
+              Button({ type: ButtonType.Circle, stateEffect: true }) {
+                InkIcon({ path: IconPaths.close, color: this.c().onSurface })
+              }
+              .width(Size.hitTarget)
+              .height(Size.hitTarget)
+              .backgroundColor(this.c().surfaceSunken)
+              .accessibilityText($r('app.string.done'))
+              .onClick(() => this.onBack())
+              .id('settingsClose')
+            }
+            .width('100%')
+            .padding(edges(Spacing.s6, Spacing.s4, Spacing.s4, Spacing.s2))
+            this.groupScroll(this.shown())
           }
+          .layoutWeight(1)
+          .height('100%')
         }
-        .alignItems(HorizontalAlign.Start)
-        .constraintSize({ maxWidth: 640 })
-        .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s8 })
         .width('100%')
+        .layoutWeight(1)
+      } else {
+        Row({ space: Spacing.s1 }) {
+          Button({ type: ButtonType.Circle, stateEffect: true }) {
+            InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
+          }
+          .width(Size.hitTarget)
+          .height(Size.hitTarget)
+          .backgroundColor(Color.Transparent)
+          .accessibilityText($r('app.string.back'))
+          .onClick(() => {
+            if (this.page.length > 0) {
+              this.page = '';
+            } else {
+              this.onBack();
+            }
+          })
+          Text(this.page.length > 0 ? settingsGroupTitle(this.page) : $r('app.string.settings'))
+            .fontSize(TypeSize.title)
+            .fontWeight(FontWeights.title)
+            .fontColor(this.c().onSurface)
+        }
+        .width('100%')
+        .height(Size.toolbarHeight)
+        .padding(edges(Spacing.s2, Spacing.s4, 0, 0))
+        if (this.page.length > 0) {
+          this.groupScroll(this.page)
+        } else {
+          Scroll() {
+            Column() {
+              this.listPage()
+            }
+            .alignItems(HorizontalAlign.Start)
+            .constraintSize({ maxWidth: 640 })
+            .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s8 })
+            .width('100%')
+          }
+          .layoutWeight(1)
+          .align(Alignment.Top)
+        }
       }
-      .layoutWeight(1)
-      .align(Alignment.Top)
-      .id('settingsScroll')
     }
     .width('100%')
     .height('100%')
     .backgroundColor(this.c().surface)
+    .onAreaChange((_old: Area, now: Area) => {
+      this.areaWidth = Number(now.width);
+    })
   }
 
-  /** The first page: the search field, then the results or the groups. */
+  /** The list and the group side by side: room for both, and text that is not very large. */
+  private wide(): boolean {
+    const ui = this.getUIContext();
+    const fontScale = ui.vp2px(1) > 0 ? ui.fp2px(1) / ui.vp2px(1) : 1;
+    return this.areaWidth >= 720 && fontScale < 1.5;
+  }
+
+  /** The group shown beside the list: the open one, or General. */
+  private shown(): string {
+    return this.page.length > 0 ? this.page : 'general';
+  }
+
   @Builder
-  mainPage() {
+  groupScroll(id: string) {
+    Scroll(this.scroller) {
+      Column() {
+        this.groupPage(id)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .constraintSize({ maxWidth: 640 })
+      .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s8 })
+      .width('100%')
+      .id(`settingsPage-${id}`)
+    }
+    .layoutWeight(1)
+    .width('100%')
+    .align(Alignment.Top)
+    .id('settingsScroll')
+  }
+
+  /** The search field, then the results or the groups. */
+  @Builder
+  listPage() {
     Search({ value: this.query, placeholder: $r('app.string.settings_search') })
       .width('100%')
-      .height(Size.hitTarget)
-      .margin({ top: Spacing.s2 })
-      .backgroundColor(this.c().surfaceSunken)
+      .height(40)
+      .margin({ top: Spacing.s3 })
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: 1, color: this.query.length > 0 ? this.c().accent : this.c().outline, radius: 11 })
       .placeholderColor(this.c().onSurfaceMuted)
       .fontColor(this.c().onSurface)
       .onChange((value: string) => {
@@ -225,8 +288,54 @@ export struct SettingsView {
     if (this.query.trim().length > 0) {
       this.results()
     } else {
-      this.mainGroups()
+      Column({ space: 1 }) {
+        ForEach(settingsGroups(), (group: SettingsGroupInfo) => {
+          this.groupRow(group)
+        }, (group: SettingsGroupInfo) => group.id)
+      }
+      .width('100%')
+      .margin({ top: Spacing.s3 })
     }
+  }
+
+  @Builder
+  groupRow(group: SettingsGroupInfo) {
+    Row({ space: Spacing.s3 }) {
+      Stack() {
+        InkIcon({ path: group.icon, iconSize: 18, color: this.isOpen(group.id) ? this.c().accent : this.c().onSurfaceMuted })
+      }
+      .width(28)
+      .height(28)
+      .borderRadius(8)
+      .backgroundColor(this.isOpen(group.id) ? this.c().accentContainer : Color.Transparent)
+      Text(group.title)
+        .fontSize(TypeSize.subhead)
+        .fontWeight(this.isOpen(group.id) ? FontWeights.headline : FontWeights.body)
+        .fontColor(this.isOpen(group.id) ? this.c().accent : this.c().onSurface)
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+      if (!this.wide()) {
+        InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+      }
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding({ left: 10, right: 10 })
+    .borderRadius(Radius.m)
+    .backgroundColor(this.isOpen(group.id) ? this.c().surfaceRaised : Color.Transparent)
+    .shadow(this.isOpen(group.id) ? { radius: 2, color: '#14102022', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+    .accessibilityGroup(true)
+    .accessibilitySelected(this.isOpen(group.id))
+    .onClick(() => {
+      this.page = group.id;
+    })
+    .id(`settingsGroup-${group.id}`)
+  }
+
+  /** True for the group marked in the list beside it. */
+  private isOpen(id: string): boolean {
+    return this.wide() && this.shown() === id;
   }
 
   /**
@@ -266,7 +375,7 @@ export struct SettingsView {
             Divider().color(this.c().outline)
           }
           Column() {
-            if (hit.place.length > 0) {
+            if (hit.place.length > 0 && hit.place !== hit.title) {
               Text(hit.place)
                 .fontSize(TypeSize.caption)
                 .fontColor(this.c().onSurfaceMuted)
@@ -353,32 +462,14 @@ export struct SettingsView {
     });
   }
 
-  /** Opens a result: a page of Settings, a screen of its own, or the group on the first page. */
+  /** Opens a result: its group, then the part of it the result is about, marked for a moment. */
   private pick(target: string): void {
     this.query = '';
-    if (SETTINGS_PAGES.indexOf(target) >= 0) {
-      this.page = target;
-      return;
-    }
-    switch (target) {
-      case 'sync':
-        this.onOpenSync();
-        return;
-      case 'location':
-        this.onOpenLocation();
-        return;
-      case 'backup':
-        this.onOpenBackup();
-        return;
-      case 'encryption':
-        this.onOpenEncryption();
-        return;
-      case 'appLock':
-        this.onOpenAppLock();
-        return;
-      default:
-        // Once the groups are back on screen.
-        setTimeout(() => this.scrollToGroup(target), 50);
+    this.page = targetGroup(target);
+    const part = targetPart(target);
+    if (part.length > 0) {
+      // Once the group's page is on screen.
+      setTimeout(() => this.scrollToGroup(part), 80);
     }
   }
 
@@ -395,15 +486,161 @@ export struct SettingsView {
         }
       }, 2000);
     } catch (e) {
-      // The group is not on screen; the first page stays where it is.
+      // The part is not on screen; the page stays where it is.
+    }
+  }
+
+  /** The settings of a group, by its id. */
+  @Builder
+  groupPage(id: string) {
+    if (id === 'appearance') {
+      this.appearancePage()
+    } else if (id === 'pen') {
+      PenSettingsSection()
+    } else if (id === 'toolbar') {
+      DisplaySettingsSection({ showEyeComfort: false, showEink: false })
+    } else if (id === 'gestures') {
+      SettingsSectionHeader({ title: $r('app.string.settings_gestures') })
+      Column() {
+        this.linkRow($r('app.string.settings_gestures_pen'), $r('app.string.settings_gestures_pen_detail'), 'device', 'settingsGesturesPen',
+          () => {
+            this.page = 'pen';
+          })
+      }
+      .width('100%')
+      .borderRadius(Radius.l)
+      .backgroundColor(this.c().surfaceRaised)
+    } else if (id === 'markdown') {
+      this.notesPage()
+    } else if (id === 'documents') {
+      SettingsSectionHeader({ title: $r('app.string.settings_group_documents') })
+      Column() {
+        this.titleRow($r('app.string.settings_documents_books'), $r('app.string.settings_documents_books_detail'), 'device')
+      }
+      .width('100%')
+      .borderRadius(Radius.l)
+      .backgroundColor(this.c().surfaceRaised)
+    } else if (id === 'audio') {
+      AudioSettingsSection()
+      // M5: voice notes, transcription and speech models (AUD-07 to AUD-09).
+      SpeechSettingsSection()
+      // M5: the AI engine, summaries, questions, privacy and the AI log (AUD-15 to AUD-20).
+      AiSettingsSection()
+    } else if (id === 'study') {
+      // M7: the study timer and focus mode (LRN-09, LRN-10).
+      TimerSettingsSection()
+    } else if (id === 'sync') {
+      this.syncPage()
+    } else if (id === 'backup') {
+      this.backupPage()
+    } else if (id === 'privacy') {
+      this.privacyPage()
+    } else if (id === 'accessibility') {
+      this.accessibilityPage()
+    } else if (id === 'about') {
+      this.aboutPage()
+    } else {
+      this.generalPage()
     }
   }
 
   @Builder
-  notesPage() {
-    this.groupTitle($r('app.string.settings_markdown'))
+  generalPage() {
+    SettingsSectionHeader({ title: $r('app.string.settings_language_and_startup') })
     Column() {
-      this.segmentRow($r('app.string.open_notes_in'), NOTE_VIEWS, this.noteView, 'noteView')
+      this.titleRow($r('app.string.language'), $r('app.string.settings_language_hint'), 'follows')
+      ForEach(LANGUAGES, (choice: Choice) => {
+        this.radioRow(choice)
+      }, (choice: Choice) => choice.id)
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('language'))
+    .id('language')
+
+    // M8: the library on this tablet or in a folder a cloud provider syncs.
+    SettingsSectionHeader({ title: $r('app.string.settings_library') })
+    Column() {
+      Row({ space: Spacing.s3 }) {
+        InkIcon({ path: IconPaths.folder, color: this.c().accent })
+        Column() {
+          Text($r('app.string.loc_title'))
+            .fontSize(TypeSize.body)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.c().onSurface)
+          ScopeLabel({ scope: 'device' })
+        }
+        .alignItems(HorizontalAlign.Start)
+        Text(locationSummary(this.location))
+          .fontSize(TypeSize.body)
+          .fontColor(this.location.inFolder && !this.location.reachable ? this.c().danger :
+            this.c().onSurfaceMuted)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .textAlign(TextAlign.End)
+          .layoutWeight(1)
+        InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+      }
+      .width('100%')
+      .constraintSize({ minHeight: Size.hitTarget })
+      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+      .onClick(() => this.onOpenLocation())
+      .id('settingsLocation')
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('location'))
+    .id('location')
+
+    SettingsSectionHeader({ title: $r('app.string.settings_tips') })
+    Column() {
+      // UI-15: the first run again.
+      this.linkRow($r('app.string.onb_show_again'), undefined, '', 'settingsWelcome', () => this.onShowWelcome())
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('welcome'))
+    .id('welcome')
+  }
+
+  @Builder
+  appearancePage() {
+    SettingsSectionHeader({ title: $r('app.string.theme') })
+    Column() {
+      this.segmentRow($r('app.string.theme'), THEMES, this.theme, 'theme', 'follows')
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('theme'))
+    .id('theme')
+    SettingsSectionHeader({ title: $r('app.string.settings_dark_theme') })
+    Column() {
+      this.segmentRow($r('app.string.pages_in_dark_theme'), DARK_PAGES, this.darkPages, 'darkPages', 'follows')
+      Text($r('app.string.pages_in_dark_theme_hint'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+        .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s3))
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('darkPages'))
+    .id('darkPages')
+    // M9: eye comfort and e-ink mode.
+    Column() {
+      DisplaySettingsSection({ showToolbar: false })
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.searchMark === 'display' ? this.searchHighlight(0.25) : Color.Transparent)
+    .id('display')
+  }
+
+  @Builder
+  notesPage() {
+    SettingsSectionHeader({ title: $r('app.string.settings_markdown'), scope: 'follows' })
+    Column() {
+      this.segmentRow($r('app.string.open_notes_in'), NOTE_VIEWS, this.noteView, 'noteView', '')
     }
     .width('100%')
     .borderRadius(Radius.l)
@@ -413,100 +650,8 @@ export struct SettingsView {
   }
 
   @Builder
-  pageRow(page: SettingsPageId, id: string) {
-    Row() {
-      Text(pageTitle(page))
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .layoutWeight(1)
-      InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
-    }
-    .width('100%')
-    .constraintSize({ minHeight: Size.hitTarget })
-    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
-    .onClick(() => {
-      this.page = page;
-    })
-    .id(id)
-  }
-
-  @Builder
-  mainGroups() {
-    this.groupTitle($r('app.string.settings_general'))
-    Column() {
-      ForEach(LANGUAGES, (choice: Choice, i: number) => {
-        if (i > 0) {
-          Divider().color(this.c().outline)
-        }
-        this.radioRow(choice)
-      }, (choice: Choice) => choice.id)
-      Divider().color(this.c().outline)
-      // UI-15: the first run again.
-      Row() {
-        Text($r('app.string.onb_show_again'))
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurface)
-          .layoutWeight(1)
-        InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
-      }
-      .width('100%')
-      .constraintSize({ minHeight: Size.hitTarget })
-      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
-      .onClick(() => this.onShowWelcome())
-      .id('settingsWelcome')
-    }
-    .width('100%')
-    .borderRadius(Radius.l)
-    .backgroundColor(this.groupBackground('language'))
-    .id('language')
-
-    this.groupTitle($r('app.string.settings_appearance'))
-    Column() {
-      this.segmentRow($r('app.string.theme'), THEMES, this.theme, 'theme')
-      Divider().color(this.c().outline)
-      this.segmentRow($r('app.string.pages_in_dark_theme'), DARK_PAGES, this.darkPages, 'darkPages')
-      Text($r('app.string.pages_in_dark_theme_hint'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-        .width('100%')
-        .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s3))
-    }
-    .width('100%')
-    .borderRadius(Radius.l)
-    .backgroundColor(this.groupBackground('appearance'))
-    .id('appearance')
-
-    // M9: eye comfort, the toolbar and e-ink mode.
-    Column() {
-      DisplaySettingsSection()
-    }
-    .width('100%')
-    .borderRadius(Radius.l)
-    .backgroundColor(this.searchMark === 'display' ? this.searchHighlight(0.25) : Color.Transparent)
-    .id('display')
-
-    // Long groups open as a page of their own, as on Android and the iPad.
-    Column() {
-      this.pageRow('pen', 'settings-Pen')
-      Divider().color(this.c().outline)
-      this.pageRow('notes', 'settings-Notes')
-      Divider().color(this.c().outline)
-      this.pageRow('audio', 'settings-Audio')
-    }
-    .width('100%')
-    .borderRadius(Radius.l)
-    .backgroundColor(this.c().surfaceRaised)
-    .margin({ top: Spacing.s6 })
-
-    // M7: the study timer and focus mode (LRN-09, LRN-10).
-    Column() {
-      TimerSettingsSection()
-    }
-    .width('100%')
-    .borderRadius(Radius.l)
-    .backgroundColor(this.searchMark === 'timerSettings' ? this.searchHighlight(0.25) : Color.Transparent)
-    .id('timerSettings')
-
+  syncPage() {
+    SettingsSectionHeader({ title: $r('app.string.settings_sync_and_devices') })
     Column() {
       Row() {
         Text($r('app.string.settings_sync_and_devices'))
@@ -526,38 +671,12 @@ export struct SettingsView {
     .width('100%')
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
-    .margin({ top: Spacing.s6 })
+  }
 
-    // M8: the library on this tablet or in a folder a cloud provider syncs.
-    this.groupTitle($r('app.string.settings_library_group'))
-    Column() {
-      Row({ space: Spacing.s3 }) {
-        InkIcon({ path: IconPaths.folder, color: this.c().onSurface })
-        Text($r('app.string.loc_title'))
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurface)
-        Text(locationSummary(this.location))
-          .fontSize(TypeSize.body)
-          .fontColor(this.location.inFolder && !this.location.reachable ? this.c().danger :
-            this.c().onSurfaceMuted)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .textAlign(TextAlign.End)
-          .layoutWeight(1)
-        InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
-      }
-      .width('100%')
-      .constraintSize({ minHeight: Size.hitTarget })
-      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
-      .onClick(() => this.onOpenLocation())
-      .id('settingsLocation')
-    }
-    .width('100%')
-    .borderRadius(Radius.l)
-    .backgroundColor(this.c().surfaceRaised)
-
+  @Builder
+  backupPage() {
     // M8: backups to WebDAV and Nextcloud (SYN-19, SYN-22).
-    this.groupTitle($r('app.string.settings_backup_group'))
+    SettingsSectionHeader({ title: $r('app.string.settings_backup_group') })
     Column() {
       Row({ space: Spacing.s3 }) {
         InkIcon({ path: IconPaths.archive, color: this.c().onSurface })
@@ -576,12 +695,38 @@ export struct SettingsView {
     .width('100%')
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
+  }
 
-    // M9: encrypted notes, the app lock and crash reports, together (UI-03).
-    this.groupTitle($r('app.string.settings_privacy'))
+  @Builder
+  privacyPage() {
+    // M9: the app lock, encrypted notes and crash reports, together (UI-03).
+    SettingsSectionHeader({ title: $r('app.string.settings_privacy') })
     Column() {
+      // M9: the app lock of this device (UI-26).
+      Row({ space: Spacing.s3 }) {
+        InkIcon({ path: IconPaths.lock, color: this.c().onSurface })
+        Column() {
+          Text($r('app.string.applock_title'))
+            .fontSize(TypeSize.body)
+            .fontColor(this.c().onSurface)
+          ScopeLabel({ scope: 'device' })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        Text(this.appLockSetting >= 0 && AppLockCenter.value().on ? $r('app.string.applock_on') : $r('app.string.enc_state_off'))
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurfaceMuted)
+        InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+      }
+      .width('100%')
+      .constraintSize({ minHeight: Size.hitTarget })
+      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+      .backgroundColor(this.searchMark === 'appLock' ? this.searchHighlight(0.25) : Color.Transparent)
+      .onClick(() => this.onOpenAppLock())
+      .id('appLock')
       // M8: encrypted notes (SYN-23).
       if (this.encryptionAvailable) {
+        Divider().color(this.c().outline)
         Row({ space: Spacing.s3 }) {
           InkIcon({ path: IconPaths.lock, color: this.c().onSurface })
           Text($r('app.string.enc_settings_title'))
@@ -596,32 +741,14 @@ export struct SettingsView {
         .width('100%')
         .constraintSize({ minHeight: Size.hitTarget })
         .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+        .backgroundColor(this.searchMark === 'encryption' ? this.searchHighlight(0.25) : Color.Transparent)
         .onClick(() => this.onOpenEncryption())
-        .id('settingsEncryption')
+        .id('encryption')
       }
-      // M9: the app lock of this device (UI-26).
-      if (this.encryptionAvailable) {
-        Divider().color(this.c().outline)
-      }
-      Row({ space: Spacing.s3 }) {
-        InkIcon({ path: IconPaths.lock, color: this.c().onSurface })
-        Text($r('app.string.applock_title'))
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurface)
-          .layoutWeight(1)
-        Text(this.appLockSetting >= 0 && AppLockCenter.value().on ? $r('app.string.applock_on') : $r('app.string.enc_state_off'))
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurfaceMuted)
-        InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
-      }
-      .width('100%')
-      .constraintSize({ minHeight: Size.hitTarget })
-      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
-      .onClick(() => this.onOpenAppLock())
-      .id('settingsAppLock')
     }
     .width('100%')
     .borderRadius(Radius.l)
+    .clip(true)
     .backgroundColor(this.c().surfaceRaised)
 
     // M9: crash reports, only with consent (PLT-14).
@@ -632,12 +759,29 @@ export struct SettingsView {
     .borderRadius(Radius.l)
     .backgroundColor(this.searchMark === 'crash' ? this.searchHighlight(0.25) : Color.Transparent)
     .id('crash')
+  }
 
-    Text($r('app.string.settings_about'))
+  @Builder
+  accessibilityPage() {
+    SettingsSectionHeader({ title: $r('app.string.a11y_system') })
+    Column() {
+      this.row($r('app.string.a11y_text_size'), $r('app.string.a11y_follows_system'))
+      Divider().color(this.c().outline)
+      this.row($r('app.string.a11y_reduce_motion'), $r('app.string.a11y_follows_system'))
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+    Text($r('app.string.a11y_footer'))
       .fontSize(TypeSize.footnote)
-      .fontWeight(FontWeights.caption)
       .fontColor(this.c().onSurfaceMuted)
-      .padding(edges(Spacing.s4, 0, Spacing.s6, Spacing.s2))
+      .width('100%')
+      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, 0))
+  }
+
+  @Builder
+  aboutPage() {
+    SettingsSectionHeader({ title: $r('app.string.settings_about') })
     Column() {
       this.row($r('app.string.about_app_version'), this.appVersion)
       Divider().color(this.c().outline)
@@ -651,25 +795,72 @@ export struct SettingsView {
     }
     .width('100%')
     .borderRadius(Radius.l)
-    .backgroundColor(this.groupBackground('about'))
-    .id('about')
+    .backgroundColor(this.c().surfaceRaised)
   }
 
+  /** A setting's name with a line that explains it and where it lives. */
   @Builder
-  groupTitle(label: Resource) {
-    Text(label)
-      .fontSize(TypeSize.footnote)
-      .fontWeight(FontWeights.caption)
-      .fontColor(this.c().onSurfaceMuted)
-      .padding(edges(Spacing.s4, 0, Spacing.s6, Spacing.s2))
-  }
-
-  @Builder
-  segmentRow(label: Resource, choices: Choice[], current: string, key: string) {
-    Column({ space: Spacing.s2 }) {
-      Text(label)
+  titleRow(title: Resource, detail: Resource | undefined, scope: string) {
+    Column({ space: 2 }) {
+      Text(title)
         .fontSize(TypeSize.body)
+        .fontWeight(FontWeights.callout)
         .fontColor(this.c().onSurface)
+      if (detail !== undefined) {
+        Text(detail)
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      if (scope.length > 0) {
+        ScopeLabel({ scope: scope })
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s1))
+  }
+
+  /** A row that opens something else, with a chevron. */
+  @Builder
+  linkRow(title: Resource, detail: Resource | undefined, scope: string, id: string, action: () => void) {
+    Row() {
+      Column({ space: 2 }) {
+        Text(title)
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurface)
+        if (detail !== undefined) {
+          Text(detail)
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        if (scope.length > 0) {
+          ScopeLabel({ scope: scope })
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+    .onClick(action)
+    .id(id)
+  }
+
+  @Builder
+  segmentRow(label: Resource, choices: Choice[], current: string, key: string, scope: string) {
+    Column({ space: Spacing.s2 }) {
+      Column({ space: 2 }) {
+        Text(label)
+          .fontSize(TypeSize.body)
+          .fontWeight(FontWeights.callout)
+          .fontColor(this.c().onSurface)
+        if (scope.length > 0) {
+          ScopeLabel({ scope: scope })
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
       Row({ space: 2 }) {
         ForEach(choices, (choice: Choice) => {
           Text(choice.label)

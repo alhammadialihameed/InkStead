@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { SettingsSectionHeader } from './SettingsGroups';
 import { EyeComfort, ToolbarLayout } from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
 import { Breakpoints } from '../common/Breakpoints';
@@ -35,9 +36,15 @@ function clock(minute: number): string {
   return `${h < 10 ? '0' : ''}${h}:${m < 10 ? '0' : ''}${m}`;
 }
 
-/** Settings › Eye comfort, toolbar and e-ink mode (M9). */
+/**
+ * Settings › Eye comfort (Appearance, follows you), the toolbar (its own group) and e-ink mode
+ * (Appearance, this tablet only) (M9). Each group of flow 8 shows the parts it holds.
+ */
 @Component
 export struct DisplaySettingsSection {
+  @Prop showEyeComfort: boolean = true;
+  @Prop showToolbar: boolean = true;
+  @Prop showEink: boolean = true;
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.toolbar') toolbarJson: string = '';
   @StorageProp('inkstead.eink') eink: boolean = false;
@@ -47,7 +54,57 @@ export struct DisplaySettingsSection {
 
   build() {
     Column() {
-      this.groupTitle($r('app.string.display_eye_comfort'))
+      if (this.showEyeComfort) {
+        this.eyeComfortGroup()
+      }
+      if (this.showToolbar) {
+        this.groupTitle($r('app.string.display_toolbar'), 'device')
+        Column() {
+          Row() {
+            Text($r('app.string.display_toolbar'))
+              .fontSize(TypeSize.body)
+              .fontColor(this.c().onSurface)
+              .layoutWeight(1)
+            Text(positionLabel(this.layout().position))
+              .fontSize(TypeSize.body)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+          .width('100%')
+          .constraintSize({ minHeight: this.eink ? Size.hitTargetEink : Size.hitTarget })
+          .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3, bottom: Spacing.s3 })
+          .id('settingsToolbar')
+          .onClick(() => {
+            this.editing = true;
+          })
+        }
+        .width('100%')
+        .borderRadius(Radius.l)
+        .backgroundColor(this.c().surfaceRaised)
+        .bindSheet($$this.editing, this.toolbarEditor(), inkSheet({
+          height: SheetSize.LARGE,
+          title: { title: $r('app.string.display_customize_toolbar') }
+        }))
+      }
+      if (this.showEink) {
+        this.groupTitle($r('app.string.settings_text_and_display'), 'device')
+        Column() {
+          this.switchRow($r('app.string.display_eink'), this.eink, 'einkMode', (on: boolean) => {
+            DisplaySettings.setEink(on);
+          })
+          this.hint($r('app.string.display_eink_hint'))
+        }
+        .width('100%')
+        .borderRadius(Radius.l)
+        .backgroundColor(this.c().surfaceRaised)
+      }
+    }
+    .width('100%')
+  }
+
+  @Builder
+  eyeComfortGroup() {
+    Column() {
+      this.groupTitle($r('app.string.display_eye_comfort'), 'follows')
       Column() {
         this.switchRow($r('app.string.display_eye_comfort'), this.comfort.on, 'eyeComfortOn', (on: boolean) => {
           this.update({
@@ -103,38 +160,6 @@ export struct DisplaySettingsSection {
       .width('100%')
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
-
-      this.groupTitle($r('app.string.display_this_device'))
-      Column() {
-        Row() {
-          Text($r('app.string.display_toolbar'))
-            .fontSize(TypeSize.body)
-            .fontColor(this.c().onSurface)
-            .layoutWeight(1)
-          Text(positionLabel(this.layout().position))
-            .fontSize(TypeSize.body)
-            .fontColor(this.c().onSurfaceMuted)
-        }
-        .width('100%')
-        .constraintSize({ minHeight: this.eink ? Size.hitTargetEink : Size.hitTarget })
-        .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3, bottom: Spacing.s3 })
-        .id('settingsToolbar')
-        .onClick(() => {
-          this.editing = true;
-        })
-        Divider().color(this.c().outline)
-        this.switchRow($r('app.string.display_eink'), this.eink, 'einkMode', (on: boolean) => {
-          DisplaySettings.setEink(on);
-        })
-        this.hint($r('app.string.display_eink_hint'))
-      }
-      .width('100%')
-      .borderRadius(Radius.l)
-      .backgroundColor(this.c().surfaceRaised)
-      .bindSheet($$this.editing, this.toolbarEditor(), inkSheet({
-        height: SheetSize.LARGE,
-        title: { title: $r('app.string.display_customize_toolbar') }
-      }))
     }
     .width('100%')
   }
@@ -335,12 +360,9 @@ export struct DisplaySettingsSection {
   }
 
   @Builder
-  groupTitle(title: Resource) {
-    Text(title)
-      .fontSize(TypeSize.footnote)
-      .fontWeight(FontWeights.caption)
-      .fontColor(this.c().onSurfaceMuted)
-      .padding({ left: Spacing.s4, top: Spacing.s6, bottom: Spacing.s2 })
+  groupTitle(title: Resource, scope: string) {
+    // Flow 8: where these settings live.
+    SettingsSectionHeader({ title: title, scope: scope })
   }
 
   @Builder

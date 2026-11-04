@@ -799,7 +799,10 @@ struct Index {
       this.syncPage = 'join';
       this.showSync = true;
     } else if (end === 'sync') {
+      DeviceSettings.setReadyCard(true);
       this.openSync();
+    } else {
+      DeviceSettings.setReadyCard(true);
     }
   }
 

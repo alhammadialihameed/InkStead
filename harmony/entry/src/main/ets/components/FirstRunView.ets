@@ -133,9 +133,33 @@ export struct FirstRunView {
     .width('100%')
     .alignItems(HorizontalAlign.Center)
     .margin({ top: Spacing.s12 })
+    // Flow 11: what the sentence means, in three lines.
+    Column({ space: Spacing.s3 }) {
+      this.promise($r('app.string.onb_promise_file'))
+      this.promise($r('app.string.onb_promise_offline'))
+      this.promise($r('app.string.onb_promise_bring'))
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .id('onboardingPromises')
     this.primary($r('app.string.onb_start'), 'onboardingStart', () => {
       this.step = 1;
     })
+  }
+
+  /** One line under the welcome's sentence, after an accent check mark. */
+  @Builder
+  promise(text: Resource) {
+    Row({ space: Spacing.s3 }) {
+      InkIcon({ path: IconPaths.check, color: this.c().accent, iconSize: 18 })
+      Text(text)
+        .fontSize(TypeSize.subhead)
+        .lineHeight(LineHeight.subhead)
+        .fontColor(this.c().onSurfaceMuted)
+        .layoutWeight(1)
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
   }
 
   @Builder

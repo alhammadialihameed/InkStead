@@ -203,21 +203,9 @@ final class CanvasSettings {
 
 // MARK: - Settings screen
 
-/// The "Pen and canvas" row in Settings; one line in SettingsView includes it.
-struct CanvasSettingsSection: View {
-    var body: some View {
-        Section {
-            NavigationLink {
-                CanvasSettingsView()
-            } label: {
-                Label { Text(canvas: "Pen and canvas") } icon: { Image(systemName: "pencil.tip.crop.circle") }
-            }
-            .accessibilityIdentifier("settings.canvas")
-        }
-    }
-}
-
+/// Settings › Pen and handwriting. Everything here is kept on this device.
 struct CanvasSettingsView: View {
+    var title: String = CanvasL10n.tr("Pen and canvas")
     @Bindable private var settings = CanvasSettings.shared
 
     private func toggle(_ key: String, _ value: Binding<Bool>) -> some View {
@@ -238,7 +226,7 @@ struct CanvasSettingsView: View {
                 toggle("Snap to angles", $settings.snapAngles)
                 toggle("Scribble to erase", $settings.scribbleToErase)
             } header: {
-                Text(canvas: "Shapes")
+                SettingsSectionHeader(Text(canvas: "Shapes"), scope: .thisDevice)
             }
 
             Section {
@@ -254,7 +242,7 @@ struct CanvasSettingsView: View {
                 toggle("Snap to template grid", $settings.snapToGrid)
                 toggle("Snap to objects", $settings.snapToObjects)
             } header: {
-                Text(canvas: "Lasso and objects")
+                SettingsSectionHeader(Text(canvas: "Lasso and objects"), scope: .thisDevice)
             }
 
             Section {
@@ -279,7 +267,7 @@ struct CanvasSettingsView: View {
                     Text(canvas: "Squeeze")
                 }
             } header: {
-                Text(canvas: "Apple Pencil")
+                SettingsSectionHeader(Text(canvas: "Apple Pencil"), scope: .thisDevice)
             } footer: {
                 Text(canvas: "Pen gestures are kept on this device.")
             }
@@ -303,7 +291,7 @@ struct CanvasSettingsView: View {
                     toggle("Eastern Arabic digits", $settings.easternDigits)
                 }
             } header: {
-                Text(canvas: "Ruler and measuring")
+                SettingsSectionHeader(Text(canvas: "Ruler and measuring"), scope: .thisDevice)
             }
 
             Section {
@@ -329,7 +317,7 @@ struct CanvasSettingsView: View {
                 }
                 toggle("Advance the zoom window", $settings.zoomAutoAdvance)
             } header: {
-                Text(canvas: "Presenting and writing small")
+                SettingsSectionHeader(Text(canvas: "Presenting and writing small"), scope: .thisDevice)
             }
 
             Section {
@@ -353,7 +341,7 @@ struct CanvasSettingsView: View {
                 }
                 toggle("Show the minimap on whiteboards", $settings.showMinimap)
             } header: {
-                Text(canvas: "Canvas")
+                SettingsSectionHeader(Text(canvas: "Canvas"), scope: .thisDevice)
             }
 
             Section {
@@ -366,7 +354,7 @@ struct CanvasSettingsView: View {
                 toggle("Strip location from photos", $settings.stripLocation)
                 toggle("Lock images after placing", $settings.lockImagesOnPlace)
             } header: {
-                Text(canvas: "Images")
+                SettingsSectionHeader(Text(canvas: "Images"), scope: .thisDevice)
             }
 
             Section {
@@ -380,7 +368,7 @@ struct CanvasSettingsView: View {
                     Text(canvas: "Background")
                 }
             } header: {
-                Text(canvas: "Handwriting blocks in notes")
+                SettingsSectionHeader(Text(canvas: "Handwriting blocks in notes"), scope: .thisDevice)
             }
 
             #if DEBUG
@@ -395,6 +383,6 @@ struct CanvasSettingsView: View {
             }
             #endif
         }
-        .navigationTitle(CanvasL10n.tr("Pen and canvas"))
+        .navigationTitle(Text(verbatim: title))
     }
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { SettingsSectionHeader } from '../components/SettingsGroups';
 import { i18n } from '@kit.LocalizationKit';
 import { connection } from '@kit.NetworkKit';
 import { promptAction } from '@kit.ArkUI';
@@ -194,11 +195,8 @@ export struct SpeechSettingsSection {
 
   @Builder
   groupTitle(label: Resource) {
-    Text(label)
-      .fontSize(TypeSize.footnote)
-      .fontWeight(FontWeights.caption)
-      .fontColor(this.c().onSurfaceMuted)
-      .padding({ left: Spacing.s4, top: Spacing.s6, bottom: Spacing.s2, right: Spacing.s4 })
+    // Flow 8: where these settings live.
+    SettingsSectionHeader({ title: label, scope: 'device' })
   }
 
   @Builder

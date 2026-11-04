@@ -203,12 +203,7 @@ fun CrashSettingsSection() {
     var reports by remember { mutableStateOf(CrashCenter.service?.reports().orEmpty()) }
     var viewing by remember { mutableStateOf<String?>(null) }
     viewing?.let { ReportText(it) { viewing = null } }
-    Text(
-        text = stringResource(R.string.crash_settings),
-        style = MaterialTheme.typography.labelMedium,
-        color = ink.onSurfaceMuted,
-        modifier = Modifier.padding(start = Spacing.s4, top = Spacing.s6, bottom = Spacing.s2),
-    )
+    org.inkstead.app.ui.SettingsSectionHeader(stringResource(R.string.crash_settings))
     Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column {
             Text(

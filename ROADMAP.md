@@ -364,9 +364,10 @@ Steps:
   and devices ([sync.md](design/sync.md), flow 7), the sample notebook "Welcome to Inkstead" (flow 11), settings
   search with the prototype's parts (flow 8), the pen and audio settings on HarmonyOS, shared libraries under Tags
   in the sidebar, and the new screens photographed in dark mode, Arabic and the largest text on the iPad
-  simulator and the Android emulator. Left: Settings as the prototype's sheet with fourteen groups and the
-  "Follows you" / "This device only" labels, the library's "Your library is ready" card after the welcome, the
-  hand and pen step (after UI-06), and the HarmonyOS screens on a device
+  simulator and the Android emulator. Round 2: Settings as the prototype's fourteen groups beside the open one,
+  with "Follows you" / "This device only" on every setting, the library's "Your library is ready" card after the
+  welcome, and the welcome's three lines. Left: the settings the prototype shows that the apps do not have yet,
+  "Add the Welcome notebook again", the hand and pen step (after UI-06), and the HarmonyOS screens on a device
   (see "Still open" in the [platform check](design/platform-check.md))
 - [ ] Release
 

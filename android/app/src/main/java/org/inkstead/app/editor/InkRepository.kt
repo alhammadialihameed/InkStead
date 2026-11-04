@@ -743,7 +743,7 @@ class InkRepository(
                     ?: java.util.Locale.getDefault().language
                 org.inkstead.app.library.SampleNotebook.install(folder, language) { lang ->
                     runCatching { app.assets.open("sample/$lang.json").bufferedReader().use { it.readText() } }.getOrNull()
-                }
+                }?.let { org.inkstead.app.ui.AppSettings.rememberSample(app, it) }
             }
             val index = File(app.noBackupFilesDir, "index").apply { mkdirs() }
             val keys = File(app.noBackupFilesDir, "sync").apply { mkdirs() }

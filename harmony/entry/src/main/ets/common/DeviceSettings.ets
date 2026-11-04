@@ -166,6 +166,36 @@ export class DeviceSettings {
     DeviceSettings.write('ui.onboarding.completed', done);
   }
 
+  /**
+   * Flow 11: the library's "Your library is ready" card, after a first run that made a new library
+   * on this tablet; it stays until it is hidden.
+   */
+  static readyCard(): boolean {
+    return DeviceSettings.read('library.readyCard');
+  }
+
+  static setReadyCard(on: boolean): void {
+    DeviceSettings.write('library.readyCard', on);
+    AppStorage.setOrCreate('inkstead.readyCard', on);
+  }
+
+  /** The folder of the sample notebook in this tablet's library, or ''. */
+  static sampleFolder(): string {
+    const store = DeviceSettings.store;
+    if (store === undefined) {
+      return '';
+    }
+    try {
+      return store.getSync('library.sample', '') as string;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  static setSampleFolder(folder: string): void {
+    DeviceSettings.write('library.sample', folder);
+  }
+
   /** The one-time "Let others know you are recording" notice (AUD-01), once per install. */
   static micNoticeShown(): boolean {
     return DeviceSettings.read('audio.noticeShown');

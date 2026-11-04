@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Settings search (UI-03 item 3), the same list as on the iPad and Android: every row of the first
-// page, the pages, and the main settings on them. Synonyms are translated, so "dark" finds Theme in
+// Settings search (UI-03 item 3), the same list as on the iPad and Android: the groups of flow 8
+// and the main settings in them. Synonyms are translated, so "dark" finds Theme in
 // English and "donker" in Dutch. The matching is plain string work, tested with hypium.
 
 /**
- * Where a result leads: 'pen', 'notes' or 'audio' (a page of Settings), 'sync', 'location',
- * 'backup', 'encryption' or 'appLock' (a screen of its own), or a group of the first page by its
- * component id ('language', 'appearance', 'display', 'timerSettings', 'crash', 'about').
+ * Where a result leads: a group of Settings by its id (flow 8), optionally with the component id
+ * of the part to scroll to and mark, as 'appearance/theme'.
  */
 export class SettingsEntry {
   title: Resource;
@@ -23,60 +22,72 @@ export class SettingsEntry {
   }
 }
 
-/** The targets that are pages inside Settings. */
-export const SETTINGS_PAGES: string[] = ['pen', 'notes', 'audio'];
-/** The targets that are screens of their own. */
-export const SETTINGS_SCREENS: string[] = ['sync', 'location', 'backup', 'encryption', 'appLock'];
+/** The group of a target: the part before the slash. */
+export function targetGroup(target: string): string {
+  const at = target.indexOf('/');
+  return at < 0 ? target : target.substring(0, at);
+}
+
+/** The part of a group a target marks, or '' for the whole group. */
+export function targetPart(target: string): string {
+  const at = target.indexOf('/');
+  return at < 0 ? '' : target.substring(at + 1);
+}
 
 export function settingsIndex(): SettingsEntry[] {
   const general = $r('app.string.settings_general');
   const appearance = $r('app.string.settings_appearance');
-  const device = $r('app.string.display_this_device');
-  const pen = $r('app.string.settings_page_pen');
-  const notes = $r('app.string.settings_page_notes');
-  const audio = $r('app.string.settings_page_audio');
+  const pen = $r('app.string.settings_group_pen');
+  const toolbar = $r('app.string.display_toolbar');
+  const notes = $r('app.string.settings_group_markdown');
+  const documents = $r('app.string.settings_group_documents');
+  const audio = $r('app.string.settings_group_audio');
+  const study = $r('app.string.settings_group_study');
   const sync = $r('app.string.settings_sync_and_devices');
+  const backup = $r('app.string.settings_group_backup');
   const privacy = $r('app.string.settings_privacy');
-  const about = $r('app.string.settings_about');
+  const access = $r('app.string.settings_group_accessibility');
+  const about = $r('app.string.settings_group_about');
   return [
-    new SettingsEntry($r('app.string.language'), general, $r('app.string.syn_language'), 'language'),
-    new SettingsEntry($r('app.string.onb_show_again'), general, $r('app.string.syn_welcome'), 'language'),
-    new SettingsEntry($r('app.string.theme'), appearance, $r('app.string.syn_theme'), 'appearance'),
-    new SettingsEntry($r('app.string.pages_in_dark_theme'), appearance, $r('app.string.syn_theme'), 'appearance'),
-    new SettingsEntry($r('app.string.display_eye_comfort'), appearance, $r('app.string.syn_eye'), 'display'),
-    new SettingsEntry($r('app.string.display_toolbar'), device, $r('app.string.syn_toolbar'), 'display'),
-    new SettingsEntry($r('app.string.display_eink'), device, $r('app.string.syn_eink'), 'display'),
-    new SettingsEntry(pen, undefined, $r('app.string.syn_pen'), 'pen'),
+    new SettingsEntry($r('app.string.language'), general, $r('app.string.syn_language'), 'general/language'),
+    new SettingsEntry($r('app.string.loc_title'), general, $r('app.string.syn_location'), 'general/location'),
+    new SettingsEntry($r('app.string.onb_show_again'), general, $r('app.string.syn_welcome'), 'general/welcome'),
+    new SettingsEntry($r('app.string.theme'), appearance, $r('app.string.syn_theme'), 'appearance/theme'),
+    new SettingsEntry($r('app.string.pages_in_dark_theme'), appearance, $r('app.string.syn_theme'), 'appearance/darkPages'),
+    new SettingsEntry($r('app.string.display_eye_comfort'), appearance, $r('app.string.syn_eye'), 'appearance/display'),
+    new SettingsEntry($r('app.string.display_eink'), appearance, $r('app.string.syn_eink'), 'appearance/display'),
+    new SettingsEntry(pen, pen, $r('app.string.syn_pen'), 'pen'),
     new SettingsEntry($r('app.string.pen_set_hold_for_shape'), pen, undefined, 'pen'),
     new SettingsEntry($r('app.string.pen_set_scribble'), pen, undefined, 'pen'),
     new SettingsEntry($r('app.string.pen_set_lasso_rect'), pen, undefined, 'pen'),
     new SettingsEntry($r('app.string.pen_set_ruler_unit'), pen, undefined, 'pen'),
     new SettingsEntry($r('app.string.pen_set_laser_trail'), pen, undefined, 'pen'),
     new SettingsEntry($r('app.string.pen_set_typing_text_box'), pen, undefined, 'pen'),
-    new SettingsEntry(notes, undefined, $r('app.string.syn_notes'), 'notes'),
-    new SettingsEntry($r('app.string.open_notes_in'), notes, undefined, 'notes'),
-    new SettingsEntry($r('app.string.kn_set_markdown_blocks'), notes, undefined, 'notes'),
-    new SettingsEntry($r('app.string.kn_set_templates'), notes, undefined, 'notes'),
-    new SettingsEntry($r('app.string.kn_set_daily'), notes, undefined, 'notes'),
-    new SettingsEntry($r('app.string.kn_set_tasks'), notes, undefined, 'notes'),
-    new SettingsEntry($r('app.string.kn_todo'), notes, undefined, 'notes'),
-    new SettingsEntry($r('app.string.kn_set_slides'), notes, undefined, 'notes'),
-    new SettingsEntry($r('app.string.kn_set_capture'), notes, undefined, 'notes'),
-    new SettingsEntry(audio, undefined, $r('app.string.syn_audio'), 'audio'),
-    new SettingsEntry($r('app.string.aud_set_quality'), audio, undefined, 'audio'),
+    new SettingsEntry(toolbar, toolbar, $r('app.string.syn_toolbar'), 'toolbar'),
+    new SettingsEntry($r('app.string.open_notes_in'), notes, $r('app.string.syn_notes'), 'markdown'),
+    new SettingsEntry($r('app.string.kn_set_markdown_blocks'), notes, undefined, 'markdown'),
+    new SettingsEntry($r('app.string.kn_set_templates'), notes, undefined, 'markdown'),
+    new SettingsEntry($r('app.string.kn_set_daily'), notes, undefined, 'markdown'),
+    new SettingsEntry($r('app.string.kn_set_tasks'), notes, undefined, 'markdown'),
+    new SettingsEntry($r('app.string.kn_todo'), notes, undefined, 'markdown'),
+    new SettingsEntry($r('app.string.kn_set_slides'), notes, undefined, 'markdown'),
+    new SettingsEntry($r('app.string.kn_set_capture'), notes, undefined, 'markdown'),
+    new SettingsEntry(documents, documents, $r('app.string.syn_documents'), 'documents'),
+    new SettingsEntry($r('app.string.aud_set_quality'), audio, $r('app.string.syn_audio'), 'audio'),
     new SettingsEntry($r('app.string.aud_set_lead_in'), audio, undefined, 'audio'),
     new SettingsEntry($r('app.string.aud_set_speed'), audio, undefined, 'audio'),
     new SettingsEntry($r('app.string.speech_settings_voice'), audio, undefined, 'audio'),
     new SettingsEntry($r('app.string.speech_settings_transcription'), audio, undefined, 'audio'),
     new SettingsEntry($r('app.string.speech_settings_models'), audio, undefined, 'audio'),
     new SettingsEntry($r('app.string.ai_speech_and_ai'), audio, undefined, 'audio'),
-    new SettingsEntry($r('app.string.timer_settings'), undefined, $r('app.string.syn_timer'), 'timerSettings'),
-    new SettingsEntry(sync, undefined, $r('app.string.syn_sync'), 'sync'),
-    new SettingsEntry($r('app.string.loc_title'), sync, $r('app.string.syn_location'), 'location'),
-    new SettingsEntry($r('app.string.backup_title'), sync, $r('app.string.syn_backup'), 'backup'),
-    new SettingsEntry($r('app.string.enc_settings_title'), privacy, $r('app.string.syn_encryption'), 'encryption'),
-    new SettingsEntry($r('app.string.applock_title'), privacy, $r('app.string.syn_applock'), 'appLock'),
-    new SettingsEntry($r('app.string.crash_settings'), privacy, $r('app.string.syn_crash'), 'crash'),
+    new SettingsEntry($r('app.string.timer_settings'), study, $r('app.string.syn_timer'), 'study'),
+    new SettingsEntry(sync, sync, $r('app.string.syn_sync'), 'sync'),
+    new SettingsEntry($r('app.string.backup_title'), backup, $r('app.string.syn_backup'), 'backup'),
+    new SettingsEntry($r('app.string.applock_title'), privacy, $r('app.string.syn_applock'), 'privacy/appLock'),
+    new SettingsEntry($r('app.string.enc_settings_title'), privacy, $r('app.string.syn_encryption'), 'privacy/encryption'),
+    new SettingsEntry($r('app.string.crash_settings'), privacy, $r('app.string.syn_crash'), 'privacy/crash'),
+    new SettingsEntry($r('app.string.a11y_text_size'), access, $r('app.string.syn_text_size'), 'accessibility'),
+    new SettingsEntry($r('app.string.a11y_reduce_motion'), access, $r('app.string.syn_motion'), 'accessibility'),
     new SettingsEntry($r('app.string.about_app_version'), about, $r('app.string.syn_about'), 'about'),
     new SettingsEntry($r('app.string.about_license'), about, $r('app.string.syn_about'), 'about')
   ];

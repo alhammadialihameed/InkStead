@@ -2215,6 +2215,186 @@
     {
       "name": "syn_welcome",
       "value": "introductie, eerste keer, start, welkom"
+    },
+    {
+      "name": "onb_promise_file",
+      "value": "Elk notitieboek is een bestand dat je zonder ons kunt openen"
+    },
+    {
+      "name": "onb_promise_offline",
+      "value": "Werkt offline, synchroniseert wanneer jij dat wilt"
+    },
+    {
+      "name": "onb_promise_bring",
+      "value": "Neem je notities mee uit de app die je nu gebruikt"
+    },
+    {
+      "name": "ready_title",
+      "value": "Je bibliotheek staat klaar"
+    },
+    {
+      "name": "ready_with_sample",
+      "value": "Begin met het voorbeeldnotitieboek, of maak je eigen."
+    },
+    {
+      "name": "ready_without_sample",
+      "value": "Maak je eerste notitieboek."
+    },
+    {
+      "name": "ready_open_sample",
+      "value": "Voorbeeld openen"
+    },
+    {
+      "name": "ready_hide",
+      "value": "Verbergen"
+    },
+    {
+      "name": "ready_no_sample",
+      "value": "Heb je het voorbeeld niet nodig?"
+    },
+    {
+      "name": "ready_delete_sample",
+      "value": "Verwijder het"
+    },
+    {
+      "name": "settings_group_pen",
+      "value": "Pen en handschrift"
+    },
+    {
+      "name": "settings_group_gestures",
+      "value": "Gebaren en toetsenbord"
+    },
+    {
+      "name": "settings_group_markdown",
+      "value": "Markdown"
+    },
+    {
+      "name": "settings_group_documents",
+      "value": "PDF en ePub"
+    },
+    {
+      "name": "settings_group_audio",
+      "value": "Audio en AI"
+    },
+    {
+      "name": "settings_group_study",
+      "value": "Leren"
+    },
+    {
+      "name": "settings_group_backup",
+      "value": "Back-up en export"
+    },
+    {
+      "name": "settings_group_accessibility",
+      "value": "Toegankelijkheid"
+    },
+    {
+      "name": "settings_group_about",
+      "value": "Over Inkstead"
+    },
+    {
+      "name": "scope_follows_you",
+      "value": "Gaat met je mee"
+    },
+    {
+      "name": "scope_this_tablet",
+      "value": "Alleen deze tablet"
+    },
+    {
+      "name": "scope_this_phone",
+      "value": "Alleen deze telefoon"
+    },
+    {
+      "name": "settings_text_and_display",
+      "value": "Tekst en weergave"
+    },
+    {
+      "name": "settings_language_and_startup",
+      "value": "Taal en opstarten"
+    },
+    {
+      "name": "settings_library",
+      "value": "Bibliotheek"
+    },
+    {
+      "name": "settings_tips",
+      "value": "Tips"
+    },
+    {
+      "name": "settings_dark_theme",
+      "value": "Donker thema"
+    },
+    {
+      "name": "settings_ink_colors_hint",
+      "value": "Inktkleuren veranderen nooit in je bestanden"
+    },
+    {
+      "name": "settings_gestures",
+      "value": "Gebaren"
+    },
+    {
+      "name": "settings_gestures_pen",
+      "value": "Penknop en gebaren"
+    },
+    {
+      "name": "settings_gestures_pen_detail",
+      "value": "Onder Pen en handschrift"
+    },
+    {
+      "name": "settings_documents_books",
+      "value": "Leesinstellingen"
+    },
+    {
+      "name": "settings_documents_books_detail",
+      "value": "Elk boek en elke PDF onthoudt het eigen thema, bladeren en de extra marge. Pas ze aan tijdens het lezen."
+    },
+    {
+      "name": "a11y_text_size",
+      "value": "Tekstgrootte"
+    },
+    {
+      "name": "a11y_reduce_motion",
+      "value": "Minder beweging"
+    },
+    {
+      "name": "a11y_system",
+      "value": "Instellingen van het systeem"
+    },
+    {
+      "name": "a11y_follows_system",
+      "value": "Volgt het systeem"
+    },
+    {
+      "name": "a11y_footer",
+      "value": "Inkstead volgt deze uit de toegankelijkheidsinstellingen van het systeem. De e-ink-modus staat onder Weergave."
+    },
+    {
+      "name": "settings_not_available",
+      "value": "Niet beschikbaar in deze versie van de app."
+    },
+    {
+      "name": "syn_documents",
+      "value": "pdf, epub, boek, lezen, marge, bladeren"
+    },
+    {
+      "name": "syn_text_size",
+      "value": "lettertype, groter, kleiner, zoomen"
+    },
+    {
+      "name": "syn_motion",
+      "value": "animatie, beweging"
+    },
+    {
+      "name": "ready_place_tablet",
+      "value": "Ze staat op deze tablet, als gewone bestanden."
+    },
+    {
+      "name": "ready_place_phone",
+      "value": "Ze staat op deze telefoon, als gewone bestanden."
+    },
+    {
+      "name": "settings_language_hint",
+      "value": "Geldt alleen voor Inkstead. Je notities veranderen niet."
     }
   ]
 }

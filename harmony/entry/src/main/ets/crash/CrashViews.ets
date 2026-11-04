@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { SettingsSectionHeader } from '../components/SettingsGroups';
 import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -203,11 +204,7 @@ export struct CrashSettingsSection {
 
   build() {
     Column() {
-      Text($r('app.string.crash_settings'))
-        .fontSize(TypeSize.footnote)
-        .fontWeight(FontWeights.caption)
-        .fontColor(this.c().onSurfaceMuted)
-        .padding({ left: Spacing.s4, top: Spacing.s6, bottom: Spacing.s2, right: Spacing.s4 })
+      SettingsSectionHeader({ title: $r('app.string.crash_settings') })
       Column() {
         Text($r('app.string.crash_settings_body'))
           .fontSize(TypeSize.footnote)

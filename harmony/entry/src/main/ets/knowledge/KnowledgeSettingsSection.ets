@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { SettingsSectionHeader } from '../components/SettingsGroups';
 import { common } from '@kit.AbilityKit';
 import { InkLibrary } from 'libinkstead_ohos.so';
 import { appLibrary } from '../core/CoreBridge';
@@ -139,11 +140,8 @@ export struct KnowledgeSettingsSection {
   build() {
     Column() {
       ForEach(this.all, (group: SettingGroup) => {
-        Text(group.title)
-          .fontSize(TypeSize.footnote)
-          .fontWeight(FontWeights.caption)
-          .fontColor(this.c().onSurfaceMuted)
-          .padding({ left: Spacing.s4, top: Spacing.s6, bottom: Spacing.s2, right: Spacing.s4 })
+        // Flow 8: the notes features are synced library settings.
+        SettingsSectionHeader({ title: group.title, scope: 'follows' })
         Column() {
           ForEach(group.rows, (row: SettingRow, i: number) => {
             if (i > 0) {

@@ -12,256 +12,197 @@ enum SettingsPage: Hashable {
     case eyeComfort, toolbar, canvas, audio, ai, backup, encryption, appLock, crashReports, about
 }
 
-/// The settings sheet, in the order of UI-03: General, Appearance, this
-/// device's toolbar and e-ink mode, pen, Markdown and the knowledge features,
-/// audio and AI, Sync and devices with the library's place and backup,
-/// Privacy (encrypted notes, app lock, crash reports), and About.
+/// Where the settings sheet's navigation stack can go: a group (on a phone,
+/// where the groups open on top of their list) or a page of a group.
+enum SettingsRoute: Hashable {
+    case group(SettingsGroup)
+    case page(SettingsPage)
+}
+
+/// The settings sheet of flow 8: the fourteen groups of UI-03 in a list on
+/// the leading side, with the search field and its results, and the open
+/// group beside it. On a phone the list is the first page and a group opens
+/// on top of it.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
-    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
 
-    @State private var path: [SettingsPage]
+    @State private var group: SettingsGroup
+    @State private var path: [SettingsRoute]
     @State private var query = ""
-    /// A row of the first page a search result scrolls to.
+    /// A row of the open group a search result scrolls to.
     @State private var jump: String?
     /// The row a search result led to, on the search highlight for a moment.
     @State private var highlight: String?
 
+    private let start: SettingsPage?
+
     init(page: SettingsPage? = nil) {
-        _path = State(initialValue: page.map { [$0] } ?? [])
+        start = page
+        _group = State(initialValue: page?.place.group ?? .general)
+        _path = State(initialValue: page?.place.push.map { [.page($0)] } ?? [])
+    }
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var width: CGFloat?
+    /// The list and the open group are not side by side: the sheet is too
+    /// narrow, or the text too large for the list's width. A sheet's size
+    /// class says little on an iPad, so this goes by the sheet's width.
+    @State private var compact = false
+    @State private var measured = false
+
+    private var narrow: Bool? {
+        width.map { $0 < Self.splitWidth || typeSize.isAccessibilitySize }
     }
 
     private var settings: AppSettings { AppSettings.shared }
-
-    /// "Off", or the server's host.
-    private var backupStatus: String {
-        _ = BackupScheduler.shared.revision
-        guard let config = store.backend?.backupConfig(), config.isSetUp else { return L10n.tr("Off") }
-        return URL(string: config.url)?.host() ?? config.url
-    }
+    /// The narrowest sheet that holds the list and a group side by side.
+    private static let splitWidth: CGFloat = 640
 
     var body: some View {
-        NavigationStack(path: $path) {
-            ScrollViewReader { proxy in
-                List {
-                    if !query.isEmpty {
-                        SettingsSearchResults(query: query, open: open)
-                    } else {
-                        Section {
-                            Picker(selection: Binding(get: { settings.language }, set: { settings.setLanguage($0) })) {
-                                ForEach(AppLanguage.allCases) { language in
-                                    Text(language.title).tag(language)
-                                }
-                            } label: {
-                                Label("Language", systemImage: "globe")
-                            }
-                            .accessibilityIdentifier("settings.language")
-                            .settingsRow("settings.language")
-                            Button {
-                                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                            } label: {
-                                Label("Open iOS Settings", systemImage: "gear")
-                            }
-                            // UI-15: the first run again.
-                            Button {
-                                dismiss()
-                                FirstRun.shared.showAgain()
-                            } label: {
-                                Label("Show the welcome again", systemImage: "hand.wave")
-                            }
-                            .accessibilityIdentifier("settings.welcome")
-                            .settingsRow("settings.welcome")
-                        } header: {
-                            Text("General")
-                        } footer: {
-                            Text("The app changes language at once. Menus from the system follow after the next launch.")
-                        }
-                        Section {
-                            Picker(selection: Binding(get: { settings.theme }, set: { theme in InkMotion.themeSwitch { settings.setTheme(theme) } })) {
-                                ForEach(AppTheme.allCases) { theme in
-                                    Text(theme.title).tag(theme)
-                                }
-                            } label: {
-                                Label("Theme", systemImage: "circle.lefthalf.filled")
-                            }
-                            .accessibilityIdentifier("settings.theme")
-                            .settingsRow("settings.theme")
-                            // design/dark-pages.md: Paper keeps pages white, Tinted turns them dark gray.
-                            Picker(selection: Binding(get: { settings.darkPages }, set: { settings.setDarkPages($0) })) {
-                                Text("Paper").tag(false)
-                                Text("Tinted").tag(true)
-                            } label: {
-                                Label("Pages in dark theme", systemImage: "doc.richtext")
-                            }
-                            .accessibilityIdentifier("settings.darkPages")
-                            .settingsRow("settings.darkPages")
-                            NavigationLink {
-                                EyeComfortSettingsView()
-                            } label: {
-                                HStack {
-                                    Label { Text(display: "Eye comfort") } icon: { Image(systemName: "sun.haze") }
-                                    Spacer()
-                                    Text(verbatim: settings.eyeComfort.on ? DL.tr("On") : DL.tr("Off"))
-                                        .foregroundStyle(.inkMuted)
-                                }
-                            }
-                            .accessibilityIdentifier("settings.eyeComfort")
-                        } header: {
-                            Text("Appearance")
-                        } footer: {
-                            Text(display: "Theme, language, dark pages and eye comfort follow you to your other devices when sync is on.")
-                        }
-                        Section {
-                            NavigationLink {
-                                ToolbarCustomizeView()
-                            } label: {
-                                Label { Text(display: "Toolbar") } icon: { Image(systemName: "slider.horizontal.3") }
-                            }
-                            .accessibilityIdentifier("settings.toolbar")
-                            Toggle(isOn: Binding(get: { DisplaySettings.shared.eink }, set: { DisplaySettings.shared.setEink($0) })) {
-                                Label { Text(display: "E-ink mode") } icon: { Image(systemName: "circle.righthalf.filled") }
-                            }
-                            .accessibilityIdentifier("settings.eink")
-                            .settingsRow("settings.eink")
-                        } header: {
-                            Text(display: "This device")
-                        } footer: {
-                            Text(display: "E-ink mode turns off animations and shows black on white with larger buttons, for e-paper screens. The toolbar and e-ink mode are kept on this device only.")
-                        }
-                        CanvasSettingsSection()
-                        KnowledgeSettingsSection()
-                            .settingsRow("settings.knowledge")
-                        AudioSettingsSection()
-                        // Speech sits inside Speech and AI (AUD-08, AUD-20).
-                        AISettingsSection()
-                        Section {
-                            NavigationLink(value: SettingsPage.sync) {
-                                HStack {
-                                    Label("Sync and devices", systemImage: "arrow.triangle.2.circlepath")
-                                    Spacer()
-                                    Text(verbatim: store.syncInfo.isEnabled ? store.syncInfo.health.title : L10n.tr("Off"))
-                                        .foregroundStyle(.inkMuted)
-                                }
-                            }
-                            .accessibilityIdentifier("settings.sync")
-                            NavigationLink {
-                                LibraryLocationView()
-                            } label: {
-                                HStack {
-                                    Label("Library location", systemImage: "folder")
-                                    Spacer()
-                                    Text(verbatim: LibraryStore.isInFolder ? (LibraryPlace.folder?.name ?? "") : LibraryLocationView.onThisDevice)
-                                        .foregroundStyle(.inkMuted)
-                                }
-                            }
-                            .accessibilityIdentifier("settings.location")
-                            NavigationLink {
-                                BackupSettingsView()
-                            } label: {
-                                HStack {
-                                    Label("Backup", systemImage: "archivebox")
-                                    Spacer()
-                                    Text(verbatim: backupStatus)
-                                        .foregroundStyle(.inkMuted)
-                                }
-                            }
-                            .accessibilityIdentifier("settings.backup")
-                        }
-                        // M8 and M9: what keeps notes private, together (UI-03).
-                        Section {
-                            NavigationLink {
-                                EncryptionSettingsView()
-                            } label: {
-                                HStack {
-                                    Label(EL.tr("Encrypted notes"), systemImage: "lock")
-                                    Spacer()
-                                    Text(verbatim: store.encryption.summary)
-                                        .foregroundStyle(.inkMuted)
-                                }
-                            }
-                            .accessibilityIdentifier("settings.encryption")
-                            NavigationLink {
-                                AppLockSettingsView()
-                            } label: {
-                                HStack {
-                                    Label(EL.tr("App lock"), systemImage: "lock.iphone")
-                                    Spacer()
-                                    Text(verbatim: AppLockController.shared.value.on ? EL.tr("On") : EL.tr("Off"))
-                                        .foregroundStyle(.inkMuted)
-                                }
-                            }
-                            .accessibilityIdentifier("settings.appLock")
-                            // M9: crash reports, only with consent (PLT-14).
-                            CrashSettingsRow()
-                        } header: {
-                            Text("Privacy")
-                        }
-                        Section {
-                            NavigationLink {
-                                AboutView()
-                            } label: {
-                                Label("About", systemImage: "info.circle")
-                            }
-                            .accessibilityIdentifier("settings.about")
-                        }
+        Group {
+            if compact {
+                NavigationStack(path: $path) {
+                    sidebar(selection: nil)
+                        .background(colors.surface.ignoresSafeArea())
+                        .toolbar { closeButton }
+                        .navigationBarTitleDisplayMode(.inline)
+                        .navigationDestination(for: SettingsRoute.self, destination: destination)
+                }
+            } else {
+                HStack(spacing: 0) {
+                    sidebar(selection: group)
+                        .frame(width: 280)
+                        .background(colors.surfaceSunken.ignoresSafeArea())
+                    Rectangle()
+                        .fill(colors.outline)
+                        .frame(width: 1)
+                        .ignoresSafeArea()
+                    NavigationStack(path: $path) {
+                        page(group)
+                            .navigationDestination(for: SettingsRoute.self, destination: destination)
                     }
-                }
-                .environment(\.settingsHighlight, highlight)
-                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search settings"))
-                .onChange(of: jump) { _, id in
-                    guard let id else { return }
-                    // After the list is back from the results.
-                    DispatchQueue.main.async {
-                        proxy.scrollTo(id, anchor: .top)
-                        jump = nil
-                        highlight = id
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                            if highlight == id { highlight = nil }
-                        }
-                    }
+                    .id(group)
                 }
             }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .onChange(of: path) { old, new in
-                if new.contains(.sync), !old.contains(.sync) { Perf.begin("open sync settings") }
+        }
+        .environment(\.selectSettingsGroup, select)
+        .environment(\.closeSettings, { dismiss() })
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onChange(of: narrow, initial: false) { _, narrow in
+            guard let narrow, narrow != compact || !measured else { return }
+            let first = !measured
+            measured = true
+            compact = narrow
+            if narrow {
+                // The list starts the stack; a group opens on top of it. On
+                // opening, only a page asked for opens its group.
+                path = !first || start != nil ? [.group(group)] + path : []
+            } else if case .group(let open) = path.first {
+                group = open
+                path.removeFirst()
             }
-            .navigationDestination(for: SettingsPage.self) { page in
-                switch page {
-                case .sync: SyncSettingsView()
-                case .location: LibraryLocationView()
-                case .eyeComfort: EyeComfortSettingsView()
-                case .toolbar: ToolbarCustomizeView()
-                case .canvas: CanvasSettingsView()
-                case .audio: AudioSettingsView()
-                case .ai: AISettingsView()
-                case .backup: BackupSettingsView()
-                case .encryption: EncryptionSettingsView()
-                case .appLock: AppLockSettingsView()
-                case .crashReports: CrashReportsSettingsView()
-                case .about: AboutView()
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+        }
+        .onChange(of: group) { _, group in
+            if group == .sync { Perf.begin("open sync settings") }
         }
         // A new language rebuilds the sheet's navigation: UIKit keeps the
         // title and the row direction it had, so without this the sheet
         // stays right-to-left with the old title after Arabic → Dutch.
-        // The open page (`path`) lives in this view and survives.
+        // The open group and page live in this view and survive.
         .id(settings.language)
     }
 
-    /// Opens a search result: its page, or its row on the first page.
+    private func sidebar(selection: SettingsGroup?) -> some View {
+        SettingsSidebar(query: $query, selection: selection, select: select, open: open)
+    }
+
+    @ViewBuilder private func page(_ group: SettingsGroup) -> some View {
+        let page = SettingsGroupPage(group: group, jump: $jump, highlight: $highlight)
+            .scrollContentBackground(.hidden)
+            .background(colors.surface.ignoresSafeArea())
+        if compact {
+            page.navigationBarTitleDisplayMode(.large)
+        } else {
+            // Beside the list the group's name heads the page with the close
+            // button, as in the design; a bar would only repeat it.
+            page
+                .toolbar(.hidden, for: .navigationBar)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    HStack(alignment: .top) {
+                        Text(verbatim: group.title)
+                            .font(.largeTitle.bold())
+                            .foregroundStyle(colors.onSurface)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer(minLength: Tokens.Spacing.s4)
+                        closeIcon
+                    }
+                    .padding(EdgeInsets(top: Tokens.Spacing.s4, leading: Tokens.Spacing.s6, bottom: Tokens.Spacing.s2, trailing: Tokens.Spacing.s4))
+                    .background(colors.surface)
+                }
+        }
+    }
+
+    @ViewBuilder private func destination(_ route: SettingsRoute) -> some View {
+        switch route {
+        case .group(let group): page(group)
+        case .page(let page):
+            switch page {
+            case .sync: SyncSettingsView()
+            case .location: LibraryLocationView()
+            case .eyeComfort: EyeComfortSettingsView()
+            case .toolbar: ToolbarCustomizeView(inSettings: true)
+            case .canvas: CanvasSettingsView()
+            case .audio: AudioSettingsView()
+            case .ai: AISettingsView()
+            case .backup: BackupSettingsView()
+            case .encryption: EncryptionSettingsView()
+            case .appLock: AppLockSettingsView()
+            case .crashReports: CrashReportsSettingsView()
+            case .about: AboutView()
+            }
+        }
+    }
+
+    @ToolbarContentBuilder private var closeButton: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) { closeIcon }
+    }
+
+    private var closeIcon: some View {
+        Button {
+            dismiss()
+        } label: {
+            Image(systemName: "xmark")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .background(colors.surfaceSunken, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Done"))
+        .accessibilityIdentifier("settings.done")
+    }
+
+    /// Opens a group: beside the list, or on top of it on a phone.
+    private func select(_ next: SettingsGroup) {
+        if compact {
+            path = [.group(next)]
+        } else {
+            group = next
+            path = []
+        }
+    }
+
+    /// Opens a search result: its group, then its page or its row.
     private func open(_ entry: SettingsEntry) {
         query = ""
+        select(entry.group)
         switch entry.target {
-        case .page(let page): path.append(page)
-        case .row(let id): jump = id
+        case .group: break
+        case .page(let page): path.append(.page(page))
+        case .row(let id):
+            // After the group's page is there.
+            DispatchQueue.main.async { jump = id }
         }
     }
 }
@@ -269,6 +210,8 @@ struct SettingsView: View {
 /// Settings › About: app version and the version of the Rust core, which
 /// proves the binding works.
 struct AboutView: View {
+    var title: String = L10n.tr("About")
+
     var body: some View {
         List {
             Section {
@@ -281,7 +224,7 @@ struct AboutView: View {
                     .foregroundStyle(.inkMuted)
             }
         }
-        .navigationTitle("About")
+        .navigationTitle(Text(verbatim: title))
     }
 
     private func row(_ title: LocalizedStringKey, value: String, identifier: String) -> some View {

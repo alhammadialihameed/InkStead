@@ -24,6 +24,22 @@ final class FirstRun {
         isShown = !seeded && !UserDefaults.standard.bool(forKey: Self.completedKey)
     }
 
+    static let readyCardKey = "library.readyCard"
+
+    /// The library's "Your library is ready" card (flow 11), after a first
+    /// run that made a new library on this device. Kept on this device.
+    private(set) var showsReadyCard = UserDefaults.standard.bool(forKey: FirstRun.readyCardKey)
+
+    func newLibraryReady() {
+        showsReadyCard = true
+        UserDefaults.standard.set(true, forKey: Self.readyCardKey)
+    }
+
+    func hideReadyCard() {
+        showsReadyCard = false
+        UserDefaults.standard.set(false, forKey: Self.readyCardKey)
+    }
+
     func finish(opening page: SettingsPage?) {
         UserDefaults.standard.set(true, forKey: Self.completedKey)
         isShown = false
@@ -99,6 +115,13 @@ struct FirstRunView: View {
                 .foregroundStyle(colors.onSurface)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
+            // Flow 11: what the sentence means, in three lines.
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                promise("Every notebook is a file you can open without us")
+                promise("Works offline, syncs when you want it to")
+                promise("Bring your notes from the app you use now")
+            }
+            .accessibilityIdentifier("onboarding.promises")
             primary("Get started", identifier: "onboarding.start") { step = .place }
         }
         .frame(maxWidth: .infinity)
@@ -130,8 +153,14 @@ struct FirstRunView: View {
                 .font(.body)
                 .foregroundStyle(colors.onSurfaceMuted)
             VStack(spacing: Tokens.Spacing.s3) {
-                primary("Set up sync", identifier: "onboarding.sync") { onFinish(.sync) }
-                Button { onFinish(nil) } label: {
+                primary("Set up sync", identifier: "onboarding.sync") {
+                    FirstRun.shared.newLibraryReady()
+                    onFinish(.sync)
+                }
+                Button {
+                    FirstRun.shared.newLibraryReady()
+                    onFinish(nil)
+                } label: {
                     Text("Later")
                         .font(.body.weight(.medium))
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 4)
@@ -150,6 +179,20 @@ struct FirstRunView: View {
             .font(.title2.weight(.semibold))
             .foregroundStyle(colors.onSurface)
             .accessibilityAddTraits(.isHeader)
+    }
+
+    /// One line under the welcome's sentence, after an accent check mark.
+    private func promise(_ text: LocalizedStringKey) -> some View {
+        Label {
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "checkmark")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.accent)
+        }
     }
 
     private func choice(_ value: Place, icon: String, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {

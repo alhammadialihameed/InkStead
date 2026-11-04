@@ -151,12 +151,7 @@ fun KnowledgeSettingsSection() {
 @Composable
 private fun SettingsGroup(settings: KnowledgeSettings, group: Group, onEdit: (Row.Field) -> Unit) {
     val ink = LocalInkColors.current
-    Text(
-        text = stringResource(group.title),
-        style = MaterialTheme.typography.labelMedium,
-        color = ink.onSurfaceMuted,
-        modifier = Modifier.padding(start = Spacing.s4, top = Spacing.s6, bottom = Spacing.s2),
-    )
+    org.inkstead.app.ui.SettingsSectionHeader(stringResource(group.title), org.inkstead.app.ui.SettingScope.FollowsYou)
     Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column {
             group.rows.forEachIndexed { i, row ->
