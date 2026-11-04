@@ -2475,6 +2475,10 @@
     {
       "name": "study_scratch_hint",
       "value": "Write your answer here with the pen or a finger first"
+    },
+    {
+      "name": "kn_move_to_today",
+      "value": "Move to today"
     }
   ]
 }

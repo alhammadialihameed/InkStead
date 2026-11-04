@@ -2475,6 +2475,10 @@
     {
       "name": "study_scratch_hint",
       "value": "Schrijf hier eerst je antwoord, met de pen of een vinger"
+    },
+    {
+      "name": "kn_move_to_today",
+      "value": "Naar vandaag"
     }
   ]
 }

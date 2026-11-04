@@ -537,14 +537,14 @@ export struct TasksView {
     return isolate(folder.length > 0 ? `${folder} · ${file}` : file);
   }
 
-  private dueColor(group: string): ResourceColor {
+  private dueColor(group: string): string {
     if (group === 'overdue') {
       return this.c().danger;
     }
     return group === 'today' ? this.c().accent : this.c().onSurface;
   }
 
-  private priorityColor(p: number): ResourceColor {
+  private priorityColor(p: number): string {
     return p <= 2 ? this.c().danger : p === 3 ? this.c().warning : Ink.inkBlue;
   }
 
