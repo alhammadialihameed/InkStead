@@ -21,6 +21,8 @@ class StubSyncTest {
         val changes = ArrayList<LibraryChange>()
         lib.setObserver { changes += it }
         assertFalse(lib.syncStatus().isOn)
+        // Without the made-up device nearby (see StubTransportsTest).
+        lib.setLanEnabled(false)
         val status = lib.enableSync("https://sync.example.org", "Galaxy Tab", "android")
         assertEquals(SyncState.Online, status.state)
         assertEquals(1, status.deviceCount)
@@ -83,6 +85,7 @@ class StubSyncTest {
     fun anOfferIsAnsweredAndTheDeviceAdded() {
         val m = Manual()
         val changes = ArrayList<LibraryChange>()
+        m.sync.setLanEnabled(false)
         m.sync.enableSync("https://s", "Tab", "android")
         m.sync.setObserver { changes += it }
         m.sync.pairingOffer()
@@ -109,6 +112,7 @@ class StubSyncTest {
     @Test
     fun aTurnedAwayDeviceIsNotAdded() {
         val m = Manual()
+        m.sync.setLanEnabled(false)
         m.sync.enableSync("https://s", "Tab", "android")
         m.sync.pairingOffer()
         m.runAll()
@@ -165,7 +169,8 @@ class StubSyncTest {
         val joined = pending.finish()
         assertTrue(joined.syncStatus().isOn)
         assertEquals("https://a.example", joined.syncStatus().server)
-        assertEquals(listOf("Pixel"), joined.devices().map { it.name })
+        // With LAN sync on, the made-up device nearby is in the list too.
+        assertEquals(listOf("Pixel", StubSync.LAN_PEER_NAME), joined.devices().map { it.name })
         assertTrue(joined.listFolder("", org.inkstead.app.library.SortOrder.Default).isEmpty())
     }
 

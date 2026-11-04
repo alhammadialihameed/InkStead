@@ -31,7 +31,8 @@ import kotlin.concurrent.schedule
  * be added or turned away; an added device only shows up in the device list.
  *
  * LAN and own cloud (M2b part 2): with LAN sync on it always sees one made-up device nearby,
- * and signing in to a cloud succeeds for any redirect that carries the state it handed out. It
+ * which is then also in the device list, as the core only finds devices of the library on the
+ * network. Signing in to a cloud succeeds for any redirect that carries the state it handed out. It
  * never uses the network or the platform's discovery.
  */
 class StubSync(
@@ -77,7 +78,8 @@ class StubSync(
             if (lanEnabled) add(Transport.Lan)
             if (online) clouds.forEach { add(TransportText.transportOf(it)) }
         }
-        return status.copy(transports = transports, lanPeers = if (lanEnabled) 1 else 0)
+        val nearby = if (lanEnabled) 1 else 0
+        return status.copy(transports = transports, lanPeers = nearby, deviceCount = status.deviceCount + nearby)
     }
 
     override fun enableSync(serverUrl: String, deviceName: String, platform: String): SyncStatus {
@@ -159,7 +161,8 @@ class StubSync(
     @Synchronized
     override fun devices(): List<DeviceInfo> {
         if (!status.isOn) return emptyList()
-        return listOf(DeviceInfo(id = THIS_DEVICE, name = deviceName, platform = platform, lastSeenMs = clock(), thisDevice = true)) + others
+        val nearby = if (lanEnabled) listOf(DeviceInfo(id = LAN_PEER, name = LAN_PEER_NAME, platform = "android", lastSeenMs = clock(), thisDevice = false)) else emptyList()
+        return listOf(DeviceInfo(id = THIS_DEVICE, name = deviceName, platform = platform, lastSeenMs = clock(), thisDevice = true)) + others + nearby
     }
 
     override fun revokeDevice(id: String) {
