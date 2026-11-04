@@ -312,8 +312,11 @@ final class PDFReaderModel {
     }
 
     /// The page's own label ("xii", "112"), else its number.
+    /// The page's own label ("iv", "112"); plain numbers come in the
+    /// in-app language's digits so they match the localized strings.
     func pageLabel(_ page: Int) -> String {
-        pdf.page(at: page)?.label ?? String(page + 1)
+        let label = pdf.page(at: page)?.label ?? String(page + 1)
+        return Int(label).map(L10n.number) ?? label
     }
 
     // MARK: Ink

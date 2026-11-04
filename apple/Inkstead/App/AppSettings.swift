@@ -253,6 +253,12 @@ enum L10n {
         return String(localized: key, bundle: settings.stringsBundle, locale: settings.locale)
     }
 
+    /// A whole number in the in-app language's digits ("٢١" in Arabic), so
+    /// numbers built outside a localized string match the ones inside.
+    static func number(_ value: Int) -> String {
+        value.formatted(.number.grouping(.never).locale(AppSettings.shared.locale))
+    }
+
     /// A color name from the ink palette ("Blue", "Light blue").
     static func color(_ name: String) -> String {
         AppSettings.shared.stringsBundle.localizedString(forKey: name, value: name, table: nil)

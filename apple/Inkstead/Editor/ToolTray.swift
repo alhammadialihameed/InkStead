@@ -642,13 +642,21 @@ struct ColorSwatch: View {
     let action: () -> Void
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.colorScheme) private var scheme
+
+    /// Black and dark gray would sink into the dark tray, so they get a
+    /// clear ring. The fill stays the true ink, since a PDF page stays white.
+    private var sinksIntoTray: Bool {
+        scheme == .dark && (InkColor(hex: entry.hex)?.isDarkNeutral ?? false)
+    }
 
     var body: some View {
         Button(action: action) {
             Circle()
                 .fill(entry.color)
                 .frame(width: size, height: size)
-                .overlay(Circle().strokeBorder(colors.outline, lineWidth: 1))
+                .overlay(Circle().strokeBorder(sinksIntoTray ? colors.onSurfaceMuted : colors.outline,
+                                               lineWidth: sinksIntoTray ? 2 : 1))
                 .padding(3)
                 .overlay(Circle().strokeBorder(isSelected ? colors.accent : Color.clear, lineWidth: 2))
                 .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)

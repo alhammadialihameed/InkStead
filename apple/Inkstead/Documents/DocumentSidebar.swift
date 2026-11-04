@@ -27,12 +27,21 @@ struct DocumentSidebar: View {
     var onOpenNotesFile: (() -> Void)?
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: 0) {
-            ViewThatFits(in: .horizontal) {
-                tabRow
-                ScrollView(.horizontal, showsIndicators: false) { tabRow }
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    ScrollView(.horizontal, showsIndicators: false) { tabRow(equal: false) }
+                } else {
+                    // The equal segments come last: they always fit, since
+                    // their labels shrink, so ViewThatFits never measures past them.
+                    ViewThatFits(in: .horizontal) {
+                        tabRow(equal: false)
+                        tabRow(equal: true)
+                    }
+                }
             }
             .padding(.horizontal, Tokens.Spacing.s3)
             .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1).padding(.horizontal, Tokens.Spacing.s4) }
@@ -49,29 +58,34 @@ struct DocumentSidebar: View {
         .background(colors.surface)
     }
 
-    /// The tabs; they scroll sideways at the largest text sizes.
-    private var tabRow: some View {
-            HStack(spacing: Tokens.Spacing.s1) {
-                ForEach(DocumentSidebarTab.allCases) { item in
-                    Button { tab = item } label: {
-                        Text(item.title)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(tab == item ? colors.accent : colors.onSurfaceMuted)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .padding(.horizontal, Tokens.Spacing.s2)
-                            .frame(minHeight: 42)
-                            .overlay(alignment: .bottom) {
-                                Rectangle().fill(tab == item ? colors.accent : .clear).frame(height: 2)
-                            }
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(tab == item ? [.isSelected, .isButton] : .isButton)
-                    .accessibilityIdentifier("pdf.sidebar.\(item.rawValue)")
+    /// The tabs at their natural width; when that is too wide (longer
+    /// Arabic or Dutch labels) they share the row in equal segments, where
+    /// a long label shrinks a little or wraps to a second line. At
+    /// accessibility text sizes they scroll instead.
+    private func tabRow(equal: Bool) -> some View {
+        HStack(spacing: equal ? 0 : Tokens.Spacing.s1) {
+            ForEach(DocumentSidebarTab.allCases) { item in
+                Button { tab = item } label: {
+                    Text(item.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(tab == item ? colors.accent : colors.onSurfaceMuted)
+                        .lineLimit(equal ? 2 : 1)
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(equal ? 0.85 : 1)
+                        .fixedSize(horizontal: !equal, vertical: equal)
+                        .padding(.horizontal, equal ? Tokens.Spacing.s1 : Tokens.Spacing.s2)
+                        .frame(maxWidth: equal ? .infinity : nil, minHeight: 42)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(tab == item ? colors.accent : .clear).frame(height: 2)
+                        }
+                        .contentShape(Rectangle())
                 }
-                Spacer(minLength: 0)
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(tab == item ? [.isSelected, .isButton] : .isButton)
+                .accessibilityIdentifier("pdf.sidebar.\(item.rawValue)")
             }
+            if !equal { Spacer(minLength: 0) }
+        }
     }
 }
 
@@ -858,13 +872,18 @@ struct DocumentSearchPanel: View {
                                 HStack {
                                     Text(verbatim: group.title)
                                     Spacer()
-                                    Text(verbatim: "\(group.rows.count)")
+                                    Text(verbatim: L10n.number(group.rows.count))
                                         .monospacedDigit()
                                 }
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(colors.onSurfaceMuted)
-                                .padding(.vertical, Tokens.Spacing.s1)
-                                .background(colors.surfaceRaised.padding(.horizontal, -Tokens.Spacing.s6))
+                                .padding(.vertical, Tokens.Spacing.s2)
+                                .padding(.horizontal, Tokens.Spacing.s4)
+                                .frame(maxWidth: .infinity)
+                                // Opaque and edge to edge, so the rows scrolling
+                                // under the pinned header don't show through.
+                                .background(colors.surfaceRaised)
+                                .listRowInsets(EdgeInsets())
                             }
                         }
                     }
@@ -879,6 +898,7 @@ struct DocumentSearchPanel: View {
                 Spacer(minLength: 0)
             }
         }
+        .background(colors.surfaceRaised)
         .onAppear { fieldFocused = model.searchQuery.isEmpty }
     }
 

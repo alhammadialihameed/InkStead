@@ -434,7 +434,7 @@ struct PDFReaderView: View {
             askingPage = true
         } label: {
             (Text(verbatim: model.pageLabel(model.currentPage)).fontWeight(.semibold).foregroundStyle(colors.onSurface)
-                + Text(verbatim: " / \(model.pageCount)").foregroundStyle(colors.onSurfaceMuted))
+                + Text(verbatim: " / " + L10n.number(model.pageCount)).foregroundStyle(colors.onSurfaceMuted))
                 .font(.subheadline)
                 .monospacedDigit()
                 .lineLimit(1)
