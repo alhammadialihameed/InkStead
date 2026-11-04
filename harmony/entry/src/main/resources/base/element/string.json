@@ -1518,7 +1518,7 @@
     },
     {
       "name": "doc_margin_hint",
-      "value": "Adds space beside the page for your own notes. The PDF itself does not change."
+      "value": "The PDF file is not changed. Margins live in Inkstead and can be included when you export."
     },
     {
       "name": "doc_remove_margin",

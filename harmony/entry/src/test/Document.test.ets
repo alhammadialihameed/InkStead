@@ -45,6 +45,7 @@ import {
   makeLocator,
   parseLocator,
   parseOpf,
+  minutesLeft,
   parseReaderSettings,
   positionNumber,
   positionStarts,
@@ -266,6 +267,22 @@ export default function documentTest() {
       expect(style.indexOf('--USER__colCount: 2') >= 0).assertTrue();
       expect(style.indexOf('--USER__textAlign: justify') >= 0).assertTrue();
       expect(style.indexOf('--USER__backgroundColor') >= 0).assertTrue();
+      expect(style.indexOf('--USER__bodyHyphens: auto') >= 0).assertTrue();
+      s.justify = false;
+      s.hyphens = false;
+      const plain = readiumStyle(s, true);
+      expect(plain.indexOf('--USER__textAlign: start') >= 0).assertTrue();
+      expect(plain.indexOf('--USER__bodyHyphens: none') >= 0).assertTrue();
+    });
+
+    it('keepsTheDisplayChoicesAndCountsTimeLeft', 0, () => {
+      // Flow 4: justified and hyphenated unless the reader turned them off.
+      expect(parseReaderSettings('{"version":2}').justify).assertTrue();
+      expect(parseReaderSettings('{"justify":false,"hyphens":false}').hyphens).assertFalse();
+      expect(parseReaderSettings('{"justify":false}').justify).assertFalse();
+      // 175 positions left at three quarters of a minute each.
+      expect(minutesLeft(166, 340)).assertEqual(131);
+      expect(minutesLeft(400, 340)).assertEqual(0);
     });
 
     it('letsEachParagraphTakeItsOwnDirection', 0, () => {

@@ -777,10 +777,22 @@ private fun AppFrameBody(
                 resolve = { tab -> resolveTab(repository, tab, context) },
                 onNewTab = { showSwitcher = true },
             ) { d, onClose, modifier ->
-                DocScreen(repository, settings, d, dark, onClose, modifier, ::openNotebook, ::openPath, onTag = { tag ->
-                    workspace.shown = false
-                    go(Place.Tag(tag))
-                }, onPage = { path, page -> workspace.update(workspace.workspace.withPage(path, page)) }, onDocument = { workspace.open(it) })
+                // Side by side (flow 4): a PDF or EPUB opens a note beside itself.
+                val split = (d as? OpenDoc.Document)?.let { doc ->
+                    val other = workspace.workspace.let { w -> if (w.activeTab?.path == doc.path) w.splitTab?.path else w.activeTab?.path }
+                    org.inkstead.app.reader.ReaderSplit(
+                        besideNote = workspace.isSplit(doc.path),
+                        openBeside = { note -> workspace.openBeside(doc.path, OpenDoc.Note(note)) },
+                        swap = { workspace.update(workspace.workspace.swap()) },
+                        close = { if (other != null) workspace.close(other) },
+                    )
+                }
+                androidx.compose.runtime.CompositionLocalProvider(org.inkstead.app.reader.LocalReaderSplit provides split) {
+                    DocScreen(repository, settings, d, dark, onClose, modifier, ::openNotebook, ::openPath, onTag = { tag ->
+                        workspace.shown = false
+                        go(Place.Tag(tag))
+                    }, onPage = { path, page -> workspace.update(workspace.workspace.withPage(path, page)) }, onDocument = { workspace.open(it) })
+                }
             }
         } else {
             Box(Modifier.fillMaxSize().then(shortcuts)) {

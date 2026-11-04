@@ -448,7 +448,7 @@
         <item quantity="other">%d apparaten in de buurt</item>
     </plurals>
     <!-- Documents (M3) -->
-    <string name="doc_add_note">Notitie</string>
+    <string name="doc_add_note">Notitie toevoegen</string>
     <string name="doc_add_to_collection">Aan verzameling toevoegen</string>
     <string name="doc_clip_to_note">Naar notitie knippen</string>
     <string name="doc_color_yellow">Geel</string>
@@ -487,7 +487,7 @@
     <string name="doc_margin_apply_to">Toepassen op</string>
     <string name="doc_margin_this_page">Deze pagina</string>
     <string name="doc_margin_all_pages">Alle pagina’s</string>
-    <string name="doc_margin_hint">De marge wordt met je inkt bewaard. De PDF zelf verandert niet.</string>
+    <string name="doc_margin_hint">Het pdf-bestand verandert niet. Marges blijven in Inkstead en kunnen mee bij het exporteren.</string>
     <string name="doc_margin_apply">Toepassen</string>
     <string name="doc_margin_hide_ink">Er staat inkt in deze marge. De inkt blijft bewaard en komt terug als je de marge weer toevoegt.</string>
     <string name="doc_no_annotations">Nog geen markeringen of notities</string>
@@ -505,7 +505,7 @@
     <string name="doc_tab_contents">Inhoud</string>
     <string name="doc_tab_pages">Pagina’s</string>
     <string name="doc_tab_annotations">Aantekeningen</string>
-    <string name="doc_epub_progress">Pagina %1$d van %2$d · %3$d%%</string>
+    <string name="doc_epub_progress">Pagina %1$d van %2$d · %3$d %%</string>
     <string name="doc_excerpt_saved">Toegevoegd aan %1$s</string>
     <string name="doc_export_failed">De PDF kon niet worden geëxporteerd. Het origineel is niet veranderd.</string>
     <string name="doc_exported">%1$s bewaard</string>
@@ -529,7 +529,7 @@
     <string name="doc_theme_dark">Donker</string>
     <string name="doc_tool_select">Tekst selecteren</string>
     <string name="doc_tool_excerpt">Uitknippen</string>
-    <string name="doc_typography">Tekst en thema</string>
+    <string name="doc_typography">Tekst en weergave</string>
 
     <!-- UI-15: the first run, and Settings in the order of UI-03. -->
     <string name="onb_tagline">Je notities, met de pen, in gewone bestanden.</string>

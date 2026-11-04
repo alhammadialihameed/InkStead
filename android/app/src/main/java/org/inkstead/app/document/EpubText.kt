@@ -36,6 +36,23 @@ object EpubProgress {
 
     /** Readium positions count from 1. */
     fun page(position: Int?, total: Int): Int? = position?.takeIf { total > 0 }?.coerceIn(1, total)
+
+    /**
+     * Reading time left from [position] to the end of [total] positions, in minutes. A Readium
+     * position is about 1024 characters, some 170 words: a little under a minute of reading.
+     */
+    fun minutesLeft(position: Int?, total: Int): Int? {
+        val p = page(position, total) ?: return null
+        return ((total - p + 1).coerceAtLeast(0) * MINUTES_PER_POSITION).roundToInt()
+    }
+
+    /** Minutes for [positions] positions, for a chapter. */
+    fun minutesFor(positions: Int): Int = (positions.coerceAtLeast(0) * MINUTES_PER_POSITION).roundToInt()
+
+    /** Hours and minutes of [minutes]: 130 is (2, 10). */
+    fun hoursAndMinutes(minutes: Int): Pair<Int, Int> = minutes.coerceAtLeast(0).let { it / 60 to it % 60 }
+
+    const val MINUTES_PER_POSITION = 0.75f
 }
 
 /** Reader typography (DOC-08). Kept per book on this device; Q-DOC-8 keeps it out of the `.md`. */
@@ -48,6 +65,12 @@ data class ReaderSettings(
     /** 1.2 to 2.0. */
     val lineHeight: Float? = null,
     val scroll: Boolean = false,
+    /** Page margins: 0 narrow, 1 normal, 2 wide. */
+    val margins: Int = 1,
+    val justify: Boolean = true,
+    val hyphenate: Boolean = true,
+    /** Two columns side by side on a wide page in landscape. */
+    val twoColumns: Boolean = true,
 ) {
     fun withFontStep(delta: Int): ReaderSettings {
         val tenths = (fontScale * 10).roundToInt() + delta
@@ -57,12 +80,16 @@ data class ReaderSettings(
     val fontPercent: Int get() = (fontScale * 100).roundToInt()
 
     fun encode(): String = listOf(
-        "v2",
+        "v3",
         fontPercent.toString(),
         theme.name,
         font.name,
         lineHeight?.let { (it * 100).roundToInt().toString() }.orEmpty(),
         if (scroll) "1" else "0",
+        margins.toString(),
+        if (justify) "1" else "0",
+        if (hyphenate) "1" else "0",
+        if (twoColumns) "1" else "0",
     ).joinToString(";")
 
     companion object {
@@ -72,7 +99,8 @@ data class ReaderSettings(
 
         fun decode(value: String?): ReaderSettings {
             val parts = value?.split(';') ?: return ReaderSettings()
-            if (parts.size < 6 || (parts[0] != "v1" && parts[0] != "v2")) return ReaderSettings()
+            if (parts.size < 6 || parts[0] !in setOf("v1", "v2", "v3")) return ReaderSettings()
+            val v3 = parts[0] == "v3" && parts.size >= 10
             val stored = ReaderTheme.entries.firstOrNull { it.name == parts[2] } ?: ReaderTheme.Auto
             return ReaderSettings(
                 fontScale = ((parts[1].toIntOrNull() ?: 100) / 10).coerceIn(MIN_TENTHS, MAX_TENTHS) / 10f,
@@ -83,6 +111,10 @@ data class ReaderSettings(
                 font = ReaderFont.entries.firstOrNull { it.name == parts[3] } ?: ReaderFont.Publisher,
                 lineHeight = parts[4].toIntOrNull()?.let { it / 100f }?.coerceIn(1.2f, 2f),
                 scroll = parts[5] == "1",
+                margins = if (v3) (parts[6].toIntOrNull() ?: 1).coerceIn(0, 2) else 1,
+                justify = if (v3) parts[7] == "1" else true,
+                hyphenate = if (v3) parts[8] == "1" else true,
+                twoColumns = if (v3) parts[9] == "1" else true,
             )
         }
     }
@@ -136,7 +168,8 @@ enum class EpubPage(val background: Long?, val text: Long?) {
     }
 }
 
-enum class ReaderFont { Publisher, Serif, Sans }
+/** The book's own font, or one of the reader's: serif, sans, a font for dyslexia, an Arabic face. */
+enum class ReaderFont { Publisher, Serif, Sans, Dyslexia, Arabic }
 
 /**
  * Mixed-direction books (an English paragraph in an Arabic book): every block takes its base

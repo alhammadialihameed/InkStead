@@ -1,0 +1,116 @@
+{
+  "string": [
+    {
+      "name": "reader_library",
+      "value": "المكتبة"
+    },
+    {
+      "name": "reader_context_page",
+      "value": "%s · صفحة %d من %d"
+    },
+    {
+      "name": "reader_page_field_label",
+      "value": "صفحة %d من %d، الانتقال إلى صفحة"
+    },
+    {
+      "name": "reader_annotate",
+      "value": "التعليق"
+    },
+    {
+      "name": "reader_bookmark",
+      "value": "إشارة مرجعية"
+    },
+    {
+      "name": "reader_remove_bookmark",
+      "value": "إزالة الإشارة المرجعية"
+    },
+    {
+      "name": "reader_share",
+      "value": "مشاركة"
+    },
+    {
+      "name": "reader_select_hint",
+      "value": "اضغط واسحب لتحديد النص"
+    },
+    {
+      "name": "reader_excerpt_link",
+      "value": "يحتفظ برابط إلى %s"
+    },
+    {
+      "name": "doc_tab_bookmarks",
+      "value": "الإشارات المرجعية"
+    },
+    {
+      "name": "doc_tab_notes",
+      "value": "الملاحظات"
+    },
+    {
+      "name": "reader_tab_highlights",
+      "value": "التظليلات"
+    },
+    {
+      "name": "reader_here",
+      "value": "هنا"
+    },
+    {
+      "name": "reader_filter_all",
+      "value": "الكل"
+    },
+    {
+      "name": "reader_filter_annotated",
+      "value": "بتعليقات"
+    },
+    {
+      "name": "reader_filter_bookmarked",
+      "value": "بإشارة مرجعية"
+    },
+    {
+      "name": "reader_no_bookmarks",
+      "value": "لا إشارات مرجعية بعد"
+    },
+    {
+      "name": "reader_scope_book",
+      "value": "الكتاب كله"
+    },
+    {
+      "name": "reader_scope_chapter",
+      "value": "هذا الفصل"
+    },
+    {
+      "name": "reader_scope_notes",
+      "value": "ملاحظاتي"
+    },
+    {
+      "name": "reader_result_of",
+      "value": "%d من %d"
+    },
+    {
+      "name": "reader_previous_result",
+      "value": "النتيجة السابقة"
+    },
+    {
+      "name": "reader_next_result",
+      "value": "النتيجة التالية"
+    },
+    {
+      "name": "reader_epub_progress",
+      "value": "صفحة %d من %d · %s · بقي %s في الكتاب"
+    },
+    {
+      "name": "reader_hours_minutes",
+      "value": "%d س %d د"
+    },
+    {
+      "name": "reader_minutes",
+      "value": "%d د"
+    },
+    {
+      "name": "reader_hyphenation",
+      "value": "تقسيم الكلمات"
+    },
+    {
+      "name": "reader_font_arabic",
+      "value": "عربي"
+    }
+  ]
+}

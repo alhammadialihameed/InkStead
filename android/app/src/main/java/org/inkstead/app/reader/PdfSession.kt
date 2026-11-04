@@ -16,6 +16,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.inkstead.app.document.DocBookmark
 import org.inkstead.app.document.DocHit
 import org.inkstead.app.document.DocRect
 import org.inkstead.app.document.DocumentHandle
@@ -98,6 +99,13 @@ class PdfSession(
 
     var hits by mutableStateOf<List<DocHit>>(emptyList())
         private set
+
+    /** Bookmarked pages (DOC-04), from the `.md` next to the PDF. */
+    var bookmarks by mutableStateOf<List<DocBookmark>>(emptyList())
+        private set
+
+    /** The page a jump left from, for "Back to page N"; null when there is nothing to go back to. */
+    var returnPage by mutableStateOf<Int?>(null)
     var searching by mutableStateOf(false)
         private set
     var activeHit by mutableStateOf<DocHit?>(null)
@@ -135,6 +143,7 @@ class PdfSession(
         editorState = controller.state
         run({ doc.outline() }) { outline = it }
         reloadHighlights()
+        run({ doc.bookmarks() }) { bookmarks = it }
         loadPage(currentPage)
         prefetch(currentPage + 1)
         if (!notebook.allSizesKnown) readAllSizes()
@@ -197,6 +206,53 @@ class PdfSession(
         val t = ReaderTrace.now()
         controller.goToPage(p)
         ReaderTrace.log("goToPage $p main ms=${ReaderTrace.now() - t}")
+    }
+
+    /**
+     * Goes to [page] from a list, search or the page field and remembers where the reader was,
+     * so the "Back to page N" pill can return there.
+     */
+    fun jumpTo(page: Int) {
+        val p = page.coerceIn(0, pageCount - 1)
+        if (p == currentPage) return
+        // A run of jumps (search hits one after the other) goes back to where it began.
+        if (returnPage == null) returnPage = currentPage
+        goToPage(p)
+    }
+
+    /** Back to where the last jump left from. */
+    fun jumpBack() {
+        val back = returnPage ?: return
+        returnPage = null
+        goToPage(back)
+    }
+
+    fun isBookmarked(page: Int): Boolean = bookmarks.any { it.page == page }
+
+    /** Bookmarks [page], or removes its bookmark. */
+    fun toggleBookmark(page: Int, title: String) {
+        val existing = bookmarks.filter { it.page == page }
+        if (existing.isNotEmpty()) {
+            bookmarks = bookmarks - existing.toSet()
+            run({ existing.forEach { doc.removeBookmark(it.id) }; doc.save() })
+        } else {
+            run({ doc.addBookmark(page, null, title).also { doc.save() } }) { id ->
+                bookmarks = bookmarks + DocBookmark(id, page, null, title, System.currentTimeMillis())
+            }
+        }
+    }
+
+    /** The top-level outline entry [page] is in ("4 Oscillations"), or null without an outline. */
+    fun chapterOf(page: Int): OutlineEntry? = outline.lastOrNull { it.level == 0 && it.page != null && it.page <= page }
+
+    /** The deepest outline entry [page] is in ("4.2 The simple pendulum"). */
+    fun sectionOf(page: Int): OutlineEntry? = outline.lastOrNull { it.page != null && it.page <= page }
+
+    /** Pages of the chapter [page] is in: from its entry to the next top-level one. */
+    fun chapterPages(page: Int): IntRange {
+        val start = chapterOf(page)?.page ?: return 0 until pageCount
+        val next = outline.firstOrNull { it.level == 0 && it.page != null && it.page > start }?.page ?: pageCount
+        return start until next
     }
 
     private fun changed() {
@@ -275,7 +331,7 @@ class PdfSession(
 
     fun showHit(hit: DocHit) {
         activeHit = hit
-        hit.page?.let(::goToPage)
+        hit.page?.let(::jumpTo)
         changed()
     }
 

@@ -1518,7 +1518,7 @@
     },
     {
       "name": "doc_margin_hint",
-      "value": "Voegt ruimte naast de pagina toe voor je eigen notities. De pdf zelf verandert niet."
+      "value": "Het pdf-bestand verandert niet. Marges blijven in Inkstead en kunnen mee bij het exporteren."
     },
     {
       "name": "doc_remove_margin",

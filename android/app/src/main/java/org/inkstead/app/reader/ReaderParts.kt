@@ -9,7 +9,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -53,17 +57,90 @@ import org.inkstead.app.ink.InkColor
 @Composable
 internal fun ReaderButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean = false, tag: String? = null, onClick: () -> Unit) {
     val ink = LocalInkColors.current
+    val name = stringResource(label)
+    // The flow 4 bar: 44 square buttons with 12 corners, the mode that is on on the accent container.
     IconButton(
         onClick = onClick,
         enabled = enabled,
+        shape = RoundedCornerShape(12.dp),
         colors = IconButtonDefaults.iconButtonColors(
             containerColor = if (pressed) ink.accentContainer else Color.Transparent,
             contentColor = if (pressed) ink.onAccentContainer else ink.onSurface,
             disabledContentColor = ink.onSurfaceMuted.copy(alpha = 0.5f),
         ),
-        modifier = if (tag != null) Modifier.testTag(tag) else Modifier,
+        modifier = (if (tag != null) Modifier.testTag(tag) else Modifier).semantics { if (pressed) selected = true },
     ) {
-        Icon(painterResource(icon), contentDescription = stringResource(label))
+        Icon(painterResource(icon), contentDescription = name)
+    }
+}
+
+/** A thin upright rule between groups of title bar buttons. */
+@Composable
+internal fun BarRule() {
+    Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(24.dp).background(LocalInkColors.current.outline))
+}
+
+/**
+ * The two lines at the start of a reader bar (flow 4): where the reader is ("Chapter 4 · Page 112
+ * of 486", or "7 · The pendulum clock") muted over the title in the reading face.
+ */
+@Composable
+internal fun ReaderTitleBlock(context: String?, title: String, modifier: Modifier = Modifier, onContextClick: (() -> Unit)? = null) {
+    val ink = LocalInkColors.current
+    Column(modifier) {
+        if (!context.isNullOrEmpty()) {
+            Text(
+                context,
+                // A book's own words ("1 · Shadows and water") keep their direction in an Arabic app.
+                style = MaterialTheme.typography.labelMedium.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+                color = ink.onSurfaceMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = (if (onContextClick != null) Modifier.clickable(onClick = onContextClick) else Modifier).testTag("pageIndicator"),
+            )
+        }
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = org.inkstead.app.design.ReadingFont,
+                fontWeight = FontWeight.SemiBold,
+                textDirection = androidx.compose.ui.text.style.TextDirection.Content,
+            ),
+            color = ink.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** The page field of the PDF bar: "112 / 486" on the sunken surface; a tap goes to a page. */
+@Composable
+internal fun PageField(page: Int, count: Int, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    val label = stringResource(R.string.reader_page_field_label, page, count)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(ink.surfaceSunken)
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = label; role = Role.Button }
+            .padding(horizontal = 14.dp)
+            .testTag("pageField"),
+    ) {
+        // One text, so "112 / 486" keeps its order in right-to-left layouts too.
+        Text(
+            androidx.compose.ui.text.buildAnnotatedString {
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = ink.onSurface))
+                append(page.toString())
+                pop()
+                pushStyle(androidx.compose.ui.text.SpanStyle(color = ink.onSurfaceMuted))
+                append(" / $count")
+                pop()
+            },
+            style = MaterialTheme.typography.titleSmall.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+        )
     }
 }
 

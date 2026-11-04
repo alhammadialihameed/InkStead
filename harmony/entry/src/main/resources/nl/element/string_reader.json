@@ -1,0 +1,116 @@
+{
+  "string": [
+    {
+      "name": "reader_library",
+      "value": "Bibliotheek"
+    },
+    {
+      "name": "reader_context_page",
+      "value": "%s · Pagina %d van %d"
+    },
+    {
+      "name": "reader_page_field_label",
+      "value": "Pagina %d van %d, naar pagina gaan"
+    },
+    {
+      "name": "reader_annotate",
+      "value": "Aantekenen"
+    },
+    {
+      "name": "reader_bookmark",
+      "value": "Bladwijzer"
+    },
+    {
+      "name": "reader_remove_bookmark",
+      "value": "Bladwijzer verwijderen"
+    },
+    {
+      "name": "reader_share",
+      "value": "Delen"
+    },
+    {
+      "name": "reader_select_hint",
+      "value": "Druk en sleep om tekst te selecteren"
+    },
+    {
+      "name": "reader_excerpt_link",
+      "value": "Houdt een link terug naar %s"
+    },
+    {
+      "name": "doc_tab_bookmarks",
+      "value": "Bladwijzers"
+    },
+    {
+      "name": "doc_tab_notes",
+      "value": "Notities"
+    },
+    {
+      "name": "reader_tab_highlights",
+      "value": "Markeringen"
+    },
+    {
+      "name": "reader_here",
+      "value": "Hier"
+    },
+    {
+      "name": "reader_filter_all",
+      "value": "Alle"
+    },
+    {
+      "name": "reader_filter_annotated",
+      "value": "Met aantekeningen"
+    },
+    {
+      "name": "reader_filter_bookmarked",
+      "value": "Met bladwijzer"
+    },
+    {
+      "name": "reader_no_bookmarks",
+      "value": "Nog geen bladwijzers"
+    },
+    {
+      "name": "reader_scope_book",
+      "value": "Hele boek"
+    },
+    {
+      "name": "reader_scope_chapter",
+      "value": "Dit hoofdstuk"
+    },
+    {
+      "name": "reader_scope_notes",
+      "value": "Mijn notities"
+    },
+    {
+      "name": "reader_result_of",
+      "value": "%d van %d"
+    },
+    {
+      "name": "reader_previous_result",
+      "value": "Vorig resultaat"
+    },
+    {
+      "name": "reader_next_result",
+      "value": "Volgend resultaat"
+    },
+    {
+      "name": "reader_epub_progress",
+      "value": "Pagina %d van %d · %s · nog %s in het boek"
+    },
+    {
+      "name": "reader_hours_minutes",
+      "value": "%d u %d min"
+    },
+    {
+      "name": "reader_minutes",
+      "value": "%d min"
+    },
+    {
+      "name": "reader_hyphenation",
+      "value": "Woordafbreking"
+    },
+    {
+      "name": "reader_font_arabic",
+      "value": "Arabisch"
+    }
+  ]
+}

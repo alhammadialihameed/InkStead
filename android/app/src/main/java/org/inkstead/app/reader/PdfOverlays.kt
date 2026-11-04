@@ -16,6 +16,9 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,9 +55,11 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -104,6 +109,7 @@ internal fun SelectionOverlay(
     onMessage: (String) -> Unit,
     onEditHighlight: (Highlight) -> Unit,
     onClip: (DocRect) -> Unit,
+    onSearchFor: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val ink = LocalInkColors.current
@@ -116,7 +122,9 @@ internal fun SelectionOverlay(
     val range = if (text != null && anchor != null && focus != null) text.range(anchor!!, focus!!) else IntRange.EMPTY
     val rects = text?.rectsOf(range).orEmpty()
     val noText = stringResource(R.string.doc_no_text)
-    val menuLift = with(LocalDensity.current) { 64.dp.toPx() }
+    val gap = with(LocalDensity.current) { 12.dp.toPx() }
+    var boxSize by remember { mutableStateOf(IntOffset.Zero) }
+    var menuSize by remember { mutableStateOf(IntOffset.Zero) }
 
     fun clear() {
         anchor = null
@@ -129,6 +137,7 @@ internal fun SelectionOverlay(
         modifier = Modifier
             .fillMaxSize()
             .testTag("selectionOverlay")
+            .onSizeChanged { boxSize = IntOffset(it.width, it.height) }
             .onTouchDown { downAt = it }
             .pointerInput(page, text, transform) {
                 detectTapGestures(
@@ -185,8 +194,14 @@ internal fun SelectionOverlay(
             val top = rects.minOf { it.y }
             val left = rects.minOf { it.x }
             val quote = text.textOf(range)
+            val bottom = rects.maxOf { it.bottom }
+            // Above the selection, or under it when there is no room; kept inside the page view.
+            val above = (transform.toScreenY(top) - gap - menuSize.y).roundToInt()
+            val y = if (above >= 0) above else (transform.toScreenY(bottom) + gap).roundToInt()
+            val x = transform.toScreenX(left).roundToInt().coerceAtMost(boxSize.x - menuSize.x).coerceAtLeast(0)
             SelectionMenu(
-                at = IntOffset(transform.toScreenX(left).roundToInt(), (transform.toScreenY(top) - menuLift).roundToInt().coerceAtLeast(0)),
+                at = IntOffset(x, y.coerceAtLeast(0)),
+                onSize = { menuSize = it },
                 onColor = { c ->
                     session.addHighlight(page, rects, quote, c.hex)
                     clear()
@@ -200,8 +215,20 @@ internal fun SelectionOverlay(
                     onMessage(context.getString(R.string.doc_copied))
                     clear()
                 },
+                onLookUp = {
+                    if (!lookUp(context, quote)) onMessage(context.getString(R.string.toast_action_failed))
+                    clear()
+                },
                 onClip = {
                     DocRect.unionOf(rects)?.let(onClip)
+                    clear()
+                },
+                onSearch = {
+                    onSearchFor(quote)
+                    clear()
+                },
+                onShare = {
+                    shareText(context, quote)
                     clear()
                 },
             )
@@ -209,27 +236,104 @@ internal fun SelectionOverlay(
     }
 }
 
+/**
+ * The selection menu (Mark A1): the five highlight colors on top, then Copy, Add note, Look up,
+ * Clip to note and More, each an icon over its name.
+ */
 @Composable
-private fun SelectionMenu(at: IntOffset, onColor: (HighlightColor) -> Unit, onNote: () -> Unit, onCopy: () -> Unit, onClip: () -> Unit) {
+private fun SelectionMenu(
+    at: IntOffset,
+    onSize: (IntOffset) -> Unit,
+    onColor: (HighlightColor) -> Unit,
+    onNote: () -> Unit,
+    onCopy: () -> Unit,
+    onLookUp: () -> Unit,
+    onClip: () -> Unit,
+    onSearch: () -> Unit,
+    onShare: () -> Unit,
+) {
     val ink = LocalInkColors.current
+    var more by remember { mutableStateOf(false) }
     Surface(
         color = ink.surfaceRaised,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, ink.outline),
-        shadowElevation = 6.dp,
-        modifier = Modifier.absoluteOffset { at }.testTag("selectionMenu"),
+        shadowElevation = 8.dp,
+        modifier = Modifier
+            .absoluteOffset { at }
+            .onSizeChanged { onSize(IntOffset(it.width, it.height)) }
+            .testTag("selectionMenu"),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
-            modifier = Modifier.padding(horizontal = Spacing.s3, vertical = 6.dp),
-        ) {
-            HighlightSwatches(selected = null, onPick = onColor)
-            TextButton(onClick = onNote) { Text(stringResource(R.string.doc_add_note), color = ink.onSurface) }
-            TextButton(onClick = onCopy) { Text(stringResource(R.string.doc_copy), color = ink.onSurface) }
-            TextButton(onClick = onClip, modifier = Modifier.testTag("clipToNote")) { Text(stringResource(R.string.doc_clip_to_note), color = ink.onSurface) }
+        Column(Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).padding(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 10.dp)) {
+                HighlightSwatches(selected = null, onPick = onColor)
+            }
+            androidx.compose.material3.HorizontalDivider(color = ink.outline)
+            Row(Modifier.padding(top = 6.dp)) {
+                MenuAction(R.drawable.ic_copy, R.string.doc_copy, "selCopy", onCopy)
+                MenuAction(R.drawable.ic_note, R.string.doc_add_note, "selNote", onNote)
+                MenuAction(R.drawable.ic_globe, R.string.reader_look_up, "selLookUp", onLookUp)
+                MenuAction(R.drawable.ic_scissors, R.string.doc_clip_to_note, "clipToNote", onClip)
+                Box {
+                    MenuAction(R.drawable.ic_more, R.string.more, "selMore") { more = true }
+                    org.inkstead.app.design.InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(stringResource(R.string.reader_search_for)) },
+                            leadingIcon = { androidx.compose.material3.Icon(painterResource(R.drawable.ic_search), null) },
+                            onClick = { more = false; onSearch() },
+                        )
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(stringResource(R.string.reader_share)) },
+                            leadingIcon = { androidx.compose.material3.Icon(painterResource(R.drawable.ic_share), null) },
+                            onClick = { more = false; onShare() },
+                        )
+                    }
+                }
+            }
         }
     }
+}
+
+/** An action in a reader menu bar: the icon over its name, 64 wide. */
+@Composable
+internal fun MenuAction(icon: Int, label: Int, tag: String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = Modifier
+            .widthIn(min = 64.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) { role = Role.Button }
+            .padding(horizontal = 6.dp, vertical = 6.dp)
+            .testTag(tag),
+    ) {
+        androidx.compose.material3.Icon(painterResource(icon), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(22.dp))
+        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1)
+    }
+}
+
+/** Looks [text] up with an app that offers it (a dictionary or the web); false when none can. */
+internal fun lookUp(context: Context, text: String): Boolean {
+    val process = android.content.Intent(android.content.Intent.ACTION_PROCESS_TEXT)
+        .setType("text/plain")
+        .putExtra(android.content.Intent.EXTRA_PROCESS_TEXT, text)
+        .putExtra(android.content.Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+    val search = android.content.Intent(android.content.Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, text)
+    for (intent in listOf(search, process)) {
+        val ok = runCatching {
+            context.startActivity(android.content.Intent.createChooser(intent, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
+        if (ok) return true
+    }
+    return false
+}
+
+/** Hands plain text to the share sheet. */
+internal fun shareText(context: Context, text: String) {
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
+    runCatching { context.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 /**
@@ -243,6 +347,8 @@ internal fun ExcerptOverlay(
     onSendToNote: (DocRect) -> Unit,
     onCollection: (DocRect) -> Unit,
     onCopy: (DocRect) -> Unit,
+    /** "Mechanics, p. 112": where the excerpt keeps a link back to. */
+    source: String = "",
 ) {
     val ink = LocalInkColors.current
     var start by remember(page) { mutableStateOf<Offset?>(null) }
@@ -314,11 +420,25 @@ internal fun ExcerptOverlay(
                     .onSizeChanged { menuSize = IntOffset(it.width, it.height) }
                     .testTag("excerptMenu"),
             ) {
-                Row(Modifier.padding(horizontal = Spacing.s2, vertical = 4.dp)) {
-                    TextButton(onClick = { onSendToNote(a); reset() }) { Text(stringResource(R.string.doc_send_to_note), color = ink.onSurface) }
-                    TextButton(onClick = { onCollection(a); reset() }) { Text(stringResource(R.string.doc_add_to_collection), color = ink.onSurface) }
-                    TextButton(onClick = { onCopy(a); reset() }) { Text(stringResource(R.string.doc_copy), color = ink.onSurface) }
-                    TextButton(onClick = { reset() }) { Text(stringResource(R.string.cancel), color = ink.accent) }
+                // Margin A3: Copy, Send to… and Add to collection, and the link the excerpt keeps.
+                Column(Modifier.padding(8.dp)) {
+                    Row {
+                        MenuAction(R.drawable.ic_copy, R.string.doc_copy, "excerptCopy") { onCopy(a); reset() }
+                        MenuAction(R.drawable.ic_note, R.string.reader_send_to, "excerptSend") { onSendToNote(a); reset() }
+                        MenuAction(R.drawable.ic_grid, R.string.doc_add_to_collection, "excerptCollect") { onCollection(a); reset() }
+                        MenuAction(R.drawable.ic_close, R.string.cancel, "excerptCancel") { reset() }
+                    }
+                    if (source.isNotEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp)) {
+                            androidx.compose.material3.Icon(painterResource(R.drawable.ic_link), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(14.dp))
+                            Text(
+                                stringResource(R.string.reader_excerpt_link, source),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ink.onSurfaceMuted,
+                                modifier = Modifier.padding(start = 6.dp),
+                            )
+                        }
+                    }
                 }
             }
         }

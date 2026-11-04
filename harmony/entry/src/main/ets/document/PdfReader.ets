@@ -3,7 +3,7 @@
 import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { DocHit, DocRect, FormField, Highlight, NoteVersion, OutlineEntry, PenPreset } from 'libinkstead_ohos.so';
+import { DocBookmark, DocHit, DocRect, FormField, Highlight, NoteVersion, OutlineEntry, PenPreset } from 'libinkstead_ohos.so';
 import { HistoryPanel } from '../history/HistoryPanel';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
@@ -26,6 +26,7 @@ import {
   arkColor,
   excerptNoteTitle,
   excerptScale,
+  fromCorePage,
   HIGHLIGHT_COLORS,
   joinPath,
   marginFor,
@@ -86,7 +87,8 @@ export struct PdfReader {
   @State showFields: boolean = true;
 
   // Tools
-  @State tool: string = 'text';
+  // Read A1 opens with Annotate on: the pen tray, fingers as the device setting says.
+  @State tool: string = PEN_TOOLS[0];
   @State penColors: string[] = DEFAULT_PEN_COLORS.slice();
   @State penWidths: number[] = DEFAULT_PEN_WIDTHS.slice();
   @State eraserPartial: boolean = false;
@@ -116,6 +118,9 @@ export struct PdfReader {
   @State historySheet: boolean = false;
   @State exportFlatten: boolean = true;
   @State exporting: boolean = false;
+  @State bookmarks: DocBookmark[] = [];
+  /** Search scope (Nav A3): 0 whole book, 1 this chapter, 2 my notes. */
+  @State searchScope: number = 0;
 
   private session: PdfSession | undefined = undefined;
   private view: PdfViewController = new PdfViewController();
@@ -139,6 +144,7 @@ export struct PdfReader {
       this.title = s.title;
       this.pageCount = s.pageCount;
       this.highlights = sortHighlights(s.highlights, false);
+      this.bookmarks = s.bookmarks();
       this.outlineEntries = s.outline();
       this.hasForm = s.hasForm();
       this.loaded = s.pageCount > 0;
@@ -226,8 +232,23 @@ export struct PdfReader {
             this.popupMenu()
           }
 
-          if (this.loaded) {
+          if (this.loaded && this.annotating()) {
             this.trays()
+          }
+          if (this.loaded && !this.annotating() && this.popup === Popup.None) {
+            // Mark A1: the hint while the finger selects text.
+            Row({ space: Spacing.s2 }) {
+              Text($r('app.string.reader_select_hint'))
+                .fontSize(TypeSize.subhead)
+                .fontColor(this.c().onSurface)
+            }
+            .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3, bottom: Spacing.s3 })
+            .borderRadius(Radius.m)
+            .backgroundColor(this.c().surfaceRaised)
+            .border({ width: 1, color: this.c().outline })
+            .margin({ bottom: Spacing.s4 })
+            .hitTestBehavior(HitTestMode.Transparent)
+            .id('docSelectHint')
           }
 
           if (this.searchOpen) {
@@ -300,42 +321,83 @@ export struct PdfReader {
 
   @Builder
   titleBar() {
+    // Read A1: Library, where the reader is over the title, the page field, undo and redo,
+    // Annotate, Search, Bookmark, Extra margin, Share and More.
     Row({ space: Spacing.s1 }) {
-      this.barButton(IconPaths.back, $r('app.string.back'), 'docBack', () => this.close())
+      this.barButton(IconPaths.back, $r('app.string.reader_library'), 'docBack', () => this.close())
       this.barButton(DocIcons.contents, $r('app.string.doc_sidebar'), 'docSidebar', () => this.toggleSidebar())
       Column() {
-        Text(this.title)
-          .fontSize(TypeSize.headline)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onSurface)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
         if (this.pageCount > 0) {
-          Text($r('app.string.page_of', this.page + 1, this.pageCount))
+          Text(this.contextLine())
             .fontSize(TypeSize.caption)
-            .fontColor(this.c().accent)
+            .fontColor(this.c().onSurfaceMuted)
             .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
             .onClick(() => {
               this.goToOpen = true;
             })
             .accessibilityText($r('app.string.doc_go_to_page'))
             .id('docPageNumber')
         }
+        Text(this.title)
+          .fontSize(TypeSize.headline)
+          .fontWeight(FontWeights.headline)
+          .fontFamily('Inkstead Text')
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       .margin({ start: LengthMetrics.vp(Spacing.s2) })
 
+      if (this.usesPanel() && this.pageCount > 0) {
+        Row() {
+          Text(`${this.page + 1}`)
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+          Text(` / ${this.pageCount}`)
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        .height(Size.hitTarget)
+        .padding({ left: Spacing.s3, right: Spacing.s3 })
+        .borderRadius(Radius.m)
+        .backgroundColor(this.c().surfaceSunken)
+        // "112 / 486" keeps its order in right-to-left layouts.
+        .direction(Direction.Ltr)
+        .accessibilityGroup(true)
+        .accessibilityText($r('app.string.reader_page_field_label', this.page + 1, this.pageCount))
+        .onClick(() => {
+          this.goToOpen = true;
+        })
+        .id('docPageField')
+        this.barRule()
+      }
       this.barButton(IconPaths.undo, $r('app.string.undo'), 'docUndo', () => this.undo())
       this.barButton(IconPaths.redo, $r('app.string.redo'), 'docRedo', () => this.redo())
+      if (this.usesPanel()) {
+        this.barRule()
+        this.barButton(IconPaths.pencil, $r('app.string.reader_annotate'), 'docAnnotate', () => this.toggleAnnotate())
+      }
       this.barButton(IconPaths.search, $r('app.string.search'), 'docSearch', () => {
         this.searchOpen = !this.searchOpen;
       })
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
+      if (this.usesPanel()) {
+        this.barButton(IconPaths.bookmark, this.pageBookmarked() ? $r('app.string.reader_remove_bookmark') :
+          $r('app.string.reader_bookmark'), 'docBookmark', () => this.toggleBookmark())
+        this.barButton(DocIcons.margin, $r('app.string.doc_extra_margin'), 'docMargin', () => this.openMargin())
+        this.barButton(DocIcons.share, $r('app.string.reader_share'), 'docShare', () => {
+          this.exportSheet = true;
+        })
+      }
+      Button({ type: ButtonType.Normal, stateEffect: true }) {
         InkIcon({ path: IconPaths.more, color: this.c().onSurface })
       }
       .width(Size.hitTarget)
       .height(Size.hitTarget)
+      .borderRadius(Radius.m)
       .backgroundColor(Color.Transparent)
       .accessibilityText($r('app.string.more'))
       .bindMenu(this.moreMenu(), inkMenu())
@@ -349,8 +411,17 @@ export struct PdfReader {
   }
 
   @Builder
+  barRule() {
+    Divider()
+      .vertical(true)
+      .height(24)
+      .color(this.c().outline)
+      .margin({ left: Spacing.s1, right: Spacing.s1 })
+  }
+
+  @Builder
   barButton(icon: string, label: Resource, id: string, action: () => void) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
       InkIcon({
         path: icon,
         directional: id === 'docBack',
@@ -360,9 +431,11 @@ export struct PdfReader {
     }
     .width(Size.hitTarget)
     .height(Size.hitTarget)
+    .borderRadius(Radius.m)
     .enabled(this.barEnabled(id))
     .backgroundColor(this.barActive(id) ? this.c().accentContainer : Color.Transparent)
     .accessibilityText(label)
+    .accessibilitySelected(this.barActive(id))
     .id(id)
     .onClick(action)
   }
@@ -384,6 +457,15 @@ export struct PdfReader {
   @Builder
   moreMenu() {
     Menu() {
+      if (!this.usesPanel()) {
+        MenuItem({ content: $r('app.string.reader_annotate') })
+          .selected(this.annotating())
+          .selectIcon(true)
+          .onClick(() => this.toggleAnnotate())
+        MenuItem({ content: this.pageBookmarked() ? $r('app.string.reader_remove_bookmark') :
+          $r('app.string.reader_bookmark') })
+          .onClick(() => this.toggleBookmark())
+      }
       MenuItem({ content: $r('app.string.history_menu') })
         .onClick(() => {
           this.session?.saveNow();
@@ -392,7 +474,7 @@ export struct PdfReader {
         .id('versionHistory')
       MenuItem({ content: $r('app.string.doc_extra_margin') })
         .onClick(() => this.openMargin())
-      MenuItem({ content: $r('app.string.doc_export') })
+      MenuItem({ content: $r('app.string.reader_share') })
         .onClick(() => {
           this.exportSheet = true;
         })
@@ -483,6 +565,14 @@ export struct PdfReader {
       currentPage: this.page,
       pageCount: this.pageCount,
       showPages: true,
+      bookmarks: this.bookmarks,
+      onOpenBookmark: (b: DocBookmark) => {
+        const p = fromCorePage(b.page);
+        if (p >= 0) {
+          this.view.goToPage(p, 0);
+        }
+        this.sidebarSheet = false;
+      },
       onOpenEntry: (e: OutlineEntry) => {
         if (e.page !== undefined && e.page !== null) {
           this.view.goToPage(Number(e.page), 0);
@@ -549,7 +639,7 @@ export struct PdfReader {
       }
       Row({ space: Spacing.s2 }) {
         Row({ space: Spacing.s1 }) {
-          this.docTool(DocIcons.textSelect, $r('app.string.doc_tool_text'), 'text')
+          // The excerpt pen sits with the pens (Read A1); selecting text is Annotate off.
           this.docTool(DocIcons.scissors, $r('app.string.doc_tool_excerpt'), 'excerpt')
         }
         .padding(Spacing.s1)
@@ -588,7 +678,9 @@ export struct PdfReader {
   popupMenu() {
     Column({ space: Spacing.s2 }) {
       if (this.popup === Popup.Selection) {
+        // Mark A1: the colors over a rule, then Copy, Add note and Clip to note.
         this.colorRow((color: string) => this.highlightSelection(color, ''))
+        Divider().color(this.c().outline)
         Row({ space: Spacing.s1 }) {
           this.menuButton($r('app.string.doc_copy'), 'selCopy', () => this.copySelection())
           this.menuButton($r('app.string.doc_add_note'), 'selNote', () => this.highlightWithNote())
@@ -596,11 +688,15 @@ export struct PdfReader {
           this.menuButton($r('app.string.cancel'), 'selCancel', () => this.dismissPopup(true))
         }
       } else if (this.popup === Popup.Excerpt) {
+        // Margin A3: Copy and Add to collection, and the link the excerpt keeps.
         Row({ space: Spacing.s1 }) {
-          this.menuButton($r('app.string.doc_add_to_collection'), 'exCollect', () => this.saveExcerpt())
           this.menuButton($r('app.string.doc_copy'), 'exCopy', () => this.copyExcerptText())
+          this.menuButton($r('app.string.doc_add_to_collection'), 'exCollect', () => this.saveExcerpt())
           this.menuButton($r('app.string.cancel'), 'exCancel', () => this.dismissPopup(true))
         }
+        Text($r('app.string.reader_excerpt_link', `${this.title}, p. ${this.excerptPage + 1}`))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
       } else if (this.popup === Popup.Highlight) {
         this.colorRow((color: string) => {
           this.editColor = color;
@@ -681,45 +777,100 @@ export struct PdfReader {
         .accessibilityText($r('app.string.doc_close'))
         .onClick(() => this.closeSearch())
       }
-      if (this.searching || this.hits.length > 0 || this.query.length > 0) {
-        Text(this.searching ? $r('app.string.doc_searching') : $r('app.plural.doc_matches', this.hits.length,
-          this.hits.length))
-          .fontSize(TypeSize.caption)
-          .fontColor(this.c().onSurfaceMuted)
+      // Nav A3: Whole book, This chapter and My notes, with the count.
+      Row({ space: Spacing.s2 }) {
+        this.scopeChip($r('app.string.reader_scope_book'), 0)
+        this.scopeChip($r('app.string.reader_scope_chapter'), 1)
+        this.scopeChip($r('app.string.reader_scope_notes'), 2)
+        Blank()
+        if (this.searching || this.query.length > 0) {
+          Text(this.searching ? $r('app.string.doc_searching') : $r('app.plural.doc_matches', this.resultCount(),
+            this.resultCount()))
+            .fontSize(TypeSize.caption)
+            .fontColor(this.c().onSurfaceMuted)
+        }
       }
+      .width('100%')
       List() {
-        ForEach(this.hits, (hit: DocHit, i: number) => {
-          ListItem() {
-            Column({ space: 2 }) {
-              if (hit.page !== undefined && hit.page !== null) {
-                Text($r('app.string.doc_page_short', Number(hit.page) + 1))
-                  .fontSize(TypeSize.caption)
+        if (this.searchScope === 2) {
+          ForEach(this.noteMatches(), (h: Highlight) => {
+            ListItem() {
+              Row({ space: Spacing.s3 }) {
+                Text(`${Number(h.page) + 1}`)
+                  .fontSize(TypeSize.footnote)
+                  .fontWeight(FontWeights.headline)
                   .fontColor(this.c().onSurfaceMuted)
+                  .width(36)
+                Text(h.note.length > 0 ? h.note : h.quote)
+                  .fontSize(TypeSize.subhead)
+                  .fontFamily('Inkstead Text')
+                  .fontColor(this.c().onSurface)
+                  .maxLines(3)
+                  .layoutWeight(1)
               }
-              Text() {
-                ForEach(snippetRuns(hit.snippet), (run: SnippetRun) => {
-                  Span(run.text)
-                    .fontWeight(run.hit ? FontWeights.headline : FontWeights.footnote)
-                    .fontColor(run.hit ? this.c().onSurface : this.c().onSurfaceMuted)
-                })
-              }
-              .fontSize(TypeSize.footnote)
-              .maxLines(3)
+              .width('100%')
+              .padding(Spacing.s2)
+              .onClick(() => {
+                if (h.page !== undefined && h.page !== null && h.rects.length > 0) {
+                  this.view.flashArea(Number(h.page), h.rects[0]);
+                }
+              })
             }
-            .alignItems(HorizontalAlign.Start)
-            .width('100%')
-            .padding(Spacing.s2)
-            .borderRadius(Radius.s)
-            .backgroundColor(i === this.activeHit ? this.c().surfaceSunken : Color.Transparent)
-            .onClick(() => this.showHit(i))
-          }
-        }, (hit: DocHit, i: number) => `${i}-${hit.page}`)
+          }, (h: Highlight) => h.id)
+        } else {
+          ForEach(this.hits, (hit: DocHit, i: number) => {
+            if (this.inScope(hit)) {
+              ListItem() {
+                Row({ space: Spacing.s3 }) {
+                  Text(hit.page !== undefined && hit.page !== null ? `${Number(hit.page) + 1}` : '')
+                    .fontSize(TypeSize.footnote)
+                    .fontWeight(FontWeights.headline)
+                    .fontColor(i === this.activeHit ? this.c().accent : this.c().onSurfaceMuted)
+                    .width(36)
+                  Text() {
+                    ForEach(snippetRuns(hit.snippet), (run: SnippetRun) => {
+                      Span(run.text)
+                        .fontWeight(run.hit ? FontWeights.headline : FontWeights.footnote)
+                        .fontColor(this.c().onSurface)
+                        .backgroundColor(run.hit ? '#FFF0A8' : Color.Transparent)
+                    })
+                  }
+                  .fontSize(TypeSize.subhead)
+                  .fontFamily('Inkstead Text')
+                  .maxLines(3)
+                  .layoutWeight(1)
+                }
+                .width('100%')
+                .padding(Spacing.s2)
+                .borderRadius(Radius.m)
+                .backgroundColor(i === this.activeHit ? this.c().accentContainer : Color.Transparent)
+                .onClick(() => this.showHit(i))
+              }
+            }
+          }, (hit: DocHit, i: number) => `${i}-${hit.page}`)
+        }
       }
       .layoutWeight(1)
       .width('100%')
+      if (this.searchScope !== 2 && this.hits.length > 0) {
+        // "3 of 27" with previous and next.
+        Row({ space: Spacing.s1 }) {
+          Text(this.activeHit >= 0 ? $r('app.string.reader_result_of', this.scopedPosition() + 1, this.resultCount()) :
+            $r('app.plural.doc_matches', this.resultCount(), this.resultCount()))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurface)
+            .layoutWeight(1)
+            .id('docSearchPosition')
+          this.barButton(IconPaths.arrowUp, $r('app.string.reader_previous_result'), 'docSearchPrevious',
+            () => this.stepHit(-1))
+          this.barButton(IconPaths.arrowDown, $r('app.string.reader_next_result'), 'docSearchNext',
+            () => this.stepHit(1))
+        }
+        .width('100%')
+      }
     }
-    .width(this.breakpoint === Breakpoints.SM ? '100%' : 320)
-    .height('70%')
+    .width(this.breakpoint === Breakpoints.SM ? '100%' : 410)
+    .height('94%')
     .padding(Spacing.s3)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
@@ -1250,6 +1401,68 @@ export struct PdfReader {
     this.version++;
   }
 
+  @Builder
+  scopeChip(label: Resource, scope: number) {
+    Text(label)
+      .fontSize(TypeSize.footnote)
+      .fontColor(this.searchScope === scope ? this.c().onAccentContainer : this.c().onSurface)
+      .backgroundColor(this.searchScope === scope ? this.c().accentContainer : this.c().surfaceRaised)
+      .border({ width: this.searchScope === scope ? 0 : 1, color: this.c().outline })
+      .borderRadius(Radius.s)
+      .padding({ left: Spacing.s2, right: Spacing.s2, top: Spacing.s1, bottom: Spacing.s1 })
+      .accessibilitySelected(this.searchScope === scope)
+      .onClick(() => {
+        this.searchScope = scope;
+      })
+  }
+
+  private inScope(hit: DocHit): boolean {
+    if (this.searchScope !== 1) {
+      return true;
+    }
+    const range = this.chapterRange();
+    const p = hit.page === undefined || hit.page === null ? -1 : Number(hit.page);
+    return p >= range[0] && p < range[1];
+  }
+
+  private noteMatches(): Highlight[] {
+    const q = this.query.trim().toLowerCase();
+    if (q.length === 0) {
+      return [];
+    }
+    return this.highlights.filter((h: Highlight) => h.page !== undefined && h.page !== null &&
+      (h.quote.toLowerCase().indexOf(q) >= 0 || h.note.toLowerCase().indexOf(q) >= 0));
+  }
+
+  /** Indexes of the hits in the chosen scope. */
+  private scopedHits(): number[] {
+    const out: number[] = [];
+    this.hits.forEach((h: DocHit, i: number) => {
+      if (this.inScope(h)) {
+        out.push(i);
+      }
+    });
+    return out;
+  }
+
+  private resultCount(): number {
+    return this.searchScope === 2 ? this.noteMatches().length : this.scopedHits().length;
+  }
+
+  private scopedPosition(): number {
+    return Math.max(0, this.scopedHits().indexOf(this.activeHit));
+  }
+
+  private stepHit(step: number): void {
+    const list = this.scopedHits();
+    if (list.length === 0) {
+      return;
+    }
+    const at = list.indexOf(this.activeHit);
+    const next = at < 0 ? 0 : (at + step + list.length) % list.length;
+    this.showHit(list[next]);
+  }
+
   private closeSearch(): void {
     this.cancelSearch();
     this.searchOpen = false;
@@ -1265,7 +1478,87 @@ export struct PdfReader {
     if (id === 'docSidebar') {
       return this.sidebarOpen && this.usesPanel();
     }
+    if (id === 'docAnnotate') {
+      return this.annotating();
+    }
+    if (id === 'docBookmark') {
+      return this.pageBookmarked();
+    }
+    if (id === 'docMargin') {
+      return this.marginSheet;
+    }
     return id === 'docSearch' && this.searchOpen;
+  }
+
+  /** Annotate is on (the pen tray) unless the finger selects text (Read A1, Mark A1). */
+  private annotating(): boolean {
+    return this.tool !== 'text';
+  }
+
+  private toggleAnnotate(): void {
+    this.dismissPopup(true);
+    this.pickTool(this.annotating() ? 'text' : PEN_TOOLS[0]);
+  }
+
+  private pageBookmarked(): boolean {
+    return this.bookmarks.some((b: DocBookmark) => b.page !== undefined && b.page !== null && fromCorePage(b.page) === this.page);
+  }
+
+  private toggleBookmark(): void {
+    const s = this.session;
+    if (s === undefined) {
+      return;
+    }
+    s.toggleBookmark(this.page, this.sectionTitle(this.page) ?? `${this.page + 1}`);
+    this.bookmarks = s.bookmarks();
+  }
+
+  /** The top-level outline entry [page] is in, for "Chapter 4 · Page 112 of 486". */
+  private chapterTitle(page: number): string | undefined {
+    let found: string | undefined = undefined;
+    for (const e of this.outlineEntries) {
+      if (Number(e.level) === 0 && e.page !== undefined && e.page !== null && Number(e.page) <= page) {
+        found = e.title;
+      }
+    }
+    return found;
+  }
+
+  private sectionTitle(page: number): string | undefined {
+    let found: string | undefined = undefined;
+    for (const e of this.outlineEntries) {
+      if (e.page !== undefined && e.page !== null && Number(e.page) <= page) {
+        found = e.title;
+      }
+    }
+    return found;
+  }
+
+  /** Pages of the chapter the page on screen is in (Nav A3, This chapter). */
+  private chapterRange(): number[] {
+    let start = 0;
+    let end = this.pageCount;
+    for (const e of this.outlineEntries) {
+      if (Number(e.level) !== 0 || e.page === undefined || e.page === null) {
+        continue;
+      }
+      const p = Number(e.page);
+      if (p <= this.page) {
+        start = p;
+      } else if (p < end) {
+        end = p;
+        break;
+      }
+    }
+    return [start, end];
+  }
+
+  private contextLine(): ResourceStr {
+    const chapter = this.chapterTitle(this.page);
+    if (chapter === undefined) {
+      return $r('app.string.page_of', this.page + 1, this.pageCount);
+    }
+    return $r('app.string.reader_context_page', chapter, this.page + 1, this.pageCount);
   }
 
   private barEnabled(id: string): boolean {

@@ -81,6 +81,10 @@ fun ToolTray(
     tools: List<EditorTool> = EditorTool.basic,
     /** Left or Right for a side rail; null for a row. */
     side: ToolbarPlacement? = null,
+    /** More tray objects after the tools, such as the PDF reader's excerpt pen (flow 4). */
+    extra: (@Composable () -> Unit)? = null,
+    /** True while an [extra] object is the tool in hand, so no pen is raised. */
+    extraSelected: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     val eink = LocalAppSettings.current?.display?.eink == true
@@ -136,8 +140,9 @@ fun ToolTray(
         ) {
             trayTools(tools, state.tool).forEach { tool ->
                 val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
-                ToolButton(tool, selected = state.tool == tool, color = color, onClick = { onTool(tool) })
+                ToolButton(tool, selected = !extraSelected && state.tool == tool, color = color, onClick = { onTool(tool) })
             }
+            extra?.invoke()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -177,6 +182,55 @@ fun trayToolsFor(setup: ToolbarSetup?, hasCanvas: Boolean, compact: Boolean): Li
         .filter { hasCanvas || it in EditorTool.basic }
         .let { if (compact) it.take(PhoneLayout.MAX_TOOLS) else it }
     return tools.ifEmpty { EditorTool.basic }
+}
+
+/**
+ * The excerpt pen in the reader's tray (flow 4, Read A1): a teal marker with a dashed square at
+ * its tip, raised while it is in hand.
+ */
+@Composable
+fun ExcerptPenButton(selected: Boolean, onClick: () -> Unit) {
+    val rise by animateDpAsState(
+        targetValue = if (selected) 2.dp else 16.dp,
+        animationSpec = Motion.select.spec(),
+        label = "excerptRise",
+    )
+    val label = stringResource(R.string.doc_tool_excerpt)
+    val teal = LocalInkColors.current.accent
+    Box(
+        modifier = Modifier
+            .width(34.dp)
+            .height(78.dp)
+            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = label
+                role = Role.Button
+                this.selected = selected
+            }
+            .testTag("tool-Excerpt"),
+    ) {
+        Canvas(
+            Modifier
+                .offset(y = rise)
+                .size(width = 34.dp, height = 100.dp),
+        ) {
+            scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) {
+                drawRect(hGradient(barrel, 10f, 14f), Offset(10f, 30f), Size(14f, 72f))
+                drawPath(Path().apply { moveTo(11f, 30f); lineTo(12.5f, 14f); lineTo(21.5f, 14f); lineTo(23f, 30f); close() }, teal)
+                drawRect(
+                    teal,
+                    Offset(11f, 2f),
+                    Size(12f, 9f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 1.4f,
+                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.4f, 1.8f)),
+                    ),
+                )
+                drawRect(teal, Offset(10f, 44f), Size(14f, 3f))
+            }
+        }
+    }
 }
 
 @Composable

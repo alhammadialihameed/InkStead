@@ -451,7 +451,7 @@
         <item quantity="other">%d devices nearby</item>
     </plurals>
     <!-- Documents (M3) -->
-    <string name="doc_add_note">Note</string>
+    <string name="doc_add_note">Add note</string>
     <string name="doc_add_to_collection">Add to collection</string>
     <string name="doc_clip_to_note">Clip to note</string>
     <string name="doc_color_yellow">Yellow</string>
@@ -490,7 +490,7 @@
     <string name="doc_margin_apply_to">Apply to</string>
     <string name="doc_margin_this_page">This page</string>
     <string name="doc_margin_all_pages">All pages</string>
-    <string name="doc_margin_hint">The margin is saved with your ink. The PDF itself does not change.</string>
+    <string name="doc_margin_hint">The PDF file is not changed. Margins live in Inkstead and can be included when you export.</string>
     <string name="doc_margin_apply">Apply</string>
     <string name="doc_margin_hide_ink">This margin has ink in it. The ink is kept and comes back when you add the margin again.</string>
     <string name="doc_no_annotations">No highlights or notes yet</string>
@@ -508,7 +508,7 @@
     <string name="doc_tab_contents">Contents</string>
     <string name="doc_tab_pages">Pages</string>
     <string name="doc_tab_annotations">Annotations</string>
-    <string name="doc_epub_progress">Page %1$d of %2$d · %3$d%%</string>
+    <string name="doc_epub_progress">Page %1$d of %2$d · %3$d %%</string>
     <string name="doc_excerpt_saved">Added to %1$s</string>
     <string name="doc_export_failed">The PDF could not be exported. The original is unchanged.</string>
     <string name="doc_exported">Saved %1$s</string>
@@ -531,8 +531,8 @@
     <string name="doc_theme_sepia">Sepia</string>
     <string name="doc_theme_dark">Dark</string>
     <string name="doc_tool_select">Select text</string>
-    <string name="doc_tool_excerpt">Excerpt Pen</string>
-    <string name="doc_typography">Text and theme</string>
+    <string name="doc_tool_excerpt">Excerpt pen</string>
+    <string name="doc_typography">Text and display</string>
 
     <!-- UI-15: the first run, and Settings in the order of UI-03. -->
     <string name="onb_tagline">Your notes, by pen, in plain files.</string>

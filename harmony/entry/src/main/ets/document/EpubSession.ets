@@ -3,7 +3,7 @@
 import { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { util } from '@kit.ArkTS';
-import { DocHit, EpubLocation, Highlight, InkDocument, InkLibrary, OutlineEntry } from 'libinkstead_ohos.so';
+import { DocBookmark, DocHit, EpubLocation, Highlight, InkDocument, InkLibrary, OutlineEntry } from 'libinkstead_ohos.so';
 import { appLibrary, errorText } from '../core/CoreBridge';
 import { bytesOf, openInkDocument } from '../core/DocumentBridge';
 import { closeDocument, freshHighlight, normHighlight, normHit, normOutline, saveHighlightEdit } from './DocModel';
@@ -308,6 +308,33 @@ export class EpubSession {
       this.reloadHighlights();
     } catch (e) {
       this.fail('deleteHighlight', e);
+    }
+  }
+
+  // Bookmarks (flow 4, ePub A1 and A3)
+
+  bookmarks(): DocBookmark[] {
+    try {
+      return this.doc.bookmarks();
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** Bookmarks the place [title] names in [href], or removes that bookmark; true when bookmarked after. */
+  toggleBookmark(href: string, title: string): boolean {
+    try {
+      const existing = this.bookmarks().filter((b: DocBookmark) => (b.href ?? '') === href && b.title === title);
+      if (existing.length > 0) {
+        existing.forEach((b: DocBookmark) => this.doc.removeBookmark(b.id));
+        this.save();
+        return false;
+      }
+      this.doc.addBookmark(null, href, title);
+      this.save();
+      return true;
+    } catch (e) {
+      return false;
     }
   }
 
