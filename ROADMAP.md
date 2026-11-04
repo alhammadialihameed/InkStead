@@ -367,10 +367,14 @@ Steps:
   simulator and the Android emulator. Round 2: Settings as the prototype's fourteen groups beside the open one,
   with "Follows you" / "This device only" on every setting, the library's "Your library is ready" card after the
   welcome, and the welcome's three lines. Round 3 (flows 5 and 6): the Study overview, its deck shelf and the
-  review card as in the prototype, and search results as cards with the source tabs on one track. Left: the
-  settings the prototype shows that the apps do not have yet, "Add the Welcome notebook again", the hand and pen
-  step (after UI-06), the PDF and ePub reader (flow 4), the recording screens (flow 5), scanning (flow 10, no
-  feature yet), and the HarmonyOS screens on a device
+  review card as in the prototype, and search results as cards with the source tabs on one track. Round 3
+  (flows 1 and 9): the Tasks overview as the prototype's cards, chips, foldable groups and sort; the sample
+  notebook's tile as its first page with "Sample"; plain covers with their title; the iPad library's heading
+  with the order; long sidebar rows, the title bar and the tiles at the largest text. Left: the settings the
+  prototype shows that the apps do not have yet, "Add the Welcome notebook again", the hand and pen step (after
+  UI-06), the empty library's quick actions and checklist and the import sheet (flow 1), the editor (flow 2)
+  and Markdown (flow 3) screens, the task picker, filters and reminders (flow 9), the PDF and ePub reader (flow
+  4), the recording screens (flow 5), scanning (flow 10, no feature yet), and the HarmonyOS screens on a device
   (see "Still open" in the [platform check](design/platform-check.md))
 - [ ] Release
 
