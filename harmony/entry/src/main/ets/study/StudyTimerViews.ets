@@ -20,6 +20,7 @@ import {
   timerSubtitle,
   TimerPrefs
 } from './StudyTimer';
+import { InkMotion } from '../design/Motion';
 import { inkMenu } from '../design/SheetStyle';
 
 /** Drags shorter than this keep the timer in its corner. */
@@ -73,7 +74,12 @@ export struct StudyTimerOverlay {
   build() {
     Stack({ alignContent: this.alignment() }) {
       if (timerVisible(this.timer)) {
-        this.pill()
+        // The timer pops in where it sits, as a popover does (design/motion.md), and the same
+        // way out when it stops.
+        Column() {
+          this.pill()
+        }
+        .transition(InkMotion.pop())
       }
     }
     .width('100%')
@@ -235,6 +241,7 @@ export struct LeaveFocusButton {
         .opacity(0.92)
         .borderRadius(Radius.full)
         .margin({ top: Spacing.s3 })
+        .transition(InkMotion.slide(TransitionEdge.TOP))
         .onClick(() => FocusMode.request(false))
         .accessibilityText($r('app.string.focus_leave'))
         .id('focusLeave')
