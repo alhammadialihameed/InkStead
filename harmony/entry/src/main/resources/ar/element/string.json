@@ -2467,6 +2467,14 @@
     {
       "name": "section_shown",
       "value": "%1$s، %2$d معروضة"
+    },
+    {
+      "name": "study_tap_to_turn",
+      "value": "انقر البطاقة لقلبها"
+    },
+    {
+      "name": "study_scratch_hint",
+      "value": "اكتب إجابتك هنا أولًا بالقلم أو بإصبعك"
     }
   ]
 }

@@ -688,4 +688,6 @@
     <string name="kb_add_date">إضافة تاريخ</string>
     <string name="tile_sample">نموذج</string>
     <string name="section_shown">%1$s، %2$d معروضة</string>
+    <string name="study_tap_to_turn">انقر البطاقة لقلبها</string>
+    <string name="study_scratch_hint">اكتب إجابتك هنا أولًا بالقلم أو بإصبعك</string>
 </resources>

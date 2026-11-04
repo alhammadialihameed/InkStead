@@ -5,7 +5,7 @@ import { DeckCount, StudyCard } from 'libinkstead_ohos.so';
 import { InkIcon } from '../components/InkIcon';
 import { edges } from '../common/Format';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Ink, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { CardSide } from './CardSide';
 import { waitingIn } from './StudyCore';
@@ -168,7 +168,7 @@ export struct GoalCard {
         .alignItems(HorizontalAlign.Start)
       }
     }
-    .studyCardStyle(this.c())
+    .width('100%')
     .alignItems(HorizontalAlign.Start)
   }
 
@@ -181,11 +181,13 @@ class WeekDay {
   key: string;
   count: number;
   label: string;
+  today: boolean;
 
-  constructor(key: string, count: number, label: string) {
+  constructor(key: string, count: number, label: string, today: boolean) {
     this.key = key;
     this.count = count;
     this.label = label;
+    this.today = today;
   }
 }
 
@@ -212,34 +214,36 @@ export struct WeekCard {
 
       Row() {
         ForEach(this.week(), (d: WeekDay) => {
-          Column({ space: 4 }) {
+          Column({ space: 6 }) {
             Stack() {
               if (d.count > 0) {
-                Circle().width(26).height(26).fill(this.c().accent)
-                InkIcon({ path: KIcons.check, color: this.c().onAccent, iconSize: 14 })
+                // Today, once studied, is marked like the streak: in the highlight yellow.
+                Circle().width(30).height(30).fill(d.today ? Ink.hlYellow : this.c().accent)
+                InkIcon({ path: KIcons.check, color: d.today ? '#3D2F00' : this.c().onAccent, iconSize: 14 })
               } else {
                 Circle()
-                  .width(26)
-                  .height(26)
+                  .width(30)
+                  .height(30)
                   .fill(Color.Transparent)
                   .stroke(this.c().accent)
-                  .strokeWidth(1.2)
+                  .strokeWidth(d.today ? 2 : 1.2)
                   .strokeDashArray([3, 2])
               }
             }
-            .width(26)
-            .height(26)
+            .width(30)
+            .height(30)
 
             Text(d.label)
               .fontSize(TypeSize.caption)
-              .fontColor(this.c().onSurfaceMuted)
+              .fontWeight(d.today ? FontWeights.headline : FontWeights.body)
+              .fontColor(d.today ? this.c().onSurface : this.c().onSurfaceMuted)
           }
           .layoutWeight(1)
         }, (d: WeekDay) => d.key)
       }
       .width('100%')
     }
-    .studyCardStyle(this.c())
+    .width('100%')
   }
 
   private week(): WeekDay[] {
@@ -249,7 +253,7 @@ export struct WeekCard {
     const now = new Date();
     return counts.map((n: number, i: number) => {
       const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i));
-      return new WeekDay(`${i}:${n}`, n, fmt.format(day));
+      return new WeekDay(`${i}:${n}`, n, fmt.format(day), i === counts.length - 1);
     });
   }
 
@@ -409,53 +413,73 @@ export struct DeckTile {
   @Prop sample: StudyCard | undefined = undefined;
 
   build() {
-    Column({ space: Spacing.s2 }) {
+    Column({ space: 2 }) {
+      // A small stack of three cards, 128 high, as in the prototype.
       Stack({ alignContent: Alignment.TopEnd }) {
-        Column()
-          .width('100%')
-          .height('100%')
-          .padding({ left: 10, right: 10 })
-          .backgroundColor(this.c().surfaceRaised)
-          .border({ width: 1, color: this.c().outline, radius: Radius.l })
-          .scale({ x: 0.93, y: 1 })
-          .translate({ y: -6 })
+        Column() {
+          Column()
+            .width('100%')
+            .height(110)
+            .backgroundColor(this.c().surfaceRaised)
+            .border({ width: 1, color: withAlpha(this.c().outline, 0.7), radius: Radius.l })
+        }
+        .width('100%')
+        .padding({ left: 18, right: 18 })
+        .position({ x: 0, y: 0 })
+        Column() {
+          Column()
+            .width('100%')
+            .height(110)
+            .backgroundColor(this.c().surfaceRaised)
+            .border({ width: 1, color: withAlpha(this.c().outline, 0.7), radius: Radius.l })
+        }
+        .width('100%')
+        .padding({ left: 9, right: 9 })
+        .position({ x: 0, y: 7 })
         Column() {
           if (this.sample !== undefined && this.sample.form !== 'occlusion') {
             CardSide({
               markdown: this.sample.front,
               notePath: this.sample.path,
               prominent: false,
-              cloze: this.sample.form === 'cloze'
+              cloze: this.sample.form === 'cloze',
+              tile: true
             })
           } else {
             InkIcon({ path: KIcons.cards, color: this.c().onSurfaceMuted, iconSize: 32 })
           }
         }
         .width('100%')
-        .height('100%')
-        .padding(Spacing.s4)
+        .height(114)
+        .position({ x: 0, y: 14 })
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
         .justifyContent(FlexAlign.Center)
         .backgroundColor(this.c().surfaceRaised)
         .border({ width: 1, color: this.c().outline, radius: Radius.l })
+        .shadow({ radius: 22, color: '#12102022', offsetY: 8 })
         .clip(true)
         .accessibilityLevel('no-hide-descendants')
 
         if (this.deck.due > 0) {
           Text(`${this.deck.due}`)
             .fontSize(TypeSize.caption)
-            .fontWeight(FontWeights.title)
+            .fontWeight(FontWeights.headline)
             .fontColor(Color.White)
-            .padding(edges(Spacing.s2, Spacing.s2, 2, 2))
+            .textAlign(TextAlign.Center)
+            .constraintSize({ minWidth: 26 })
+            .height(22)
+            .padding(edges(7, 7, 0, 0))
             .backgroundColor(StudyColors.DUE)
             .borderRadius(Radius.full)
-            .margin(Spacing.s3)
+            .margin({ top: 26, right: 10 })
         }
       }
       .width('100%')
-      .height(140)
+      .height(128)
+      .margin({ bottom: 8 })
 
       Text(this.deck.name)
-        .fontSize(TypeSize.body)
+        .fontSize(TypeSize.subhead)
         .fontWeight(FontWeights.headline)
         .fontColor(this.c().onSurface)
         .maxLines(1)
@@ -463,7 +487,7 @@ export struct DeckTile {
         .width('100%')
       Row({ space: Spacing.s2 }) {
         Text(this.subtitle())
-          .fontSize(TypeSize.caption)
+          .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -474,7 +498,7 @@ export struct DeckTile {
             Text($r('app.string.study_deck_done')).fontSize(TypeSize.caption).fontColor(StudyColors.DUE)
           }
         } else {
-          Row({ space: Spacing.s3 }) {
+          Row({ space: 10 }) {
             this.count(this.deck.new, StudyColors.NEW)
             this.count(this.deck.learning, StudyColors.LEARNING)
             this.count(this.deck.due, StudyColors.DUE)
@@ -494,7 +518,7 @@ export struct DeckTile {
     RollingCount({
       value: n,
       label: n === 0 ? '–' : `${n}`,
-      fontSize: TypeSize.caption,
+      fontSize: TypeSize.footnote,
       fontWeight: FontWeights.headline,
       fontColor: n === 0 ? this.c().onSurfaceMuted : color
     })

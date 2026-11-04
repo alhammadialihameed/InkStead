@@ -34,7 +34,7 @@ export struct ScratchPad {
   build() {
     Canvas(this.ctx)
       .width('100%')
-      .height(180)
+      .height(190)
       .onReady(() => this.redraw())
       .onTouch((e: TouchEvent) => {
         const t = e.touches[0];

@@ -2467,6 +2467,14 @@
     {
       "name": "section_shown",
       "value": "%1$s, %2$d shown"
+    },
+    {
+      "name": "study_tap_to_turn",
+      "value": "Tap the card to turn it"
+    },
+    {
+      "name": "study_scratch_hint",
+      "value": "Write your answer here with the pen or a finger first"
     }
   ]
 }

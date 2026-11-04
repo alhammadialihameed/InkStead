@@ -228,19 +228,193 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld cards are waiting, about %lld minutes."
+            "value": "%#@cards@, %#@minutes@."
+          },
+          "substitutions": {
+            "cards": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%lld card is waiting"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%lld cards are waiting"
+                    }
+                  }
+                }
+              }
+            },
+            "minutes": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "about %lld minute"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "about %lld minutes"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld kaarten wachten, ongeveer %lld minuten."
+            "value": "%#@cards@, %#@minutes@."
+          },
+          "substitutions": {
+            "cards": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%lld kaart wacht"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%lld kaarten wachten"
+                    }
+                  }
+                }
+              }
+            },
+            "minutes": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "ongeveer %lld minuut"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "ongeveer %lld minuten"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld بطاقة بانتظارك، نحو %lld دقيقة."
+            "value": "%#@cards@، %#@minutes@."
+          },
+          "substitutions": {
+            "cards": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "zero": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%lld بطاقة بانتظارك"
+                    }
+                  },
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "بطاقة واحدة بانتظارك"
+                    }
+                  },
+                  "two": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "بطاقتان بانتظارك"
+                    }
+                  },
+                  "few": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%lld بطاقات بانتظارك"
+                    }
+                  },
+                  "many": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%lld بطاقة بانتظارك"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%lld بطاقة بانتظارك"
+                    }
+                  }
+                }
+              }
+            },
+            "minutes": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "zero": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "نحو %lld دقيقة"
+                    }
+                  },
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "نحو دقيقة واحدة"
+                    }
+                  },
+                  "two": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "نحو دقيقتين"
+                    }
+                  },
+                  "few": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "نحو %lld دقائق"
+                    }
+                  },
+                  "many": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "نحو %lld دقيقة"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "نحو %lld دقيقة"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -4470,6 +4644,29 @@
         }
       }
     },
+    "Tap the card to turn it": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the card to turn it"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tik op de kaart om hem om te draaien"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انقر البطاقة لقلبها"
+          }
+        }
+      }
+    },
     "Tape": {
       "extractionState": "manual",
       "localizations": {
@@ -5087,6 +5284,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "اكتب الجواب بخط اليد"
+          }
+        }
+      }
+    },
+    "Write your answer here with the pen or a finger first": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write your answer here with the pen or a finger first"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schrijf hier eerst je antwoord, met de pen of een vinger"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتب إجابتك هنا أولًا بالقلم أو بإصبعك"
           }
         }
       }

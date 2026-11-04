@@ -2,6 +2,7 @@
 
 import { KeyCode } from '@kit.InputKit';
 import { RatingPreview, StudyCard } from 'libinkstead_ohos.so';
+import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
 import { ReadingFont } from '../design/ReadingFont';
 import { IconPaths } from '../design/IconPaths';
@@ -131,6 +132,14 @@ export struct ReviewSession {
         .fontSize(TypeSize.subhead)
         .fontColor(this.c().onSurfaceMuted)
         .padding({ left: Spacing.s2, right: Spacing.s2 })
+      // Focus sits in the bar with its name, as in the prototype.
+      Button($r('app.string.timer_focus'), { type: ButtonType.Normal })
+        .height(Size.hitTarget)
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurface)
+        .backgroundColor(Color.Transparent)
+        .onClick(() => FocusMode.toggle())
+        .id('studyFocusBar')
       this.iconButton(IconPaths.undo, $r('app.string.study_undo'), this.model.done > 0 && !this.model.request.practice,
         'studyUndo', () => this.model.undo())
       this.iconButton(IconPaths.rename, $r('app.string.study_edit_card'), this.model.card !== undefined, 'studyEdit',
@@ -242,12 +251,18 @@ export struct ReviewSession {
             .transition(InkMotion.fade(Motion.disclosure))
         }
       } else {
-        CardSide({
-          markdown: this.model.flipped && card.form === 'cloze' ? card.back : card.front,
-          notePath: card.path,
-          cloze: card.form === 'cloze',
-          revision: this.model.imageRevision
-        })
+        // Clear of the button in the corner, as in the prototype; a right-to-left question (an
+        // Arabic word) keeps the whole width.
+        Column() {
+          CardSide({
+            markdown: this.model.flipped && card.form === 'cloze' ? card.back : card.front,
+            notePath: card.path,
+            cloze: card.form === 'cloze',
+            revision: this.model.imageRevision
+          })
+        }
+        .width('100%')
+        .padding({ right: startsRightToLeft(card.front) ? 0 : 70 })
         if (this.model.flipped && card.form !== 'cloze') {
           Row({ space: Spacing.s2 }) {
             Text($r('app.string.study_answer_label'))
@@ -271,9 +286,14 @@ export struct ReviewSession {
         if (card.source !== null) {
           Text($r('app.string.study_from_handwriting')).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
         }
-        Blank()
         if (this.model.state !== undefined && this.model.state.ratings > 0 && this.model.state.lastMs !== null) {
           Text(this.seenText())
+            .fontSize(TypeSize.caption)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        Blank()
+        if (!this.model.flipped) {
+          Text($r('app.string.study_tap_to_turn'))
             .fontSize(TypeSize.caption)
             .fontColor(this.c().onSurfaceMuted)
         }
@@ -281,11 +301,11 @@ export struct ReviewSession {
       .width('100%')
     }
     .width('100%')
-    .constraintSize({ minHeight: 280 })
-    .padding(Spacing.s6)
+    .constraintSize({ minHeight: 320 })
+    .padding(edges(26, 26, Spacing.s4, 22))
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline, radius: Radius.xl })
-    .shadow({ radius: 12, color: '#0F000000', offsetY: 4 })
+    .border({ width: 1, color: this.c().outline, radius: 22 })
+    .shadow({ radius: 22, color: '#14102022', offsetY: 18 })
     .onClick(() => this.flip())
     .accessibilityText($r('app.string.study_turn'))
     .id('studyCard')
@@ -303,12 +323,26 @@ export struct ReviewSession {
 
   @Builder
   scratchArea() {
-    Column() {
+    // Lined paper with its label and Clear on top of the lines and a hint in the middle until
+    // something is written.
+    Stack({ alignContent: Alignment.Top }) {
+      ScratchPad({ model: this.scratch })
+      if (this.scratch.revision >= 0 && this.scratch.isEmpty()) {
+        Text($r('app.string.study_scratch_hint'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurfaceMuted)
+          .textAlign(TextAlign.Center)
+          .padding({ left: Spacing.s4, right: Spacing.s4 })
+          .position({ x: 0, y: 84 })
+          .width('100%')
+          .hitTestBehavior(HitTestMode.Transparent)
+      }
       Row() {
         Text($r('app.string.study_scratch'))
           .fontSize(TypeSize.caption)
           .fontColor(this.c().onSurfaceMuted)
           .layoutWeight(1)
+          .hitTestBehavior(HitTestMode.Transparent)
         Button($r('app.string.study_clear'), { type: ButtonType.Normal })
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().accent)
@@ -317,13 +351,11 @@ export struct ReviewSession {
       }
       .width('100%')
       .padding({ left: Spacing.s4, right: Spacing.s1 })
-
-      Divider().color(this.c().outline)
-      ScratchPad({ model: this.scratch })
+      .hitTestBehavior(HitTestMode.Transparent)
     }
     .width('100%')
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline, radius: Radius.l })
+    .border({ width: 1.5, color: this.c().outline, radius: 18 })
     .clip(true)
   }
 
@@ -331,16 +363,17 @@ export struct ReviewSession {
   ratingRow() {
     if (!this.model.flipped && !this.model.request.practice) {
       Button($r('app.string.study_show_answer'), { type: ButtonType.Normal })
-        .width('100%')
-        .height(48)
-        .fontSize(TypeSize.body)
+        .height(58)
+        .padding(edges(44, 44, 0, 0))
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
         .fontColor(this.c().onAccent)
         .backgroundColor(this.c().accent)
-        .borderRadius(Radius.m)
+        .borderRadius(Radius.l)
         .onClick(() => this.flip())
         .id('studyFlip')
     } else {
-      Row({ space: Spacing.s3 }) {
+      Row({ space: 10 }) {
         ForEach(this.model.ratings(), (r: number) => {
           this.ratingButton(r)
         }, (r: number) => `${r}:${this.model.done}`)
@@ -363,11 +396,11 @@ export struct ReviewSession {
       }
     }
     .layoutWeight(1)
-    .constraintSize({ minHeight: 52 })
+    .constraintSize({ minHeight: this.model.twoButtons() ? 64 : 60 })
     .justifyContent(FlexAlign.Center)
     .padding({ top: Spacing.s2, bottom: Spacing.s2 })
     .backgroundColor(withAlpha(StudyColors.rating(rating), 0.14))
-    .border({ width: 1, color: withAlpha(StudyColors.rating(rating), 0.45), radius: Radius.m })
+    .border({ width: 1, color: withAlpha(StudyColors.rating(rating), 0.45), radius: this.model.twoButtons() ? 18 : Radius.l })
     .onClick(() => this.rate(rating))
     .accessibilityGroup(true)
     .id(`studyRate${rating}`)
@@ -518,4 +551,18 @@ export struct ReviewSession {
   private c(): ThemeColors {
     return inkColors(this.colorMode);
   }
+}
+
+/** Whether the first letter of a card side is Hebrew or Arabic. */
+function startsRightToLeft(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if ((c >= 0x0590 && c <= 0x08FF) || (c >= 0xFB1D && c <= 0xFEFC)) {
+      return true;
+    }
+    if ((c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) || c >= 0xC0) {
+      return false;
+    }
+  }
+  return false;
 }

@@ -2467,6 +2467,14 @@
     {
       "name": "section_shown",
       "value": "%1$s, %2$d getoond"
+    },
+    {
+      "name": "study_tap_to_turn",
+      "value": "Tik op de kaart om hem om te draaien"
+    },
+    {
+      "name": "study_scratch_hint",
+      "value": "Schrijf hier eerst je antwoord, met de pen of een vinger"
     }
   ]
 }

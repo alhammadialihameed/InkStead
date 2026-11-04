@@ -647,4 +647,6 @@
     <string name="kb_add_date">Add date</string>
     <string name="tile_sample">Sample</string>
     <string name="section_shown">%1$s, %2$d shown</string>
+    <string name="study_tap_to_turn">Tap the card to turn it</string>
+    <string name="study_scratch_hint">Write your answer here with the pen or a finger first</string>
 </resources>

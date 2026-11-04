@@ -38,6 +38,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -147,14 +148,18 @@ fun CardSide(
     prominent: Boolean = true,
     cloze: Boolean = false,
     revision: Int = 0,
+    tile: Boolean = false,
 ) {
     val ink = LocalInkColors.current
+    // A question as the prototype sets it, an answer a little smaller, and on a deck tile of
+    // the shelf a centred headline.
     val style = TextStyle(
         fontFamily = ReadingFont,
-        fontSize = if (prominent) 24.sp else 20.sp,
-        lineHeight = if (prominent) 32.sp else 28.sp,
-        fontWeight = if (prominent) FontWeight.SemiBold else FontWeight.Normal,
+        fontSize = if (tile) 17.sp else if (prominent) 28.sp else 22.sp,
+        lineHeight = if (tile) 23.sp else if (prominent) 37.sp else 30.sp,
+        fontWeight = FontWeight.SemiBold,
         color = ink.onSurface,
+        textAlign = if (tile) TextAlign.Center else TextAlign.Unspecified,
         // Each paragraph takes its own direction (an Arabic question, a Dutch answer).
         textDirection = TextDirection.Content,
     )
