@@ -4,7 +4,16 @@ package org.inkstead.app.reader
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -149,30 +158,118 @@ internal fun shareFile(context: Context, file: File) {
     context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-/** The extra margin sheet (DOC-05): width as a share of the page, for this page or all pages. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The Extra margin panel (DOC-05, Margin A1): a switch beside the title, the width as a share of
+ * the page, This page or All pages, and the line that the PDF is not changed. Changes apply as
+ * they are made; [onApply] with 0 removes the margin.
+ */
 @Composable
-internal fun MarginSheet(current: Float, onDismiss: () -> Unit, onApply: (fraction: Float, allPages: Boolean) -> Unit) {
+internal fun MarginPanel(current: Float, onApply: (fraction: Float, allPages: Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    var on by remember { mutableStateOf(current > 0f) }
     var fraction by remember { mutableStateOf(if (current > 0f) current else Margins.DEFAULT_FRACTION) }
     var all by remember { mutableStateOf(false) }
-    InkBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("marginSheet")) {
-        Column(Modifier.padding(horizontal = Spacing.s6).padding(bottom = Spacing.s6), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-            Text(stringResource(R.string.doc_margin_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.doc_margin_width), style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                FilterChip(selected = fraction == 0f, onClick = { fraction = 0f }, label = { Text(stringResource(R.string.doc_margin_none)) })
-                (Margins.fractions + Margins.DEFAULT_FRACTION).distinct().sorted().forEach { f ->
-                    FilterChip(selected = fraction == f, onClick = { fraction = f }, label = { Text(stringResource(R.string.doc_percent, (f * 100).toInt())) })
+    androidx.compose.material3.Surface(
+        color = ink.surfaceRaised,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
+        shadowElevation = 8.dp,
+        modifier = modifier.width(296.dp).testTag("marginSheet"),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                val title = stringResource(R.string.doc_margin_title)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    color = ink.onSurface,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                androidx.compose.material3.Switch(
+                    checked = on,
+                    onCheckedChange = {
+                        on = it
+                        onApply(if (it) fraction else 0f, all)
+                    },
+                    modifier = Modifier.testTag("marginSwitch").semantics { contentDescription = title },
+                )
+            }
+            Row(Modifier.fillMaxWidth()) {
+                PanelLabel(stringResource(R.string.doc_margin_width), Modifier.weight(1f))
+                Text(stringResource(R.string.reader_percent, (fraction * 100).toInt()), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+            }
+            androidx.compose.material3.Slider(
+                value = fraction,
+                onValueChange = { fraction = (it * 20).toInt() / 20f },
+                onValueChangeFinished = {
+                    on = true
+                    onApply(fraction, all)
+                },
+                valueRange = Margins.MIN_FRACTION..Margins.MAX_FRACTION,
+                modifier = Modifier.testTag("marginWidth"),
+            )
+            PanelLabel(stringResource(R.string.doc_margin_apply_to))
+            SegmentedTrack(
+                options = listOf(stringResource(R.string.doc_margin_this_page), stringResource(R.string.doc_margin_all_pages)),
+                selected = if (all) 1 else 0,
+                onSelect = {
+                    all = it == 1
+                    if (on) onApply(fraction, all)
+                },
+                modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
+            )
+            Text(stringResource(R.string.doc_margin_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        }
+    }
+}
+
+/** A small muted label over a group in a reader panel (13, semibold). */
+@Composable
+internal fun PanelLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        color = LocalInkColors.current.onSurfaceMuted,
+        modifier = modifier,
+    )
+}
+
+/** Choices on a sunken track, the chosen one raised in the accent (flow 4 panels). */
+@Composable
+internal fun SegmentedTrack(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, icons: List<Int>? = null) {
+    val ink = LocalInkColors.current
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(11.dp))
+            .background(ink.surfaceSunken)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        options.forEachIndexed { i, label ->
+            val on = i == selected
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 36.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                    .background(if (on) ink.surfaceRaised else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable { onSelect(i) }
+                    .semantics { role = Role.RadioButton; this.selected = on; if (icons != null) contentDescription = label }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            ) {
+                if (icons != null) {
+                    androidx.compose.material3.Icon(
+                        androidx.compose.ui.res.painterResource(icons[i]),
+                        contentDescription = null,
+                        tint = if (on) ink.accent else ink.onSurface,
+                    )
+                } else {
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) ink.accent else ink.onSurface, maxLines = 1)
                 }
-            }
-            Text(stringResource(R.string.doc_margin_apply_to), style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                FilterChip(selected = !all, onClick = { all = false }, label = { Text(stringResource(R.string.doc_margin_this_page)) })
-                FilterChip(selected = all, onClick = { all = true }, label = { Text(stringResource(R.string.doc_margin_all_pages)) })
-            }
-            Text(stringResource(R.string.doc_margin_hint), style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted)
-            Button(onClick = { onApply(fraction, all) }, modifier = Modifier.fillMaxWidth().testTag("applyMargin")) {
-                Text(stringResource(R.string.doc_margin_apply))
             }
         }
     }
@@ -249,7 +346,7 @@ internal fun HighlightDialog(
 
 /** "Send to...": pick a Markdown note for an excerpt (DOC-10). */
 @Composable
-internal fun NotePickerDialog(repository: InkRepository, onDismiss: () -> Unit, onPick: (LibraryItem) -> Unit) {
+internal fun NotePickerDialog(repository: InkRepository, title: Int = R.string.doc_send_to_note, onDismiss: () -> Unit, onPick: (LibraryItem) -> Unit) {
     var query by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     LaunchedEffect(query, repository.revision) {
@@ -258,7 +355,7 @@ internal fun NotePickerDialog(repository: InkRepository, onDismiss: () -> Unit, 
     InkAlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("notePicker"),
-        title = { Text(stringResource(R.string.doc_send_to_note)) },
+        title = { Text(stringResource(title)) },
         text = {
             Column {
                 OutlinedTextField(

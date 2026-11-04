@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The PDF and ePub readers as flow 4 draws them (Read, Mark, Nav, Margin, ePub). -->
+<resources>
+    <string name="reader_context">%1$s · %2$s</string>
+    <string name="reader_page_field_label">Page %1$d of %2$d, go to page</string>
+    <string name="reader_sidebar">Sidebar</string>
+    <string name="reader_annotate">Annotate</string>
+    <string name="reader_bookmark">Bookmark</string>
+    <string name="reader_remove_bookmark">Remove bookmark</string>
+    <string name="reader_side_by_side">Side by side</string>
+    <string name="reader_close_note">Close note</string>
+    <string name="reader_share">Share</string>
+    <string name="reader_select_hint">Press and drag to select text</string>
+    <string name="reader_look_up">Look up</string>
+    <string name="reader_search_for">Search the book for this</string>
+    <string name="reader_send_to">Send to…</string>
+    <string name="reader_excerpt_link">Keeps a link back to %1$s</string>
+    <string name="reader_source_page">%1$s, p. %2$d</string>
+    <string name="doc_tab_bookmarks">Bookmarks</string>
+    <string name="doc_tab_notes">Notes</string>
+    <string name="reader_of_pages">of %1$d</string>
+    <string name="reader_here">Here</string>
+    <string name="reader_fold">Fold</string>
+    <string name="reader_unfold">Unfold</string>
+    <string name="reader_filter_all">All</string>
+    <string name="reader_filter_annotated">Annotated</string>
+    <string name="reader_filter_bookmarked">Bookmarked</string>
+    <string name="reader_page_menu">Page menu</string>
+    <string name="reader_bookmark_page">Bookmark page</string>
+    <string name="reader_copy_page_image">Copy page as image</string>
+    <string name="reader_export_page">Export page</string>
+    <string name="reader_no_bookmarks">No bookmarks yet</string>
+    <string name="reader_open">Open</string>
+    <plurals name="reader_notes_kept">
+        <item quantity="one">%d note, kept next to the PDF</item>
+        <item quantity="other">%d notes, kept next to the PDF</item>
+    </plurals>
+    <string name="reader_scope_book">Whole book</string>
+    <string name="reader_scope_chapter">This chapter</string>
+    <string name="reader_scope_notes">My notes</string>
+    <plurals name="reader_results">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d results</item>
+    </plurals>
+    <string name="reader_result_of">%1$d of %2$d</string>
+    <string name="reader_previous_result">Previous result</string>
+    <string name="reader_next_result">Next result</string>
+    <string name="reader_scrubber">Page scrubber</string>
+    <string name="reader_scrubber_label">Page %1$d · %2$s</string>
+    <string name="reader_back_to_page">Back to page %1$d</string>
+    <string name="reader_percent">%1$d %%</string>
+    <string name="reader_epub_progress">Page %1$d of %2$d · %3$d %% · %4$s left in book</string>
+    <string name="reader_hours_minutes">%1$d h %2$d min</string>
+    <string name="reader_minutes">%1$d min</string>
+    <string name="reader_left">%1$s left</string>
+    <string name="reader_percent_read">%1$d %% read</string>
+    <string name="reader_tab_highlights">Highlights</string>
+    <string name="reader_search_book">Search in this book</string>
+    <string name="reader_note">Note</string>
+    <string name="reader_tap_outside">Tap outside to close</string>
+    <string name="reader_go_to_notes">Go to notes</string>
+    <string name="reader_font">Font</string>
+    <string name="reader_font_dyslexia">Dyslexia</string>
+    <string name="reader_font_arabic">Arabic</string>
+    <string name="reader_line_spacing">Line spacing</string>
+    <string name="reader_spacing_tight">Tight</string>
+    <string name="reader_spacing_normal">Normal</string>
+    <string name="reader_spacing_loose">Loose</string>
+    <string name="reader_margins">Margins</string>
+    <string name="reader_margins_narrow">Narrow</string>
+    <string name="reader_margins_wide">Wide</string>
+    <string name="reader_justify">Justify text</string>
+    <string name="reader_hyphenation">Hyphenation</string>
+    <string name="reader_two_columns">Two columns in landscape</string>
+    <string name="reader_scroll">Scroll instead of turning pages</string>
+    <string name="reader_theme">Theme</string>
+</resources>

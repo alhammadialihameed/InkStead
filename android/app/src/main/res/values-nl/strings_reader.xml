@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="reader_context">%1$s · %2$s</string>
+    <string name="reader_page_field_label">Pagina %1$d van %2$d, naar pagina gaan</string>
+    <string name="reader_sidebar">Zijbalk</string>
+    <string name="reader_annotate">Aantekenen</string>
+    <string name="reader_bookmark">Bladwijzer</string>
+    <string name="reader_remove_bookmark">Bladwijzer verwijderen</string>
+    <string name="reader_side_by_side">Naast elkaar</string>
+    <string name="reader_close_note">Notitie sluiten</string>
+    <string name="reader_share">Delen</string>
+    <string name="reader_select_hint">Druk en sleep om tekst te selecteren</string>
+    <string name="reader_look_up">Opzoeken</string>
+    <string name="reader_search_for">Dit zoeken in het boek</string>
+    <string name="reader_send_to">Sturen naar…</string>
+    <string name="reader_excerpt_link">Houdt een link terug naar %1$s</string>
+    <string name="reader_source_page">%1$s, p. %2$d</string>
+    <string name="doc_tab_bookmarks">Bladwijzers</string>
+    <string name="doc_tab_notes">Notities</string>
+    <string name="reader_of_pages">van %1$d</string>
+    <string name="reader_here">Hier</string>
+    <string name="reader_fold">Inklappen</string>
+    <string name="reader_unfold">Uitklappen</string>
+    <string name="reader_filter_all">Alle</string>
+    <string name="reader_filter_annotated">Met aantekeningen</string>
+    <string name="reader_filter_bookmarked">Met bladwijzer</string>
+    <string name="reader_page_menu">Paginamenu</string>
+    <string name="reader_bookmark_page">Bladwijzer op pagina</string>
+    <string name="reader_copy_page_image">Pagina kopiëren als afbeelding</string>
+    <string name="reader_export_page">Pagina exporteren</string>
+    <string name="reader_no_bookmarks">Nog geen bladwijzers</string>
+    <string name="reader_open">Openen</string>
+    <plurals name="reader_notes_kept">
+        <item quantity="one">%d notitie, bewaard naast de pdf</item>
+        <item quantity="other">%d notities, bewaard naast de pdf</item>
+    </plurals>
+    <string name="reader_scope_book">Hele boek</string>
+    <string name="reader_scope_chapter">Dit hoofdstuk</string>
+    <string name="reader_scope_notes">Mijn notities</string>
+    <plurals name="reader_results">
+        <item quantity="one">%d resultaat</item>
+        <item quantity="other">%d resultaten</item>
+    </plurals>
+    <string name="reader_result_of">%1$d van %2$d</string>
+    <string name="reader_previous_result">Vorig resultaat</string>
+    <string name="reader_next_result">Volgend resultaat</string>
+    <string name="reader_scrubber">Paginaschuif</string>
+    <string name="reader_scrubber_label">Pagina %1$d · %2$s</string>
+    <string name="reader_back_to_page">Terug naar pagina %1$d</string>
+    <string name="reader_percent">%1$d %%</string>
+    <string name="reader_epub_progress">Pagina %1$d van %2$d · %3$d %% · nog %4$s in het boek</string>
+    <string name="reader_hours_minutes">%1$d u %2$d min</string>
+    <string name="reader_minutes">%1$d min</string>
+    <string name="reader_left">nog %1$s</string>
+    <string name="reader_percent_read">%1$d %% gelezen</string>
+    <string name="reader_tab_highlights">Markeringen</string>
+    <string name="reader_search_book">Zoeken in dit boek</string>
+    <string name="reader_note">Noot</string>
+    <string name="reader_tap_outside">Tik ernaast om te sluiten</string>
+    <string name="reader_go_to_notes">Naar de noten</string>
+    <string name="reader_font">Lettertype</string>
+    <string name="reader_font_dyslexia">Dyslexie</string>
+    <string name="reader_font_arabic">Arabisch</string>
+    <string name="reader_line_spacing">Regelafstand</string>
+    <string name="reader_spacing_tight">Krap</string>
+    <string name="reader_spacing_normal">Normaal</string>
+    <string name="reader_spacing_loose">Ruim</string>
+    <string name="reader_margins">Marges</string>
+    <string name="reader_margins_narrow">Smal</string>
+    <string name="reader_margins_wide">Breed</string>
+    <string name="reader_justify">Tekst uitvullen</string>
+    <string name="reader_hyphenation">Woordafbreking</string>
+    <string name="reader_two_columns">Twee kolommen liggend</string>
+    <string name="reader_scroll">Scrollen in plaats van bladeren</string>
+    <string name="reader_theme">Thema</string>
+</resources>

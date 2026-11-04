@@ -2,6 +2,7 @@
 
 package org.inkstead.app.core
 
+import org.inkstead.app.document.DocBookmark
 import org.inkstead.app.document.DocHit
 import org.inkstead.app.document.DocKind
 import org.inkstead.app.document.DocRect
@@ -117,6 +118,13 @@ internal class NativeDocument(override val path: String, internal val doc: InkDo
     override fun epubToc(): List<OutlineEntry> = doc.epubToc().map { it.toApp() }
 
     override fun epubResource(href: String): ByteArray = doc.epubResource(href)
+
+    override fun bookmarks(): List<DocBookmark> =
+        doc.bookmarks().map { DocBookmark(it.id, it.page?.toInt(), it.href, it.title, it.createdMs) }
+
+    override fun addBookmark(page: Int?, href: String?, title: String): String = doc.addBookmark(page?.u(), href, title)
+
+    override fun removeBookmark(id: String) = doc.removeBookmark(id)
 
     override fun readingPage(): Int? = doc.readingPage()?.toInt()
 

@@ -488,7 +488,7 @@
         <item quantity="other">%d جهاز قريب</item>
     </plurals>
     <!-- Documents (M3) -->
-    <string name="doc_add_note">ملاحظة</string>
+    <string name="doc_add_note">إضافة ملاحظة</string>
     <string name="doc_add_to_collection">إضافة إلى المجموعة</string>
     <string name="doc_clip_to_note">قص إلى ملاحظة</string>
     <string name="doc_color_yellow">أصفر</string>
@@ -527,7 +527,7 @@
     <string name="doc_margin_apply_to">تطبيق على</string>
     <string name="doc_margin_this_page">هذه الصفحة</string>
     <string name="doc_margin_all_pages">كل الصفحات</string>
-    <string name="doc_margin_hint">يُحفظ الهامش مع حبرك. لا يتغير ملف PDF نفسه.</string>
+    <string name="doc_margin_hint">لا يتغير ملف PDF. تبقى الهوامش في Inkstead ويمكن تضمينها عند التصدير.</string>
     <string name="doc_margin_apply">تطبيق</string>
     <string name="doc_margin_hide_ink">يحتوي هذا الهامش على حبر. يبقى الحبر محفوظًا ويعود عندما تضيف الهامش مرة أخرى.</string>
     <string name="doc_no_annotations">لا توجد تظليلات أو ملاحظات بعد</string>
@@ -545,7 +545,7 @@
     <string name="doc_tab_contents">المحتويات</string>
     <string name="doc_tab_pages">الصفحات</string>
     <string name="doc_tab_annotations">التعليقات</string>
-    <string name="doc_epub_progress">صفحة %1$d من %2$d · %3$d%%</string>
+    <string name="doc_epub_progress">صفحة %1$d من %2$d · %3$d %%</string>
     <string name="doc_excerpt_saved">أُضيف إلى %1$s</string>
     <string name="doc_export_failed">تعذر تصدير ملف PDF. لم يتغير الأصل.</string>
     <string name="doc_exported">تم حفظ %1$s</string>
@@ -569,7 +569,7 @@
     <string name="doc_theme_dark">داكن</string>
     <string name="doc_tool_select">تحديد النص</string>
     <string name="doc_tool_excerpt">قلم الاقتباس</string>
-    <string name="doc_typography">النص والمظهر</string>
+    <string name="doc_typography">النص والعرض</string>
 
     <!-- UI-15: the first run, and Settings in the order of UI-03. -->
     <string name="onb_tagline">ملاحظاتك، بالقلم، في ملفات عادية.</string>

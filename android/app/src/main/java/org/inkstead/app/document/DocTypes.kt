@@ -63,6 +63,9 @@ data class Highlight(
     val createdMs: Long,
 )
 
+/** A bookmark at a PDF [page] or an EPUB [href] (DOC-04), kept in the `.md` next to the file. */
+data class DocBookmark(val id: String, val page: Int?, val href: String?, val title: String, val createdMs: Long)
+
 /** One line of page text in reading order, with its rectangles (per character or per line). */
 data class TextRun(val text: String, val rects: List<DocRect>)
 
@@ -146,6 +149,13 @@ interface DocumentHandle {
     fun epubResource(href: String): ByteArray
 
     /** The PDF page last read on any device, counted from 0; null before the first page turn (DOC-01). */
+    fun bookmarks(): List<DocBookmark> = emptyList()
+
+    /** Adds a bookmark and returns its id. */
+    fun addBookmark(page: Int?, href: String?, title: String): String = ""
+
+    fun removeBookmark(id: String) = Unit
+
     fun readingPage(): Int? = null
     fun setReadingPage(page: Int) = Unit
 

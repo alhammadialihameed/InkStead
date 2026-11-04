@@ -25,6 +25,21 @@ class EpubTextTest {
         assertEquals(100, EpubProgress.percent(1.4f))
         assertEquals(340, EpubProgress.page(400, 340))
         assertNull(EpubProgress.page(5, 0))
+        // 175 positions left at three quarters of a minute each: 2 h 11 min.
+        assertEquals(131, EpubProgress.minutesLeft(166, 340))
+        assertEquals(2 to 11, EpubProgress.hoursAndMinutes(131))
+        assertNull(EpubProgress.minutesLeft(null, 340))
+        assertEquals(15, EpubProgress.minutesFor(20))
+    }
+
+    @Test
+    fun settingsKeepTheDisplayChoices() {
+        val custom = ReaderSettings(font = ReaderFont.Dyslexia, margins = 2, justify = false, hyphenate = false, twoColumns = false)
+        assertEquals(custom, ReaderSettings.decode(custom.encode()))
+        // Older values keep the defaults for what they did not store.
+        val old = ReaderSettings.decode("v2;120;Sepia;Serif;;0")
+        assertEquals(1, old.margins)
+        assertTrue(old.justify && old.hyphenate && old.twoColumns)
     }
 
     @Test

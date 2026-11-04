@@ -25,6 +25,24 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import org.inkstead.app.document.DocBookmark
+import org.readium.r2.navigator.preferences.ColumnCount
+import org.readium.r2.navigator.preferences.TextAlign
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -106,6 +124,8 @@ import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.locateProgression
 import org.readium.r2.shared.publication.services.positions
+import org.readium.r2.shared.publication.services.positionsByReadingOrder
+import org.readium.r2.shared.publication.services.coverFitting
 import org.readium.r2.shared.util.AbsoluteUrl
 import org.readium.r2.shared.util.Url
 import org.readium.r2.shared.util.asset.AssetRetriever
@@ -157,7 +177,26 @@ internal class OpenedBook(
     val doc: DocumentHandle,
     val start: Locator?,
     val totalPositions: Int,
-)
+    /** Positions of each reading order item, by its href without a fragment: for minutes left. */
+    val chapterPositions: Map<String, Int> = emptyMap(),
+    val cover: android.graphics.Bitmap? = null,
+) {
+    val author: String? get() = publication.metadata.authors.firstOrNull()?.name
+
+    /** The first position of each reading order item, by href. */
+    val chapterStarts: Map<String, Int> by lazy {
+        var at = 1
+        publication.readingOrder.associate { link ->
+            val key = hrefKey(link.href.toString())
+            val start = at
+            at += chapterPositions[key] ?: 0
+            key to start
+        }
+    }
+}
+
+/** An href without its fragment, to match TOC entries with reading order items. */
+internal fun hrefKey(href: String): String = href.substringBefore('#')
 
 private suspend fun openBook(context: Context, repository: InkRepository, item: LibraryItem, file: File): OpenedBook = withContext(Dispatchers.IO) {
     val http = DefaultHttpClient()
@@ -169,8 +208,11 @@ private suspend fun openBook(context: Context, repository: InkRepository, item: 
     val doc = DocumentBridge.documents.openDocument(repository.library, item.path)
     val position = runCatching { doc.epubPosition() }.getOrNull()
     val start = position?.let { locatorOf(publication, it) }
-    val total = runCatching { publication.positions().size }.getOrDefault(0)
-    OpenedBook(item, publication, doc, start, total)
+    val byChapter = runCatching { publication.positionsByReadingOrder() }.getOrDefault(emptyList())
+    val total = byChapter.sumOf { it.size }.takeIf { it > 0 } ?: runCatching { publication.positions().size }.getOrDefault(0)
+    val chapters = publication.readingOrder.mapIndexed { i, link -> hrefKey(link.href.toString()) to (byChapter.getOrNull(i)?.size ?: 0) }.toMap()
+    val cover = runCatching { publication.coverFitting(android.util.Size(152, 216)) }.getOrNull()
+    OpenedBook(item, publication, doc, start, total, chapters, cover)
 }
 
 /**
@@ -210,7 +252,7 @@ private fun epubLocationOf(locator: Locator): EpubLocation {
     )
 }
 
-private enum class EpubPanel { Contents, Annotations, Search }
+private enum class EpubPanel { Contents, Highlights, Bookmarks }
 
 @Composable
 private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
@@ -227,14 +269,21 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     val tinted = page == EpubPage.Tinted
     var panel by rememberSaveable { mutableStateOf<EpubPanel?>(null) }
     var showType by remember { mutableStateOf(false) }
+    var overflow by remember { mutableStateOf(false) }
     var navigator by remember { mutableStateOf<EpubNavigatorFragment?>(null) }
     var locator by remember { mutableStateOf(book.start) }
     var highlights by remember { mutableStateOf<List<Highlight>>(emptyList()) }
+    var bookmarks by remember { mutableStateOf<List<DocBookmark>>(emptyList()) }
     var editing by remember { mutableStateOf<Highlight?>(null) }
     var hits by remember { mutableStateOf<List<DocHit>>(emptyList()) }
+    var footnote by remember { mutableStateOf<Footnote?>(null) }
+    var searchFirst by remember { mutableStateOf(false) }
     val containerId = remember { View.generateViewId() }
 
-    LaunchedEffect(book) { highlights = withContext(Dispatchers.IO) { runCatching { book.doc.highlights() }.getOrDefault(emptyList()) } }
+    LaunchedEffect(book) {
+        highlights = withContext(Dispatchers.IO) { runCatching { book.doc.highlights() }.getOrDefault(emptyList()) }
+        bookmarks = withContext(Dispatchers.IO) { runCatching { book.doc.bookmarks() }.getOrDefault(emptyList()) }
+    }
 
     // Save the place when the app goes to the background.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -248,6 +297,7 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
 
     BackHandler {
         when {
+            footnote != null -> footnote = null
             showType -> showType = false
             panel != null -> panel = null
             else -> onBack()
@@ -296,6 +346,35 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
         if (h != null) highlights = highlights + h
     }
 
+    val toc = remember(book) { flatten(book.publication.tableOfContents, 0) }
+    val loc = locator
+    val chapterKey = loc?.href?.toString()?.let(::hrefKey)
+    val chapterIndex = toc.indexOfFirst { (link, level) -> level == 0 && hrefKey(link.href.toString()) == chapterKey }
+    val chapterTitle = toc.getOrNull(chapterIndex)?.first?.title?.let { t ->
+        // "7 · The pendulum clock": the chapter's number before its name, unless the name has one.
+        val n = toc.take(chapterIndex + 1).count { it.second == 0 }
+        if (t.firstOrNull()?.isDigit() == true) t else "$n · $t"
+    }
+    val position = loc?.locations?.position
+    val minutesLeft = EpubProgress.minutesLeft(position, book.totalPositions)
+    val percent = EpubProgress.percent((loc?.locations?.totalProgression ?: 0.0).toFloat())
+    val bookmarkHere = loc?.let { l -> bookmarks.firstOrNull { b -> b.href != null && hrefKey(b.href) == hrefKey(l.href.toString()) && b.title == bookmarkTitle(l) } }
+
+    fun toggleBookmark() {
+        val l = locator ?: return
+        val existing = bookmarkHere
+        scope.launch {
+            if (existing != null) {
+                bookmarks = bookmarks - existing
+                withContext(Dispatchers.IO) { runCatching { book.doc.removeBookmark(existing.id); book.doc.save() } }
+            } else {
+                val title = bookmarkTitle(l)
+                val id = withContext(Dispatchers.IO) { runCatching { book.doc.addBookmark(null, l.href.toString(), title).also { book.doc.save() } }.getOrNull() }
+                if (id != null) bookmarks = bookmarks + DocBookmark(id, null, l.href.toString(), title, System.currentTimeMillis())
+            }
+        }
+    }
+
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -305,118 +384,187 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     ) {
         val compact = WidthClass.of(maxWidth).isCompact
         Column(Modifier.fillMaxSize()) {
+            // ePub A1: Library, the chapter over the book's title, then Contents, Search, Text and
+            // display, Bookmark and More.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().height(60.dp).padding(horizontal = Spacing.s2),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Spacing.s2),
             ) {
-                ReaderButton(R.drawable.ic_back, R.string.back, onClick = onBack)
-                ReaderButton(R.drawable.ic_sidebar, R.string.open_sidebar, pressed = panel != null) {
-                    panel = if (panel == null) EpubPanel.Contents else null
-                }
-                Text(
-                    book.publication.metadata.title ?: book.item.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = ink.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                ReaderButton(R.drawable.ic_back, R.string.ws_library, tag = "epubBack", onClick = onBack)
+                ReaderTitleBlock(
+                    context = chapterTitle,
+                    title = book.publication.metadata.title ?: book.item.name,
                     modifier = Modifier.weight(1f).padding(horizontal = Spacing.s2),
                 )
-                ReaderButton(R.drawable.ic_highlighter, R.string.doc_highlight_selection, tag = "epubHighlight") {
-                    scope.launch { highlightSelection(HighlightColor.Default) }
+                ReaderButton(R.drawable.ic_list, R.string.doc_tab_contents, pressed = panel != null && !searchFirst, tag = "epubContents") {
+                    searchFirst = false
+                    panel = if (panel == null) EpubPanel.Contents else null
                 }
-                ReaderButton(R.drawable.ic_search, R.string.search) { panel = EpubPanel.Search }
+                ReaderButton(R.drawable.ic_search, R.string.search, pressed = panel != null && searchFirst, tag = "epubSearch") {
+                    searchFirst = true
+                    panel = EpubPanel.Contents
+                }
                 ReaderButton(R.drawable.ic_text_size, R.string.doc_typography, pressed = showType, tag = "epubType") { showType = !showType }
-            }
-            HorizontalDivider(color = ink.outline)
-            Row(Modifier.weight(1f)) {
-                panel?.let { p ->
-                    EpubSidebar(
-                        book = book,
-                        panel = p,
-                        onPanel = { panel = it },
-                        highlights = highlights,
-                        hits = hits,
-                        onSearch = { q ->
-                            scope.launch {
-                                hits = withContext(Dispatchers.IO) { runCatching { book.doc.search(q, PdfSession.SEARCH_LIMIT) }.getOrDefault(emptyList()) }
-                            }
-                        },
-                        onGo = { link ->
-                            navigator?.go(link)
-                            if (compact) panel = null
-                        },
-                        onHit = { hit ->
-                            val link = linkOf(book.publication, hit.href, null)
-                            val loc = link?.let { book.publication.locatorFromLink(it) }
-                            if (loc != null) {
-                                navigator?.go(loc.copy(text = Locator.Text(highlight = org.inkstead.app.library.Snippets.plain(hit.snippet))))
-                            }
-                            if (compact) panel = null
-                        },
-                        onHighlight = { h ->
-                            locatorOf(book.publication, h)?.let { navigator?.go(it) }
-                            // The note as it is now, also when another device changed it.
-                            scope.launch { editing = withContext(Dispatchers.IO) { HighlightEdits.fresh(book.doc, h) } }
-                        },
-                        modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(320.dp),
+                ReaderButton(
+                    if (bookmarkHere != null) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
+                    if (bookmarkHere != null) R.string.reader_remove_bookmark else R.string.reader_bookmark,
+                    pressed = bookmarkHere != null,
+                    tag = "epubBookmark",
+                ) { toggleBookmark() }
+                Box {
+                    ReaderButton(R.drawable.ic_more, R.string.more, pressed = overflow, tag = "epubMore") { overflow = true }
+                    ReaderOverflowMenu(
+                        expanded = overflow,
+                        onDismiss = { overflow = false },
+                        items = listOf(
+                            OverflowItem(R.drawable.ic_highlighter, R.string.doc_highlight_selection, tag = "epubHighlight") {
+                                scope.launch { highlightSelection(HighlightColor.Default) }
+                            },
+                        ),
                     )
-                    if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                 }
-                if (!(compact && panel != null)) {
-                    Box(Modifier.weight(1f).fillMaxHeight()) {
-                        if (activity == null) {
-                            Text(stringResource(R.string.doc_open_failed), modifier = Modifier.align(Alignment.Center))
-                        } else {
-                            AndroidView(
-                                factory = { ctx -> FragmentContainerView(ctx).apply { id = containerId } },
-                                modifier = Modifier.fillMaxSize().testTag("epubNavigator"),
-                            )
-                            // Highlight opacity is fixed when the navigator is made, so a change
-                            // between a tinted and a white page makes it again, at the same place.
-                            DisposableEffect(containerId, tinted) {
-                                val fm = activity.supportFragmentManager
-                                // A navigator Android restored after the process died is a dummy; drop it.
-                                fm.findFragmentByTag(EPUB_TAG)?.let { old -> fm.commitNow(allowStateLoss = true) { remove(old) } }
-                                val factory = EpubNavigatorFactory(book.publication).createFragmentFactory(
-                                    initialLocator = locator ?: book.start,
-                                    initialPreferences = settings.toReadium(page),
-                                    configuration = navigatorConfiguration(page),
-                                    listener = object : EpubNavigatorFragment.Listener {
-                                        override fun onExternalLinkActivated(url: AbsoluteUrl) {
-                                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toString()))) }
-                                        }
-                                    },
-                                )
-                                val fragment = factory.instantiate(context.classLoader, EpubNavigatorFragment::class.java.name) as EpubNavigatorFragment
-                                fm.commitNow(allowStateLoss = true) { replace(containerId, fragment, EPUB_TAG) }
-                                navigator = fragment
-                                onDispose {
-                                    navigator = null
-                                    runCatching { fm.commitNow(allowStateLoss = true) { remove(fragment) } }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (activity == null) {
+                    Text(stringResource(R.string.doc_open_failed), modifier = Modifier.align(Alignment.Center))
+                } else {
+                    AndroidView(
+                        factory = { ctx -> FragmentContainerView(ctx).apply { id = containerId } },
+                        modifier = Modifier.fillMaxSize().padding(bottom = 52.dp).testTag("epubNavigator"),
+                    )
+                    // Highlight opacity is fixed when the navigator is made, so a change
+                    // between a tinted and a white page makes it again, at the same place.
+                    DisposableEffect(containerId, tinted) {
+                        val fm = activity.supportFragmentManager
+                        // A navigator Android restored after the process died is a dummy; drop it.
+                        fm.findFragmentByTag(EPUB_TAG)?.let { old -> fm.commitNow(allowStateLoss = true) { remove(old) } }
+                        val factory = EpubNavigatorFactory(book.publication).createFragmentFactory(
+                            initialLocator = locator ?: book.start,
+                            initialPreferences = settings.toReadium(page),
+                            configuration = navigatorConfiguration(page),
+                            listener = object : EpubNavigatorFragment.Listener {
+                                override fun onExternalLinkActivated(url: AbsoluteUrl) {
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toString()))) }
                                 }
-                            }
-                        }
-                        // "Page 112 of 340 · 33%" (DOC-08).
-                        val loc = locator
-                        if (loc != null) {
-                            val page = EpubProgress.page(loc.locations.position, book.totalPositions)
-                            val percent = EpubProgress.percent((loc.locations.totalProgression ?: 0.0).toFloat())
-                            Text(
-                                if (page != null) stringResource(R.string.doc_epub_progress, page, book.totalPositions, percent) else stringResource(R.string.doc_percent, percent),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = ink.onSurfaceMuted,
-                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).testTag("epubProgress"),
-                            )
+
+                                // ePub A2: a footnote opens in a popover instead of turning the page.
+                                override fun shouldFollowInternalLink(link: Link, context: org.readium.r2.navigator.HyperlinkNavigator.LinkContext?): Boolean {
+                                    val note = context as? org.readium.r2.navigator.HyperlinkNavigator.FootnoteContext ?: return true
+                                    footnote = Footnote(link, androidx.core.text.HtmlCompat.fromHtml(note.noteContent, androidx.core.text.HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim())
+                                    return false
+                                }
+                            },
+                        )
+                        val fragment = factory.instantiate(context.classLoader, EpubNavigatorFragment::class.java.name) as EpubNavigatorFragment
+                        fm.commitNow(allowStateLoss = true) { replace(containerId, fragment, EPUB_TAG) }
+                        navigator = fragment
+                        onDispose {
+                            navigator = null
+                            runCatching { fm.commitNow(allowStateLoss = true) { remove(fragment) } }
                         }
                     }
                 }
+                // "Page 112 of 340 · 33 % · 2 h 10 min left in book" over a progress bar (ePub A1).
+                if (loc != null) {
+                    val p = EpubProgress.page(position, book.totalPositions)
+                    val left = minutesLeft?.let { durationText(it) }
+                    val line = when {
+                        p != null && left != null -> stringResource(R.string.reader_epub_progress, p, book.totalPositions, percent, left)
+                        p != null -> stringResource(R.string.doc_epub_progress, p, book.totalPositions, percent)
+                        else -> stringResource(R.string.reader_percent, percent)
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = if (compact) Spacing.s4 else 90.dp)
+                            .padding(bottom = 12.dp)
+                            .semantics(mergeDescendants = true) {}
+                            .testTag("epubProgress"),
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(ink.outline)) {
+                            Box(Modifier.fillMaxWidth(percent / 100f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(ink.accent))
+                        }
+                        Text(line, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
+                footnote?.let { note ->
+                    FootnotePopover(
+                        note = note,
+                        onDismiss = { footnote = null },
+                        onGo = {
+                            footnote = null
+                            navigator?.go(note.link)
+                        },
+                        onCopy = {
+                            copyText(context, note.text)
+                            footnote = null
+                        },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+                if (showType) {
+                    Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { showType = false })
+                    TextDisplayPanel(
+                        settings = settings,
+                        onChange = {
+                            touched = true
+                            settings = it
+                        },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(end = Spacing.s3),
+                    )
+                }
             }
         }
-        if (showType) {
-            TypographySheet(settings, onDismiss = { showType = false }) {
-                touched = true
-                settings = it
-            }
+        // ePub A3: the contents drawer over the page, from the leading side.
+        panel?.let { p ->
+            Box(Modifier.fillMaxSize().background(ink.scrim.copy(alpha = 0.22f)).clickable(interactionSource = null, indication = null) { panel = null })
+            EpubDrawer(
+                book = book,
+                panel = p,
+                onPanel = { panel = it },
+                toc = toc,
+                chapterKey = chapterKey,
+                position = position,
+                percent = percent,
+                minutesLeft = minutesLeft,
+                highlights = highlights,
+                bookmarks = bookmarks,
+                hits = hits,
+                searchFirst = searchFirst,
+                onClose = { panel = null },
+                onSearch = { q ->
+                    scope.launch {
+                        hits = if (q.isBlank()) emptyList() else withContext(Dispatchers.IO) { runCatching { book.doc.search(q, PdfSession.SEARCH_LIMIT) }.getOrDefault(emptyList()) }
+                    }
+                },
+                onGo = { link ->
+                    navigator?.go(link)
+                    panel = null
+                },
+                onHit = { hit ->
+                    val link = linkOf(book.publication, hit.href, null)
+                    val l = link?.let { book.publication.locatorFromLink(it) }
+                    if (l != null) {
+                        navigator?.go(l.copy(text = Locator.Text(highlight = org.inkstead.app.library.Snippets.plain(hit.snippet))))
+                    }
+                    panel = null
+                },
+                onHighlight = { h ->
+                    locatorOf(book.publication, h)?.let { navigator?.go(it) }
+                    panel = null
+                    // The note as it is now, also when another device changed it.
+                    scope.launch { editing = withContext(Dispatchers.IO) { HighlightEdits.fresh(book.doc, h) } }
+                },
+                onBookmark = { b ->
+                    val link = b.href?.let { linkOf(book.publication, it, null) }
+                    link?.let { navigator?.go(it) }
+                    panel = null
+                },
+                modifier = (if (compact) Modifier.fillMaxWidth() else Modifier.width(400.dp)).align(Alignment.CenterStart),
+            )
         }
     }
 
@@ -447,6 +595,56 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     }
 }
 
+/** A bookmark's title: the place in the book as a percentage, so bookmarks in one chapter differ. */
+private fun bookmarkTitle(l: Locator): String =
+    (l.title ?: "") + " · " + EpubProgress.percent((l.locations.totalProgression ?: 0.0).toFloat()) + "%"
+
+/** A footnote shown in a popover (ePub A2). */
+private class Footnote(val link: Link, val text: String)
+
+/** "2 h 10 min" or "14 min". */
+@Composable
+private fun durationText(minutes: Int): String {
+    val (h, m) = EpubProgress.hoursAndMinutes(minutes)
+    return if (h > 0) stringResource(R.string.reader_hours_minutes, h, m) else stringResource(R.string.reader_minutes, m)
+}
+
+@Composable
+private fun FootnotePopover(note: Footnote, onDismiss: () -> Unit, onGo: () -> Unit, onCopy: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = onDismiss))
+    Surface(
+        color = ink.surfaceRaised,
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
+        shadowElevation = 8.dp,
+        modifier = modifier.widthIn(max = 420.dp).padding(Spacing.s4).testTag("epubFootnote"),
+    ) {
+        Column(Modifier.padding(Spacing.s4)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    note.link.title ?: stringResource(R.string.reader_note),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    color = ink.accent,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                Text(stringResource(R.string.reader_tap_outside), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            }
+            Text(
+                note.text,
+                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = org.inkstead.app.design.ReadingFont),
+                color = ink.onSurface,
+                modifier = Modifier.padding(vertical = Spacing.s3),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                androidx.compose.material3.OutlinedButton(onClick = onGo, modifier = Modifier.testTag("footnoteGo")) { Text(stringResource(R.string.reader_go_to_notes), color = ink.onSurface) }
+                androidx.compose.material3.OutlinedButton(onClick = onCopy) { Text(stringResource(R.string.doc_copy), color = ink.onSurface) }
+            }
+        }
+    }
+}
+
 internal const val EPUB_TAG = "inkstead-epub"
 
 /**
@@ -466,6 +664,9 @@ private fun navigatorConfiguration(page: EpubPage): EpubNavigatorFragment.Config
 
 private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
 
+/** The Arabic face: the system's Naskh, which Android also uses for Arabic text it falls back to. */
+private val ARABIC_FONT = FontFamily("Noto Naskh Arabic")
+
 private fun ReaderSettings.toReadium(page: EpubPage): EpubPreferences = EpubPreferences(
     fontSize = fontScale.toDouble(),
     theme = when (page) {
@@ -479,93 +680,220 @@ private fun ReaderSettings.toReadium(page: EpubPage): EpubPreferences = EpubPref
         ReaderFont.Publisher -> null
         ReaderFont.Serif -> FontFamily.SERIF
         ReaderFont.Sans -> FontFamily.SANS_SERIF
+        ReaderFont.Dyslexia -> FontFamily.OPEN_DYSLEXIC
+        ReaderFont.Arabic -> ARABIC_FONT
     },
-    publisherStyles = font == ReaderFont.Publisher && lineHeight == null,
+    // The reader's own settings (alignment, hyphenation, margins) apply over the book's styles.
+    publisherStyles = false,
     lineHeight = lineHeight?.toDouble(),
+    pageMargins = when (margins) {
+        0 -> 0.5
+        2 -> 1.75
+        else -> 1.0
+    },
+    textAlign = if (justify) TextAlign.JUSTIFY else TextAlign.START,
+    hyphens = hyphenate,
+    columnCount = if (twoColumns) ColumnCount.AUTO else ColumnCount.ONE,
     scroll = scroll,
 )
 
+/**
+ * The contents drawer (ePub A3): the cover, title, author and progress, the tabs Contents,
+ * Highlights and Bookmarks, "Search in this book", and the chapters with their numbers and the
+ * minutes they take.
+ */
 @Composable
-private fun EpubSidebar(
+private fun EpubDrawer(
     book: OpenedBook,
     panel: EpubPanel,
     onPanel: (EpubPanel) -> Unit,
+    toc: List<Pair<Link, Int>>,
+    chapterKey: String?,
+    position: Int?,
+    percent: Int,
+    minutesLeft: Int?,
     highlights: List<Highlight>,
+    bookmarks: List<DocBookmark>,
     hits: List<DocHit>,
+    searchFirst: Boolean,
+    onClose: () -> Unit,
     onSearch: (String) -> Unit,
     onGo: (Link) -> Unit,
     onHit: (DocHit) -> Unit,
     onHighlight: (Highlight) -> Unit,
+    onBookmark: (DocBookmark) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ink = LocalInkColors.current
-    Surface(color = ink.surface, modifier = modifier.fillMaxHeight().testTag("epubSidebar")) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(searchFirst) { if (searchFirst) runCatching { focus.requestFocus() } }
+    Surface(
+        color = ink.surface,
+        shadowElevation = 12.dp,
+        modifier = modifier.fillMaxHeight().clickable(interactionSource = null, indication = null) {}.testTag("epubSidebar"),
+    ) {
         Column {
-            ReaderTabs(
+            Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 14.dp)) {
+                Box(
+                    Modifier
+                        .size(width = 76.dp, height = 108.dp)
+                        .clip(RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 8.dp, bottomEnd = 8.dp))
+                        .background(ink.accent),
+                ) {
+                    book.cover?.let {
+                        androidx.compose.foundation.Image(it.asImageBitmap(), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    } ?: Text(
+                        book.publication.metadata.title.orEmpty(),
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = org.inkstead.app.design.ReadingFont),
+                        color = ink.onAccent,
+                        modifier = Modifier.padding(8.dp),
+                    )
+                }
+                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    Text(
+                        book.publication.metadata.title ?: book.item.name,
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = org.inkstead.app.design.ReadingFont),
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        color = ink.onSurface,
+                    )
+                    book.author?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(top = 2.dp)) }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
+                        Text(
+                            stringResource(R.string.reader_percent_read, percent),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ink.onAccentContainer,
+                            modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(ink.accentContainer).padding(horizontal = 9.dp, vertical = 3.dp),
+                        )
+                        minutesLeft?.let {
+                            Text(stringResource(R.string.reader_left, durationText(it)), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+                androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.testTag("epubDrawerClose")) {
+                    androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
+                }
+            }
+            UnderlineTabs(
                 tabs = EpubPanel.entries,
                 selected = panel,
                 label = {
                     stringResource(
                         when (it) {
                             EpubPanel.Contents -> R.string.doc_tab_contents
-                            EpubPanel.Annotations -> R.string.doc_tab_annotations
-                            EpubPanel.Search -> R.string.search
+                            EpubPanel.Highlights -> R.string.reader_tab_highlights
+                            EpubPanel.Bookmarks -> R.string.doc_tab_bookmarks
                         },
                     )
                 },
                 onSelect = onPanel,
-                modifier = Modifier.padding(Spacing.s3),
+                modifier = Modifier.padding(horizontal = 20.dp),
             )
             when (panel) {
                 EpubPanel.Contents -> {
-                    val toc = remember(book) { flatten(book.publication.tableOfContents, 0) }
-                    LazyColumn(Modifier.fillMaxSize()) {
-                        items(toc) { (link, level) ->
-                            Text(
-                                link.title ?: link.href.toString(),
-                                style = if (level == 0) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
-                                color = ink.onSurface,
-                                maxLines = 2,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 44.dp)
-                                    .clickable { onGo(link) }
-                                    .padding(start = Spacing.s4 + 16.dp * level.coerceAtMost(6), end = Spacing.s4, top = 10.dp, bottom = 10.dp),
-                            )
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = {
+                            query = it
+                            if (it.isBlank()) onSearch("")
+                        },
+                        singleLine = true,
+                        leadingIcon = { androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_search), contentDescription = null) },
+                        placeholder = { Text(stringResource(R.string.reader_search_book)) },
+                        shape = RoundedCornerShape(11.dp),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
+                        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp).focusRequester(focus).testTag("epubSearchField"),
+                    )
+                    if (query.isNotBlank() && hits.isNotEmpty()) {
+                        LazyColumn(Modifier.fillMaxSize().testTag("epubSearchResults")) {
+                            items(hits) { hit ->
+                                Text(
+                                    snippetText(hit.snippet),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = org.inkstead.app.design.ReadingFont),
+                                    color = ink.onSurface,
+                                    maxLines = 3,
+                                    modifier = Modifier.fillMaxWidth().clickable { onHit(hit) }.padding(horizontal = 20.dp, vertical = Spacing.s2),
+                                )
+                            }
                         }
-                    }
-                }
-                EpubPanel.Annotations -> LazyColumn(Modifier.fillMaxSize()) {
-                    items(highlights, key = { it.id }) { h ->
-                        Row(Modifier.fillMaxWidth().clickable { onHighlight(h) }.padding(horizontal = Spacing.s4, vertical = Spacing.s2)) {
-                            Box(Modifier.width(4.dp).heightIn(min = 36.dp).background(Color(InkColor.toArgb(h.color))))
-                            Column(Modifier.padding(start = Spacing.s3)) {
-                                Text(h.quote, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                                if (h.note.isNotBlank()) Text(h.note, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 2)
+                    } else {
+                        val chapters = toc.filter { it.second == 0 }
+                        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                            items(chapters.size) { i ->
+                                val (link, _) = chapters[i]
+                                val key = hrefKey(link.href.toString())
+                                val here = key == chapterKey
+                                val count = book.chapterPositions[key] ?: 0
+                                val start = book.chapterStarts[key] ?: 0
+                                val minutes = if (here && position != null) EpubProgress.minutesFor(start + count - position) else EpubProgress.minutesFor(count)
+                                val done = position != null && start + count <= position
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (here) ink.surfaceRaised else Color.Transparent)
+                                        .clickable { onGo(link) }
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                ) {
+                                    Text(
+                                        (i + 1).toString(),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                        color = if (here) ink.accent else ink.onSurfaceMuted,
+                                        modifier = Modifier.width(22.dp),
+                                    )
+                                    Text(
+                                        // The number has its own column; a title that starts with it ("7 · The pendulum clock") loses it here.
+                                        (link.title ?: link.href.toString()).replace(Regex("^\\d+\\s*[·.:]\\s*"), ""),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (here) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal,
+                                        color = if (here) ink.accent else ink.onSurface,
+                                        maxLines = 2,
+                                        modifier = Modifier.weight(1f).padding(start = 12.dp),
+                                    )
+                                    if (!done && count > 0) {
+                                        val d = durationText(minutes)
+                                        Text(
+                                            if (here) stringResource(R.string.reader_left, d) else d,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = ink.onSurfaceMuted,
+                                            modifier = Modifier.padding(start = 8.dp, top = 2.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
-                EpubPanel.Search -> {
-                    var query by rememberSaveable { mutableStateOf("") }
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        placeholder = { Text(stringResource(R.string.doc_search_hint)) },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s3),
-                    )
+                EpubPanel.Highlights -> if (highlights.isEmpty()) {
+                    EmptyPanel(stringResource(R.string.doc_no_annotations))
+                } else {
                     LazyColumn(Modifier.fillMaxSize()) {
-                        items(hits) { hit ->
-                            Text(
-                                snippetText(hit.snippet),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = ink.onSurface,
-                                maxLines = 3,
-                                modifier = Modifier.fillMaxWidth().clickable { onHit(hit) }.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
-                            )
+                        items(highlights, key = { it.id }) { h ->
+                            Row(Modifier.fillMaxWidth().clickable { onHighlight(h) }.padding(horizontal = 20.dp, vertical = Spacing.s2)) {
+                                Box(Modifier.width(4.dp).heightIn(min = 36.dp).background(Color(InkColor.toArgb(h.color))))
+                                Column(Modifier.padding(start = Spacing.s3)) {
+                                    Text(h.quote, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                    if (h.note.isNotBlank()) Text(h.note, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 2)
+                                }
+                            }
+                        }
+                    }
+                }
+                EpubPanel.Bookmarks -> if (bookmarks.isEmpty()) {
+                    EmptyPanel(stringResource(R.string.reader_no_bookmarks))
+                } else {
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        items(bookmarks, key = { it.id }) { b ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { onBookmark(b) }.padding(horizontal = 20.dp),
+                            ) {
+                                androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_bookmark_filled), contentDescription = null, tint = ink.danger, modifier = Modifier.size(18.dp))
+                                Text(b.title, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = Spacing.s3))
+                            }
                         }
                     }
                 }
@@ -574,71 +902,188 @@ private fun EpubSidebar(
     }
 }
 
+@Composable
+private fun EmptyPanel(text: String) {
+    Box(Modifier.fillMaxSize().padding(Spacing.s6), contentAlignment = Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = LocalInkColors.current.onSurfaceMuted)
+    }
+}
+
 private fun flatten(links: List<Link>, level: Int): List<Pair<Link, Int>> =
     links.flatMap { listOf(it to level) + flatten(it.children, level + 1) }
 
-/** Font size, theme, font, line height and scroll mode (DOC-08). */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Text and display (ePub A1): text size on a slider, the font as five tiles, line spacing and
+ * margins on sunken tracks, the switches for justified text, hyphenation and two columns, scroll,
+ * and the page themes.
+ */
 @Composable
-private fun TypographySheet(settings: ReaderSettings, onDismiss: () -> Unit, onChange: (ReaderSettings) -> Unit) {
-    InkBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("typographySheet")) {
-        Column(Modifier.padding(horizontal = Spacing.s6).padding(bottom = Spacing.s6), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.doc_font_size), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = { onChange(settings.withFontStep(-1)) }) { Text("A−") }
-                Text(stringResource(R.string.doc_percent, settings.fontPercent), modifier = Modifier.testTag("fontPercent"))
-                TextButton(onClick = { onChange(settings.withFontStep(1)) }) { Text("A+") }
+private fun TextDisplayPanel(settings: ReaderSettings, onChange: (ReaderSettings) -> Unit, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    Surface(
+        color = ink.surfaceRaised,
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
+        shadowElevation = 8.dp,
+        modifier = modifier.width(360.dp).testTag("typographySheet"),
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+            PanelLabel(stringResource(R.string.doc_font_size))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)) {
+                Text("A", style = MaterialTheme.typography.bodyMedium.copy(fontFamily = org.inkstead.app.design.ReadingFont), color = ink.onSurface)
+                androidx.compose.material3.Slider(
+                    value = settings.fontScale,
+                    onValueChange = { onChange(settings.copy(fontScale = (Math.round(it * 10) / 10f).coerceIn(ReaderSettings.MIN_TENTHS / 10f, ReaderSettings.MAX_TENTHS / 10f))) },
+                    valueRange = ReaderSettings.MIN_TENTHS / 10f..ReaderSettings.MAX_TENTHS / 10f,
+                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp).testTag("fontSlider"),
+                )
+                Text("A", style = MaterialTheme.typography.headlineSmall.copy(fontFamily = org.inkstead.app.design.ReadingFont), color = ink.onSurface)
+                Text(
+                    stringResource(R.string.reader_percent, settings.fontPercent),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    modifier = Modifier.width(52.dp).testTag("fontPercent"),
+                )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                ReaderTheme.entries.forEach { t ->
-                    FilterChip(
-                        selected = settings.theme == t,
-                        onClick = { onChange(settings.copy(theme = t)) },
-                        label = {
-                            Text(
-                                stringResource(
-                                    when (t) {
-                                        ReaderTheme.Auto -> R.string.doc_theme_auto
-                                        ReaderTheme.Light -> R.string.doc_theme_light
-                                        ReaderTheme.Sepia -> R.string.doc_theme_sepia
-                                        ReaderTheme.Dark -> R.string.doc_theme_dark
-                                        ReaderTheme.Black -> R.string.doc_theme_black
-                                    },
-                                ),
-                            )
-                        },
-                    )
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            PanelLabel(stringResource(R.string.reader_font))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp, bottom = 16.dp)) {
                 ReaderFont.entries.forEach { f ->
-                    FilterChip(
-                        selected = settings.font == f,
-                        onClick = { onChange(settings.copy(font = f)) },
-                        label = {
-                            Text(
-                                stringResource(
-                                    when (f) {
-                                        ReaderFont.Publisher -> R.string.doc_font_publisher
-                                        ReaderFont.Serif -> R.string.doc_font_serif
-                                        ReaderFont.Sans -> R.string.doc_font_sans
-                                    },
-                                ),
-                            )
+                    val on = settings.font == f
+                    val sample = when (f) {
+                        ReaderFont.Arabic -> "أب"
+                        else -> "Ag"
+                    }
+                    val family = when (f) {
+                        ReaderFont.Publisher -> org.inkstead.app.design.ReadingFont
+                        ReaderFont.Serif -> androidx.compose.ui.text.font.FontFamily.Serif
+                        ReaderFont.Sans -> androidx.compose.ui.text.font.FontFamily.SansSerif
+                        ReaderFont.Dyslexia -> androidx.compose.ui.text.font.FontFamily.SansSerif
+                        ReaderFont.Arabic -> androidx.compose.ui.text.font.FontFamily.Serif
+                    }
+                    val name = stringResource(
+                        when (f) {
+                            ReaderFont.Publisher -> R.string.doc_font_publisher
+                            ReaderFont.Serif -> R.string.doc_font_serif
+                            ReaderFont.Sans -> R.string.doc_font_sans
+                            ReaderFont.Dyslexia -> R.string.reader_font_dyslexia
+                            ReaderFont.Arabic -> R.string.reader_font_arabic
                         },
+                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (on) ink.accentContainer.copy(alpha = 0.45f) else ink.surfaceRaised)
+                            .border(if (on) 2.dp else 1.dp, if (on) ink.accent else ink.outline, RoundedCornerShape(12.dp))
+                            .clickable { onChange(settings.copy(font = f)) }
+                            .semantics(mergeDescendants = true) { role = Role.RadioButton; selected = on; contentDescription = name }
+                            .padding(top = 8.dp, bottom = 6.dp)
+                            .testTag("font-$f"),
+                    ) {
+                        Text(sample, style = MaterialTheme.typography.titleLarge.copy(fontFamily = family), color = ink.onSurface, maxLines = 1)
+                        Text(
+                            name,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal,
+                            color = if (on) ink.accent else ink.onSurfaceMuted,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    PanelLabel(stringResource(R.string.reader_line_spacing))
+                    SegmentedTrack(
+                        options = listOf(stringResource(R.string.reader_spacing_tight), stringResource(R.string.reader_spacing_normal), stringResource(R.string.reader_spacing_loose)),
+                        icons = listOf(R.drawable.ic_spacing_tight, R.drawable.ic_spacing_normal, R.drawable.ic_spacing_loose),
+                        selected = ReaderSettings.lineHeights.indexOf(settings.lineHeight),
+                        onSelect = { onChange(settings.copy(lineHeight = ReaderSettings.lineHeights[it])) },
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    PanelLabel(stringResource(R.string.reader_margins))
+                    SegmentedTrack(
+                        options = listOf(stringResource(R.string.reader_margins_narrow), stringResource(R.string.reader_spacing_normal), stringResource(R.string.reader_margins_wide)),
+                        icons = listOf(R.drawable.ic_margins_narrow, R.drawable.ic_margins_normal, R.drawable.ic_margins_wide),
+                        selected = settings.margins,
+                        onSelect = { onChange(settings.copy(margins = it)) },
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                FilterChip(selected = settings.lineHeight == null, onClick = { onChange(settings.copy(lineHeight = null)) }, label = { Text(stringResource(R.string.doc_line_height_auto)) })
-                ReaderSettings.lineHeights.forEach { lh ->
-                    FilterChip(selected = settings.lineHeight == lh, onClick = { onChange(settings.copy(lineHeight = lh)) }, label = { Text(lh.toString()) })
+            SwitchRow(stringResource(R.string.reader_justify), settings.justify) { onChange(settings.copy(justify = it)) }
+            SwitchRow(stringResource(R.string.reader_hyphenation), settings.hyphenate) { onChange(settings.copy(hyphenate = it)) }
+            SwitchRow(stringResource(R.string.reader_two_columns), settings.twoColumns) { onChange(settings.copy(twoColumns = it)) }
+            SwitchRow(stringResource(R.string.reader_scroll), settings.scroll) { onChange(settings.copy(scroll = it)) }
+            PanelLabel(stringResource(R.string.reader_theme), Modifier.padding(top = 12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
+                ReaderTheme.entries.forEach { t ->
+                    val on = settings.theme == t
+                    val (bg, fg) = when (t) {
+                        ReaderTheme.Auto -> ink.surface to ink.onSurface
+                        ReaderTheme.Light -> Color.White to Color(0xFF152022)
+                        ReaderTheme.Sepia -> Color(0xFFF4ECD8) to Color(0xFF5B4636)
+                        ReaderTheme.Dark -> Color(0xFF25292A) to Color(0xFFECECEC)
+                        ReaderTheme.Black -> Color.Black to Color(0xFFFEFEFE)
+                    }
+                    val name = stringResource(
+                        when (t) {
+                            ReaderTheme.Auto -> R.string.doc_theme_auto
+                            ReaderTheme.Light -> R.string.doc_theme_light
+                            ReaderTheme.Sepia -> R.string.doc_theme_sepia
+                            ReaderTheme.Dark -> R.string.doc_theme_dark
+                            ReaderTheme.Black -> R.string.doc_theme_black
+                        },
+                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onChange(settings.copy(theme = t)) }
+                            .semantics(mergeDescendants = true) { role = Role.RadioButton; selected = on; contentDescription = name }
+                            .testTag("theme-$t"),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(bg)
+                                .border(if (on) 2.dp else 1.dp, if (on) ink.accent else ink.outline, RoundedCornerShape(12.dp)),
+                        ) {
+                            Text("Aa", style = MaterialTheme.typography.titleMedium.copy(fontFamily = org.inkstead.app.design.ReadingFont), color = fg)
+                        }
+                        Text(
+                            name,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (on) ink.accent else ink.onSurfaceMuted,
+                            maxLines = 2,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                FilterChip(selected = !settings.scroll, onClick = { onChange(settings.copy(scroll = false)) }, label = { Text(stringResource(R.string.doc_pages_mode)) })
-                FilterChip(selected = settings.scroll, onClick = { onChange(settings.copy(scroll = true)) }, label = { Text(stringResource(R.string.doc_scroll_mode)) })
             }
         }
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
+        androidx.compose.material3.Switch(checked = on, onCheckedChange = null)
     }
 }

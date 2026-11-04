@@ -146,6 +146,25 @@ class WorkspaceState(private val store: () -> WorkspaceStore, private val scope:
         shown = true
     }
 
+    /**
+     * Shows [doc] beside the tab of [from]: [from] stays in the leading pane and [doc] opens (or
+     * moves) to the trailing one (flow 4, Side by side).
+     */
+    fun openBeside(from: String, doc: OpenDoc) {
+        val (path, page) = tabOf(doc)
+        docs[path] = doc
+        var next = workspace.open(path, page)
+        next = next.activate(next.indexOf(from))
+        update(next.openBeside(next.indexOf(path)))
+        shown = true
+    }
+
+    /** True when the tab of [path] is one of the two sides of the split view. */
+    fun isSplit(path: String): Boolean {
+        val w = workspace
+        return w.split != null && (w.activeTab?.path == path || w.splitTab?.path == path)
+    }
+
     /** Closes the tab of [path], if open. */
     fun close(path: String) {
         val i = workspace.indexOf(path)
