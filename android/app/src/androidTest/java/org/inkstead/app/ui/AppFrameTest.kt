@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -65,7 +66,10 @@ class AppFrameTest {
         waitForTag("emptyState")
         compose.onNodeWithText("Voice notes").assertIsDisplayed()
 
+        // Settings opens on General; the core version is in the last of the fourteen groups.
         compose.onNodeWithTag("sidebarSettings").performClick()
+        compose.onNodeWithTag("settingsGroup-About").performScrollTo().performClick()
+        waitForTag("coreVersion")
         compose.onNodeWithTag("coreVersion").assertTextContains("9.9.9")
     }
 
@@ -77,16 +81,18 @@ class AppFrameTest {
         compose.onNodeWithTag("syncStatus").assertTextContains("On this device")
         compose.onNodeWithTag("syncStatus").performClick()
         compose.onNodeWithTag("syncServer").performTextInput("sync.example.org")
-        compose.onNodeWithTag("syncTurnOn").performClick()
+        // Below the ways to sync, so further down than a tablet screen.
+        compose.onNodeWithTag("syncTurnOn").performScrollTo().performClick()
 
         waitForTag("recoveryCode")
         compose.onNodeWithTag("recoverySaved").performClick()
         waitForTag("syncTurnOff")
-        // The address shows on the status card and again as the server transport.
-        compose.onAllNodesWithText("sync.example.org", substring = true).onFirst().assertIsDisplayed()
-        compose.onNodeWithTag("transport-Server").assertIsDisplayed()
+        // The address shows on the status card and again as the server transport. The page
+        // stays scrolled to where Turn on sync was, so bring each into view first.
+        compose.onAllNodesWithText("sync.example.org", substring = true).onFirst().performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("transport-Server").performScrollTo().assertIsDisplayed()
 
-        compose.onNodeWithTag("syncAddDeviceRow").performClick()
+        compose.onNodeWithTag("syncAddDeviceRow").performScrollTo().performClick()
         waitForTag("pairingQr")
         compose.onNodeWithTag("pairToggle").performClick()
         waitForTag("code")
@@ -190,7 +196,8 @@ class AppFrameTest {
         waitForTag("markdownEditor")
         compose.onNodeWithTag("noteText").assertTextContains("# Untitled", substring = true)
         compose.onNodeWithTag("noteBack").performClick()
-        waitForTag("item-Untitled.md")
+        // A note's tile is named by its file stem.
+        waitForTag("item-Untitled")
     }
 
     @Test
@@ -203,11 +210,12 @@ class AppFrameTest {
         compose.onNodeWithTag("menuTrash").performClick()
         waitForTag("emptyState")
 
-        compose.onNodeWithText("Trash").performClick()
+        // Trash is the last place in the sidebar, under Tasks and the knowledge entries.
+        compose.onNodeWithText("Trash").performScrollTo().performClick()
         waitForTag("trash-New folder")
         compose.onNodeWithTag("restore").performClick()
 
-        compose.onNodeWithText("All notes").performClick()
+        compose.onNodeWithText("All notes").performScrollTo().performClick()
         waitForTag("item-New folder")
     }
 
