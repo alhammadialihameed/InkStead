@@ -17,6 +17,7 @@ struct NoteInfoPanel: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var backlinks: [Mention] = []
     @State private var unlinked: [Mention] = []
@@ -24,45 +25,89 @@ struct NoteInfoPanel: View {
     @State private var reload = 0
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if tab == .graph {
-                    NoteGraphPanel(path: model.path, onOpen: onOpenGraphNode, onExpand: onExpandGraph)
-                } else {
-                    List {
+        VStack(spacing: 0) {
+            header
+            if tab == .graph {
+                NoteGraphPanel(path: model.path, onOpen: onOpenGraphNode, onExpand: onExpandGraph)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                         propertiesSection
                         tagsSection
                         mentionsSection
                         unlinkedSection
                         detailsSection
+                        pathBox
                     }
-                    .listStyle(.insetGrouped)
-                    .scrollContentBackground(.hidden)
-                }
-            }
-            .background(colors.surface)
-            .navigationTitle(tab == .graph ? Text("Graph") : Text("Note info"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Picker(selection: $tab) {
-                        Text("Info").tag(Tab.info)
-                        Text("Graph").tag(Tab.graph)
-                    } label: {
-                        Text("Show")
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 160)
-                    .accessibilityIdentifier("info.tab")
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", action: onClose)
-                        .accessibilityIdentifier("info.done")
+                    .padding(.horizontal, Tokens.Spacing.s4)
+                    .padding(.bottom, Tokens.Spacing.s4)
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(colors.surface)
         .task(id: "\(model.path)|\(store.revision)|\(reload)") { await load() }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("markdown.infoPanel")
+    }
+
+    /// "Note info" and the close button, as flow 3 draws the panel; the
+    /// local graph (M9) is the second tab beside it.
+    private var header: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            HStack(spacing: Tokens.Spacing.s2) {
+                (tab == .graph ? Text("Graph") : Text("Note info"))
+                    .font(.headline)
+                    .foregroundStyle(colors.onSurface)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(colors.onSurface)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Close"))
+                .accessibilityIdentifier("info.done")
+            }
+            HStack(spacing: 2) {
+                tabButton(.info, Text("Info"))
+                tabButton(.graph, Text("Graph"))
+            }
+            .padding(3)
+            .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("info.tab")
+        }
+        .padding(.leading, Tokens.Spacing.s4)
+        .padding(.trailing, Tokens.Spacing.s2)
+        .padding(.top, Tokens.Spacing.s2)
+        .padding(.bottom, Tokens.Spacing.s3)
+    }
+
+    private func tabButton(_ value: Tab, _ label: Text) -> some View {
+        let selected = tab == value
+        return Button {
+            withInkAnimation(Tokens.Motion.select) { tab = value }
+        } label: {
+            label
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(selected ? colors.accent : colors.onSurface)
+                .padding(.horizontal, Tokens.Spacing.s3)
+                .frame(minHeight: 30)
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(colors.surfaceRaised)
+                            .shadow(color: .black.opacity(0.12), radius: 1.5, y: 1)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 
     private func load() async {
@@ -83,71 +128,143 @@ struct NoteInfoPanel: View {
 
     // MARK: Sections
 
-    @ViewBuilder
-    private var propertiesSection: some View {
-        Section {
-            if model.properties.isEmpty {
-                Text("No properties")
-                    .foregroundStyle(colors.onSurfaceMuted)
+    /// A small capital label over a group, with an optional action at its end.
+    private func label(_ title: Text) -> some View {
+        title
+            .font(.caption.weight(.semibold))
+            .textCase(.uppercase)
+            .kerning(0.6)
+            .foregroundStyle(colors.onSurfaceMuted)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Rows on a raised card with 14 corners.
+    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) { content() }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surfaceRaised))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline.opacity(0.7), lineWidth: 1))
+    }
+
+    /// The name in a 96 wide column, the value beside it; under each other
+    /// at the accessibility sizes.
+    private func row<Value: View>(_ name: Text, @ViewBuilder value: () -> Value) -> some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
+                    name.font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                    value().font(.subheadline).foregroundStyle(colors.onSurface)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 4)
             } else {
-                ForEach(model.properties) { property in
-                    LabeledContent {
-                        Text(verbatim: property.displayValue)
-                            .foregroundStyle(colors.onSurface)
-                            .multilineTextAlignment(.trailing)
-                    } label: {
-                        Text(verbatim: property.key)
-                            .foregroundStyle(colors.onSurfaceMuted)
-                    }
-                    .font(.subheadline)
+                HStack(spacing: 10) {
+                    name.font(.footnote).foregroundStyle(colors.onSurfaceMuted).frame(width: 96, alignment: .leading)
+                    value().font(.subheadline).foregroundStyle(colors.onSurface).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+        }
+        .frame(minHeight: 40)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var propertiesSection: some View {
+        // "Edit as YAML" under the label at the accessibility sizes.
+        let yamlBelow = typeSize.isAccessibilitySize
+        let stack = yamlBelow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout())
+        stack {
+            label(Text("Properties"))
+            if !yamlBelow { Spacer(minLength: Tokens.Spacing.s2) }
             Button {
                 model.setMode(.source)
                 model.reveal(NSRange(location: 0, length: 0))
                 onClose()
             } label: {
-                Label("Edit as YAML", systemImage: "chevron.left.forwardslash.chevron.right")
+                Text("Edit as YAML")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.accent)
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .accessibilityIdentifier("info.editYAML")
-        } header: {
-            Text("Properties")
         }
-        .listRowBackground(colors.surfaceRaised)
+        .padding(.horizontal, 2)
+        card {
+            if model.properties.isEmpty {
+                Text("No properties")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .frame(minHeight: 40)
+            } else {
+                ForEach(model.properties) { property in
+                    row(Text(verbatim: property.key)) {
+                        if PropertyChip.isTags(property) {
+                            Text(verbatim: property.listValues.map { $0.hasPrefix("#") ? $0 : "#" + $0 }.joined(separator: " "))
+                                .foregroundStyle(colors.accent)
+                        } else if property.key.lowercased() == "status" || property.key.lowercased() == "course" {
+                            PropertyChip(property: property)
+                        } else {
+                            Text(verbatim: property.displayValue)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @ViewBuilder
     private var tagsSection: some View {
         let tags = Self.tags(in: model)
         if !tags.isEmpty {
-            Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Tokens.Spacing.s2) {
-                        ForEach(tags, id: \.self) { tag in
-                            Text(verbatim: "#" + tag)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(colors.onAccentContainer)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(RoundedRectangle(cornerRadius: Tokens.Radius.s).fill(colors.accentContainer))
-                        }
-                    }
+            label(Text("Tags"))
+                .padding(.horizontal, 2)
+                .padding(.top, Tokens.Spacing.s1)
+            WordFlow(spacing: 6, lineSpacing: 6) {
+                ForEach(tags, id: \.self) { tag in
+                    TagChip(tag: tag)
                 }
-            } header: {
-                Text("Tags")
             }
-            .listRowBackground(colors.surfaceRaised)
         }
     }
 
     @ViewBuilder
     private var mentionsSection: some View {
-        Section {
-            if backlinks.isEmpty {
+        label(Text("Linked mentions (\(backlinks.count))"))
+            .padding(.horizontal, 2)
+            .padding(.top, Tokens.Spacing.s1)
+        if backlinks.isEmpty {
+            card {
                 Text("No notes link here yet")
+                    .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
-            } else {
-                ForEach(backlinks) { mention in
+                    .frame(minHeight: 40)
+            }
+        } else {
+            ForEach(backlinks) { mention in
+                Button {
+                    onClose()
+                    onOpenNote(mention.sourcePath, mention.line, nil)
+                } label: {
+                    MentionRow(mention: mention)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("info.backlink")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var unlinkedSection: some View {
+        if !unlinked.isEmpty {
+            label(Text("Unlinked mentions (\(unlinked.count))"))
+                .padding(.horizontal, 2)
+                .padding(.top, Tokens.Spacing.s1)
+            ForEach(unlinked) { mention in
+                HStack(alignment: .top, spacing: Tokens.Spacing.s2) {
                     Button {
                         onClose()
                         onOpenNote(mention.sourcePath, mention.line, nil)
@@ -155,82 +272,60 @@ struct NoteInfoPanel: View {
                         MentionRow(mention: mention)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityIdentifier("info.backlink")
-                }
-            }
-        } header: {
-            Text("Linked mentions (\(backlinks.count))")
-        }
-        .listRowBackground(colors.surfaceRaised)
-    }
-
-    @ViewBuilder
-    private var unlinkedSection: some View {
-        if !unlinked.isEmpty {
-            Section {
-                ForEach(unlinked) { mention in
-                    HStack(alignment: .top, spacing: Tokens.Spacing.s2) {
-                        Button {
-                            onClose()
-                            onOpenNote(mention.sourcePath, mention.line, nil)
-                        } label: {
-                            MentionRow(mention: mention)
+                    Button("Link") {
+                        if model.link(mention) {
+                            store.changed()
+                            reload += 1
                         }
-                        .buttonStyle(.plain)
-                        Button("Link") {
-                            if model.link(mention) {
-                                store.changed()
-                                reload += 1
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .accessibilityIdentifier("info.linkMention")
                     }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("info.linkMention")
                 }
-            } header: {
-                Text("Unlinked mentions (\(unlinked.count))")
-            } footer: {
-                Text("Notes that use this note's title without linking to it.")
             }
-            .listRowBackground(colors.surfaceRaised)
+            Text("Notes that use this note's title without linking to it.")
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .padding(.horizontal, 2)
         }
     }
 
     @ViewBuilder
     private var detailsSection: some View {
-        Section {
+        label(Text("Details"))
+            .padding(.horizontal, 2)
+            .padding(.top, Tokens.Spacing.s1)
+        card {
+            row(Text("Words")) { Text(Self.wordCount(model.text), format: .number) }
+            if let tasks = Self.taskCount(in: model.text), tasks.total > 0 {
+                row(Text(k: "Tasks")) { Text("\(tasks.done) of \(tasks.total) done") }
+            }
+            row(Text("Links out")) { Text(Self.linkCount(in: model), format: .number) }
             if let modified {
-                LabeledContent {
-                    Text(modified, format: .dateTime.day().month().year().hour().minute())
-                } label: {
-                    Text("Modified")
-                }
+                row(Text("Modified")) { Text(modified, format: .dateTime.day().month().year().hour().minute()) }
             }
-            LabeledContent {
-                Text(Self.linkCount(in: model), format: .number)
-            } label: {
-                Text("Links out")
-            }
-            LabeledContent {
-                Text(Self.wordCount(model.text), format: .number)
-            } label: {
-                Text("Words")
-            }
-            LabeledContent {
-                Text(verbatim: model.path)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-                    .environment(\.layoutDirection, .leftToRight)
-            } label: {
-                Text("Path")
-            }
-        } header: {
-            Text("Details")
         }
-        .font(.subheadline)
-        .foregroundStyle(colors.onSurface)
-        .listRowBackground(colors.surfaceRaised)
+    }
+
+    /// The file's place in the library, in the code face on the sunken surface.
+    private var pathBox: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            Image(systemName: "folder")
+                .font(.caption)
+            Text(verbatim: model.path)
+                .font(.system(.caption, design: .monospaced))
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .environment(\.layoutDirection, .leftToRight)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundStyle(colors.onSurfaceMuted)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(colors.surfaceSunken.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("Path"))
+        .accessibilityValue(Text(verbatim: model.path))
     }
 
     // MARK: Counts
@@ -255,6 +350,17 @@ struct NoteInfoPanel: View {
         return result
     }
 
+    /// Open and done tasks in the text, nil when there are none.
+    static func taskCount(in text: String) -> (done: Int, total: Int)? {
+        var done = 0, total = 0
+        text.enumerateLines { line, _ in
+            guard let task = TaskLine(line) else { return }
+            total += 1
+            if task.done { done += 1 }
+        }
+        return total == 0 ? nil : (done, total)
+    }
+
     static func linkCount(in model: MarkdownEditorModel) -> Int {
         model.spans.filter { $0.kind == .wikilink || $0.kind == .link || $0.kind == .embed }.count
     }
@@ -269,24 +375,39 @@ struct NoteInfoPanel: View {
     }
 }
 
-/// A note that mentions this one: its title and the line.
+/// A note that mentions this one, on a card: its title and folder, then
+/// the line in the reading face.
 private struct MentionRow: View {
     let mention: Mention
 
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: mention.sourceTitle)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.onSurface)
-                .lineLimit(wrappingAtLargeSizes: 1)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: Tokens.Spacing.s2) {
+                Image(systemName: "doc.text")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                Text(verbatim: mention.sourceTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .lineLimit(wrappingAtLargeSizes: 1)
+                Spacer(minLength: 0)
+                Text(verbatim: LibraryPath.lastComponent(LibraryPath.parent(mention.sourcePath)))
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .lineLimit(1)
+            }
             Text(verbatim: mention.context.trimmingCharacters(in: .whitespaces))
-                .font(.footnote)
-                .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(2)
+                .font(.reading(.subheadline))
+                .foregroundStyle(colors.onSurface)
+                .lineLimit(3)
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surfaceRaised))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline.opacity(0.7), lineWidth: 1))
         .contentShape(Rectangle())
     }
 }

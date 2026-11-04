@@ -80,11 +80,14 @@ struct KnowledgeSidebarBlock: View {
         }
     }
 
+    /// The icon's slot grows with the text, so a large icon never covers the name.
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
+
     private func row(_ place: String, title: String, icon: String, indent: Bool = false) -> some View {
         let isSelected = selection == .knowledge(place)
         return Button { onSelect(.knowledge(place)) } label: {
             HStack(spacing: Tokens.Spacing.s3) {
-                Image(systemName: icon).frame(width: 24)
+                Image(systemName: icon).frame(width: iconWidth)
                 Text(verbatim: title).font(.subheadline.weight(.medium)).lineLimit(1)
                 Spacer(minLength: 0)
             }

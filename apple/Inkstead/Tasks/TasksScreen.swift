@@ -355,11 +355,26 @@ private struct FilterBar: View {
     var searching: Bool
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
+        // The order goes under the chips at the accessibility sizes, so the
+        // chips keep their room.
+        let large = typeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: Tokens.Spacing.s1))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))
+        layout {
             chips
-            Spacer(minLength: 0)
+            if !large { Spacer(minLength: 0) }
+            sortControls
+        }
+        .padding(.horizontal, Tokens.Spacing.s6)
+        .padding(.vertical, Tokens.Spacing.s2)
+    }
+
+    private var sortControls: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
             // Flow 9: how the rows of a group are ordered.
             Text(k: model.byPriority ? "Sorted by priority" : "Sorted by date")
                 .font(.footnote)
@@ -380,8 +395,6 @@ private struct FilterBar: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text(k: model.byPriority ? "Sort by date" : "Sort by priority"))
         }
-        .padding(.horizontal, Tokens.Spacing.s6)
-        .padding(.vertical, Tokens.Spacing.s2)
     }
 
     private var chips: some View {
@@ -571,6 +584,8 @@ struct TaskRow: View {
     let onDate: () -> Void
 
     @Environment(\.inkColors) private var colors
+    /// The box grows with the text, up to 36.
+    @ScaledMetric(relativeTo: .body) private var box: CGFloat = 22
 
     private var overdue: Bool {
         guard !task.done, let day = TasksModel.day(task) else { return false }
@@ -623,7 +638,7 @@ struct TaskRow: View {
                             .strokeBorder(colors.outlineStrong, lineWidth: 2)
                     }
                 }
-                .frame(width: 22, height: 22)
+                .frame(width: min(box, 36), height: min(box, 36))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
             }
