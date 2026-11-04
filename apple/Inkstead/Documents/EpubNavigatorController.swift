@@ -15,7 +15,7 @@ protocol EpubNavigating: AnyObject {
     func go(toHighlight highlight: DocHighlight)
     func goForward()
     func goBackward()
-    func apply(fontScale: Double, theme: EpubTheme, scroll: Bool)
+    func apply(fontScale: Double, theme: EpubTheme, scroll: Bool, layout: EpubLayout)
     func show(_ highlights: [DocHighlight])
 }
 
@@ -28,6 +28,61 @@ protocol EpubNavigatorEvents: AnyObject {
     /// A text selection to highlight; `cfi` holds the location (see `EpubPosition.cfi`).
     func highlightRequested(quote: String, cfi: String, color: String?, withNote: Bool)
     func highlightTapped(id: String)
+    /// Where each chapter file starts in the positions and how many it has.
+    func positionsCounted(_ chapters: [EpubChapterPositions])
+    /// The cover and the authors, once read.
+    func detailsLoaded(author: String?, cover: UIImage?)
+    /// A note reference was tapped: its text, the reference mark and where the note lives.
+    func footnoteTapped(text: String, mark: String?, href: String)
+    /// A tap in the middle of the page, away from the page-turn edges.
+    func middleTapped()
+}
+
+/// The positions of one chapter file (Readium's positions are about a page of text each).
+struct EpubChapterPositions: Equatable {
+    var href: String
+    /// The first position (1-based) and how many there are.
+    var start: Int
+    var count: Int
+}
+
+/// The text and display choices of flow 4 (ePub A1) besides size and theme.
+struct EpubLayout: Equatable {
+    enum Font: String, CaseIterable, Identifiable {
+        case publisher, serif, sans, dyslexia, arabic
+        var id: String { rawValue }
+    }
+
+    enum Spacing: String, CaseIterable, Identifiable {
+        case tight, normal, loose
+        var id: String { rawValue }
+        var lineHeight: Double {
+            switch self {
+            case .tight: 1.25
+            case .normal: 1.5
+            case .loose: 1.85
+            }
+        }
+    }
+
+    enum Margins: String, CaseIterable, Identifiable {
+        case narrow, normal, wide
+        var id: String { rawValue }
+        var pageMargins: Double {
+            switch self {
+            case .narrow: 0.5
+            case .normal: 1.0
+            case .wide: 1.6
+            }
+        }
+    }
+
+    var font: Font = .publisher
+    var spacing: Spacing = .normal
+    var margins: Margins = .normal
+    var justify = true
+    var hyphenate = true
+    var twoColumns = true
 }
 
 /// The reader's page theme (DOC-08, design/dark-pages.md).
@@ -153,14 +208,18 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
     /// The resolved theme (never `auto`); decides the highlight style.
     private var theme: EpubTheme
     private static let tintedHighlight: Decoration.Style.Id = "inkstead-highlight-tinted"
+    /// Turns pages from the edges and the arrow keys; kept so it stays bound.
+    private let adapter = DirectionalNavigationAdapter()
+    private var middleTap: InputObservableToken?
 
-    init(fileURL: URL, initial: EpubPosition?, fontScale: Double, theme: EpubTheme, scroll: Bool, events: EpubNavigatorEvents) {
+    init(fileURL: URL, initial: EpubPosition?, fontScale: Double, theme: EpubTheme, scroll: Bool, layout: EpubLayout, events: EpubNavigatorEvents) {
         self.fileURL = fileURL
         self.initial = initial
         self.theme = theme
         preferences = EPUBPreferences(fontSize: fontScale, scroll: scroll)
         self.events = events
         EpubNavigatorController.style(&preferences, theme)
+        EpubNavigatorController.lay(&preferences, layout)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -231,7 +290,12 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
             view.addSubview(navigator.view)
             navigator.didMove(toParent: self)
             // Tap the edges or press the arrow keys to turn pages.
-            DirectionalNavigationAdapter().bind(to: navigator)
+            adapter.bind(to: navigator)
+            // The middle of the page shows and hides the bars (flow 4, ePub A2).
+            middleTap = navigator.addObserver(.tap { [weak self] _ in
+                self?.events?.middleTapped()
+                return false
+            })
             navigator.observeDecorationInteractions(inGroup: decorationGroup) { [weak self] event in
                 self?.events?.highlightTapped(id: event.decoration.id)
             }
@@ -251,12 +315,25 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
             }
         }
         walk(toc, level: 0)
-        let positions = (try? await publication.positions().get().count) ?? 0
+        let all = (try? await publication.positions().get()) ?? []
         let rtl = publication.metadata.readingProgression == .rtl
         events?.publicationOpened(
             title: publication.metadata.title ?? fileURL.deletingPathExtension().lastPathComponent,
-            toc: items, positionCount: positions, rightToLeft: rtl
+            toc: items, positionCount: all.count, rightToLeft: rtl
         )
+        var chapters: [EpubChapterPositions] = []
+        for (i, locator) in all.enumerated() {
+            let href = locator.href.string
+            if chapters.last?.href == href {
+                chapters[chapters.count - 1].count += 1
+            } else {
+                chapters.append(EpubChapterPositions(href: href, start: i + 1, count: 1))
+            }
+        }
+        events?.positionsCounted(chapters)
+        let author = publication.metadata.authors.map(\.name).filter { !$0.isEmpty }.joined(separator: ", ")
+        let cover = try? await publication.cover().get()
+        events?.detailsLoaded(author: author.isEmpty ? nil : author, cover: cover)
     }
 
     /// The saved position: a Readium locator when this app wrote it, else the chapter and progression.
@@ -283,6 +360,24 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
     }
 
     /// Readium's theme plus our page and text colors for `theme` (resolved, never `auto`).
+    /// Font, spacing, margins, alignment, hyphens and columns (flow 4, ePub A1).
+    private static func lay(_ preferences: inout EPUBPreferences, _ layout: EpubLayout) {
+        // The reader's spacing and alignment only apply over the book's own styles.
+        preferences.publisherStyles = false
+        switch layout.font {
+        case .publisher: preferences.fontFamily = nil
+        case .serif: preferences.fontFamily = .iowanOldStyle
+        case .sans: preferences.fontFamily = .sansSerif
+        case .dyslexia: preferences.fontFamily = .openDyslexic
+        case .arabic: preferences.fontFamily = FontFamily(rawValue: "Geeza Pro")
+        }
+        preferences.lineHeight = layout.spacing.lineHeight
+        preferences.pageMargins = layout.margins.pageMargins
+        preferences.textAlign = layout.justify ? .justify : .start
+        preferences.hyphens = layout.hyphenate
+        preferences.columnCount = layout.twoColumns ? .auto : .one
+    }
+
     private static func style(_ preferences: inout EPUBPreferences, _ theme: EpubTheme) {
         switch theme {
         case .auto, .light:
@@ -335,9 +430,10 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
         Task { _ = await navigator.goBackward() }
     }
 
-    func apply(fontScale: Double, theme: EpubTheme, scroll: Bool) {
+    func apply(fontScale: Double, theme: EpubTheme, scroll: Bool, layout: EpubLayout) {
         preferences.fontSize = fontScale
         Self.style(&preferences, theme)
+        Self.lay(&preferences, layout)
         preferences.scroll = scroll
         navigator?.submitPreferences(preferences)
         if theme != self.theme {
@@ -400,6 +496,29 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
     func navigator(_ navigator: Navigator, presentError error: NavigatorError) {
         events?.publicationFailed(error.localizedDescription)
     }
+
+    /// A footnote shows in the reader's popover instead of turning the page (flow 4, ePub A2).
+    func navigator(_ navigator: Navigator, shouldNavigateToNoteAt link: ReadiumShared.Link, content: String, referrer: String?) -> Bool {
+        let text = Self.plainText(html: content)
+        guard !text.isEmpty else { return true }
+        let mark = referrer.map { Self.plainText(html: $0) }.flatMap { $0.isEmpty ? nil : $0 }
+        events?.footnoteTapped(text: text, mark: mark, href: link.href)
+        return false
+    }
+
+    /// The text of a bit of HTML, without the tags.
+    static func plainText(html: String) -> String {
+        guard let data = html.data(using: .utf8),
+              let attributed = try? NSAttributedString(
+                  data: data,
+                  options: [.documentType: NSAttributedString.DocumentType.html, .characterEncoding: String.Encoding.utf8.rawValue],
+                  documentAttributes: nil
+              ) else {
+            return html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return attributed.string.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 }
 
 #else
@@ -408,7 +527,7 @@ final class EpubNavigatorController: UIViewController, EpubNavigating, EPUBNavig
 final class EpubNavigatorController: UIViewController, EpubNavigating {
     private weak var events: EpubNavigatorEvents?
 
-    init(fileURL: URL, initial: EpubPosition?, fontScale: Double, theme: EpubTheme, scroll: Bool, events: EpubNavigatorEvents) {
+    init(fileURL: URL, initial: EpubPosition?, fontScale: Double, theme: EpubTheme, scroll: Bool, layout: EpubLayout, events: EpubNavigatorEvents) {
         self.events = events
         super.init(nibName: nil, bundle: nil)
     }
@@ -428,7 +547,7 @@ final class EpubNavigatorController: UIViewController, EpubNavigating {
     func go(toHighlight highlight: DocHighlight) {}
     func goForward() {}
     func goBackward() {}
-    func apply(fontScale: Double, theme: EpubTheme, scroll: Bool) {}
+    func apply(fontScale: Double, theme: EpubTheme, scroll: Bool, layout: EpubLayout) {}
     func show(_ highlights: [DocHighlight]) {}
 }
 #endif

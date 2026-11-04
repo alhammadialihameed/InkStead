@@ -4,6 +4,21 @@ import PDFKit
 import SwiftUI
 import UIKit
 
+/// PDFKit's view without its own edit menu: the reader shows the selection
+/// menu of flow 4 (Mark A1) instead, with Copy and Look up in it.
+final class ReaderPDFView: PDFView {
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        false
+    }
+
+    override func buildMenu(with builder: any UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        builder.remove(menu: .lookup)
+        builder.remove(menu: .standardEdit)
+        builder.remove(menu: .share)
+    }
+}
+
 /// PDFKit's view with our layer on every page: highlights, search hits, ink
 /// and form fields (DOC-01 to DOC-04, DOC-14, DOC-15).
 ///
@@ -11,7 +26,7 @@ import UIKit
 /// text selection; the overlay of each visible page comes from
 /// `pageOverlayViewProvider`, so only pages on screen load their ink.
 final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProvider {
-    let pdfView = PDFView()
+    let pdfView: PDFView = ReaderPDFView()
     private let model: PDFReaderModel
     private var overlays: [ObjectIdentifier: PDFPageOverlayView] = [:]
     private var observers: [NSObjectProtocol] = []
@@ -194,6 +209,21 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         guard !isResizing else { return }
         stableAnchor = centerAnchor()
         pageChanged()
+        if model.textSelection != nil { updateSelectionFrame() }
+    }
+
+    /// Where the selection is in this view, for the selection menu.
+    private func updateSelectionFrame() {
+        guard model.textSelection != nil, let selection = pdfView.currentSelection else {
+            if model.selectionFrame != nil { model.selectionFrame = nil }
+            return
+        }
+        var frame = CGRect.null
+        for page in selection.pages {
+            frame = frame.union(pdfView.convert(selection.bounds(for: page), from: page))
+        }
+        let shown = frame.isNull ? nil : convert(frame, from: pdfView)
+        if model.selectionFrame != shown { model.selectionFrame = shown }
     }
 
     /// The anchored spot back in the middle of the view, by scrolling by
@@ -259,6 +289,7 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         }
         let sorted = parts.values.sorted { $0.page < $1.page }
         model.textSelection = sorted.isEmpty ? nil : PDFTextSelection(parts: sorted)
+        updateSelectionFrame()
     }
 
     @objc private func longPressed(_ recognizer: UILongPressGestureRecognizer) {

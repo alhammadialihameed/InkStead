@@ -79,9 +79,18 @@ final class PDFReaderModel {
         didSet {
             guard tool != oldValue else { return }
             if tool != .select { textSelection = nil; display?.clearTextSelection() }
+            if case .pen(let pen) = tool { lastPen = pen }
             display?.applyToolMode()
         }
     }
+    /// The pen the Annotate button picks up again (flow 4, Read A1).
+    private(set) var lastPen: InkTool = .ballpoint
+    /// The text selection on screen, in the reader view's space, so the
+    /// selection menu can sit next to it (flow 4, Mark A1).
+    var selectionFrame: CGRect?
+    /// The page before a jump from the sidebar, search or the scrubber, for
+    /// the "Back to page" pill (flow 4, Nav A4).
+    private(set) var backPage: Int?
     private(set) var styles: [InkTool: InkStyle]
     var eraserRadius: Float = 8
     var fingerDraws = false
@@ -214,7 +223,25 @@ final class PDFReaderModel {
         // away; that is not where the person stopped reading (item C1).
         guard !isClosing, index != currentPage, (0..<pageCount).contains(index) else { return }
         currentPage = index
+        if index == backPage { backPage = nil }
         UserDefaults.standard.set(index, forKey: Self.positionKey(path))
+    }
+
+    /// Goes to a page and offers the way back to where the reader was.
+    func jump(toPage page: Int) {
+        let from = currentPage
+        go(toPage: page)
+        if page != from { backPage = from }
+    }
+
+    func goBack() {
+        guard let page = backPage else { return }
+        backPage = nil
+        go(toPage: page)
+    }
+
+    func dismissBack() {
+        backPage = nil
     }
 
     func go(toPage page: Int) {
@@ -235,7 +262,54 @@ final class PDFReaderModel {
 
     /// The outline entry the current page falls in.
     var currentSection: DocOutlineItem? {
-        outline.last { ($0.page ?? Int.max) <= currentPage }
+        section(forPage: currentPage)
+    }
+
+    func section(forPage page: Int) -> DocOutlineItem? {
+        outline.last { ($0.page ?? Int.max) <= page }
+    }
+
+    /// The top-level outline entry a page falls in.
+    func chapter(forPage page: Int) -> DocOutlineItem? {
+        outline.last { $0.level == 0 && ($0.page ?? Int.max) <= page }
+    }
+
+    /// The pages of a top-level entry: up to the next top-level entry.
+    func pages(of chapter: DocOutlineItem) -> Range<Int> {
+        let start = chapter.page ?? 0
+        let end = outline.first { $0.level == 0 && $0.index > chapter.index && ($0.page ?? 0) > start }?.page ?? pageCount
+        return start..<max(start + 1, min(end, pageCount))
+    }
+
+    /// "Chapter 4" for an entry titled "4  Oscillations", else the title itself.
+    static func chapterName(_ title: String) -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespaces)
+        let number = trimmed.prefix { $0.isNumber }
+        guard !number.isEmpty, number.count < trimmed.count,
+              trimmed[trimmed.index(trimmed.startIndex, offsetBy: number.count)].isWhitespace else { return trimmed }
+        return L10n.tr("Chapter \(String(number))")
+    }
+
+    /// "Chapter 4 · Oscillations" for an entry titled "4  Oscillations".
+    static func chapterHeading(_ title: String) -> String {
+        let name = chapterName(title)
+        let trimmed = title.trimmingCharacters(in: .whitespaces)
+        guard name != trimmed else { return trimmed }
+        let rest = trimmed.drop { $0.isNumber }.trimmingCharacters(in: .whitespaces)
+        return rest.isEmpty ? name : name + " · " + rest
+    }
+
+    /// The page for a typed number or the PDF's own label such as "xii" (DOC-04).
+    func pageIndex(for entry: String) -> Int? {
+        let entry = entry.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !entry.isEmpty else { return nil }
+        if let number = Int(entry), (1...max(1, pageCount)).contains(number) { return number - 1 }
+        return (0..<pageCount).first { pdf.page(at: $0)?.label?.caseInsensitiveCompare(entry) == .orderedSame }
+    }
+
+    /// The page's own label ("xii", "112"), else its number.
+    func pageLabel(_ page: Int) -> String {
+        pdf.page(at: page)?.label ?? String(page + 1)
     }
 
     // MARK: Ink
@@ -460,6 +534,7 @@ final class PDFReaderModel {
 
     func show(_ hit: DocSearchHit) {
         guard let page = hit.page else { return }
+        if page != currentPage, backPage == nil { backPage = currentPage }
         focusedHit = hit
         display?.go(toPage: page, rect: InkGeometry.union(hit.rects))
         display?.refreshOverlays(pages: [page])
@@ -467,6 +542,7 @@ final class PDFReaderModel {
 
     func show(_ highlight: DocHighlight) {
         guard let page = highlight.page else { return }
+        if page != currentPage { backPage = currentPage }
         display?.go(toPage: page, rect: highlight.bounds)
     }
 
@@ -619,6 +695,49 @@ final class PDFReaderModel {
         item["public.utf8-plain-text"] = text.isEmpty ? link : "\(text)\n\(link)"
         UIPasteboard.general.items = [item]
         toast = L10n.tr("Copied with a link to p. \(area.page + 1)")
+    }
+
+    // MARK: Pages menu (flow 4, Nav A2)
+
+    /// The page with its ink as a picture on the clipboard.
+    func copyPageImage(_ page: Int) {
+        guard let pdfPage = pdf.page(at: page) else { return }
+        let size = pageSpace(pdfPage).visibleSize
+        let area = ExcerptArea(page: page, rect: CGRect(origin: .zero, size: size))
+        guard let png = excerptImage(area) else { return }
+        UIPasteboard.general.items = [["public.png": png, "public.utf8-plain-text": sourceLink(page: page)]]
+        toast = L10n.tr("Page \(page + 1) copied as an image")
+    }
+
+    /// The page alone as a PDF in a temporary folder, for the share sheet.
+    func exportPage(_ page: Int) -> URL? {
+        guard let pdfPage = pdf.page(at: page)?.copy() as? PDFPage else { return nil }
+        let single = PDFDocument()
+        single.insert(pdfPage, at: 0)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let name = L10n.tr("\(LibraryPath.stem(path)), p. \(page + 1)") + ".pdf"
+        let url = dir.appendingPathComponent(name)
+        return single.write(to: url) ? url : nil
+    }
+
+    // MARK: Flashcards (flow 4, Mark A1)
+
+    /// Adds `front::back` to `Flashcards/<document>.md`, the deck of this
+    /// document, with the link to the page on the next line. Study reads it.
+    @discardableResult
+    func addFlashcard(front: String, back: String, page: Int) -> Bool {
+        do {
+            let path = try FlashcardDeck.add(
+                library: library, deck: LibraryPath.stem(path),
+                front: front, back: back, source: sourceLink(page: page)
+            )
+            toast = L10n.tr("Card added to \(LibraryPath.stem(path))")
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
     }
 
     // MARK: Saving
@@ -861,5 +980,54 @@ final class MarginPDFPage: PDFPage {
 final class MarginDocumentDelegate: NSObject, PDFDocumentDelegate {
     func classForPage() -> AnyClass {
         MarginPDFPage.self
+    }
+}
+
+/// A deck file in the library's `Flashcards` folder, as the study screens
+/// read it: the deck tag on the first line, then one `front::back` per card.
+enum FlashcardDeck {
+    static let folder = "Flashcards"
+
+    /// Appends a card and returns the deck file's path.
+    static func add(library: LibraryBackend, deck: String, front: String, back: String, source: String) throws -> String {
+        let clean = { (text: String) in
+            text.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "::", with: ":")
+                .trimmingCharacters(in: .whitespaces)
+        }
+        if (try? library.item(folder)) == nil {
+            _ = try library.createFolder(in: "", name: folder)
+        }
+        let file = LibraryPath.join(folder, deck + ".md")
+        let path: String
+        let isNew: Bool
+        if (try? library.item(file)) != nil {
+            path = file
+            isNew = false
+        } else {
+            path = try library.createNote(in: folder, title: deck).path
+            isNew = true
+        }
+        let note = try library.openNote(path)
+        let text = note.text()
+        var add = ""
+        if isNew || text.isEmpty {
+            add += tag(for: deck) + "\n\n"
+        } else if !text.hasSuffix("\n") {
+            add += "\n"
+        }
+        add += "\(clean(front))::\(clean(back))\n\(source)\n\n"
+        if isNew {
+            try note.setText(add)
+        } else {
+            try note.replace(start: (text as NSString).length, length: 0, with: add)
+        }
+        try note.save()
+        return path
+    }
+
+    /// `#flashcards/Deck-name`: spaces become dashes, other marks are dropped.
+    static func tag(for deck: String) -> String {
+        let part = String(deck.map { $0.isWhitespace ? "-" : $0 }.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" })
+        return part.isEmpty ? "#flashcards" : "#flashcards/\(part)"
     }
 }

@@ -452,6 +452,8 @@ private struct ToolButton: View {
 /// The tray objects of flow 2, in the prototype's 34 by 100 grid (the same drawing as Android's).
 enum TrayGlyph {
     case ballpoint, fountain, pencil, highlighter, eraser, lasso, calligraphy, brush, softPaint, tape, shapes, text, laser, measure, space
+    /// The PDF reader's Excerpt pen (flow 4): a marker with a dashed frame over its tip.
+    case excerpt
 
     init?(_ icon: InkIcon) {
         switch icon {
@@ -475,7 +477,7 @@ enum TrayGlyph {
     }
 }
 
-private struct TrayObject: View {
+struct TrayObject: View {
     let glyph: TrayGlyph
     let color: Color
 
@@ -614,6 +616,12 @@ private struct TrayObject: View {
             }
             ctx.stroke(ticks, with: .color(Color(hex: 0x41494B)), lineWidth: 0.9)
             ctx.fill(rect(9, 64, 16, 3), with: ink)
+        case .excerpt:
+            ctx.fill(rect(10, 27, 14, 74), with: across(Self.barrel, 10, 14))
+            ctx.fill(rect(11, 14, 12, 14), with: ink)
+            ctx.stroke(rect(11, 2, 12, 9), with: ink, style: StrokeStyle(lineWidth: 1.4, dash: [2.4, 2]))
+            ctx.fill(rect(10, 42, 14, 3), with: ink)
+            ctx.fill(rect(12.4, 30, 1.3, 70), with: .color(Self.shine))
         case .space:
             ctx.fill(rect(10, 44, 14, 57), with: across(Self.barrel, 10, 14))
             var lines = Path()
