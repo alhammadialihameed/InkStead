@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDropdownMenu
@@ -107,7 +108,8 @@ fun SegmentedTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
             val on = i == selected
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                // 13 sp as in the prototype's tabs, so four of them fit the 300 dp panel.
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                 fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                 color = if (on) ink.accent else ink.onSurface,
                 textAlign = TextAlign.Center,

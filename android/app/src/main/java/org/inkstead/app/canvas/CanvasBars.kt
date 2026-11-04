@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -142,7 +143,8 @@ fun CanvasSelectionBar(
                         canvas.setPrefs(p)
                         CanvasPrefsStore(context).save(p)
                     },
-                    modifier = Modifier.widthIn(max = 190.dp),
+                    // As wide as its longer name, so large text never cuts a word.
+                    modifier = Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max),
                 )
                 Box(Modifier.padding(horizontal = 6.dp).size(width = 1.dp, height = 28.dp).background(ink.outline))
                 LabeledAction(R.drawable.ic_scissors, R.string.cv_cut, tag = "selectionCut", onClick = actions.onCut)

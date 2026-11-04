@@ -59,6 +59,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import org.inkstead.app.R
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Spacing
@@ -94,11 +95,13 @@ fun TemplatePicker(
     val ink = LocalInkColors.current
     var chosen by remember { mutableStateOf(templates.firstOrNull { it == initial } ?: templates.firstOrNull() ?: "blank") }
     var position by remember { mutableStateOf(AddPosition.AfterCurrent) }
-    InkDialog(onDismissRequest = onDismiss) {
+    // As wide as the prototype's sheet (840), not the platform's narrow dialog.
+    InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = ink.surfaceRaised,
             shape = RoundedCornerShape(22.dp),
             modifier = Modifier
+                .padding(Spacing.s6)
                 .widthIn(max = 840.dp)
                 .testTag("templatePicker"),
         ) {
