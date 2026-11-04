@@ -91,7 +91,8 @@ internal fun ReaderTitleBlock(context: String?, title: String, modifier: Modifie
         if (!context.isNullOrEmpty()) {
             Text(
                 context,
-                style = MaterialTheme.typography.labelMedium,
+                // A book's own words ("1 · Shadows and water") keep their direction in an Arabic app.
+                style = MaterialTheme.typography.labelMedium.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
                 color = ink.onSurfaceMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -100,7 +101,11 @@ internal fun ReaderTitleBlock(context: String?, title: String, modifier: Modifie
         }
         Text(
             title,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = org.inkstead.app.design.ReadingFont, fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = org.inkstead.app.design.ReadingFont,
+                fontWeight = FontWeight.SemiBold,
+                textDirection = androidx.compose.ui.text.style.TextDirection.Content,
+            ),
             color = ink.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -124,8 +129,18 @@ internal fun PageField(page: Int, count: Int, onClick: () -> Unit) {
             .padding(horizontal = 14.dp)
             .testTag("pageField"),
     ) {
-        Text(page.toString(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink.onSurface)
-        Text(" / $count", style = MaterialTheme.typography.titleSmall, color = ink.onSurfaceMuted)
+        // One text, so "112 / 486" keeps its order in right-to-left layouts too.
+        Text(
+            androidx.compose.ui.text.buildAnnotatedString {
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = ink.onSurface))
+                append(page.toString())
+                pop()
+                pushStyle(androidx.compose.ui.text.SpanStyle(color = ink.onSurfaceMuted))
+                append(" / $count")
+                pop()
+            },
+            style = MaterialTheme.typography.titleSmall.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+        )
     }
 }
 

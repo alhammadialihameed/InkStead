@@ -943,7 +943,8 @@ private fun TextDisplayPanel(settings: ReaderSettings, onChange: (ReaderSettings
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                    modifier = Modifier.width(52.dp).testTag("fontPercent"),
+                    maxLines = 1,
+                    modifier = Modifier.widthIn(min = 52.dp).testTag("fontPercent"),
                 )
             }
             PanelLabel(stringResource(R.string.reader_font))

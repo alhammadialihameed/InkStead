@@ -30,7 +30,6 @@
     <string name="reader_copy_page_image">نسخ الصفحة كصورة</string>
     <string name="reader_export_page">تصدير الصفحة</string>
     <string name="reader_no_bookmarks">لا إشارات مرجعية بعد</string>
-    <string name="reader_open">فتح</string>
     <plurals name="reader_notes_kept">
         <item quantity="zero">لا ملاحظات، محفوظة بجانب ملف PDF</item>
         <item quantity="one">ملاحظة واحدة، محفوظة بجانب ملف PDF</item>

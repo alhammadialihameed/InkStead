@@ -365,6 +365,8 @@ export struct PdfReader {
         .padding({ left: Spacing.s3, right: Spacing.s3 })
         .borderRadius(Radius.m)
         .backgroundColor(this.c().surfaceSunken)
+        // "112 / 486" keeps its order in right-to-left layouts.
+        .direction(Direction.Ltr)
         .accessibilityGroup(true)
         .accessibilityText($r('app.string.reader_page_field_label', this.page + 1, this.pageCount))
         .onClick(() => {

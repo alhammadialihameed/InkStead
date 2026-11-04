@@ -113,7 +113,6 @@ internal fun PdfSidebar(
     onTab: (PdfPanel) -> Unit,
     onEditHighlight: (Highlight) -> Unit,
     onPageMenu: (page: Int, action: PageAction) -> Unit,
-    onOpenNotesFile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ink = LocalInkColors.current
@@ -137,7 +136,7 @@ internal fun PdfSidebar(
                         PageGrid(session, item, onPageMenu)
                     }
                     PdfPanel.Bookmarks -> BookmarkList(session)
-                    PdfPanel.Notes -> NotesList(session, item, onEditHighlight, onOpenNotesFile)
+                    PdfPanel.Notes -> NotesList(session, item, onEditHighlight)
                 }
             }
         }
@@ -552,7 +551,7 @@ private fun BookmarkList(session: PdfSession) {
  * and at the foot the `.md` file they are kept in, with Open.
  */
 @Composable
-private fun NotesList(session: PdfSession, item: LibraryItem, onEdit: (Highlight) -> Unit, onOpenFile: () -> Unit) {
+private fun NotesList(session: PdfSession, item: LibraryItem, onEdit: (Highlight) -> Unit) {
     val ink = LocalInkColors.current
     var colors by rememberSaveable { mutableStateOf(emptySet<String>()) }
     val all = session.highlights.filter { it.page != null }
@@ -640,7 +639,8 @@ private fun NotesList(session: PdfSession, item: LibraryItem, onEdit: (Highlight
             }
         }
         HorizontalDivider(color = ink.outline)
-        // The file the notes live in, next to the PDF (DOC-07).
+        // The file the notes live in, next to the PDF (DOC-07). The library keeps it out of the
+        // note list and the editor cannot open it, so the card names it without an Open button.
         val count = all.size
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -667,9 +667,6 @@ private fun NotesList(session: PdfSession, item: LibraryItem, onEdit: (Highlight
                     style = MaterialTheme.typography.bodySmall,
                     color = ink.onSurfaceMuted,
                 )
-            }
-            androidx.compose.material3.OutlinedButton(onClick = onOpenFile, modifier = Modifier.testTag("openNotesFile")) {
-                Text(stringResource(R.string.reader_open), color = ink.onSurface)
             }
         }
     }

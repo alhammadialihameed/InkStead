@@ -31,7 +31,6 @@
     <string name="reader_copy_page_image">Copy page as image</string>
     <string name="reader_export_page">Export page</string>
     <string name="reader_no_bookmarks">No bookmarks yet</string>
-    <string name="reader_open">Open</string>
     <plurals name="reader_notes_kept">
         <item quantity="one">%d note, kept next to the PDF</item>
         <item quantity="other">%d notes, kept next to the PDF</item>

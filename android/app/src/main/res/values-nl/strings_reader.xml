@@ -30,7 +30,6 @@
     <string name="reader_copy_page_image">Pagina kopiëren als afbeelding</string>
     <string name="reader_export_page">Pagina exporteren</string>
     <string name="reader_no_bookmarks">Nog geen bladwijzers</string>
-    <string name="reader_open">Openen</string>
     <plurals name="reader_notes_kept">
         <item quantity="one">%d notitie, bewaard naast de pdf</item>
         <item quantity="other">%d notities, bewaard naast de pdf</item>
