@@ -72,6 +72,11 @@ struct PhoneRootView: View {
         .modifier(CollabSheetModifier(store: store))
         // M6: `inkstead://tasks` shows the Tasks tab.
         .onChange(of: KnowledgeActions.shared.tasksRevision) { _, _ in tab = .tasks }
+        .onChange(of: store.sectionRequest) { _, section in
+            guard let section else { return }
+            store.sectionRequest = nil
+            if section == .voiceNotes { tab = .voice }
+        }
         .onChange(of: store.folderRequest) { _, folder in
             guard let folder else { return }
             store.folderRequest = nil

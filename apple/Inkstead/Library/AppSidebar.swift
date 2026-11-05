@@ -27,6 +27,9 @@ struct AppSidebar: View {
     @Environment(\.inkColors) private var colors
 
     @State private var showsTags = true
+    /// Flow 1: the counts beside Pinned and All notes, from what the
+    /// library lists anyway (the pinned items, the items of All notes).
+    @State private var counts: [LibrarySection: Int] = [:]
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -62,6 +65,16 @@ struct AppSidebar: View {
         }
         .toolbarBackground(colors.surfaceSunken, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: store.revision) {
+            guard let backend = store.backend else { return }
+            let box = UncheckedSendable(backend)
+            counts = await Task.detached(priority: .utility) { () -> [LibrarySection: Int] in
+                [
+                    .pinned: (try? box.value.pinnedItems().count) ?? 0,
+                    .allNotes: (try? box.value.listFolder("", sort: SortSpec()).count) ?? 0,
+                ]
+            }.value
+        }
     }
 
     private var syncCard: some View {
@@ -71,8 +84,20 @@ struct AppSidebar: View {
     private func group(_ sections: [LibrarySection]) -> some View {
         VStack(spacing: 2) {
             ForEach(sections) { section in
-                SidebarRow(section: section, isSelected: selection == .section(section)) { onSelect(.section(section)) }
+                SidebarRow(section: section, isSelected: selection == .section(section), count: count(section)) {
+                    onSelect(.section(section))
+                }
             }
+        }
+    }
+
+    /// All notes always shows its count (0 too, as in the design); Pinned
+    /// only when something is pinned.
+    private func count(_ section: LibrarySection) -> Int? {
+        switch section {
+        case .allNotes: counts[.allNotes]
+        case .pinned: counts[.pinned].flatMap { $0 > 0 ? $0 : nil }
+        default: nil
         }
     }
 
@@ -205,6 +230,11 @@ private struct SidebarFolderRow: View {
                             .font(.subheadline.weight(.medium))
                             .lineLimit(wrappingAtLargeSizes: 1)
                         Spacer(minLength: 0)
+                        if folder.childCount > 0 {
+                            Text(folder.childCount, format: .number.locale(AppSettings.shared.locale))
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(colors.onSurfaceMuted)
+                        }
                     }
                     .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
                     .padding(.trailing, Tokens.Spacing.s3)
@@ -303,7 +333,16 @@ private struct SidebarTagRow: View {
 struct SidebarRow: View {
     let section: LibrarySection
     let isSelected: Bool
+    /// Flow 1: the number of items beside the name, when known.
+    var count: Int?
     let action: () -> Void
+
+    init(section: LibrarySection, isSelected: Bool, count: Int? = nil, action: @escaping () -> Void) {
+        self.section = section
+        self.isSelected = isSelected
+        self.count = count
+        self.action = action
+    }
 
     @Environment(\.inkColors) private var colors
     /// The icon's slot grows with the text, so a large icon never covers the name.
@@ -319,6 +358,11 @@ struct SidebarRow: View {
                     .font(.subheadline.weight(.medium))
                     .lineLimit(wrappingAtLargeSizes: 1)
                 Spacer(minLength: 0)
+                if let count {
+                    Text(count, format: .number.locale(AppSettings.shared.locale))
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
             }
             .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
             .padding(.horizontal, Tokens.Spacing.s3)

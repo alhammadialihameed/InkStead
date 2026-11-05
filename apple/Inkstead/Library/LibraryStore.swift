@@ -84,6 +84,13 @@ final class LibraryStore {
     var hidesTabsPill = false
     /// A folder to show, from the quick switcher; the shell navigates to it.
     var folderRequest: String?
+    /// A place to show (flow 1: Record opens Voice notes); the shell
+    /// navigates to it.
+    var sectionRequest: LibrarySection?
+    /// The import sheet of flow 1, while it shows.
+    var importSheet: ImportSheetRequest?
+    /// The import the sheet started; it keeps running when the sheet closes.
+    var importRun: ImportRun?
 
     // Sync (M2b); the methods are in Sync/LibraryStore+Sync.swift.
 
