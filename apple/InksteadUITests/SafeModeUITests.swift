@@ -13,8 +13,21 @@ final class SafeModeUITests: XCTestCase {
 
     @MainActor
     func testTwoEarlyCrashesStartSafeMode() throws {
+        // Xcode reports the crashes this test makes on purpose as failures,
+        // seconds later, while the test waits for safe mode. Only those.
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        options.issueMatcher = { $0.compactDescription.hasSuffix("org.inkstead.app crashed") }
+        XCTExpectFailure("the app crashes twice on purpose", options: options)
+
         let app = XCUIApplication()
         let base = ["-privacy.crashReports", "ask"] + UITestLaunch.fresh(keepCrashes: true)
+
+        // The first launch after an install sometimes ran on without
+        // crashing; one plain launch first.
+        app.launchArguments = base + ["-crash.reset"]
+        app.launch()
+        app.terminate()
 
         for (n, extra) in [["-crash.reset"], []].enumerated() {
             app.launchArguments = base + extra + ["-crash.injectAtLaunch"]
