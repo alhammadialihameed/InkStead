@@ -47,6 +47,8 @@ import { defaultRuler } from '../canvas/ToolsMath';
 import { AppSettings } from '../common/AppSettings';
 import { Breakpoints } from '../common/Breakpoints';
 import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
+import { panelAtEnd, popoverSide, PopoverSide, TipId, WritingHand } from '../common/Onboarding';
+import { i18n } from '@kit.LocalizationKit';
 import { InkIcon } from '../components/InkIcon';
 import { NamePrompt } from '../components/Overlays';
 import { appLibrary, builtinTemplates } from '../core/CoreBridge';
@@ -203,6 +205,11 @@ export struct NotebookEditor {
 
   // Panels and sheets
   @State panelOpen: boolean = false;
+  // Flow 11: the writing hand moves the panel and the pop-ups; tips; the first-open hint.
+  @StorageProp('inkstead.writingHand') hand: WritingHand = DeviceSettings.writingHand();
+  @State tip: string = '';
+  @State firstHint: boolean = false;
+  private firstHintShown: boolean = false;
   @State sideTab: string = 'pages';
   @State overviewSheet: boolean = false;
   @State paperSheet: boolean = false;
@@ -349,6 +356,7 @@ export struct NotebookEditor {
   }
 
   aboutToDisappear(): void {
+    DeviceSettings.tips.dismiss();
     SyncCenter.removeDocumentListener(this.remoteListener);
     WindowSync.remove(this.windowListener);
     clearTimeout(this.windowTimer);
@@ -900,25 +908,8 @@ export struct NotebookEditor {
         }
 
         Row() {
-          if (this.usesPanel() && this.panelOpen && !this.focus) {
-            Column() {
-              this.sidebar(1)
-            }
-            .width(PANEL_WIDTH)
-            .height('100%')
-            .transition(InkMotion.slide(TransitionEdge.START, Motion.panel))
-            Divider().vertical(true).color(this.c().outline)
-          } else if (this.usesPanel() && !this.focus && !this.readMode) {
-            // The page strip stands in for the closed panel (flow 2, Writing A3).
-            PageStrip({
-              controller: this.controller,
-              pages: this.pages,
-              currentIndex: this.pageIndex,
-              onOpen: (i: number) => this.controller?.openPageAt(i),
-              onAdd: () => this.openAddPage()
-            })
-              .transition(InkMotion.fade(Motion.panel))
-            Divider().vertical(true).color(this.c().outline)
+          if (!this.panelAtEnd()) {
+            this.sidePanel()
           }
 
           Stack({ alignContent: Alignment.Bottom }) {
@@ -1004,8 +995,15 @@ export struct NotebookEditor {
               .zIndex(2)
             }
 
+            // Flow 11: the first new notebook says where to write, until its first stroke.
+            if (this.firstHint && !this.focus && !this.readMode) {
+              this.firstNotebookHint()
+            }
             if (!this.readMode) {
               Column({ space: Spacing.s3 }) {
+                if (this.tip.length > 0) {
+                  this.tipBubble()
+                }
                 this.toolPanels()
                 if (this.trayPosition() === 'floating') {
                   this.tray(false)
@@ -1076,6 +1074,9 @@ export struct NotebookEditor {
             .width(CARD_PANEL_WIDTH)
             .height('100%')
             .padding(Spacing.s2)
+          }
+          if (this.panelAtEnd()) {
+            this.sidePanel()
           }
         }
         .layoutWeight(1)
@@ -1698,7 +1699,23 @@ export struct NotebookEditor {
 
   @Builder
   toolPanels() {
-    if (this.penBoxOpen) {
+    if (this.penBoxOpen && this.popover() === 'center') {
+      this.penBox()
+    } else if (this.penBoxOpen) {
+      // Flow 11 (UI-06): the pen box on the side away from the writing hand.
+      Row() {
+        this.penBox()
+      }
+      .width('100%')
+      .direction(Direction.Ltr)
+      .justifyContent(this.popover() === 'left' ? FlexAlign.Start : FlexAlign.End)
+    }
+    this.otherToolPanels()
+  }
+
+  @Builder
+  penBox() {
+    Column() {
       PenBox({
         panelWidth: this.breakpoint === Breakpoints.SM ? 328 : 620,
         tool: this.penToolForBox(),
@@ -1736,6 +1753,11 @@ export struct NotebookEditor {
         }
       })
     }
+    .direction(Direction.Auto)
+  }
+
+  @Builder
+  otherToolPanels() {
     if (this.eraserOpen) {
       EraserPanel({
         partial: this.eraserPartial,
@@ -2026,6 +2048,9 @@ export struct NotebookEditor {
     this.penBoxOpen = false;
     this.eraserOpen = false;
     this.toolPanel = '';
+    if (t === 'lasso') {
+      this.offerTip('lassoDrag');
+    }
   }
 
   private togglePanel(panel: string): void {
@@ -2653,6 +2678,174 @@ export struct NotebookEditor {
     this.handle.redraw();
   }
 
+  /** Flow 11 (UI-06): the panel sits on the side away from the writing hand. */
+  private panelAtEnd(): boolean {
+    let rtl = false;
+    try {
+      rtl = i18n.isRTL(i18n.System.getAppPreferredLanguage());
+    } catch (e) {
+      rtl = false;
+    }
+    return panelAtEnd(this.hand, rtl);
+  }
+
+  private popover(): PopoverSide {
+    return popoverSide(this.hand);
+  }
+
+  @Builder
+  sidePanel() {
+    if (this.usesPanel() && this.panelOpen && !this.focus) {
+      if (this.panelAtEnd()) {
+        Divider().vertical(true).color(this.c().outline)
+      }
+      Column() {
+        this.sidebar(1)
+      }
+      .width(PANEL_WIDTH)
+      .height('100%')
+      .transition(InkMotion.slide(this.panelAtEnd() ? TransitionEdge.END : TransitionEdge.START, Motion.panel))
+      if (!this.panelAtEnd()) {
+        Divider().vertical(true).color(this.c().outline)
+      }
+    } else if (this.usesPanel() && !this.focus && !this.readMode) {
+      if (this.panelAtEnd()) {
+        Divider().vertical(true).color(this.c().outline)
+      }
+      // The page strip stands in for the closed panel (flow 2, Writing A3).
+      PageStrip({
+        controller: this.controller,
+        pages: this.pages,
+        currentIndex: this.pageIndex,
+        onOpen: (i: number) => this.controller?.openPageAt(i),
+        onAdd: () => this.openAddPage()
+      })
+        .transition(InkMotion.fade(Motion.panel))
+      if (!this.panelAtEnd()) {
+        Divider().vertical(true).color(this.c().outline)
+      }
+    }
+  }
+
+  private offerTip(id: TipId): void {
+    if (DeviceSettings.tips.offer(id)) {
+      this.tip = id;
+    }
+  }
+
+  private dismissTip(): void {
+    DeviceSettings.tips.dismiss();
+    this.tip = '';
+  }
+
+  /** "Write anywhere on the page." while the first new notebook has no stroke yet. */
+  private updateFirstHint(pages: number, strokes: number): void {
+    if (this.firstHintShown && strokes > 0) {
+      DeviceSettings.finishFirstNotebookHint();
+      this.firstHint = false;
+      return;
+    }
+    const show = DeviceSettings.firstNotebookHint() && DeviceSettings.tips.on() && pages === 1 && strokes === 0;
+    if (show) {
+      this.firstHintShown = true;
+    }
+    this.firstHint = show;
+  }
+
+  @Builder
+  firstNotebookHint() {
+    Row({ space: Spacing.s2 }) {
+      InkIcon({ path: IconPaths.pencil, iconSize: 16, color: this.c().onSurfaceMuted })
+      Text($r('app.string.first_notebook_hint'))
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+    }
+    .padding({ left: 14, right: 14, top: 9, bottom: 9 })
+    .borderRadius(20)
+    .border({ width: 1, color: this.c().outline })
+    .backgroundColor(this.c().surfaceRaised)
+    .shadow({ radius: 6, color: '#1F000000', offsetY: 2 })
+    .position({ x: '50%', y: 48 })
+    .markAnchor({ x: '50%', y: 0 })
+    .hitTestBehavior(HitTestMode.Transparent)
+    .accessibilityLevel('yes')
+    .id('firstNotebookHint')
+  }
+
+  /** A contextual tip (flow 11): the dark bubble with "Got it" and "Turn off tips", over the tray. */
+  @Builder
+  tipBubble() {
+    Column() {
+      Column({ space: Spacing.s2 }) {
+        Row({ space: Spacing.s3 }) {
+          Stack() {
+            InkIcon({ path: this.tip === 'lassoDrag' ? IconPaths.lasso : IconPaths.undo, iconSize: 18, color: '#7FD3DF' })
+          }
+          .width(32)
+          .height(32)
+          .borderRadius(9)
+          .backgroundColor('#2A3A3D')
+          Column({ space: 2 }) {
+            Text(this.tip === 'lassoDrag' ? $r('app.string.tip_lasso_title') : $r('app.string.tip_undo_title'))
+              .fontSize(TypeSize.callout)
+              .fontWeight(FontWeights.headline)
+              .fontColor('#FFFFFF')
+            Text(this.tip === 'lassoDrag' ? $r('app.string.tip_lasso_line') : $r('app.string.tip_undo_line'))
+              .fontSize(TypeSize.footnote)
+              .fontColor('#B9C6C8')
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          Button({ type: ButtonType.Circle }) {
+            InkIcon({ path: IconPaths.close, iconSize: 16, color: '#B9C6C8' })
+          }
+          .width(40)
+          .height(40)
+          .backgroundColor(Color.Transparent)
+          .accessibilityText($r('app.string.tip_dismiss'))
+          .onClick(() => this.dismissTip())
+          .id('tipClose')
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Top)
+        Row() {
+          Button($r('app.string.tip_got_it'))
+            .fontSize(TypeSize.callout)
+            .fontColor('#152022')
+            .backgroundColor('#FFFFFF')
+            .height(40)
+            .onClick(() => this.dismissTip())
+            .id('tipGotIt')
+          Blank()
+          Button($r('app.string.tip_turn_off'))
+            .fontSize(TypeSize.callout)
+            .fontColor('#FFFFFF')
+            .backgroundColor(Color.Transparent)
+            .height(40)
+            .onClick(() => {
+              DeviceSettings.tips.setOn(false);
+              this.tip = '';
+              this.toast($r('app.string.toast_tips_off_bubble'));
+            })
+            .id('tipTurnOff')
+        }
+        .width('100%')
+      }
+      .width(340)
+      .padding({ left: 14, right: 8, top: 12, bottom: 10 })
+      .borderRadius(16)
+      .backgroundColor('#152022')
+      .shadow({ radius: 16, color: '#33000000', offsetY: 4 })
+      Path()
+        .width(18)
+        .height(9)
+        .commands(`M0 0 L${vp2px(18)} 0 L${vp2px(9)} ${vp2px(9)} Z`)
+        .fill('#152022')
+    }
+    .id('tip-' + this.tip)
+  }
+
   private syncState(): void {
     const c = this.controller;
     if (c === undefined) {
@@ -2660,8 +2853,16 @@ export struct NotebookEditor {
     }
     this.pages = c.pages.slice();
     this.pageIndex = c.pageIndex;
+    // Flow 11: after the first eraser stroke a two-finger tap undoes; an undo ends that tip.
+    if (this.tool === 'eraser' && c.canUndo && !this.canUndo && AppSettings.twoFingerTap() === 'undo') {
+      this.offerTip('twoFingerUndo');
+    }
+    if (this.tip === 'twoFingerUndo' && c.canRedo) {
+      this.dismissTip();
+    }
     this.canUndo = c.canUndo;
     this.canRedo = c.canRedo;
+    this.updateFirstHint(c.pages.length, c.strokes.length);
     this.readMode = c.canvas.readMode;
     this.pageLocked = c.canvas.pageLocked;
     this.isBoard = c.canvas.pageKind === 'whiteboard';

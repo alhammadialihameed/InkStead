@@ -2571,6 +2571,194 @@
     {
       "name": "audio_state_paused",
       "value": "متوقف مؤقتًا · اضغط «متابعة» للاستمرار"
+    },
+    {
+      "name": "onb_step",
+      "value": "الخطوة %d من %d"
+    },
+    {
+      "name": "onb_skip",
+      "value": "تخطٍّ"
+    },
+    {
+      "name": "hand_title",
+      "value": "بأي يد تكتب؟"
+    },
+    {
+      "name": "hand_body",
+      "value": "جرّب قلمك في الأسفل. يستطيع Inkstead أن يقترح يدًا من مكان استناد راحة يدك."
+    },
+    {
+      "name": "hand_left",
+      "value": "اليد اليسرى"
+    },
+    {
+      "name": "hand_right",
+      "value": "اليد اليمنى"
+    },
+    {
+      "name": "hand_suggested",
+      "value": "مقترحة"
+    },
+    {
+      "name": "hand_strip_label",
+      "value": "شريط تجربة · لا يُحفظ"
+    },
+    {
+      "name": "hand_strip_a11y",
+      "value": "شريط تجربة. اكتب هنا لتجربة قلمك. يمكنك تخطيه."
+    },
+    {
+      "name": "hand_strip_pen",
+      "value": "اكتب هنا بقلمك"
+    },
+    {
+      "name": "hand_strip_finger",
+      "value": "اكتب هنا بإصبعك"
+    },
+    {
+      "name": "hand_clear",
+      "value": "مسح"
+    },
+    {
+      "name": "hand_hint_palm",
+      "value": "أرِح يدك على الشاشة وأنت تكتب. يتجاهل Inkstead راحة يدك."
+    },
+    {
+      "name": "hand_hint_right",
+      "value": "اليد اليمنى: تُفتح القوائم والنوافذ المنبثقة على اليسار، بعيدًا عن يدك."
+    },
+    {
+      "name": "hand_hint_left",
+      "value": "اليد اليسرى: تُفتح القوائم والنوافذ المنبثقة على اليمين، بعيدًا عن يدك."
+    },
+    {
+      "name": "hand_guess_right",
+      "value": "استندت راحة يدك يمين القلم، لذا نقترح اليد اليمنى. اضغط على يد للتأكيد."
+    },
+    {
+      "name": "hand_guess_left",
+      "value": "استندت راحة يدك يسار القلم، لذا نقترح اليد اليسرى. اضغط على يد للتأكيد."
+    },
+    {
+      "name": "hand_pen",
+      "value": "قلمك"
+    },
+    {
+      "name": "hand_pen_pressure_tilt",
+      "value": "الضغط والإمالة يعملان"
+    },
+    {
+      "name": "hand_pen_pressure",
+      "value": "الضغط يعمل"
+    },
+    {
+      "name": "hand_no_pen",
+      "value": "لا قلم؟"
+    },
+    {
+      "name": "hand_finger",
+      "value": "الكتابة بإصبعك"
+    },
+    {
+      "name": "hand_finger_detail",
+      "value": "إصبعان للتمرير"
+    },
+    {
+      "name": "hand_use_pen",
+      "value": "استخدام قلم"
+    },
+    {
+      "name": "settings_writing_hand",
+      "value": "يد الكتابة"
+    },
+    {
+      "name": "settings_hand_not_set",
+      "value": "غير محددة، لذا اليمنى"
+    },
+    {
+      "name": "settings_hand_left_detail",
+      "value": "تُفتح القوائم والنوافذ المنبثقة على اليمين."
+    },
+    {
+      "name": "settings_hand_right_detail",
+      "value": "تُفتح القوائم والنوافذ المنبثقة على اليسار."
+    },
+    {
+      "name": "settings_show_tips",
+      "value": "عرض النصائح"
+    },
+    {
+      "name": "settings_show_tips_detail",
+      "value": "نصيحة واحدة في كل مرة، عند أول لقاء بميزة. نصيحة واحدة على الأكثر في كل مرة تفتح فيها التطبيق."
+    },
+    {
+      "name": "settings_reset_tips",
+      "value": "إعادة تعيين النصائح"
+    },
+    {
+      "name": "settings_reset_tips_detail",
+      "value": "تعود النصائح التي رأيتها واحدة تلو الأخرى."
+    },
+    {
+      "name": "settings_reset_tips_button",
+      "value": "إعادة تعيين"
+    },
+    {
+      "name": "toast_tips_off",
+      "value": "النصائح متوقفة"
+    },
+    {
+      "name": "toast_tips_on",
+      "value": "النصائح مفعّلة. واحدة في كل مرة، حين تلتقي بشيء جديد."
+    },
+    {
+      "name": "toast_tips_reset",
+      "value": "أُعيد تعيين النصائح. ستعود واحدة تلو الأخرى."
+    },
+    {
+      "name": "toast_tips_off_bubble",
+      "value": "النصائح متوقفة. فعّلها من جديد في الإعدادات › عام."
+    },
+    {
+      "name": "tip_undo_title",
+      "value": "اضغط بإصبعين للتراجع"
+    },
+    {
+      "name": "tip_undo_line",
+      "value": "يعمل مع كل الأدوات، لا الممحاة وحدها. جرّبه الآن."
+    },
+    {
+      "name": "tip_lasso_title",
+      "value": "أحِط الحبر بالحبل ثم اسحبه"
+    },
+    {
+      "name": "tip_lasso_line",
+      "value": "اضغط على التحديد للنسخ واللون وصنع بطاقة."
+    },
+    {
+      "name": "tip_got_it",
+      "value": "فهمت"
+    },
+    {
+      "name": "tip_turn_off",
+      "value": "إيقاف النصائح"
+    },
+    {
+      "name": "tip_dismiss",
+      "value": "إغلاق النصيحة"
+    },
+    {
+      "name": "first_notebook_hint",
+      "value": "اكتب في أي مكان على الصفحة. يُحفظ ما تكتبه أولًا بأول."
+    },
+    {
+      "name": "syn_hand",
+      "value": "أعسر، أيمن، يد، جهة"
+    },
+    {
+      "name": "syn_tips",
+      "value": "تلميحات، مساعدة، نصائح، جولة"
     }
   ]
 }

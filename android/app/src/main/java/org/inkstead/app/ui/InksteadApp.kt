@@ -331,6 +331,13 @@ private fun AppFrameBody(
     // folder, in front (SYN-02); AppSync does that for the whole app, so a language, theme or
     // rotation change (a new activity) leaves sync running.
     LaunchedEffect(repository) { org.inkstead.app.sync.AppSync.prepareOnce(repository, context.applicationContext) }
+    // Flow 11: the first time a long reindex shows in the sidebar, say the library can be used.
+    val indexing = repository.indexProgress != null
+    LaunchedEffect(indexing) {
+        if (!indexing || settings.indexHintShown) return@LaunchedEffect
+        settings.markIndexHintShown()
+        snackbar.showSnackbar(context.getString(R.string.lib_indexing_hint), withDismissAction = true)
+    }
     // Recordings repaired at launch (AUD-01): say which ones.
     val repaired by org.inkstead.app.audio.AudioRecorder.repaired.collectAsState()
     LaunchedEffect(repaired) {

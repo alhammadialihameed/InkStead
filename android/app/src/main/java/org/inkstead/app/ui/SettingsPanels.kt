@@ -39,6 +39,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -64,6 +66,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import org.inkstead.app.R
@@ -71,6 +74,7 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -608,5 +612,62 @@ internal fun licensesCount(n: Int): String = pluralStringResource(R.plurals.lice
 internal fun RowButton(label: String, onClick: () -> Unit, tag: String) {
     OutlinedButton(onClick = onClick, modifier = Modifier.heightIn(min = Size.hitTarget).testTag(tag)) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = LocalInkColors.current.onSurface)
+    }
+}
+
+/**
+ * Settings › Pen and handwriting › Writing hand (UI-06, flow 11): a card per hand, left on the
+ * left in every language, and "Not set, so right" until one is picked.
+ */
+@Composable
+internal fun WritingHandCards(selected: WritingHand?, onPick: (WritingHand) -> Unit) {
+    val ink = LocalInkColors.current
+    val direction = LocalLayoutDirection.current
+    Column(Modifier.padding(Spacing.s3)) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.fillMaxWidth().selectableGroup()) {
+                WritingHand.entries.forEach { hand ->
+                    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                        val on = hand == selected
+                        val shape = RoundedCornerShape(Radius.m)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 72.dp)
+                                .clip(shape)
+                                .background(if (on) ink.accentContainer else ink.surface)
+                                .border(if (on) 2.dp else 1.dp, if (on) ink.accent else ink.outline, shape)
+                                .selectable(selected = on, role = Role.RadioButton) { onPick(hand) }
+                                .padding(Spacing.s2)
+                                .testTag("writingHand-${hand.name}"),
+                        ) {
+                            HandPicture(hand, Modifier.size(48.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(if (hand == WritingHand.Left) R.string.hand_left else R.string.hand_right),
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (on) ink.onAccentContainer else ink.onSurface,
+                                )
+                                Text(
+                                    stringResource(if (hand == WritingHand.Left) R.string.settings_hand_left_detail else R.string.settings_hand_right_detail),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (on) ink.onAccentContainer else ink.onSurfaceMuted,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (selected == null) {
+            Text(
+                stringResource(R.string.settings_hand_not_set),
+                style = MaterialTheme.typography.bodySmall,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.padding(start = Spacing.s1, top = Spacing.s2).testTag("writingHandNotSet"),
+            )
+        }
     }
 }

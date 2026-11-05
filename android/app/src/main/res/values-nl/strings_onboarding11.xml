@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Flow 11: the first run's hand and pen step, the writing hand, contextual tips, first open and indexing. -->
+<resources>
+    <string name="onb_step">Stap %1$d van %2$d</string>
+    <string name="onb_skip">Overslaan</string>
+    <string name="hand_title">Met welke hand schrijf je?</string>
+    <string name="hand_body">Probeer je pen hieronder. Inkstead kan een hand voorstellen aan de hand van waar je handpalm rust.</string>
+    <string name="hand_left">Linkerhand</string>
+    <string name="hand_right">Rechterhand</string>
+    <string name="hand_suggested">Voorgesteld</string>
+    <string name="hand_strip_label">Oefenstrook · wordt niet bewaard</string>
+    <string name="hand_strip_a11y">Oefenstrook. Schrijf hier om je pen te proberen. Je kunt dit overslaan.</string>
+    <string name="hand_strip_pen">Schrijf hier met je pen</string>
+    <string name="hand_strip_finger">Schrijf hier met je vinger</string>
+    <string name="hand_clear">Wissen</string>
+    <string name="hand_hint_palm">Laat je hand op het scherm rusten terwijl je schrijft. Inkstead negeert je handpalm.</string>
+    <string name="hand_hint_right">Rechterhand: menu’s en pop-ups openen links, weg van je hand.</string>
+    <string name="hand_hint_left">Linkerhand: menu’s en pop-ups openen rechts, weg van je hand.</string>
+    <string name="hand_guess_right">Je handpalm rustte rechts van de pen, dus we stellen de rechterhand voor. Tik op een hand om te bevestigen.</string>
+    <string name="hand_guess_left">Je handpalm rustte links van de pen, dus we stellen de linkerhand voor. Tik op een hand om te bevestigen.</string>
+    <string name="hand_pen">Je pen</string>
+    <string name="hand_pen_pressure_tilt">druk en kanteling werken</string>
+    <string name="hand_pen_pressure">druk werkt</string>
+    <string name="hand_no_pen">Geen pen?</string>
+    <string name="hand_finger">Schrijven met je vinger</string>
+    <string name="hand_finger_detail">met twee vingers scrol je</string>
+    <string name="hand_use_pen">Een pen gebruiken</string>
+    <string name="settings_writing_hand">Schrijfhand</string>
+    <string name="settings_hand_not_set">Niet ingesteld, dus rechts</string>
+    <string name="settings_hand_left_detail">Menu’s en pop-ups openen rechts.</string>
+    <string name="settings_hand_right_detail">Menu’s en pop-ups openen links.</string>
+    <string name="settings_show_tips">Tips tonen</string>
+    <string name="settings_show_tips_detail">Eén tip tegelijk, de eerste keer dat je een functie tegenkomt. Hoogstens één per keer dat je de app opent.</string>
+    <string name="settings_reset_tips">Tips opnieuw tonen</string>
+    <string name="settings_reset_tips_detail">Geziene tips komen één voor één terug.</string>
+    <string name="settings_reset_tips_button">Opnieuw</string>
+    <string name="toast_tips_off">Tips staan uit</string>
+    <string name="toast_tips_on">Tips staan aan. Eén tegelijk, als je iets nieuws tegenkomt.</string>
+    <string name="toast_tips_reset">Tips staan weer klaar. Ze komen één voor één terug.</string>
+    <string name="toast_tips_off_bubble">Tips staan uit. Zet ze weer aan in Instellingen › Algemeen.</string>
+    <string name="tip_undo_title">Tik met twee vingers om ongedaan te maken</string>
+    <string name="tip_undo_line">Werkt voor elk gereedschap, niet alleen de gum. Probeer het nu.</string>
+    <string name="tip_lasso_title">Omcirkel inkt met de lasso en sleep hem dan</string>
+    <string name="tip_lasso_line">Tik op de selectie voor kopiëren, kleur en Flashcard maken.</string>
+    <string name="tip_got_it">Begrepen</string>
+    <string name="tip_turn_off">Tips uitzetten</string>
+    <string name="tip_dismiss">Tip sluiten</string>
+    <string name="first_notebook_hint">Schrijf overal op de pagina. Het wordt bewaard terwijl je schrijft.</string>
+    <string name="lib_indexing">Indexeren, %1$d%%</string>
+    <string name="lib_indexing_hint">Het indexeren loopt hier. Je kunt de bibliotheek nu al gebruiken.</string>
+    <string name="location_choose_again">Kies de map opnieuw</string>
+    <string name="location_denied">Er is geen toegang tot de map gegeven. Er is niets veranderd.</string>
+    <string name="syn_hand">linkshandig, rechtshandig, hand, kant</string>
+    <string name="syn_tips">hints, hulp, tips, rondleiding</string>
+</resources>

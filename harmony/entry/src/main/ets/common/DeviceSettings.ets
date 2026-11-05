@@ -3,9 +3,29 @@
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { parseHand, TipSession, Tips, TipStore, WritingHand } from './Onboarding';
 
 /** PEN-04 "Draw with finger". */
 export type FingerDrawing = 'auto' | 'always' | 'never';
+
+/** The tips' settings in this tablet's preferences: ui.tips (default on) and ui.tips.seen. */
+class DeviceTipStore implements TipStore {
+  readOn(): boolean {
+    return DeviceSettings.readString('ui.tips') !== 'false';
+  }
+
+  writeOn(on: boolean): void {
+    DeviceSettings.write('ui.tips', on ? 'true' : 'false');
+  }
+
+  readSeen(): string {
+    return DeviceSettings.readString('ui.tips.seen');
+  }
+
+  writeSeen(seen: string): void {
+    DeviceSettings.write('ui.tips.seen', seen);
+  }
+}
 
 /**
  * Settings that stay on this device (app preferences, not the library): finger drawing, whether
@@ -196,6 +216,47 @@ export class DeviceSettings {
     DeviceSettings.write('library.sample', folder);
   }
 
+  /**
+   * Flow 11 (UI-06): Settings › Pen and handwriting › Writing hand. '' is not set (right); what
+   * opens beside the page moves away from the hand. This tablet only.
+   */
+  static writingHand(): WritingHand {
+    return parseHand(DeviceSettings.readString('pen.writingHand'));
+  }
+
+  static setWritingHand(hand: WritingHand): void {
+    DeviceSettings.write('pen.writingHand', hand);
+    AppStorage.setOrCreate('inkstead.writingHand', hand);
+  }
+
+  /** Flow 11: the contextual tips, kept on this tablet ("Show tips", "Reset tips"). */
+  static readonly tips: Tips = new Tips(new DeviceTipStore(), TipSession.app);
+
+  /** Flow 11: "Write anywhere on the page." on the first new notebook, until its first stroke. */
+  static firstNotebookHint(): boolean {
+    return DeviceSettings.readString('ui.hint.firstNotebook') !== 'done';
+  }
+
+  static finishFirstNotebookHint(): void {
+    DeviceSettings.write('ui.hint.firstNotebook', 'done');
+  }
+
+  static readString(key: string): string {
+    const store = DeviceSettings.store;
+    if (store === undefined) {
+      return DeviceSettings.memory.get(key) ?? '';
+    }
+    try {
+      const v = store.getSync(key, '');
+      return typeof v === 'string' ? v : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /** Strings written while preferences are missing (unit tests), so they still read back. */
+  private static memory: Map<string, string> = new Map<string, string>();
+
   /** The one-time "Let others know you are recording" notice (AUD-01), once per install. */
   static micNoticeShown(): boolean {
     return DeviceSettings.read('audio.noticeShown');
@@ -217,9 +278,12 @@ export class DeviceSettings {
     }
   }
 
-  private static write(key: string, value: preferences.ValueType): void {
+  static write(key: string, value: preferences.ValueType): void {
     const store = DeviceSettings.store;
     if (store === undefined) {
+      if (typeof value === 'string') {
+        DeviceSettings.memory.set(key, value);
+      }
       return;
     }
     try {

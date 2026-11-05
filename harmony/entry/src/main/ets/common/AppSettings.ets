@@ -342,6 +342,7 @@ export class AppSettings {
       case 'general':
         AppSettings.setStartup('lastNotebook');
         AppSettings.setResume(true);
+        DeviceSettings.tips.setOn(true);
         return true;
       case 'appearance':
         AppSettings.setTheme('system');
@@ -353,6 +354,7 @@ export class AppSettings {
         return true;
       case 'pen':
         DeviceSettings.setFingerDrawing('auto');
+        DeviceSettings.setWritingHand('');
         CanvasPrefs.clear();
         return true;
       case 'gestures':

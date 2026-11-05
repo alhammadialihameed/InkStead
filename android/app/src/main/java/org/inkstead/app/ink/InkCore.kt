@@ -186,6 +186,9 @@ interface InkLibraryHandle : LibrarySync, LibraryTransports {
     /** Incremental; call on open and when the app comes back. */
     fun reindex(): IndexStatus
 
+    /** Progress of the running (or last) reindex, read while [reindex] runs; null when the core can't tell. */
+    fun indexStatus(): IndexStatus? = null
+
     fun search(query: String, limit: Int): List<SearchHit>
 
     /** Fuzzy match on names; an empty query gives the recently opened items. */

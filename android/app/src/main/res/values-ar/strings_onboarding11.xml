@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Flow 11: the first run's hand and pen step, the writing hand, contextual tips, first open and indexing. -->
+<resources>
+    <string name="onb_step">الخطوة %1$d من %2$d</string>
+    <string name="onb_skip">تخطٍّ</string>
+    <string name="hand_title">بأي يد تكتب؟</string>
+    <string name="hand_body">جرّب قلمك في الأسفل. يستطيع Inkstead أن يقترح يدًا من مكان استناد راحة يدك.</string>
+    <string name="hand_left">اليد اليسرى</string>
+    <string name="hand_right">اليد اليمنى</string>
+    <string name="hand_suggested">مقترحة</string>
+    <string name="hand_strip_label">شريط تجربة · لا يُحفظ</string>
+    <string name="hand_strip_a11y">شريط تجربة. اكتب هنا لتجربة قلمك. يمكنك تخطيه.</string>
+    <string name="hand_strip_pen">اكتب هنا بقلمك</string>
+    <string name="hand_strip_finger">اكتب هنا بإصبعك</string>
+    <string name="hand_clear">مسح</string>
+    <string name="hand_hint_palm">أرِح يدك على الشاشة وأنت تكتب. يتجاهل Inkstead راحة يدك.</string>
+    <string name="hand_hint_right">اليد اليمنى: تُفتح القوائم والنوافذ المنبثقة على اليسار، بعيدًا عن يدك.</string>
+    <string name="hand_hint_left">اليد اليسرى: تُفتح القوائم والنوافذ المنبثقة على اليمين، بعيدًا عن يدك.</string>
+    <string name="hand_guess_right">استندت راحة يدك يمين القلم، لذا نقترح اليد اليمنى. اضغط على يد للتأكيد.</string>
+    <string name="hand_guess_left">استندت راحة يدك يسار القلم، لذا نقترح اليد اليسرى. اضغط على يد للتأكيد.</string>
+    <string name="hand_pen">قلمك</string>
+    <string name="hand_pen_pressure_tilt">الضغط والإمالة يعملان</string>
+    <string name="hand_pen_pressure">الضغط يعمل</string>
+    <string name="hand_no_pen">لا قلم؟</string>
+    <string name="hand_finger">الكتابة بإصبعك</string>
+    <string name="hand_finger_detail">إصبعان للتمرير</string>
+    <string name="hand_use_pen">استخدام قلم</string>
+    <string name="settings_writing_hand">يد الكتابة</string>
+    <string name="settings_hand_not_set">غير محددة، لذا اليمنى</string>
+    <string name="settings_hand_left_detail">تُفتح القوائم والنوافذ المنبثقة على اليمين.</string>
+    <string name="settings_hand_right_detail">تُفتح القوائم والنوافذ المنبثقة على اليسار.</string>
+    <string name="settings_show_tips">عرض النصائح</string>
+    <string name="settings_show_tips_detail">نصيحة واحدة في كل مرة، عند أول لقاء بميزة. نصيحة واحدة على الأكثر في كل مرة تفتح فيها التطبيق.</string>
+    <string name="settings_reset_tips">إعادة تعيين النصائح</string>
+    <string name="settings_reset_tips_detail">تعود النصائح التي رأيتها واحدة تلو الأخرى.</string>
+    <string name="settings_reset_tips_button">إعادة تعيين</string>
+    <string name="toast_tips_off">النصائح متوقفة</string>
+    <string name="toast_tips_on">النصائح مفعّلة. واحدة في كل مرة، حين تلتقي بشيء جديد.</string>
+    <string name="toast_tips_reset">أُعيد تعيين النصائح. ستعود واحدة تلو الأخرى.</string>
+    <string name="toast_tips_off_bubble">النصائح متوقفة. فعّلها من جديد في الإعدادات › عام.</string>
+    <string name="tip_undo_title">اضغط بإصبعين للتراجع</string>
+    <string name="tip_undo_line">يعمل مع كل الأدوات، لا الممحاة وحدها. جرّبه الآن.</string>
+    <string name="tip_lasso_title">أحِط الحبر بالحبل ثم اسحبه</string>
+    <string name="tip_lasso_line">اضغط على التحديد للنسخ واللون وصنع بطاقة.</string>
+    <string name="tip_got_it">فهمت</string>
+    <string name="tip_turn_off">إيقاف النصائح</string>
+    <string name="tip_dismiss">إغلاق النصيحة</string>
+    <string name="first_notebook_hint">اكتب في أي مكان على الصفحة. يُحفظ ما تكتبه أولًا بأول.</string>
+    <string name="lib_indexing">الفهرسة، %1$d٪</string>
+    <string name="lib_indexing_hint">تجري الفهرسة هنا. يمكنك استخدام المكتبة الآن.</string>
+    <string name="location_choose_again">اختر المجلد مرة أخرى</string>
+    <string name="location_denied">لم يُمنح الوصول إلى المجلد. لم يتغير شيء.</string>
+    <string name="syn_hand">أعسر، أيمن، يد، جهة</string>
+    <string name="syn_tips">تلميحات، مساعدة، نصائح، جولة</string>
+</resources>

@@ -46,6 +46,7 @@ import crashTest from './Crash.test';
 import sampleNotebookTest from './SampleNotebook.test';
 import settingsSearchTest from './SettingsSearch.test';
 import settingsChoicesTest from './SettingsChoices.test';
+import onboardingTest from './Onboarding.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -94,4 +95,5 @@ export default function testsuite() {
   sampleNotebookTest();
   settingsSearchTest();
   settingsChoicesTest();
+  onboardingTest();
 }

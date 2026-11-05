@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -59,7 +61,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -227,6 +233,45 @@ fun NotebookEditorScreen(
             controller.onMessage = {}
         }
     }
+
+    // Flow 11: the writing hand moves the panel and the pop-ups; tips and the first-open hint.
+    val appSettings = LocalAppSettings.current
+    val hand = appSettings?.writingHand
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val panelAtEnd = org.inkstead.app.ui.HandSides.panelAtEnd(hand, rtl)
+    val popover = org.inkstead.app.ui.HandSides.popover(hand)
+    val tips = appSettings?.tips
+    var strokeCount by remember(controller) { mutableStateOf(controller.scene.strokes().size) }
+    DisposableEffect(controller, tips, appSettings) {
+        val scene: () -> Unit = { strokeCount = controller.scene.strokes().size }
+        controller.addSceneListener(scene)
+        // After the first eraser stroke: a two-finger tap undoes (when that gesture is on).
+        controller.onErased = {
+            if (appSettings?.twoFingerTap == org.inkstead.app.ui.TapAction.Undo) tips?.offer(org.inkstead.app.ui.TipId.TwoFingerUndo)
+        }
+        onDispose {
+            controller.removeSceneListener(scene)
+            controller.onErased = {}
+            tips?.dismiss()
+        }
+    }
+    LaunchedEffect(state.tool) {
+        if (state.tool == EditorTool.Lasso) tips?.offer(org.inkstead.app.ui.TipId.LassoDrag)
+    }
+    // A tip goes once its gesture is done: the lasso selected something, or an undo happened.
+    LaunchedEffect(state.selection != null, state.canRedo) {
+        when (tips?.showing) {
+            org.inkstead.app.ui.TipId.LassoDrag -> if (state.selection != null) tips.dismiss()
+            org.inkstead.app.ui.TipId.TwoFingerUndo -> if (state.canRedo) tips.dismiss()
+            null -> Unit
+        }
+    }
+    var firstHintShown by remember(controller) { mutableStateOf(false) }
+    val firstHint = appSettings != null && appSettings.firstNotebookHint && appSettings.tips.on &&
+        state.pages.size == 1 && strokeCount == 0 && (firstHintShown || controller.scene.strokes().isEmpty())
+    LaunchedEffect(firstHint) { if (firstHint) firstHintShown = true }
+    LaunchedEffect(strokeCount) { if (firstHintShown && strokeCount > 0) appSettings?.finishFirstNotebookHint() }
+    val toolCentres = remember { androidx.compose.runtime.mutableStateMapOf<EditorTool, Float>() }
 
     // Save when the app goes to the background (PEN-01: never lose ink).
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -473,35 +518,41 @@ fun NotebookEditorScreen(
             )
             if (!bare) HorizontalDivider(color = ink.outline)
             Row(Modifier.weight(1f)) {
-                AnimatedVisibility(panelOpen && !bare, enter = inkSlideIn(InkEdge.Start, Motion.panel), exit = inkSlideOut(InkEdge.Start, Motion.panel)) {
-                    val panelModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(300.dp)
-                    PagesPanel(
-                        state = state,
-                        actions = pageActions,
-                        modifier = panelModifier,
-                        outline = cv?.let { screen ->
-                            PanelExtra(R.string.cv_tab_outline, onShow = { screen.canvas.refreshOutline() }) {
-                                org.inkstead.app.canvas.OutlinePanel(screen.canvas, screen.state, onAddHere = {
-                                    val (_, y) = screen.viewCentre()
-                                    guarded { screen.canvas.addOutline(context.getString(R.string.cv_outline_new_heading, state.currentIndex + 1), y) }
-                                })
-                            }
-                        },
-                        layers = cv?.let { screen ->
-                            PanelExtra(R.string.cv_tab_layers, onShow = { screen.canvas.refreshLayers() }) {
-                                org.inkstead.app.canvas.LayersPanel(screen.canvas, screen.state)
-                            }
-                        },
-                    )
-                    if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                }
-                // The page strip stands in for the closed panel on a tablet (flow 2, Writing A3).
-                AnimatedVisibility(!panelOpen && !bare && !compact && !reading, enter = inkFadeIn(Motion.panel), exit = inkFadeOut(Motion.panel)) {
-                    Row {
-                        PageStrip(state = state, actions = pageActions)
-                        Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                // Flow 11 (UI-06): the panel opens on the side away from the writing hand.
+                val panelEdge = if (panelAtEnd) InkEdge.End else InkEdge.Start
+                val sidePanel: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                    AnimatedVisibility(panelOpen && !bare, enter = inkSlideIn(panelEdge, Motion.panel), exit = inkSlideOut(panelEdge, Motion.panel)) {
+                        val panelModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(300.dp)
+                        PagesPanel(
+                            state = state,
+                            actions = pageActions,
+                            modifier = panelModifier,
+                            outline = cv?.let { screen ->
+                                PanelExtra(R.string.cv_tab_outline, onShow = { screen.canvas.refreshOutline() }) {
+                                    org.inkstead.app.canvas.OutlinePanel(screen.canvas, screen.state, onAddHere = {
+                                        val (_, y) = screen.viewCentre()
+                                        guarded { screen.canvas.addOutline(context.getString(R.string.cv_outline_new_heading, state.currentIndex + 1), y) }
+                                    })
+                                }
+                            },
+                            layers = cv?.let { screen ->
+                                PanelExtra(R.string.cv_tab_layers, onShow = { screen.canvas.refreshLayers() }) {
+                                    org.inkstead.app.canvas.LayersPanel(screen.canvas, screen.state)
+                                }
+                            },
+                        )
+                        if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    }
+                    // The page strip stands in for the closed panel on a tablet (flow 2, Writing A3).
+                    AnimatedVisibility(!panelOpen && !bare && !compact && !reading, enter = inkFadeIn(Motion.panel), exit = inkFadeOut(Motion.panel)) {
+                        Row {
+                            if (panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                            PageStrip(state = state, actions = pageActions)
+                            if (!panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                        }
                     }
                 }
+                if (!panelAtEnd) sidePanel()
                 if (!(compact && panelOpen)) {
                     // M9: text, lasso selections and images dragged from the other side of the workspace.
                     Box(Modifier.weight(1f).fillMaxHeight().notebookDropTarget(cv) { show(context.getString(R.string.ws_drop_failed)) }) {
@@ -647,7 +698,9 @@ fun NotebookEditorScreen(
                                         onClose = { cv.dialog = CanvasDialog.None },
                                     )
                                 }
-                                if (state.tool == EditorTool.Shapes && cv.shapePanel) ShapePanel(cv.canvas, cv.state, onClose = { cv.shapePanel = false })
+                                if (state.tool == EditorTool.Shapes && cv.shapePanel) {
+                                    AwayFromHand(popover) { ShapePanel(cv.canvas, cv.state, onClose = { cv.shapePanel = false }) }
+                                }
                                 if (state.tool == EditorTool.Eraser && state.selection == null) {
                                     EraserFilterBar(cv.canvas, cv.state) { f, n ->
                                         cv.eraseAll = f to n
@@ -721,7 +774,7 @@ fun NotebookEditorScreen(
                                     }
                                 }
                             }
-                            if (penBoxOpen && !reading) {
+                            if (penBoxOpen && !reading) AwayFromHand(popover) {
                                 PenBox(
                                     extraPens = cv != null,
                                     state = state,
@@ -748,6 +801,24 @@ fun NotebookEditorScreen(
                                 onTool = onTrayTool,
                                 onColor = { controller.setColor(it) },
                                 onOpenPenBox = { penBoxOpen = !penBoxOpen },
+                                onToolPlaced = { tool, x -> toolCentres[tool] = x },
+                            )
+                        }
+                        // Flow 11: the first new notebook says where to write, until its first stroke.
+                        if (firstHint && !bare) FirstNotebookHint(Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
+                        // Flow 11: a contextual tip, over the tool it is about.
+                        val tip = tips?.showing
+                        if (tip != null && !reading) {
+                            val tool = if (tip == org.inkstead.app.ui.TipId.LassoDrag) EditorTool.Lasso else EditorTool.Eraser
+                            TipBubble(
+                                tip = tip,
+                                anchorX = if (placement == ToolbarPlacement.Floating) toolCentres[tool] else null,
+                                onGotIt = { tips.dismiss() },
+                                onTurnOff = {
+                                    tips.turnOff()
+                                    show(context.getString(R.string.toast_tips_off_bubble))
+                                },
+                                modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 18.dp + 86.dp + Spacing.s3),
                             )
                         }
                         // Over the pen tray, so the long-press menu near the bottom stays readable.
@@ -783,6 +854,7 @@ fun NotebookEditorScreen(
                     }
                 }
                 cards?.let { org.inkstead.app.study.OcclusionEditorDialog(it, cardScope, ::show) }
+                if (panelAtEnd) sidePanel()
             }
             cv?.state?.zoomWindow?.let { z ->
                 if (!reading) ZoomWindowPane(cv.canvas, z, canvasColors, penSettings, onClose = { cv.canvas.setZoomWindow(null) })
@@ -1074,3 +1146,130 @@ class PenPrefs(context: Context, private val firstPen: () -> Unit) : InkSurfaceV
     }
 }
 
+
+/**
+ * A pop-up over the page (the pen box, the shape panel) on the side away from the writing hand
+ * (flow 11, UI-06); in the middle while no hand is set. Sides are physical.
+ */
+@Composable
+private fun AwayFromHand(side: org.inkstead.app.ui.PopoverSide, content: @Composable () -> Unit) {
+    if (side == org.inkstead.app.ui.PopoverSide.Center) {
+        content()
+        return
+    }
+    Box(
+        contentAlignment = if (side == org.inkstead.app.ui.PopoverSide.Left) androidx.compose.ui.AbsoluteAlignment.CenterLeft else androidx.compose.ui.AbsoluteAlignment.CenterRight,
+        modifier = Modifier.fillMaxWidth().testTag("awayFromHand"),
+    ) { content() }
+}
+
+/** Flow 11: "Write anywhere on the page. It saves as you go." on the first new notebook. */
+@Composable
+private fun FirstNotebookHint(modifier: Modifier) {
+    val ink = LocalInkColors.current
+    androidx.compose.material3.Surface(
+        color = ink.surfaceRaised,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        shadowElevation = 3.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
+        modifier = modifier.padding(horizontal = Spacing.s4).testTag("firstNotebookHint"),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
+            Icon(painterResource(R.drawable.ic_kb_pen), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
+            Text(
+                stringResource(R.string.first_notebook_hint),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                color = ink.onSurface,
+                modifier = Modifier.padding(start = Spacing.s2),
+            )
+        }
+    }
+}
+
+/**
+ * A contextual tip (flow 11): the dark bubble with an icon, a title and a line, "Got it" and
+ * "Turn off tips", pointing at the tool it is about ([anchorX], in root pixels) when known.
+ */
+@Composable
+private fun TipBubble(
+    tip: org.inkstead.app.ui.TipId,
+    anchorX: Float?,
+    onGotIt: () -> Unit,
+    onTurnOff: () -> Unit,
+    modifier: Modifier,
+) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val bg = Color(0xFF152022)
+    val fg = Color(0xFFFFFFFF)
+    val muted = Color(0xFFB9C6C8)
+    val width = 340.dp
+    var left by remember { mutableStateOf(0f) }
+    var boxWidth by remember { mutableStateOf(0f) }
+    val widthPx = with(density) { width.toPx() }
+    // The bubble's left edge in the page box, so its arrow sits over the tool.
+    val x = if (anchorX == null || boxWidth == 0f) (boxWidth - widthPx) / 2 else (anchorX - left - widthPx / 2).coerceIn(8f, (boxWidth - widthPx - 8f).coerceAtLeast(8f))
+    val arrow = if (anchorX == null) widthPx / 2 else (anchorX - left - x).coerceIn(24f, widthPx - 24f)
+    val title = stringResource(if (tip == org.inkstead.app.ui.TipId.LassoDrag) R.string.tip_lasso_title else R.string.tip_undo_title)
+    val line = stringResource(if (tip == org.inkstead.app.ui.TipId.LassoDrag) R.string.tip_lasso_line else R.string.tip_undo_line)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .then(modifier)
+            .onGloballyPositioned { left = it.boundsInRoot().left; boxWidth = it.size.width.toFloat() },
+    ) {
+        Column(
+            Modifier
+                .offset { androidx.compose.ui.unit.IntOffset(x.toInt(), 0) }
+                .width(width)
+                .semantics(mergeDescendants = false) { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
+                .testTag("tip-${tip.stored}"),
+        ) {
+            androidx.compose.material3.Surface(color = bg, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), shadowElevation = 8.dp) {
+                Column(Modifier.padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 10.dp)) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(32.dp).background(Color(0xFF2A3A3D), androidx.compose.foundation.shape.RoundedCornerShape(9.dp)),
+                        ) {
+                            Icon(
+                                painterResource(if (tip == org.inkstead.app.ui.TipId.LassoDrag) R.drawable.ic_lasso else R.drawable.ic_undo),
+                                contentDescription = null,
+                                tint = Color(0xFF7FD3DF),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Column(Modifier.weight(1f).padding(start = Spacing.s3, end = Spacing.s1)) {
+                            Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = fg)
+                            Text(line, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(top = 2.dp))
+                        }
+                        IconButton(onClick = onGotIt, modifier = Modifier.size(40.dp).testTag("tipClose")) {
+                            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.tip_dismiss), tint = muted, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Spacing.s2)) {
+                        androidx.compose.material3.Button(
+                            onClick = onGotIt,
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = fg, contentColor = bg),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp),
+                            modifier = Modifier.heightIn(min = 40.dp).testTag("tipGotIt"),
+                        ) { Text(stringResource(R.string.tip_got_it), style = MaterialTheme.typography.labelLarge) }
+                        Spacer(Modifier.weight(1f))
+                        androidx.compose.material3.TextButton(onClick = onTurnOff, modifier = Modifier.testTag("tipTurnOff")) {
+                            Text(stringResource(R.string.tip_turn_off), style = MaterialTheme.typography.labelLarge, color = fg)
+                        }
+                    }
+                }
+            }
+            // The arrow down to the tool.
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(9.dp)) {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(arrow - 9.dp.toPx(), 0f)
+                    lineTo(arrow + 9.dp.toPx(), 0f)
+                    lineTo(arrow, size.height)
+                    close()
+                }
+                drawPath(path, bg)
+            }
+        }
+    }
+}

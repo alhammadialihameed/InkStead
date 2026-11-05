@@ -83,6 +83,8 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(CloudFolderText.DEFAULT_NAME) }
     var busy by rememberSaveable { mutableStateOf(false) }
     var failed by rememberSaveable { mutableStateOf(false) }
+    // Flow 11 (Library A4): the folder was picked, but access to it wasn't given.
+    var denied by rememberSaveable { mutableStateOf(false) }
 
     BackHandler(enabled = !busy) { onBack() }
 
@@ -108,12 +110,14 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
     fun open(uri: String, reason: Pick) {
         busy = true
         failed = false
+        denied = false
         scope.launch {
             runCatching { CloudFolderSync.open(Uri.parse(uri), if (reason == Pick.New) name else null) }
                 .onSuccess { onLibraryChanged() }
                 .onFailure {
                     Log.w("Inkstead", "Opening a library in a folder failed", it)
                     failed = true
+                    denied = generateSequence(it) { e -> e.cause }.any { e -> e is SecurityException }
                 }
             busy = false
         }
@@ -185,7 +189,7 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
                 }
                 if (failed) {
                     Text(
-                        stringResource(R.string.location_open_failed),
+                        stringResource(if (denied) R.string.location_denied else R.string.location_open_failed),
                         style = MaterialTheme.typography.bodySmall,
                         color = ink.danger,
                         modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s2).testTag("locationFailed"),
@@ -300,7 +304,7 @@ private fun FolderStatus(location: LibraryLocation, onPickAgain: () -> Unit) {
                     onClick = onPickAgain,
                     colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
                     modifier = Modifier.testTag("locationPickAgain"),
-                ) { Text(stringResource(R.string.location_pick_again)) }
+                ) { Text(stringResource(R.string.location_choose_again)) }
             } else {
                 OutlinedButton(
                     onClick = { scope.launch { CloudFolderSync.checkNow() } },

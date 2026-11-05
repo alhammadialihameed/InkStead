@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { TipSession } from '../common/Onboarding';
 import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { display, window } from '@kit.ArkUI';
@@ -73,6 +74,8 @@ export default class EntryAbility extends UIAbility {
    * up to date (files may have changed).
    */
   onForeground(): void {
+    // Flow 11: each time the app comes to the front, one more contextual tip may show.
+    TipSession.app.newOpen();
     // "Animation scale off" may have changed while the app was away (design/motion.md).
     InkMotion.readSystemScale(this.context);
     SyncCenter.onForeground();
