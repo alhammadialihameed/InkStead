@@ -15,6 +15,7 @@ final class DisplaySettings {
 
     private static let toolbarKey = "ui.toolbar"
     private static let einkKey = "ui.eink"
+    static let contrastKey = "a11y.increaseContrast"
 
     /// The tools of the iPad tray. "more" opens every other tool, so it
     /// always stays.
@@ -31,13 +32,22 @@ final class DisplaySettings {
     private(set) var toolbar: ToolbarSetup
     /// E-ink mode: no animations, black on white, bigger tap targets.
     private(set) var eink: Bool
+    /// Increase contrast (flow 8): the high contrast tokens, 7:1 text and
+    /// stronger lines (UI-22).
+    private(set) var increaseContrast: Bool
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         toolbar = DisplayRules.parseToolbar(defaults.string(forKey: Self.toolbarKey), choices: Self.toolbarChoices)
         // `-ui.eink YES` as a launch argument lands here too.
         eink = defaults.bool(forKey: Self.einkKey)
+        increaseContrast = defaults.bool(forKey: Self.contrastKey)
         UIView.setAnimationsEnabled(!eink)
+    }
+
+    func setIncreaseContrast(_ on: Bool) {
+        increaseContrast = on
+        defaults.set(on, forKey: Self.contrastKey)
     }
 
     func setToolbar(_ setup: ToolbarSetup) {

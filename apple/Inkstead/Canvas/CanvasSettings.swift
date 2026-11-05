@@ -207,6 +207,9 @@ final class CanvasSettings {
 struct CanvasSettingsView: View {
     var title: String = CanvasL10n.tr("Pen and canvas")
     @Bindable private var settings = CanvasSettings.shared
+    @Environment(\.pushSettingsPage) private var push
+    @AppStorage(PenInputSettings.fingerDrawingKey) private var fingerDrawing = "automatic"
+    @AppStorage(PenInputSettings.palmSensitivityKey) private var palm = PalmSensitivity.normal.rawValue
 
     private func toggle(_ key: String, _ value: Binding<Bool>) -> some View {
         Toggle(isOn: value) { Text(canvas: key) }
@@ -214,6 +217,90 @@ struct CanvasSettingsView: View {
 
     var body: some View {
         List {
+            // Flow 8: pen and touch, then the test page.
+            Section {
+                HStack {
+                    SettingLabel(Text(verbatim: L10n.tr("Draw with finger")),
+                                 detail: Text(verbatim: L10n.tr("Fingers draw until a pen is used, then only the pen writes")), scope: .thisDevice)
+                    Spacer(minLength: Tokens.Spacing.s3)
+                    Picker(selection: $fingerDrawing) {
+                        Text(verbatim: L10n.tr("Automatic")).tag("automatic")
+                        Text(verbatim: L10n.tr("Always")).tag("always")
+                        Text(verbatim: L10n.tr("Never")).tag("never")
+                    } label: {
+                        Text(verbatim: L10n.tr("Draw with finger"))
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityIdentifier("settings.finger")
+                }
+                .settingsRow("settings.finger")
+                HStack {
+                    SettingLabel(Text(verbatim: L10n.tr("Palm sensitivity")), scope: .thisDevice)
+                    Spacer(minLength: Tokens.Spacing.s3)
+                    Picker(selection: $palm) {
+                        ForEach(PalmSensitivity.allCases) { Text(verbatim: $0.title).tag($0.rawValue) }
+                    } label: {
+                        Text(verbatim: L10n.tr("Palm sensitivity"))
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .accessibilityIdentifier("settings.palm")
+                }
+                .settingsRow("settings.palm")
+                Picker(selection: $settings.doubleTapAction) {
+                    Text(canvas: "Follow system").tag("system")
+                    Text(canvas: "Switch to eraser").tag("eraser")
+                    Text(canvas: "Switch to previous tool").tag("previous")
+                    Text(canvas: "Show color palette").tag("palette")
+                    Text(canvas: "Undo").tag("undo")
+                    Text(canvas: "Nothing").tag("nothing")
+                } label: {
+                    SettingLabel(Text(canvas: "Double tap"), scope: .thisDevice)
+                }
+                .accessibilityIdentifier("settings.doubleTap")
+                .settingsRow("settings.doubleTap")
+                Picker(selection: $settings.squeezeAction) {
+                    Text(canvas: "Context palette").tag("palette")
+                    Text(canvas: "Switch to eraser").tag("eraser")
+                    Text(canvas: "Switch to previous tool").tag("previous")
+                    Text(canvas: "Laser pointer").tag("laser")
+                    Text(canvas: "Nothing").tag("nothing")
+                } label: {
+                    SettingLabel(Text(canvas: "Squeeze"), detail: Text(verbatim: "Apple Pencil Pro"), scope: .thisDevice)
+                }
+                .accessibilityIdentifier("settings.squeeze")
+                .settingsRow("settings.squeeze")
+                toggle("Hover preview", $settings.hoverPreview)
+            } header: {
+                SettingsSectionHeader(Text(verbatim: L10n.tr("Pen and touch")))
+            } footer: {
+                Text(canvas: "Pen gestures are kept on this device.")
+            }
+            Section {
+                HStack(spacing: Tokens.Spacing.s3) {
+                    Image(systemName: "pencil.tip")
+                        .foregroundStyle(.tint)
+                        .frame(width: 40, height: 40)
+                        .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
+                        .accessibilityHidden(true)
+                    SettingLabel(Text(verbatim: L10n.tr("Test page and pressure")),
+                                 detail: Text(verbatim: L10n.tr("Write on a page and see pressure and tilt as you go.")))
+                    Spacer(minLength: Tokens.Spacing.s2)
+                    Button {
+                        push(.penTest)
+                    } label: {
+                        Text(verbatim: L10n.tr("Open test page"))
+                    }
+                    .buttonStyle(.inkBarProminent)
+                    .fixedSize()
+                    .accessibilityIdentifier("settings.penTest")
+                }
+                .settingsRow("settings.penTest")
+            } header: {
+                SettingsSectionHeader(Text(verbatim: L10n.tr("Check your pen")))
+            }
             Section {
                 toggle("Hold for shape", $settings.holdForShape)
                 Picker(selection: $settings.shapeDelayMs) {
@@ -243,33 +330,6 @@ struct CanvasSettingsView: View {
                 toggle("Snap to objects", $settings.snapToObjects)
             } header: {
                 SettingsSectionHeader(Text(canvas: "Lasso and objects"), scope: .thisDevice)
-            }
-
-            Section {
-                toggle("Hover preview", $settings.hoverPreview)
-                Picker(selection: $settings.doubleTapAction) {
-                    Text(canvas: "Follow system").tag("system")
-                    Text(canvas: "Switch to eraser").tag("eraser")
-                    Text(canvas: "Switch to previous tool").tag("previous")
-                    Text(canvas: "Show color palette").tag("palette")
-                    Text(canvas: "Undo").tag("undo")
-                    Text(canvas: "Nothing").tag("nothing")
-                } label: {
-                    Text(canvas: "Double tap")
-                }
-                Picker(selection: $settings.squeezeAction) {
-                    Text(canvas: "Context palette").tag("palette")
-                    Text(canvas: "Switch to eraser").tag("eraser")
-                    Text(canvas: "Switch to previous tool").tag("previous")
-                    Text(canvas: "Laser pointer").tag("laser")
-                    Text(canvas: "Nothing").tag("nothing")
-                } label: {
-                    Text(canvas: "Squeeze")
-                }
-            } header: {
-                SettingsSectionHeader(Text(canvas: "Apple Pencil"), scope: .thisDevice)
-            } footer: {
-                Text(canvas: "Pen gestures are kept on this device.")
             }
 
             Section {
@@ -382,6 +442,10 @@ struct CanvasSettingsView: View {
                 Text(canvas: "For testing")
             }
             #endif
+            Section {
+            } footer: {
+                RestoreDefaultsButton(group: .pen)
+            }
         }
         .navigationTitle(Text(verbatim: title))
     }

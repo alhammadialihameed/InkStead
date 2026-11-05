@@ -508,10 +508,13 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     // MARK: - Gestures
 
     @objc private func twoFingerTap() {
+        // Settings › Gestures and keyboard (flow 8).
+        guard AppSettings.shared.twoFingerTap else { return }
         delegate?.canvasUndo()
     }
 
     @objc private func threeFingerTap() {
+        guard AppSettings.shared.threeFingerTap else { return }
         delegate?.canvasRedo()
     }
 
@@ -1397,7 +1400,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     /// Touches at least this wide (major radius, points) are a palm. Fingertips
     /// are usually 10 to 25 pt; the simulator's synthesized touches are about 32.
-    private static let palmRadius: CGFloat = 40
+    /// Palm sensitivity in Settings moves it (flow 8).
+    private static var palmRadius: CGFloat { PenInputSettings.palmSensitivity.radius }
 
     private func accepts(_ touch: UITouch) -> Bool {
         switch touch.type {

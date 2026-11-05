@@ -59,13 +59,58 @@ struct EditorToast: Identifiable, Equatable {
     static func == (a: EditorToast, b: EditorToast) -> Bool { a.id == b.id }
 }
 
+/// How readily a wide touch counts as a resting palm (PEN-04).
+enum PalmSensitivity: String, CaseIterable, Identifiable {
+    case low, normal, high
+
+    var id: String { rawValue }
+
+    /// Touches at least this wide (major radius, points) are a palm. High
+    /// stays above the simulator's synthesized touches, about 32 pt.
+    var radius: CGFloat {
+        switch self {
+        case .low: 52
+        case .normal: 40
+        case .high: 34
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .low: L10n.tr("Low")
+        case .normal: L10n.tr("Normal")
+        case .high: L10n.tr("High")
+        }
+    }
+}
+
 /// Device settings for pen input, kept in app storage (PEN-04, PEN-06).
 enum PenInputSettings {
     static let seenPencilKey = "pen.seenPencil"
     static let fingerDrawingKey = "pen.fingerDrawing"  // automatic, always, never
 
+    static let palmSensitivityKey = "pen.palmSensitivity"  // low, normal, high
+
     static var fingerDrawing: String {
-        UserDefaults.standard.string(forKey: fingerDrawingKey) ?? "automatic"
+        get { UserDefaults.standard.string(forKey: fingerDrawingKey) ?? "automatic" }
+        set {
+            if newValue == "automatic" {
+                UserDefaults.standard.removeObject(forKey: fingerDrawingKey)
+            } else {
+                UserDefaults.standard.set(newValue, forKey: fingerDrawingKey)
+            }
+        }
+    }
+
+    static var palmSensitivity: PalmSensitivity {
+        get { PalmSensitivity(rawValue: UserDefaults.standard.string(forKey: palmSensitivityKey) ?? "") ?? .normal }
+        set {
+            if newValue == .normal {
+                UserDefaults.standard.removeObject(forKey: palmSensitivityKey)
+            } else {
+                UserDefaults.standard.set(newValue.rawValue, forKey: palmSensitivityKey)
+            }
+        }
     }
 
     static var seenPencil: Bool {
@@ -201,7 +246,8 @@ final class NotebookEditorModel {
         opensInRead = (notebook as? CanvasNotebookBackend)?.opensInRead() ?? false
         readMode = opensInRead
         outline = (try? (notebook as? CanvasNotebookBackend)?.outline()) ?? []
-        let remembered = UserDefaults.standard.string(forKey: lastPageKey)
+        // Settings › General › Resume where you left off (flow 8).
+        let remembered = AppSettings.shared.resume ? UserDefaults.standard.string(forKey: lastPageKey) : nil
         let start = pages.firstIndex { $0.id == remembered } ?? 0
         try open(index: start)
         // M9: the same notebook drawn in in another window.

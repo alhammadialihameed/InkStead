@@ -13,3 +13,8 @@ targets:
         embed: true
         link: false
         codeSign: true
+    sources:
+      # Flow 8: PDFium's licenses, listed in Settings › About › Licenses.
+      - path: Frameworks/PDFium-licenses
+        type: folder
+        buildPhase: resources

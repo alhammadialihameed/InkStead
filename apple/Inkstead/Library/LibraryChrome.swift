@@ -33,6 +33,9 @@ private struct LibraryChrome: ViewModifier {
         )
     }
 
+    /// The startup choice is applied once per launch.
+    @MainActor private static var startupApplied = false
+
     /// Brings back the tabs saved when the app last ran, on their front tab.
     private func restoreWorkspace(loaded: Bool) {
         guard loaded else {
@@ -50,13 +53,22 @@ private struct LibraryChrome: ViewModifier {
                 (try? backend.item(path)).flatMap(PresentedItem.init(entry:))
             }
         }
+        let action = StartupRules.action(
+            AppSettings.shared.startup, hasFrontTab: workspace.active != nil,
+            isMainWindow: window.id == WorkspaceState.mainWindow, firstLoad: !Self.startupApplied
+        )
+        Self.startupApplied = true
         if let request = window.request {
             // A window opened for an item (M9) starts on it.
             store.presentedAtLaunch = true
             store.open(path: request.path, pageID: request.page)
-        } else if let tab = workspace.active {
+        } else if action == .newNote {
+            // Settings › General › Open at startup (flow 8).
+            KnowledgeActions.shared.request = .capture(kind: KnowledgeSettings.shared.captureKind, via: "app")
+        } else if action == .openFrontTab, let tab = workspace.active {
             store.presentedAtLaunch = true
-            store.open(path: tab.path, pageID: tab.page)
+            // Without Resume where you left off the notebook opens on its first page.
+            store.open(path: tab.path, pageID: AppSettings.shared.resume ? tab.page : nil)
         } else if window.id != WorkspaceState.mainWindow {
             // Saved now, so the window is known to the core before its first tab.
             backend.setWorkspace(workspace.state, window: window.id)

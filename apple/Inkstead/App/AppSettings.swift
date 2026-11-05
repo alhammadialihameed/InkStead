@@ -4,9 +4,9 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// Theme choice (UI-07). Paper comes in M9.
+/// Theme choice (UI-07): the order of the theme cards in Settings (flow 8).
 enum AppTheme: String, CaseIterable, Identifiable {
-    case system, light, dark
+    case light, paper, dark, system
 
     var id: String { rawValue }
 
@@ -14,16 +14,56 @@ enum AppTheme: String, CaseIterable, Identifiable {
         switch self {
         case .system: "Match system"
         case .light: "Light"
+        case .paper: "Paper"
         case .dark: "Dark"
         }
     }
 
-    /// The forced scheme, or nil to follow the system.
+    /// The forced scheme, or nil to follow the system. Paper is a light
+    /// theme with its own warm colors.
     var colorScheme: ColorScheme? {
         switch self {
         case .system: nil
-        case .light: .light
+        case .light, .paper: .light
         case .dark: .dark
+        }
+    }
+}
+
+/// What Inkstead shows when it starts (flow 8, General).
+enum StartupChoice: String, CaseIterable, Identifiable {
+    case lastNotebook, library, newNote
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .lastNotebook: L10n.tr("Last notebook")
+        case .library: L10n.tr("Library")
+        case .newNote: L10n.tr("New note")
+        }
+    }
+}
+
+/// What a start of the app does with the tabs of the last run.
+enum StartupAction: Equatable {
+    /// Opens the front tab, as the app always did.
+    case openFrontTab
+    /// Stays in the library; the tabs are kept for later.
+    case stayInLibrary
+    /// Writes a new quick note and opens it.
+    case newNote
+}
+
+enum StartupRules {
+    /// The startup choice applies once per launch, in the main window, and
+    /// never over an item a window was opened for.
+    static func action(_ choice: StartupChoice, hasFrontTab: Bool, isMainWindow: Bool, firstLoad: Bool) -> StartupAction {
+        guard isMainWindow, firstLoad else { return hasFrontTab ? .openFrontTab : .stayInLibrary }
+        switch choice {
+        case .lastNotebook: return hasFrontTab ? .openFrontTab : .stayInLibrary
+        case .library: return .stayInLibrary
+        case .newNote: return .newNote
         }
     }
 }
@@ -76,6 +116,18 @@ final class AppSettings {
     private(set) var darkPages: Bool
     /// Eye comfort (M9): a warm tint with less blue light, maybe on a schedule.
     private(set) var eyeComfort: EyeComfortValue
+    /// Flow 8: what opens when Inkstead starts.
+    private(set) var startup: StartupChoice
+    /// Flow 8: a notebook opens on the page it was left on.
+    private(set) var resume: Bool
+    /// Flow 8: nothing slides or scales, also when the system's Reduce
+    /// Motion is off.
+    private(set) var reduceMotion: Bool
+    /// Flow 8: a two-finger tap on the page undoes, a three-finger tap redoes.
+    private(set) var twoFingerTap: Bool
+    private(set) var threeFingerTap: Bool
+    /// Flow 8: the study streak shows in Study and after a review.
+    private(set) var showStreak: Bool
 
     /// The open library's synced settings, while one is attached.
     @ObservationIgnored private weak var synced: SyncBackend?
@@ -88,6 +140,55 @@ final class AppSettings {
         language = AppLanguage(rawValue: defaults.string(forKey: Self.languageKey) ?? "") ?? .system
         darkPages = defaults.object(forKey: Self.darkPagesKey) as? Bool ?? false
         eyeComfort = DisplayRules.parseEyeComfort(defaults.string(forKey: Self.eyeComfortKey))
+        startup = StartupChoice(rawValue: defaults.string(forKey: SyncedSetting.startup) ?? "") ?? .lastNotebook
+        func flag(_ key: String, _ fallback: Bool) -> Bool { defaults.object(forKey: key) as? Bool ?? fallback }
+        resume = flag(SyncedSetting.resume, true)
+        reduceMotion = flag(SyncedSetting.reduceMotion, false)
+        twoFingerTap = flag(SyncedSetting.twoFingerTap, true)
+        threeFingerTap = flag(SyncedSetting.threeFingerTap, true)
+        showStreak = flag(SyncedSetting.showStreak, true)
+    }
+
+    // MARK: Flow 8 settings that follow you
+
+    /// The synced on/off settings of flow 8 and their defaults.
+    static let flagDefaults: [String: Bool] = [
+        SyncedSetting.resume: true, SyncedSetting.reduceMotion: false, SyncedSetting.twoFingerTap: true,
+        SyncedSetting.threeFingerTap: true, SyncedSetting.showStreak: true,
+    ]
+
+    func setStartup(_ choice: StartupChoice) {
+        startup = choice
+        defaults.set(choice.rawValue, forKey: SyncedSetting.startup)
+        push(SyncedSetting.startup, SyncedSetting.encode(choice.rawValue))
+    }
+
+    func flag(_ key: String) -> Bool {
+        switch key {
+        case SyncedSetting.resume: resume
+        case SyncedSetting.reduceMotion: reduceMotion
+        case SyncedSetting.twoFingerTap: twoFingerTap
+        case SyncedSetting.threeFingerTap: threeFingerTap
+        case SyncedSetting.showStreak: showStreak
+        default: false
+        }
+    }
+
+    func setFlag(_ key: String, _ on: Bool) {
+        applyFlag(key, on)
+        push(key, SyncedSetting.encode(on))
+    }
+
+    private func applyFlag(_ key: String, _ on: Bool) {
+        switch key {
+        case SyncedSetting.resume: resume = on
+        case SyncedSetting.reduceMotion: reduceMotion = on
+        case SyncedSetting.twoFingerTap: twoFingerTap = on
+        case SyncedSetting.threeFingerTap: threeFingerTap = on
+        case SyncedSetting.showStreak: showStreak = on
+        default: return
+        }
+        defaults.set(on, forKey: key)
     }
 
     func setTheme(_ theme: AppTheme) {
@@ -149,6 +250,12 @@ final class AppSettings {
         if backend.setting(SyncedSetting.eyeComfort) == nil, eyeComfort != EyeComfortValue() {
             push(SyncedSetting.eyeComfort, DisplayRules.eyeComfortJSON(eyeComfort))
         }
+        if backend.setting(SyncedSetting.startup) == nil, startup != .lastNotebook {
+            push(SyncedSetting.startup, SyncedSetting.encode(startup.rawValue))
+        }
+        for (key, fallback) in Self.flagDefaults where backend.setting(key) == nil && flag(key) != fallback {
+            push(key, SyncedSetting.encode(flag(key)))
+        }
     }
 
     func detach() {
@@ -171,6 +278,14 @@ final class AppSettings {
         if let json = synced.setting(SyncedSetting.eyeComfort) {
             let value = DisplayRules.parseEyeComfort(json)
             if value != eyeComfort { applyEyeComfort(value) }
+        }
+        if let value = SyncedSetting.string(synced.setting(SyncedSetting.startup)), let choice = StartupChoice(rawValue: value),
+           choice != startup {
+            startup = choice
+            defaults.set(choice.rawValue, forKey: SyncedSetting.startup)
+        }
+        for key in Self.flagDefaults.keys {
+            if let value = SyncedSetting.bool(synced.setting(key)), value != flag(key) { applyFlag(key, value) }
         }
     }
 
@@ -216,6 +331,18 @@ enum SyncedSetting {
     static let darkPages = "darkPages"
     /// The core's eye comfort JSON (M9).
     static let eyeComfort = DisplayRules.eyeComfortKey
+    // Flow 8, named as in docs/spec where the spec names them.
+    /// "lastNotebook", "library" or "newNote".
+    static let startup = "ui.startup"
+    /// true or false (UI-01 `ui.resumeLastNote`).
+    static let resume = "ui.resumeLastNote"
+    /// true or false; on top of the system's Reduce Motion.
+    static let reduceMotion = "a11y.reduceMotion"
+    /// true or false (PEN-05 `gestures.*`).
+    static let twoFingerTap = "gestures.twoFingerTap"
+    static let threeFingerTap = "gestures.threeFingerTap"
+    /// true or false.
+    static let showStreak = "study.showStreak"
 
     static func encode(_ value: String) -> String {
         guard let data = try? JSONEncoder().encode(value) else { return "\"\"" }
