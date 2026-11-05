@@ -18,8 +18,8 @@ final class SmokeUITests: XCTestCase {
         }
 
         let app = XCUIApplication()
-        // UI-15: past the first run.
-        app.launchArguments += ["-ui.onboarding.completed", "YES"]
+        // UI-15: past the first run, in a new library.
+        app.launchArguments += UITestLaunch.fresh()
         app.launch()
 
         let settings = app.buttons["settings.open"].firstMatch

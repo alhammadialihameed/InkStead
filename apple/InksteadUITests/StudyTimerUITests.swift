@@ -25,9 +25,9 @@ final class StudyTimerUITests: XCTestCase {
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
-        app.launchArguments += ["-demo.seed", "-ui.language", language, "-AppleLanguages", "(\(language))", "-AppleLocale", language]
-        // UI-15: past the first run.
-        app.launchArguments += ["-ui.onboarding.completed", "YES"]
+        app.launchArguments += ["-demo.seed"]
+        // UI-15: past the first run, in a new library.
+        app.launchArguments += UITestLaunch.fresh(language: language)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
         if isPad {
