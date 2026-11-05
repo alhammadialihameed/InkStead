@@ -692,6 +692,29 @@
         }
       }
     },
+    "Can’t reach the model list. Check your connection and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر الوصول إلى قائمة النماذج. تحقّق من اتصالك وحاول مرة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t reach the model list. Check your connection and try again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De lijst met modellen is niet bereikbaar. Controleer je verbinding en probeer het opnieuw."
+          }
+        }
+      }
+    },
     "Close" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3904,6 +3927,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De audio en het transcript komen onderaan de notitie."
+          }
+        }
+      }
+    },
+    "The model list isn’t online yet, so models can’t be downloaded. Try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قائمة النماذج ليست متاحة على الإنترنت بعد، لذا لا يمكن تنزيل النماذج. حاول مرة أخرى لاحقًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The model list isn’t online yet, so models can’t be downloaded. Try again later."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De lijst met modellen staat nog niet online, dus modellen downloaden kan nog niet. Probeer het later opnieuw."
           }
         }
       }

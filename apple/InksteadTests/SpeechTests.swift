@@ -249,4 +249,12 @@ final class SpeechTests: XCTestCase {
         XCTAssertEqual(model.days.first?.messages.map(\.text), ["One", "Two"])
         XCTAssertEqual(VoiceNotesModel.dayTitle(Date()), SpeechL10n.tr("Today"))
     }
+
+    func testFailureTextDropsTheCorePrefixes() {
+        XCTAssertEqual(
+            SpeechL10n.failed("invalid argument: transcription: speech recognition is off for Inkstead"),
+            SpeechL10n.format("Transcription failed: %@", "Speech recognition is off for Inkstead")
+        )
+        XCTAssertEqual(SpeechL10n.failed(""), SpeechL10n.tr("Transcription failed"))
+    }
 }

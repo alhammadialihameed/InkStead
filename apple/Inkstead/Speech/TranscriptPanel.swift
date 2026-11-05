@@ -263,7 +263,7 @@ struct TranscriptPanel: View {
             case .noSpeech:
                 noticeCard(SpeechL10n.tr("No speech found in this recording.")) { EmptyView() }
             case .failed:
-                noticeCard(job.message.isEmpty ? SpeechL10n.tr("Transcription failed") : SpeechL10n.format("Transcription failed: %@", job.message), danger: true) {
+                noticeCard(SpeechL10n.failed(job.message), danger: true) {
                     transcribeButton(again: true)
                 }
             case .done:

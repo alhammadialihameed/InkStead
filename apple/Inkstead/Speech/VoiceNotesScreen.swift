@@ -492,7 +492,7 @@ private struct VoiceBubble: View {
                 .foregroundStyle(colors.onSurfaceMuted)
         case .failed:
             VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
-                Text(verbatim: message.message.isEmpty ? SpeechL10n.tr("Transcription failed") : SpeechL10n.format("Transcription failed: %@", message.message))
+                Text(verbatim: SpeechL10n.failed(message.message))
                     .font(.footnote)
                     .foregroundStyle(colors.danger)
                 Button(SpeechL10n.tr("Try again")) { model.transcribeAgain(message) }

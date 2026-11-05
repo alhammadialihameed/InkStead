@@ -106,11 +106,11 @@ final class SpeechQueue {
                 switch result {
                 case .success(let finished):
                     if finished.state == .failed, !finished.message.isEmpty, finished.user {
-                        self.notice = SpeechL10n.format("Transcription failed: %@", finished.message)
+                        self.notice = SpeechL10n.failed(finished.message)
                     }
                 case .failure(let error):
                     library.cancelSpeechJob(id: job.id)
-                    self.notice = SpeechL10n.format("Transcription failed: %@", error.userMessage)
+                    self.notice = SpeechL10n.failed(error.userMessage)
                 }
                 self.kick()
             }
