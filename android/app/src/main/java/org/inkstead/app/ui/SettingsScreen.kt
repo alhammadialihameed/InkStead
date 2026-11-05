@@ -355,9 +355,42 @@ private fun GroupContent(
                 }
             }
             SettingsSectionHeader(stringResource(R.string.settings_tips))
-            Card(mark(SettingsTarget.Welcome)) {
-                // UI-15: the first run again.
-                SettingsLinkRow(stringResource(R.string.settings_welcome_tour), links.welcome, "settingsWelcome")
+            Card {
+                // Flow 11: the contextual tips, on by default; Reset brings the seen ones back.
+                Column(mark(SettingsTarget.Tips)) {
+                    val tips = settings.tips
+                    SettingSwitchRow(
+                        stringResource(R.string.settings_show_tips),
+                        tips.on,
+                        { on ->
+                            tips.updateOn(on)
+                            toast(context, if (on) R.string.toast_tips_on else R.string.toast_tips_off)
+                        },
+                        "settingsTips",
+                        detail = stringResource(R.string.settings_show_tips_detail),
+                        scope = SettingScope.ThisDevice,
+                    )
+                    HorizontalDivider(color = ink.outline)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+                    ) {
+                        SettingTitle(
+                            stringResource(R.string.settings_reset_tips),
+                            Modifier.weight(1f).padding(end = Spacing.s3),
+                            detail = stringResource(R.string.settings_reset_tips_detail),
+                        )
+                        RowButton(stringResource(R.string.settings_reset_tips_button), {
+                            tips.reset()
+                            toast(context, R.string.toast_tips_reset)
+                        }, "settingsResetTips")
+                    }
+                }
+                HorizontalDivider(color = ink.outline)
+                Column(mark(SettingsTarget.Welcome)) {
+                    // UI-15: the first run again.
+                    SettingsLinkRow(stringResource(R.string.settings_welcome_tour), links.welcome, "settingsWelcome")
+                }
             }
             RestoreDefaultsLink(group, onRestore)
         }
@@ -395,6 +428,11 @@ private fun GroupContent(
             RestoreDefaultsLink(group, onRestore)
         }
         SettingsGroup.Pen -> {
+            // Flow 11 (UI-06): what opens beside the page moves away from the writing hand.
+            SettingsSectionHeader(stringResource(R.string.settings_writing_hand), SettingScope.ThisDevice)
+            Card(mark(SettingsTarget.WritingHand)) {
+                WritingHandCards(settings.writingHand) { settings.updateWritingHand(it) }
+            }
             SettingsSectionHeader(stringResource(R.string.settings_pen_and_touch))
             Card {
                 Column(mark(SettingsTarget.Finger)) {
@@ -756,6 +794,10 @@ private tailrec fun android.content.Context.findFragmentActivity(): androidx.fra
 }
 
 /** A white card that holds the rows of a section. */
+private fun toast(context: android.content.Context, text: Int) {
+    android.widget.Toast.makeText(context, context.getString(text), android.widget.Toast.LENGTH_SHORT).show()
+}
+
 @Composable
 private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(color = LocalInkColors.current.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = modifier.fillMaxWidth()) {

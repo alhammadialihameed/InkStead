@@ -225,6 +225,8 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
 
     override fun reindex(): IndexStatus = lib.reindex().toApp()
 
+    override fun indexStatus(): IndexStatus = lib.indexStatus().toApp()
+
     override fun search(query: String, limit: Int): List<SearchHit> = lib.search(query, limit.toLimit()).map { it.toApp() }
 
     override fun quickSwitch(query: String, limit: Int): List<LibraryItem> =

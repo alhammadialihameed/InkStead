@@ -277,4 +277,55 @@ class AppFrameTest {
         val sidebar = compose.onNodeWithTag("sidebar").fetchSemanticsNode().boundsInRoot
         assertTrue("sidebar should touch the right edge", sidebar.right >= root.right - 1f)
     }
+
+    /**
+     * Flow 11: the first run says which step it is on, and between the library choice and sync
+     * asks for the writing hand. Continue waits for a hand; Skip goes on without one.
+     */
+    @Test
+    fun firstRunAsksForTheHandBetweenLibraryAndSync() {
+        val settings = AppSettings.inMemory()
+        var ended: FirstRunEnd? = null
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings) {
+                InksteadTheme { FirstRun(folderOffered = false) { ended = it } }
+            }
+        }
+        compose.onNodeWithTag("onboardingStep").assertTextContains("Step 1 of 3")
+        compose.onNodeWithTag("onboardingStart").performClick()
+        compose.onNodeWithTag("onboardingStep").assertTextContains("Step 1 of 3")
+        compose.onNodeWithTag("onboardingNext").performClick()
+
+        compose.onNodeWithTag("onboardingStep").assertTextContains("Step 2 of 3")
+        compose.onNodeWithText("Which hand do you write with?").assertIsDisplayed()
+        compose.onNodeWithTag("practiceStrip").assertIsDisplayed()
+        compose.onNodeWithTag("handContinue").assertIsNotEnabled()
+        compose.onNodeWithTag("hand-Left").performClick()
+        assertTrue(settings.writingHand == WritingHand.Left)
+        compose.onNodeWithTag("handHint").assertTextContains("Left hand: menus and pop-ups open on the right", substring = true)
+        compose.onNodeWithTag("handNoPen").performScrollTo().performClick()
+        assertTrue(settings.fingerDrawing == FingerDrawing.Always)
+        compose.onNodeWithText("Writing with your finger", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("handContinue").performScrollTo().performClick()
+
+        compose.onNodeWithTag("onboardingStep").assertTextContains("Step 3 of 3")
+        compose.onNodeWithTag("onboardingSkip").performClick()
+        compose.waitForIdle()
+        assertTrue(ended == FirstRunEnd.Library)
+    }
+
+    @Test
+    fun skippingTheHandLeavesItNotSet() {
+        val settings = AppSettings.inMemory()
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings) {
+                InksteadTheme { FirstRun(folderOffered = false) { } }
+            }
+        }
+        compose.onNodeWithTag("onboardingStart").performClick()
+        compose.onNodeWithTag("onboardingNext").performClick()
+        compose.onNodeWithTag("onboardingSkip").performClick()
+        compose.onNodeWithTag("onboardingStep").assertTextContains("Step 3 of 3")
+        assertTrue(settings.writingHand == null)
+    }
 }

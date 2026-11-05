@@ -100,6 +100,8 @@ object AppSync {
         private var autoLock: kotlinx.coroutines.Job? = null
 
         override fun onStart(owner: LifecycleOwner) {
+            // Flow 11: each time the app comes to the front, one more contextual tip may show.
+            org.inkstead.app.ui.TipSession.app.newOpen()
             if (started) {
                 repository.resume()
                 scope.launch { repository.prepare(firstTime = false) }

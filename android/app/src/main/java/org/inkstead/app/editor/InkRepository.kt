@@ -17,6 +17,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.ink.EditorController
@@ -142,6 +143,10 @@ class InkRepository(
 
     /** The search index, or null before [prepare] has run. */
     var indexStatus by mutableStateOf<IndexStatus?>(null)
+        private set
+
+    /** Flow 11: while a long reindex runs, how far it is ("Indexing, 26%"); null otherwise. */
+    var indexProgress by mutableStateOf<IndexStatus?>(null)
         private set
 
     /** The sync status, kept current by the core's observer (SYN-12). */
@@ -307,7 +312,16 @@ class InkRepository(
      * Purges the trash (30 days, ORG-05), attaches the index and brings it up to date. Called
      * when the app opens and again when it comes back to the foreground.
      */
-    suspend fun prepare(firstTime: Boolean) {
+    suspend fun prepare(firstTime: Boolean) = kotlinx.coroutines.coroutineScope {
+        // Flow 11: a reindex that takes a while (a big folder) shows its progress in the sidebar.
+        val watch = launch {
+            kotlinx.coroutines.delay(INDEX_SHOW_AFTER_MS)
+            while (true) {
+                val now = runCatching { withContext(Dispatchers.IO) { library.indexStatus() } }.getOrNull()
+                if (now != null && !now.ready && now.total > 0) indexProgress = now
+                kotlinx.coroutines.delay(INDEX_POLL_MS)
+            }
+        }
         val status = runCatching {
             io {
                 if (firstTime) {
@@ -317,6 +331,8 @@ class InkRepository(
                 reindex()
             }
         }.getOrNull()
+        watch.cancel()
+        indexProgress = null
         indexStatus = status
         changed()
         refreshSync()
@@ -684,6 +700,10 @@ class InkRepository(
     }
 
     companion object {
+        /** A reindex shorter than this shows nothing in the sidebar. */
+        private const val INDEX_SHOW_AFTER_MS = 800L
+        private const val INDEX_POLL_MS = 400L
+
         private const val PREFS = "inkstead"
         private const val KEY_DEVICE_ID = "deviceId"
         private const val KEY_LIBRARY = "libraryPath"

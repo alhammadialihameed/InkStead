@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -85,6 +87,8 @@ fun ToolTray(
     extra: (@Composable () -> Unit)? = null,
     /** True while an [extra] object is the tool in hand, so no pen is raised. */
     extraSelected: Boolean = false,
+    /** Told where each tool of a row sits (its centre x in root pixels), for a tip pointing at it (flow 11). */
+    onToolPlaced: ((EditorTool, Float) -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     val eink = LocalAppSettings.current?.display?.eink == true
@@ -140,7 +144,10 @@ fun ToolTray(
         ) {
             trayTools(tools, state.tool).forEach { tool ->
                 val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
-                ToolButton(tool, selected = !extraSelected && state.tool == tool, color = color, onClick = { onTool(tool) })
+                ToolButton(
+                    tool, selected = !extraSelected && state.tool == tool, color = color, onClick = { onTool(tool) },
+                    modifier = if (onToolPlaced == null) Modifier else Modifier.onGloballyPositioned { onToolPlaced(tool, it.boundsInRoot().center.x) },
+                )
             }
             extra?.invoke()
             Row(

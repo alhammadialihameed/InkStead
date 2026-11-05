@@ -203,6 +203,9 @@ class EditorController(
     /** Scribble, mirror and ruler for the next stroke (M4). */
     var commitOptions: () -> CommitOptions = { CommitOptions() }
 
+    /** Told when an eraser motion removed ink, for the two-finger undo tip (flow 11). */
+    var onErased: () -> Unit = {}
+
     /** Told what each pen-up did, for the ruler length and the scribble notice (M4). */
     var onCommitted: (CommitResult) -> Unit = {}
 
@@ -434,6 +437,7 @@ class EditorController(
             else -> page.eraseStrokesAt(path, radius)
         }
         applyChange(change)
+        if (change.removed.isNotEmpty() || change.removedObjects.isNotEmpty()) onErased()
     }
 
     /** Selects what the closed loop [polygon] encloses. Returns true when something was picked. */

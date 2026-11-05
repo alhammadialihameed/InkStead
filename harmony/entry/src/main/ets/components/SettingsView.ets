@@ -39,6 +39,7 @@ import { AppLock } from 'libinkstead_ohos.so';
 import { APP_LOCK_AFTER } from '../encryption/AppLockModel';
 import { afterLabel, AppLockScreen } from '../encryption/AppLockView';
 import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
+import { WritingHand } from '../common/Onboarding';
 import { StartupChoice, TapAction } from '../common/SettingsChoices';
 import { inkSheet } from '../design/SheetStyle';
 import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, thirdParties, ThemeCards } from './SettingsParts';
@@ -126,6 +127,9 @@ export struct SettingsView {
   @State startup: string = AppSettings.startup();
   @State resume: boolean = AppSettings.resume();
   @State finger: string = DeviceSettings.fingerDrawing();
+  // Flow 11.
+  @State hand: WritingHand = DeviceSettings.writingHand();
+  @State tipsOn: boolean = DeviceSettings.tips.on();
   @State twoTap: string = AppSettings.twoFingerTap();
   @State threeTap: string = AppSettings.threeFingerTap();
   @State lock: AppLock = AppLockCenter.value();
@@ -720,13 +724,51 @@ export struct SettingsView {
 
     SettingsSectionHeader({ title: $r('app.string.settings_tips') })
     Column() {
+      // Flow 11: the contextual tips, on by default; Reset brings the seen ones back.
+      Column() {
+        this.switchRow($r('app.string.settings_show_tips'), $r('app.string.settings_show_tips_detail'), 'device', this.tipsOn,
+          'settingsTips', (on: boolean) => {
+            this.tipsOn = on;
+            DeviceSettings.tips.setOn(on);
+            this.toast(on ? $r('app.string.toast_tips_on') : $r('app.string.toast_tips_off'));
+          })
+        Divider().color(this.c().outline)
+        Row({ space: Spacing.s3 }) {
+          Column({ space: 2 }) {
+            Text($r('app.string.settings_reset_tips'))
+              .fontSize(TypeSize.body)
+              .fontWeight(FontWeights.callout)
+              .fontColor(this.c().onSurface)
+            Text($r('app.string.settings_reset_tips_detail'))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          this.outlineButton($r('app.string.settings_reset_tips_button'), 'settingsResetTips', () => {
+            DeviceSettings.tips.reset();
+            this.toast($r('app.string.toast_tips_reset'));
+          })
+        }
+        .width('100%')
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('tips'))
+      .id('tips')
+      Divider().color(this.c().outline)
       // UI-15: the first run again.
-      this.linkRow($r('app.string.settings_welcome_tour'), undefined, '', 'settingsWelcome', () => this.onShowWelcome())
+      Column() {
+        this.linkRow($r('app.string.settings_welcome_tour'), undefined, '', 'settingsWelcome', () => this.onShowWelcome())
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('welcome'))
+      .id('welcome')
     }
     .width('100%')
     .borderRadius(Radius.l)
-    .backgroundColor(this.groupBackground('welcome'))
-    .id('welcome')
+    .clip(true)
+    .backgroundColor(this.c().surfaceRaised)
     this.restoreLink('general', $r('app.string.settings_general'))
   }
 
@@ -773,6 +815,28 @@ export struct SettingsView {
 
   @Builder
   penPage() {
+    // Flow 11 (UI-06): what opens beside the page moves away from the writing hand.
+    SettingsSectionHeader({ title: $r('app.string.settings_writing_hand'), scope: 'device' })
+    Column({ space: Spacing.s2 }) {
+      Row({ space: Spacing.s3 }) {
+        this.handCard('left', $r('app.string.hand_left'), $r('app.string.settings_hand_left_detail'))
+        this.handCard('right', $r('app.string.hand_right'), $r('app.string.settings_hand_right_detail'))
+      }
+      .width('100%')
+      .direction(Direction.Ltr)
+      if (this.hand.length === 0) {
+        Text($r('app.string.settings_hand_not_set'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .width('100%')
+          .id('writingHandNotSet')
+      }
+    }
+    .width('100%')
+    .padding(Spacing.s3)
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('writingHand'))
+    .id('writingHand')
     SettingsSectionHeader({ title: $r('app.string.settings_pen_and_touch') })
     Column() {
       this.segmentRow($r('app.string.settings_draw_finger'), FINGER, this.finger, 'finger', 'device')
@@ -1230,6 +1294,44 @@ export struct SettingsView {
       .id(id)
   }
 
+  /** Settings › Pen and handwriting › Writing hand: one card per hand (flow 11). */
+  @Builder
+  handCard(value: WritingHand, title: Resource, detail: Resource) {
+    Column({ space: 2 }) {
+      Text(title)
+        .fontSize(TypeSize.body)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.hand === value ? this.c().onAccentContainer : this.c().onSurface)
+      Text(detail)
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.hand === value ? this.c().onAccentContainer : this.c().onSurfaceMuted)
+    }
+    .layoutWeight(1)
+    .alignItems(HorizontalAlign.Start)
+    .constraintSize({ minHeight: 64 })
+    .justifyContent(FlexAlign.Center)
+    .padding(Spacing.s3)
+    .borderRadius(Radius.m)
+    .border({ width: this.hand === value ? 2 : 1, color: this.hand === value ? this.c().accent : this.c().outline })
+    .backgroundColor(this.hand === value ? this.c().accentContainer : this.c().surface)
+    .direction(Direction.Auto)
+    .accessibilityGroup(true)
+    .accessibilitySelected(this.hand === value)
+    .onClick(() => {
+      this.hand = value;
+      DeviceSettings.setWritingHand(value);
+    })
+    .id('writingHand-' + value)
+  }
+
+  private toast(message: Resource): void {
+    try {
+      promptAction.showToast({ message: message });
+    } catch (e) {
+      // The toast is only a confirmation.
+    }
+  }
+
   /** "Restore <group> defaults" at the foot of a group (flow 8). */
   @Builder
   restoreLink(group: string, name: Resource) {
@@ -1266,6 +1368,8 @@ export struct SettingsView {
     this.startup = AppSettings.startup();
     this.resume = AppSettings.resume();
     this.finger = DeviceSettings.fingerDrawing();
+    this.hand = DeviceSettings.writingHand();
+    this.tipsOn = DeviceSettings.tips.on();
     this.twoTap = AppSettings.twoFingerTap();
     this.threeTap = AppSettings.threeFingerTap();
     // The pen settings section reads its choices when it is built: build the group again.

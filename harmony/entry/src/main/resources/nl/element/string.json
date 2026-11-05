@@ -2571,6 +2571,194 @@
     {
       "name": "audio_state_paused",
       "value": "Gepauzeerd · tik op Doorgaan om verder te gaan"
+    },
+    {
+      "name": "onb_step",
+      "value": "Stap %d van %d"
+    },
+    {
+      "name": "onb_skip",
+      "value": "Overslaan"
+    },
+    {
+      "name": "hand_title",
+      "value": "Met welke hand schrijf je?"
+    },
+    {
+      "name": "hand_body",
+      "value": "Probeer je pen hieronder. Inkstead kan een hand voorstellen aan de hand van waar je handpalm rust."
+    },
+    {
+      "name": "hand_left",
+      "value": "Linkerhand"
+    },
+    {
+      "name": "hand_right",
+      "value": "Rechterhand"
+    },
+    {
+      "name": "hand_suggested",
+      "value": "Voorgesteld"
+    },
+    {
+      "name": "hand_strip_label",
+      "value": "Oefenstrook · wordt niet bewaard"
+    },
+    {
+      "name": "hand_strip_a11y",
+      "value": "Oefenstrook. Schrijf hier om je pen te proberen. Je kunt dit overslaan."
+    },
+    {
+      "name": "hand_strip_pen",
+      "value": "Schrijf hier met je pen"
+    },
+    {
+      "name": "hand_strip_finger",
+      "value": "Schrijf hier met je vinger"
+    },
+    {
+      "name": "hand_clear",
+      "value": "Wissen"
+    },
+    {
+      "name": "hand_hint_palm",
+      "value": "Laat je hand op het scherm rusten terwijl je schrijft. Inkstead negeert je handpalm."
+    },
+    {
+      "name": "hand_hint_right",
+      "value": "Rechterhand: menu’s en pop-ups openen links, weg van je hand."
+    },
+    {
+      "name": "hand_hint_left",
+      "value": "Linkerhand: menu’s en pop-ups openen rechts, weg van je hand."
+    },
+    {
+      "name": "hand_guess_right",
+      "value": "Je handpalm rustte rechts van de pen, dus we stellen de rechterhand voor. Tik op een hand om te bevestigen."
+    },
+    {
+      "name": "hand_guess_left",
+      "value": "Je handpalm rustte links van de pen, dus we stellen de linkerhand voor. Tik op een hand om te bevestigen."
+    },
+    {
+      "name": "hand_pen",
+      "value": "Je pen"
+    },
+    {
+      "name": "hand_pen_pressure_tilt",
+      "value": "druk en kanteling werken"
+    },
+    {
+      "name": "hand_pen_pressure",
+      "value": "druk werkt"
+    },
+    {
+      "name": "hand_no_pen",
+      "value": "Geen pen?"
+    },
+    {
+      "name": "hand_finger",
+      "value": "Schrijven met je vinger"
+    },
+    {
+      "name": "hand_finger_detail",
+      "value": "met twee vingers scrol je"
+    },
+    {
+      "name": "hand_use_pen",
+      "value": "Een pen gebruiken"
+    },
+    {
+      "name": "settings_writing_hand",
+      "value": "Schrijfhand"
+    },
+    {
+      "name": "settings_hand_not_set",
+      "value": "Niet ingesteld, dus rechts"
+    },
+    {
+      "name": "settings_hand_left_detail",
+      "value": "Menu’s en pop-ups openen rechts."
+    },
+    {
+      "name": "settings_hand_right_detail",
+      "value": "Menu’s en pop-ups openen links."
+    },
+    {
+      "name": "settings_show_tips",
+      "value": "Tips tonen"
+    },
+    {
+      "name": "settings_show_tips_detail",
+      "value": "Eén tip tegelijk, de eerste keer dat je een functie tegenkomt. Hoogstens één per keer dat je de app opent."
+    },
+    {
+      "name": "settings_reset_tips",
+      "value": "Tips opnieuw tonen"
+    },
+    {
+      "name": "settings_reset_tips_detail",
+      "value": "Geziene tips komen één voor één terug."
+    },
+    {
+      "name": "settings_reset_tips_button",
+      "value": "Opnieuw"
+    },
+    {
+      "name": "toast_tips_off",
+      "value": "Tips staan uit"
+    },
+    {
+      "name": "toast_tips_on",
+      "value": "Tips staan aan. Eén tegelijk, als je iets nieuws tegenkomt."
+    },
+    {
+      "name": "toast_tips_reset",
+      "value": "Tips staan weer klaar. Ze komen één voor één terug."
+    },
+    {
+      "name": "toast_tips_off_bubble",
+      "value": "Tips staan uit. Zet ze weer aan in Instellingen › Algemeen."
+    },
+    {
+      "name": "tip_undo_title",
+      "value": "Tik met twee vingers om ongedaan te maken"
+    },
+    {
+      "name": "tip_undo_line",
+      "value": "Werkt voor elk gereedschap, niet alleen de gum. Probeer het nu."
+    },
+    {
+      "name": "tip_lasso_title",
+      "value": "Omcirkel inkt met de lasso en sleep hem dan"
+    },
+    {
+      "name": "tip_lasso_line",
+      "value": "Tik op de selectie voor kopiëren, kleur en Flashcard maken."
+    },
+    {
+      "name": "tip_got_it",
+      "value": "Begrepen"
+    },
+    {
+      "name": "tip_turn_off",
+      "value": "Tips uitzetten"
+    },
+    {
+      "name": "tip_dismiss",
+      "value": "Tip sluiten"
+    },
+    {
+      "name": "first_notebook_hint",
+      "value": "Schrijf overal op de pagina. Het wordt bewaard terwijl je schrijft."
+    },
+    {
+      "name": "syn_hand",
+      "value": "linkshandig, rechtshandig, hand, kant"
+    },
+    {
+      "name": "syn_tips",
+      "value": "hints, hulp, tips, rondleiding"
     }
   ]
 }

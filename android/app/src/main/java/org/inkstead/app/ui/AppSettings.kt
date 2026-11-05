@@ -220,6 +220,39 @@ class AppSettings(private val prefs: SharedPreferences?) {
         write(KEY_PALM, choice.stored)
     }
 
+    /**
+     * Settings › Pen and handwriting › Writing hand (UI-06, flow 11): what opens beside the page
+     * moves away from the hand. Null is not set, which counts as right. This device only.
+     */
+    var writingHand: WritingHand? by mutableStateOf(WritingHand.fromStored(read(KEY_HAND)))
+        private set
+
+    fun updateWritingHand(hand: WritingHand?) {
+        writingHand = hand
+        write(KEY_HAND, hand?.stored ?: "")
+    }
+
+    /** The contextual tips (flow 11): Settings › General › Show tips and Reset tips. This device only. */
+    val tips = Tips(::read, ::write)
+
+    /**
+     * Flow 11: "Write anywhere on the page. It saves as you go." on the first new notebook, until
+     * its first stroke. This device only.
+     */
+    var firstNotebookHint: Boolean by mutableStateOf(read(KEY_FIRST_HINT) != "done")
+        private set
+
+    fun finishFirstNotebookHint() {
+        if (!firstNotebookHint) return
+        firstNotebookHint = false
+        write(KEY_FIRST_HINT, "done")
+    }
+
+    /** Flow 11: "Indexing runs here. You can use the library now." shows once on this device. */
+    val indexHintShown: Boolean get() = read(KEY_INDEX_HINT) == "true"
+
+    fun markIndexHintShown() = write(KEY_INDEX_HINT, "true")
+
     /** Settings › Gestures and keyboard › Two-finger tap: Undo or nothing. Follows you. */
     var twoFingerTap: TapAction by mutableStateOf(TapAction.fromSynced(read(KEY_TWO_TAP)) ?: TapAction.Undo)
         private set
@@ -266,6 +299,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
             SettingsGroup.General -> {
                 updateStartup(StartupChoice.LastNotebook)
                 updateResume(true)
+                tips.updateOn(true)
             }
             SettingsGroup.Appearance -> {
                 updateTheme(ThemeChoice.System)
@@ -275,6 +309,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
             SettingsGroup.Pen -> {
                 updateFingerDrawing(FingerDrawing.Automatic)
                 updatePalm(PalmSensitivity.Normal)
+                updateWritingHand(null)
             }
             SettingsGroup.Gestures -> {
                 updateTwoFingerTap(TapAction.Undo)
@@ -330,6 +365,9 @@ class AppSettings(private val prefs: SharedPreferences?) {
         private const val KEY_RESUME = "general.resume"
         const val KEY_FINGER = "pen.fingerDrawing"
         const val KEY_PALM = "pen.palmSensitivity"
+        const val KEY_HAND = "pen.writingHand"
+        private const val KEY_FIRST_HINT = "ui.hint.firstNotebook"
+        private const val KEY_INDEX_HINT = "library.indexHint"
         const val KEY_TWO_TAP = "gestures.twoFingerTap"
         const val KEY_THREE_TAP = "gestures.threeFingerTap"
         private const val KEY_CONTRAST = "a11y.increaseContrast"

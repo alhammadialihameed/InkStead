@@ -2571,6 +2571,194 @@
     {
       "name": "audio_state_paused",
       "value": "Paused · tap Resume to go on"
+    },
+    {
+      "name": "onb_step",
+      "value": "Step %d of %d"
+    },
+    {
+      "name": "onb_skip",
+      "value": "Skip"
+    },
+    {
+      "name": "hand_title",
+      "value": "Which hand do you write with?"
+    },
+    {
+      "name": "hand_body",
+      "value": "Try your pen below. Inkstead can suggest a hand from where your palm rests."
+    },
+    {
+      "name": "hand_left",
+      "value": "Left hand"
+    },
+    {
+      "name": "hand_right",
+      "value": "Right hand"
+    },
+    {
+      "name": "hand_suggested",
+      "value": "Suggested"
+    },
+    {
+      "name": "hand_strip_label",
+      "value": "Practice strip · not saved"
+    },
+    {
+      "name": "hand_strip_a11y",
+      "value": "Practice strip. Write here to try your pen. You can skip it."
+    },
+    {
+      "name": "hand_strip_pen",
+      "value": "Write here with your pen"
+    },
+    {
+      "name": "hand_strip_finger",
+      "value": "Write here with your finger"
+    },
+    {
+      "name": "hand_clear",
+      "value": "Clear"
+    },
+    {
+      "name": "hand_hint_palm",
+      "value": "Rest your hand on the screen while you write. Inkstead ignores your palm."
+    },
+    {
+      "name": "hand_hint_right",
+      "value": "Right hand: menus and pop-ups open on the left, away from your hand."
+    },
+    {
+      "name": "hand_hint_left",
+      "value": "Left hand: menus and pop-ups open on the right, away from your hand."
+    },
+    {
+      "name": "hand_guess_right",
+      "value": "Your palm rested to the right of the pen, so we suggest the right hand. Tap a hand to confirm."
+    },
+    {
+      "name": "hand_guess_left",
+      "value": "Your palm rested to the left of the pen, so we suggest the left hand. Tap a hand to confirm."
+    },
+    {
+      "name": "hand_pen",
+      "value": "Your pen"
+    },
+    {
+      "name": "hand_pen_pressure_tilt",
+      "value": "pressure and tilt work"
+    },
+    {
+      "name": "hand_pen_pressure",
+      "value": "pressure works"
+    },
+    {
+      "name": "hand_no_pen",
+      "value": "No pen?"
+    },
+    {
+      "name": "hand_finger",
+      "value": "Writing with your finger"
+    },
+    {
+      "name": "hand_finger_detail",
+      "value": "two fingers scroll"
+    },
+    {
+      "name": "hand_use_pen",
+      "value": "Use a pen"
+    },
+    {
+      "name": "settings_writing_hand",
+      "value": "Writing hand"
+    },
+    {
+      "name": "settings_hand_not_set",
+      "value": "Not set, so right"
+    },
+    {
+      "name": "settings_hand_left_detail",
+      "value": "Menus and pop-ups open on the right."
+    },
+    {
+      "name": "settings_hand_right_detail",
+      "value": "Menus and pop-ups open on the left."
+    },
+    {
+      "name": "settings_show_tips",
+      "value": "Show tips"
+    },
+    {
+      "name": "settings_show_tips_detail",
+      "value": "One tip at a time, the first time you meet a feature. At most one each time you open the app."
+    },
+    {
+      "name": "settings_reset_tips",
+      "value": "Reset tips"
+    },
+    {
+      "name": "settings_reset_tips_detail",
+      "value": "Seen tips come back one at a time."
+    },
+    {
+      "name": "settings_reset_tips_button",
+      "value": "Reset"
+    },
+    {
+      "name": "toast_tips_off",
+      "value": "Tips are off"
+    },
+    {
+      "name": "toast_tips_on",
+      "value": "Tips are on. One at a time, when you meet something new."
+    },
+    {
+      "name": "toast_tips_reset",
+      "value": "Tips reset. They come back one at a time."
+    },
+    {
+      "name": "toast_tips_off_bubble",
+      "value": "Tips are off. Turn them on again in Settings › General."
+    },
+    {
+      "name": "tip_undo_title",
+      "value": "Tap with two fingers to undo"
+    },
+    {
+      "name": "tip_undo_line",
+      "value": "Works for every tool, not just the eraser. Try it now."
+    },
+    {
+      "name": "tip_lasso_title",
+      "value": "Circle ink with the lasso, then drag it"
+    },
+    {
+      "name": "tip_lasso_line",
+      "value": "Tap the selection for copy, color and Make flashcard."
+    },
+    {
+      "name": "tip_got_it",
+      "value": "Got it"
+    },
+    {
+      "name": "tip_turn_off",
+      "value": "Turn off tips"
+    },
+    {
+      "name": "tip_dismiss",
+      "value": "Dismiss tip"
+    },
+    {
+      "name": "first_notebook_hint",
+      "value": "Write anywhere on the page. It saves as you go."
+    },
+    {
+      "name": "syn_hand",
+      "value": "left-handed, right-handed, lefty, hand, side"
+    },
+    {
+      "name": "syn_tips",
+      "value": "hints, help, tips, tour"
     }
   ]
 }

@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,18 +67,34 @@ enum class FirstRunEnd { Library, Folder, Pair, Sync }
 private enum class FirstRunPlace { Device, Folder, Pair }
 
 /**
- * The first run (UI-15): a welcome, where the notes live and, for a new library, whether to set up
- * sync now. Three calm screens; everything else is found later. "Later" is as large as "Set up
- * sync" (Q-UI-11), and only the library choice has no skip, because it already has a recommended
- * answer. [folderOffered] is false in a build without libraries in folders. The same screens as
- * FirstRunView on the iPad and on HarmonyOS.
+ * The first run (UI-15, flow 11): a welcome, where the notes live, which hand writes, and for a
+ * new library whether to set up sync now. The header says "Step n of 3"; every step but the
+ * library choice can be skipped (the welcome only goes on, the library choice has a recommended
+ * answer). "Later" is as large as "Set up sync" (Q-UI-11). [folderOffered] is false in a build
+ * without libraries in folders. The same screens as FirstRunView on the iPad and on HarmonyOS.
  */
 @Composable
 fun FirstRun(folderOffered: Boolean, onFinish: (FirstRunEnd) -> Unit) {
     val ink = LocalInkColors.current
-    var step by rememberSaveable { mutableStateOf(0) }
+    var step by rememberSaveable { mutableStateOf(FirstRunStep.Welcome) }
     var place by rememberSaveable { mutableStateOf(FirstRunPlace.Device) }
-    BackHandler(enabled = step > 0) { step -= 1 }
+    val withSync = place == FirstRunPlace.Device
+    fun back() {
+        step = when (step) {
+            FirstRunStep.Sync -> FirstRunStep.Hand
+            FirstRunStep.Hand -> FirstRunStep.Library
+            else -> FirstRunStep.Welcome
+        }
+    }
+    // After the hand: sync for a new library, else the page the choice needs.
+    fun afterHand() {
+        when (place) {
+            FirstRunPlace.Device -> step = FirstRunStep.Sync
+            FirstRunPlace.Folder -> onFinish(FirstRunEnd.Folder)
+            FirstRunPlace.Pair -> onFinish(FirstRunEnd.Pair)
+        }
+    }
+    BackHandler(enabled = step != FirstRunStep.Welcome) { back() }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -85,10 +102,30 @@ fun FirstRun(folderOffered: Boolean, onFinish: (FirstRunEnd) -> Unit) {
             .systemBarsPadding()
             .testTag("onboarding"),
     ) {
-        Box(Modifier.fillMaxWidth().height(Size.toolbarHeight).padding(horizontal = Spacing.s1), contentAlignment = Alignment.CenterStart) {
-            if (step > 0) {
-                IconButton(onClick = { step -= 1 }, modifier = Modifier.testTag("onboardingBack")) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().height(Size.toolbarHeight).padding(horizontal = Spacing.s1),
+        ) {
+            if (step != FirstRunStep.Welcome) {
+                IconButton(onClick = ::back, modifier = Modifier.testTag("onboardingBack")) {
                     Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back), tint = ink.onSurface)
+                }
+            } else {
+                Spacer(Modifier.width(Spacing.s3))
+            }
+            val (n, of) = FirstRunSteps.label(step, withSync)
+            Text(
+                stringResource(R.string.onb_step, n, of),
+                style = MaterialTheme.typography.labelLarge,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.weight(1f).testTag("onboardingStep"),
+            )
+            if (FirstRunSteps.canSkip(step)) {
+                TextButton(
+                    onClick = { if (step == FirstRunStep.Hand) afterHand() else onFinish(FirstRunEnd.Library) },
+                    modifier = Modifier.heightIn(min = Size.hitTarget).testTag("onboardingSkip"),
+                ) {
+                    Text(stringResource(R.string.onb_skip), style = MaterialTheme.typography.labelLarge, color = ink.accent)
                 }
             }
         }
@@ -99,12 +136,12 @@ fun FirstRun(folderOffered: Boolean, onFinish: (FirstRunEnd) -> Unit) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(Spacing.s6),
                 modifier = Modifier
-                    .widthIn(max = 440.dp)
+                    .widthIn(max = if (step == FirstRunStep.Hand) 560.dp else 440.dp)
                     .fillMaxWidth()
                     .padding(start = Spacing.s6, end = Spacing.s6, bottom = Spacing.s8),
             ) {
                 when (step) {
-                    0 -> {
+                    FirstRunStep.Welcome -> {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(Spacing.s6),
@@ -129,9 +166,9 @@ fun FirstRun(folderOffered: Boolean, onFinish: (FirstRunEnd) -> Unit) {
                             Promise(R.string.onb_promise_offline)
                             Promise(R.string.onb_promise_bring)
                         }
-                        PrimaryButton(R.string.onb_start, "onboardingStart") { step = 1 }
+                        PrimaryButton(R.string.onb_start, "onboardingStart") { step = FirstRunStep.Library }
                     }
-                    1 -> {
+                    FirstRunStep.Library -> {
                         Heading(R.string.onb_place_title)
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.selectableGroup()) {
                             Choice(place == FirstRunPlace.Device, R.drawable.ic_device, R.string.onb_place_device, R.string.onb_place_device_detail, "onboarding-device") {
@@ -146,15 +183,10 @@ fun FirstRun(folderOffered: Boolean, onFinish: (FirstRunEnd) -> Unit) {
                                 place = FirstRunPlace.Pair
                             }
                         }
-                        PrimaryButton(R.string.onb_continue, "onboardingNext") {
-                            when (place) {
-                                FirstRunPlace.Device -> step = 2
-                                FirstRunPlace.Folder -> onFinish(FirstRunEnd.Folder)
-                                FirstRunPlace.Pair -> onFinish(FirstRunEnd.Pair)
-                            }
-                        }
+                        PrimaryButton(R.string.onb_continue, "onboardingNext") { step = FirstRunStep.Hand }
                     }
-                    else -> {
+                    FirstRunStep.Hand -> HandStep(onContinue = ::afterHand)
+                    FirstRunStep.Sync -> {
                         Heading(R.string.onb_sync_title)
                         Text(stringResource(R.string.onb_sync_body), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
@@ -181,7 +213,7 @@ fun FirstRun(folderOffered: Boolean, onFinish: (FirstRunEnd) -> Unit) {
 }
 
 @Composable
-private fun Heading(@StringRes text: Int) {
+internal fun Heading(@StringRes text: Int) {
     Text(
         stringResource(text),
         style = MaterialTheme.typography.headlineSmall,
@@ -231,7 +263,7 @@ private fun Choice(selected: Boolean, @DrawableRes icon: Int, @StringRes title: 
 }
 
 @Composable
-private fun PrimaryButton(@StringRes label: Int, tag: String, onClick: () -> Unit) {
+internal fun PrimaryButton(@StringRes label: Int, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     Box(
         contentAlignment = Alignment.Center,
@@ -239,11 +271,11 @@ private fun PrimaryButton(@StringRes label: Int, tag: String, onClick: () -> Uni
             .fillMaxWidth()
             .heightIn(min = Size.hitTarget + 4.dp)
             .clip(RoundedCornerShape(Radius.m))
-            .background(ink.accent)
-            .clickable(role = Role.Button, onClick = onClick)
+            .background(if (enabled) ink.accent else ink.surfaceSunken)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .testTag(tag),
     ) {
-        Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = ink.onAccent)
+        Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = if (enabled) ink.onAccent else ink.onSurfaceMuted)
     }
 }
 
