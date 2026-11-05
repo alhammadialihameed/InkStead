@@ -61,6 +61,12 @@ class DisplaySettings(
         write(KEY_TOOLBAR, null)
     }
 
+    /** "Restore Appearance defaults": eye comfort off and e-ink mode off; the toolbar is kept. */
+    fun restoreDefaults() {
+        updateEyeComfort(rules().parseEyeComfort(null))
+        updateEink(false)
+    }
+
     /** E-ink mode: no animations or ripples, black on white, larger tap targets. */
     var eink: Boolean by mutableStateOf(read(KEY_EINK) == "true")
         private set

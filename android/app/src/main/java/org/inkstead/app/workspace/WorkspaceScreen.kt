@@ -174,10 +174,12 @@ class WorkspaceState(private val store: () -> WorkspaceStore, private val scope:
     /**
      * Reads the saved tabs (at launch, or after another library opened). Tabs opened before it
      * finished, such as today's note at launch, stay open in front. With [show] the workspace
-     * covers the library when there are tabs.
+     * covers the library when there are tabs; without [keepPages] they open on their first page.
      */
-    suspend fun restore(show: Boolean) {
-        val saved = withContext(Dispatchers.IO) { runCatching { store().load() }.getOrNull() } ?: Workspace()
+    suspend fun restore(show: Boolean, keepPages: Boolean = true) {
+        val loaded = withContext(Dispatchers.IO) { runCatching { store().load() }.getOrNull() } ?: Workspace()
+        // "Resume where you left off" off: the tabs open on their first page.
+        val saved = if (keepPages) loaded else loaded.copy(tabs = loaded.tabs.map { it.copy(page = null) })
         val opened = workspace
         val keep = docs.toMap()
         var next = saved

@@ -62,7 +62,7 @@ class MainActivity : AppCompatActivity() {
             }
             val tint = rememberComfortTint(display, resumed = resumed)
             CompositionLocalProvider(LocalAppSettings provides settings, LocalWindowTint provides tint) {
-                InksteadTheme(darkTheme = dark, eink = display.eink) {
+                InksteadTheme(darkTheme = dark, eink = display.eink, contrast = settings.contrast) {
                     EinkEnvironment(on = display.eink) {
                         InksteadApp()
                         EinkOffer(display)

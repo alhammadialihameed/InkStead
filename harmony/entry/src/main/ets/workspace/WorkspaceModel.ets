@@ -58,6 +58,13 @@ export function copyWorkspace(w: Workspace): Workspace {
   return make(tabs, indexOf(w.active), indexOf(w.split), Number.isFinite(ratio) ? ratio : 0.5, indexOf(w.pip));
 }
 
+/** The same tabs without their pages, so they open on their first page ("Resume where you left off" off). */
+export function withoutPages(w: Workspace): Workspace {
+  const copy = copyWorkspace(w);
+  return make(copy.tabs.map((t: WorkspaceTab): WorkspaceTab => tabOf(t.path, null)), indexOf(copy.active),
+    indexOf(copy.split), Number(copy.splitRatio), indexOf(copy.pip));
+}
+
 export function splitIndex(w: Workspace): number {
   return indexOf(w.split);
 }

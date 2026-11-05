@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SettingsChoicesTest {
+    @Test
+    fun startupFollowsTheChoiceOnlyOncePerProcess() {
+        assertEquals(StartupPlan(showTabs = true, keepPages = true, newNote = false), Startup.plan(StartupChoice.LastNotebook, resume = true, firstInProcess = true))
+        assertEquals(StartupPlan(showTabs = false, keepPages = true, newNote = false), Startup.plan(StartupChoice.Library, resume = true, firstInProcess = true))
+        assertEquals(StartupPlan(showTabs = false, keepPages = true, newNote = true), Startup.plan(StartupChoice.NewNote, resume = true, firstInProcess = true))
+        // A rotation or a new theme shows what was open, whatever the choice.
+        assertEquals(StartupPlan(showTabs = true, keepPages = true, newNote = false), Startup.plan(StartupChoice.NewNote, resume = false, firstInProcess = false))
+    }
+
+    @Test
+    fun resumeOffOpensTabsOnTheirFirstPage() {
+        assertFalse(Startup.plan(StartupChoice.LastNotebook, resume = false, firstInProcess = true).keepPages)
+        assertFalse(Startup.plan(StartupChoice.Library, resume = false, firstInProcess = true).keepPages)
+    }
+
+    @Test
+    fun syncedValuesRoundTrip() {
+        StartupChoice.entries.forEach { assertEquals(it, StartupChoice.fromSynced(it.synced)) }
+        TapAction.entries.forEach { assertEquals(it, TapAction.fromSynced(it.synced)) }
+        assertEquals(null, StartupChoice.fromSynced("somewhere"))
+    }
+
+    @Test
+    fun fingersDrawAsTheSettingSays() {
+        assertTrue(FingerDrawing.Automatic.writes(penSeen = false))
+        assertFalse(FingerDrawing.Automatic.writes(penSeen = true))
+        assertTrue(FingerDrawing.Always.writes(penSeen = true))
+        assertFalse(FingerDrawing.Never.writes(penSeen = false))
+        assertEquals(FingerDrawing.Automatic, FingerDrawing.fromStored(null))
+        assertEquals(FingerDrawing.Never, FingerDrawing.fromStored("never"))
+    }
+
+    @Test
+    fun higherPalmSensitivityIgnoresSmallerTouches() {
+        assertTrue(PalmSensitivity.High.majorDp < PalmSensitivity.Normal.majorDp)
+        assertTrue(PalmSensitivity.Normal.majorDp < PalmSensitivity.Low.majorDp)
+        // Normal is what the page used before the setting.
+        assertEquals(40f, PalmSensitivity.fromStored(null).majorDp)
+    }
+
+    @Test
+    fun restoreDefaultsResetsOnlyItsGroup() {
+        val settings = AppSettings.inMemory()
+        val written = HashMap<String, String>()
+        settings.syncWriter = { k, v -> written[k] = v }
+        settings.updateStartup(StartupChoice.NewNote)
+        settings.updateResume(false)
+        settings.updateFingerDrawing(FingerDrawing.Never)
+        settings.updateTwoFingerTap(TapAction.Nothing)
+        assertEquals("false", written[AppSettings.KEY_TWO_TAP_SYNCED])
+        settings.updateContrast(true)
+
+        assertTrue(settings.restoreDefaults(SettingsGroup.General))
+        assertEquals(StartupChoice.LastNotebook, settings.startup)
+        assertTrue(settings.resume)
+        assertEquals("\"lastNotebook\"", written[AppSettings.KEY_STARTUP_SYNCED])
+        assertEquals("true", written[AppSettings.KEY_RESUME_SYNCED])
+        // Other groups keep their settings.
+        assertEquals(FingerDrawing.Never, settings.fingerDrawing)
+        assertEquals(TapAction.Nothing, settings.twoFingerTap)
+        assertTrue(settings.contrast)
+
+        assertTrue(settings.restoreDefaults(SettingsGroup.Pen))
+        assertEquals(FingerDrawing.Automatic, settings.fingerDrawing)
+        assertTrue(settings.restoreDefaults(SettingsGroup.Gestures))
+        assertEquals(TapAction.Undo, settings.twoFingerTap)
+        assertTrue(settings.restoreDefaults(SettingsGroup.Accessibility))
+        assertFalse(settings.contrast)
+        assertFalse(settings.restoreDefaults(SettingsGroup.About))
+    }
+
+    @Test
+    fun syncedSettingsComeInAndSeedTheOthers() {
+        val settings = AppSettings.inMemory()
+        val written = HashMap<String, String>()
+        settings.syncWriter = { k, v -> written[k] = v }
+        val synced = mapOf(
+            AppSettings.KEY_STARTUP_SYNCED to "\"library\"",
+            AppSettings.KEY_RESUME_SYNCED to "false",
+        )
+        settings.applySyncedChoices { synced[it] }
+        assertEquals(StartupChoice.Library, settings.startup)
+        assertFalse(settings.resume)
+        // Never synced: this device's value goes out, a JSON boolean as on the iPad.
+        assertEquals("true", written[AppSettings.KEY_TWO_TAP_SYNCED])
+        assertEquals("true", written[AppSettings.KEY_THREE_TAP_SYNCED])
+        // The iPad's false means "Do nothing".
+        settings.applySyncedChoices { if (it == AppSettings.KEY_THREE_TAP_SYNCED) "false" else synced[it] }
+        assertEquals(TapAction.Nothing, settings.threeFingerTap)
+        assertEquals("ui.startup", AppSettings.KEY_STARTUP_SYNCED)
+        assertEquals("ui.resumeLastNote", AppSettings.KEY_RESUME_SYNCED)
+        // The iPad's paper theme shows as Light.
+        assertEquals(ThemeChoice.Light, ThemeChoice.fromSynced("paper"))
+    }
+}

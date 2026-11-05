@@ -45,6 +45,7 @@ import motionTest from './Motion.test';
 import crashTest from './Crash.test';
 import sampleNotebookTest from './SampleNotebook.test';
 import settingsSearchTest from './SettingsSearch.test';
+import settingsChoicesTest from './SettingsChoices.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -92,4 +93,5 @@ export default function testsuite() {
   crashTest();
   sampleNotebookTest();
   settingsSearchTest();
+  settingsChoicesTest();
 }

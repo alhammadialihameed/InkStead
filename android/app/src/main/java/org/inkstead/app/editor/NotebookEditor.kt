@@ -1035,7 +1035,10 @@ internal object MessageTexts {
     )
 }
 
-/** "Automatic" pen mode (PEN-04): remembers on this device whether a pen has been used. */
+/**
+ * "Automatic" pen mode (PEN-04): remembers on this device whether a pen has been used; with the
+ * finger, palm and tap settings of Settings.
+ */
 class PenPrefs(context: Context, private val firstPen: () -> Unit) : InkSurfaceView.InputSettings {
     private val prefs = context.applicationContext.getSharedPreferences("inkstead", Context.MODE_PRIVATE)
 
@@ -1049,6 +1052,22 @@ class PenPrefs(context: Context, private val firstPen: () -> Unit) : InkSurfaceV
         }
 
     override fun onFirstPen() = firstPen()
+
+    // Settings › Pen and handwriting and Gestures and keyboard (flow 8), read at each touch so a
+    // change in Settings reaches an open page at once.
+    private val settings = org.inkstead.app.ui.AppSettings.prefs(context)
+
+    override val fingerWrites: Boolean
+        get() = org.inkstead.app.ui.FingerDrawing.fromStored(settings.getString(org.inkstead.app.ui.AppSettings.KEY_FINGER, null)).writes(seen)
+
+    override val palmMajorDp: Float
+        get() = org.inkstead.app.ui.PalmSensitivity.fromStored(settings.getString(org.inkstead.app.ui.AppSettings.KEY_PALM, null)).majorDp
+
+    override val twoFingerUndo: Boolean
+        get() = settings.getString(org.inkstead.app.ui.AppSettings.KEY_TWO_TAP, null) != org.inkstead.app.ui.TapAction.Nothing.synced
+
+    override val threeFingerRedo: Boolean
+        get() = settings.getString(org.inkstead.app.ui.AppSettings.KEY_THREE_TAP, null) != org.inkstead.app.ui.TapAction.Nothing.synced
 
     private companion object {
         const val KEY_PEN_SEEN = "penSeen"

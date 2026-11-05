@@ -1,0 +1,62 @@
+{
+  "plural": [
+    {
+      "name": "shortcuts_count",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا اختصارات"
+        },
+        {
+          "quantity": "one",
+          "value": "اختصار واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "اختصاران"
+        },
+        {
+          "quantity": "few",
+          "value": "%d اختصارات"
+        },
+        {
+          "quantity": "many",
+          "value": "%d اختصارًا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d اختصار"
+        }
+      ]
+    },
+    {
+      "name": "licenses_count",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا مكتبات"
+        },
+        {
+          "quantity": "one",
+          "value": "مكتبة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "مكتبتان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d مكتبات"
+        },
+        {
+          "quantity": "many",
+          "value": "%d مكتبة"
+        },
+        {
+          "quantity": "other",
+          "value": "%d مكتبة"
+        }
+      ]
+    }
+  ]
+}

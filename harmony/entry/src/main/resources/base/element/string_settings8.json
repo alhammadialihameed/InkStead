@@ -1,0 +1,356 @@
+{
+  "string": [
+    {
+      "name": "settings_open_at_startup",
+      "value": "Open at startup"
+    },
+    {
+      "name": "startup_last_notebook",
+      "value": "Last notebook"
+    },
+    {
+      "name": "startup_library",
+      "value": "Library"
+    },
+    {
+      "name": "startup_new_note",
+      "value": "New note"
+    },
+    {
+      "name": "settings_resume",
+      "value": "Resume where you left off"
+    },
+    {
+      "name": "settings_resume_detail",
+      "value": "Same notebooks, same page"
+    },
+    {
+      "name": "settings_switch_library",
+      "value": "Switch library…"
+    },
+    {
+      "name": "settings_welcome_tour",
+      "value": "Start the welcome tour again"
+    },
+    {
+      "name": "settings_restore_defaults",
+      "value": "Restore %s defaults"
+    },
+    {
+      "name": "settings_restored",
+      "value": "%s is back to its defaults"
+    },
+    {
+      "name": "dark_pages_keep_light",
+      "value": "Keep light"
+    },
+    {
+      "name": "dark_pages_dark",
+      "value": "Dark"
+    },
+    {
+      "name": "theme_card_selected",
+      "value": "%s, selected"
+    },
+    {
+      "name": "settings_pen_and_touch",
+      "value": "Pen and touch"
+    },
+    {
+      "name": "settings_draw_finger",
+      "value": "Draw with finger"
+    },
+    {
+      "name": "settings_draw_finger_detail",
+      "value": "Fingers draw until a pen is used, then only the pen writes"
+    },
+    {
+      "name": "settings_check_pen",
+      "value": "Check your pen"
+    },
+    {
+      "name": "settings_pen_test",
+      "value": "Test page and pressure"
+    },
+    {
+      "name": "settings_pen_test_detail",
+      "value": "Write on a page and see pressure and tilt as you go."
+    },
+    {
+      "name": "settings_pen_test_open",
+      "value": "Open test page"
+    },
+    {
+      "name": "pen_test_title",
+      "value": "Test page"
+    },
+    {
+      "name": "pen_test_hint",
+      "value": "Write something, press lightly, then firmly"
+    },
+    {
+      "name": "pen_test_area",
+      "value": "Write here with your pen"
+    },
+    {
+      "name": "pen_test_pressure",
+      "value": "Pressure"
+    },
+    {
+      "name": "pen_test_tilt",
+      "value": "Tilt"
+    },
+    {
+      "name": "pen_test_tool",
+      "value": "Writing with"
+    },
+    {
+      "name": "pen_test_tool_pen",
+      "value": "Pen"
+    },
+    {
+      "name": "pen_test_tool_finger",
+      "value": "Finger"
+    },
+    {
+      "name": "pen_test_none",
+      "value": "No pressure"
+    },
+    {
+      "name": "pen_test_clear",
+      "value": "Clear"
+    },
+    {
+      "name": "gestures_two_finger",
+      "value": "Two-finger tap"
+    },
+    {
+      "name": "gestures_three_finger",
+      "value": "Three-finger tap"
+    },
+    {
+      "name": "tap_undo",
+      "value": "Undo"
+    },
+    {
+      "name": "tap_redo",
+      "value": "Redo"
+    },
+    {
+      "name": "tap_nothing",
+      "value": "Do nothing"
+    },
+    {
+      "name": "settings_keyboard",
+      "value": "Keyboard"
+    },
+    {
+      "name": "settings_keyboard_shortcuts",
+      "value": "Keyboard shortcuts"
+    },
+    {
+      "name": "shortcuts_library",
+      "value": "Library"
+    },
+    {
+      "name": "shortcuts_notebook",
+      "value": "Notebook"
+    },
+    {
+      "name": "shortcuts_note",
+      "value": "Markdown note"
+    },
+    {
+      "name": "shortcut_quick_open",
+      "value": "Quick open"
+    },
+    {
+      "name": "shortcut_search",
+      "value": "Search"
+    },
+    {
+      "name": "shortcut_new_note",
+      "value": "New note"
+    },
+    {
+      "name": "shortcut_settings",
+      "value": "Settings"
+    },
+    {
+      "name": "shortcut_undo",
+      "value": "Undo"
+    },
+    {
+      "name": "shortcut_redo",
+      "value": "Redo"
+    },
+    {
+      "name": "shortcut_copy",
+      "value": "Copy selection"
+    },
+    {
+      "name": "shortcut_cut",
+      "value": "Cut selection"
+    },
+    {
+      "name": "shortcut_paste",
+      "value": "Paste"
+    },
+    {
+      "name": "shortcut_focus",
+      "value": "Focus mode"
+    },
+    {
+      "name": "shortcut_bold",
+      "value": "Bold"
+    },
+    {
+      "name": "shortcut_italic",
+      "value": "Italic"
+    },
+    {
+      "name": "shortcut_link",
+      "value": "Link"
+    },
+    {
+      "name": "shortcut_wikilink",
+      "value": "Wikilink"
+    },
+    {
+      "name": "shortcut_reading",
+      "value": "Reading view"
+    },
+    {
+      "name": "privacy_lock_footer",
+      "value": "The lock covers the app, not your files. For notebooks that must stay unreadable, use a locked notebook."
+    },
+    {
+      "name": "privacy_preview",
+      "value": "Preview"
+    },
+    {
+      "name": "privacy_see_what",
+      "value": "See what others see"
+    },
+    {
+      "name": "privacy_see_what_detail",
+      "value": "The same blank screen shows in the app switcher"
+    },
+    {
+      "name": "privacy_preview_button",
+      "value": "Preview lock screen"
+    },
+    {
+      "name": "privacy_preview_back",
+      "value": "Preview · tap to go back"
+    },
+    {
+      "name": "privacy_collects",
+      "value": "What Inkstead collects"
+    },
+    {
+      "name": "privacy_usage",
+      "value": "Usage data"
+    },
+    {
+      "name": "privacy_usage_detail",
+      "value": "Inkstead has no analytics and no tracking"
+    },
+    {
+      "name": "privacy_never_collected",
+      "value": "Never collected"
+    },
+    {
+      "name": "privacy_diagnostics",
+      "value": "Diagnostics"
+    },
+    {
+      "name": "privacy_diagnostics_detail",
+      "value": "Error log without note content, you choose when to share"
+    },
+    {
+      "name": "about_licenses",
+      "value": "Licenses"
+    },
+    {
+      "name": "about_licenses_detail",
+      "value": "Inkstead is built with these libraries and fonts."
+    },
+    {
+      "name": "sync_method",
+      "value": "Sync method"
+    },
+    {
+      "name": "sync_open_settings",
+      "value": "Sync settings"
+    },
+    {
+      "name": "syn_startup",
+      "value": "launch, open, start"
+    },
+    {
+      "name": "syn_resume",
+      "value": "restore, reopen, continue"
+    },
+    {
+      "name": "syn_finger",
+      "value": "touch, stylus, pencil"
+    },
+    {
+      "name": "syn_pen_test",
+      "value": "pressure, tilt, test, calibrate"
+    },
+    {
+      "name": "syn_finger_tap",
+      "value": "undo, redo, gesture"
+    },
+    {
+      "name": "syn_shortcuts",
+      "value": "keys, hotkeys, command, ctrl"
+    },
+    {
+      "name": "syn_lock_after",
+      "value": "timeout, minutes, immediately"
+    },
+    {
+      "name": "syn_lock_preview",
+      "value": "lock screen, app switcher, recents"
+    },
+    {
+      "name": "syn_usage",
+      "value": "analytics, tracking, telemetry"
+    },
+    {
+      "name": "syn_licenses",
+      "value": "third party, open source"
+    },
+    {
+      "name": "syn_devices",
+      "value": "tablet, phone, last seen, add a device"
+    },
+    {
+      "name": "shortcut_source_view",
+      "value": "Source or live view"
+    },
+    {
+      "name": "shortcut_template",
+      "value": "Insert a template"
+    },
+    {
+      "name": "shortcut_find",
+      "value": "Find in document"
+    },
+    {
+      "name": "shortcut_today",
+      "value": "Today's note"
+    },
+    {
+      "name": "shortcuts_reader",
+      "value": "PDF and ePub"
+    },
+    {
+      "name": "shortcuts_today",
+      "value": "Today"
+    }
+  ]
+}

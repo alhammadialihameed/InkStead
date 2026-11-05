@@ -35,7 +35,7 @@ export function lockedNotebookText(context: Context): string {
 }
 
 /** "Lock after" labels: Immediately, then the encrypted notes' minute labels. */
-function afterLabel(minutes: number): Resource {
+export function afterLabel(minutes: number): Resource {
   return minutes === 0 ? $r('app.string.applock_immediately') : autoLockLabel(minutes);
 }
 
@@ -46,8 +46,15 @@ function afterLabel(minutes: number): Resource {
 @Component
 export struct AppLockScreen {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  /** Settings › Privacy › Preview lock screen (flow 8): nothing is asked, the button closes it. */
+  @Prop preview: boolean = false;
+  onPreviewEnd: () => void = () => {
+  };
 
   aboutToAppear(): void {
+    if (this.preview) {
+      return;
+    }
     // The screen reader hears that the app locked, not only what is under its focus (UI-20).
     Announcer.say(text(getContext(this), $r('app.string.a11y_app_locked')));
     this.ask();
@@ -94,6 +101,10 @@ export struct AppLockScreen {
   }
 
   private ask(): void {
+    if (this.preview) {
+      this.onPreviewEnd();
+      return;
+    }
     AppLockCenter.unlock(text(getContext(this), $r('app.string.applock_check_app')));
   }
 

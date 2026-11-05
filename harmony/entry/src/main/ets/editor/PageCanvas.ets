@@ -1809,7 +1809,8 @@ export struct PageCanvas {
       this.input.fingerTap(p.x, p.y);
     } else if (quick && this.tapMaxFingers === 2) {
       this.twoFingerTap();
-    } else if (quick && this.tapMaxFingers === 3) {
+    } else if (quick && this.tapMaxFingers === 3 && AppSettings.threeFingerTap() !== 'none') {
+      // Settings › Gestures and keyboard › Three-finger tap (flow 8).
       this.controller?.redo();
       this.onStateChanged();
     }
@@ -1829,7 +1830,8 @@ export struct PageCanvas {
     this.twoTapTimer = setTimeout(() => {
       this.twoTapTimer = -1;
       const c = this.controller;
-      if (c !== undefined && c.canUndo) {
+      // Settings › Gestures and keyboard › Two-finger tap (flow 8); a double tap still fits the page.
+      if (c !== undefined && c.canUndo && AppSettings.twoFingerTap() !== 'none') {
         c.undo();
         this.onToast($r('app.string.toast_undone'));
       }
