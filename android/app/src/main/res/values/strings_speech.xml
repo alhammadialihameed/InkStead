@@ -81,6 +81,8 @@
     <string name="speech_too_big">Needs more memory than this device has</string>
     <string name="speech_set_wifi">Download models on Wi-Fi only</string>
     <string name="speech_wifi_needed">Connect to Wi-Fi to download a model, or turn off “Download models on Wi-Fi only”.</string>
+    <string name="speech_list_not_online">The model list isn’t online yet, so models can’t be downloaded. Try again later.</string>
+    <string name="speech_list_unreachable">Can’t reach the model list. Check your connection and try again.</string>
     <string name="speech_models_footer">Whisper models from OpenAI, MIT licensed, checked against a signed list before use. Bigger models are more accurate and slower.</string>
     <string name="speech_tier_very_fast">Very fast</string>
     <string name="speech_tier_fast">Fast</string>

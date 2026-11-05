@@ -20,7 +20,7 @@ import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
-import { DayGroup, groupByDay, INBOX_PATH, isRtl, positionAt, pressOf, TAP_MS, WordRef } from './SpeechModel';
+import { cleanSpeechError, DayGroup, groupByDay, INBOX_PATH, isRtl, positionAt, pressOf, TAP_MS, WordRef } from './SpeechModel';
 import { VoiceRecorder } from './VoiceRecorder';
 import { inkContextMenu, inkMenu } from '../design/SheetStyle';
 
@@ -393,7 +393,7 @@ export struct VoiceNotesView {
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
     } else if (m.transcript === 'failed') {
-      Text(m.message.length > 0 ? m.message : this.str($r('app.string.speech_failed')))
+      Text(m.message.length > 0 ? cleanSpeechError(m.message) : this.str($r('app.string.speech_failed')))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().danger)
     } else if (this.playingId === m.id && this.transcript !== null) {

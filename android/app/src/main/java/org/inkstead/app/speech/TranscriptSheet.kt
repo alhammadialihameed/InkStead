@@ -637,7 +637,7 @@ private fun Status(job: SpeechJob?, transcript: Transcript?, percent: Int?, held
         job?.state == SpeechJobState.NoSpeech -> Text(stringResource(R.string.transcript_no_speech), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(horizontal = 18.dp, vertical = Spacing.s3))
         job != null && job.state == SpeechJobState.Failed -> Column(Modifier.padding(horizontal = 18.dp, vertical = Spacing.s2)) {
             Text(
-                job.message.let { m -> if (m.isEmpty()) stringResource(R.string.speech_failed) else stringResource(R.string.speech_failed_reason, m) },
+                job.message.let { m -> if (m.isEmpty()) stringResource(R.string.speech_failed) else stringResource(R.string.speech_failed_reason, SpeechErrors.clean(m)) },
                 style = MaterialTheme.typography.bodyMedium,
                 color = ink.danger,
             )

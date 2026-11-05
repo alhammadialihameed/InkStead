@@ -81,6 +81,8 @@
     <string name="speech_too_big">يحتاج ذاكرة أكثر مما في هذا الجهاز</string>
     <string name="speech_set_wifi">تنزيل النماذج عبر Wi-Fi فقط</string>
     <string name="speech_wifi_needed">اتصل بشبكة Wi-Fi لتنزيل نموذج، أو أوقف «تنزيل النماذج عبر Wi-Fi فقط».</string>
+    <string name="speech_list_not_online">قائمة النماذج ليست متاحة على الإنترنت بعد، لذا لا يمكن تنزيل النماذج. حاول مرة أخرى لاحقًا.</string>
+    <string name="speech_list_unreachable">تعذّر الوصول إلى قائمة النماذج. تحقّق من اتصالك وحاول مرة أخرى.</string>
     <string name="speech_models_footer">نماذج Whisper من OpenAI بترخيص MIT، تُفحص مقابل قائمة موقّعة قبل الاستخدام. النماذج الأكبر أدق وأبطأ.</string>
     <string name="speech_tier_very_fast">سريع جدًا</string>
     <string name="speech_tier_fast">سريع</string>

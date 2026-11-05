@@ -580,7 +580,7 @@ private fun VoiceBubble(state: VoiceNotesState, message: VoiceMessage, onMore: (
         TranscriptState.WaitingModel -> WaitingForModel(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)))
         TranscriptState.NoSpeech -> Text(stringResource(R.string.voice_no_speech), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(start = 4.dp))
         TranscriptState.Failed -> Text(
-            if (message.message.isEmpty()) stringResource(R.string.speech_failed) else stringResource(R.string.speech_failed_reason, message.message),
+            if (message.message.isEmpty()) stringResource(R.string.speech_failed) else stringResource(R.string.speech_failed_reason, SpeechErrors.clean(message.message)),
             style = MaterialTheme.typography.bodyMedium,
             color = ink.danger,
             modifier = Modifier.padding(start = 4.dp),

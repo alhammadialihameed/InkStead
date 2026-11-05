@@ -13,7 +13,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { hasSpeech, SpeechCenter, SpeechKeys } from './SpeechCenter';
-import { effectiveModel, LANGUAGES } from './SpeechModel';
+import { cleanSpeechError, effectiveModel, isMissingModelList, LANGUAGES, modelListNotOnline } from './SpeechModel';
 
 // Settings for voice notes and transcription (AUD-07 to AUD-09): record by, when to transcribe,
 // language, translate, vocabulary, transcript times, the model list with download, progress,
@@ -393,7 +393,7 @@ export struct SpeechSettingsSection {
     try {
       await lib.downloadSpeakerModel(m.id, null);
     } catch (e) {
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+      promptAction.showToast({ message: await this.downloadFailure(lib, e), duration: Motion.toastHold });
     } finally {
       this.stopPolling();
       this.downloading = '';
@@ -500,12 +500,32 @@ export struct SpeechSettingsSection {
       }
       SpeechCenter.kick(getContext(this), lib, false);
     } catch (e) {
-      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+      promptAction.showToast({ message: await this.downloadFailure(lib, e), duration: Motion.toastHold });
     } finally {
       this.stopPolling();
       this.downloading = '';
       this.loadModels();
     }
+  }
+
+  /**
+   * The text for a failed download. Without the model list the core can only say it is missing,
+   * so the list is asked for again to tell a list that is not online yet from a device that is
+   * offline.
+   */
+  private async downloadFailure(lib: InkLibrary, e: Object): Promise<string | Resource> {
+    const text = errorText(e);
+    if (!isMissingModelList(text)) {
+      return cleanSpeechError(text);
+    }
+    try {
+      await lib.refreshSpeechManifest(null);
+    } catch (again) {
+      if (modelListNotOnline(errorText(again))) {
+        return $r('app.string.speech_list_not_online');
+      }
+    }
+    return $r('app.string.speech_list_unreachable');
   }
 
   private remove(m: SpeechModel): void {

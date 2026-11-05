@@ -158,12 +158,12 @@ object SpeechQueue {
                 changed()
                 result.onSuccess { done ->
                     if (done.state == SpeechJobState.Failed && done.user && done.message.isNotEmpty()) {
-                        _notice.value = ctx.getString(org.inkstead.app.R.string.speech_failed_reason, done.message)
+                        _notice.value = ctx.getString(org.inkstead.app.R.string.speech_failed_reason, SpeechErrors.clean(done.message))
                     }
                 }.onFailure { e ->
                     Log.w(TAG, "Transcription failed", e)
                     worker.execute { runCatching { l.cancelSpeechJob(job.id) } }
-                    _notice.value = ctx.getString(org.inkstead.app.R.string.speech_failed_reason, e.message ?: e.javaClass.simpleName)
+                    _notice.value = ctx.getString(org.inkstead.app.R.string.speech_failed_reason, SpeechErrors.clean(e.message ?: e.javaClass.simpleName))
                 }
                 kick()
             }
