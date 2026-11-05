@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Flow 1: the empty library, the import sheet and the library's home. -->
+<resources>
+    <string name="lib_quick_notebook_meta">Pagina\'s voor de pen</string>
+    <string name="lib_quick_note">Snelle notitie</string>
+    <string name="lib_quick_note_meta">Eén pagina, meteen</string>
+    <string name="lib_quick_record">Opnemen</string>
+    <string name="lib_quick_record_meta">Geluid bij je notities</string>
+    <string name="lib_quick_import_meta">Uit een andere app</string>
+    <string name="lib_start_title">Aan de slag</string>
+    <string name="lib_start_done">%1$d van %2$d klaar</string>
+    <string name="lib_start_place">Kies waar je bibliotheek staat</string>
+    <string name="lib_start_place_tablet">Op deze tablet</string>
+    <string name="lib_start_place_phone">Op deze telefoon</string>
+    <string name="lib_start_import">Haal je notities uit een andere app</string>
+    <plurals name="lib_start_import_meta">
+        <item quantity="one">%1$s en nog %2$d</item>
+        <item quantity="other">%1$s en nog %2$d</item>
+    </plurals>
+    <string name="lib_start_write">Schrijf je eerste pagina</string>
+    <string name="lib_start_write_meta">Kies een papier en begin met de pen</string>
+    <string name="lib_start_write_button">Beginnen</string>
+    <string name="lib_start_sync">Gebruik je notities op andere apparaten</string>
+    <string name="lib_start_sync_meta">Je eigen cloudmap, of Inkstead Sync</string>
+    <string name="lib_start_sync_button">Instellen</string>
+    <string name="lib_step_done">Klaar</string>
+    <string name="lib_step_open">Nog niet gedaan</string>
+    <string name="lib_shelf_title">Je plank is leeg</string>
+    <string name="lib_shelf_text">Notitieboeken die je schrijft of meeneemt, komen hier te staan, nieuwste eerst.</string>
+    <plurals name="lib_shown_all">
+        <item quantity="one">Alle notities, %d getoond</item>
+        <item quantity="other">Alle notities, %d getoond</item>
+    </plurals>
+    <plurals name="lib_shown_folder">
+        <item quantity="one">In deze map, %d getoond</item>
+        <item quantity="other">In deze map, %d getoond</item>
+    </plurals>
+    <string name="lib_sort_last_edited">Laatst bewerkt</string>
+    <string name="lib_sort_by">Sorteren op %1$s</string>
+    <string name="lib_open">%1$s openen</string>
+
+    <string name="imp_title">Notities importeren</string>
+    <string name="imp_banner_title">Neem je notities mee</string>
+    <string name="imp_banner_text">Inkt blijft bewerkbaar waar de bron dat toelaat. Je originelen worden nooit gewijzigd.</string>
+    <string name="imp_search_hint">Zoek apps en bestandstypen</string>
+    <string name="imp_search_label">Apps zoeken</string>
+    <string name="imp_no_match">Nog geen app met die naam. Exporteer je notities als PDF of Markdown en kies Andere bestanden.</string>
+    <string name="imp_group_handwriting">Handschrift-apps</string>
+    <string name="imp_group_text">Tekst en Markdown</string>
+    <string name="imp_group_other">Al het andere</string>
+    <string name="imp_other_files">Andere bestanden</string>
+
+    <string name="imp_what_goodnotes">Notitieboeken met bewerkbare inkt</string>
+    <string name="imp_accepts_goodnotes">Een of meer .goodnotes-bestanden</string>
+    <string name="imp_step1_goodnotes">Open in Goodnotes Instellingen en dan Back-up.</string>
+    <string name="imp_step2_goodnotes">Kies een back-upmap en wacht tot die bijgewerkt is.</string>
+    <string name="imp_what_notability">Notities met inkt en geluid</string>
+    <string name="imp_accepts_notability">Een of meer .note-bestanden</string>
+    <string name="imp_step1_notability">Open in Notability Instellingen en dan Automatische back-up.</string>
+    <string name="imp_step2_notability">Kies een clouddienst en de .note-indeling.</string>
+    <string name="imp_what_onenote">Notitieblokken, pagina\'s en inkt</string>
+    <string name="imp_accepts_onenote">Een .one-, .onepkg- of .mht-bestand</string>
+    <string name="imp_step1_onenote">Kies in OneNote op een computer Bestand en dan Exporteren.</string>
+    <string name="imp_step2_onenote">Exporteer een sectie, een notitieblok of een pagina en zet het bestand in Bestanden.</string>
+    <string name="imp_what_noteful">Notitieboeken geëxporteerd als PDF</string>
+    <string name="imp_accepts_pdf">Een of meer PDF-bestanden</string>
+    <string name="imp_step1_noteful">Selecteer in Noteful notitieboeken en kies Exporteren als PDF.</string>
+    <string name="imp_step2_noteful">Bewaar ze in een map in Bestanden.</string>
+    <string name="imp_step1_starnote">Open in StarNote een notitieboek en kies Delen en dan PDF.</string>
+    <string name="imp_step2_starnote">Bewaar de bestanden in een map in Bestanden.</string>
+    <string name="imp_what_obsidian">Een kluis met Markdown-notities</string>
+    <string name="imp_accepts_obsidian">Je kluismap</string>
+    <string name="imp_step1_obsidian">Zoek je kluismap in Bestanden.</string>
+    <string name="imp_step2_obsidian">Links, tags en bijlagen blijven zoals ze zijn.</string>
+    <string name="imp_what_niman">Een map met Markdown-notities</string>
+    <string name="imp_accepts_niman">De notitiemap van Niman</string>
+    <string name="imp_step1_niman">Niman bewaart notities al als Markdown-bestanden.</string>
+    <string name="imp_step2_niman">Kies die map; er wordt niets gekopieerd tot je begint.</string>
+    <string name="imp_what_evernote">Notities uit een .enex-export</string>
+    <string name="imp_accepts_evernote">Een of meer .enex-bestanden</string>
+    <string name="imp_step1_evernote">Klik in Evernote op een computer met rechts op een notitieboek en kies Exporteren.</string>
+    <string name="imp_step2_evernote">Bewaar als .enex en zet het bestand in Bestanden.</string>
+    <string name="imp_what_other">PDF, ePub, afbeeldingen, Markdown, exports uit Apple Notities, Keep, Bear of Notion</string>
+    <string name="imp_accepts_other">Een of meer bestanden</string>
+    <string name="imp_step1_other">Exporteer uit de andere app als PDF, Markdown of HTML.</string>
+    <string name="imp_step2_other">Kies de bestanden hier.</string>
+    <string name="imp_what_inkstead">Een .zip uit Bibliotheek exporteren of Map exporteren</string>
+    <string name="imp_accepts_inkstead">Een .zip-bestand van Inkstead</string>
+    <string name="imp_step1_inkstead">Kies in Inkstead op het andere apparaat Importeren en dan Bibliotheek exporteren als .zip.</string>
+    <string name="imp_step2_inkstead">Zet de .zip in Bestanden en kies hem hier.</string>
+
+    <string name="imp_get_out">1. Haal je notities uit %1$s</string>
+    <string name="imp_choose_export">2. Kies de export</string>
+    <string name="imp_choose_in_files">Kiezen in Bestanden</string>
+    <string name="imp_change">Wijzigen</string>
+    <string name="imp_start">Import starten</string>
+    <plurals name="imp_picked_files">
+        <item quantity="one">%d bestand</item>
+        <item quantity="other">%d bestanden</item>
+    </plurals>
+
+    <string name="imp_importing">Importeren</string>
+    <string name="imp_bringing_notebooks">Je notitieboeken komen over</string>
+    <string name="imp_bringing_notes">Je notities komen over</string>
+    <string name="imp_progress_notebook">Notitieboek %1$d van %2$d</string>
+    <string name="imp_progress_file">Bestand %1$d van %2$d</string>
+    <string name="imp_progress_reading">De export wordt gelezen</string>
+    <string name="imp_progress_label">Voortgang van de import</string>
+    <string name="imp_just_arrived">Net binnen</string>
+    <string name="imp_more">+%d meer</string>
+    <string name="imp_arrived">%1$s is net binnen</string>
+    <plurals name="imp_tile_of_notebooks">
+        <item quantity="one">van %d notitieboek</item>
+        <item quantity="other">van %d notitieboeken</item>
+    </plurals>
+    <plurals name="imp_tile_of_files">
+        <item quantity="one">van %d bestand</item>
+        <item quantity="other">van %d bestanden</item>
+    </plurals>
+
+    <plurals name="imp_report_notebooks">
+        <item quantity="one">%d notitieboek is er</item>
+        <item quantity="other">%d notitieboeken zijn er</item>
+    </plurals>
+    <plurals name="imp_report_notes">
+        <item quantity="one">%d notitie is er</item>
+        <item quantity="other">%d notities zijn er</item>
+    </plurals>
+    <plurals name="imp_report_items">
+        <item quantity="one">%d item is er</item>
+        <item quantity="other">%d items zijn er</item>
+    </plurals>
+    <string name="imp_report_from">Uit %1$s geïmporteerd in de map “%2$s”.</string>
+    <string name="imp_report_into">Geïmporteerd in de map “%1$s”.</string>
+    <string name="imp_stat_notebooks">notitieboeken</string>
+    <string name="imp_stat_notebooks_skipped">notitieboeken, %d overgeslagen</string>
+    <string name="imp_stat_items">items</string>
+    <string name="imp_stat_items_skipped">items, %d overgeslagen</string>
+    <string name="imp_stat_notes">notities</string>
+    <string name="imp_stat_files">afbeeldingen en bestanden</string>
+    <string name="imp_stat_pages">pagina\'s, inkt bewaard als lijnen</string>
+    <string name="imp_stat_strokes">inktlijnen</string>
+    <string name="imp_stat_links">links bijgewerkt</string>
+    <plurals name="imp_report_look">
+        <item quantity="one">%d ding om na te kijken</item>
+        <item quantity="other">%d dingen om na te kijken</item>
+    </plurals>
+    <string name="imp_failed_title">Kon niet worden geïmporteerd</string>
+    <plurals name="imp_toast_notebooks">
+        <item quantity="one">%d notitieboek geïmporteerd.</item>
+        <item quantity="other">%d notitieboeken geïmporteerd.</item>
+    </plurals>
+    <plurals name="imp_toast_notes">
+        <item quantity="one">%d notitie geïmporteerd.</item>
+        <item quantity="other">%d notities geïmporteerd.</item>
+    </plurals>
+    <plurals name="imp_toast_items">
+        <item quantity="one">%d item geïmporteerd.</item>
+        <item quantity="other">%d items geïmporteerd.</item>
+    </plurals>
+    <plurals name="imp_toast_look">
+        <item quantity="one">%d item om na te kijken.</item>
+        <item quantity="other">%d items om na te kijken.</item>
+    </plurals>
+    <string name="imp_view_report">Verslag bekijken</string>
+</resources>

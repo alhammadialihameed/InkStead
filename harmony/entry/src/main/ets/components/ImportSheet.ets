@@ -1,0 +1,1149 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { common } from '@kit.AbilityKit';
+import { fileIo as fs, fileUri, picker } from '@kit.CoreFileKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { ImportReport, LibraryItem, NotebookImport, NotebookIssue } from 'libinkstead_ohos.so';
+import { bumpLibrary } from '../common/Breakpoints';
+import { isolate, lastSegment } from '../common/Format';
+import { errorText } from '../core/CoreBridge';
+import { ImportFinding, libraryExchanges, libraryImportsAppExports } from '../core/ExchangeBridge';
+import { copyTree, freshCacheDir, removeDir, saveExports, writeTextFile } from '../core/ExchangeFiles';
+import {
+  IMPORT_APPS, ImportApp, ImportAppGroup, importGroups, ImportGroupId, ImportOutcome, ImportProgress, ImportStat
+} from '../core/ImportFlow';
+import { LibraryApi } from '../core/LibraryApi';
+import {
+  importNotebook, isNotebookName, issueLine, libraryImportsNotebooks, NOTEBOOK_IMPORT_SUFFIXES
+} from '../core/NotebookImport';
+import { DOC_IMPORT_SUFFIXES } from '../document/DocModel';
+import {
+  importOffice, isOfficeName, libraryImportsOffice, OFFICE_IMPORT_SUFFIXES, officeFailureOf, OfficeOutcome, officeSummary
+} from '../document/OfficeImport';
+import { IconPaths } from '../design/IconPaths';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { FontWeights, Ink, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { BrandMark } from './FirstRunView';
+import { findingDetail, findingTitle } from './ImportReportView';
+import { InkIcon } from './InkIcon';
+
+// Flow 1's import sheet: Choose app A1 (the apps in groups, with a search), Choose backup A1 (how
+// to get the notes out, then the file or folder), Importing A2 (the shelf fills up) and Report A2
+// (what came in and what needs a look). Every app goes through an import the library already had.
+
+/** Plain files the library's Import always took. */
+export const PLAIN_IMPORT_SUFFIXES: string[] = ['.md', '.markdown', '.txt', '.png', '.jpg', '.jpeg', '.heic', '.webp'];
+
+/** Everything the library's Import takes, for "Other files". */
+export function anyImportSuffixes(): string[] {
+  return PLAIN_IMPORT_SUFFIXES.concat(DOC_IMPORT_SUFFIXES).concat(NOTEBOOK_IMPORT_SUFFIXES).concat(OFFICE_IMPORT_SUFFIXES);
+}
+
+/** The apps this library can read. */
+export function availableImportApps(api: LibraryApi): ImportApp[] {
+  const exchange = libraryExchanges(api.raw());
+  const appExports = libraryImportsAppExports(api.raw());
+  const notebooks = libraryImportsNotebooks(api.raw());
+  return IMPORT_APPS.filter((a: ImportApp) => a.available(exchange, notebooks) &&
+    (a.pick !== 'appExport' || appExports));
+}
+
+/** A row under "N things need a look". */
+class LookRow {
+  icon: string;
+  title: ResourceStr;
+  detail: ResourceStr;
+  entries: string[];
+
+  constructor(icon: string, title: ResourceStr, detail: ResourceStr, entries: string[]) {
+    this.icon = icon;
+    this.title = title;
+    this.detail = detail;
+    this.entries = entries;
+  }
+}
+
+/** The import sheet over a scrim, like the other library overlays. */
+@Component
+export struct ImportSheet {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
+  /** Where Import was pressed; plain files go there. */
+  @Prop folderPath: string = '';
+  @Prop apps: ImportApp[] = [];
+  /** The report to open on, after the toast's "View report"; null starts at step 1. */
+  @Prop startOutcome: ImportOutcome | null = null;
+  @State step: string = 'pick';
+  @State query: string = '';
+  @State app: ImportApp | null = null;
+  @State pickedUris: string[] = [];
+  @State pickedTree: boolean = false;
+  @State pickedLabel: ResourceStr = '';
+  @State progress: ImportProgress = new ImportProgress(0, 0);
+  @State arrived: LibraryItem[] = [];
+  @State outcome: ImportOutcome | null = null;
+  /** Closes the sheet; the outcome is there after an import, for the toast. */
+  onClose: (outcome: ImportOutcome | null) => void = () => {
+  };
+  onShow: (outcome: ImportOutcome) => void = () => {
+  };
+  /** "Export library as .zip" under the apps; undefined hides it. */
+  onExportLibrary?: () => void;
+
+  aboutToAppear(): void {
+    if (this.startOutcome !== null) {
+      this.outcome = this.startOutcome;
+      this.app = this.startOutcome.app;
+      this.step = 'report';
+    }
+  }
+
+  build() {
+    Stack() {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(this.c().scrim)
+        .onClick(() => this.close())
+
+      Column() {
+        if (this.step !== 'report') {
+          this.header()
+        }
+        if (this.step === 'pick') {
+          this.pickStep()
+        } else if (this.step === 'source') {
+          this.sourceStep()
+        } else if (this.step === 'importing') {
+          this.importingStep()
+        } else if (this.outcome !== null) {
+          this.reportStep(this.outcome)
+        }
+      }
+      .width('92%')
+      .constraintSize({ maxWidth: 640, maxHeight: '90%' })
+      .borderRadius(20)
+      .backgroundColor(this.c().surfaceRaised)
+      .clip(true)
+      .id('importSheet')
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  private close(): void {
+    if (this.step === 'importing') {
+      return;
+    }
+    this.onClose(this.step === 'report' ? this.outcome : null);
+  }
+
+  @Builder
+  header() {
+    Row() {
+      Row() {
+        if (this.step === 'source') {
+          Row({ space: 2 }) {
+            InkIcon({ path: IconPaths.back, color: this.c().accent, iconSize: 20, directional: true })
+            Text($r('app.string.back'))
+              .fontSize(TypeSize.callout)
+              .fontColor(this.c().accent)
+          }
+          .height(Size.hitTarget)
+          .padding({ left: Spacing.s2, right: Spacing.s2 })
+          .onClick(() => {
+            this.pickedUris = [];
+            this.step = 'pick';
+          })
+          .accessibilityGroup(true)
+          .id('importBack')
+        }
+      }
+      .width(96)
+      Text(this.title())
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .textAlign(TextAlign.Center)
+        .layoutWeight(1)
+      Row() {
+        if (this.step !== 'importing') {
+          Button({ type: ButtonType.Circle, stateEffect: true }) {
+            InkIcon({ path: IconPaths.close, color: this.c().onSurfaceMuted, iconSize: 20 })
+          }
+          .width(Size.hitTarget)
+          .height(Size.hitTarget)
+          .backgroundColor(Color.Transparent)
+          .accessibilityText($r('app.string.close'))
+          .onClick(() => this.close())
+          .id('importClose')
+        }
+      }
+      .width(96)
+      .justifyContent(FlexAlign.End)
+    }
+    .width('100%')
+    .height(64)
+    .padding({ left: Spacing.s3, right: Spacing.s3 })
+    .border({ width: { bottom: 1 }, color: this.c().outline })
+  }
+
+  private title(): ResourceStr {
+    if (this.step === 'pick') {
+      return $r('app.string.imp_title');
+    }
+    if (this.step === 'source' && this.app !== null) {
+      return this.appName(this.app);
+    }
+    return $r('app.string.imp_importing');
+  }
+
+  private appName(app: ImportApp): ResourceStr {
+    return app.id === 'other' ? $r('app.string.imp_other_files') : app.title;
+  }
+
+  // Step 1: Choose app A1
+
+  @Builder
+  pickStep() {
+    Scroll() {
+      Column({ space: Spacing.s4 }) {
+        this.banner()
+        Search({ value: this.query, placeholder: $r('app.string.imp_search_hint') })
+          .height(44)
+          .borderRadius(12)
+          .backgroundColor(this.c().surface)
+          .border({ width: 1, color: this.c().outline })
+          .placeholderColor(this.c().onSurfaceMuted)
+          .fontColor(this.c().onSurface)
+          .onChange((value: string) => {
+            this.query = value;
+          })
+          .accessibilityText($r('app.string.imp_search_label'))
+          .id('importSearch')
+        if (this.groups().length === 0) {
+          Text($r('app.string.imp_no_match'))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurfaceMuted)
+            .padding({ top: Spacing.s3, bottom: Spacing.s3 })
+            .id('importNoMatch')
+        }
+        ForEach(this.groups(), (g: ImportAppGroup) => {
+          Column({ space: Spacing.s2 }) {
+            this.groupTitle(this.groupLabel(g.group))
+            Flex({ wrap: FlexWrap.Wrap }) {
+              ForEach(g.apps, (a: ImportApp) => {
+                this.appRow(a)
+              }, (a: ImportApp) => a.id)
+            }
+            .width('100%')
+          }
+          .alignItems(HorizontalAlign.Start)
+          .width('100%')
+        }, (g: ImportAppGroup) => `${g.group}|${g.apps.map((a: ImportApp) => a.id).join(',')}`)
+        if (this.onExportLibrary !== undefined) {
+          Row({ space: 6 }) {
+            InkIcon({ path: IconPaths.archive, color: this.c().accent, iconSize: 16 })
+            Text($r('app.string.ex_export_library'))
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.c().accent)
+          }
+          .height(Size.hitTarget)
+          .onClick(() => {
+            if (this.onExportLibrary !== undefined) {
+              this.onExportLibrary();
+            }
+          })
+          .accessibilityGroup(true)
+          .id('exportFolder')
+        }
+      }
+      .alignItems(HorizontalAlign.Center)
+      .padding({ left: Spacing.s6, right: Spacing.s6, top: 20, bottom: Spacing.s6 })
+    }
+    .layoutWeight(1)
+    .align(Alignment.Top)
+    .scrollBar(BarState.Off)
+  }
+
+  private groups(): ImportAppGroup[] {
+    const rm = getContext(this).resourceManager;
+    return importGroups(this.query, this.apps, (a: ImportApp) => {
+      try {
+        return `${rm.getStringByNameSync(`imp_what_${this.wordKey(a)}`)} ${rm.getStringByNameSync(this.acceptsKey(a))}`;
+      } catch (e) {
+        return '';
+      }
+    });
+  }
+
+  private wordKey(a: ImportApp): string {
+    return a.id === 'starnote' ? 'noteful' : a.id;
+  }
+
+  private acceptsKey(a: ImportApp): string {
+    return a.id === 'noteful' || a.id === 'starnote' ? 'imp_accepts_pdf' : `imp_accepts_${a.id}`;
+  }
+
+  private groupLabel(g: ImportGroupId): Resource {
+    if (g === 'handwriting') {
+      return $r('app.string.imp_group_handwriting');
+    }
+    return g === 'text' ? $r('app.string.imp_group_text') : $r('app.string.imp_group_other');
+  }
+
+  @Builder
+  groupTitle(label: ResourceStr) {
+    Text(label)
+      .fontSize(TypeSize.footnote)
+      .fontWeight(FontWeights.headline)
+      .fontColor(this.c().onSurfaceMuted)
+      // Small capitals as in the prototype; Arabic has no case, and its Latin names stay as written.
+      .textCase(this.layoutRtl ? TextCase.Normal : TextCase.UpperCase)
+      .letterSpacing(0.4)
+      .margin({ top: Spacing.s1 })
+  }
+
+  @Builder
+  banner() {
+    Row({ space: 20 }) {
+      Stack({ alignContent: Alignment.TopStart }) {
+        this.miniTile('N', 0, 14, -8, this.c().onSurfaceMuted)
+        this.miniTile('O', 16, 4, 0, this.c().onSurfaceMuted)
+        this.miniTile('G', 34, 18, 6, this.c().onSurface)
+      }
+      .width(76)
+      .height(64)
+      .accessibilityLevel('no')
+      Path()
+        .width(40)
+        .height(16)
+        .commands(`M ${vp2px(2)} ${vp2px(8)} L ${vp2px(34)} ${vp2px(8)} M ${vp2px(30)} ${vp2px(3)} L ${vp2px(36)} ${vp2px(8)} L ${vp2px(30)} ${vp2px(13)}`)
+        .fill(Color.Transparent)
+        .stroke(this.c().outlineStrong)
+        .strokeWidth(2)
+        .strokeDashArray([3, 4])
+        .strokeLineCap(LineCapStyle.Round)
+        .accessibilityLevel('no')
+      Stack() {
+        BrandMark({ markHeight: 36 })
+      }
+      .width(56)
+      .height(56)
+      .borderRadius(14)
+      .linearGradient({ angle: 135, colors: [['#18B3C4', 0], ['#00687A', 0.55], ['#00313A', 1]] })
+      .accessibilityLevel('no')
+      Column({ space: Spacing.s1 }) {
+        Text($r('app.string.imp_banner_title'))
+          .fontSize(TypeSize.mdH3)
+          .fontWeight(FontWeights.largeTitle)
+          .fontColor(this.c().onSurface)
+        Text($r('app.string.imp_banner_text'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 18, bottom: 18 })
+    .borderRadius(16)
+    .backgroundColor(this.c().surface)
+  }
+
+  @Builder
+  miniTile(letter: string, x: number, y: number, angle: number, color: string) {
+    Text(letter)
+      .width(40)
+      .height(40)
+      .textAlign(TextAlign.Center)
+      .fontWeight(FontWeights.largeTitle)
+      .fontColor(color)
+      .borderRadius(11)
+      .border({ width: 1, color: this.c().outline })
+      .backgroundColor(this.c().surfaceRaised)
+      .rotate({ angle: angle })
+      .position({ x: x, y: y })
+  }
+
+  @Builder
+  appRow(a: ImportApp) {
+    Row({ space: Spacing.s3 }) {
+      Text(a.initial)
+        .width(40)
+        .height(40)
+        .textAlign(TextAlign.Center)
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.largeTitle)
+        .fontColor(this.c().onSurface)
+        .borderRadius(10)
+        .backgroundColor(this.c().surfaceSunken)
+        .accessibilityLevel('no')
+      Column({ space: 2 }) {
+        Text(this.appName(a))
+          .fontSize(TypeSize.callout)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+        Text(this.whatOf(a))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      InkIcon({ path: IconPaths.chevronRight, color: this.c().outlineStrong, iconSize: 16, directional: true })
+    }
+    .flexBasis(0)
+    .flexGrow(1)
+    .constraintSize({ minWidth: 240, minHeight: 68 })
+    .margin(5)
+    .padding({ left: Spacing.s3, right: Spacing.s3, top: 10, bottom: 10 })
+    .borderRadius(14)
+    .border({ width: 1, color: this.c().outline })
+    .backgroundColor(this.c().surfaceRaised)
+    .onClick(() => {
+      this.app = a;
+      this.pickedUris = [];
+      this.step = 'source';
+    })
+    .accessibilityGroup(true)
+    .id(`importApp-${a.id}`)
+  }
+
+  private whatOf(a: ImportApp): Resource {
+    switch (a.id) {
+      case 'goodnotes':
+        return $r('app.string.imp_what_goodnotes');
+      case 'notability':
+        return $r('app.string.imp_what_notability');
+      case 'onenote':
+        return $r('app.string.imp_what_onenote');
+      case 'noteful':
+      case 'starnote':
+        return $r('app.string.imp_what_noteful');
+      case 'obsidian':
+        return $r('app.string.imp_what_obsidian');
+      case 'niman':
+        return $r('app.string.imp_what_niman');
+      case 'evernote':
+        return $r('app.string.imp_what_evernote');
+      case 'inkstead':
+        return $r('app.string.imp_what_inkstead');
+      default:
+        return $r('app.string.imp_what_other');
+    }
+  }
+
+  private acceptsOf(a: ImportApp): Resource {
+    switch (a.id) {
+      case 'goodnotes':
+        return $r('app.string.imp_accepts_goodnotes');
+      case 'notability':
+        return $r('app.string.imp_accepts_notability');
+      case 'onenote':
+        return $r('app.string.imp_accepts_onenote');
+      case 'noteful':
+      case 'starnote':
+        return $r('app.string.imp_accepts_pdf');
+      case 'obsidian':
+        return $r('app.string.imp_accepts_obsidian');
+      case 'niman':
+        return $r('app.string.imp_accepts_niman');
+      case 'evernote':
+        return $r('app.string.imp_accepts_evernote');
+      case 'inkstead':
+        return $r('app.string.imp_accepts_inkstead');
+      default:
+        return $r('app.string.imp_accepts_other');
+    }
+  }
+
+  private stepsOf(a: ImportApp): Resource[] {
+    switch (a.id) {
+      case 'goodnotes':
+        return [$r('app.string.imp_step1_goodnotes'), $r('app.string.imp_step2_goodnotes')];
+      case 'notability':
+        return [$r('app.string.imp_step1_notability'), $r('app.string.imp_step2_notability')];
+      case 'onenote':
+        return [$r('app.string.imp_step1_onenote'), $r('app.string.imp_step2_onenote')];
+      case 'noteful':
+        return [$r('app.string.imp_step1_noteful'), $r('app.string.imp_step2_noteful')];
+      case 'starnote':
+        return [$r('app.string.imp_step1_starnote'), $r('app.string.imp_step2_starnote')];
+      case 'obsidian':
+        return [$r('app.string.imp_step1_obsidian'), $r('app.string.imp_step2_obsidian')];
+      case 'niman':
+        return [$r('app.string.imp_step1_niman'), $r('app.string.imp_step2_niman')];
+      case 'evernote':
+        return [$r('app.string.imp_step1_evernote'), $r('app.string.imp_step2_evernote')];
+      case 'inkstead':
+        return [$r('app.string.imp_step1_inkstead'), $r('app.string.imp_step2_inkstead')];
+      default:
+        return [$r('app.string.imp_step1_other'), $r('app.string.imp_step2_other')];
+    }
+  }
+
+  // Step 2: Choose backup A1
+
+  @Builder
+  sourceStep() {
+    if (this.app !== null) {
+      Scroll() {
+        Column({ space: 20 }) {
+          Column({ space: 10 }) {
+            this.groupTitle($r('app.string.imp_get_out', this.app.id === 'other' ? '' : this.app.title))
+            ForEach(this.stepsOf(this.app), (s: Resource, i: number) => {
+              Row() {
+                Text(`${i + 1}.`)
+                  .fontSize(TypeSize.subhead)
+                  .fontColor(this.c().onSurface)
+                  .width(20)
+                Text(s)
+                  .fontSize(TypeSize.subhead)
+                  .fontColor(this.c().onSurface)
+                  .layoutWeight(1)
+              }
+              .alignItems(VerticalAlign.Top)
+              .width('100%')
+            }, (s: Resource, i: number) => `${i}`)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .width('100%')
+
+          Column({ space: 10 }) {
+            this.groupTitle($r('app.string.imp_choose_export'))
+            if (this.pickedUris.length === 0) {
+              Column({ space: 6 }) {
+                InkIcon({ path: this.app.pick === 'folder' ? IconPaths.folder : IconPaths.importFile, color: this.c().accent })
+                Text($r('app.string.imp_choose_in_files'))
+                  .fontSize(TypeSize.callout)
+                  .fontWeight(FontWeights.headline)
+                  .fontColor(this.c().onSurface)
+                Text(this.acceptsOf(this.app))
+                  .fontSize(TypeSize.footnote)
+                  .fontColor(this.c().onSurfaceMuted)
+                  .textAlign(TextAlign.Center)
+              }
+              .width('100%')
+              .constraintSize({ minHeight: 108 })
+              .justifyContent(FlexAlign.Center)
+              .padding(Spacing.s4)
+              .borderRadius(14)
+              .border({ width: 1.5, color: this.c().outlineStrong, style: BorderStyle.Dashed })
+              .backgroundColor(this.c().surface)
+              .onClick(() => this.choose())
+              .accessibilityGroup(true)
+              .id('importChoose')
+            } else {
+              Row({ space: Spacing.s3 }) {
+                InkIcon({ path: this.pickedTree ? IconPaths.folder : IconPaths.pages, color: this.c().onAccentContainer })
+                Text(this.pickedLabel)
+                  .fontSize(TypeSize.subhead)
+                  .fontWeight(FontWeights.headline)
+                  .fontColor(this.c().onAccentContainer)
+                  .maxLines(2)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .layoutWeight(1)
+                Button($r('app.string.imp_change'))
+                  .fontSize(TypeSize.subhead)
+                  .fontWeight(FontWeights.headline)
+                  .fontColor(this.c().onAccentContainer)
+                  .backgroundColor(Color.Transparent)
+                  .height(Size.hitTarget)
+                  .onClick(() => this.choose())
+                  .id('importChange')
+              }
+              .width('100%')
+              .padding({ left: 14, right: Spacing.s1, top: Spacing.s1, bottom: Spacing.s1 })
+              .borderRadius(14)
+              .backgroundColor(this.c().accentContainer)
+              .id('importPicked')
+            }
+          }
+          .alignItems(HorizontalAlign.Start)
+          .width('100%')
+
+          Button($r('app.string.imp_start'))
+            .width('100%')
+            .height(52)
+            .borderRadius(14)
+            .fontSize(TypeSize.headline)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.pickedUris.length > 0 ? this.c().onAccent : this.c().onSurfaceMuted)
+            .backgroundColor(this.pickedUris.length > 0 ? this.c().accent : this.c().outline)
+            .enabled(this.pickedUris.length > 0)
+            .onClick(() => this.run())
+            .id('importStart')
+        }
+        .padding({ left: Spacing.s6, right: Spacing.s6, top: 20, bottom: Spacing.s6 })
+      }
+      .layoutWeight(1)
+      .align(Alignment.Top)
+      .scrollBar(BarState.Off)
+    }
+  }
+
+  /** "Choose in Files": a folder, one .zip, or files of the app's kinds. */
+  private choose(): void {
+    const app = this.app;
+    if (app === null) {
+      return;
+    }
+    const context = getContext(this) as common.UIAbilityContext;
+    const options = new picker.DocumentSelectOptions();
+    if (app.pick === 'folder') {
+      options.maxSelectNumber = 1;
+      options.selectMode = picker.DocumentSelectMode.FOLDER;
+    } else {
+      options.maxSelectNumber = app.pick === 'archive' ? 1 : 20;
+      options.fileSuffixFilters = app.suffixes.length > 0 ? app.suffixes : anyImportSuffixes();
+    }
+    new picker.DocumentViewPicker(context).select(options).then((uris: string[]) => {
+      if (uris.length === 0) {
+        return;
+      }
+      this.pickedUris = uris;
+      this.pickedTree = app.pick === 'folder';
+      this.pickedLabel = uris.length === 1 ? decodeURIComponent(lastSegment(uris[0])) :
+        $r('app.plural.imp_picked_files', uris.length, uris.length);
+    }).catch((e: Error) => {
+      hilog.warn(0x0000, 'Inkstead', 'import picker failed: %{public}s', e.message);
+    });
+  }
+
+  // Importing A2
+
+  @Builder
+  importingStep() {
+    Column({ space: 18 }) {
+      Row({ space: 18 }) {
+        LoadingProgress()
+          .width(72)
+          .height(72)
+          .color(this.c().accent)
+        Column({ space: Spacing.s1 }) {
+          Text(this.app !== null && this.app.bringsNotebooks() ? $r('app.string.imp_bringing_notebooks') :
+            $r('app.string.imp_bringing_notes'))
+            .fontSize(TypeSize.title)
+            .fontWeight(FontWeights.largeTitle)
+            .fontColor(this.c().onSurface)
+          Text(this.progressLine())
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurfaceMuted)
+            .id('importProgressText')
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        if (this.progress.counted()) {
+          Text(`${this.progress.percent()}%`)
+            .fontSize(30)
+            .fontWeight(FontWeights.largeTitle)
+            .fontColor(this.c().accent)
+            .accessibilityLevel('no')
+        }
+      }
+      .width('100%')
+      Progress({ value: this.progress.counted() ? this.progress.percent() : 0, total: 100, type: ProgressType.Linear })
+        .width('100%')
+        .height(8)
+        .color(this.c().accent)
+        .backgroundColor(this.c().surfaceSunken)
+        .style({ strokeWidth: 8, enableScanEffect: !this.progress.counted() })
+        .accessibilityText($r('app.string.imp_progress_label'))
+      Column({ space: Spacing.s2 }) {
+        Row() {
+          Text($r('app.string.imp_just_arrived'))
+            .fontSize(TypeSize.footnote)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurfaceMuted)
+            .layoutWeight(1)
+          if (this.arrived.length > SHELF_PLACES) {
+            Text($r('app.string.imp_more', this.arrived.length - SHELF_PLACES))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+        }
+        .width('100%')
+        Row({ space: 10 }) {
+          ForEach(this.shelfSlots(), (slot: number) => {
+            if (slot >= 0) {
+              Column()
+                .width(52)
+                .height(70)
+                .borderRadius({ topLeft: 4, bottomLeft: 4, topRight: 8, bottomRight: 8 })
+                .backgroundColor(this.shelfColor(slot))
+                .border({ width: 1, color: this.c().outline })
+            } else {
+              Column()
+                .width(52)
+                .height(70)
+                .borderRadius(8)
+                .border({ width: 1.5, color: this.c().outline, style: BorderStyle.Dashed })
+            }
+          }, (slot: number, i: number) => `${i}|${slot}`)
+        }
+        .width('100%')
+        .padding({ left: 14, right: 14, top: 14, bottom: 4 })
+        .borderRadius(14)
+        .backgroundColor(this.c().surface)
+        .border({ width: { bottom: 4 }, color: this.c().outline })
+        .clip(true)
+        .id('importShelf')
+        Text(this.arrived.length > 0 ? $r('app.string.imp_arrived', isolate(this.arrived[this.arrived.length - 1].name)) :
+          $r('app.string.imp_progress_reading'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .width('100%')
+      if (this.progress.counted()) {
+        Row() {
+          Column({ space: 2 }) {
+            Text(`${this.progress.done}`)
+              .fontSize(TypeSize.mdH2)
+              .fontWeight(FontWeights.largeTitle)
+              .fontColor(this.c().onSurface)
+            Text(this.app !== null && this.app.bringsNotebooks() ?
+              $r('app.plural.imp_tile_of_notebooks', this.progress.total, this.progress.total) :
+              $r('app.plural.imp_tile_of_files', this.progress.total, this.progress.total))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .padding({ left: 14, right: 14, top: Spacing.s3, bottom: Spacing.s3 })
+          .borderRadius(12)
+          .backgroundColor(this.c().surface)
+          .width('32%')
+        }
+        .width('100%')
+      }
+    }
+    .padding({ left: 28, right: 28, top: Spacing.s6, bottom: 26 })
+  }
+
+  private progressLine(): ResourceStr {
+    if (!this.progress.counted()) {
+      return $r('app.string.imp_progress_reading');
+    }
+    return this.app !== null && this.app.bringsNotebooks() ?
+      $r('app.string.imp_progress_notebook', this.progress.current(), this.progress.total) :
+      $r('app.string.imp_progress_file', this.progress.current(), this.progress.total);
+  }
+
+  /** Seven places: the index of an arrived item, or -1 for an empty place. */
+  private shelfSlots(): number[] {
+    const from = Math.max(0, this.arrived.length - SHELF_PLACES);
+    const out: number[] = [];
+    for (let i = 0; i < SHELF_PLACES; i++) {
+      out.push(from + i < this.arrived.length ? from + i : -1);
+    }
+    return out;
+  }
+
+  private shelfColor(i: number): string {
+    const item = this.arrived[i];
+    if (item.kind !== 'notebook') {
+      return this.c().page;
+    }
+    let key = 0;
+    for (let k = 0; k < item.path.length; k++) {
+      key += item.path.charCodeAt(k);
+    }
+    return COVERS[key % COVERS.length];
+  }
+
+  /** Runs the import: files one by one, the core's imports one export at a time. */
+  private run(): void {
+    const app = this.app;
+    if (app === null || this.pickedUris.length === 0 || this.step === 'importing') {
+      return;
+    }
+    const context = getContext(this) as common.UIAbilityContext;
+    const api = LibraryApi.of(context);
+    const uris = this.pickedUris.slice();
+    const outcome = new ImportOutcome(app, this.folderPath);
+    const office: OfficeOutcome[] = [];
+    this.arrived = [];
+    this.progress = new ImportProgress(0, uris.length);
+    this.step = 'importing';
+    const next = (i: number): void => {
+      if (i >= uris.length) {
+        this.finish(context, outcome, office);
+        return;
+      }
+      // One item per frame, so the progress and the shelf show between them.
+      setTimeout(() => {
+        try {
+          if (app.pick === 'files') {
+            const item = this.importOne(context, api, uris[i], outcome, office);
+            this.arrived = this.arrived.concat([item]);
+          } else {
+            outcome.exchange.push(this.importCore(context, api, app, uris[i]));
+          }
+        } catch (e) {
+          hilog.error(0x0000, 'Inkstead', 'import failed: %{public}s', errorText(e));
+          outcome.failed.push(decodeURIComponent(lastSegment(uris[i])));
+        }
+        this.progress = new ImportProgress(i + 1, uris.length);
+        next(i + 1);
+      }, 50);
+    };
+    next(0);
+  }
+
+  private finish(context: common.UIAbilityContext, outcome: ImportOutcome, office: OfficeOutcome[]): void {
+    bumpLibrary();
+    if (office.some((o: OfficeOutcome) => o.failure !== '')) {
+      outcome.officeNote = officeSummary(context.resourceManager, office);
+    }
+    if (outcome.app.pick !== 'files') {
+      if (outcome.exchange.length === 0) {
+        // Nothing came in at all: the import did not work.
+        this.onClose(null);
+        try {
+          this.getUIContext().getPromptAction().showToast({ message: $r('app.string.ex_import_failed') });
+        } catch (e) {
+          // Toasts are best effort.
+        }
+        return;
+      }
+      if (outcome.exchange.length === 1) {
+        outcome.folder = outcome.exchange[0].folder;
+      }
+    }
+    this.outcome = outcome;
+    this.step = 'report';
+  }
+
+  /** One picked file, as the library's Import always did it; returns what came in. */
+  private importOne(context: common.UIAbilityContext, api: LibraryApi, uri: string, outcome: ImportOutcome,
+    office: OfficeOutcome[]): LibraryItem {
+    const dir = freshCacheDir(context, 'import');
+    const name = decodeURIComponent(lastSegment(uri));
+    const tmp = `${dir}/${name}`;
+    try {
+      const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+      fs.copyFileSync(file.fd, tmp);
+      fs.closeSync(file);
+      if (isNotebookName(name) && libraryImportsNotebooks(api.raw())) {
+        const report = importNotebook(api.raw(), tmp, this.folderPath);
+        outcome.notebooks.push(report);
+        return report.items[0];
+      }
+      if (isOfficeName(name) && libraryImportsOffice(api.raw())) {
+        try {
+          const pdf = importOffice(api.raw(), tmp, this.folderPath);
+          office.push({ name: name, failure: '' });
+          api.importFile(tmp, this.folderPath);
+          outcome.files++;
+          return pdf;
+        } catch (e) {
+          office.push({ name: name, failure: officeFailureOf(errorText(e)) });
+        }
+      }
+      const item = api.importFile(tmp, this.folderPath);
+      outcome.files++;
+      return item;
+    } finally {
+      removeDir(dir);
+    }
+  }
+
+  /** One export through the core: a folder, an Evernote or OneNote export, or an Inkstead .zip. */
+  private importCore(context: common.UIAbilityContext, api: LibraryApi, app: ImportApp, uri: string): ImportReport {
+    const dir = freshCacheDir(context, 'import');
+    try {
+      if (app.pick === 'folder') {
+        const target = `${dir}/${decodeURIComponent(lastSegment(uri)) || 'Vault'}`;
+        fs.mkdirSync(target, true);
+        copyTree(new fileUri.FileUri(uri).path, target, 0);
+        return api.raw().importFolder(target, this.folderPath);
+      }
+      const target = `${dir}/${decodeURIComponent(lastSegment(uri))}`;
+      const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+      fs.copyFileSync(file.fd, target);
+      fs.closeSync(file);
+      return app.pick === 'archive' ? api.raw().importArchive(target, this.folderPath) :
+        api.raw().importAppExport(target, this.folderPath);
+    } finally {
+      removeDir(dir);
+    }
+  }
+
+  // Report A2
+
+  @Builder
+  reportStep(o: ImportOutcome) {
+    Scroll() {
+      Column() {
+        Stack({ alignContent: Alignment.TopEnd }) {
+          Column({ space: 10 }) {
+            Stack() {
+              InkIcon({ path: IconPaths.check, color: this.c().onAccent, iconSize: 36 })
+            }
+            .width(68)
+            .height(68)
+            .borderRadius(Radius.full)
+            .backgroundColor(this.c().accent)
+            Text(this.headline(o))
+              .fontSize(28)
+              .fontWeight(FontWeights.largeTitle)
+              .fontColor(this.c().onSurface)
+              .textAlign(TextAlign.Center)
+              .id('reportTitle')
+            Text(this.subtitle(o))
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.c().onSurfaceMuted)
+              .textAlign(TextAlign.Center)
+          }
+          .width('100%')
+          .padding({ left: 28, right: 28, top: 30, bottom: 22 })
+          Button({ type: ButtonType.Circle, stateEffect: true }) {
+            InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 20 })
+          }
+          .width(Size.hitTarget)
+          .height(Size.hitTarget)
+          .backgroundColor(this.c().surfaceRaised)
+          .border({ width: 1, color: this.c().surfaceSunken })
+          .margin(14)
+          .accessibilityText($r('app.string.close'))
+          .onClick(() => this.close())
+          .id('reportClose')
+        }
+        .width('100%')
+        .border({ width: { bottom: 1 }, color: this.c().surfaceSunken })
+
+        Column({ space: Spacing.s4 }) {
+          Row({ space: 10 }) {
+            ForEach(o.stats().slice(0, 3), (s: ImportStat) => {
+              Column({ space: 2 }) {
+                Text(s.count.toLocaleString())
+                  .fontSize(26)
+                  .fontWeight(FontWeights.largeTitle)
+                  .fontColor(this.c().onSurface)
+                Text(this.statLabel(s))
+                  .fontSize(TypeSize.footnote)
+                  .fontColor(this.c().onSurfaceMuted)
+              }
+              .alignItems(HorizontalAlign.Start)
+              .layoutWeight(1)
+              .padding({ left: 14, right: 14, top: Spacing.s3, bottom: Spacing.s3 })
+              .borderRadius(14)
+              .backgroundColor(this.c().surface)
+            }, (s: ImportStat) => s.kind)
+            ForEach(this.blanks(o), (n: number) => {
+              Blank().layoutWeight(1)
+            }, (n: number) => `${n}`)
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Top)
+
+          if (this.lookRows(o).length === 0) {
+            Text($r('app.string.ex_report_clean'))
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.c().onSurfaceMuted)
+          } else {
+            Column({ space: Spacing.s2 }) {
+              Text($r('app.plural.imp_report_look', this.lookRows(o).length, this.lookRows(o).length))
+                .fontSize(TypeSize.subhead)
+                .fontWeight(FontWeights.headline)
+                .fontColor(this.c().onSurface)
+              Column() {
+                ForEach(this.lookRows(o), (row: LookRow, i: number) => {
+                  if (i > 0) {
+                    Divider().color(this.c().warningContainer)
+                  }
+                  this.lookRow(row, i)
+                }, (row: LookRow, i: number) => `${i}`)
+              }
+              .width('100%')
+              .borderRadius(14)
+              .border({ width: 1, color: this.c().warningContainer })
+              .backgroundColor(this.c().surfaceRaised)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .width('100%')
+          }
+
+          Row({ space: Spacing.s3 }) {
+            Button($r('app.string.ex_report_save'))
+              .layoutWeight(1)
+              .height(50)
+              .borderRadius(12)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.c().onSurface)
+              .backgroundColor(this.c().surfaceRaised)
+              .border({ width: 1, color: this.c().outline })
+              .onClick(() => this.saveReport(o))
+              .id('reportSave')
+            Button($r('app.string.ex_report_show'))
+              .layoutWeight(1)
+              .height(50)
+              .borderRadius(12)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.c().onAccent)
+              .backgroundColor(this.c().accent)
+              .onClick(() => this.onShow(o))
+              .id('reportShow')
+          }
+          .width('100%')
+        }
+        .padding({ left: Spacing.s6, right: Spacing.s6, top: 18, bottom: 22 })
+      }
+      .id('importReport')
+    }
+    .layoutWeight(1)
+    .align(Alignment.Top)
+    .scrollBar(BarState.Off)
+  }
+
+  private blanks(o: ImportOutcome): number[] {
+    const out: number[] = [];
+    for (let i = o.stats().length; i < 3; i++) {
+      out.push(i);
+    }
+    return out;
+  }
+
+  @Builder
+  lookRow(row: LookRow, i: number) {
+    Row({ space: Spacing.s3 }) {
+      Stack() {
+        InkIcon({ path: row.icon, color: this.c().warning, iconSize: 20 })
+      }
+      .width(36)
+      .height(36)
+      .borderRadius(10)
+      .backgroundColor(this.c().warningContainer)
+      Column({ space: 2 }) {
+        Text(row.title)
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+        Text(row.detail)
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+        ForEach(row.entries, (e: string) => {
+          Text(e)
+            .fontSize(TypeSize.footnote)
+            .fontFamily('monospace')
+            .fontColor(this.c().onSurfaceMuted)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }, (e: string) => e)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+    }
+    .alignItems(VerticalAlign.Top)
+    .width('100%')
+    .padding({ left: 14, right: 14, top: Spacing.s3, bottom: Spacing.s3 })
+    .id(`finding-${i}`)
+  }
+
+  private lookRows(o: ImportOutcome): LookRow[] {
+    const rm = getContext(this).resourceManager;
+    const rows: LookRow[] = [];
+    o.notebooksWithIssues().forEach((n: NotebookImport) => {
+      rows.push(new LookRow(IconPaths.notebook, n.title,
+        n.issues.map((issue: NotebookIssue) => issueLine(rm, issue)).join('\n'), []));
+    });
+    const first = o.exchange.length > 0 ? o.exchange[0] : undefined;
+    if (first !== undefined) {
+      o.findings().forEach((f: ImportFinding) => {
+        const icon = f.id === 'encrypted' || f.id === 'encryptedText' ? IconPaths.lock :
+          f.id === 'missing' ? IconPaths.image : f.id === 'links' || f.id === 'appLinks' ? IconPaths.link : IconPaths.info;
+        rows.push(new LookRow(icon, findingTitle(f), findingDetail(f, first), f.id === 'plugins' ? [] : f.entries.slice(0, 3)));
+      });
+    }
+    if (o.failed.length > 0) {
+      rows.push(new LookRow(IconPaths.info, $r('app.string.imp_failed_title'), o.failed.join(', '), []));
+    }
+    if (o.officeNote.length > 0) {
+      rows.push(new LookRow(IconPaths.pages, $r('app.string.office_title'), o.officeNote, []));
+    }
+    return rows;
+  }
+
+  private headline(o: ImportOutcome): Resource {
+    const n = o.count();
+    if (o.unit() === 'notebooks') {
+      return $r('app.plural.imp_report_notebooks', n, n);
+    }
+    return o.unit() === 'notes' ? $r('app.plural.imp_report_notes', n, n) : $r('app.plural.imp_report_items', n, n);
+  }
+
+  private subtitle(o: ImportOutcome): Resource {
+    const folder = o.folder.length === 0 ? this.text($r('app.string.all_notes')) : lastSegment(o.folder);
+    return o.app.id === 'other' ? $r('app.string.imp_report_into', isolate(folder)) :
+      $r('app.string.imp_report_from', o.app.title, isolate(folder));
+  }
+
+  private statLabel(s: ImportStat): Resource {
+    switch (s.kind) {
+      case 'notebooks':
+        return s.skipped > 0 ? $r('app.string.imp_stat_notebooks_skipped', s.skipped) : $r('app.string.imp_stat_notebooks');
+      case 'items':
+        return s.skipped > 0 ? $r('app.string.imp_stat_items_skipped', s.skipped) : $r('app.string.imp_stat_items');
+      case 'notes':
+        return $r('app.string.imp_stat_notes');
+      case 'files':
+        return $r('app.string.imp_stat_files');
+      case 'pages':
+        return $r('app.string.imp_stat_pages');
+      case 'strokes':
+        return $r('app.string.imp_stat_strokes');
+      default:
+        return $r('app.string.imp_stat_links');
+    }
+  }
+
+  /** The report as a text file, saved where the user picks. */
+  private saveReport(o: ImportOutcome): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    const lines: string[] = [this.text(this.headline(o)), this.text(this.subtitle(o)), ''];
+    o.stats().forEach((s: ImportStat) => lines.push(`${s.count} ${this.text(this.statLabel(s))}`));
+    this.lookRows(o).forEach((row: LookRow) => {
+      lines.push('');
+      lines.push(typeof row.title === 'string' ? row.title : this.text(row.title as Resource));
+      lines.push(typeof row.detail === 'string' ? row.detail : this.text(row.detail as Resource));
+      row.entries.forEach((e: string) => lines.push(`  ${e}`));
+    });
+    try {
+      const dir = freshCacheDir(context, 'export');
+      const name = o.folder.length === 0 ? o.app.title : lastSegment(o.folder);
+      const file = writeTextFile(dir, `${this.text($r('app.string.ex_report_file'))} ${name}.txt`, lines.join('\n'));
+      saveExports(context, [file]).finally(() => removeDir(dir));
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'saveReport failed: %{public}s', errorText(e));
+    }
+  }
+
+  private text(res: Resource): string {
+    try {
+      return getContext(this).resourceManager.getStringSync(res);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+const SHELF_PLACES = 7;
+
+/** Cover colors from the pen palette, as the plain notebook tiles use. */
+const COVERS: string[] = [Ink.inkBlue, Ink.inkRed, Ink.inkGreen, Ink.inkPurple, Ink.inkOrange, Ink.inkPink];
+
+/** The toast after the report closes: "12 notebooks imported. 2 items need a look." */
+export function importToast(o: ImportOutcome): Resource[] {
+  const n = o.count();
+  const head = o.unit() === 'notebooks' ? $r('app.plural.imp_toast_notebooks', n, n) :
+    o.unit() === 'notes' ? $r('app.plural.imp_toast_notes', n, n) : $r('app.plural.imp_toast_items', n, n);
+  const look = o.lookCount();
+  return look > 0 ? [head, $r('app.plural.imp_toast_look', look, look)] : [head];
+}

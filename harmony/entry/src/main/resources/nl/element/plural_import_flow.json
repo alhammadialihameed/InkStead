@@ -1,0 +1,186 @@
+{
+  "plural": [
+    {
+      "name": "lib_start_import_meta",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%1$s en nog %2$d"
+        },
+        {
+          "quantity": "other",
+          "value": "%1$s en nog %2$d"
+        }
+      ]
+    },
+    {
+      "name": "lib_shown_all",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Alle notities, %d getoond"
+        },
+        {
+          "quantity": "other",
+          "value": "Alle notities, %d getoond"
+        }
+      ]
+    },
+    {
+      "name": "lib_shown_folder",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "In deze map, %d getoond"
+        },
+        {
+          "quantity": "other",
+          "value": "In deze map, %d getoond"
+        }
+      ]
+    },
+    {
+      "name": "imp_picked_files",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d bestand"
+        },
+        {
+          "quantity": "other",
+          "value": "%d bestanden"
+        }
+      ]
+    },
+    {
+      "name": "imp_tile_of_notebooks",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "van %d notitieboek"
+        },
+        {
+          "quantity": "other",
+          "value": "van %d notitieboeken"
+        }
+      ]
+    },
+    {
+      "name": "imp_tile_of_files",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "van %d bestand"
+        },
+        {
+          "quantity": "other",
+          "value": "van %d bestanden"
+        }
+      ]
+    },
+    {
+      "name": "imp_report_notebooks",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d notitieboek is er"
+        },
+        {
+          "quantity": "other",
+          "value": "%d notitieboeken zijn er"
+        }
+      ]
+    },
+    {
+      "name": "imp_report_notes",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d notitie is er"
+        },
+        {
+          "quantity": "other",
+          "value": "%d notities zijn er"
+        }
+      ]
+    },
+    {
+      "name": "imp_report_items",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d item is er"
+        },
+        {
+          "quantity": "other",
+          "value": "%d items zijn er"
+        }
+      ]
+    },
+    {
+      "name": "imp_report_look",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d ding om na te kijken"
+        },
+        {
+          "quantity": "other",
+          "value": "%d dingen om na te kijken"
+        }
+      ]
+    },
+    {
+      "name": "imp_toast_notebooks",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d notitieboek geïmporteerd."
+        },
+        {
+          "quantity": "other",
+          "value": "%d notitieboeken geïmporteerd."
+        }
+      ]
+    },
+    {
+      "name": "imp_toast_notes",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d notitie geïmporteerd."
+        },
+        {
+          "quantity": "other",
+          "value": "%d notities geïmporteerd."
+        }
+      ]
+    },
+    {
+      "name": "imp_toast_items",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d item geïmporteerd."
+        },
+        {
+          "quantity": "other",
+          "value": "%d items geïmporteerd."
+        }
+      ]
+    },
+    {
+      "name": "imp_toast_look",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d item om na te kijken."
+        },
+        {
+          "quantity": "other",
+          "value": "%d items om na te kijken."
+        }
+      ]
+    }
+  ]
+}

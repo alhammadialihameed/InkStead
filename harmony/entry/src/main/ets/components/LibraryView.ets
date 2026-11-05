@@ -3,42 +3,34 @@
 import { WindowCenter } from '../workspace/WindowCenter';
 import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
-import { fileIo as fs, picker } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { ExportFormat, ImportReport, LibraryFolder, LibraryItem, Mount, SortField, TrashEntry } from 'libinkstead_ohos.so';
+import { ExportFormat, LibraryFolder, LibraryItem, Mount, SortField, TrashEntry } from 'libinkstead_ohos.so';
 import { AppSettings, FolderView } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
-import { edges, formatDate, formatSize, lastSegment } from '../common/Format';
+import { edges, formatDate, formatSize } from '../common/Format';
 import { errorText, shareItemAsLibrary, sharedLibraries, switchLibrary } from '../core/CoreBridge';
-import {
-  exportFormatsOf, importFindings, ImportFinding, libraryExchanges, libraryImportsAppExports, ONENOTE_SUFFIXES
-} from '../core/ExchangeBridge';
-import { freshCacheDir, pickFile, pickFolder, pickZip, removeDir, saveExports, writeTextFile } from '../core/ExchangeFiles';
+import { exportFormatsOf, libraryExchanges } from '../core/ExchangeBridge';
+import { freshCacheDir, removeDir, saveExports } from '../core/ExchangeFiles';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { InkOpen } from '../design/Motion';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { ReadingFont } from '../design/ReadingFont';
-import {
-  importNotebook,
-  isNotebookName,
-  libraryImportsNotebooks,
-  NOTEBOOK_IMPORT_SUFFIXES,
-  notebookSummary
-} from '../core/NotebookImport';
-import { DOC_IMPORT_SUFFIXES, isDocPath, normalizeWebUrl, WebImportFailure, withoutDocSiblings } from '../document/DocModel';
+import { isDocPath, normalizeWebUrl, WebImportFailure, withoutDocSiblings } from '../document/DocModel';
 import { DocThumb } from '../document/DocThumb';
-import {
-  importOffice, isOfficeName, libraryImportsOffice, OFFICE_IMPORT_SUFFIXES, officeFailureOf, OfficeOutcome, officeSummary
-} from '../document/OfficeImport';
 import { WebPageImport } from '../document/WebPageImport';
 import { KnowledgeNewItem } from '../knowledge/KnowledgeNewItem';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { InkIcon } from './InkIcon';
 import { ItemSource, itemKey } from './ItemSource';
-import { ExchangeProgress, findingTitle, ImportReportView } from './ImportReportView';
+import { ExchangeProgress } from './ImportReportView';
+import { EmptyLibrary } from './EmptyLibrary';
+import { availableImportApps, ImportSheet, importToast } from './ImportSheet';
+import { ImportApp, ImportOutcome } from '../core/ImportFlow';
+import { SyncCenter } from '../core/SyncCenter';
+import { hasSpeech } from '../speech/SpeechCenter';
 import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
 import { LibraryReadyCard } from './LibraryReadyCard';
 import { DeviceSettings } from '../common/DeviceSettings';
@@ -63,9 +55,9 @@ import { shownName, shownNameText } from '../encryption/AppLockView';
 import { inkContextMenu, inkDialog, inkMenu } from '../design/SheetStyle';
 
 const UNDO_MS = 10000;
+const RECENT_STRIP = 8;
 /** Width of a tile in the Pinned section on the library home (M9). */
 const PINNED_TILE_WIDTH = 120;
-const IMPORT_SUFFIXES: string[] = ['.md', '.markdown', '.txt', '.png', '.jpg', '.jpeg', '.heic', '.webp'];
 
 /** A crumb of the breadcrumb: the folder path and its label. */
 class Crumb {
@@ -125,6 +117,11 @@ export struct LibraryView {
   @Prop columns: number = 2;
   onOpenItem: (item: LibraryItem) => void = () => {
   };
+  /** Flow 1: Record opens Voice notes; "Set up" opens sync. */
+  onPlace: (id: string) => void = () => {
+  };
+  onOpenSync: () => void = () => {
+  };
 
   @State grid: boolean = true;
   @State sortField: SortField = 'name';
@@ -151,7 +148,16 @@ export struct LibraryView {
   @State knowledgeAction: string = '';
   /** M8: the progress card's message while an export or import runs, and the last import's report. */
   @State exchangeBusy: ResourceStr = '';
-  @State importReport: ImportReport | null = null;
+  /** Flow 1: the import sheet, the report it opens on after "View report", and its toast. */
+  @State importOpen: boolean = false;
+  @State importStart: ImportOutcome | null = null;
+  @State importApps: ImportApp[] = [];
+  @State toastVisible: boolean = false;
+  @State toastText: string = '';
+  @State recent: LibraryItem[] = [];
+  @State syncOn: boolean = false;
+  private lastOutcome: ImportOutcome | null = null;
+  private toastTimer: number = -1;
   /** M9: folder colors, covers and pins (a core from M9 on); the pinned items on the library home. */
   @State looksAvailable: boolean = false;
   @State pinned: LibraryItem[] = [];
@@ -178,6 +184,7 @@ export struct LibraryView {
 
   aboutToDisappear(): void {
     clearTimeout(this.undoTimer);
+    clearTimeout(this.toastTimer);
   }
 
   onFolderChange(): void {
@@ -215,6 +222,13 @@ export struct LibraryView {
       (this.items.find((i: LibraryItem) => i.path === sample) ?? null) : null;
     this.crumbs = this.buildCrumbs();
     this.reloadPinned(api);
+    this.importApps = availableImportApps(api);
+    this.syncOn = SyncCenter.status().state !== 'off' && SyncCenter.status().state !== 'unavailable';
+    try {
+      this.recent = this.folderPath.length === 0 && this.items.length > 0 ? withoutDocSiblings(api.recent(RECENT_STRIP)) : [];
+    } catch (e) {
+      this.recent = [];
+    }
     this.mounts = CollabCenter.mountsIn(this.folderPath);
   }
 
@@ -309,6 +323,9 @@ export struct LibraryView {
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
         this.toolbarRow()
+        if (this.recent.length > 0 && this.itemCount > 0) {
+          this.recentStrip()
+        }
         if (this.pinned.length > 0 && this.folderPath.length === 0) {
           this.pinnedSection()
         }
@@ -323,13 +340,16 @@ export struct LibraryView {
               }
               .padding(Spacing.s4)
             }
-            EmptyState({
-              icon: IconPaths.notebook,
-              message: $r('app.string.empty_library'),
-              primaryLabel: $r('app.string.new_notebook'),
-              secondaryLabel: $r('app.string.import'),
-              onPrimary: () => this.newNotebook(),
-              onSecondary: () => this.importFiles()
+            EmptyLibrary({
+              syncOn: this.syncOn,
+              canRecord: hasSpeech(this.api().raw()),
+              place: this.columns >= 3 ? $r('app.string.lib_start_place_tablet') : $r('app.string.lib_start_place_phone'),
+              apps: this.importApps,
+              wide: this.columns >= 4,
+              onNewNotebook: () => this.newNotebook(),
+              onRecord: () => this.onPlace('voiceNotes'),
+              onImport: () => this.openImport(),
+              onSetUpSync: () => this.onOpenSync()
             })
           } else {
             EmptyState({
@@ -338,13 +358,16 @@ export struct LibraryView {
               primaryLabel: $r('app.string.new_notebook'),
               secondaryLabel: $r('app.string.import'),
               onPrimary: () => this.newNotebook(),
-              onSecondary: () => this.importFiles()
+              onSecondary: () => this.openImport()
             })
           }
-        } else if (this.grid) {
-          this.gridView()
         } else {
-          this.listView()
+          this.listHeader()
+          if (this.grid) {
+            this.gridView()
+          } else {
+            this.listView()
+          }
         }
       }
       .width('100%')
@@ -431,17 +454,38 @@ export struct LibraryView {
         })
       }
 
-      if (this.importReport !== null) {
-        ImportReportView({
-          report: this.importReport,
-          onClose: () => {
-            this.importReport = null;
+      if (this.toastVisible) {
+        UndoBar({
+          message: this.toastText,
+          actionLabel: $r('app.string.imp_view_report'),
+          onAction: () => {
+            this.toastVisible = false;
+            this.importStart = this.lastOutcome;
+            this.importOpen = this.lastOutcome !== null;
+          }
+        })
+      }
+
+      if (this.importOpen) {
+        ImportSheet({
+          folderPath: this.folderPath,
+          apps: this.importApps,
+          startOutcome: this.importStart,
+          onClose: (outcome: ImportOutcome | null) => {
+            this.importOpen = false;
+            if (outcome !== null) {
+              this.showImportToast(outcome);
+            }
           },
-          onShow: (folder: string) => {
-            this.importReport = null;
-            this.folderPath = folder;
+          onShow: (outcome: ImportOutcome) => {
+            this.importOpen = false;
+            this.folderPath = outcome.folder;
+            this.showImportToast(outcome);
           },
-          onSave: () => this.saveReport()
+          onExportLibrary: this.exchanges() ? () => {
+            this.importOpen = false;
+            this.exportItem(this.folderPath, 'zip');
+          } : undefined
         })
       }
 
@@ -512,32 +556,65 @@ export struct LibraryView {
       .layoutWeight(1)
       .align(Alignment.Start)
 
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.sort, color: this.c().onSurface })
+      // Flow 1, Library A1: grid or list as two parts, Import and New with their words.
+      if (this.columns >= 3) {
+        Row() {
+          this.layoutPart(true)
+          this.layoutPart(false)
+        }
+        .padding(3)
+        .borderRadius(12)
+        .backgroundColor(this.c().surfaceSunken)
+        .id('viewSwitch')
+      } else {
+        Button({ type: ButtonType.Circle, stateEffect: true }) {
+          InkIcon({ path: this.grid ? IconPaths.listView : IconPaths.grid, color: this.c().onSurface })
+        }
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        .backgroundColor(Color.Transparent)
+        .accessibilityText(this.grid ? $r('app.string.view_list') : $r('app.string.view_grid'))
+        .onClick(() => this.toggleView())
+        .id('viewToggle')
       }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.sort'))
-      .bindMenu(this.sortMenu(), inkMenu())
-      .id('sortButton')
 
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: this.grid ? IconPaths.listView : IconPaths.grid, color: this.c().onSurface })
+      Button() {
+        Row({ space: Spacing.s2 }) {
+          InkIcon({ path: IconPaths.importFile, color: this.c().onSurface, iconSize: 18 })
+          if (this.columns >= 3) {
+            Text($r('app.string.import'))
+              .fontSize(TypeSize.subhead)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.c().onSurface)
+          }
+        }
+        .padding({ left: Spacing.s4, right: Spacing.s4 })
       }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText(this.grid ? $r('app.string.view_list') : $r('app.string.view_grid'))
-      .onClick(() => this.toggleView())
-      .id('viewToggle')
+      .height(44)
+      .constraintSize({ minWidth: Size.hitTarget })
+      .borderRadius(12)
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: 1, color: this.c().outline })
+      .accessibilityText($r('app.string.import'))
+      .onClick(() => this.openImport())
+      .id('importButton')
 
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.plus, color: this.c().accent })
+      Button() {
+        Row({ space: Spacing.s2 }) {
+          InkIcon({ path: IconPaths.plus, color: this.c().onAccent, iconSize: 18 })
+          if (this.columns >= 3) {
+            Text($r('app.string.new_item'))
+              .fontSize(TypeSize.subhead)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.c().onAccent)
+          }
+        }
+        .padding({ left: Spacing.s4, right: Spacing.s4 })
       }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(this.c().accentContainer)
+      .height(44)
+      .constraintSize({ minWidth: Size.hitTarget })
+      .borderRadius(12)
+      .backgroundColor(this.c().accent)
       .accessibilityText($r('app.string.new_item'))
       .bindMenu(this.newMenu(), inkMenu())
       .id('newButton')
@@ -545,6 +622,135 @@ export struct LibraryView {
     .width('100%')
     .height(Size.hitTarget + Spacing.s2)
     .padding(edges(Spacing.s3, Spacing.s2, 0, 0))
+  }
+
+  @Builder
+  layoutPart(grid: boolean) {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      InkIcon({
+        path: grid ? IconPaths.grid : IconPaths.listView,
+        color: this.grid === grid ? this.c().onSurface : this.c().onSurfaceMuted,
+        iconSize: 20
+      })
+    }
+    .width(44)
+    .height(38)
+    .borderRadius(9)
+    .backgroundColor(this.grid === grid ? this.c().surfaceRaised : Color.Transparent)
+    .accessibilityText(grid ? $r('app.string.view_grid') : $r('app.string.view_list'))
+    .onClick(() => {
+      if (this.grid !== grid) {
+        this.toggleView();
+      }
+    })
+    .id(grid ? 'layout-grid' : 'layout-list')
+  }
+
+  /** "All notes, 16 shown" over the items, with the sort as a text menu ("Last edited ⌄"). */
+  @Builder
+  listHeader() {
+    Row() {
+      Text(this.folderPath.length === 0 ? $r('app.plural.lib_shown_all', this.itemCount, this.itemCount) :
+        $r('app.plural.lib_shown_folder', this.itemCount, this.itemCount))
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+        .layoutWeight(1)
+        .id('shownHeader')
+      Row({ space: Spacing.s1 }) {
+        Text(this.sortLabel())
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.callout)
+          .fontColor(this.c().accent)
+        InkIcon({ path: IconPaths.chevronDown, color: this.c().accent, iconSize: 14 })
+      }
+      .height(Size.hitTarget)
+      .padding({ left: Spacing.s2, right: Spacing.s2 })
+      .bindMenu(this.sortMenu(), inkMenu())
+      .accessibilityGroup(true)
+      .accessibilityText($r('app.string.lib_sort_by', this.text(this.sortLabel(), '')))
+      .id('sortButton')
+    }
+    .width('100%')
+    .padding({ left: Spacing.s4, right: Spacing.s2, top: Spacing.s2 })
+  }
+
+  private sortLabel(): Resource {
+    switch (this.sortField) {
+      case 'modified':
+        return $r('app.string.lib_sort_last_edited');
+      case 'created':
+        return $r('app.string.sort_created');
+      case 'size':
+        return $r('app.string.sort_size');
+      case 'kind':
+        return $r('app.string.sort_kind');
+      default:
+        return $r('app.string.sort_name');
+    }
+  }
+
+  /** Library A1's Recent strip: cards with the cover, the title and when, side by side. */
+  @Builder
+  recentStrip() {
+    Column({ space: Spacing.s3 }) {
+      Text($r('app.string.recent'))
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+      Scroll() {
+        Row({ space: Spacing.s4 }) {
+          ForEach(this.recent, (item: LibraryItem) => {
+            Row({ space: Spacing.s3 }) {
+              Stack() {
+                if (showsCover(item)) {
+                  NotebookCover({ item: item })
+                } else if (item.kind !== 'notebook') {
+                  InkIcon({ path: iconForKind(item.kind), color: this.c().outlineStrong, iconSize: 18 })
+                }
+              }
+              .width(44)
+              .height(58)
+              .borderRadius(item.kind === 'notebook' ? { topLeft: 4, bottomLeft: 4, topRight: 8, bottomRight: 8 } : 4)
+              .backgroundColor(item.kind === 'notebook' ? this.tileBackground(item) : this.c().page)
+              .border({ width: 1, color: this.c().outline })
+              .clip(true)
+              Column({ space: 2 }) {
+                Text(shownName(item))
+                  .fontSize(TypeSize.subhead)
+                  .fontWeight(FontWeights.headline)
+                  .fontColor(this.c().onSurface)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                Text(formatDate(item.modifiedMs, AppSettings.localeTag()))
+                  .fontSize(TypeSize.footnote)
+                  .fontColor(this.c().onSurfaceMuted)
+                  .maxLines(1)
+              }
+              .alignItems(HorizontalAlign.Start)
+              .layoutWeight(1)
+            }
+            .width(236)
+            .padding(10)
+            .borderRadius(14)
+            .border({ width: 1, color: this.c().outline })
+            .backgroundColor(this.c().surfaceRaised)
+            .onClick(() => this.onOpenItem(item))
+            .accessibilityGroup(true)
+            .id(`recent-${item.path}`)
+          }, (item: LibraryItem) => `recent|${itemKey(item)}`)
+        }
+        .padding({ bottom: 6 })
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .width('100%')
+      .align(Alignment.Start)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s4 })
+    .id('recentStrip')
   }
 
   @Builder
@@ -599,38 +805,6 @@ export struct LibraryView {
         })
       MenuItem({ content: $r('app.string.folder') })
         .onClick(() => this.startPrompt('newFolder', '', this.newFolderName()))
-      MenuItem({ content: $r('app.string.import'), labelInfo: $r('app.string.import_hint') })
-        .onClick(() => this.importFiles())
-      if (this.exchanges()) {
-        MenuItem({ content: $r('app.string.ex_import_vault') })
-          .onClick(() => this.importFromFolder())
-          .id('importVault')
-        MenuItem({ content: $r('app.string.ex_import_zip') })
-          .onClick(() => this.importFromZip())
-          .id('importZip')
-        if (this.importsAppExports()) {
-          MenuItemGroup({ header: $r('app.string.ex_import_apps') }) {
-            MenuItem({ content: 'Evernote', labelInfo: $r('app.string.ex_import_evernote_hint') })
-              .onClick(() => this.importAppExport(['.enex']))
-              .id('importEvernote')
-            MenuItem({ content: 'OneNote', labelInfo: $r('app.string.ex_import_onenote_hint') })
-              .onClick(() => this.importAppExport(ONENOTE_SUFFIXES))
-              .id('importOneNote')
-            MenuItem({ content: 'Niman', labelInfo: $r('app.string.ex_import_niman_hint') })
-              .onClick(() => this.importFromFolder())
-              .id('importNiman')
-            MenuItem({ content: 'Noteful', labelInfo: $r('app.string.ex_import_noteful_hint') })
-              .onClick(() => this.importFiles(['.pdf']))
-              .id('importNoteful')
-            MenuItem({ content: 'StarNote', labelInfo: $r('app.string.ex_import_starnote_hint') })
-              .onClick(() => this.importFiles(['.pdf']))
-              .id('importStarNote')
-          }
-        }
-        MenuItem({ content: this.folderPath.length === 0 ? $r('app.string.ex_export_library') : $r('app.string.ex_export_folder') })
-          .onClick(() => this.exportItem(this.folderPath, 'zip'))
-          .id('exportFolder')
-      }
       MenuItem({ content: $r('app.string.web_import'), labelInfo: $r('app.string.web_import_hint') })
         .onClick(() => {
           this.webImportFull = false;
@@ -1238,92 +1412,23 @@ export struct LibraryView {
     }, UNDO_MS);
   }
 
-  /** ORG-15 single files: copies each picked file into the app cache, then into this folder. */
-  /** `suffixes` narrows the picker, for example to the PDF exports of Noteful and StarNote. */
-  private importFiles(suffixes?: string[]): void {
-    const context = getContext(this) as common.UIAbilityContext;
-    const options = new picker.DocumentSelectOptions();
-    options.maxSelectNumber = 20;
-    options.fileSuffixFilters = suffixes ??
-      IMPORT_SUFFIXES.concat(DOC_IMPORT_SUFFIXES).concat(NOTEBOOK_IMPORT_SUFFIXES).concat(OFFICE_IMPORT_SUFFIXES);
-    const documentPicker = new picker.DocumentViewPicker(context);
-    documentPicker.select(options).then((uris: string[]) => {
-      let imported = 0;
-      const api = this.api();
-      const summaries: string[] = [];
-      const office: OfficeOutcome[] = [];
-      const tmpDir = `${context.cacheDir}/import`;
-      try {
-        if (!fs.accessSync(tmpDir)) {
-          fs.mkdirSync(tmpDir, true);
-        }
-      } catch (e) {
-        hilog.warn(0x0000, 'Inkstead', 'import: no temp folder: %{public}s', errorText(e));
-      }
-      for (const uri of uris) {
-        const name = decodeURIComponent(lastSegment(uri));
-        const tmp = `${tmpDir}/${name}`;
-        try {
-          const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
-          fs.copyFileSync(file.fd, tmp);
-          fs.closeSync(file);
-          if (isNotebookName(name) && libraryImportsNotebooks(api.raw())) {
-            // M8: Goodnotes and Notability notebooks are converted, with the ink as strokes.
-            const report = importNotebook(api.raw(), tmp, this.folderPath);
-            summaries.push(notebookSummary(context.resourceManager, report));
-          } else if (isOfficeName(name) && libraryImportsOffice(api.raw())) {
-            // DOC-11: a text PDF from the core, with the original next to it.
-            try {
-              importOffice(api.raw(), tmp, this.folderPath);
-              office.push({ name: name, failure: '' });
-            } catch (e) {
-              const message = errorText(e);
-              hilog.warn(0x0000, 'Inkstead', 'office import of %{public}s: %{public}s', name, message);
-              office.push({ name: name, failure: officeFailureOf(message) });
-            }
-            api.importFile(tmp, this.folderPath);
-          } else {
-            api.importFile(tmp, this.folderPath);
-          }
-          imported++;
-        } catch (e) {
-          hilog.error(0x0000, 'Inkstead', 'import of %{public}s failed: %{public}s', name, errorText(e));
-        }
-        try {
-          fs.unlinkSync(tmp);
-        } catch (e) {
-          // Already gone.
-        }
-      }
-      const officeFailed = office.some((o: OfficeOutcome) => o.failure !== '');
-      if (uris.length > 0) {
-        bumpLibrary();
-        if (imported === uris.length && office.length > 0 && !officeFailed) {
-          this.toast($r('app.string.office_converted'));
-        } else {
-          this.toast(imported === uris.length ? $r('app.plural.files_imported', imported, imported) :
-            $r('app.string.import_partial', imported, uris.length));
-        }
-      }
-      if (officeFailed) {
-        promptAction.showDialog(inkDialog({
-          title: $r('app.string.office_title'),
-          message: officeSummary(context.resourceManager, office),
-          buttons: [{ text: $r('app.string.done'), color: this.c().accent }]
-        })).catch(() => {
-        });
-      }
-      if (summaries.length > 0) {
-        promptAction.showDialog(inkDialog({
-          title: $r('app.string.nbi_title'),
-          message: summaries.join('\n\n'),
-          buttons: [{ text: $r('app.string.done'), color: this.c().accent }]
-        })).catch(() => {
-        });
-      }
-    }).catch((e: Error) => {
-      hilog.warn(0x0000, 'Inkstead', 'document picker failed: %{public}s', e.message);
-    });
+  /** Flow 1: the import sheet, at its first step. */
+  private openImport(): void {
+    this.toastVisible = false;
+    this.importStart = null;
+    this.importApps = availableImportApps(this.api());
+    this.importOpen = true;
+  }
+
+  /** "12 notebooks imported. 2 items need a look." with View report, for a while. */
+  private showImportToast(outcome: ImportOutcome): void {
+    this.lastOutcome = outcome;
+    clearTimeout(this.toastTimer);
+    this.toastText = importToast(outcome).map((r: Resource) => this.text(r, '')).join(' ');
+    this.toastVisible = true;
+    this.toastTimer = setTimeout(() => {
+      this.toastVisible = false;
+    }, UNDO_MS);
   }
 
   // M8: encrypted notes, notebooks and folders (SYN-23)
@@ -1537,10 +1642,6 @@ export struct LibraryView {
 
   // M8: export and import (SYN-21, SYN-22, ORG-15, ORG-16)
 
-  private importsAppExports(): boolean {
-    return libraryImportsAppExports(this.api().raw());
-  }
-
   private exchanges(): boolean {
     return libraryExchanges(this.api().raw());
   }
@@ -1566,97 +1667,6 @@ export struct LibraryView {
         hilog.warn(0x0000, 'Inkstead', 'save picker failed: %{public}s', e.message);
       }).finally(() => removeDir(dir));
     }, 50);
-  }
-
-  private importFromZip(): void {
-    const context = getContext(this) as common.UIAbilityContext;
-    const dir = freshCacheDir(context, 'import');
-    pickZip(context, dir).then((zip: string | undefined) => {
-      if (zip !== undefined) {
-        this.runImport(dir, () => this.api().raw().importArchive(zip, this.folderPath));
-      } else {
-        removeDir(dir);
-      }
-    }).catch((e: Error) => {
-      removeDir(dir);
-      this.fail('importArchive', e);
-    });
-  }
-
-  /** An Evernote `.enex` or a OneNote `.one`, `.onepkg` or `.mht` (ORG-19). */
-  private importAppExport(suffixes: string[]): void {
-    const context = getContext(this) as common.UIAbilityContext;
-    const dir = freshCacheDir(context, 'import');
-    pickFile(context, dir, suffixes).then((file: string | undefined) => {
-      if (file !== undefined) {
-        this.runImport(dir, () => this.api().raw().importAppExport(file, this.folderPath));
-      } else {
-        removeDir(dir);
-      }
-    }).catch((e: Error) => {
-      removeDir(dir);
-      this.fail('importAppExport', e);
-    });
-  }
-
-  private importFromFolder(): void {
-    const context = getContext(this) as common.UIAbilityContext;
-    const dir = freshCacheDir(context, 'import');
-    pickFolder(context, dir).then((folder: string | undefined) => {
-      if (folder !== undefined) {
-        this.runImport(dir, () => this.api().raw().importFolder(folder, this.folderPath));
-      } else {
-        removeDir(dir);
-      }
-    }).catch((e: Error) => {
-      removeDir(dir);
-      this.fail('importFolder', e);
-    });
-  }
-
-  private runImport(dir: string, call: () => ImportReport): void {
-    this.exchangeBusy = $r('app.string.ex_importing');
-    setTimeout(() => {
-      try {
-        this.importReport = call();
-        bumpLibrary();
-      } catch (e) {
-        this.fail('import', e);
-      }
-      this.exchangeBusy = '';
-      removeDir(dir);
-    }, 50);
-  }
-
-  /** The report as a text file, saved where the user picks. */
-  private saveReport(): void {
-    const report = this.importReport;
-    if (report === null) {
-      return;
-    }
-    const context = getContext(this) as common.UIAbilityContext;
-    const res = context.resourceManager;
-    const name = report.folder.substring(report.folder.lastIndexOf('/') + 1);
-    const lines: string[] = [res.getStringSync($r('app.string.ex_report_title').id, name), ''];
-    lines.push(`${res.getStringSync($r('app.string.ex_stat_notes').id)}: ${report.notes}`);
-    lines.push(`${res.getStringSync($r('app.string.ex_stat_notebooks').id)}: ${report.notebooks}`);
-    lines.push(`${res.getStringSync($r('app.string.ex_stat_files').id)}: ${report.files}`);
-    lines.push(`${res.getStringSync($r('app.string.ex_stat_relinked').id)}: ${report.relinked}`);
-    importFindings(report).forEach((f: ImportFinding) => {
-      lines.push('');
-      const title = findingTitle(f);
-      lines.push(f.count > 0 && (f.id === 'links' || f.id === 'unsafe' || f.id === 'encrypted' || f.id === 'unreadable' ||
-        f.id === 'encryptedText' || f.id === 'missing' || f.id === 'unsupported' || f.id === 'appLinks') ?
-        res.getStringSync(title.id, f.count) : res.getStringSync(title.id));
-      f.entries.forEach((e: string) => lines.push(`  ${e}`));
-    });
-    try {
-      const dir = freshCacheDir(context, 'export');
-      const file = writeTextFile(dir, `${res.getStringSync($r('app.string.ex_report_file').id)} ${name}.txt`, lines.join('\n'));
-      saveExports(context, [file]).finally(() => removeDir(dir));
-    } catch (e) {
-      this.fail('saveReport', e);
-    }
   }
 
   /** DOC-12: checks the address, then saves the page as a PDF in this folder. */

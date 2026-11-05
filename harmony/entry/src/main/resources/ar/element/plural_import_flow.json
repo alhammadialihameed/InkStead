@@ -1,0 +1,410 @@
+{
+  "plural": [
+    {
+      "name": "lib_start_import_meta",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "%1$s"
+        },
+        {
+          "quantity": "one",
+          "value": "%1$s وتطبيق آخر"
+        },
+        {
+          "quantity": "two",
+          "value": "%1$s وتطبيقان آخران"
+        },
+        {
+          "quantity": "few",
+          "value": "%1$s و%2$d تطبيقات أخرى"
+        },
+        {
+          "quantity": "many",
+          "value": "%1$s و%2$d تطبيقًا آخر"
+        },
+        {
+          "quantity": "other",
+          "value": "%1$s و%2$d تطبيق آخر"
+        }
+      ]
+    },
+    {
+      "name": "lib_shown_all",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "كل الملاحظات، لا شيء معروض"
+        },
+        {
+          "quantity": "one",
+          "value": "كل الملاحظات، عنصر واحد معروض"
+        },
+        {
+          "quantity": "two",
+          "value": "كل الملاحظات، عنصران معروضان"
+        },
+        {
+          "quantity": "few",
+          "value": "كل الملاحظات، %d عناصر معروضة"
+        },
+        {
+          "quantity": "many",
+          "value": "كل الملاحظات، %d عنصرًا معروضًا"
+        },
+        {
+          "quantity": "other",
+          "value": "كل الملاحظات، %d عنصر معروض"
+        }
+      ]
+    },
+    {
+      "name": "lib_shown_folder",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "في هذا المجلد، لا شيء معروض"
+        },
+        {
+          "quantity": "one",
+          "value": "في هذا المجلد، عنصر واحد معروض"
+        },
+        {
+          "quantity": "two",
+          "value": "في هذا المجلد، عنصران معروضان"
+        },
+        {
+          "quantity": "few",
+          "value": "في هذا المجلد، %d عناصر معروضة"
+        },
+        {
+          "quantity": "many",
+          "value": "في هذا المجلد، %d عنصرًا معروضًا"
+        },
+        {
+          "quantity": "other",
+          "value": "في هذا المجلد، %d عنصر معروض"
+        }
+      ]
+    },
+    {
+      "name": "imp_picked_files",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا ملفات"
+        },
+        {
+          "quantity": "one",
+          "value": "ملف واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "ملفان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d ملفات"
+        },
+        {
+          "quantity": "many",
+          "value": "%d ملفًا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d ملف"
+        }
+      ]
+    },
+    {
+      "name": "imp_tile_of_notebooks",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "من أصل لا دفاتر"
+        },
+        {
+          "quantity": "one",
+          "value": "من أصل دفتر واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "من أصل دفترين"
+        },
+        {
+          "quantity": "few",
+          "value": "من أصل %d دفاتر"
+        },
+        {
+          "quantity": "many",
+          "value": "من أصل %d دفترًا"
+        },
+        {
+          "quantity": "other",
+          "value": "من أصل %d دفتر"
+        }
+      ]
+    },
+    {
+      "name": "imp_tile_of_files",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "من أصل لا ملفات"
+        },
+        {
+          "quantity": "one",
+          "value": "من أصل ملف واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "من أصل ملفين"
+        },
+        {
+          "quantity": "few",
+          "value": "من أصل %d ملفات"
+        },
+        {
+          "quantity": "many",
+          "value": "من أصل %d ملفًا"
+        },
+        {
+          "quantity": "other",
+          "value": "من أصل %d ملف"
+        }
+      ]
+    },
+    {
+      "name": "imp_report_notebooks",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لم يصل أي دفتر"
+        },
+        {
+          "quantity": "one",
+          "value": "وصل دفتر واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "وصل دفتران"
+        },
+        {
+          "quantity": "few",
+          "value": "وصلت %d دفاتر"
+        },
+        {
+          "quantity": "many",
+          "value": "وصل %d دفترًا"
+        },
+        {
+          "quantity": "other",
+          "value": "وصل %d دفتر"
+        }
+      ]
+    },
+    {
+      "name": "imp_report_notes",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لم تصل أي ملاحظة"
+        },
+        {
+          "quantity": "one",
+          "value": "وصلت ملاحظة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "وصلت ملاحظتان"
+        },
+        {
+          "quantity": "few",
+          "value": "وصلت %d ملاحظات"
+        },
+        {
+          "quantity": "many",
+          "value": "وصلت %d ملاحظة"
+        },
+        {
+          "quantity": "other",
+          "value": "وصلت %d ملاحظة"
+        }
+      ]
+    },
+    {
+      "name": "imp_report_items",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لم يصل أي عنصر"
+        },
+        {
+          "quantity": "one",
+          "value": "وصل عنصر واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "وصل عنصران"
+        },
+        {
+          "quantity": "few",
+          "value": "وصلت %d عناصر"
+        },
+        {
+          "quantity": "many",
+          "value": "وصل %d عنصرًا"
+        },
+        {
+          "quantity": "other",
+          "value": "وصل %d عنصر"
+        }
+      ]
+    },
+    {
+      "name": "imp_report_look",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا شيء يحتاج إلى مراجعة"
+        },
+        {
+          "quantity": "one",
+          "value": "أمر واحد يحتاج إلى مراجعة"
+        },
+        {
+          "quantity": "two",
+          "value": "أمران يحتاجان إلى مراجعة"
+        },
+        {
+          "quantity": "few",
+          "value": "%d أمور تحتاج إلى مراجعة"
+        },
+        {
+          "quantity": "many",
+          "value": "%d أمرًا يحتاج إلى مراجعة"
+        },
+        {
+          "quantity": "other",
+          "value": "%d أمر يحتاج إلى مراجعة"
+        }
+      ]
+    },
+    {
+      "name": "imp_toast_notebooks",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لم يُستورد أي دفتر."
+        },
+        {
+          "quantity": "one",
+          "value": "استُورد دفتر واحد."
+        },
+        {
+          "quantity": "two",
+          "value": "استُورد دفتران."
+        },
+        {
+          "quantity": "few",
+          "value": "استُوردت %d دفاتر."
+        },
+        {
+          "quantity": "many",
+          "value": "استُورد %d دفترًا."
+        },
+        {
+          "quantity": "other",
+          "value": "استُورد %d دفتر."
+        }
+      ]
+    },
+    {
+      "name": "imp_toast_notes",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لم تُستورد أي ملاحظة."
+        },
+        {
+          "quantity": "one",
+          "value": "استُوردت ملاحظة واحدة."
+        },
+        {
+          "quantity": "two",
+          "value": "استُوردت ملاحظتان."
+        },
+        {
+          "quantity": "few",
+          "value": "استُوردت %d ملاحظات."
+        },
+        {
+          "quantity": "many",
+          "value": "استُوردت %d ملاحظة."
+        },
+        {
+          "quantity": "other",
+          "value": "استُوردت %d ملاحظة."
+        }
+      ]
+    },
+    {
+      "name": "imp_toast_items",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لم يُستورد أي عنصر."
+        },
+        {
+          "quantity": "one",
+          "value": "استُورد عنصر واحد."
+        },
+        {
+          "quantity": "two",
+          "value": "استُورد عنصران."
+        },
+        {
+          "quantity": "few",
+          "value": "استُوردت %d عناصر."
+        },
+        {
+          "quantity": "many",
+          "value": "استُورد %d عنصرًا."
+        },
+        {
+          "quantity": "other",
+          "value": "استُورد %d عنصر."
+        }
+      ]
+    },
+    {
+      "name": "imp_toast_look",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا شيء يحتاج إلى مراجعة."
+        },
+        {
+          "quantity": "one",
+          "value": "عنصر واحد يحتاج إلى مراجعة."
+        },
+        {
+          "quantity": "two",
+          "value": "عنصران يحتاجان إلى مراجعة."
+        },
+        {
+          "quantity": "few",
+          "value": "%d عناصر تحتاج إلى مراجعة."
+        },
+        {
+          "quantity": "many",
+          "value": "%d عنصرًا يحتاج إلى مراجعة."
+        },
+        {
+          "quantity": "other",
+          "value": "%d عنصر يحتاج إلى مراجعة."
+        }
+      ]
+    }
+  ]
+}

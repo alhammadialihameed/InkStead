@@ -92,7 +92,8 @@ export async function pickFolder(context: common.UIAbilityContext, dir: string):
   return target;
 }
 
-function copyTree(from: string, to: string, depth: number): void {
+/** Copies the tree at `from` into `to`, skipping links; the core checks it again. */
+export function copyTree(from: string, to: string, depth: number): void {
   if (depth > 64) {
     return;
   }

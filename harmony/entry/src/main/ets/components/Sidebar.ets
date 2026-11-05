@@ -15,6 +15,8 @@ import { InkMotion } from '../design/Motion';
 import { SyncStatusCard } from '../sync/SyncStatusCard';
 import { InkIcon } from './InkIcon';
 import { ItemGlyph } from '../looks/LooksViews';
+import { libraryHasLooks } from '../looks/LooksBridge';
+import { withoutDocSiblings } from '../document/DocModel';
 
 const SIDEBAR_TAGS_MAX = 12;
 
@@ -51,6 +53,9 @@ export struct Sidebar {
   @State ownLibraryOpen: boolean = true;
   /** The open folders; a new array on every change, so the chevrons follow it. */
   @State expanded: string[] = [];
+  /** Flow 1: counts beside All notes (what its grid shows) and Pinned. */
+  @State allCount: number = -1;
+  @State pinnedCount: number = 0;
   onSelect: (id: string) => void = () => {
   };
   onSelectFolder: (path: string) => void = () => {
@@ -78,6 +83,13 @@ export struct Sidebar {
       hilog.warn(0x0000, 'Inkstead', 'sidebar folders failed: %{public}s', errorText(e));
     }
     this.folderRows = rows;
+    try {
+      this.allCount = withoutDocSiblings(api.list('', { field: 'name', ascending: true, foldersFirst: true })).length;
+      this.pinnedCount = libraryHasLooks(api.raw()) ? withoutDocSiblings(api.pinnedItems()).length : 0;
+    } catch (e) {
+      this.allCount = -1;
+      this.pinnedCount = 0;
+    }
     try {
       this.tagRows = tagTree(api.tags()).filter((t: TagNode) => t.depth <= 1).slice(0, SIDEBAR_TAGS_MAX);
     } catch (e) {
@@ -229,6 +241,12 @@ export struct Sidebar {
       Text(item.label)
         .fontSize(TypeSize.body)
         .fontColor(this.isSelected(item.id) ? this.c().onAccentContainer : this.c().onSurface)
+        .layoutWeight(1)
+      if (this.countOf(item.id).length > 0) {
+        Text(this.countOf(item.id))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.isSelected(item.id) ? this.c().onAccentContainer : this.c().onSurfaceMuted)
+      }
     }
     .width('100%')
     .height(Size.hitTarget)
@@ -269,6 +287,9 @@ export struct Sidebar {
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
+      Text(`${row.item.childCount}`)
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
     }
     .width('100%')
     .height(Size.hitTarget)
@@ -277,6 +298,13 @@ export struct Sidebar {
     .backgroundColor(this.isFolderSelected(row.item.path) ? this.c().accentContainer : Color.Transparent)
     .onClick(() => this.onSelectFolder(row.item.path))
     .transition(InkMotion.fade(Motion.disclosure))
+  }
+
+  private countOf(id: string): string {
+    if (id === 'allNotes' && this.allCount >= 0) {
+      return `${this.allCount}`;
+    }
+    return id === 'pinned' && this.pinnedCount > 0 ? `${this.pinnedCount}` : '';
   }
 
   private isOpen(path: string): boolean {

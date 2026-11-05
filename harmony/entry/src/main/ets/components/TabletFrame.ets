@@ -66,7 +66,11 @@ export struct TabletFrame {
           selectedTag: $selectedTag,
           columns: this.columns,
           onOpenItem: this.onOpenItem,
-          onOpenHit: this.onOpenHit
+          onOpenHit: this.onOpenHit,
+          onPlace: (id: string) => {
+            this.place = id;
+          },
+          onOpenSync: this.onOpenSync
         })
       }
       .width('100%')
