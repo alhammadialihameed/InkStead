@@ -515,6 +515,12 @@ private struct EditorTitleBar: View {
                     BarButton(text: Text(audio: "Audio"), id: "editor.audio", isOn: model.audio.panelOpen, action: model.toggleAudioPanel) {
                         Image(systemName: "waveform")
                     }
+                    // The transcript beside the page (flow 5, Transcript).
+                    if model.speechLibrary != nil {
+                        BarButton(text: Text(speech: "Transcript"), id: "editor.transcript", isOn: model.audio.showsTranscript, action: model.toggleTranscript) {
+                            Image(systemName: "text.quote")
+                        }
+                    }
                 }
                 divider
             }
@@ -616,6 +622,10 @@ private struct EditorTitleBar: View {
                 }
                 Button(AudioL10n.tr(model.audio.panelOpen ? "Hide player" : "Recordings"), systemImage: "waveform", action: model.toggleAudioPanel)
                     .accessibilityIdentifier("editor.audio")
+                if model.speechLibrary != nil {
+                    Button(SpeechL10n.tr("Transcript"), systemImage: "text.quote", action: model.toggleTranscript)
+                        .accessibilityIdentifier("editor.transcript")
+                }
                 Divider()
             }
             if aiService?.isOn == true {

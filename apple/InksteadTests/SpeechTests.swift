@@ -179,6 +179,26 @@ final class SpeechTests: XCTestCase {
         XCTAssertEqual(t.words(from: 700, to: 3100), [InkWordRef(cue: 0, word: 1), InkWordRef(cue: 1, word: 0)])
     }
 
+    func testTranscriptPanelGroupsCuesIntoPassagesBySpeakerAndPause() {
+        func cue(_ i: UInt32, _ from: UInt64, _ speaker: String?, newParagraph: Bool) -> InkTranscriptCue {
+            InkTranscriptCue(index: i, startMs: from, endMs: from + 900, speaker: speaker, speakerName: speaker.map { "Speaker \($0)" },
+                             lang: nil, approximate: false, newParagraph: newParagraph,
+                             words: [InkTranscriptWord(text: "w\(i)", atMs: from, conf: 0.9, lowConfidence: false)])
+        }
+        var t = sample()
+        t.cues = [
+            cue(0, 0, "S1", newParagraph: true), cue(1, 1000, "S1", newParagraph: false),
+            cue(2, 2000, "S2", newParagraph: false), cue(3, 6000, "S2", newParagraph: true),
+        ]
+        let passages = TranscriptPanel.paragraphs(t)
+        XCTAssertEqual(passages.map(\.cues), [0..<2, 2..<3, 3..<4])
+        XCTAssertEqual(passages.map(\.speaker), ["S1", "S2", "S2"])
+        XCTAssertEqual(passages[0].startMs, 0)
+        XCTAssertEqual(passages[0].endMs, 1900)
+        XCTAssertTrue(passages[1].overlaps((fromMs: 2500, toMs: 3000)))
+        XCTAssertFalse(passages[2].overlaps((fromMs: 0, toMs: 5000)))
+    }
+
     func testParagraphsTakeTheDirectionOfTheirFirstStrongCharacter() {
         XCTAssertEqual(TranscriptWords.direction(of: "صباح الخير, Ali"), .rightToLeft)
         XCTAssertEqual(TranscriptWords.direction(of: "12 Goedemorgen صباح"), .leftToRight)
@@ -228,5 +248,13 @@ final class SpeechTests: XCTestCase {
         XCTAssertEqual(model.days.count, 1)
         XCTAssertEqual(model.days.first?.messages.map(\.text), ["One", "Two"])
         XCTAssertEqual(VoiceNotesModel.dayTitle(Date()), SpeechL10n.tr("Today"))
+    }
+
+    func testFailureTextDropsTheCorePrefixes() {
+        XCTAssertEqual(
+            SpeechL10n.failed("invalid argument: transcription: speech recognition is off for Inkstead"),
+            SpeechL10n.format("Transcription failed: %@", "Speech recognition is off for Inkstead")
+        )
+        XCTAssertEqual(SpeechL10n.failed(""), SpeechL10n.tr("Transcription failed"))
     }
 }

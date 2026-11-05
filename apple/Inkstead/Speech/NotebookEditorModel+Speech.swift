@@ -36,6 +36,13 @@ extension NotebookEditorModel {
         audio.showsTranscript.toggle()
     }
 
+    /// "Show in transcript" in the stroke menu: plays from the stroke and
+    /// opens the transcript there.
+    func showMenuInTranscript() {
+        playFromMenu()
+        audio.showsTranscript = true
+    }
+
     /// When the lassoed ink was written in `recording` (AUD-11 point 4).
     func lassoRange(in recording: InkRecording) -> (fromMs: UInt64, toMs: UInt64)? {
         guard !canvasSelection.isEmpty, let page = page as? SpeechPageBackend else { return nil }
@@ -53,7 +60,7 @@ extension NotebookEditorModel {
             "source": ["rec": recording.id, "fromMs": fromMs, "toMs": toMs] as [String: Any],
         ])
         if addObject(json) != nil {
-            toast = EditorToast(message: SpeechL10n.tr("Added as a text box"))
+            toast = EditorToast(message: SpeechL10n.tr("Inserted as a text box with a time link."))
         }
     }
 }

@@ -19,7 +19,10 @@ struct EditorAudioOverlay: View {
                     Color.black.opacity(0.001)
                         .ignoresSafeArea()
                         .onTapGesture { model.audio.menu = nil }
-                    StrokeAudioMenu(menu: menu, onPlay: model.playFromMenu, onCopyLink: model.copyTimeLink)
+                    StrokeAudioMenu(
+                        menu: menu, onPlay: model.playFromMenu, onCopyLink: model.copyTimeLink,
+                        onShowTranscript: model.speechLibrary == nil ? nil : model.showMenuInTranscript
+                    )
                         .position(
                             x: min(max(menu.point.x, 150), max(150, geo.size.width - 150)),
                             y: min(menu.point.y + 70, max(80, geo.size.height - 120))
@@ -95,7 +98,7 @@ struct EditorAudioModifiers: ViewModifier {
             // M5: the transcript as an inspector column, a sheet on phones (AUD-11).
             .inspector(isPresented: $model.audio.showsTranscript) {
                 TranscriptPanel(model: model)
-                    .inspectorColumnWidth(min: 300, ideal: 360, max: 480)
+                    .inspectorColumnWidth(min: 320, ideal: 420, max: 480)
                     .presentationDetents([.medium, .large])
                     .inkThemed()
             }

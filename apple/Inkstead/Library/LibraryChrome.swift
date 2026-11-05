@@ -167,7 +167,7 @@ private struct LibraryChrome: ViewModifier {
                 if let move { workspace.moved(from: move.from, to: move.to) }
             }
             .overlay(alignment: .bottomTrailing) {
-                if store.presented == nil, let tab = workspace.active {
+                if store.presented == nil, !store.hidesTabsPill, let tab = workspace.active {
                     WorkspaceTabsPill(count: workspace.tabs.count) {
                         store.open(path: tab.path, pageID: tab.page)
                     }

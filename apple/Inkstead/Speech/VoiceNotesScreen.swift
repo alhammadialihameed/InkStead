@@ -23,6 +23,8 @@ struct VoiceNotesScreen: View {
         .background(colors.surface)
         .navigationTitle(LibrarySection.voiceNotes.title)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { store.hidesTabsPill = true }
+        .onDisappear { store.hidesTabsPill = false }
         .task(id: store.backend.map { ObjectIdentifier($0) }) {
             model = VoiceNotesModel(backend: store.backend)
             await model?.load()
@@ -49,7 +51,7 @@ private struct VoiceConversationView: View {
         VStack(spacing: 0) {
             header
             chips
-            Divider().overlay(colors.outline)
+            Rectangle().fill(colors.outline.opacity(0.7)).frame(height: 1)
             messageList
             VoiceComposer(model: model)
         }
@@ -125,18 +127,22 @@ private struct VoiceConversationView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: model.currentConversation?.isInbox == false
                 ? model.currentConversation?.title ?? "" : SpeechL10n.tr("Inbox"))
-                .font(.reading(.title2, weight: .semibold))
+                .font(.title2.weight(.bold))
                 .foregroundStyle(colors.onSurface)
                 .accessibilityAddTraits(.isHeader)
             Text(verbatim: subtitle)
-                .font(.footnote)
+                .font(.caption)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .lineLimit(2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.horizontal, horizontalPadding)
         .padding(.top, Tokens.Spacing.s2)
     }
+
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// The prototype's 32 pt on a tablet, the usual margin on a phone.
+    private var horizontalPadding: CGFloat { sizeClass == .regular ? Tokens.Spacing.s8 : Tokens.Spacing.s4 }
 
     private var subtitle: String {
         let count = SpeechL10n.format("%lld messages", model.messages.count)
@@ -154,21 +160,33 @@ private struct VoiceConversationView: View {
                     Button {
                         Task { await model.select(conversation.path) }
                     } label: {
-                        Text(verbatim: conversation.isInbox ? SpeechL10n.tr("Inbox") : conversation.title)
-                            .font(.subheadline.weight(selected ? .semibold : .regular))
-                            .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
-                            .padding(.horizontal, Tokens.Spacing.s3)
-                            .frame(minHeight: 32)
-                            .background(Capsule().fill(selected ? colors.accentContainer : colors.surfaceRaised))
-                            .overlay(Capsule().strokeBorder(selected ? .clear : colors.outline))
+                        HStack(spacing: 7) {
+                            Image(systemName: conversation.isInbox ? "tray" : "bubble.left")
+                                .font(.footnote)
+                                .accessibilityHidden(true)
+                            Text(verbatim: conversation.isInbox ? SpeechL10n.tr("Inbox") : conversation.title)
+                                .font(.footnote.weight(.semibold))
+                                .lineLimit(1)
+                            Text(verbatim: "\(conversation.messages)")
+                                .font(.footnote.weight(.medium))
+                                .monospacedDigit()
+                                .foregroundStyle(colors.onSurfaceMuted)
+                        }
+                        .foregroundStyle(selected ? colors.accent : colors.onSurface)
+                        .padding(.leading, 10)
+                        .padding(.trailing, 12)
+                        .frame(minHeight: 34)
+                        .background(Capsule().fill(selected ? colors.surfaceRaised : .clear))
+                        .overlay(Capsule().strokeBorder(selected ? colors.accent : colors.outline, lineWidth: selected ? 1.5 : 1))
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("voice.conversation")
                 }
             }
-            .padding(.horizontal, Tokens.Spacing.s4)
-            .padding(.vertical, Tokens.Spacing.s2)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, 7)
         }
     }
 
@@ -182,27 +200,38 @@ private struct VoiceConversationView: View {
                         emptyState
                     }
                     ForEach(model.days, id: \.day) { day in
-                        Text(verbatim: VoiceNotesModel.dayTitle(day.day))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(colors.onSurfaceMuted)
-                            .padding(.horizontal, Tokens.Spacing.s3)
-                            .padding(.vertical, Tokens.Spacing.s1)
-                            .background(Capsule().fill(colors.surfaceSunken))
-                            .padding(.top, Tokens.Spacing.s2)
-                            .accessibilityAddTraits(.isHeader)
-                        ForEach(day.messages) { message in
-                            VoiceMessageRow(model: model, message: message, onDownloadModel: { showsSpeechSettings = true })
-                                .id(message.id)
-                                .contextMenu { menu(for: message) }
+                        HStack(spacing: Tokens.Spacing.s3) {
+                            Rectangle().fill(colors.outline.opacity(0.7)).frame(height: 1)
+                            Text(verbatim: VoiceNotesModel.dayTitle(day.day))
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(colors.onSurfaceMuted)
+                                .fixedSize()
+                                .accessibilityAddTraits(.isHeader)
+                            Rectangle().fill(colors.outline.opacity(0.7)).frame(height: 1)
                         }
+                        .padding(.vertical, Tokens.Spacing.s1)
+                        ForEach(day.messages) { message in
+                            VoiceMessageRow(
+                                model: model, message: message, onDownloadModel: { showsSpeechSettings = true },
+                                moreMenu: AnyView(menu(for: message))
+                            )
+                            .id(message.id)
+                            .contextMenu { menu(for: message) }
+                        }
+                    }
+                    if recorder.isRecording, recorder.conversation == model.current {
+                        VoiceLiveCard(live: recorder.live)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .transition(.inkSlide(.bottom))
                     }
                     Color.clear.frame(height: 1).id("bottom")
                 }
-                .padding(.horizontal, Tokens.Spacing.s4)
-                .padding(.vertical, Tokens.Spacing.s3)
-                .frame(maxWidth: 760)
-                .frame(maxWidth: .infinity)
+                .padding(.horizontal, sizeClass == .regular ? 40 : Tokens.Spacing.s4)
+                .padding(.top, 20)
+                .padding(.bottom, 10)
             }
+            .background(colors.surfaceSunken.opacity(0.6))
+            .onChange(of: recorder.live) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: model.messages.count) { old, new in
                 guard new > old else { return }
@@ -286,27 +315,29 @@ private struct VoiceMessageRow: View {
     let model: VoiceNotesModel
     let message: InkVoiceMessage
     let onDownloadModel: () -> Void
+    let moreMenu: AnyView
 
     @Environment(\.inkColors) private var colors
 
     var body: some View {
         switch message.kind {
         case .text:
+            // A typed note: the text with its time after it, on the accent's
+            // light tint (flow 5, Voice).
             HStack {
-                Spacer(minLength: Tokens.Spacing.s12)
-                VStack(alignment: .trailing, spacing: Tokens.Spacing.s1) {
-                    Text(verbatim: message.text)
-                        .font(.reading(.body))
-                        .foregroundStyle(colors.onAccentContainer)
-                        .multilineTextAlignment(.leading)
-                        .textSelection(.enabled)
-                    Text(verbatim: VoiceNotesModel.time(message.date))
-                        .font(.caption2)
-                        .foregroundStyle(colors.onAccentContainer.opacity(0.7))
-                }
-                .padding(.horizontal, Tokens.Spacing.s3)
-                .padding(.vertical, Tokens.Spacing.s2)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.accentContainer))
+                (Text(verbatim: message.text)
+                    .font(.reading(.body))
+                    .foregroundStyle(colors.onSurface)
+                    + Text(verbatim: "  " + VoiceNotesModel.time(message.date))
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted))
+                    .multilineTextAlignment(.leading)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, Tokens.Spacing.s4)
+                    .padding(.vertical, 10)
+                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(colors.accentContainer.opacity(0.6)))
+                    .frame(maxWidth: 520, alignment: .leading)
+                Spacer(minLength: Tokens.Spacing.s8)
             }
             .accessibilityElement(children: .combine)
         case .photo:
@@ -338,7 +369,7 @@ private struct VoiceMessageRow: View {
             }
         case .voice:
             HStack {
-                VoiceBubble(model: model, message: message, onDownloadModel: onDownloadModel)
+                VoiceBubble(model: model, message: message, onDownloadModel: onDownloadModel, moreMenu: moreMenu)
                 Spacer(minLength: Tokens.Spacing.s8)
             }
         }
@@ -349,6 +380,7 @@ private struct VoiceBubble: View {
     let model: VoiceNotesModel
     let message: InkVoiceMessage
     let onDownloadModel: () -> Void
+    let moreMenu: AnyView
 
     @Environment(\.inkColors) private var colors
 
@@ -358,37 +390,56 @@ private struct VoiceBubble: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-            HStack(spacing: Tokens.Spacing.s3) {
+            HStack(spacing: 10) {
+                let playing = isCurrent && player.isPlaying
                 Button {
                     guard let url else { return }
                     model.reloadTranscript(message)
                     player.toggle(message.id, url: url)
                 } label: {
-                    Image(systemName: isCurrent && player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(colors.onAccent)
-                        .frame(width: 40, height: 40)
-                        .background(Circle().fill(url == nil ? colors.outlineStrong : colors.accent))
+                    Image(systemName: playing ? "pause.fill" : "play.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(url == nil ? colors.onSurfaceMuted : (playing ? colors.onAccent : colors.accent))
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(playing ? colors.accent : colors.accentContainer.opacity(0.55)))
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
+                .padding(-3)
                 .disabled(url == nil)
-                .accessibilityLabel(Text(speech: isCurrent && player.isPlaying ? "Pause" : "Play"))
+                .accessibilityLabel(Text(speech: playing ? "Pause" : "Play"))
                 .accessibilityIdentifier("voice.play")
                 bars
-                Text(verbatim: AudioTime.clock(isCurrent && player.positionMs > 0 ? player.positionMs : message.durationMs))
-                    .font(.footnote)
+                Text(verbatim: duration)
+                    .font(.footnote.weight(.medium))
                     .monospacedDigit()
                     .foregroundStyle(colors.onSurfaceMuted)
+                    .fixedSize()
+                Menu { moreMenu } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .frame(width: 32, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(speech: "More"))
+                .accessibilityIdentifier("voice.more")
             }
             transcript
+                .padding(.leading, 4)
             Text(verbatim: meta)
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(colors.onSurfaceMuted)
+                .padding(.leading, 4)
         }
-        .padding(Tokens.Spacing.s3)
+        .padding(.leading, 12)
+        .padding(.trailing, 12)
+        .padding(.vertical, 12)
         .frame(maxWidth: 520, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(colors.surfaceRaised))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(colors.outline.opacity(0.7)))
+        .shadow(color: .black.opacity(0.04), radius: 1, y: 1)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: SpeechL10n.format("Voice note, %@", AudioTime.clock(message.durationMs))))
     }
@@ -400,8 +451,9 @@ private struct VoiceBubble: View {
             HStack(alignment: .center, spacing: 2) {
                 ForEach(Array(values.enumerated()), id: \.offset) { index, value in
                     Capsule()
-                        .fill(Double(index) / Double(values.count) < progress ? colors.accent : colors.outlineStrong.opacity(0.5))
-                        .frame(height: max(3, CGFloat(value) * geo.size.height))
+                        .fill(Double(index) / Double(values.count) < progress ? colors.accent : colors.outlineStrong.opacity(0.4))
+                        .frame(width: 3, height: max(4, CGFloat(value) * geo.size.height))
+                        .frame(maxWidth: .infinity)
                 }
             }
             .frame(maxHeight: .infinity)
@@ -412,7 +464,7 @@ private struct VoiceBubble: View {
                 player.seek(message.id, url: url, to: UInt64(fraction * Double(message.durationMs)))
             }
         }
-        .frame(height: 28)
+        .frame(height: 26)
         .accessibilityHidden(true)
     }
 
@@ -421,9 +473,9 @@ private struct VoiceBubble: View {
         switch message.transcript {
         case .queued, .running, .paused:
             HStack(spacing: Tokens.Spacing.s2) {
-                ProgressView().controlSize(.small)
+                PulsingDot(color: colors.accent, size: 8, pulses: true)
                 Text(speech: UIDevice.current.userInterfaceIdiom == .pad ? "Transcribing on this iPad…" : "Transcribing on this iPhone…")
-                    .font(.footnote)
+                    .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
             }
         case .waitingModel:
@@ -440,7 +492,7 @@ private struct VoiceBubble: View {
                 .foregroundStyle(colors.onSurfaceMuted)
         case .failed:
             VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
-                Text(verbatim: message.message.isEmpty ? SpeechL10n.tr("Transcription failed") : SpeechL10n.format("Transcription failed: %@", message.message))
+                Text(verbatim: SpeechL10n.failed(message.message))
                     .font(.footnote)
                     .foregroundStyle(colors.danger)
                 Button(SpeechL10n.tr("Try again")) { model.transcribeAgain(message) }
@@ -448,7 +500,7 @@ private struct VoiceBubble: View {
             }
         case .done, .notStarted:
             if let audio = message.audioPath, let words = model.transcripts[audio], !words.cues.isEmpty {
-                TranscriptWords(transcript: words, positionMs: isCurrent ? player.positionMs : nil, font: .reading(.body)) { ms in
+                TranscriptWords(transcript: words, positionMs: isCurrent ? player.positionMs : nil, font: .reading(.body), dimsAhead: isCurrent) { ms in
                     if let url { player.seek(message.id, url: url, to: ms) }
                 }
             } else if !message.text.isEmpty {
@@ -458,6 +510,12 @@ private struct VoiceBubble: View {
                     .textSelection(.enabled)
             }
         }
+    }
+
+    /// "0:12", or "0:05 / 0:12" while it plays.
+    private var duration: String {
+        guard isCurrent, player.positionMs > 0 else { return AudioTime.clock(message.durationMs) }
+        return "\(AudioTime.clock(player.positionMs)) / \(AudioTime.clock(message.durationMs))"
     }
 
     private var meta: String {
@@ -477,6 +535,13 @@ struct TranscriptWords: View {
     let transcript: InkTranscript
     let positionMs: UInt64?
     var font: Font = .body
+    /// Not spoken yet: the words are muted (flow 5, Transcript).
+    var muted = false
+    /// The word spoken now on the accent, as the transcript panel and voice
+    /// notes show it; otherwise on the accent container.
+    var strongHighlight = true
+    /// Words after the one spoken now are muted (voice notes).
+    var dimsAhead = false
     let onSeek: (UInt64) -> Void
 
     @Environment(\.inkColors) private var colors
@@ -489,12 +554,19 @@ struct TranscriptWords: View {
                     ForEach(range, id: \.self) { c in
                         ForEach(Array(transcript.cues[c].words.enumerated()), id: \.offset) { w, word in
                             let current = now?.cue == c && now?.word == w
+                            let future = dimsAhead && now.map { c > $0.cue || (c == $0.cue && w > $0.word) } == true
                             Text(verbatim: word.text)
                                 .font(font)
-                                .foregroundStyle(current ? colors.onAccentContainer : colors.onSurface)
-                                .underline(word.lowConfidence, pattern: .dot, color: colors.outlineStrong)
-                                .padding(.horizontal, 1)
-                                .background(RoundedRectangle(cornerRadius: 3).fill(current ? colors.accentContainer : .clear))
+                                .foregroundStyle(
+                                    current ? (strongHighlight ? colors.onAccent : colors.onAccentContainer)
+                                        : (muted || future ? colors.onSurfaceMuted : colors.onSurface)
+                                )
+                                .underline(word.lowConfidence && !current, pattern: .dot, color: colors.warning)
+                                .padding(.horizontal, current ? 3 : 1)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 5)
+                                        .fill(current ? (strongHighlight ? colors.accent : colors.accentContainer) : .clear)
+                                )
                                 .onTapGesture { onSeek(word.atMs) }
                         }
                     }
@@ -572,6 +644,52 @@ struct WordFlow: Layout {
     }
 }
 
+// MARK: - Live transcript
+
+/// The note being spoken, at the end of the conversation: what is heard so
+/// far, lighter where it may still change (flow 5, Voice).
+private struct VoiceLiveCard: View {
+    let live: InkLiveTranscript?
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: Tokens.Spacing.s2) {
+                PulsingDot(color: colors.accent, size: 8, pulses: true)
+                Text(speech: "Live transcript, final text when you send")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(colors.accent)
+            }
+            text
+                .font(.reading(.body))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if live?.paused == true {
+                Text(speech: "Live transcript paused to save battery")
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+        }
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.vertical, Tokens.Spacing.s3)
+        .frame(maxWidth: 520, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(colors.surfaceRaised))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(colors.accent, lineWidth: 1.5))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(speech: "Live transcript"))
+        .accessibilityValue(Text(verbatim: [live?.stable ?? "", live?.tentative ?? ""].joined(separator: " ")))
+        .accessibilityIdentifier("voice.live")
+    }
+
+    private var text: Text {
+        guard let live, !(live.stable.isEmpty && live.tentative.isEmpty) else {
+            return Text(speech: "Listening…").foregroundStyle(colors.onSurfaceMuted)
+        }
+        let tentative = Text(verbatim: (live.stable.isEmpty ? "" : " ") + live.tentative).foregroundStyle(colors.onSurfaceMuted)
+        return Text("\(Text(verbatim: live.stable).foregroundStyle(colors.onSurface))\(tentative)")
+    }
+}
+
 // MARK: - Composer
 
 private struct VoiceComposer: View {
@@ -590,24 +708,44 @@ private struct VoiceComposer: View {
     private var recorder: VoiceNoteRecorder { .shared }
     private var settings: SpeechSettings { .shared }
 
+    private var isRecordingHere: Bool { recorder.isRecording && recorder.conversation == model.current }
+
+    /// One row (flow 5, Voice): the text field and the microphone, with "Hold
+    /// to talk · tap to lock" over it; while recording the time and level
+    /// take the field's place, with Cancel and, once locked, Send.
     var body: some View {
-        VStack(spacing: Tokens.Spacing.s2) {
-            if recorder.isRecording, recorder.conversation == model.current {
-                if let live = recorder.live { liveText(live) }
+        HStack(spacing: isRecordingHere ? Tokens.Spacing.s4 : 14) {
+            if isRecordingHere {
                 recordingBar
             } else {
                 inputRow
             }
             micButton
-            Text(speech: settings.recordMode == .hold ? "Hold to talk · tap to lock" : "Tap to talk · tap again to send")
-                .font(.caption)
-                .foregroundStyle(colors.onSurfaceMuted)
+                .overlay(alignment: .top) {
+                    if !isRecordingHere {
+                        Text(speech: settings.recordMode == .hold ? "Hold to talk · tap to lock" : "Tap to talk · tap again to send")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .fixedSize()
+                            .offset(y: -22)
+                            .frame(width: 64, alignment: .trailing)
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    if isRecordingHere, !recorder.isLocked {
+                        lockPill.offset(y: -96)
+                    }
+                }
         }
-        .padding(.horizontal, Tokens.Spacing.s4)
-        .padding(.top, Tokens.Spacing.s2)
-        .padding(.bottom, Tokens.Spacing.s3)
-        .background(colors.surface)
-        .overlay(alignment: .top) { Divider().overlay(colors.outline) }
+        .padding(.horizontal, Tokens.Spacing.s6)
+        .padding(.top, isRecordingHere ? 12 : 22)
+        .padding(.bottom, isRecordingHere ? 12 : 18)
+        .frame(minHeight: isRecordingHere ? 96 : nil)
+        .background(isRecordingHere ? colors.surfaceRaised : colors.surfaceSunken.opacity(0.6))
+        .overlay(alignment: .top) {
+            if isRecordingHere { Rectangle().fill(colors.outline.opacity(0.7)).frame(height: 1) }
+        }
+        .inkAnimation(Tokens.Motion.crossfade, value: isRecordingHere)
         .alert(Text(audio: "Microphone access is off"), isPresented: $showsPermissionAlert) {
             Button(AudioL10n.tr("Open Settings")) {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -635,7 +773,7 @@ private struct VoiceComposer: View {
     }
 
     private var inputRow: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
+        HStack(spacing: Tokens.Spacing.s1) {
             TextField(SpeechL10n.tr("Type a note, Enter to add"), text: $text, axis: .vertical)
                 .lineLimit(1...4)
                 .focused($typing)
@@ -649,18 +787,16 @@ private struct VoiceComposer: View {
                         send()
                     }
                 }
-                .padding(.horizontal, Tokens.Spacing.s3)
-                .padding(.vertical, Tokens.Spacing.s2)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
-                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline))
+                .padding(.vertical, 12)
                 .accessibilityIdentifier("voice.text")
             if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Button(action: send) {
                     Image(systemName: "arrow.up")
-                        .font(.body.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.onAccent)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 32, height: 32)
                         .background(Circle().fill(colors.accent))
+                        .frame(width: 36, height: 36)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(speech: "Add note"))
@@ -668,17 +804,26 @@ private struct VoiceComposer: View {
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
                 Button { showsCamera = true } label: {
                     Image(systemName: "camera")
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .frame(width: 36, height: 36)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text(speech: "Take a photo"))
             }
             PhotosPicker(selection: $photo, matching: .images) {
                 Image(systemName: "photo")
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .frame(width: 36, height: 36)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel(Text(speech: "Add a photo"))
         }
         .foregroundStyle(colors.onSurface)
+        .padding(.leading, Tokens.Spacing.s4)
+        .padding(.trailing, Tokens.Spacing.s2)
+        .frame(minHeight: 48)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(colors.surfaceRaised))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(colors.outline))
     }
 
     private func send() {
@@ -686,90 +831,98 @@ private struct VoiceComposer: View {
         text = ""
     }
 
-    /// The live transcript: stable text, then the text that may still change
-    /// in a lighter color. The last lines show.
-    private func liveText(_ live: InkLiveTranscript) -> some View {
-        let empty = live.stable.isEmpty && live.tentative.isEmpty
-        let tentative = Text(verbatim: (live.stable.isEmpty ? "" : " ") + live.tentative).foregroundStyle(colors.onSurfaceMuted)
-        let text = empty
-            ? Text(speech: "Listening…").foregroundStyle(colors.onSurfaceMuted)
-            : Text("\(Text(verbatim: live.stable).foregroundStyle(colors.onSurface))\(tentative)")
-        return VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
-            text
-                .font(.callout)
-                .lineLimit(3)
-                .truncationMode(.head)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if live.paused {
-                Text(speech: "Live transcript paused to save battery")
-                    .font(.caption)
-                    .foregroundStyle(colors.onSurfaceMuted)
-            }
-        }
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .padding(.vertical, Tokens.Spacing.s2)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(speech: "Live transcript"))
-        .accessibilityValue(Text(verbatim: [live.stable, live.tentative].joined(separator: " ")))
-        .accessibilityIdentifier("voice.live")
-    }
-
     private var recordingBar: some View {
-        HStack(spacing: Tokens.Spacing.s3) {
-            Circle().fill(colors.danger).frame(width: 10, height: 10)
+        HStack(spacing: Tokens.Spacing.s4) {
+            PulsingDot(color: colors.danger, size: 12, pulses: true)
             Text(verbatim: AudioTime.clock(recorder.elapsedMs))
-                .font(.body.weight(.semibold))
+                .font(.headline)
                 .monospacedDigit()
                 .foregroundStyle(colors.onSurface)
-            HStack(alignment: .center, spacing: 2) {
+                .frame(minWidth: 44, alignment: .leading)
+            HStack(alignment: .center, spacing: 3) {
                 ForEach(Array(recorder.levels.enumerated()), id: \.offset) { _, level in
                     Capsule()
-                        .fill(colors.accent)
-                        .frame(width: 3, height: max(3, CGFloat(level) * 24))
+                        .fill(colors.accent.opacity(0.45))
+                        .frame(width: 3, height: max(6, CGFloat(level) * 34))
                 }
             }
-            .frame(height: 24)
+            .frame(height: 34)
+            .clipped()
             .accessibilityHidden(true)
             Spacer(minLength: 0)
-            if recorder.isLocked {
-                Button(role: .destructive) { recorder.cancel() } label: {
-                    Text(speech: "Cancel")
+            Button {
+                recorder.cancel()
+                model.notice = SpeechL10n.tr("Recording discarded.")
+            } label: {
+                Label {
+                    Text(speech: recorder.isLocked ? "Cancel" : "Release here to cancel")
+                } icon: {
+                    Image(systemName: "xmark")
                 }
-                .accessibilityIdentifier("voice.cancel")
-            } else {
-                Label { Text(speech: "Slide left to cancel") } icon: { Image(systemName: "chevron.left") }
-                    .font(.footnote)
-                    .foregroundStyle(drag.width < -60 ? colors.danger : colors.onSurfaceMuted)
-                Image(systemName: "lock")
-                    .foregroundStyle(drag.height < -40 ? colors.accent : colors.onSurfaceMuted)
-                    .accessibilityLabel(Text(speech: "Slide up to lock"))
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(cancelArmed ? colors.danger : colors.onSurfaceMuted)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 40)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("voice.cancel")
         }
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .frame(minHeight: 44)
-        .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(speech: "Recording a voice note"))
     }
 
+    /// Over the microphone while it is held: slide up, or tap, to lock.
+    private var lockPill: some View {
+        Button {
+            recorder.isLocked = true
+            model.notice = SpeechL10n.tr("Locked. Talk hands-free, then tap send.")
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: "lock")
+                Image(systemName: "chevron.up").font(.caption.weight(.semibold))
+                Text(speech: "Lock").font(.caption2.weight(.medium))
+            }
+            .foregroundStyle(drag.height < -40 ? colors.accent : colors.onSurfaceMuted)
+            .padding(.top, 10)
+            .frame(width: 58, height: 108, alignment: .top)
+            .background(Capsule().fill(colors.surfaceRaised))
+            .overlay(Capsule().strokeBorder(colors.outline.opacity(0.7)))
+            .shadow(color: .black.opacity(0.12), radius: 13, y: 10)
+        }
+        .buttonStyle(.plain)
+        .transition(.inkSlide(.bottom))
+        .accessibilityLabel(Text(speech: "Slide up to lock"))
+        .accessibilityIdentifier("voice.lock")
+    }
+
+    private var cancelArmed: Bool { !recorder.isLocked && drag.width < -60 }
+
     private var micButton: some View {
-        let recording = recorder.isRecording && recorder.conversation == model.current
+        let recording = isRecordingHere
+        let holding = recording && !recorder.isLocked
         return ZStack {
+            if holding {
+                Circle()
+                    .fill(colors.accent.opacity(0.25))
+                    .frame(width: 84, height: 84)
+                    .accessibilityHidden(true)
+            }
             Circle()
-                .fill(recording ? colors.danger : colors.accent)
-                .frame(width: 64, height: 64)
-                .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+                .fill(colors.accent)
+                .frame(width: holding ? 72 : 64, height: holding ? 72 : 64)
+                .shadow(color: colors.accent.opacity(recording ? 0 : 0.30), radius: 10, y: 8)
             Image(systemName: recording && recorder.isLocked ? "arrow.up" : "mic.fill")
                 .font(.title2.weight(.semibold))
-                .foregroundStyle(recording ? colors.onDanger : colors.onAccent)
+                .foregroundStyle(colors.onAccent)
         }
-        .scaleEffect(recording && !recorder.isLocked ? 1.15 : 1)
-        .offset(x: recording && !recorder.isLocked ? min(0, drag.width) : 0)
+        .frame(width: 84, height: 84)
+        .padding(-10)
+        .offset(x: holding ? min(0, drag.width) : 0)
         .inkAnimation(Tokens.Motion.crossfade, value: recording)
         .gesture(pressGesture)
         .accessibilityElement()
-        .accessibilityLabel(Text(speech: recording ? "Send voice note" : "Record a voice note"))
+        .accessibilityLabel(Text(speech: recording ? (recorder.isLocked ? "Send" : "Release to send") : "Hold to record, tap to lock"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { accessibilityTap() }
         .accessibilityIdentifier("voice.mic")
@@ -790,10 +943,7 @@ private struct VoiceComposer: View {
                 }
                 guard recorder.isRecording, !recorder.isLocked else { return }
                 drag = value.translation
-                if value.translation.width < -110 {
-                    recorder.cancel()
-                    drag = .zero
-                } else if value.translation.height < -70 {
+                if value.translation.height < -70 {
                     recorder.isLocked = true
                     drag = .zero
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -801,9 +951,15 @@ private struct VoiceComposer: View {
             }
             .onEnded { _ in
                 let held = pressStarted.map { Date().timeIntervalSince($0) } ?? 0
+                let cancels = cancelArmed
                 pressStarted = nil
                 drag = .zero
                 guard recorder.isRecording else { return }
+                if cancels {
+                    recorder.cancel()
+                    model.notice = SpeechL10n.tr("Recording discarded.")
+                    return
+                }
                 if recorder.isLocked {
                     // A tap on the button of a locked recording sends it,
                     // unless this press is the one that started it.
@@ -812,6 +968,7 @@ private struct VoiceComposer: View {
                 }
                 if held < 0.3 {
                     recorder.isLocked = true
+                    model.notice = SpeechL10n.tr("Locked. Talk hands-free, then tap send.")
                 } else {
                     Task { await finish() }
                 }

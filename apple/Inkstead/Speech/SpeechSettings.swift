@@ -17,6 +17,18 @@ enum SpeechL10n {
     static func format(_ key: String, _ arguments: CVarArg...) -> String {
         String(format: tr(key), locale: AppSettings.shared.locale, arguments: arguments)
     }
+
+    /// "Transcription failed", with the reason when there is one. The core's
+    /// reasons start with its own prefixes ("invalid argument: transcription:
+    /// "), which mean nothing to the reader, so they are taken off.
+    static func failed(_ reason: String) -> String {
+        guard !reason.isEmpty else { return tr("Transcription failed") }
+        var text = reason
+        for prefix in ["invalid argument: ", "not found: ", "transcription: "] where text.hasPrefix(prefix) {
+            text = String(text.dropFirst(prefix.count))
+        }
+        return format("Transcription failed: %@", text.prefix(1).uppercased() + text.dropFirst())
+    }
 }
 
 extension Text {

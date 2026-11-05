@@ -16,19 +16,23 @@ struct RecordingCapsule: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// White on the red in light themes; the dark themes' red is light, so
+    /// the text there is dark.
+    private var ink: Color { recorder.isPaused ? colors.surface : colors.onDanger }
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: Tokens.Spacing.s2) {
-                PulsingDot(color: .white, size: 8, pulses: !recorder.isPaused && !reduceMotion)
+                PulsingDot(color: ink, size: 8, pulses: !recorder.isPaused && !reduceMotion)
                 Text(verbatim: AudioTime.clock(recorder.elapsedMs))
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
                 if !compact {
-                    LevelBars(levels: Array(recorder.levels.suffix(8)), color: .white.opacity(0.9), width: 2, maxHeight: 16, minHeight: 4)
+                    LevelBars(levels: Array(recorder.levels.suffix(8)), color: ink.opacity(0.9), width: 2, maxHeight: 16, minHeight: 4)
                         .frame(height: 16)
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(ink)
             .padding(.leading, 10)
             .padding(.trailing, 12)
             .frame(height: 36)
@@ -37,6 +41,8 @@ struct RecordingCapsule: View {
             .fixedSize()
         }
         .buttonStyle(.plain)
+        // It lives in the title bar, which keeps its height.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .layoutPriority(1)
         .accessibilityLabel(Text(audio: recorder.isPaused ? "Recording paused. Show controls" : "Recording. Show controls"))
         .accessibilityValue(Text(verbatim: AudioTime.clock(recorder.elapsedMs)))
@@ -97,18 +103,46 @@ struct RecordingCard: View {
     @State private var name = ""
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At the accessibility text sizes the card grows and its buttons stack.
+    private var large: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
+        // At the accessibility text sizes the card can be taller than the
+        // popover may grow; then it scrolls.
+        ViewThatFits(in: .vertical) {
+            card
+            ScrollView { card }
+        }
+        .frame(width: large ? 520 : 380)
+        .alert(Text(audio: "Name this moment"), isPresented: Binding(get: { naming != nil || newMark }, set: { if !$0 { naming = nil; newMark = false } })) {
+            TextField(AudioL10n.tr("Name"), text: $name)
+            Button(L10n.tr("Cancel"), role: .cancel) {}
+            Button(AudioL10n.tr("Save")) {
+                let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let mark = naming {
+                    recorder.rename(mark, to: label)
+                } else {
+                    _ = recorder.mark(label: label)
+                }
+            }
+        }
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 PulsingDot(color: colors.danger, size: 10, pulses: !recorder.isPaused)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: recorder.status?.title ?? "")
                         .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
+                        .fixedSize(horizontal: false, vertical: large)
                     Text(verbatim: stateLine)
                         .font(.caption)
                         .foregroundStyle(colors.onSurfaceMuted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 Button(action: onClose) {
@@ -138,16 +172,18 @@ struct RecordingCard: View {
             .padding(12)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surface))
 
-            HStack(spacing: Tokens.Spacing.s2) {
+            (large ? AnyLayout(VStackLayout(spacing: Tokens.Spacing.s2)) : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))) {
                 cardButton(AudioL10n.tr("Mark"), icon: "flag.fill", fill: colors.dangerContainer, ink: colors.danger, id: "audio.mark") {
-                    _ = recorder.mark()
+                    if let mark = recorder.mark() {
+                        recorder.notice = AudioL10n.format("Moment marked at %@. Long press it later to rename it.", AudioTime.clock(mark.atMs))
+                    }
                 }
                 .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
                     name = ""
                     newMark = true
                 })
                 cardButton(
-                    AudioL10n.tr(recorder.isPaused ? "Resume" : "Pause"), icon: recorder.isPaused ? "record.circle" : "pause.fill",
+                    AudioL10n.tr(recorder.isPaused ? "Resume" : "Pause"), icon: nil,
                     fill: colors.surfaceSunken, ink: colors.onSurface, id: "audio.pause"
                 ) {
                     recorder.isPaused ? recorder.resume() : recorder.pause()
@@ -189,19 +225,6 @@ struct RecordingCard: View {
             .padding(.top, 8)
         }
         .padding(14)
-        .frame(width: 380)
-        .alert(Text(audio: "Name this moment"), isPresented: Binding(get: { naming != nil || newMark }, set: { if !$0 { naming = nil; newMark = false } })) {
-            TextField(AudioL10n.tr("Name"), text: $name)
-            Button(L10n.tr("Cancel"), role: .cancel) {}
-            Button(AudioL10n.tr("Save")) {
-                let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                if let mark = naming {
-                    recorder.rename(mark, to: label)
-                } else {
-                    _ = recorder.mark(label: label)
-                }
-            }
-        }
     }
 
     private var stateLine: String {
@@ -212,14 +235,17 @@ struct RecordingCard: View {
     }
 
     private func cardButton(
-        _ title: String, icon: String, fill: Color, ink: Color, id: String, action: @escaping () -> Void
+        _ title: String, icon: String?, fill: Color, ink: Color, id: String, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon)
-                .labelStyle(.titleAndIcon)
+            HStack(spacing: 6) {
+                if let icon { Image(systemName: icon).accessibilityHidden(true) }
+                Text(verbatim: title).lineLimit(wrappingAtLargeSizes: 1)
+            }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(ink)
                 .frame(maxWidth: .infinity, minHeight: 44)
+                .padding(.vertical, large ? 6 : 0)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(fill))
                 .contentShape(Rectangle())
         }
@@ -233,14 +259,15 @@ struct RecordingCard: View {
                 .font(.caption.weight(.medium))
                 .monospacedDigit()
                 .foregroundStyle(colors.onSurfaceMuted)
-                .frame(width: 44, alignment: .leading)
+                .frame(width: large ? 96 : 44, alignment: .leading)
             Text(verbatim: label)
                 .font(.subheadline.weight(weight))
                 .foregroundStyle(color)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
+                .fixedSize(horizontal: false, vertical: large)
             Spacer(minLength: 0)
         }
-        .frame(height: 32)
+        .frame(minHeight: 32)
         .contentShape(Rectangle())
     }
 }

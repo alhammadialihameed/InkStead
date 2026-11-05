@@ -197,7 +197,7 @@ struct SpeechSettingsView: View {
                 Result(catching: { try library.downloadSpeakerModel(id: model.id, baseURL: nil) })
             }.value
             downloads[model.id] = nil
-            if case .failure(let error) = result { message = error.userMessage }
+            if case .failure(let error) = result { message = await Self.downloadFailure(error, library: library) }
             speakerModels = library.speakerModels()
         }
     }
@@ -340,7 +340,7 @@ struct SpeechSettingsView: View {
             }.value
             downloads[model.id] = nil
             if case .failure(let error) = result {
-                message = error.userMessage
+                message = await Self.downloadFailure(error, library: library)
             }
             models = library.speechModels(ramMb: ram)
             if models.contains(where: { $0.id == model.id && $0.installed }) {
@@ -348,6 +348,26 @@ struct SpeechSettingsView: View {
                 SpeechQueue.shared.modelsChanged()
             }
         }
+    }
+
+    /// The text for a failed download. Without the model list the core can
+    /// only say it is missing, so the list is asked for again to tell a list
+    /// that is not online yet from a device that is offline.
+    private static func downloadFailure(_ error: Error, library: SpeechLibraryBackend) async -> String {
+        let text = error.userMessage
+        guard text.hasPrefix("the model list is not available") else { return text }
+        let reason = await Task.detached(priority: .utility) { () -> String? in
+            do {
+                _ = try library.refreshSpeechManifest(baseURL: nil)
+                return nil
+            } catch {
+                return error.userMessage
+            }
+        }.value
+        if reason?.contains("HTTP 4") == true {
+            return SpeechL10n.tr("The model list isn’t online yet, so models can’t be downloaded. Try again later.")
+        }
+        return SpeechL10n.tr("Can’t reach the model list. Check your connection and try again.")
     }
 
     private func poll() {
