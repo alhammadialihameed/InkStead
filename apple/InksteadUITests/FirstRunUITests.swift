@@ -60,6 +60,7 @@ final class FirstRunUITests: XCTestCase {
     /// No pen switches to the finger, and the hand is in Settings afterwards.
     @MainActor
     func testHandStepKeepsTheHandAndTheStripDraws() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
         app.launch()
@@ -71,6 +72,9 @@ final class FirstRunUITests: XCTestCase {
         let left = app.buttons["onboarding.hand.left"].firstMatch
         XCTAssertTrue(left.waitForExistence(timeout: 5), "the hand cards did not show")
 
+        // An earlier run may have left drawing with the finger on: back to the pen first.
+        let usePen = app.buttons["onboarding.usePen"].firstMatch
+        if usePen.exists { usePen.tap() }
         app.buttons["onboarding.noPen"].firstMatch.tap()
         XCTAssertTrue(app.buttons["onboarding.usePen"].firstMatch.waitForExistence(timeout: 3), "No pen did not switch to the finger")
         let strip = app.otherElements["onboarding.strip"].firstMatch

@@ -11,6 +11,7 @@ final class TipsUITests: XCTestCase {
 
     @MainActor
     func testTheLassoTipShowsOnce() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(tips: true) + ["-ui.tips.seen", "()"]
         app.launch()
