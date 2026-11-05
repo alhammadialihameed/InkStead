@@ -216,6 +216,21 @@ can do without the core.
 | Study, Sync, About (flow 8) | — | New cards per day and Show streak on the iPad; the sync status and devices with Add a device inside the group on Android and HarmonyOS; Licenses for the fonts and libraries the repo records. |
 | Every group (flow 8, Search A1) | — | "Restore … defaults" at the foot of the groups with settings, resetting only that group; search lists results with their group and jumps to the row with a short highlight. |
 
+## Made the same in round 8 (flow 11)
+
+Laid next to the flow 11 prototype (onboarding): the steps between the welcome and the first stroke. A control
+went in only where it changes something the app can do without the core.
+
+| Area | Was | Now |
+|---|---|---|
+| Step labels (flow 11, Overview) | "Step 1 of 2" and "Step 2 of 2". | Welcome and the library choice are Step 1 of 3, Hand and pen Step 2 of 3, sync Step 3 of 3; every step but the library choice can be skipped. On Android and HarmonyOS a folder or paired library, which has no sync step, says "Step 2 of 2". |
+| Writing hand (UI-06, flow 8 and 11) | — | `pen.writingHand` on the device (left or right; not set works as right and keeps today's layout). A left hand puts the page panel and page strip on the right and the pen box away from the hand; sides are physical, also in Arabic. Settings › Pen and handwriting shows the two hand cards and finds them in search. |
+| Hand and pen step (flow 11, Hand) | — | "Which hand do you write with?" with the hand cards, the practice strip that draws and is not saved (Clear), the palm line, the pen row ("No pen?" turns on drawing with the finger, "Use a pen" turns it back), the double-tap row on the iPad, Skip and Continue. The palm guess ("we suggest the right hand") on the iPad and Android from palm-sized touches while the pen writes. |
+| Tips (flow 11, Tips A1) | No tips. | At most one tip per app open, never again once seen, as the dark bubble at its tool with Got it and Turn off tips: "Tap with two fingers to undo" after the first eraser stroke, and the lasso tip when the lasso is first picked. Settings › General › Tips: Show tips (`ui.tips`) and Reset tips (`ui.tips.seen`). |
+| First open (flow 11, First) | — | "Write anywhere on the page. It saves as you go." on the first new notebook until the first stroke; on the iPad, leaving it unnamed shows "Saved as Untitled notebook. Rename it any time." |
+| Big folder (flow 11, Library A3) | The index built without a word in the sidebar. | The sidebar's library card shows "Indexing, 26%" with a thin bar while a picked folder is indexed (iPad and Android), and once "Indexing runs here. You can use the library now." |
+| Folder access (flow 11, Library A4) | A plain error. | On the iPad the Library A4 card ("Inkstead can't open “…” yet", the three steps, "Choose the folder again"); on Android and HarmonyOS "Choose the folder again", and on Android "Access to the folder wasn't given. Nothing was changed." |
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -240,8 +255,7 @@ arguments by position.
 Against the prototypes, these parts still differ. They are larger than this pass and are listed so the next
 one can take them flow by flow.
 
-- **Settings, per group** (flow 8): not built yet: Show tips (the apps have no tips), Writing hand (menus and
-  panels on the other side for left hands), the pressure curve (the ink engine), text size inside the app, tap
+- **Settings, per group** (flow 8): not built yet: the pressure curve (the ink engine), text size inside the app, tap
   timeout, the study reminder, the Sync Plus plan row, automatic backup and its location, and Restore defaults
   on Markdown, PDF and ePub, Audio and AI, Toolbar, Sync and Backup. The Paper theme exists on the iPad only;
   Android and HarmonyOS show a synced "paper" as Light. Palm sensitivity is not on HarmonyOS (its touch events
@@ -255,7 +269,14 @@ one can take them flow by flow.
 - **Welcome notebook again**: Settings › General › "Add the Welcome notebook again" is not built; adding the
   sample to a library the core already has open needs the core to import it.
 - **First run** (flow 11): the prototype ends on "Choose how to sync" with Not now; the apps end on "Sync your
-  notes?" with Set up sync and Later.
+  notes?" with Set up sync and Later. Not built from the onboarding boards: the rename callout on a new
+  notebook's title (Android and HarmonyOS name a notebook before it opens, so "Saved as Untitled notebook" is on
+  the iPad only), the "Tips you have seen" list, and a pen name on Android ("Your pen") and HarmonyOS (no stylus
+  detection, so no pressure or tilt line and no palm guess). The writing hand does not move the iPad's flashcard
+  panel or the tool tray's system popovers. HarmonyOS shows its tip bubble centred above the tray and has no
+  indexing percentage (its reindex runs in one call, `refreshIndex`). The palm guess was not seen on a device
+  (simulator and emulator touches are never palm-sized). Opening a folder of new Markdown files blocks the iPad
+  for minutes while the core adopts them (seen with 30,000 notes; in the core's open, there before this round).
 - **Library and import** (flow 1): Scan is not among the quick actions (flow 10); Record opens Voice notes
   rather than starting a recording. The import sheet has no "3. Options" (keep folders, ink, recordings,
   recognize now: the core has no switches for them), no Microsoft sign-in for OneNote (it takes `.one`, `.onepkg`
@@ -296,8 +317,6 @@ one can take them flow by flow.
   top instead of a New task button and keeps its filter sheet instead of the chip menus; the date and reminder
   picker, the filter menus and the arriving reminder (Reminder, Filters and Notify boards) were not compared in
   this round.
-- **Hand and pen** step of the first run: left out until handedness (UI-06) exists in the apps; the choice
-  would have nothing to change yet.
 - **Language button** on the welcome: the language is in Settings › General on all three.
 - **Settings icon**: a gear on the iPad, the sliders icon on Android and HarmonyOS (`design/icons` has no
   gear yet).
