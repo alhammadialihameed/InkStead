@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import Observation
 import SwiftUI
 import UIKit
 
@@ -381,6 +382,7 @@ struct SettingsGroupPage: View {
         default:
             List { GroupSections(group: group) }
                 .navigationTitle(Text(verbatim: group.title))
+                .overlay(alignment: .bottom) { SettingsNoticeHost() }
         }
     }
 }
@@ -400,6 +402,7 @@ private struct GroupSections: View {
     @AppStorage("epub.scroll") private var epubScroll = false
     @AppStorage("epub.themeChoice") private var epubTheme = EpubTheme.auto.rawValue
     @State private var lock = AppLockController.shared
+    @State private var tips = Tips.shared
     @State private var previewsLock = false
     @State private var newPerDay: Int?
 
@@ -519,6 +522,31 @@ private struct GroupSections: View {
             }
         }
         Section {
+            // Flow 11: contextual tips, one at a time.
+            Toggle(isOn: Binding(get: { tips.isEnabled }, set: { on in
+                tips.setEnabled(on)
+                SettingsNotice.shared.show(on ? L10n.tr("Tips are on. One at a time, when you meet something new.") : L10n.tr("Tips are off"))
+            })) {
+                SettingLabel("Show tips", detail: "One tip at a time, the first time you meet a feature. At most one each time you open the app.", scope: .thisDevice)
+            }
+            .accessibilityIdentifier("settings.tips")
+            .settingsRow("settings.tips")
+            HStack {
+                SettingLabel(Text("Reset tips"), detail: Text(verbatim: tips.seenLine))
+                Spacer(minLength: Tokens.Spacing.s3)
+                Button {
+                    tips.reset()
+                    SettingsNotice.shared.show(L10n.tr("Tips reset. They come back one at a time."))
+                } label: {
+                    Text("Reset")
+                }
+                .buttonStyle(.inkBar)
+                .fixedSize()
+                .disabled(tips.seen.isEmpty)
+                .accessibilityLabel(Text("Reset tips"))
+                .accessibilityIdentifier("settings.resetTips")
+            }
+            .settingsRow("settings.resetTips")
             // UI-15: the first run again.
             Button {
                 close()
@@ -990,5 +1018,41 @@ enum AppLockSettingsText {
         case .fiveMinutes: L10n.tr("After 5 minutes")
         case .fifteenMinutes: L10n.tr("After 15 minutes")
         }
+    }
+}
+
+/// A short line at the foot of a settings page after a change that shows
+/// nothing else (flow 11: the tips toasts).
+@Observable
+final class SettingsNotice {
+    static let shared = SettingsNotice()
+    private(set) var message: LibraryToast?
+
+    func show(_ text: String) {
+        message = LibraryToast(message: text)
+    }
+
+    func clear(_ id: UUID) {
+        if message?.id == id { message = nil }
+    }
+}
+
+private struct SettingsNoticeHost: View {
+    @State private var notice = SettingsNotice.shared
+
+    var body: some View {
+        ZStack {
+            if let toast = notice.message {
+                ToastBar(toast: toast) { notice.clear(toast.id) }
+                    .padding(.bottom, Tokens.Spacing.s6)
+                    .transition(.inkSlide(.bottom, Tokens.Motion.toast))
+                    .task(id: toast.id) {
+                        guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
+                        withInkExit(Tokens.Motion.toast) { notice.clear(toast.id) }
+                    }
+                    .onAppear { UIAccessibility.post(notification: .announcement, argument: toast.message) }
+            }
+        }
+        .inkAnimation(Tokens.Motion.toast, value: notice.message)
     }
 }

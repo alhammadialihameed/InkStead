@@ -1412,6 +1412,7 @@ extension NotebookEditorModel {
     }
 
     func canvasSelectionChanged(_ selection: InkSelection, bounds: CGRect?) {
+        if !selection.isEmpty { Tips.shared.done(.lasso, message: L10n.tr("Selected. Drag it anywhere.")) }
         canvasSelection = selection
         selectionBounds = bounds
         self.selection = selection.ids

@@ -487,6 +487,10 @@ extension CoreLibraryBackend {
         try IndexState(library.reindex())
     }
 
+    func indexStatus() -> IndexState? {
+        IndexState(library.indexStatus())
+    }
+
     func search(_ query: String, limit: Int) throws -> [SearchResult] {
         try library.search(query: query, limit: u32(limit)).map { hit in
             SearchResult(path: hit.path, title: hit.title, kind: EntryKind(hit.kind), snippet: hit.snippet, line: Int(hit.line))

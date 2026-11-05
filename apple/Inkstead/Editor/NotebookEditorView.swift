@@ -78,6 +78,11 @@ struct NotebookEditorView: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.layoutDirection) private var direction
+    @State private var tips = Tips.shared
+    @State private var hand = WritingHandSetting.shared
+    /// Flow 11: this is the first notebook made on this device.
+    @State private var isFirstNotebook = false
     /// Absent in previews.
     @Environment(LibraryStore.self) private var store: LibraryStore?
     /// The tab this editor shows, in the workspace (M9).
@@ -118,18 +123,10 @@ struct NotebookEditorView: View {
             )
             }
             HStack(spacing: 0) {
-                if showsPanel && !isCompact && !focused {
-                    PagePanel(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change($0) })
-                        .frame(width: 300)
-                        .transition(.inkSlide(.leading, Tokens.Motion.panel))
-                    Rectangle().fill(colors.outline).frame(width: 1)
-                } else if !isCompact && !focused {
-                    // The page strip stands in for the closed panel (flow 2, Writing A3).
-                    PageStrip(model: model, onAddPage: { paperSheet = .add })
-                        .transition(.inkFade)
-                    Rectangle().fill(colors.outline).frame(width: 1)
-                }
+                // UI-06: the panel goes to the side away from the writing hand.
+                if !panelTrails { sidePanel }
                 pageArea
+                if panelTrails { sidePanel }
             }
         }
         .background(colors.surfaceSunken)
@@ -176,6 +173,8 @@ struct NotebookEditorView: View {
             if phase != .active { model.saveNow() }
         }
         .onDisappear {
+            Tips.shared.dismiss()
+            leaveFirstNotebook()
             model.library.presenceView(item: nil, page: nil)
             model.saveNow()
             model.checkpointVersions()
@@ -251,6 +250,7 @@ struct NotebookEditorView: View {
         }
         .onAppear {
             model.notebookPath = pane?.path ?? store?.presentedPath ?? ""
+            isFirstNotebook = store?.firstNotebookPath != nil && store?.firstNotebookPath == model.notebookPath
             model.reportPresence()
             model.refreshBacklinks()
             model.reloadRecordings()
@@ -274,6 +274,37 @@ struct NotebookEditorView: View {
         }
     }
 
+    /// Flow 11: leaving the first notebook unnamed tells where it went.
+    private func leaveFirstNotebook() {
+        guard isFirstNotebook, let store else { return }
+        store.firstNotebookPath = nil
+        isFirstNotebook = false
+        guard model.hasEdits, model.title == L10n.tr("Untitled notebook") else { return }
+        store.toast = LibraryToast(message: L10n.tr("Saved as \(model.title). Rename it any time."))
+    }
+
+    private var panelTrails: Bool {
+        HandLayout.panelTrails(hand: hand.hand, rightToLeft: direction == .rightToLeft)
+    }
+
+    /// The page panel, or the page strip that stands in for it when closed.
+    @ViewBuilder private var sidePanel: some View {
+        let edge = HandLayout.panelEdge(hand: hand.hand, rightToLeft: direction == .rightToLeft)
+        if showsPanel && !isCompact && !focused {
+            if panelTrails { Rectangle().fill(colors.outline).frame(width: 1) }
+            PagePanel(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change($0) })
+                .frame(width: 300)
+                .transition(.inkSlide(edge, Tokens.Motion.panel))
+            if !panelTrails { Rectangle().fill(colors.outline).frame(width: 1) }
+        } else if !isCompact && !focused {
+            // The page strip stands in for the closed panel (flow 2, Writing A3).
+            if panelTrails { Rectangle().fill(colors.outline).frame(width: 1) }
+            PageStrip(model: model, onAddPage: { paperSheet = .add })
+                .transition(.inkFade)
+            if !panelTrails { Rectangle().fill(colors.outline).frame(width: 1) }
+        }
+    }
+
     /// Where this device keeps the toolbar (M9); it floats on a phone.
     private var placement: ToolbarPlacement {
         PhoneLayout.placement(DisplaySettings.shared.toolbar.placement, isCompact: isCompact)
@@ -283,6 +314,13 @@ struct NotebookEditorView: View {
         ZStack(alignment: .bottom) {
             InkCanvas(model: model)
                 .ignoresSafeArea(edges: .bottom)
+
+            if isFirstNotebook, !model.hasEdits, !model.isReadOnly {
+                FirstOpenHint()
+                    .padding(.top, Tokens.Spacing.s8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .transition(.inkFade)
+            }
 
             if model.currentPage?.isWhiteboard == true, CanvasSettings.shared.showMinimap, model.hasCanvas {
                 MinimapView(model: model)
@@ -332,6 +370,12 @@ struct NotebookEditorView: View {
                 if model.showsPenBox, !isCompact, placement == .floating, !model.isReadOnly {
                     PenBoxView(model: model, asPanel: true)
                         .transition(.inkPop(anchor: .bottom))
+                        // UI-06: away from a left hand.
+                        .frame(maxWidth: .infinity, alignment: Alignment(
+                            horizontal: HandLayout.penBoxAlignment(hand: hand.hand, rightToLeft: direction == .rightToLeft),
+                            vertical: .center
+                        ))
+                        .padding(.horizontal, Tokens.Spacing.s4)
                 }
                 if model.isReadOnly {
                     ReadModeBar(model: model)
@@ -356,6 +400,8 @@ struct NotebookEditorView: View {
             .inkAnimation(Tokens.Motion.bar, value: model.isReadOnly)
             .inkAnimation(Tokens.Motion.toast, value: model.toast)
         }
+        .editorTips()
+        .inkAnimation(Tokens.Motion.crossfade, value: model.hasEdits)
     }
 
     // MARK: Summaries and questions (M5)

@@ -110,6 +110,10 @@ struct SidebarSyncCard: View {
     @Environment(\.inkColors) private var colors
     @State private var showsDetails = false
 
+    private var indexing: Bool {
+        store.isIndexing && store.indexIsSlow && !store.indexState.ready
+    }
+
     var body: some View {
         let info = store.syncInfo
         HStack(spacing: Tokens.Spacing.s2) {
@@ -128,11 +132,26 @@ struct SidebarSyncCard: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .allowsTightening(true)
-                        TimelineView(.periodic(from: .now, by: 30)) { _ in
-                            Text(verbatim: info.health.detail(deviceCount: info.deviceCount))
+                        if indexing {
+                            // Flow 11, Library A3: indexing shows here, with no popover.
+                            Text(verbatim: IndexingHint.label(store.indexState))
                                 .font(.caption)
                                 .foregroundStyle(colors.onSurfaceMuted)
-                                .lineLimit(wrappingAtLargeSizes: 1)
+                                .lineLimit(1)
+                                .accessibilityIdentifier("sidebar.indexing")
+                            ProgressView(value: store.indexState.fraction)
+                                .progressViewStyle(.linear)
+                                .tint(colors.accent)
+                                .scaleEffect(y: 0.6)
+                                .padding(.top, 2)
+                                .accessibilityHidden(true)
+                        } else {
+                            TimelineView(.periodic(from: .now, by: 30)) { _ in
+                                Text(verbatim: info.health.detail(deviceCount: info.deviceCount))
+                                    .font(.caption)
+                                    .foregroundStyle(colors.onSurfaceMuted)
+                                    .lineLimit(wrappingAtLargeSizes: 1)
+                            }
                         }
                     }
                     // Takes the room the icons leave, without a spacer's extra gap.

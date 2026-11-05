@@ -63,6 +63,10 @@ final class LibraryStore {
     @ObservationIgnored private var windowObserver: NSObjectProtocol?
     private(set) var indexState = IndexState.empty
     private(set) var isIndexing = false
+    @ObservationIgnored private var indexWatch: Task<Void, Never>?
+    /// A reindex has run long enough to show its progress (no flicker for
+    /// the usual quick one).
+    private(set) var indexIsSlow = false
     private(set) var tags: [TagInfo] = []
     private(set) var isLoaded = false
 
@@ -311,6 +315,8 @@ final class LibraryStore {
         guard let backend else { return }
         let dir = Self.indexURL
         isIndexing = true
+        // Attaching a new index already reads every file; its progress shows too.
+        watchIndexProgress()
         Task.detached(priority: .utility) {
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let first = (try? backend.attachIndex(cacheDir: dir.path(percentEncoded: false))) ?? .empty
@@ -326,10 +332,43 @@ final class LibraryStore {
         }
     }
 
+    /// Reads the progress of the running reindex twice a second, for the
+    /// sidebar card (flow 11, Library A3). A reindex that is still running
+    /// after a moment is a big folder: the first one says once that the
+    /// library can be used meanwhile.
+    private func watchIndexProgress() {
+        indexWatch?.cancel()
+        indexIsSlow = false
+        let started = ContinuousClock.now
+        indexWatch = Task { [weak self] in
+            var hinted = false
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let self, self.isIndexing, let backend = self.backend else {
+                    self?.indexIsSlow = false
+                    return
+                }
+                if !self.indexIsSlow { self.indexIsSlow = true }
+                let box = UncheckedSendable(backend)
+                if let status = await Task.detached(priority: .utility, operation: { box.value.indexStatus() }).value,
+                   self.isIndexing, !status.ready {
+                    self.indexState = status
+                }
+                if !hinted, ContinuousClock.now - started >= IndexingHint.delay, self.isIndexing {
+                    hinted = true
+                    if IndexingHint.claim() {
+                        self.toast = LibraryToast(message: L10n.tr("Indexing runs here. You can use the library now."))
+                    }
+                }
+            }
+        }
+    }
+
     /// Reads changes made outside the app; called when the app comes back.
     func reindex() {
         guard let backend, isLoaded, !isIndexing else { return }
         isIndexing = true
+        watchIndexProgress()
         Task.detached(priority: .utility) {
             let status = (try? backend.reindex()) ?? .empty
             let tags = (try? backend.tags()) ?? []
@@ -466,8 +505,14 @@ final class LibraryStore {
 
     @discardableResult
     func createNotebook(in parent: String) -> LibraryEntry? {
-        perform { try $0.createNotebook(in: parent, title: L10n.tr("Untitled notebook")) }
+        let entry = perform { try $0.createNotebook(in: parent, title: L10n.tr("Untitled notebook")) }
+        // Flow 11: the first notebook made on this device gets a hint.
+        if let entry, FirstNotebook.claim() { firstNotebookPath = entry.path }
+        return entry
     }
+
+    /// The first notebook made on this device, until its editor closes.
+    var firstNotebookPath: String?
 
     @discardableResult
     func rename(_ entry: LibraryEntry, to newName: String) -> LibraryEntry? {

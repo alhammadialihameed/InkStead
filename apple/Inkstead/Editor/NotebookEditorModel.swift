@@ -155,6 +155,9 @@ final class NotebookEditorModel {
     private(set) var canRedo = false
     var selection: [String] = []
     var strokeCount = 0
+    /// Something on the pages changed since the notebook opened (flow 11:
+    /// the first-open hint goes away).
+    private(set) var hasEdits = false
     private(set) var fingerDraws = PenInputSettings.fingerDraws
 
     // Presentation the pencil can trigger.
@@ -341,6 +344,7 @@ final class NotebookEditorModel {
             return
         }
         if next != .lasso { clearSelection() }
+        if next == .lasso { Tips.shared.show(.lasso) }
         canvas?.endTextEditing()
         if next == .laser || tool == .laser { showsSqueezePalette = false }
         previousTool = tool
@@ -593,6 +597,7 @@ final class NotebookEditorModel {
     // MARK: - Saving
 
     func markEdited() {
+        if !hasEdits { hasEdits = true }
         dirty = true
         scheduleSave()
         shareWithOtherWindows()
@@ -796,7 +801,11 @@ extension NotebookEditorModel: InkCanvasDelegate {
             }
             strokeCount = max(0, strokeCount + change.added.count - change.removed.count)
             refreshUndoState()
-            if !change.isEmpty { markEdited() }
+            if !change.isEmpty {
+                markEdited()
+                // Flow 11: after the first eraser stroke, the undo gesture.
+                if tool == .eraser, AppSettings.shared.twoFingerTap { Tips.shared.show(.twoFingerUndo) }
+            }
             return change
         } catch {
             report(error)
@@ -823,6 +832,7 @@ extension NotebookEditorModel: InkCanvasDelegate {
 
     func canvasSelectionChanged(_ ids: [String], bounds: CGRect?) {
         selection = ids
+        if !ids.isEmpty { Tips.shared.done(.lasso, message: L10n.tr("Selected. Drag it anywhere.")) }
         if ids.isEmpty {
             canvasSelection = .empty
             selectionBounds = nil
@@ -844,7 +854,10 @@ extension NotebookEditorModel: InkCanvasDelegate {
         }
     }
 
-    func canvasUndo() { undo() }
+    func canvasUndo() {
+        undo()
+        Tips.shared.done(.twoFingerUndo, message: L10n.tr("Undone. Works for every tool."))
+    }
     func canvasRedo() { redo() }
 
     /// Pencil double tap: the setting, or the system preference (PEN-06).

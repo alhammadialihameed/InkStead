@@ -217,6 +217,16 @@ struct CanvasSettingsView: View {
 
     var body: some View {
         List {
+            // UI-06 (flow 11): the hand, so menus open away from it.
+            Section {
+                WritingHandCards()
+                    .settingsRow("settings.hand")
+            } header: {
+                SettingsSectionHeader(Text(verbatim: L10n.tr("Writing hand")), scope: .thisDevice)
+            } footer: {
+                Text(verbatim: WritingHandSetting.shared.summary)
+                    .accessibilityIdentifier("settings.handSummary")
+            }
             // Flow 8: pen and touch, then the test page.
             Section {
                 HStack {

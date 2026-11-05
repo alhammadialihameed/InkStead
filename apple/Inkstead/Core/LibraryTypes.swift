@@ -140,6 +140,10 @@ struct PropertyEntry: Hashable, Identifiable {
     }
 }
 
+extension LibraryBackend {
+    func indexStatus() -> IndexState? { nil }
+}
+
 struct IndexState: Equatable {
     var indexed: Int
     var total: Int
@@ -207,6 +211,8 @@ protocol FolderBackend: AnyObject {
 
     func attachIndex(cacheDir: String) throws -> IndexState
     func reindex() throws -> IndexState
+    /// The progress of a running reindex, read while it runs (flow 11).
+    func indexStatus() -> IndexState?
     func search(_ query: String, limit: Int) throws -> [SearchResult]
     func quickSwitch(_ query: String, limit: Int) throws -> [LibraryEntry]
     func markOpened(_ path: String) throws
