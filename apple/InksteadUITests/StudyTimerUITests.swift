@@ -54,10 +54,9 @@ final class StudyTimerUITests: XCTestCase {
         // A review in focus mode.
         app.buttons["study.start"].firstMatch.tap()
         XCTAssertTrue(app.buttons["study.flip"].firstMatch.waitForExistence(timeout: 10), "session not shown")
-        let more = app.buttons.matching(identifier: "study.more").firstMatch
-        if more.exists { more.tap() } else { app.buttons.element(matching: NSPredicate(format: "label IN %@", ["More", "Meer", "المزيد"])).firstMatch.tap() }
-        let focus = app.buttons.matching(NSPredicate(format: "label IN %@", ["Focus mode", "Focusmodus", "وضع التركيز"])).firstMatch
-        XCTAssertTrue(focus.waitForExistence(timeout: 5), "Focus mode not in the menu")
+        // Focus sits in the session's bar (flow 6).
+        let focus = app.buttons["study.focus"].firstMatch
+        XCTAssertTrue(focus.waitForExistence(timeout: 5), "Focus not in the session bar")
         focus.tap()
         let leave = app.buttons["focus.leave"].firstMatch
         XCTAssertTrue(leave.waitForExistence(timeout: 5), "focus mode not shown")

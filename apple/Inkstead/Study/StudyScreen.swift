@@ -700,15 +700,17 @@ struct StudyTabs: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            item(.decks, "Decks")
-            item(.statistics, "Statistics")
+            item(.decks, "Decks", id: "study.tab.decks")
+            item(.statistics, "Statistics", id: "study.tab.statistics")
         }
         .padding(3)
         .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 12))
+        // A container, so the tabs keep their own ids.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("study.tabs")
     }
 
-    private func item(_ value: StudyScreen.Tab, _ key: LocalizedStringKey) -> some View {
+    private func item(_ value: StudyScreen.Tab, _ key: LocalizedStringKey, id: String) -> some View {
         let selected = tab == value
         return Button {
             withInkAnimation(Tokens.Motion.select) { tab = value }
@@ -729,6 +731,7 @@ struct StudyTabs: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
+        .accessibilityIdentifier(id)
     }
 }
 

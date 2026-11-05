@@ -56,9 +56,9 @@ final class StudyUITests: XCTestCase {
         done.tap()
 
         // Statistics, the second tab.
-        let tabs = app.segmentedControls["study.tabs"].firstMatch
-        XCTAssertTrue(tabs.waitForExistence(timeout: 5))
-        tabs.buttons.element(boundBy: 1).tap()
+        let statistics = app.buttons["study.tab.statistics"].firstMatch
+        XCTAssertTrue(statistics.waitForExistence(timeout: 5), "Statistics tab not shown")
+        statistics.tap()
         sleep(2)
         shot("study-stats", app)
     }
