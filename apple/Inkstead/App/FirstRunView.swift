@@ -52,15 +52,16 @@ final class FirstRun {
     }
 }
 
-/// The first run (UI-15): a welcome, where the notes live and, for a new
-/// library, whether to set up sync now. Three calm screens; everything else
-/// is found later. "Later" is as large as "Set up sync" (Q-UI-11), and only
-/// the library choice has no skip, because it already has a recommended
-/// answer. The same screens as `FirstRunView` on Android and HarmonyOS.
+/// The first run (UI-15, flow 11): the welcome and where the notes live
+/// (Step 1 of 3), the hand and pen (Step 2 of 3) and, for a new library,
+/// whether to set up sync now (Step 3 of 3). Everything else is found
+/// later. "Later" is as large as "Set up sync" (Q-UI-11), and only the
+/// library choice has no skip, because it already has a recommended answer.
+/// The same screens as `FirstRunView` on Android and HarmonyOS.
 struct FirstRunView: View {
     let onFinish: (SettingsPage?) -> Void
 
-    private enum Step { case welcome, place, sync }
+    private enum Step { case welcome, place, hand, sync }
     private enum Place: CaseIterable { case device, folder, pair }
 
     @State private var step: Step = .welcome
@@ -72,7 +73,11 @@ struct FirstRunView: View {
             HStack {
                 if step != .welcome {
                     Button {
-                        step = step == .sync ? .place : .welcome
+                        switch step {
+                        case .sync: step = .hand
+                        case .hand: step = .place
+                        default: step = .welcome
+                        }
                     } label: {
                         Image(systemName: "chevron.backward")
                             .font(.title3.weight(.medium))
@@ -82,7 +87,25 @@ struct FirstRunView: View {
                     .accessibilityLabel(Text("Back"))
                     .accessibilityIdentifier("onboarding.back")
                 }
+                Text(verbatim: stepLabel)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .padding(.leading, step == .welcome ? Tokens.Spacing.s3 : 0)
+                    .accessibilityIdentifier("onboarding.step")
                 Spacer()
+                if step == .hand {
+                    // Skip leaves the hand not set, which works as right.
+                    Button(action: afterHand) {
+                        Text("Skip")
+                            .font(.body.weight(.semibold))
+                            .padding(.horizontal, Tokens.Spacing.s3)
+                            .frame(minHeight: Tokens.Size.hitTarget)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(colors.accent)
+                    .accessibilityHint(Text("Not set, so right"))
+                    .accessibilityIdentifier("onboarding.skip")
+                }
             }
             .frame(height: Tokens.Size.toolbarHeight)
             .padding(.horizontal, Tokens.Spacing.s2)
@@ -92,6 +115,7 @@ struct FirstRunView: View {
                     switch step {
                     case .welcome: welcome
                     case .place: places
+                    case .hand: HandStep(onContinue: afterHand)
                     case .sync: sync
                     }
                 }
@@ -103,6 +127,8 @@ struct FirstRunView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .background(colors.surface.ignoresSafeArea())
+        // A container, so the top bar's controls keep their own ids.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("onboarding")
     }
 
@@ -136,13 +162,25 @@ struct FirstRunView: View {
                 choice(.folder, icon: "folder", title: "In a folder you choose", detail: "Such as an Obsidian vault, or a folder in iCloud Drive or another cloud.")
                 choice(.pair, icon: "qrcode.viewfinder", title: "From another device", detail: "Pair with it, and its library comes here.")
             }
-            primary("Continue", identifier: "onboarding.next") {
-                switch place {
-                case .device: step = .sync
-                case .folder: onFinish(.location)
-                case .pair: onFinish(.sync)
-                }
-            }
+            primary("Continue", identifier: "onboarding.next") { step = .hand }
+        }
+    }
+
+    private var stepLabel: String {
+        switch step {
+        case .welcome, .place: L10n.tr("Step 1 of 3")
+        case .hand: L10n.tr("Step 2 of 3")
+        case .sync: L10n.tr("Step 3 of 3")
+        }
+    }
+
+    /// After the hand and pen: sync for a new library; the folder picker or
+    /// pairing otherwise.
+    private func afterHand() {
+        switch place {
+        case .device: step = .sync
+        case .folder: onFinish(.location)
+        case .pair: onFinish(.sync)
         }
     }
 

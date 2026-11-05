@@ -393,11 +393,14 @@ private struct ToolButton: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        if !vertical, !DisplaySettings.shared.eink, let glyph = TrayGlyph(icon) {
-            objectButton(glyph)
-        } else {
-            iconButton
+        Group {
+            if !vertical, !DisplaySettings.shared.eink, let glyph = TrayGlyph(icon) {
+                objectButton(glyph)
+            } else {
+                iconButton
+            }
         }
+        .tipAnchor(id)
     }
 
     /// The tool as the prototype draws it on the floating row (flow 2, Writing A2): an object

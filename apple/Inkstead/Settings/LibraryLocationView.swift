@@ -19,6 +19,8 @@ struct LibraryLocationView: View {
     @State private var newName = "Inkstead"
     @State private var confirming: LibraryFolder?
     @State private var failure: String?
+    /// The folder the picker gave no access to (flow 11, Library A4).
+    @State private var denied: String?
 
     private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
     static var onThisDevice: String { isPad ? L10n.tr("On this iPad") : L10n.tr("On this iPhone") }
@@ -35,12 +37,7 @@ struct LibraryLocationView: View {
             Section {
                 place
                 if store.folderUnreachable {
-                    VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                        Text("Inkstead can't reach this folder any more.")
-                            .foregroundStyle(colors.danger)
-                        Button("Pick it again") { pick(.open) }
-                            .accessibilityIdentifier("location.pickAgain")
-                    }
+                    deniedCard(LibraryPlace.folder?.name ?? "")
                 }
                 if let info = store.cloudFolderInfo {
                     HStack {
@@ -86,7 +83,9 @@ struct LibraryLocationView: View {
                 Text("Other devices open the same folder to share this library. Edits from each device are merged; when a file was changed in two places, both versions are kept.")
             }
 
-            if let failure {
+            if let denied {
+                Section { deniedCard(denied) }
+            } else if let failure {
                 Section {
                     Text(verbatim: failure)
                         .foregroundStyle(colors.danger)
@@ -162,7 +161,45 @@ struct LibraryLocationView: View {
     private func pick(_ purpose: Purpose) {
         self.purpose = purpose
         failure = nil
+        denied = nil
         isPicking = true
+    }
+
+    /// The folder can't be opened: what happened, how to give access, and
+    /// the picker again (flow 11, Library A4).
+    private func deniedCard(_ name: String) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: L10n.tr("Inkstead can’t open “\(name)” yet"))
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                    Text("Access to the folder wasn’t given. Nothing was changed.")
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+            } icon: {
+                Image(systemName: "lock.trianglebadge.exclamationmark")
+                    .foregroundStyle(colors.danger)
+            }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                Text(verbatim: "1. " + L10n.tr("Tap Choose the folder again."))
+                Text(verbatim: "2. " + L10n.tr("Open “\(name)” itself, not a file inside it."))
+                Text(verbatim: "3. " + L10n.tr("Tap Open at the top of the picker."))
+            }
+            .font(.footnote)
+            .foregroundStyle(colors.onSurface)
+            Button {
+                pick(.open)
+            } label: {
+                Text("Choose the folder again")
+            }
+            .buttonStyle(.inkBarProminent)
+            .accessibilityIdentifier("location.pickAgain")
+        }
+        .padding(.vertical, Tokens.Spacing.s1)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("location.denied")
     }
 
     private func picked(_ result: Result<URL, Error>) {
@@ -177,7 +214,7 @@ struct LibraryLocationView: View {
                 do {
                     confirming = try LibraryPlace.make(from: url)
                 } catch {
-                    failure = error.userMessage
+                    denied = url.lastPathComponent
                 }
             }
         case .failure(let error):
@@ -194,7 +231,7 @@ struct LibraryLocationView: View {
         do {
             open(try LibraryPlace.make(from: parent, subpath: name))
         } catch {
-            failure = error.userMessage
+            denied = parent.lastPathComponent
         }
     }
 
