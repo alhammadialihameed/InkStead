@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Flow 1: the empty library, the import sheet and the library's home. -->
+<resources>
+    <!-- Empty library A1: quick actions. -->
+    <string name="lib_quick_notebook_meta">Pages for the pen</string>
+    <string name="lib_quick_note">Quick note</string>
+    <string name="lib_quick_note_meta">One page, right now</string>
+    <string name="lib_quick_record">Record</string>
+    <string name="lib_quick_record_meta">Audio with your notes</string>
+    <string name="lib_quick_import_meta">From another app</string>
+    <!-- Empty library A1: Get started. -->
+    <string name="lib_start_title">Get started</string>
+    <string name="lib_start_done">%1$d of %2$d done</string>
+    <string name="lib_start_place">Choose where your library lives</string>
+    <string name="lib_start_place_tablet">On this tablet</string>
+    <string name="lib_start_place_phone">On this phone</string>
+    <string name="lib_start_import">Bring your notes from another app</string>
+    <plurals name="lib_start_import_meta">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
+    <string name="lib_start_write">Write your first page</string>
+    <string name="lib_start_write_meta">Pick a paper and start with the pen</string>
+    <string name="lib_start_write_button">Start</string>
+    <string name="lib_start_sync">Use your notes on other devices</string>
+    <string name="lib_start_sync_meta">Your own cloud folder, or Inkstead Sync</string>
+    <string name="lib_start_sync_button">Set up</string>
+    <string name="lib_step_done">Done</string>
+    <string name="lib_step_open">Not done yet</string>
+    <string name="lib_shelf_title">Your shelf is empty</string>
+    <string name="lib_shelf_text">Notebooks you write or bring over show up here, newest first.</string>
+    <!-- Library A1. -->
+    <plurals name="lib_shown_all">
+        <item quantity="one">All notes, %d shown</item>
+        <item quantity="other">All notes, %d shown</item>
+    </plurals>
+    <plurals name="lib_shown_folder">
+        <item quantity="one">In this folder, %d shown</item>
+        <item quantity="other">In this folder, %d shown</item>
+    </plurals>
+    <string name="lib_sort_last_edited">Last edited</string>
+    <string name="lib_sort_by">Sort by %1$s</string>
+    <string name="lib_open">Open %1$s</string>
+
+    <!-- Import sheet, step 1 (Choose app A1). -->
+    <string name="imp_title">Import notes</string>
+    <string name="imp_banner_title">Bring your notes along</string>
+    <string name="imp_banner_text">Ink stays editable where the source allows it. Your originals are never changed.</string>
+    <string name="imp_search_hint">Search apps and file types</string>
+    <string name="imp_search_label">Search apps</string>
+    <string name="imp_no_match">No app with that name yet. Export your notes as PDF or Markdown and choose Other files.</string>
+    <string name="imp_group_handwriting">Handwriting apps</string>
+    <string name="imp_group_text">Text and Markdown</string>
+    <string name="imp_group_other">Anything else</string>
+    <string name="imp_other_files">Other files</string>
+
+    <string name="imp_what_goodnotes">Notebooks with editable ink</string>
+    <string name="imp_accepts_goodnotes">One or more .goodnotes files</string>
+    <string name="imp_step1_goodnotes">In Goodnotes, open Settings, then Backup.</string>
+    <string name="imp_step2_goodnotes">Choose a backup folder and wait until it is up to date.</string>
+    <string name="imp_what_notability">Notes with ink and audio</string>
+    <string name="imp_accepts_notability">One or more .note files</string>
+    <string name="imp_step1_notability">In Notability, open Settings, then Auto-backup.</string>
+    <string name="imp_step2_notability">Pick a cloud service and the .note format.</string>
+    <string name="imp_what_onenote">Notebooks, pages and ink</string>
+    <string name="imp_accepts_onenote">A .one, .onepkg or .mht file</string>
+    <string name="imp_step1_onenote">In OneNote on a computer, choose File, then Export.</string>
+    <string name="imp_step2_onenote">Export a section, a notebook or a page, and put the file in Files.</string>
+    <string name="imp_what_noteful">Notebooks exported as PDF</string>
+    <string name="imp_accepts_pdf">One or more PDF files</string>
+    <string name="imp_step1_noteful">In Noteful, select notebooks and choose Export as PDF.</string>
+    <string name="imp_step2_noteful">Save them to a folder in Files.</string>
+    <string name="imp_step1_starnote">In StarNote, open a notebook and choose Share, then PDF.</string>
+    <string name="imp_step2_starnote">Save the files to a folder in Files.</string>
+    <string name="imp_what_obsidian">A vault of Markdown notes</string>
+    <string name="imp_accepts_obsidian">Your vault folder</string>
+    <string name="imp_step1_obsidian">Find your vault folder in Files.</string>
+    <string name="imp_step2_obsidian">Links, tags and attachments stay as they are.</string>
+    <string name="imp_what_niman">A folder of Markdown notes</string>
+    <string name="imp_accepts_niman">The Niman notes folder</string>
+    <string name="imp_step1_niman">Niman already keeps notes as Markdown files.</string>
+    <string name="imp_step2_niman">Choose that folder; nothing is copied until you start.</string>
+    <string name="imp_what_evernote">Notes from an .enex export</string>
+    <string name="imp_accepts_evernote">One or more .enex files</string>
+    <string name="imp_step1_evernote">In Evernote on a computer, right-click a notebook and choose Export.</string>
+    <string name="imp_step2_evernote">Save as .enex and put the file in Files.</string>
+    <string name="imp_what_other">PDF, ePub, images, Markdown, Apple Notes, Keep, Bear or Notion exports</string>
+    <string name="imp_accepts_other">One or more files</string>
+    <string name="imp_step1_other">Export from the other app as PDF, Markdown or HTML.</string>
+    <string name="imp_step2_other">Choose the files here.</string>
+    <string name="imp_what_inkstead">A .zip from Export library or Export folder</string>
+    <string name="imp_accepts_inkstead">An Inkstead .zip file</string>
+    <string name="imp_step1_inkstead">In Inkstead on the other device, choose Import, then Export library as .zip.</string>
+    <string name="imp_step2_inkstead">Put the .zip in Files and choose it here.</string>
+
+    <!-- Step 2 (Choose backup A1). -->
+    <string name="imp_get_out">1. Get your notes out of %1$s</string>
+    <string name="imp_choose_export">2. Choose the export</string>
+    <string name="imp_choose_in_files">Choose in Files</string>
+    <string name="imp_change">Change</string>
+    <string name="imp_start">Start import</string>
+    <plurals name="imp_picked_files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+
+    <!-- Importing A2. -->
+    <string name="imp_importing">Importing</string>
+    <string name="imp_bringing_notebooks">Bringing your notebooks over</string>
+    <string name="imp_bringing_notes">Bringing your notes over</string>
+    <string name="imp_progress_notebook">Notebook %1$d of %2$d</string>
+    <string name="imp_progress_file">File %1$d of %2$d</string>
+    <string name="imp_progress_reading">Reading the export</string>
+    <string name="imp_progress_label">Import progress</string>
+    <string name="imp_just_arrived">Just arrived</string>
+    <string name="imp_more">+%d more</string>
+    <string name="imp_arrived">%1$s just arrived</string>
+    <plurals name="imp_tile_of_notebooks">
+        <item quantity="one">of %d notebook</item>
+        <item quantity="other">of %d notebooks</item>
+    </plurals>
+    <plurals name="imp_tile_of_files">
+        <item quantity="one">of %d file</item>
+        <item quantity="other">of %d files</item>
+    </plurals>
+
+    <!-- Report A2. -->
+    <plurals name="imp_report_notebooks">
+        <item quantity="one">%d notebook is here</item>
+        <item quantity="other">%d notebooks are here</item>
+    </plurals>
+    <plurals name="imp_report_notes">
+        <item quantity="one">%d note is here</item>
+        <item quantity="other">%d notes are here</item>
+    </plurals>
+    <plurals name="imp_report_items">
+        <item quantity="one">%d item is here</item>
+        <item quantity="other">%d items are here</item>
+    </plurals>
+    <string name="imp_report_from">Imported from %1$s into the folder “%2$s”.</string>
+    <string name="imp_report_into">Imported into the folder “%1$s”.</string>
+    <string name="imp_stat_notebooks">notebooks</string>
+    <string name="imp_stat_notebooks_skipped">notebooks, %d skipped</string>
+    <string name="imp_stat_items">items</string>
+    <string name="imp_stat_items_skipped">items, %d skipped</string>
+    <string name="imp_stat_notes">notes</string>
+    <string name="imp_stat_files">pictures and files</string>
+    <string name="imp_stat_pages">pages, ink kept as strokes</string>
+    <string name="imp_stat_strokes">strokes of ink</string>
+    <string name="imp_stat_links">links updated</string>
+    <plurals name="imp_report_look">
+        <item quantity="one">%d thing needs a look</item>
+        <item quantity="other">%d things need a look</item>
+    </plurals>
+    <string name="imp_failed_title">Could not be imported</string>
+    <plurals name="imp_toast_notebooks">
+        <item quantity="one">%d notebook imported.</item>
+        <item quantity="other">%d notebooks imported.</item>
+    </plurals>
+    <plurals name="imp_toast_notes">
+        <item quantity="one">%d note imported.</item>
+        <item quantity="other">%d notes imported.</item>
+    </plurals>
+    <plurals name="imp_toast_items">
+        <item quantity="one">%d item imported.</item>
+        <item quantity="other">%d items imported.</item>
+    </plurals>
+    <plurals name="imp_toast_look">
+        <item quantity="one">%d item needs a look.</item>
+        <item quantity="other">%d items need a look.</item>
+    </plurals>
+    <string name="imp_view_report">View report</string>
+</resources>

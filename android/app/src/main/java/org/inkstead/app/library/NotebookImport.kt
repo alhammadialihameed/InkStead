@@ -77,27 +77,30 @@ object NotebookFiles {
     /** What was imported and what was not, one line each. */
     fun summary(res: Resources, report: NotebookImportReport): String {
         val lines = mutableListOf(res.getString(R.string.nbi_summary, report.title, report.pages, report.strokes))
-        for (issue in report.issues) {
-            val id = when (issue.code) {
-                "shape-as-ink" -> R.string.nbi_shape_as_ink
-                "shape-fill" -> R.string.nbi_shape_fill
-                "unknown-element" -> R.string.nbi_unknown_element
-                "unreadable-stroke" -> R.string.nbi_unreadable_stroke
-                "image-format" -> R.string.nbi_image_format
-                "missing-attachment" -> R.string.nbi_missing_attachment
-                "audio" -> R.string.nbi_audio
-                "text-style" -> R.string.nbi_text_style
-                "template" -> R.string.nbi_template
-                "pdf-split" -> R.string.nbi_pdf_split
-                "pdf-page-repeated" -> R.string.nbi_pdf_page_repeated
-                else -> R.string.nbi_other
-            }
-            var line = res.getString(id, issue.count)
-            if (issue.pages.isNotEmpty()) {
-                line += " " + res.getString(R.string.nbi_pages, issue.pages.joinToString(", "))
-            }
-            lines += line
-        }
+        report.issues.mapTo(lines) { issueLine(res, it) }
         return lines.joinToString("\n")
+    }
+
+    /** One issue of a notebook import, with its pages: "Shapes turned into lines: 3 (pages 2, 5)". */
+    fun issueLine(res: Resources, issue: NotebookImportIssue): String {
+        val id = when (issue.code) {
+            "shape-as-ink" -> R.string.nbi_shape_as_ink
+            "shape-fill" -> R.string.nbi_shape_fill
+            "unknown-element" -> R.string.nbi_unknown_element
+            "unreadable-stroke" -> R.string.nbi_unreadable_stroke
+            "image-format" -> R.string.nbi_image_format
+            "missing-attachment" -> R.string.nbi_missing_attachment
+            "audio" -> R.string.nbi_audio
+            "text-style" -> R.string.nbi_text_style
+            "template" -> R.string.nbi_template
+            "pdf-split" -> R.string.nbi_pdf_split
+            "pdf-page-repeated" -> R.string.nbi_pdf_page_repeated
+            else -> R.string.nbi_other
+        }
+        var line = res.getString(id, issue.count)
+        if (issue.pages.isNotEmpty()) {
+            line += " " + res.getString(R.string.nbi_pages, issue.pages.joinToString(", "))
+        }
+        return line
     }
 }

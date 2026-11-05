@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.library
+
+import org.inkstead.app.exchange.ImportFinding
+import org.inkstead.app.exchange.ImportReport
+
+/*
+ * The logic behind the empty library and the import sheet of flow 1 (Empty library A1, Choose
+ * app A1, Choose backup A1, Importing A2, Report A2): which apps the sheet lists, the search over
+ * them, the "Get started" checklist, the progress line and what the report counts. No Android
+ * here, so it is tested on the JVM; the words live in the string files.
+ */
+
+/** How an app's export is picked and read. */
+enum class ImportPick {
+    /** Files, read one by one like the library's Import always did (notebooks, PDFs, anything). */
+    Files,
+
+    /** A folder of Markdown notes, read by the core as a vault. */
+    Folder,
+
+    /** An Evernote `.enex` or a OneNote `.one`, `.onepkg` or `.mht`, one core import each. */
+    AppExport,
+
+    /** An Inkstead `.zip` from Export library or Export folder. */
+    Archive,
+}
+
+/** What an import needs from this build. */
+enum class ImportNeeds { Nothing, NotebookImporter, Exchange }
+
+/**
+ * The apps of the import sheet, in the order of the prototype's groups. [title] is the app's own
+ * name (not translated); [initial] fills its tile.
+ */
+enum class ImportApp(
+    val title: String,
+    val initial: String,
+    val group: ImportGroup,
+    val pick: ImportPick,
+    val needs: ImportNeeds,
+    /** MIME types for the document picker; empty for a folder. */
+    val types: List<String> = emptyList(),
+) {
+    Goodnotes("Goodnotes", "G", ImportGroup.Handwriting, ImportPick.Files, ImportNeeds.NotebookImporter, ANY),
+    Notability("Notability", "N", ImportGroup.Handwriting, ImportPick.Files, ImportNeeds.NotebookImporter, ANY),
+    OneNote("OneNote", "O", ImportGroup.Handwriting, ImportPick.AppExport, ImportNeeds.Exchange, ANY),
+    Noteful("Noteful", "N", ImportGroup.Handwriting, ImportPick.Files, ImportNeeds.Nothing, PDF),
+    StarNote("StarNote", "S", ImportGroup.Handwriting, ImportPick.Files, ImportNeeds.Nothing, PDF),
+    Obsidian("Obsidian", "O", ImportGroup.Text, ImportPick.Folder, ImportNeeds.Exchange),
+    Evernote("Evernote", "E", ImportGroup.Text, ImportPick.AppExport, ImportNeeds.Exchange, ANY),
+    Niman("Niman", "N", ImportGroup.Text, ImportPick.Folder, ImportNeeds.Exchange),
+    Other("Other files", "+", ImportGroup.Other, ImportPick.Files, ImportNeeds.Nothing),
+    Inkstead("Inkstead", "I", ImportGroup.Other, ImportPick.Archive, ImportNeeds.Exchange, ZIP),
+    ;
+
+    fun available(exchange: Boolean, notebookImporter: Boolean): Boolean = when (needs) {
+        ImportNeeds.Nothing -> true
+        ImportNeeds.NotebookImporter -> notebookImporter
+        ImportNeeds.Exchange -> exchange
+    }
+
+    /** What comes in: notebooks from the handwriting apps, even as PDFs (Noteful, StarNote). */
+    val bringsNotebooks: Boolean get() = group == ImportGroup.Handwriting
+}
+
+// Goodnotes, Notability, OneNote and Evernote files have no MIME type most file managers know.
+private val ANY = listOf("*/*")
+private val PDF = listOf("application/pdf")
+private val ZIP = listOf("application/zip", "application/x-zip-compressed")
+
+enum class ImportGroup { Handwriting, Text, Other }
+
+data class ImportAppGroup(val group: ImportGroup, val apps: List<ImportApp>)
+
+object ImportApps {
+    /**
+     * The groups with the apps whose name, what-line or accepts-line holds [query] (any case,
+     * spaces at the ends ignored); groups left empty are dropped. [words] gives an app's
+     * translated what-line and accepts-line.
+     */
+    fun groups(query: String, apps: List<ImportApp>, words: (ImportApp) -> String): List<ImportAppGroup> {
+        val needle = query.trim().lowercase()
+        fun matches(app: ImportApp) = needle.isEmpty() || (app.title + " " + words(app)).lowercase().contains(needle)
+        return ImportGroup.entries
+            .map { g -> ImportAppGroup(g, apps.filter { it.group == g && matches(it) }) }
+            .filter { it.apps.isNotEmpty() }
+    }
+}
+
+/**
+ * The "Get started" card of the empty library: where the library lives (done, it always lives
+ * somewhere), bring notes over, write a first page, and use the notes on other devices (done
+ * when sync or a cloud folder is on). Steps 2 and 3 are done once the library holds something,
+ * and then the card is no longer shown.
+ */
+data class GetStarted(val hasNotes: Boolean, val syncOrFolder: Boolean) {
+    val done: List<Boolean> get() = listOf(true, hasNotes, hasNotes, syncOrFolder)
+    val doneCount: Int get() = done.count { it }
+    val total: Int get() = done.size
+    val fraction: Float get() = doneCount.toFloat() / total
+}
+
+/** The progress of a running import, item by item. */
+data class ImportProgress(val done: Int, val total: Int) {
+    /** The item being read now, from 1: "Notebook 3 of 12". */
+    val current: Int get() = if (total <= 0) 0 else (done + 1).coerceAtMost(total)
+    val percent: Int get() = if (total <= 0) 0 else (done * 100 / total).coerceIn(0, 100)
+
+    /** One import call with no steps inside it: the line says "Reading the export" instead. */
+    val counted: Boolean get() = total > 1
+}
+
+/** What the report's headline counts. */
+enum class ImportUnit { Notebooks, Notes, Items }
+
+/** A number in the report's tiles and what it counts. */
+enum class StatKind { Notebooks, Notes, Items, Files, Pages, Strokes, Links }
+
+data class ImportStat(val kind: StatKind, val count: Int, val skipped: Int = 0)
+
+/**
+ * What an import brought in, from the core's reports: notebook imports ([notebooks]), the core's
+ * vault, archive and app-export imports ([exchange]) and plain files ([files]). [failed] are the
+ * names of files that could not be read at all.
+ */
+data class ImportOutcome(
+    val app: ImportApp,
+    /** The folder the import went into: the new folder of a core import, else where Import was. */
+    val folder: String,
+    val notebooks: List<NotebookImportReport> = emptyList(),
+    val exchange: List<ImportReport> = emptyList(),
+    /** Every item that came in, in order, for the shelf. */
+    val items: List<LibraryItem> = emptyList(),
+    /** Plain files copied as they are (not notebooks). */
+    val files: Int = 0,
+    val failed: List<String> = emptyList(),
+    /** Office files that could not be turned into PDFs, already as text; null when none. */
+    val officeNote: String? = null,
+) {
+    private val notes get() = exchange.sumOf { it.notes }
+    private val exchangeNotebooks get() = exchange.sumOf { it.notebooks }
+
+    val unit: ImportUnit
+        get() = when {
+            exchange.isNotEmpty() -> when {
+                exchangeNotebooks > 0 && notes == 0 -> ImportUnit.Notebooks
+                notes > 0 && exchangeNotebooks == 0 -> ImportUnit.Notes
+                else -> ImportUnit.Items
+            }
+            app.bringsNotebooks || (notebooks.isNotEmpty() && files == 0) -> ImportUnit.Notebooks
+            else -> ImportUnit.Items
+        }
+
+    /** The headline's number: "12 notebooks are here". */
+    val count: Int
+        get() = when {
+            exchange.isNotEmpty() -> when (unit) {
+                ImportUnit.Notebooks -> exchangeNotebooks
+                ImportUnit.Notes -> notes
+                ImportUnit.Items -> notes + exchangeNotebooks + exchange.sumOf { it.files }
+            }
+            else -> notebooks.size + files
+        }
+
+    val stats: List<ImportStat>
+        get() = buildList {
+            if (exchange.isNotEmpty()) {
+                add(ImportStat(StatKind.Notes, notes))
+                if (exchangeNotebooks > 0) add(ImportStat(StatKind.Notebooks, exchangeNotebooks))
+                add(ImportStat(StatKind.Files, exchange.sumOf { it.files }))
+                val links = exchange.sumOf { it.relinked }
+                if (links > 0) add(ImportStat(StatKind.Links, links))
+                return@buildList
+            }
+            if (unit == ImportUnit.Notebooks) {
+                add(ImportStat(StatKind.Notebooks, notebooks.size + files, failed.size))
+            } else {
+                add(ImportStat(StatKind.Items, notebooks.size + files, failed.size))
+            }
+            if (notebooks.isNotEmpty()) {
+                add(ImportStat(StatKind.Pages, notebooks.sumOf { it.pages }))
+                add(ImportStat(StatKind.Strokes, notebooks.sumOf { it.strokes }))
+            }
+        }
+
+    /** The core's findings of every vault, archive and app export, merged by kind. */
+    val findings: List<ImportFinding>
+        get() = exchange.flatMap { ImportFinding.list(it) }
+            .groupBy { it.id }
+            .map { (id, list) -> ImportFinding(id, list.sumOf { it.count }, list.flatMap { it.entries }) }
+
+    /** The notebooks that came over with something to look at. */
+    val notebooksWithIssues: List<NotebookImportReport> get() = notebooks.filter { it.issues.isNotEmpty() }
+
+    /** "N things need a look": one row per finding, per notebook with issues, for the failures and the Office files. */
+    val lookCount: Int
+        get() = findings.size + notebooksWithIssues.size + (if (failed.isNotEmpty()) 1 else 0) + (if (officeNote != null) 1 else 0)
+}

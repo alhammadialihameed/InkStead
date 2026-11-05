@@ -381,11 +381,13 @@ private val coverColors = listOf(
     InkTokens.Ink.inkBrown, InkTokens.Ink.inkPink, InkTokens.Ink.inkOlive, InkTokens.Ink.inkLightBlue,
 )
 
+/** The color of a notebook without a cover of its own, stable for its path. */
+internal fun plainCoverColor(item: LibraryItem): Color = coverColors[item.path.sumOf { it.code } % coverColors.size]
+
 /** A notebook without a cover of its own: a colored cover with its title on a white label. */
 @Composable
 private fun PlainCover(item: LibraryItem) {
-    val key = item.path.sumOf { it.code }
-    Box(Modifier.fillMaxSize().background(coverColors[key % coverColors.size])) {
+    Box(Modifier.fillMaxSize().background(plainCoverColor(item))) {
         Text(
             shownName(item),
             style = MaterialTheme.typography.labelMedium,

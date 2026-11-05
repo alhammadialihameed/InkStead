@@ -1,0 +1,408 @@
+{
+  "string": [
+    {
+      "name": "lib_quick_notebook_meta",
+      "value": "Pagina's voor de pen"
+    },
+    {
+      "name": "lib_quick_note",
+      "value": "Snelle notitie"
+    },
+    {
+      "name": "lib_quick_note_meta",
+      "value": "Eén pagina, meteen"
+    },
+    {
+      "name": "lib_quick_record",
+      "value": "Opnemen"
+    },
+    {
+      "name": "lib_quick_record_meta",
+      "value": "Geluid bij je notities"
+    },
+    {
+      "name": "lib_quick_import_meta",
+      "value": "Uit een andere app"
+    },
+    {
+      "name": "lib_start_title",
+      "value": "Aan de slag"
+    },
+    {
+      "name": "lib_start_done",
+      "value": "%1$d van %2$d klaar"
+    },
+    {
+      "name": "lib_start_place",
+      "value": "Kies waar je bibliotheek staat"
+    },
+    {
+      "name": "lib_start_place_tablet",
+      "value": "Op deze tablet"
+    },
+    {
+      "name": "lib_start_place_phone",
+      "value": "Op deze telefoon"
+    },
+    {
+      "name": "lib_start_import",
+      "value": "Haal je notities uit een andere app"
+    },
+    {
+      "name": "lib_start_write",
+      "value": "Schrijf je eerste pagina"
+    },
+    {
+      "name": "lib_start_write_meta",
+      "value": "Kies een papier en begin met de pen"
+    },
+    {
+      "name": "lib_start_write_button",
+      "value": "Beginnen"
+    },
+    {
+      "name": "lib_start_sync",
+      "value": "Gebruik je notities op andere apparaten"
+    },
+    {
+      "name": "lib_start_sync_meta",
+      "value": "Je eigen cloudmap, of Inkstead Sync"
+    },
+    {
+      "name": "lib_start_sync_button",
+      "value": "Instellen"
+    },
+    {
+      "name": "lib_step_done",
+      "value": "Klaar"
+    },
+    {
+      "name": "lib_step_open",
+      "value": "Nog niet gedaan"
+    },
+    {
+      "name": "lib_shelf_title",
+      "value": "Je plank is leeg"
+    },
+    {
+      "name": "lib_shelf_text",
+      "value": "Notitieboeken die je schrijft of meeneemt, komen hier te staan, nieuwste eerst."
+    },
+    {
+      "name": "lib_sort_last_edited",
+      "value": "Laatst bewerkt"
+    },
+    {
+      "name": "lib_sort_by",
+      "value": "Sorteren op %1$s"
+    },
+    {
+      "name": "lib_open",
+      "value": "%1$s openen"
+    },
+    {
+      "name": "imp_title",
+      "value": "Notities importeren"
+    },
+    {
+      "name": "imp_banner_title",
+      "value": "Neem je notities mee"
+    },
+    {
+      "name": "imp_banner_text",
+      "value": "Inkt blijft bewerkbaar waar de bron dat toelaat. Je originelen worden nooit gewijzigd."
+    },
+    {
+      "name": "imp_search_hint",
+      "value": "Zoek apps en bestandstypen"
+    },
+    {
+      "name": "imp_search_label",
+      "value": "Apps zoeken"
+    },
+    {
+      "name": "imp_no_match",
+      "value": "Nog geen app met die naam. Exporteer je notities als PDF of Markdown en kies Andere bestanden."
+    },
+    {
+      "name": "imp_group_handwriting",
+      "value": "Handschrift-apps"
+    },
+    {
+      "name": "imp_group_text",
+      "value": "Tekst en Markdown"
+    },
+    {
+      "name": "imp_group_other",
+      "value": "Al het andere"
+    },
+    {
+      "name": "imp_other_files",
+      "value": "Andere bestanden"
+    },
+    {
+      "name": "imp_what_goodnotes",
+      "value": "Notitieboeken met bewerkbare inkt"
+    },
+    {
+      "name": "imp_accepts_goodnotes",
+      "value": "Een of meer .goodnotes-bestanden"
+    },
+    {
+      "name": "imp_step1_goodnotes",
+      "value": "Open in Goodnotes Instellingen en dan Back-up."
+    },
+    {
+      "name": "imp_step2_goodnotes",
+      "value": "Kies een back-upmap en wacht tot die bijgewerkt is."
+    },
+    {
+      "name": "imp_what_notability",
+      "value": "Notities met inkt en geluid"
+    },
+    {
+      "name": "imp_accepts_notability",
+      "value": "Een of meer .note-bestanden"
+    },
+    {
+      "name": "imp_step1_notability",
+      "value": "Open in Notability Instellingen en dan Automatische back-up."
+    },
+    {
+      "name": "imp_step2_notability",
+      "value": "Kies een clouddienst en de .note-indeling."
+    },
+    {
+      "name": "imp_what_onenote",
+      "value": "Notitieblokken, pagina's en inkt"
+    },
+    {
+      "name": "imp_accepts_onenote",
+      "value": "Een .one-, .onepkg- of .mht-bestand"
+    },
+    {
+      "name": "imp_step1_onenote",
+      "value": "Kies in OneNote op een computer Bestand en dan Exporteren."
+    },
+    {
+      "name": "imp_step2_onenote",
+      "value": "Exporteer een sectie, een notitieblok of een pagina en zet het bestand in Bestanden."
+    },
+    {
+      "name": "imp_what_noteful",
+      "value": "Notitieboeken geëxporteerd als PDF"
+    },
+    {
+      "name": "imp_accepts_pdf",
+      "value": "Een of meer PDF-bestanden"
+    },
+    {
+      "name": "imp_step1_noteful",
+      "value": "Selecteer in Noteful notitieboeken en kies Exporteren als PDF."
+    },
+    {
+      "name": "imp_step2_noteful",
+      "value": "Bewaar ze in een map in Bestanden."
+    },
+    {
+      "name": "imp_step1_starnote",
+      "value": "Open in StarNote een notitieboek en kies Delen en dan PDF."
+    },
+    {
+      "name": "imp_step2_starnote",
+      "value": "Bewaar de bestanden in een map in Bestanden."
+    },
+    {
+      "name": "imp_what_obsidian",
+      "value": "Een kluis met Markdown-notities"
+    },
+    {
+      "name": "imp_accepts_obsidian",
+      "value": "Je kluismap"
+    },
+    {
+      "name": "imp_step1_obsidian",
+      "value": "Zoek je kluismap in Bestanden."
+    },
+    {
+      "name": "imp_step2_obsidian",
+      "value": "Links, tags en bijlagen blijven zoals ze zijn."
+    },
+    {
+      "name": "imp_what_niman",
+      "value": "Een map met Markdown-notities"
+    },
+    {
+      "name": "imp_accepts_niman",
+      "value": "De notitiemap van Niman"
+    },
+    {
+      "name": "imp_step1_niman",
+      "value": "Niman bewaart notities al als Markdown-bestanden."
+    },
+    {
+      "name": "imp_step2_niman",
+      "value": "Kies die map; er wordt niets gekopieerd tot je begint."
+    },
+    {
+      "name": "imp_what_evernote",
+      "value": "Notities uit een .enex-export"
+    },
+    {
+      "name": "imp_accepts_evernote",
+      "value": "Een of meer .enex-bestanden"
+    },
+    {
+      "name": "imp_step1_evernote",
+      "value": "Klik in Evernote op een computer met rechts op een notitieboek en kies Exporteren."
+    },
+    {
+      "name": "imp_step2_evernote",
+      "value": "Bewaar als .enex en zet het bestand in Bestanden."
+    },
+    {
+      "name": "imp_what_other",
+      "value": "PDF, ePub, afbeeldingen, Markdown, exports uit Apple Notities, Keep, Bear of Notion"
+    },
+    {
+      "name": "imp_accepts_other",
+      "value": "Een of meer bestanden"
+    },
+    {
+      "name": "imp_step1_other",
+      "value": "Exporteer uit de andere app als PDF, Markdown of HTML."
+    },
+    {
+      "name": "imp_step2_other",
+      "value": "Kies de bestanden hier."
+    },
+    {
+      "name": "imp_what_inkstead",
+      "value": "Een .zip uit Bibliotheek exporteren of Map exporteren"
+    },
+    {
+      "name": "imp_accepts_inkstead",
+      "value": "Een .zip-bestand van Inkstead"
+    },
+    {
+      "name": "imp_step1_inkstead",
+      "value": "Kies in Inkstead op het andere apparaat Importeren en dan Bibliotheek exporteren als .zip."
+    },
+    {
+      "name": "imp_step2_inkstead",
+      "value": "Zet de .zip in Bestanden en kies hem hier."
+    },
+    {
+      "name": "imp_get_out",
+      "value": "1. Haal je notities uit %1$s"
+    },
+    {
+      "name": "imp_choose_export",
+      "value": "2. Kies de export"
+    },
+    {
+      "name": "imp_choose_in_files",
+      "value": "Kiezen in Bestanden"
+    },
+    {
+      "name": "imp_change",
+      "value": "Wijzigen"
+    },
+    {
+      "name": "imp_start",
+      "value": "Import starten"
+    },
+    {
+      "name": "imp_importing",
+      "value": "Importeren"
+    },
+    {
+      "name": "imp_bringing_notebooks",
+      "value": "Je notitieboeken komen over"
+    },
+    {
+      "name": "imp_bringing_notes",
+      "value": "Je notities komen over"
+    },
+    {
+      "name": "imp_progress_notebook",
+      "value": "Notitieboek %1$d van %2$d"
+    },
+    {
+      "name": "imp_progress_file",
+      "value": "Bestand %1$d van %2$d"
+    },
+    {
+      "name": "imp_progress_reading",
+      "value": "De export wordt gelezen"
+    },
+    {
+      "name": "imp_progress_label",
+      "value": "Voortgang van de import"
+    },
+    {
+      "name": "imp_just_arrived",
+      "value": "Net binnen"
+    },
+    {
+      "name": "imp_more",
+      "value": "+%d meer"
+    },
+    {
+      "name": "imp_arrived",
+      "value": "%1$s is net binnen"
+    },
+    {
+      "name": "imp_report_from",
+      "value": "Uit %1$s geïmporteerd in de map “%2$s”."
+    },
+    {
+      "name": "imp_report_into",
+      "value": "Geïmporteerd in de map “%1$s”."
+    },
+    {
+      "name": "imp_stat_notebooks",
+      "value": "notitieboeken"
+    },
+    {
+      "name": "imp_stat_notebooks_skipped",
+      "value": "notitieboeken, %d overgeslagen"
+    },
+    {
+      "name": "imp_stat_items",
+      "value": "items"
+    },
+    {
+      "name": "imp_stat_items_skipped",
+      "value": "items, %d overgeslagen"
+    },
+    {
+      "name": "imp_stat_notes",
+      "value": "notities"
+    },
+    {
+      "name": "imp_stat_files",
+      "value": "afbeeldingen en bestanden"
+    },
+    {
+      "name": "imp_stat_pages",
+      "value": "pagina's, inkt bewaard als lijnen"
+    },
+    {
+      "name": "imp_stat_strokes",
+      "value": "inktlijnen"
+    },
+    {
+      "name": "imp_stat_links",
+      "value": "links bijgewerkt"
+    },
+    {
+      "name": "imp_failed_title",
+      "value": "Kon niet worden geïmporteerd"
+    },
+    {
+      "name": "imp_view_report",
+      "value": "Verslag bekijken"
+    }
+  ]
+}

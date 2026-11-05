@@ -1,0 +1,408 @@
+{
+  "string": [
+    {
+      "name": "lib_quick_notebook_meta",
+      "value": "صفحات للقلم"
+    },
+    {
+      "name": "lib_quick_note",
+      "value": "ملاحظة سريعة"
+    },
+    {
+      "name": "lib_quick_note_meta",
+      "value": "صفحة واحدة، الآن"
+    },
+    {
+      "name": "lib_quick_record",
+      "value": "تسجيل"
+    },
+    {
+      "name": "lib_quick_record_meta",
+      "value": "صوت مع ملاحظاتك"
+    },
+    {
+      "name": "lib_quick_import_meta",
+      "value": "من تطبيق آخر"
+    },
+    {
+      "name": "lib_start_title",
+      "value": "لنبدأ"
+    },
+    {
+      "name": "lib_start_done",
+      "value": "أُنجز %1$d من %2$d"
+    },
+    {
+      "name": "lib_start_place",
+      "value": "اختر أين تعيش مكتبتك"
+    },
+    {
+      "name": "lib_start_place_tablet",
+      "value": "على هذا الجهاز اللوحي"
+    },
+    {
+      "name": "lib_start_place_phone",
+      "value": "على هذا الهاتف"
+    },
+    {
+      "name": "lib_start_import",
+      "value": "انقل ملاحظاتك من تطبيق آخر"
+    },
+    {
+      "name": "lib_start_write",
+      "value": "اكتب صفحتك الأولى"
+    },
+    {
+      "name": "lib_start_write_meta",
+      "value": "اختر ورقًا وابدأ بالقلم"
+    },
+    {
+      "name": "lib_start_write_button",
+      "value": "ابدأ"
+    },
+    {
+      "name": "lib_start_sync",
+      "value": "استخدم ملاحظاتك على أجهزة أخرى"
+    },
+    {
+      "name": "lib_start_sync_meta",
+      "value": "مجلدك السحابي الخاص، أو مزامنة Inkstead"
+    },
+    {
+      "name": "lib_start_sync_button",
+      "value": "إعداد"
+    },
+    {
+      "name": "lib_step_done",
+      "value": "تم"
+    },
+    {
+      "name": "lib_step_open",
+      "value": "لم يتم بعد"
+    },
+    {
+      "name": "lib_shelf_title",
+      "value": "رفّك فارغ"
+    },
+    {
+      "name": "lib_shelf_text",
+      "value": "الدفاتر التي تكتبها أو تنقلها تظهر هنا، الأحدث أولًا."
+    },
+    {
+      "name": "lib_sort_last_edited",
+      "value": "آخر تعديل"
+    },
+    {
+      "name": "lib_sort_by",
+      "value": "الترتيب حسب %1$s"
+    },
+    {
+      "name": "lib_open",
+      "value": "فتح %1$s"
+    },
+    {
+      "name": "imp_title",
+      "value": "استيراد الملاحظات"
+    },
+    {
+      "name": "imp_banner_title",
+      "value": "خذ ملاحظاتك معك"
+    },
+    {
+      "name": "imp_banner_text",
+      "value": "يبقى الحبر قابلًا للتحرير حيث يسمح المصدر بذلك. لا تتغير ملفاتك الأصلية أبدًا."
+    },
+    {
+      "name": "imp_search_hint",
+      "value": "ابحث في التطبيقات وأنواع الملفات"
+    },
+    {
+      "name": "imp_search_label",
+      "value": "البحث في التطبيقات"
+    },
+    {
+      "name": "imp_no_match",
+      "value": "لا يوجد تطبيق بهذا الاسم بعد. صدّر ملاحظاتك بصيغة PDF أو Markdown واختر ملفات أخرى."
+    },
+    {
+      "name": "imp_group_handwriting",
+      "value": "تطبيقات الكتابة اليدوية"
+    },
+    {
+      "name": "imp_group_text",
+      "value": "النصوص وMarkdown"
+    },
+    {
+      "name": "imp_group_other",
+      "value": "أي شيء آخر"
+    },
+    {
+      "name": "imp_other_files",
+      "value": "ملفات أخرى"
+    },
+    {
+      "name": "imp_what_goodnotes",
+      "value": "دفاتر بحبر قابل للتحرير"
+    },
+    {
+      "name": "imp_accepts_goodnotes",
+      "value": "ملف ‎.goodnotes واحد أو أكثر"
+    },
+    {
+      "name": "imp_step1_goodnotes",
+      "value": "في Goodnotes، افتح الإعدادات ثم النسخ الاحتياطي."
+    },
+    {
+      "name": "imp_step2_goodnotes",
+      "value": "اختر مجلدًا للنسخ الاحتياطي وانتظر حتى يكتمل تحديثه."
+    },
+    {
+      "name": "imp_what_notability",
+      "value": "ملاحظات بالحبر والصوت"
+    },
+    {
+      "name": "imp_accepts_notability",
+      "value": "ملف ‎.note واحد أو أكثر"
+    },
+    {
+      "name": "imp_step1_notability",
+      "value": "في Notability، افتح الإعدادات ثم النسخ الاحتياطي التلقائي."
+    },
+    {
+      "name": "imp_step2_notability",
+      "value": "اختر خدمة سحابية وصيغة ‎.note."
+    },
+    {
+      "name": "imp_what_onenote",
+      "value": "دفاتر وصفحات وحبر"
+    },
+    {
+      "name": "imp_accepts_onenote",
+      "value": "ملف ‎.one أو ‎.onepkg أو ‎.mht"
+    },
+    {
+      "name": "imp_step1_onenote",
+      "value": "في OneNote على الحاسوب، اختر ملف ثم تصدير."
+    },
+    {
+      "name": "imp_step2_onenote",
+      "value": "صدّر قسمًا أو دفترًا أو صفحة، وضع الملف في الملفات."
+    },
+    {
+      "name": "imp_what_noteful",
+      "value": "دفاتر مصدَّرة بصيغة PDF"
+    },
+    {
+      "name": "imp_accepts_pdf",
+      "value": "ملف PDF واحد أو أكثر"
+    },
+    {
+      "name": "imp_step1_noteful",
+      "value": "في Noteful، حدد الدفاتر واختر التصدير بصيغة PDF."
+    },
+    {
+      "name": "imp_step2_noteful",
+      "value": "احفظها في مجلد في الملفات."
+    },
+    {
+      "name": "imp_step1_starnote",
+      "value": "في StarNote، افتح دفترًا واختر مشاركة ثم PDF."
+    },
+    {
+      "name": "imp_step2_starnote",
+      "value": "احفظ الملفات في مجلد في الملفات."
+    },
+    {
+      "name": "imp_what_obsidian",
+      "value": "خزنة من ملاحظات Markdown"
+    },
+    {
+      "name": "imp_accepts_obsidian",
+      "value": "مجلد خزنتك"
+    },
+    {
+      "name": "imp_step1_obsidian",
+      "value": "اعثر على مجلد خزنتك في الملفات."
+    },
+    {
+      "name": "imp_step2_obsidian",
+      "value": "تبقى الروابط والوسوم والمرفقات كما هي."
+    },
+    {
+      "name": "imp_what_niman",
+      "value": "مجلد من ملاحظات Markdown"
+    },
+    {
+      "name": "imp_accepts_niman",
+      "value": "مجلد ملاحظات Niman"
+    },
+    {
+      "name": "imp_step1_niman",
+      "value": "يحفظ Niman الملاحظات أصلًا كملفات Markdown."
+    },
+    {
+      "name": "imp_step2_niman",
+      "value": "اختر ذلك المجلد؛ لا يُنسخ شيء حتى تبدأ."
+    },
+    {
+      "name": "imp_what_evernote",
+      "value": "ملاحظات من تصدير ‎.enex"
+    },
+    {
+      "name": "imp_accepts_evernote",
+      "value": "ملف ‎.enex واحد أو أكثر"
+    },
+    {
+      "name": "imp_step1_evernote",
+      "value": "في Evernote على الحاسوب، انقر بالزر الأيمن على دفتر واختر تصدير."
+    },
+    {
+      "name": "imp_step2_evernote",
+      "value": "احفظه بصيغة ‎.enex وضع الملف في الملفات."
+    },
+    {
+      "name": "imp_what_other",
+      "value": "PDF وePub والصور وMarkdown وتصديرات Apple Notes وKeep وBear وNotion"
+    },
+    {
+      "name": "imp_accepts_other",
+      "value": "ملف واحد أو أكثر"
+    },
+    {
+      "name": "imp_step1_other",
+      "value": "صدّر من التطبيق الآخر بصيغة PDF أو Markdown أو HTML."
+    },
+    {
+      "name": "imp_step2_other",
+      "value": "اختر الملفات هنا."
+    },
+    {
+      "name": "imp_what_inkstead",
+      "value": "ملف ‎.zip من تصدير المكتبة أو تصدير المجلد"
+    },
+    {
+      "name": "imp_accepts_inkstead",
+      "value": "ملف ‎.zip من Inkstead"
+    },
+    {
+      "name": "imp_step1_inkstead",
+      "value": "في Inkstead على الجهاز الآخر، اختر استيراد ثم تصدير المكتبة بصيغة ‎.zip."
+    },
+    {
+      "name": "imp_step2_inkstead",
+      "value": "ضع ملف ‎.zip في الملفات واختره هنا."
+    },
+    {
+      "name": "imp_get_out",
+      "value": "١. أخرج ملاحظاتك من %1$s"
+    },
+    {
+      "name": "imp_choose_export",
+      "value": "٢. اختر التصدير"
+    },
+    {
+      "name": "imp_choose_in_files",
+      "value": "اختر من الملفات"
+    },
+    {
+      "name": "imp_change",
+      "value": "تغيير"
+    },
+    {
+      "name": "imp_start",
+      "value": "بدء الاستيراد"
+    },
+    {
+      "name": "imp_importing",
+      "value": "جارٍ الاستيراد"
+    },
+    {
+      "name": "imp_bringing_notebooks",
+      "value": "ننقل دفاترك"
+    },
+    {
+      "name": "imp_bringing_notes",
+      "value": "ننقل ملاحظاتك"
+    },
+    {
+      "name": "imp_progress_notebook",
+      "value": "الدفتر %1$d من %2$d"
+    },
+    {
+      "name": "imp_progress_file",
+      "value": "الملف %1$d من %2$d"
+    },
+    {
+      "name": "imp_progress_reading",
+      "value": "نقرأ التصدير"
+    },
+    {
+      "name": "imp_progress_label",
+      "value": "تقدم الاستيراد"
+    },
+    {
+      "name": "imp_just_arrived",
+      "value": "وصل للتو"
+    },
+    {
+      "name": "imp_more",
+      "value": "+%d أخرى"
+    },
+    {
+      "name": "imp_arrived",
+      "value": "وصل %1$s للتو"
+    },
+    {
+      "name": "imp_report_from",
+      "value": "استُورد من %1$s إلى المجلد «%2$s»."
+    },
+    {
+      "name": "imp_report_into",
+      "value": "استُورد إلى المجلد «%1$s»."
+    },
+    {
+      "name": "imp_stat_notebooks",
+      "value": "دفاتر"
+    },
+    {
+      "name": "imp_stat_notebooks_skipped",
+      "value": "دفاتر، تُخطي %d"
+    },
+    {
+      "name": "imp_stat_items",
+      "value": "عناصر"
+    },
+    {
+      "name": "imp_stat_items_skipped",
+      "value": "عناصر، تُخطي %d"
+    },
+    {
+      "name": "imp_stat_notes",
+      "value": "ملاحظات"
+    },
+    {
+      "name": "imp_stat_files",
+      "value": "صور وملفات"
+    },
+    {
+      "name": "imp_stat_pages",
+      "value": "صفحات، والحبر محفوظ كخطوط"
+    },
+    {
+      "name": "imp_stat_strokes",
+      "value": "خطوط حبر"
+    },
+    {
+      "name": "imp_stat_links",
+      "value": "روابط محدَّثة"
+    },
+    {
+      "name": "imp_failed_title",
+      "value": "تعذّر استيرادها"
+    },
+    {
+      "name": "imp_view_report",
+      "value": "عرض التقرير"
+    }
+  ]
+}

@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Flow 1: the empty library, the import sheet and the library's home. -->
+<resources>
+    <string name="lib_quick_notebook_meta">صفحات للقلم</string>
+    <string name="lib_quick_note">ملاحظة سريعة</string>
+    <string name="lib_quick_note_meta">صفحة واحدة، الآن</string>
+    <string name="lib_quick_record">تسجيل</string>
+    <string name="lib_quick_record_meta">صوت مع ملاحظاتك</string>
+    <string name="lib_quick_import_meta">من تطبيق آخر</string>
+    <string name="lib_start_title">لنبدأ</string>
+    <string name="lib_start_done">أُنجز %1$d من %2$d</string>
+    <string name="lib_start_place">اختر أين تعيش مكتبتك</string>
+    <string name="lib_start_place_tablet">على هذا الجهاز اللوحي</string>
+    <string name="lib_start_place_phone">على هذا الهاتف</string>
+    <string name="lib_start_import">انقل ملاحظاتك من تطبيق آخر</string>
+    <plurals name="lib_start_import_meta">
+        <item quantity="zero">%1$s</item>
+        <item quantity="one">%1$s وتطبيق آخر</item>
+        <item quantity="two">%1$s وتطبيقان آخران</item>
+        <item quantity="few">%1$s و%2$d تطبيقات أخرى</item>
+        <item quantity="many">%1$s و%2$d تطبيقًا آخر</item>
+        <item quantity="other">%1$s و%2$d تطبيق آخر</item>
+    </plurals>
+    <string name="lib_start_write">اكتب صفحتك الأولى</string>
+    <string name="lib_start_write_meta">اختر ورقًا وابدأ بالقلم</string>
+    <string name="lib_start_write_button">ابدأ</string>
+    <string name="lib_start_sync">استخدم ملاحظاتك على أجهزة أخرى</string>
+    <string name="lib_start_sync_meta">مجلدك السحابي الخاص، أو مزامنة Inkstead</string>
+    <string name="lib_start_sync_button">إعداد</string>
+    <string name="lib_step_done">تم</string>
+    <string name="lib_step_open">لم يتم بعد</string>
+    <string name="lib_shelf_title">رفّك فارغ</string>
+    <string name="lib_shelf_text">الدفاتر التي تكتبها أو تنقلها تظهر هنا، الأحدث أولًا.</string>
+    <plurals name="lib_shown_all">
+        <item quantity="zero">كل الملاحظات، لا شيء معروض</item>
+        <item quantity="one">كل الملاحظات، عنصر واحد معروض</item>
+        <item quantity="two">كل الملاحظات، عنصران معروضان</item>
+        <item quantity="few">كل الملاحظات، %d عناصر معروضة</item>
+        <item quantity="many">كل الملاحظات، %d عنصرًا معروضًا</item>
+        <item quantity="other">كل الملاحظات، %d عنصر معروض</item>
+    </plurals>
+    <plurals name="lib_shown_folder">
+        <item quantity="zero">في هذا المجلد، لا شيء معروض</item>
+        <item quantity="one">في هذا المجلد، عنصر واحد معروض</item>
+        <item quantity="two">في هذا المجلد، عنصران معروضان</item>
+        <item quantity="few">في هذا المجلد، %d عناصر معروضة</item>
+        <item quantity="many">في هذا المجلد، %d عنصرًا معروضًا</item>
+        <item quantity="other">في هذا المجلد، %d عنصر معروض</item>
+    </plurals>
+    <string name="lib_sort_last_edited">آخر تعديل</string>
+    <string name="lib_sort_by">الترتيب حسب %1$s</string>
+    <string name="lib_open">فتح %1$s</string>
+
+    <string name="imp_title">استيراد الملاحظات</string>
+    <string name="imp_banner_title">خذ ملاحظاتك معك</string>
+    <string name="imp_banner_text">يبقى الحبر قابلًا للتحرير حيث يسمح المصدر بذلك. لا تتغير ملفاتك الأصلية أبدًا.</string>
+    <string name="imp_search_hint">ابحث في التطبيقات وأنواع الملفات</string>
+    <string name="imp_search_label">البحث في التطبيقات</string>
+    <string name="imp_no_match">لا يوجد تطبيق بهذا الاسم بعد. صدّر ملاحظاتك بصيغة PDF أو Markdown واختر ملفات أخرى.</string>
+    <string name="imp_group_handwriting">تطبيقات الكتابة اليدوية</string>
+    <string name="imp_group_text">النصوص وMarkdown</string>
+    <string name="imp_group_other">أي شيء آخر</string>
+    <string name="imp_other_files">ملفات أخرى</string>
+
+    <string name="imp_what_goodnotes">دفاتر بحبر قابل للتحرير</string>
+    <string name="imp_accepts_goodnotes">ملف ‎.goodnotes واحد أو أكثر</string>
+    <string name="imp_step1_goodnotes">في Goodnotes، افتح الإعدادات ثم النسخ الاحتياطي.</string>
+    <string name="imp_step2_goodnotes">اختر مجلدًا للنسخ الاحتياطي وانتظر حتى يكتمل تحديثه.</string>
+    <string name="imp_what_notability">ملاحظات بالحبر والصوت</string>
+    <string name="imp_accepts_notability">ملف ‎.note واحد أو أكثر</string>
+    <string name="imp_step1_notability">في Notability، افتح الإعدادات ثم النسخ الاحتياطي التلقائي.</string>
+    <string name="imp_step2_notability">اختر خدمة سحابية وصيغة ‎.note.</string>
+    <string name="imp_what_onenote">دفاتر وصفحات وحبر</string>
+    <string name="imp_accepts_onenote">ملف ‎.one أو ‎.onepkg أو ‎.mht</string>
+    <string name="imp_step1_onenote">في OneNote على الحاسوب، اختر ملف ثم تصدير.</string>
+    <string name="imp_step2_onenote">صدّر قسمًا أو دفترًا أو صفحة، وضع الملف في الملفات.</string>
+    <string name="imp_what_noteful">دفاتر مصدَّرة بصيغة PDF</string>
+    <string name="imp_accepts_pdf">ملف PDF واحد أو أكثر</string>
+    <string name="imp_step1_noteful">في Noteful، حدد الدفاتر واختر التصدير بصيغة PDF.</string>
+    <string name="imp_step2_noteful">احفظها في مجلد في الملفات.</string>
+    <string name="imp_step1_starnote">في StarNote، افتح دفترًا واختر مشاركة ثم PDF.</string>
+    <string name="imp_step2_starnote">احفظ الملفات في مجلد في الملفات.</string>
+    <string name="imp_what_obsidian">خزنة من ملاحظات Markdown</string>
+    <string name="imp_accepts_obsidian">مجلد خزنتك</string>
+    <string name="imp_step1_obsidian">اعثر على مجلد خزنتك في الملفات.</string>
+    <string name="imp_step2_obsidian">تبقى الروابط والوسوم والمرفقات كما هي.</string>
+    <string name="imp_what_niman">مجلد من ملاحظات Markdown</string>
+    <string name="imp_accepts_niman">مجلد ملاحظات Niman</string>
+    <string name="imp_step1_niman">يحفظ Niman الملاحظات أصلًا كملفات Markdown.</string>
+    <string name="imp_step2_niman">اختر ذلك المجلد؛ لا يُنسخ شيء حتى تبدأ.</string>
+    <string name="imp_what_evernote">ملاحظات من تصدير ‎.enex</string>
+    <string name="imp_accepts_evernote">ملف ‎.enex واحد أو أكثر</string>
+    <string name="imp_step1_evernote">في Evernote على الحاسوب، انقر بالزر الأيمن على دفتر واختر تصدير.</string>
+    <string name="imp_step2_evernote">احفظه بصيغة ‎.enex وضع الملف في الملفات.</string>
+    <string name="imp_what_other">PDF وePub والصور وMarkdown وتصديرات Apple Notes وKeep وBear وNotion</string>
+    <string name="imp_accepts_other">ملف واحد أو أكثر</string>
+    <string name="imp_step1_other">صدّر من التطبيق الآخر بصيغة PDF أو Markdown أو HTML.</string>
+    <string name="imp_step2_other">اختر الملفات هنا.</string>
+    <string name="imp_what_inkstead">ملف ‎.zip من تصدير المكتبة أو تصدير المجلد</string>
+    <string name="imp_accepts_inkstead">ملف ‎.zip من Inkstead</string>
+    <string name="imp_step1_inkstead">في Inkstead على الجهاز الآخر، اختر استيراد ثم تصدير المكتبة بصيغة ‎.zip.</string>
+    <string name="imp_step2_inkstead">ضع ملف ‎.zip في الملفات واختره هنا.</string>
+
+    <string name="imp_get_out">١. أخرج ملاحظاتك من %1$s</string>
+    <string name="imp_choose_export">٢. اختر التصدير</string>
+    <string name="imp_choose_in_files">اختر من الملفات</string>
+    <string name="imp_change">تغيير</string>
+    <string name="imp_start">بدء الاستيراد</string>
+    <plurals name="imp_picked_files">
+        <item quantity="zero">لا ملفات</item>
+        <item quantity="one">ملف واحد</item>
+        <item quantity="two">ملفان</item>
+        <item quantity="few">%d ملفات</item>
+        <item quantity="many">%d ملفًا</item>
+        <item quantity="other">%d ملف</item>
+    </plurals>
+
+    <string name="imp_importing">جارٍ الاستيراد</string>
+    <string name="imp_bringing_notebooks">ننقل دفاترك</string>
+    <string name="imp_bringing_notes">ننقل ملاحظاتك</string>
+    <string name="imp_progress_notebook">الدفتر %1$d من %2$d</string>
+    <string name="imp_progress_file">الملف %1$d من %2$d</string>
+    <string name="imp_progress_reading">نقرأ التصدير</string>
+    <string name="imp_progress_label">تقدم الاستيراد</string>
+    <string name="imp_just_arrived">وصل للتو</string>
+    <string name="imp_more">+%d أخرى</string>
+    <string name="imp_arrived">وصل %1$s للتو</string>
+    <plurals name="imp_tile_of_notebooks">
+        <item quantity="zero">من أصل لا دفاتر</item>
+        <item quantity="one">من أصل دفتر واحد</item>
+        <item quantity="two">من أصل دفترين</item>
+        <item quantity="few">من أصل %d دفاتر</item>
+        <item quantity="many">من أصل %d دفترًا</item>
+        <item quantity="other">من أصل %d دفتر</item>
+    </plurals>
+    <plurals name="imp_tile_of_files">
+        <item quantity="zero">من أصل لا ملفات</item>
+        <item quantity="one">من أصل ملف واحد</item>
+        <item quantity="two">من أصل ملفين</item>
+        <item quantity="few">من أصل %d ملفات</item>
+        <item quantity="many">من أصل %d ملفًا</item>
+        <item quantity="other">من أصل %d ملف</item>
+    </plurals>
+
+    <plurals name="imp_report_notebooks">
+        <item quantity="zero">لم يصل أي دفتر</item>
+        <item quantity="one">وصل دفتر واحد</item>
+        <item quantity="two">وصل دفتران</item>
+        <item quantity="few">وصلت %d دفاتر</item>
+        <item quantity="many">وصل %d دفترًا</item>
+        <item quantity="other">وصل %d دفتر</item>
+    </plurals>
+    <plurals name="imp_report_notes">
+        <item quantity="zero">لم تصل أي ملاحظة</item>
+        <item quantity="one">وصلت ملاحظة واحدة</item>
+        <item quantity="two">وصلت ملاحظتان</item>
+        <item quantity="few">وصلت %d ملاحظات</item>
+        <item quantity="many">وصلت %d ملاحظة</item>
+        <item quantity="other">وصلت %d ملاحظة</item>
+    </plurals>
+    <plurals name="imp_report_items">
+        <item quantity="zero">لم يصل أي عنصر</item>
+        <item quantity="one">وصل عنصر واحد</item>
+        <item quantity="two">وصل عنصران</item>
+        <item quantity="few">وصلت %d عناصر</item>
+        <item quantity="many">وصل %d عنصرًا</item>
+        <item quantity="other">وصل %d عنصر</item>
+    </plurals>
+    <string name="imp_report_from">استُورد من %1$s إلى المجلد «%2$s».</string>
+    <string name="imp_report_into">استُورد إلى المجلد «%1$s».</string>
+    <string name="imp_stat_notebooks">دفاتر</string>
+    <string name="imp_stat_notebooks_skipped">دفاتر، تُخطي %d</string>
+    <string name="imp_stat_items">عناصر</string>
+    <string name="imp_stat_items_skipped">عناصر، تُخطي %d</string>
+    <string name="imp_stat_notes">ملاحظات</string>
+    <string name="imp_stat_files">صور وملفات</string>
+    <string name="imp_stat_pages">صفحات، والحبر محفوظ كخطوط</string>
+    <string name="imp_stat_strokes">خطوط حبر</string>
+    <string name="imp_stat_links">روابط محدَّثة</string>
+    <plurals name="imp_report_look">
+        <item quantity="zero">لا شيء يحتاج إلى مراجعة</item>
+        <item quantity="one">أمر واحد يحتاج إلى مراجعة</item>
+        <item quantity="two">أمران يحتاجان إلى مراجعة</item>
+        <item quantity="few">%d أمور تحتاج إلى مراجعة</item>
+        <item quantity="many">%d أمرًا يحتاج إلى مراجعة</item>
+        <item quantity="other">%d أمر يحتاج إلى مراجعة</item>
+    </plurals>
+    <string name="imp_failed_title">تعذّر استيرادها</string>
+    <plurals name="imp_toast_notebooks">
+        <item quantity="zero">لم يُستورد أي دفتر.</item>
+        <item quantity="one">استُورد دفتر واحد.</item>
+        <item quantity="two">استُورد دفتران.</item>
+        <item quantity="few">استُوردت %d دفاتر.</item>
+        <item quantity="many">استُورد %d دفترًا.</item>
+        <item quantity="other">استُورد %d دفتر.</item>
+    </plurals>
+    <plurals name="imp_toast_notes">
+        <item quantity="zero">لم تُستورد أي ملاحظة.</item>
+        <item quantity="one">استُوردت ملاحظة واحدة.</item>
+        <item quantity="two">استُوردت ملاحظتان.</item>
+        <item quantity="few">استُوردت %d ملاحظات.</item>
+        <item quantity="many">استُوردت %d ملاحظة.</item>
+        <item quantity="other">استُوردت %d ملاحظة.</item>
+    </plurals>
+    <plurals name="imp_toast_items">
+        <item quantity="zero">لم يُستورد أي عنصر.</item>
+        <item quantity="one">استُورد عنصر واحد.</item>
+        <item quantity="two">استُورد عنصران.</item>
+        <item quantity="few">استُوردت %d عناصر.</item>
+        <item quantity="many">استُورد %d عنصرًا.</item>
+        <item quantity="other">استُورد %d عنصر.</item>
+    </plurals>
+    <plurals name="imp_toast_look">
+        <item quantity="zero">لا شيء يحتاج إلى مراجعة.</item>
+        <item quantity="one">عنصر واحد يحتاج إلى مراجعة.</item>
+        <item quantity="two">عنصران يحتاجان إلى مراجعة.</item>
+        <item quantity="few">%d عناصر تحتاج إلى مراجعة.</item>
+        <item quantity="many">%d عنصرًا يحتاج إلى مراجعة.</item>
+        <item quantity="other">%d عنصر يحتاج إلى مراجعة.</item>
+    </plurals>
+    <string name="imp_view_report">عرض التقرير</string>
+</resources>

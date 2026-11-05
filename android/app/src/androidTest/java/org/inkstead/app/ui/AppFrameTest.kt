@@ -5,6 +5,7 @@ package org.inkstead.app.ui
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -78,6 +79,26 @@ class AppFrameTest {
         compose.onNodeWithTag("settingsGroup-About").performScrollTo().performClick()
         waitForTag("coreVersion")
         compose.onNodeWithTag("coreVersion").assertTextContains("9.9.9")
+    }
+
+    @Test
+    fun emptyLibraryOpensTheImportSheetAndItsSearchFilters() {
+        tablet()
+        waitForTag("getStarted")
+        compose.onNodeWithText("1 of 4 done").assertIsDisplayed()
+        compose.onNodeWithTag("quickImport").performClick()
+        waitForTag("importSheet")
+        compose.onNodeWithText("Import notes").assertIsDisplayed()
+        compose.onNodeWithTag("importSearch").performTextInput("nothing like this")
+        waitForTag("importNoMatch")
+        compose.onNodeWithTag("importSearch").performTextReplacement("pdf")
+        waitForTag("importApp-Noteful")
+        compose.onNodeWithTag("importApp-Noteful").performClick()
+        waitForTag("importChoose")
+        compose.onNodeWithText("One or more PDF files").assertIsDisplayed()
+        compose.onNodeWithTag("importStart").assertIsNotEnabled()
+        compose.onNodeWithTag("importBack").performClick()
+        waitForTag("importApp-StarNote")
     }
 
     @Test

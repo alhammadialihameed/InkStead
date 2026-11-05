@@ -44,13 +44,16 @@ const ISSUE_KEYS: Record<string, string> = {
 /** What was imported and what was not, one line each. */
 export function notebookSummary(rm: resourceManager.ResourceManager, r: NotebookImport): string {
   const lines: string[] = [rm.getStringByNameSync('nbi_summary', r.title, r.pages, r.strokes)];
-  r.issues.forEach((issue: NotebookIssue) => {
-    const key = ISSUE_KEYS[issue.code] ?? 'nbi_other';
-    let line = rm.getStringByNameSync(key, issue.count);
-    if (issue.pages.length > 0) {
-      line += ' ' + rm.getStringByNameSync('nbi_pages', issue.pages.join(', '));
-    }
-    lines.push(line);
-  });
+  r.issues.forEach((issue: NotebookIssue) => lines.push(issueLine(rm, issue)));
   return lines.join('\n');
+}
+
+/** One issue of a notebook import, with its pages: "Shapes turned into lines: 3 (pages 2, 5)". */
+export function issueLine(rm: resourceManager.ResourceManager, issue: NotebookIssue): string {
+  const key = ISSUE_KEYS[issue.code] ?? 'nbi_other';
+  let line = rm.getStringByNameSync(key, issue.count);
+  if (issue.pages.length > 0) {
+    line += ' ' + rm.getStringByNameSync('nbi_pages', issue.pages.join(', '));
+  }
+  return line;
 }

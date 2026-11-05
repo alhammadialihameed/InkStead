@@ -1,0 +1,408 @@
+{
+  "string": [
+    {
+      "name": "lib_quick_notebook_meta",
+      "value": "Pages for the pen"
+    },
+    {
+      "name": "lib_quick_note",
+      "value": "Quick note"
+    },
+    {
+      "name": "lib_quick_note_meta",
+      "value": "One page, right now"
+    },
+    {
+      "name": "lib_quick_record",
+      "value": "Record"
+    },
+    {
+      "name": "lib_quick_record_meta",
+      "value": "Audio with your notes"
+    },
+    {
+      "name": "lib_quick_import_meta",
+      "value": "From another app"
+    },
+    {
+      "name": "lib_start_title",
+      "value": "Get started"
+    },
+    {
+      "name": "lib_start_done",
+      "value": "%1$d of %2$d done"
+    },
+    {
+      "name": "lib_start_place",
+      "value": "Choose where your library lives"
+    },
+    {
+      "name": "lib_start_place_tablet",
+      "value": "On this tablet"
+    },
+    {
+      "name": "lib_start_place_phone",
+      "value": "On this phone"
+    },
+    {
+      "name": "lib_start_import",
+      "value": "Bring your notes from another app"
+    },
+    {
+      "name": "lib_start_write",
+      "value": "Write your first page"
+    },
+    {
+      "name": "lib_start_write_meta",
+      "value": "Pick a paper and start with the pen"
+    },
+    {
+      "name": "lib_start_write_button",
+      "value": "Start"
+    },
+    {
+      "name": "lib_start_sync",
+      "value": "Use your notes on other devices"
+    },
+    {
+      "name": "lib_start_sync_meta",
+      "value": "Your own cloud folder, or Inkstead Sync"
+    },
+    {
+      "name": "lib_start_sync_button",
+      "value": "Set up"
+    },
+    {
+      "name": "lib_step_done",
+      "value": "Done"
+    },
+    {
+      "name": "lib_step_open",
+      "value": "Not done yet"
+    },
+    {
+      "name": "lib_shelf_title",
+      "value": "Your shelf is empty"
+    },
+    {
+      "name": "lib_shelf_text",
+      "value": "Notebooks you write or bring over show up here, newest first."
+    },
+    {
+      "name": "lib_sort_last_edited",
+      "value": "Last edited"
+    },
+    {
+      "name": "lib_sort_by",
+      "value": "Sort by %1$s"
+    },
+    {
+      "name": "lib_open",
+      "value": "Open %1$s"
+    },
+    {
+      "name": "imp_title",
+      "value": "Import notes"
+    },
+    {
+      "name": "imp_banner_title",
+      "value": "Bring your notes along"
+    },
+    {
+      "name": "imp_banner_text",
+      "value": "Ink stays editable where the source allows it. Your originals are never changed."
+    },
+    {
+      "name": "imp_search_hint",
+      "value": "Search apps and file types"
+    },
+    {
+      "name": "imp_search_label",
+      "value": "Search apps"
+    },
+    {
+      "name": "imp_no_match",
+      "value": "No app with that name yet. Export your notes as PDF or Markdown and choose Other files."
+    },
+    {
+      "name": "imp_group_handwriting",
+      "value": "Handwriting apps"
+    },
+    {
+      "name": "imp_group_text",
+      "value": "Text and Markdown"
+    },
+    {
+      "name": "imp_group_other",
+      "value": "Anything else"
+    },
+    {
+      "name": "imp_other_files",
+      "value": "Other files"
+    },
+    {
+      "name": "imp_what_goodnotes",
+      "value": "Notebooks with editable ink"
+    },
+    {
+      "name": "imp_accepts_goodnotes",
+      "value": "One or more .goodnotes files"
+    },
+    {
+      "name": "imp_step1_goodnotes",
+      "value": "In Goodnotes, open Settings, then Backup."
+    },
+    {
+      "name": "imp_step2_goodnotes",
+      "value": "Choose a backup folder and wait until it is up to date."
+    },
+    {
+      "name": "imp_what_notability",
+      "value": "Notes with ink and audio"
+    },
+    {
+      "name": "imp_accepts_notability",
+      "value": "One or more .note files"
+    },
+    {
+      "name": "imp_step1_notability",
+      "value": "In Notability, open Settings, then Auto-backup."
+    },
+    {
+      "name": "imp_step2_notability",
+      "value": "Pick a cloud service and the .note format."
+    },
+    {
+      "name": "imp_what_onenote",
+      "value": "Notebooks, pages and ink"
+    },
+    {
+      "name": "imp_accepts_onenote",
+      "value": "A .one, .onepkg or .mht file"
+    },
+    {
+      "name": "imp_step1_onenote",
+      "value": "In OneNote on a computer, choose File, then Export."
+    },
+    {
+      "name": "imp_step2_onenote",
+      "value": "Export a section, a notebook or a page, and put the file in Files."
+    },
+    {
+      "name": "imp_what_noteful",
+      "value": "Notebooks exported as PDF"
+    },
+    {
+      "name": "imp_accepts_pdf",
+      "value": "One or more PDF files"
+    },
+    {
+      "name": "imp_step1_noteful",
+      "value": "In Noteful, select notebooks and choose Export as PDF."
+    },
+    {
+      "name": "imp_step2_noteful",
+      "value": "Save them to a folder in Files."
+    },
+    {
+      "name": "imp_step1_starnote",
+      "value": "In StarNote, open a notebook and choose Share, then PDF."
+    },
+    {
+      "name": "imp_step2_starnote",
+      "value": "Save the files to a folder in Files."
+    },
+    {
+      "name": "imp_what_obsidian",
+      "value": "A vault of Markdown notes"
+    },
+    {
+      "name": "imp_accepts_obsidian",
+      "value": "Your vault folder"
+    },
+    {
+      "name": "imp_step1_obsidian",
+      "value": "Find your vault folder in Files."
+    },
+    {
+      "name": "imp_step2_obsidian",
+      "value": "Links, tags and attachments stay as they are."
+    },
+    {
+      "name": "imp_what_niman",
+      "value": "A folder of Markdown notes"
+    },
+    {
+      "name": "imp_accepts_niman",
+      "value": "The Niman notes folder"
+    },
+    {
+      "name": "imp_step1_niman",
+      "value": "Niman already keeps notes as Markdown files."
+    },
+    {
+      "name": "imp_step2_niman",
+      "value": "Choose that folder; nothing is copied until you start."
+    },
+    {
+      "name": "imp_what_evernote",
+      "value": "Notes from an .enex export"
+    },
+    {
+      "name": "imp_accepts_evernote",
+      "value": "One or more .enex files"
+    },
+    {
+      "name": "imp_step1_evernote",
+      "value": "In Evernote on a computer, right-click a notebook and choose Export."
+    },
+    {
+      "name": "imp_step2_evernote",
+      "value": "Save as .enex and put the file in Files."
+    },
+    {
+      "name": "imp_what_other",
+      "value": "PDF, ePub, images, Markdown, Apple Notes, Keep, Bear or Notion exports"
+    },
+    {
+      "name": "imp_accepts_other",
+      "value": "One or more files"
+    },
+    {
+      "name": "imp_step1_other",
+      "value": "Export from the other app as PDF, Markdown or HTML."
+    },
+    {
+      "name": "imp_step2_other",
+      "value": "Choose the files here."
+    },
+    {
+      "name": "imp_what_inkstead",
+      "value": "A .zip from Export library or Export folder"
+    },
+    {
+      "name": "imp_accepts_inkstead",
+      "value": "An Inkstead .zip file"
+    },
+    {
+      "name": "imp_step1_inkstead",
+      "value": "In Inkstead on the other device, choose Import, then Export library as .zip."
+    },
+    {
+      "name": "imp_step2_inkstead",
+      "value": "Put the .zip in Files and choose it here."
+    },
+    {
+      "name": "imp_get_out",
+      "value": "1. Get your notes out of %1$s"
+    },
+    {
+      "name": "imp_choose_export",
+      "value": "2. Choose the export"
+    },
+    {
+      "name": "imp_choose_in_files",
+      "value": "Choose in Files"
+    },
+    {
+      "name": "imp_change",
+      "value": "Change"
+    },
+    {
+      "name": "imp_start",
+      "value": "Start import"
+    },
+    {
+      "name": "imp_importing",
+      "value": "Importing"
+    },
+    {
+      "name": "imp_bringing_notebooks",
+      "value": "Bringing your notebooks over"
+    },
+    {
+      "name": "imp_bringing_notes",
+      "value": "Bringing your notes over"
+    },
+    {
+      "name": "imp_progress_notebook",
+      "value": "Notebook %1$d of %2$d"
+    },
+    {
+      "name": "imp_progress_file",
+      "value": "File %1$d of %2$d"
+    },
+    {
+      "name": "imp_progress_reading",
+      "value": "Reading the export"
+    },
+    {
+      "name": "imp_progress_label",
+      "value": "Import progress"
+    },
+    {
+      "name": "imp_just_arrived",
+      "value": "Just arrived"
+    },
+    {
+      "name": "imp_more",
+      "value": "+%d more"
+    },
+    {
+      "name": "imp_arrived",
+      "value": "%1$s just arrived"
+    },
+    {
+      "name": "imp_report_from",
+      "value": "Imported from %1$s into the folder “%2$s”."
+    },
+    {
+      "name": "imp_report_into",
+      "value": "Imported into the folder “%1$s”."
+    },
+    {
+      "name": "imp_stat_notebooks",
+      "value": "notebooks"
+    },
+    {
+      "name": "imp_stat_notebooks_skipped",
+      "value": "notebooks, %d skipped"
+    },
+    {
+      "name": "imp_stat_items",
+      "value": "items"
+    },
+    {
+      "name": "imp_stat_items_skipped",
+      "value": "items, %d skipped"
+    },
+    {
+      "name": "imp_stat_notes",
+      "value": "notes"
+    },
+    {
+      "name": "imp_stat_files",
+      "value": "pictures and files"
+    },
+    {
+      "name": "imp_stat_pages",
+      "value": "pages, ink kept as strokes"
+    },
+    {
+      "name": "imp_stat_strokes",
+      "value": "strokes of ink"
+    },
+    {
+      "name": "imp_stat_links",
+      "value": "links updated"
+    },
+    {
+      "name": "imp_failed_title",
+      "value": "Could not be imported"
+    },
+    {
+      "name": "imp_view_report",
+      "value": "View report"
+    }
+  ]
+}

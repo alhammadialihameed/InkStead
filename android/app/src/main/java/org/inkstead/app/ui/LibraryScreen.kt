@@ -3,10 +3,27 @@
 package org.inkstead.app.ui
 
 import android.content.Context
-import android.net.Uri
-import android.provider.OpenableColumns
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.text.format.DateUtils
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import org.inkstead.app.library.GetStarted
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -62,15 +79,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.canvas.pick
-import org.inkstead.app.core.DocumentBridge
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.inkSwipeIcon
-import org.inkstead.app.document.DocFiles
-import org.inkstead.app.document.OfficeImport
-import org.inkstead.app.document.OfficeOutcome
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.library.FolderLayout
@@ -78,11 +91,7 @@ import org.inkstead.app.library.FolderView
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
-import org.inkstead.app.library.NotebookFiles
-import org.inkstead.app.library.NotebookImportBridge
-import org.inkstead.app.library.NotebookImportReport
 import org.inkstead.app.library.SortField
-import java.io.File
 
 /** The pending dialog of the folder screen. */
 private sealed interface FolderDialog {
@@ -136,6 +145,10 @@ fun LibraryScreen(
     onOpen: (LibraryItem) -> Unit,
     onFolder: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** Flow 1: Record opens Voice notes. */
+    onPlace: (Place) -> Unit = {},
+    /** Flow 1: "Set up" in Get started opens sync. */
+    onOpenSync: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -196,38 +209,16 @@ fun LibraryScreen(
         }
     }
 
-    // What came of a Goodnotes or Notability import (M8), shown once.
-    var notebookSummary by remember { mutableStateOf<String?>(null) }
-    // Office files that could not be converted to PDF (DOC-11), shown once.
-    var officeSummary by remember { mutableStateOf<String?>(null) }
-    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        scope.launch {
-            val reports = mutableListOf<NotebookImportReport>()
-            val office = mutableListOf<OfficeOutcome>()
-            val imported = withContext(Dispatchers.IO) {
-                uris.count { uri ->
-                    runCatching { importUri(context, repository, uri, folder, { reports += it }, { office += it }) }.isSuccess
-                }
-            }
-            repository.changed()
-            if (reports.isNotEmpty()) {
-                notebookSummary = reports.joinToString("\n\n") { NotebookFiles.summary(context.resources, it) }
-            }
-            if (office.any { it is OfficeOutcome.Failed }) {
-                officeSummary = OfficeImport.summary(context.resources, office)
-            }
-            val text = if (imported == uris.size && office.isNotEmpty() && office.none { it is OfficeOutcome.Failed }) {
-                context.getString(R.string.office_converted)
-            } else if (imported == uris.size) {
-                context.resources.getQuantityString(R.plurals.toast_imported, imported, imported)
-            } else {
-                context.getString(R.string.toast_import_failed, uris.size - imported)
-            }
-            snackbar.showSnackbar(text)
+    // Flow 1: the import sheet; "Show in library" opens the folder the import went into.
+    val importFlow = rememberImportFlow(repository, snackbar, onShowFolder = { if (it != folder) onFolder(it) })
+    val startImport = { importFlow.start(folder) }
+    // Flow 1, Library A1: the Recent strip on the library's home.
+    var recent by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
+    if (folder.isEmpty()) {
+        LaunchedEffect(repository.revision) {
+            recent = runCatching { repository.io { recent(RECENT_STRIP) } }.getOrDefault(emptyList())
         }
     }
-    val startImport = { importer.launch(IMPORT_TYPES) }
     // M8: export and import (SYN-21, SYN-22); null without the core API.
     val exchange = rememberExchange(repository, snackbar)
 
@@ -248,8 +239,6 @@ fun LibraryScreen(
             onFolder = onFolder,
             onView = ::setView,
             onImport = startImport,
-            onImportPdf = { importer.launch(arrayOf("application/pdf")) },
-            exchange = exchange,
             onNew = { kind ->
                 dialog = when (kind) {
                     ItemKind.Folder -> FolderDialog.NewFolder
@@ -280,17 +269,31 @@ fun LibraryScreen(
         } else {
             null
         }
-        if (list != null && list.isEmpty() && readyCard != null) {
-            Box(Modifier.padding(Spacing.s4)) { readyCard() }
+        val header: @Composable () -> Unit = {
+            ListHeader(folder, list?.size ?: 0, view, ::setView)
+        }
+        val recentStrip: (@Composable () -> Unit)? = if (folder.isEmpty() && recent.isNotEmpty()) {
+            { RecentStrip(recent, onOpen) }
+        } else {
+            null
         }
         when {
             failed -> PlaceholderScreen(text = stringResource(R.string.library_error))
             list == null -> Box(Modifier.fillMaxSize())
-            list.isEmpty() && folder.isEmpty() -> EmptyState(
-                text = stringResource(R.string.empty_library),
-                icon = R.drawable.ic_notebook,
-                primary = stringResource(R.string.new_notebook) to { dialog = FolderDialog.NewNotebook },
-                secondary = stringResource(R.string.import_action) to startImport,
+            list.isEmpty() && folder.isEmpty() -> EmptyLibrary(
+                checklist = GetStarted(hasNotes = false, syncOrFolder = repository.syncStatus.isOn || repository.inCloudFolder),
+                place = libraryPlace(repository.inCloudFolder),
+                apps = importFlow.apps,
+                onNewNotebook = { dialog = FolderDialog.NewNotebook },
+                onQuickNote = { context.startActivity(org.inkstead.app.capture.QuickCaptureActivity.intent(context, "notebook", "shortcut")) },
+                onRecord = if (org.inkstead.app.speech.SpeechBridge.support != null) {
+                    { onPlace(Place.VoiceNotes) }
+                } else {
+                    null
+                },
+                onImport = startImport,
+                onSetUpSync = onOpenSync,
+                top = readyCard,
             )
             list.isEmpty() -> EmptyState(
                 text = stringResource(R.string.empty_folder),
@@ -305,27 +308,29 @@ fun LibraryScreen(
                 verticalArrangement = Arrangement.spacedBy(Spacing.s6),
                 modifier = Modifier.fillMaxSize().testTag("libraryGrid"),
             ) {
+                if (recentStrip != null) item(key = "recent", span = { GridItemSpan(maxLineSpan) }) { recentStrip() }
                 if (pinnedShown.isNotEmpty()) {
                     item(key = "pinnedHeader", span = { GridItemSpan(maxLineSpan) }) { HomeSectionHeader(stringResource(R.string.looks_pinned)) }
                     items(pinnedShown, key = { "pinned\u0000" + it.path }) { item ->
                         ItemTile(item, actions, onClick = { onOpen(item) }, modifier = Modifier.testTag("pinned-${item.name}"))
                     }
-                    item(key = "allHeader", span = { GridItemSpan(maxLineSpan) }) { HomeSectionHeader(stringResource(R.string.all_notes)) }
                 }
+                item(key = "allHeader", span = { GridItemSpan(maxLineSpan) }) { header() }
                 items(list, key = { it.path }) { item ->
                     ItemTile(item, actions, onClick = { onOpen(item) })
                 }
                 if (readyCard != null) item(key = "readyCard", span = { GridItemSpan(maxLineSpan) }) { readyCard() }
             }
             else -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList")) {
+                if (recentStrip != null) item(key = "recent") { Box(Modifier.padding(Spacing.s4)) { recentStrip() } }
                 if (pinnedShown.isNotEmpty()) {
                     item(key = "pinnedHeader") { SectionLabel(stringResource(R.string.looks_pinned)) }
                     items(pinnedShown, key = { "pinned\u0000" + it.path }) { item ->
                         ItemRow(item, actions, onClick = { onOpen(item) }, showFolder = true)
                         HorizontalDivider(color = LocalInkColors.current.outline, modifier = Modifier.padding(start = 56.dp))
                     }
-                    item(key = "allHeader") { SectionLabel(stringResource(R.string.all_notes)) }
                 }
+                item(key = "allHeader") { Box(Modifier.padding(horizontal = Spacing.s4)) { header() } }
                 items(list, key = { it.path }) { item ->
                     SwipeToTrash(onTrash = { actions.onTrash(item) }) {
                         ItemRow(item, actions, onClick = { onOpen(item) })
@@ -337,24 +342,17 @@ fun LibraryScreen(
         }
     }
 
-    exchange?.let { ExchangeDialogs(it, onShowFolder = onFolder) }
+    exchange?.let { ExchangeDialogs(it) }
+    ImportSheet(
+        importFlow,
+        onExportLibrary = exchange?.let { ex ->
+            {
+                importFlow.close()
+                ex.export(folder, org.inkstead.app.exchange.ExportFormat.Zip)
+            }
+        },
+    )
     org.inkstead.app.canvas.NewCanvasDialogs(canvasNew, folder) { block -> mutate(open = true, block = block) }
-    officeSummary?.let { summary ->
-        InkAlertDialog(
-            onDismissRequest = { officeSummary = null },
-            title = { Text(stringResource(R.string.office_title)) },
-            text = { Text(summary) },
-            confirmButton = { TextButton(onClick = { officeSummary = null }) { Text(stringResource(android.R.string.ok)) } },
-        )
-    }
-    notebookSummary?.let { summary ->
-        InkAlertDialog(
-            onDismissRequest = { notebookSummary = null },
-            title = { Text(stringResource(R.string.nbi_title)) },
-            text = { Text(summary) },
-            confirmButton = { TextButton(onClick = { notebookSummary = null }) { Text(stringResource(android.R.string.ok)) } },
-        )
-    }
     when (val d = dialog) {
         null -> Unit
         FolderDialog.NewFolder -> NameDialog(
@@ -459,61 +457,46 @@ private fun FolderToolbar(
     onFolder: (String) -> Unit,
     onView: (FolderView) -> Unit,
     onImport: () -> Unit,
-    onImportPdf: () -> Unit = onImport,
-    exchange: Exchange? = null,
     onNew: (ItemKind) -> Unit,
     onNewCanvas: (org.inkstead.app.canvas.NewCanvasKind) -> Unit = {},
 ) {
     val ink = LocalInkColors.current
-    var sortMenu by remember { mutableStateOf(false) }
     var newMenu by remember { mutableStateOf(false) }
-    var importMenu by remember { mutableStateOf(false) }
-    // Without the M8 API Import opens the file picker straight away, as before.
-    val openImport = { if (exchange == null) onImport() else importMenu = true }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // On phones Import and New lose their labels so the breadcrumb keeps some room.
+        // On phones Import and New lose their labels and grid or list is one button, so the
+        // breadcrumb keeps some room.
         val compact = WidthClass.of(maxWidth).isCompact
         Row(
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else Spacing.s2),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
-                .padding(horizontal = Spacing.s2),
+                .padding(horizontal = Spacing.s2, vertical = Spacing.s1),
         ) {
             Breadcrumb(folder, onFolder, Modifier.weight(1f))
-            Box {
-                IconButton(onClick = { sortMenu = true }, modifier = Modifier.testTag("sortButton")) {
-                    Icon(painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.sort))
-                }
-                SortMenu(view, sortMenu, onDismiss = { sortMenu = false }, onView = onView)
-            }
-            val nextLayout = if (view.layout == FolderLayout.Grid) FolderLayout.List else FolderLayout.Grid
-            IconButton(onClick = { onView(view.copy(layout = nextLayout)) }, modifier = Modifier.testTag("viewToggle")) {
-                Icon(
-                    painterResource(if (view.layout == FolderLayout.Grid) R.drawable.ic_list else R.drawable.ic_grid),
-                    contentDescription = stringResource(if (nextLayout == FolderLayout.List) R.string.view_as_list else R.string.view_as_grid),
-                )
-            }
-            Box {
-                if (compact) {
-                    IconButton(onClick = openImport, modifier = Modifier.testTag("importButton")) {
-                        Icon(painterResource(R.drawable.ic_import), contentDescription = stringResource(R.string.import_action))
-                    }
-                } else {
-                    TextButton(onClick = openImport, modifier = Modifier.testTag("importButton")) {
-                        Icon(painterResource(R.drawable.ic_import), contentDescription = null, tint = ink.onSurface)
-                        Text(stringResource(R.string.import_action), color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s1))
-                    }
-                }
-                if (exchange != null) {
-                    ImportMenu(
-                        folder = folder,
-                        expanded = importMenu,
-                        onDismiss = { importMenu = false },
-                        onFiles = onImport,
-                        onPdf = onImportPdf,
-                        exchange = exchange,
+            if (compact) {
+                val nextLayout = if (view.layout == FolderLayout.Grid) FolderLayout.List else FolderLayout.Grid
+                IconButton(onClick = { onView(view.copy(layout = nextLayout)) }, modifier = Modifier.testTag("viewToggle")) {
+                    Icon(
+                        painterResource(if (view.layout == FolderLayout.Grid) R.drawable.ic_list else R.drawable.ic_grid),
+                        contentDescription = stringResource(if (nextLayout == FolderLayout.List) R.string.view_as_list else R.string.view_as_grid),
                     )
+                }
+                IconButton(onClick = onImport, modifier = Modifier.testTag("importButton")) {
+                    Icon(painterResource(R.drawable.ic_import), contentDescription = stringResource(R.string.import_action))
+                }
+            } else {
+                LayoutSwitch(view.layout) { onView(view.copy(layout = it)) }
+                OutlinedButton(
+                    onClick = onImport,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, ink.outline),
+                    contentPadding = PaddingValues(horizontal = Spacing.s4),
+                    modifier = Modifier.heightIn(min = 44.dp).testTag("importButton"),
+                ) {
+                    Icon(painterResource(R.drawable.ic_import), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.import_action), color = ink.onSurface, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Spacing.s2))
                 }
             }
             Box {
@@ -522,9 +505,15 @@ private fun FolderToolbar(
                         Icon(painterResource(R.drawable.ic_plus), contentDescription = stringResource(R.string.new_action), tint = ink.accent)
                     }
                 } else {
-                    TextButton(onClick = { newMenu = true }, modifier = Modifier.testTag("newButton")) {
-                        Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.accent)
-                        Text(stringResource(R.string.new_action), color = ink.accent, modifier = Modifier.padding(start = Spacing.s1))
+                    Button(
+                        onClick = { newMenu = true },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                        contentPadding = PaddingValues(horizontal = Spacing.s4),
+                        modifier = Modifier.heightIn(min = 44.dp).testTag("newButton"),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text(stringResource(R.string.new_action), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Spacing.s2))
                     }
                 }
                 InkDropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }) {
@@ -555,66 +544,112 @@ private fun FolderToolbar(
     }
 }
 
-/**
- * Import from files, a vault or a .zip, from other note apps (ORG-19), and the folder (or the
- * library) as a .zip.
- */
+/** Grid or list as one control with two parts (Library A1); the chosen part is raised. */
 @Composable
-private fun ImportMenu(folder: String, expanded: Boolean, onDismiss: () -> Unit, onFiles: () -> Unit, onPdf: () -> Unit, exchange: Exchange) {
-    InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.testTag("importMenu")) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.ex_import_files)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_import), contentDescription = null) },
-            onClick = { onDismiss(); onFiles() },
-            modifier = Modifier.testTag("importFiles"),
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.ex_import_vault)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null) },
-            onClick = { onDismiss(); exchange.importVault(folder) },
-            modifier = Modifier.testTag("importVault"),
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.ex_import_zip)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_import), contentDescription = null) },
-            onClick = { onDismiss(); exchange.importArchive(folder) },
-            modifier = Modifier.testTag("importZip"),
-        )
-        HorizontalDivider()
-        Text(
-            stringResource(R.string.ex_import_apps),
-            style = MaterialTheme.typography.labelMedium,
-            color = LocalInkColors.current.onSurfaceMuted,
-            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
-        )
-        AppImportItem("Evernote", R.string.ex_import_evernote_hint, "importEvernote") { onDismiss(); exchange.importAppExport(folder) }
-        AppImportItem("OneNote", R.string.ex_import_onenote_hint, "importOneNote") { onDismiss(); exchange.importAppExport(folder) }
-        AppImportItem("Niman", R.string.ex_import_niman_hint, "importNiman") { onDismiss(); exchange.importVault(folder) }
-        AppImportItem("Noteful", R.string.ex_import_noteful_hint, "importNoteful") { onDismiss(); onPdf() }
-        AppImportItem("StarNote", R.string.ex_import_starnote_hint, "importStarNote") { onDismiss(); onPdf() }
-        HorizontalDivider()
-        DropdownMenuItem(
-            text = { Text(stringResource(if (folder.isEmpty()) R.string.ex_export_library else R.string.ex_export_folder)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
-            onClick = { onDismiss(); exchange.export(folder, org.inkstead.app.exchange.ExportFormat.Zip) },
-            modifier = Modifier.testTag("exportFolder"),
-        )
+private fun LayoutSwitch(layout: FolderLayout, onLayout: (FolderLayout) -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        Modifier
+            .background(ink.surfaceSunken, RoundedCornerShape(12.dp))
+            .padding(3.dp)
+            .selectableGroup()
+            .testTag("viewToggle"),
+    ) {
+        listOf(
+            Triple(FolderLayout.Grid, R.drawable.ic_grid, R.string.view_as_grid),
+            Triple(FolderLayout.List, R.drawable.ic_list, R.string.view_as_list),
+        ).forEach { (option, icon, label) ->
+            val on = layout == option
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(width = 44.dp, height = 38.dp)
+                    .background(if (on) ink.surfaceRaised else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(9.dp))
+                    .selectable(selected = on, role = Role.RadioButton, onClick = { onLayout(option) })
+                    .testTag("layout-${option.name}"),
+            ) {
+                Icon(painterResource(icon), contentDescription = stringResource(label), tint = if (on) ink.onSurface else ink.onSurfaceMuted, modifier = Modifier.size(20.dp))
+            }
+        }
     }
 }
 
-/** One app in the Import menu: its name, and what to export there first. */
+/** "All notes, 16 shown" over the items, with the sort as a text menu ("Last edited ⌄"). */
 @Composable
-private fun AppImportItem(app: String, @StringRes hint: Int, tag: String, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = {
-            Column {
-                Text(app)
-                Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted)
-            }
+private fun ListHeader(folder: String, count: Int, view: FolderView, onView: (FolderView) -> Unit) {
+    val ink = LocalInkColors.current
+    var menu by remember { mutableStateOf(false) }
+    val sortLabel = stringResource(
+        when (view.sort.field) {
+            SortField.Modified -> R.string.lib_sort_last_edited
+            SortField.Name -> R.string.sort_name
+            SortField.Created -> R.string.sort_created
+            SortField.Size -> R.string.sort_size
+            SortField.Kind -> R.string.sort_kind
         },
-        onClick = onClick,
-        modifier = Modifier.testTag(tag),
     )
+    val sortDescription = stringResource(R.string.lib_sort_by, sortLabel)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1)) {
+        Text(
+            pluralStringResource(if (folder.isEmpty()) R.plurals.lib_shown_all else R.plurals.lib_shown_folder, count, count),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = ink.onSurface,
+            modifier = Modifier.weight(1f).semantics { heading() }.testTag("shownHeader"),
+        )
+        Box {
+            TextButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = sortDescription }.testTag("sortButton")) {
+                Text(sortLabel, color = ink.accent, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = ink.accent, modifier = Modifier.padding(start = Spacing.s1).size(14.dp))
+            }
+            SortMenu(view, menu, onDismiss = { menu = false }, onView = onView)
+        }
+    }
+}
+
+/** Library A1's Recent strip: cards with the cover, the title and when, side by side. */
+@Composable
+private fun RecentStrip(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.testTag("recentStrip")) {
+        Text(
+            stringResource(R.string.recent),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = ink.onSurface,
+            modifier = Modifier.semantics { heading() },
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s4), contentPadding = PaddingValues(bottom = 6.dp)) {
+            items(items, key = { "recent\u0000" + it.path }) { item ->
+                val name = shownName(item)
+                val now = System.currentTimeMillis()
+                val whenText = if (item.modifiedMs > 0) {
+                    DateUtils.getRelativeTimeSpanString(item.modifiedMs, now, DateUtils.MINUTE_IN_MILLIS).toString()
+                } else {
+                    ""
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                    modifier = Modifier
+                        .width(236.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .border(1.dp, ink.outline, RoundedCornerShape(14.dp))
+                        .background(ink.surfaceRaised)
+                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.lib_open, name)) { onOpen(item) }
+                        .padding(10.dp)
+                        .testTag("recent-${item.name}"),
+                ) {
+                    MiniCover(item, Modifier.size(width = 44.dp, height = 58.dp))
+                    Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(whenText.ifEmpty { folderLabel(context, item.parent) }, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** All notes › School › Lab notes. Each part opens that folder. */
@@ -688,53 +723,7 @@ private fun SortMenu(view: FolderView, expanded: Boolean, onDismiss: () -> Unit,
     }
 }
 
-/** Single files only in M2: Markdown, plain text and images (ORG-15). */
-/** Text, images, PDFs and EPUBs (M3). */
-private val IMPORT_TYPES = DocFiles.importTypes
-
-/**
- * Copies a picked document to a private temporary file under its own name, then lets the core
- * copy it into the library (the core needs a file path, the picker gives a content URI).
- * Goodnotes and Notability notebooks are converted instead (M8); their report goes to [onNotebook].
- * Office files become PDFs with the original next to them (DOC-11); what came of each goes to
- * [onOffice].
- */
-private fun importUri(
-    context: Context,
-    repository: InkRepository,
-    uri: Uri,
-    folder: String,
-    onNotebook: (NotebookImportReport) -> Unit,
-    onOffice: (OfficeOutcome) -> Unit,
-): LibraryItem {
-    val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-        if (c.moveToFirst()) c.getString(0) else null
-    } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Imported"
-    val safe = LibraryPaths.cleanName(name) ?: "Imported"
-    val dir = File(context.cacheDir, "import/${System.nanoTime()}").apply { mkdirs() }
-    val temp = File(dir, safe)
-    try {
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            temp.outputStream().use { input.copyTo(it) }
-        } ?: throw java.io.FileNotFoundException(uri.toString())
-        val importer = NotebookImportBridge.importer
-        if (NotebookFiles.isNotebook(safe) && importer.isNative) {
-            val report = importer.importNotebook(repository.library, temp.absolutePath, folder)
-            onNotebook(report)
-            return report.items.first()
-        }
-        val documents = DocumentBridge.documents
-        if (DocFiles.convertsToPdf(safe) && documents.isNative) {
-            val (outcome, original) = OfficeImport.import(documents, repository.library, temp.absolutePath, safe, folder)
-            onOffice(outcome)
-            return (outcome as? OfficeOutcome.Converted)?.pdf ?: original
-        }
-        return repository.library.importFile(temp.absolutePath, folder)
-    } finally {
-        dir.deleteRecursively()
-    }
-}
-
+private const val RECENT_STRIP = 8
 private const val LIST_RETRIES = 3
 private const val LIST_RETRY_MS = 300L
 

@@ -94,20 +94,24 @@ fun ColumnScope.Sidebar(
     var folders by remember { mutableStateOf<List<LibraryItem>?>(null) }
     var tags by remember { mutableStateOf<List<TagCount>>(emptyList()) }
     var trashCount by remember { mutableStateOf(0) }
+    // Flow 1: counts beside All notes (what its grid shows) and Pinned, from reads made anyway.
+    var allCount by remember { mutableStateOf<Int?>(null) }
+    var pinnedCount by remember { mutableStateOf(0) }
+    val looks = org.inkstead.app.looks.LocalLooks.current
     LaunchedEffect(repository.revision) {
         runCatching {
             repository.io {
-                Triple(
-                    listFolder("", SortOrder.Default).filter { it.kind == ItemKind.Folder },
-                    tags(),
-                    listTrash().size,
-                )
+                Triple(listFolder("", SortOrder.Default), tags(), listTrash().size)
             }
-        }.onSuccess { (f, t, n) ->
-            folders = f
+        }.onSuccess { (root, t, n) ->
+            folders = root.filter { it.kind == ItemKind.Folder }
+            allCount = root.size
             tags = t
             trashCount = n
         }
+        pinnedCount = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { looks?.service()?.pinnedItems()?.size }.getOrNull()
+        } ?: 0
     }
 
     Column(
@@ -119,8 +123,8 @@ fun ColumnScope.Sidebar(
         SearchField(selected = place == Place.Search, onClick = { onPlace(Place.Search) })
         Spacer(Modifier.size(Spacing.s2))
         SidebarItem(SidebarDestination.Recent, place, onPlace)
-        SidebarItem(SidebarDestination.Pinned, place, onPlace)
-        SidebarItem(SidebarDestination.AllNotes, place, onPlace)
+        SidebarItem(SidebarDestination.Pinned, place, onPlace, badge = pinnedCount.takeIf { it > 0 }?.toString())
+        SidebarItem(SidebarDestination.AllNotes, place, onPlace, badge = allCount?.toString())
 
         SectionHeader(stringResource(R.string.folders))
         val shown = folders
@@ -332,6 +336,7 @@ private fun FolderNode(
             selected = selected,
             onClick = { onPlace(Place.Folder(folder.path)) },
             modifier = Modifier.weight(1f),
+            badge = folder.childCount.toString(),
         )
     }
     AnimatedVisibility(expanded, enter = inkRevealIn(), exit = inkRevealOut()) {

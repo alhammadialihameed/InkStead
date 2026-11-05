@@ -58,7 +58,12 @@ export struct PhoneFrame {
                 selectedTag: $selectedTag,
                 columns: this.columns,
                 onOpenItem: this.onOpenItem,
-                onOpenHit: this.onOpenHit
+                onOpenHit: this.onOpenHit,
+                onPlace: (id: string) => {
+                  this.place = id;
+                },
+                // Sync lives in Settings on the phone.
+                onOpenSync: this.onOpenSettings
               })
             } else {
               FrameHeader({

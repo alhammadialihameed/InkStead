@@ -1,0 +1,186 @@
+{
+  "plural": [
+    {
+      "name": "lib_start_import_meta",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%1$s and %2$d more"
+        },
+        {
+          "quantity": "other",
+          "value": "%1$s and %2$d more"
+        }
+      ]
+    },
+    {
+      "name": "lib_shown_all",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "All notes, %d shown"
+        },
+        {
+          "quantity": "other",
+          "value": "All notes, %d shown"
+        }
+      ]
+    },
+    {
+      "name": "lib_shown_folder",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "In this folder, %d shown"
+        },
+        {
+          "quantity": "other",
+          "value": "In this folder, %d shown"
+        }
+      ]
+    },
+    {
+      "name": "imp_picked_files",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d file"
+        },
+        {
+          "quantity": "other",
+          "value": "%d files"
+        }
+      ]
+    },
+    {
+      "name": "imp_tile_of_notebooks",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "of %d notebook"
+        },
+        {
+          "quantity": "other",
+          "value": "of %d notebooks"
+        }
+      ]
+    },
+    {
+      "name": "imp_tile_of_files",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "of %d file"
+        },
+        {
+          "quantity": "other",
+          "value": "of %d files"
+        }
+      ]
+    },
+    {
+      "name": "imp_report_notebooks",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d notebook is here"
+        },
+        {
+          "quantity": "other",
+          "value": "%d notebooks are here"
+        }
+      ]
+    },
+    {
+      "name": "imp_report_notes",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d note is here"
+        },
+        {
+          "quantity": "other",
+          "value": "%d notes are here"
+        }
+      ]
+    },
+    {
+      "name": "imp_report_items",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d item is here"
+        },
+        {
+          "quantity": "other",
+          "value": "%d items are here"
+        }
+      ]
+    },
+    {
+      "name": "imp_report_look",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d thing needs a look"
+        },
+        {
+          "quantity": "other",
+          "value": "%d things need a look"
+        }
+      ]
+    },
+    {
+      "name": "imp_toast_notebooks",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d notebook imported."
+        },
+        {
+          "quantity": "other",
+          "value": "%d notebooks imported."
+        }
+      ]
+    },
+    {
+      "name": "imp_toast_notes",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d note imported."
+        },
+        {
+          "quantity": "other",
+          "value": "%d notes imported."
+        }
+      ]
+    },
+    {
+      "name": "imp_toast_items",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d item imported."
+        },
+        {
+          "quantity": "other",
+          "value": "%d items imported."
+        }
+      ]
+    },
+    {
+      "name": "imp_toast_look",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d item needs a look."
+        },
+        {
+          "quantity": "other",
+          "value": "%d items need a look."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1176 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.ui
+
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.inkstead.app.R
+import org.inkstead.app.core.DocumentBridge
+import org.inkstead.app.design.InkDialog
+import org.inkstead.app.design.InkLoader
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.document.DocFiles
+import org.inkstead.app.document.OfficeImport
+import org.inkstead.app.document.OfficeOutcome
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.exchange.ExchangeBridge
+import org.inkstead.app.exchange.ImportReport
+import org.inkstead.app.library.ImportApp
+import org.inkstead.app.library.ImportApps
+import org.inkstead.app.library.ImportGroup
+import org.inkstead.app.library.ImportOutcome
+import org.inkstead.app.library.ImportPick
+import org.inkstead.app.library.ImportProgress
+import org.inkstead.app.library.ImportStat
+import org.inkstead.app.library.ImportUnit
+import org.inkstead.app.library.ItemKind
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.library.NotebookFiles
+import org.inkstead.app.library.NotebookImportBridge
+import org.inkstead.app.library.NotebookImportReport
+import org.inkstead.app.library.StatKind
+import java.io.File
+
+/*
+ * Flow 1's import sheet: Choose app A1 (the apps in groups, with a search), Choose backup A1
+ * (how to get the notes out, then the file or folder), Importing A2 (the shelf fills up) and
+ * Report A2 (what came in and what needs a look). Every app goes through an import the library
+ * already had: notebook files, PDFs and other files one by one, vaults and folders, Evernote and
+ * OneNote exports and Inkstead .zip files through the core's exchange API.
+ */
+
+/** The step the sheet is on. */
+enum class ImportStep { Pick, Source, Importing, Report }
+
+/** The file, files or folder picked in step 2. */
+data class PickedExport(val uris: List<Uri>, val tree: Boolean, val label: String, val meta: String)
+
+@Stable
+class ImportFlow internal constructor(
+    private val context: Context,
+    private val repository: InkRepository,
+    private val scope: CoroutineScope,
+    private val snackbar: SnackbarHostState,
+) {
+    var open by mutableStateOf(false)
+        private set
+    var step by mutableStateOf(ImportStep.Pick)
+        private set
+    var query by mutableStateOf("")
+    var app by mutableStateOf<ImportApp?>(null)
+        private set
+    var picked by mutableStateOf<PickedExport?>(null)
+        private set
+    var progress by mutableStateOf(ImportProgress(0, 0))
+        private set
+    val arrived = mutableStateListOf<LibraryItem>()
+    var outcome by mutableStateOf<ImportOutcome?>(null)
+        private set
+
+    /** Where Import was pressed; plain files go there. */
+    internal var folder = ""
+    internal var pickDocuments: (Array<String>) -> Unit = {}
+    internal var pickFolder: () -> Unit = {}
+    internal var onShowFolder: (String) -> Unit = {}
+
+    /** The apps this build can read: the core's importers decide. */
+    val apps: List<ImportApp>
+        get() = ImportApp.entries.filter {
+            it.available(exchange = ExchangeBridge.support != null, notebookImporter = NotebookImportBridge.importer.isNative)
+        }
+
+    fun start(folder: String) {
+        this.folder = folder
+        query = ""
+        app = null
+        picked = null
+        outcome = null
+        step = ImportStep.Pick
+        open = true
+    }
+
+    fun choose(app: ImportApp) {
+        this.app = app
+        picked = null
+        step = ImportStep.Source
+    }
+
+    fun back() {
+        picked = null
+        step = ImportStep.Pick
+    }
+
+    fun chooseExport() {
+        val app = app ?: return
+        if (app.pick == ImportPick.Folder) {
+            pickFolder()
+        } else {
+            pickDocuments((app.types.ifEmpty { DocFiles.importTypes.toList() }).toTypedArray())
+        }
+    }
+
+    internal fun onPicked(uris: List<Uri>, tree: Boolean) {
+        if (uris.isEmpty()) return
+        val single = app?.pick == ImportPick.Archive
+        val chosen = if (single) uris.take(1) else uris
+        scope.launch {
+            picked = withContext(Dispatchers.IO) { describe(context, chosen, tree) }
+        }
+    }
+
+    /** Closes the sheet; after a report, the toast offers it again. */
+    fun close() {
+        if (step == ImportStep.Importing) return
+        open = false
+        val done = outcome
+        if (step == ImportStep.Report && done != null) toast(done)
+    }
+
+    fun showInLibrary() {
+        val done = outcome ?: return
+        open = false
+        onShowFolder(done.folder)
+        toast(done)
+    }
+
+    private fun toast(done: ImportOutcome) {
+        val res = context.resources
+        val head = when (done.unit) {
+            ImportUnit.Notebooks -> res.getQuantityString(R.plurals.imp_toast_notebooks, done.count, done.count)
+            ImportUnit.Notes -> res.getQuantityString(R.plurals.imp_toast_notes, done.count, done.count)
+            ImportUnit.Items -> res.getQuantityString(R.plurals.imp_toast_items, done.count, done.count)
+        }
+        val look = done.lookCount.takeIf { it > 0 }?.let { " " + res.getQuantityString(R.plurals.imp_toast_look, it, it) } ?: ""
+        scope.launch {
+            val result = snackbar.showSnackbar(head + look, actionLabel = context.getString(R.string.imp_view_report), withDismissAction = true, duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed && !open) {
+                outcome = done
+                step = ImportStep.Report
+                open = true
+            }
+        }
+    }
+
+    fun run() {
+        val app = app ?: return
+        val picked = picked ?: return
+        if (step == ImportStep.Importing) return
+        step = ImportStep.Importing
+        arrived.clear()
+        val parent = folder
+        scope.launch {
+            val result = runCatching {
+                when (app.pick) {
+                    ImportPick.Files -> importFiles(app, picked.uris, parent)
+                    ImportPick.Folder -> importCore(app, picked.uris, parent) { support, dir, uri ->
+                        val source = copyTree(context, uri, dir)
+                        support.importFolder(repository.library, source.absolutePath, parent)
+                    }
+                    ImportPick.AppExport -> importCore(app, picked.uris, parent) { support, dir, uri ->
+                        support.importAppExport(repository.library, copyDocument(context, uri, dir).absolutePath, parent)
+                    }
+                    ImportPick.Archive -> importCore(app, picked.uris, parent) { support, dir, uri ->
+                        support.importArchive(repository.library, copyDocument(context, uri, dir).absolutePath, parent)
+                    }
+                }
+            }
+            repository.changed()
+            result
+                .onSuccess {
+                    outcome = it
+                    step = ImportStep.Report
+                }
+                .onFailure {
+                    android.util.Log.w("Inkstead", "Import failed", it)
+                    open = false
+                    step = ImportStep.Pick
+                    snackbar.showSnackbar(context.getString(R.string.ex_import_failed))
+                }
+        }
+    }
+
+    /** One file after the other, as the library's Import always did; the shelf fills as they come in. */
+    private suspend fun importFiles(app: ImportApp, uris: List<Uri>, parent: String): ImportOutcome {
+        val notebooks = mutableListOf<NotebookImportReport>()
+        val office = mutableListOf<OfficeOutcome>()
+        val failed = mutableListOf<String>()
+        var files = 0
+        progress = ImportProgress(0, uris.size)
+        uris.forEachIndexed { i, uri ->
+            var report: NotebookImportReport? = null
+            val item = withContext(Dispatchers.IO) {
+                runCatching { importUri(context, repository, uri, parent, { report = it }, { office += it }) }
+            }
+            item
+                .onSuccess {
+                    arrived += it
+                    report?.let(notebooks::add) ?: run { files++ }
+                }
+                .onFailure { failed += withContext(Dispatchers.IO) { displayName(context, uri) } ?: uri.lastPathSegment.orEmpty() }
+            progress = ImportProgress(i + 1, uris.size)
+        }
+        val officeNote = office.takeIf { list -> list.any { it is OfficeOutcome.Failed } }?.let { OfficeImport.summary(context.resources, it) }
+        return ImportOutcome(app, parent, notebooks = notebooks, items = arrived.toList(), files = files, failed = failed, officeNote = officeNote)
+    }
+
+    /** One core import per picked export, each in a folder of its own. */
+    private suspend fun importCore(
+        app: ImportApp,
+        uris: List<Uri>,
+        parent: String,
+        read: (org.inkstead.app.exchange.ExchangeSupport, File, Uri) -> ImportReport,
+    ): ImportOutcome {
+        val support = ExchangeBridge.support ?: throw UnsupportedOperationException("No exchange API")
+        val reports = mutableListOf<ImportReport>()
+        val failed = mutableListOf<String>()
+        progress = ImportProgress(0, uris.size)
+        uris.forEachIndexed { i, uri ->
+            val one = withContext(Dispatchers.IO) {
+                val dir = File(context.cacheDir, "import/${System.nanoTime()}").apply { mkdirs() }
+                try {
+                    runCatching { read(support, dir, uri) }
+                } finally {
+                    dir.deleteRecursively()
+                }
+            }
+            one.onSuccess { reports += it }
+                .onFailure { failed += withContext(Dispatchers.IO) { if (uris.size == 1) null else displayName(context, uri) } ?: uri.lastPathSegment.orEmpty() }
+            progress = ImportProgress(i + 1, uris.size)
+        }
+        // Nothing came in at all: the import did not work.
+        if (reports.isEmpty()) throw IllegalStateException("No export could be read")
+        val into = reports.singleOrNull()?.folder ?: parent
+        return ImportOutcome(app, into, exchange = reports, failed = failed)
+    }
+}
+
+/** The library's [ImportFlow] with its two pickers. */
+@Composable
+fun rememberImportFlow(repository: InkRepository, snackbar: SnackbarHostState, onShowFolder: (String) -> Unit): ImportFlow {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val flow = remember(repository) { ImportFlow(context.applicationContext, repository, scope, snackbar) }
+    val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> flow.onPicked(uris, tree = false) }
+    val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) flow.onPicked(listOf(uri), tree = true) }
+    flow.pickDocuments = { types -> documents.launch(types) }
+    flow.pickFolder = { tree.launch(null) }
+    flow.onShowFolder = onShowFolder
+    return flow
+}
+
+/** The picked files' name (or how many there are) and their size; a folder's name. */
+private fun describe(context: Context, uris: List<Uri>, tree: Boolean): PickedExport {
+    if (tree) {
+        val uri = uris.first()
+        val doc = DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
+        val name = displayName(context, doc) ?: uri.lastPathSegment?.substringAfterLast(':') ?: ""
+        return PickedExport(uris, true, name, context.getString(R.string.kind_folder))
+    }
+    var size = 0L
+    val names = uris.map { uri ->
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                if (!c.isNull(1)) size += c.getLong(1)
+                c.getString(0)
+            } else {
+                null
+            }
+        } ?: uri.lastPathSegment.orEmpty()
+    }
+    val label = names.singleOrNull() ?: context.resources.getQuantityString(R.plurals.imp_picked_files, names.size, names.size)
+    return PickedExport(uris, false, label, if (size > 0) formatSize(context, size) else "")
+}
+
+/**
+ * Copies a picked document to a private temporary file under its own name, then lets the core
+ * copy it into the library (the core needs a file path, the picker gives a content URI).
+ * Goodnotes and Notability notebooks are converted instead (M8); their report goes to [onNotebook].
+ * Office files become PDFs with the original next to them (DOC-11); what came of each goes to
+ * [onOffice].
+ */
+internal fun importUri(
+    context: Context,
+    repository: InkRepository,
+    uri: Uri,
+    folder: String,
+    onNotebook: (NotebookImportReport) -> Unit,
+    onOffice: (OfficeOutcome) -> Unit,
+): LibraryItem {
+    val name = displayName(context, uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Imported"
+    val safe = LibraryPaths.cleanName(name) ?: "Imported"
+    val dir = File(context.cacheDir, "import/${System.nanoTime()}").apply { mkdirs() }
+    val temp = File(dir, safe)
+    try {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            temp.outputStream().use { input.copyTo(it) }
+        } ?: throw java.io.FileNotFoundException(uri.toString())
+        val importer = NotebookImportBridge.importer
+        if (NotebookFiles.isNotebook(safe) && importer.isNative) {
+            val report = importer.importNotebook(repository.library, temp.absolutePath, folder)
+            onNotebook(report)
+            return report.items.first()
+        }
+        val documents = DocumentBridge.documents
+        if (DocFiles.convertsToPdf(safe) && documents.isNative) {
+            val (outcome, original) = OfficeImport.import(documents, repository.library, temp.absolutePath, safe, folder)
+            onOffice(outcome)
+            return (outcome as? OfficeOutcome.Converted)?.pdf ?: original
+        }
+        return repository.library.importFile(temp.absolutePath, folder)
+    } finally {
+        dir.deleteRecursively()
+    }
+}
+
+/* ---------------------------------------------------------------- the sheet */
+
+@get:StringRes
+internal val ImportApp.what: Int
+    get() = when (this) {
+        ImportApp.Goodnotes -> R.string.imp_what_goodnotes
+        ImportApp.Notability -> R.string.imp_what_notability
+        ImportApp.OneNote -> R.string.imp_what_onenote
+        ImportApp.Noteful, ImportApp.StarNote -> R.string.imp_what_noteful
+        ImportApp.Obsidian -> R.string.imp_what_obsidian
+        ImportApp.Niman -> R.string.imp_what_niman
+        ImportApp.Evernote -> R.string.imp_what_evernote
+        ImportApp.Other -> R.string.imp_what_other
+        ImportApp.Inkstead -> R.string.imp_what_inkstead
+    }
+
+@get:StringRes
+private val ImportApp.accepts: Int
+    get() = when (this) {
+        ImportApp.Goodnotes -> R.string.imp_accepts_goodnotes
+        ImportApp.Notability -> R.string.imp_accepts_notability
+        ImportApp.OneNote -> R.string.imp_accepts_onenote
+        ImportApp.Noteful, ImportApp.StarNote -> R.string.imp_accepts_pdf
+        ImportApp.Obsidian -> R.string.imp_accepts_obsidian
+        ImportApp.Niman -> R.string.imp_accepts_niman
+        ImportApp.Evernote -> R.string.imp_accepts_evernote
+        ImportApp.Other -> R.string.imp_accepts_other
+        ImportApp.Inkstead -> R.string.imp_accepts_inkstead
+    }
+
+private val ImportApp.steps: List<Int>
+    get() = when (this) {
+        ImportApp.Goodnotes -> listOf(R.string.imp_step1_goodnotes, R.string.imp_step2_goodnotes)
+        ImportApp.Notability -> listOf(R.string.imp_step1_notability, R.string.imp_step2_notability)
+        ImportApp.OneNote -> listOf(R.string.imp_step1_onenote, R.string.imp_step2_onenote)
+        ImportApp.Noteful -> listOf(R.string.imp_step1_noteful, R.string.imp_step2_noteful)
+        ImportApp.StarNote -> listOf(R.string.imp_step1_starnote, R.string.imp_step2_starnote)
+        ImportApp.Obsidian -> listOf(R.string.imp_step1_obsidian, R.string.imp_step2_obsidian)
+        ImportApp.Niman -> listOf(R.string.imp_step1_niman, R.string.imp_step2_niman)
+        ImportApp.Evernote -> listOf(R.string.imp_step1_evernote, R.string.imp_step2_evernote)
+        ImportApp.Other -> listOf(R.string.imp_step1_other, R.string.imp_step2_other)
+        ImportApp.Inkstead -> listOf(R.string.imp_step1_inkstead, R.string.imp_step2_inkstead)
+    }
+
+/** The app's name as shown: its own name, or "Other files" in the reader's language. */
+@Composable
+internal fun ImportApp.name(): String = if (this == ImportApp.Other) stringResource(R.string.imp_other_files) else title
+
+@get:StringRes
+private val ImportGroup.label: Int
+    get() = when (this) {
+        ImportGroup.Handwriting -> R.string.imp_group_handwriting
+        ImportGroup.Text -> R.string.imp_group_text
+        ImportGroup.Other -> R.string.imp_group_other
+    }
+
+/** The sheet of [flow] while it is open; [onExportLibrary] adds "Export library as .zip" under the apps. */
+@Composable
+fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
+    if (!flow.open) return
+    val ink = LocalInkColors.current
+    val busy = flow.step == ImportStep.Importing
+    InkDialog(
+        onDismissRequest = { flow.close() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = !busy, dismissOnClickOutside = !busy),
+    ) {
+        BoxWithConstraints(Modifier.padding(Spacing.s4), contentAlignment = Alignment.Center) {
+            Surface(
+                color = ink.surfaceRaised,
+                contentColor = ink.onSurface,
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = minOf(maxHeight, 720.dp))
+                    .testTag("importSheet"),
+            ) {
+                Column {
+                    if (flow.step != ImportStep.Report) SheetHeader(flow)
+                    when (flow.step) {
+                        ImportStep.Pick -> PickStep(flow, onExportLibrary)
+                        ImportStep.Source -> SourceStep(flow)
+                        ImportStep.Importing -> ImportingStep(flow)
+                        ImportStep.Report -> flow.outcome?.let { ReportStep(flow, it) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetHeader(flow: ImportFlow) {
+    val ink = LocalInkColors.current
+    val title = when (flow.step) {
+        ImportStep.Pick -> stringResource(R.string.imp_title)
+        ImportStep.Source -> flow.app?.name() ?: ""
+        else -> stringResource(R.string.imp_importing)
+    }
+    Box(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = Spacing.s3)) {
+        if (flow.step == ImportStep.Source) {
+            TextButton(onClick = { flow.back() }, modifier = Modifier.align(Alignment.CenterStart).testTag("importBack")) {
+                Icon(painterResource(R.drawable.ic_chevron_left), contentDescription = null, tint = ink.accent, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.back), color = ink.accent, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.Center).padding(horizontal = 96.dp).semantics { heading() },
+        )
+        if (flow.step != ImportStep.Importing) {
+            IconButton(onClick = { flow.close() }, modifier = Modifier.align(Alignment.CenterEnd).testTag("importClose")) {
+                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurfaceMuted)
+            }
+        }
+    }
+    HorizontalDivider(color = ink.outline)
+}
+
+/** Step 1 (Choose app A1). */
+@Composable
+private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val apps = flow.apps
+    val groups = ImportApps.groups(flow.query, apps) { app -> context.getString(app.what) + " " + context.getString(app.accepts) }
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.s6, end = Spacing.s6, top = 20.dp, bottom = Spacing.s6),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+    ) {
+        Banner()
+        SearchBox(flow.query, onChange = { flow.query = it })
+        if (groups.isEmpty()) {
+            Text(
+                stringResource(R.string.imp_no_match),
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.padding(vertical = Spacing.s3).testTag("importNoMatch"),
+            )
+        }
+        BoxWithConstraints {
+            val columns = if (maxWidth >= 480.dp && LocalDensity.current.fontScale < 1.5f) 2 else 1
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                groups.forEach { g ->
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                        GroupTitle(stringResource(g.group.label))
+                        g.apps.chunked(columns).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                row.forEach { app -> AppRow(app, Modifier.weight(1f)) { flow.choose(app) } }
+                                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (onExportLibrary != null) {
+            TextButton(onClick = onExportLibrary, modifier = Modifier.align(Alignment.CenterHorizontally).testTag("exportFolder")) {
+                Icon(painterResource(R.drawable.ic_share), contentDescription = null, tint = ink.accent, modifier = Modifier.size(16.dp))
+                Text(stringResource(R.string.ex_export_library), color = ink.accent, modifier = Modifier.padding(start = 6.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupTitle(text: String) {
+    // Small capitals as in the prototype; Arabic has no case, and its Latin names stay as written.
+    val ltr = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Ltr
+    Text(
+        if (ltr) text.uppercase() else text,
+        style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp, letterSpacing = 0.4.sp),
+        fontWeight = FontWeight.SemiBold,
+        color = LocalInkColors.current.onSurfaceMuted,
+        modifier = Modifier.padding(top = Spacing.s1).semantics { heading() },
+    )
+}
+
+/** "Bring your notes along": other apps' tiles, a dashed arrow and Inkstead's mark. */
+@Composable
+private fun Banner() {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        modifier = Modifier.fillMaxWidth().background(ink.surface, RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
+    ) {
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val roomy = maxWidth >= 300.dp
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                if (roomy) {
+                    Box(Modifier.size(width = 76.dp, height = 64.dp).clearAndSetSemantics {}) {
+                        MiniTile("N", Modifier.offset(0.dp, 14.dp).rotate(-8f), ink.onSurfaceMuted)
+                        MiniTile("O", Modifier.offset(16.dp, 4.dp), ink.onSurfaceMuted)
+                        MiniTile("G", Modifier.offset(34.dp, 18.dp).rotate(6f), ink.onSurface)
+                    }
+                    DashedArrow()
+                    InksteadMark(Modifier.size(56.dp))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                    Text(stringResource(R.string.imp_banner_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.imp_banner_text), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniTile(letter: String, modifier: Modifier, color: Color) {
+    val ink = LocalInkColors.current
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(40.dp)
+            .background(ink.surfaceRaised, RoundedCornerShape(11.dp))
+            .border(1.dp, ink.outline, RoundedCornerShape(11.dp)),
+    ) {
+        Text(letter, fontWeight = FontWeight.Bold, color = color)
+    }
+}
+
+@Composable
+private fun DashedArrow() {
+    val color = LocalInkColors.current.outlineStrong
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    Canvas(Modifier.size(width = 40.dp, height = 16.dp).then(if (rtl) Modifier.rotate(180f) else Modifier)) {
+        val k = size.width / 40f
+        val w = 2.dp.toPx()
+        drawLine(color, Offset(2 * k, 8 * k), Offset(34 * k, 8 * k), w, StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(3 * k, 4 * k)))
+        drawLine(color, Offset(30 * k, 3 * k), Offset(36 * k, 8 * k), w, StrokeCap.Round)
+        drawLine(color, Offset(30 * k, 13 * k), Offset(36 * k, 8 * k), w, StrokeCap.Round)
+    }
+}
+
+/** Inkstead's mark (design/logo/inkstead-mark.svg): the door in the arch on the teal square. */
+@Composable
+internal fun InksteadMark(modifier: Modifier) {
+    Canvas(modifier) {
+        val k = size.minDimension / 120f
+        drawRoundRect(
+            Brush.linearGradient(listOf(Color(0xFF18B3C4), Color(0xFF00687A), Color(0xFF00313A)), Offset.Zero, Offset(size.width, size.height)),
+            cornerRadius = CornerRadius(27 * k),
+        )
+        val arch = androidx.compose.ui.graphics.Path().apply {
+            moveTo(32 * k, 96 * k)
+            lineTo(32 * k, 58 * k)
+            arcTo(Rect(32 * k, 30 * k, 88 * k, 86 * k), 180f, 180f, false)
+            lineTo(88 * k, 96 * k)
+            close()
+        }
+        drawPath(arch, Color.White)
+        val door = androidx.compose.ui.graphics.Path().apply {
+            moveTo(52 * k, 96 * k)
+            lineTo(52 * k, 72 * k)
+            arcTo(Rect(52 * k, 64 * k, 68 * k, 80 * k), 180f, 180f, false)
+            lineTo(68 * k, 96 * k)
+            close()
+        }
+        drawPath(door, InkTokens.Ink.hlYellow)
+        drawCircle(Color(0xFF00687A), 5 * k, Offset(60 * k, 46 * k))
+    }
+}
+
+@Composable
+private fun SearchBox(query: String, onChange: (String) -> Unit) {
+    val ink = LocalInkColors.current
+    val label = stringResource(R.string.imp_search_label)
+    BasicTextField(
+        value = query,
+        onValueChange = onChange,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = ink.onSurface),
+        cursorBrush = SolidColor(ink.accent),
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label }.testTag("importSearch"),
+        decorationBox = { field ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .background(ink.surface, RoundedCornerShape(12.dp))
+                    .border(1.dp, ink.outline, RoundedCornerShape(12.dp))
+                    .padding(horizontal = Spacing.s3),
+            ) {
+                Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) {
+                        Text(stringResource(R.string.imp_search_hint), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    field()
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun AppRow(app: ImportApp, modifier: Modifier, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    val name = app.name()
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+        modifier = modifier
+            .heightIn(min = 68.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .border(1.dp, ink.outline, RoundedCornerShape(14.dp))
+            .background(ink.surfaceRaised)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.s3, vertical = 10.dp)
+            .testTag("importApp-${app.name}"),
+    ) {
+        Box(Modifier.size(40.dp).background(ink.surfaceSunken, RoundedCornerShape(10.dp)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+            Text(app.initial, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = ink.onSurface)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(app.what), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        }
+        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.outlineStrong, modifier = Modifier.size(16.dp))
+    }
+}
+
+/** Step 2 (Choose backup A1): how to get the notes out, then the export. */
+@Composable
+private fun SourceStep(flow: ImportFlow) {
+    val ink = LocalInkColors.current
+    val app = flow.app ?: return
+    val picked = flow.picked
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.s6, end = Spacing.s6, top = 20.dp, bottom = Spacing.s6),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            GroupTitle(stringResource(R.string.imp_get_out, app.name()))
+            app.steps.forEachIndexed { i, step ->
+                Row {
+                    Text("${i + 1}.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.width(20.dp))
+                    Text(stringResource(step), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            GroupTitle(stringResource(R.string.imp_choose_export))
+            if (picked == null) {
+                ChooseButton(app) { flow.chooseExport() }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ink.accentContainer, RoundedCornerShape(14.dp))
+                        .padding(start = 14.dp, end = Spacing.s1, top = Spacing.s1, bottom = Spacing.s1)
+                        .heightIn(min = 56.dp)
+                        .testTag("importPicked"),
+                ) {
+                    Icon(
+                        painterResource(if (picked.tree) R.drawable.ic_folder else R.drawable.ic_file),
+                        contentDescription = null,
+                        tint = ink.onAccentContainer,
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(picked.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = ink.onAccentContainer, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
+                        if (picked.meta.isNotEmpty()) Text(picked.meta, style = MaterialTheme.typography.bodySmall, color = ink.onAccentContainer)
+                    }
+                    TextButton(onClick = { flow.chooseExport() }, modifier = Modifier.testTag("importChange")) {
+                        Text(stringResource(R.string.imp_change), color = ink.onAccentContainer, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+        Button(
+            onClick = { flow.run() },
+            enabled = picked != null,
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = ink.accent,
+                contentColor = ink.onAccent,
+                disabledContainerColor = ink.outline,
+                disabledContentColor = ink.onSurfaceMuted,
+            ),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("importStart"),
+        ) {
+            Text(stringResource(R.string.imp_start), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** "Choose in Files" on a dashed field, with what the app's export looks like. */
+@Composable
+private fun ChooseButton(app: ImportApp, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    val dash = ink.outlineStrong
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 108.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(ink.surface)
+            .drawBehind {
+                val w = 1.5.dp.toPx()
+                drawRoundRect(
+                    dash,
+                    topLeft = Offset(w / 2, w / 2),
+                    size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                    cornerRadius = CornerRadius(14.dp.toPx()),
+                    style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+                )
+            }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(Spacing.s4)
+            .testTag("importChoose"),
+    ) {
+        Icon(painterResource(if (app.pick == ImportPick.Folder) R.drawable.ic_folder else R.drawable.ic_import), contentDescription = null, tint = ink.accent)
+        Text(stringResource(R.string.imp_choose_in_files), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(app.accepts), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, textAlign = TextAlign.Center)
+    }
+}
+
+/** Importing A2: the mark, the progress and the shelf that fills up. */
+@Composable
+private fun ImportingStep(flow: ImportFlow) {
+    val ink = LocalInkColors.current
+    val app = flow.app ?: return
+    val p = flow.progress
+    val notebooks = app.bringsNotebooks
+    val line = when {
+        !p.counted -> stringResource(R.string.imp_progress_reading)
+        notebooks -> stringResource(R.string.imp_progress_notebook, p.current, p.total)
+        else -> stringResource(R.string.imp_progress_file, p.current, p.total)
+    }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 28.dp, end = 28.dp, top = Spacing.s6, bottom = 26.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            InkLoader(ink.accent, InkTokens.Ink.hlYellow, Modifier.size(72.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                Text(
+                    stringResource(if (notebooks) R.string.imp_bringing_notebooks else R.string.imp_bringing_notes),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(line, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.testTag("importProgressText"))
+            }
+            if (p.counted) Text("${p.percent}%", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = ink.accent)
+        }
+        val label = stringResource(R.string.imp_progress_label)
+        val bar = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(InkTokens.Radius.full)).semantics { contentDescription = label }
+        if (p.counted) {
+            LinearProgressIndicator(progress = { p.percent / 100f }, modifier = bar, color = ink.accent, trackColor = ink.surfaceSunken, drawStopIndicator = {}, gapSize = 0.dp)
+        } else {
+            LinearProgressIndicator(modifier = bar, color = ink.accent, trackColor = ink.surfaceSunken, gapSize = 0.dp)
+        }
+        Shelf(flow.arrived)
+        if (p.counted) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CountTile(
+                    p.done.toString(),
+                    pluralStringResource(if (notebooks) R.plurals.imp_tile_of_notebooks else R.plurals.imp_tile_of_files, p.total, p.total),
+                    Modifier.weight(1f),
+                )
+                Spacer(Modifier.weight(2f))
+            }
+        }
+    }
+}
+
+/** "Just arrived": the covers of what came in, in seven places on a shelf. */
+@Composable
+private fun Shelf(arrived: List<LibraryItem>) {
+    val ink = LocalInkColors.current
+    val shown = arrived.takeLast(SHELF_PLACES)
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.imp_just_arrived), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
+            if (arrived.size > SHELF_PLACES) {
+                Text(stringResource(R.string.imp_more, arrived.size - SHELF_PLACES), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Bottom,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 14.dp, bottomEnd = 14.dp))
+                .background(ink.surface)
+                .drawBehind { drawRect(ink.outline, topLeft = Offset(0f, size.height - 4.dp.toPx())) }
+                .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 4.dp)
+                .testTag("importShelf"),
+        ) {
+            repeat(SHELF_PLACES) { i ->
+                val item = shown.getOrNull(i)
+                if (item != null) {
+                    MiniCover(item, Modifier.size(width = 52.dp, height = 70.dp))
+                } else {
+                    val dash = ink.outline
+                    Box(
+                        Modifier.size(width = 52.dp, height = 70.dp).drawBehind {
+                            val w = 1.5.dp.toPx()
+                            drawRoundRect(
+                                dash,
+                                topLeft = Offset(w / 2, w / 2),
+                                size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                                cornerRadius = CornerRadius(8.dp.toPx()),
+                                style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
+                            )
+                        },
+                    )
+                }
+            }
+        }
+        Text(
+            arrived.lastOrNull()?.let { stringResource(R.string.imp_arrived, isolate(shownName(it))) } ?: stringResource(R.string.imp_progress_reading),
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+private const val SHELF_PLACES = 7
+
+@Composable
+private fun CountTile(value: String, label: String, modifier: Modifier = Modifier, big: Boolean = false) {
+    val ink = LocalInkColors.current
+    Column(modifier.background(ink.surface, RoundedCornerShape(if (big) 14.dp else 12.dp)).padding(horizontal = 14.dp, vertical = Spacing.s3)) {
+        Text(value, style = if (big) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+    }
+}
+
+/** A row under "N things need a look". */
+private data class LookRow(val icon: Int, val title: String, val detail: String, val entries: List<String> = emptyList())
+
+private fun lookRows(context: Context, outcome: ImportOutcome): List<LookRow> = buildList {
+    outcome.notebooksWithIssues.forEach { report ->
+        add(LookRow(R.drawable.ic_notebook, report.title, report.issues.joinToString("\n") { NotebookFiles.issueLine(context.resources, it) }))
+    }
+    val report = outcome.exchange.firstOrNull()
+    if (report != null) {
+        outcome.findings.forEach { finding ->
+            val (title, detail) = findingText(context, finding, report)
+            val icon = when (finding.id) {
+                "encrypted", "encryptedText" -> R.drawable.ic_lock
+                "missing" -> R.drawable.ic_image
+                "links", "appLinks" -> R.drawable.ic_link
+                else -> R.drawable.ic_alert
+            }
+            add(LookRow(icon, title, detail, finding.entries.take(if (finding.id == "plugins") 0 else 3)))
+        }
+    }
+    if (outcome.failed.isNotEmpty()) add(LookRow(R.drawable.ic_alert, context.getString(R.string.imp_failed_title), outcome.failed.joinToString(", ")))
+    outcome.officeNote?.let { add(LookRow(R.drawable.ic_file, context.getString(R.string.office_title), it)) }
+}
+
+@Composable
+private fun headline(outcome: ImportOutcome): String = when (outcome.unit) {
+    ImportUnit.Notebooks -> pluralStringResource(R.plurals.imp_report_notebooks, outcome.count, outcome.count)
+    ImportUnit.Notes -> pluralStringResource(R.plurals.imp_report_notes, outcome.count, outcome.count)
+    ImportUnit.Items -> pluralStringResource(R.plurals.imp_report_items, outcome.count, outcome.count)
+}
+
+private fun subtitle(context: Context, outcome: ImportOutcome): String {
+    val folder = isolate(folderLabel(context, outcome.folder))
+    return if (outcome.app == ImportApp.Other) {
+        context.getString(R.string.imp_report_into, folder)
+    } else {
+        context.getString(R.string.imp_report_from, outcome.app.title, folder)
+    }
+}
+
+private fun statLabel(context: Context, stat: ImportStat): String = when (stat.kind) {
+    StatKind.Notebooks -> if (stat.skipped > 0) context.getString(R.string.imp_stat_notebooks_skipped, stat.skipped) else context.getString(R.string.imp_stat_notebooks)
+    StatKind.Items -> if (stat.skipped > 0) context.getString(R.string.imp_stat_items_skipped, stat.skipped) else context.getString(R.string.imp_stat_items)
+    StatKind.Notes -> context.getString(R.string.imp_stat_notes)
+    StatKind.Files -> context.getString(R.string.imp_stat_files)
+    StatKind.Pages -> context.getString(R.string.imp_stat_pages)
+    StatKind.Strokes -> context.getString(R.string.imp_stat_strokes)
+    StatKind.Links -> context.getString(R.string.imp_stat_links)
+}
+
+/** Report A2: the check, how many came in and where, the numbers and what needs a look. */
+@Composable
+private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val rows = remember(outcome) { lookRows(context, outcome) }
+    val title = headline(outcome)
+    Column(Modifier.verticalScroll(rememberScrollState()).testTag("importReport")) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .background(ink.surfaceRaised)
+                .drawBehind {
+                    val step = 22.dp.toPx()
+                    val r = 1.2.dp.toPx()
+                    var y = step / 2
+                    while (y < size.height) {
+                        var x = step / 2
+                        while (x < size.width) {
+                            drawCircle(ink.outline, r, Offset(x, y))
+                            x += step
+                        }
+                        y += step
+                    }
+                },
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 30.dp, bottom = 22.dp),
+            ) {
+                Box(Modifier.size(68.dp).background(ink.accent, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = ink.onAccent, modifier = Modifier.size(36.dp))
+                }
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { heading() }.testTag("reportTitle"),
+                )
+                Text(subtitle(context, outcome), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, textAlign = TextAlign.Center)
+            }
+            IconButton(
+                onClick = { flow.close() },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(14.dp)
+                    .size(44.dp)
+                    .background(ink.surfaceRaised, CircleShape)
+                    .border(1.dp, ink.surfaceSunken, CircleShape)
+                    .testTag("reportClose"),
+            ) {
+                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
+            }
+        }
+        HorizontalDivider(color = ink.surfaceSunken)
+        Column(Modifier.padding(start = Spacing.s6, end = Spacing.s6, top = 18.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+            // Three tiles to a row, as in the prototype; fewer leave their places empty.
+            outcome.stats.chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Max)) {
+                    row.forEach { stat ->
+                        CountTile("%,d".format(stat.count), statLabel(context, stat), Modifier.weight(1f).fillMaxHeight(), big = true)
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            if (rows.isEmpty()) {
+                Text(stringResource(R.string.ex_report_clean), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                    Text(
+                        pluralStringResource(R.plurals.imp_report_look, rows.size, rows.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Surface(
+                        color = ink.warningContainer.copy(alpha = 0.4f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, ink.warningContainer),
+                    ) {
+                        Column {
+                            rows.forEachIndexed { i, row ->
+                                if (i > 0) HorizontalDivider(color = ink.warningContainer)
+                                LookRowView(row, Modifier.testTag("finding-$i"))
+                            }
+                        }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                OutlinedButton(
+                    onClick = { saveReport(context, outcome, title, rows) },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, ink.outline),
+                    modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportSave"),
+                ) { Text(stringResource(R.string.ex_report_save), color = ink.onSurface, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
+                Button(
+                    onClick = { flow.showInLibrary() },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                    modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportShow"),
+                ) { Text(stringResource(R.string.ex_report_show), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LookRowView(row: LookRow, modifier: Modifier) {
+    val ink = LocalInkColors.current
+    Row(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = Spacing.s3), horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+        Box(Modifier.size(36.dp).background(ink.warningContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Icon(painterResource(row.icon), contentDescription = null, tint = ink.warning, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(row.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Text(row.detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+            row.entries.forEach { entry ->
+                Text(
+                    entry,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                    color = ink.onSurfaceMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis,
+                )
+            }
+        }
+    }
+}
+
+/** The report as a text file, shared. */
+private fun saveReport(context: Context, outcome: ImportOutcome, title: String, rows: List<LookRow>) {
+    val lines = mutableListOf(title, subtitle(context, outcome), "")
+    outcome.stats.forEach { lines += "${it.count} ${statLabel(context, it)}" }
+    rows.forEach { row ->
+        lines += ""
+        lines += row.title
+        lines += row.detail
+        row.entries.forEach { lines += "  $it" }
+    }
+    val dir = File(context.cacheDir, "export/${System.nanoTime()}").apply { mkdirs() }
+    val name = LibraryPaths.fileName(outcome.folder).ifEmpty { outcome.app.title }
+    val file = File(dir, LibraryPaths.cleanName("${context.getString(R.string.ex_report_file)} $name.txt") ?: "report.txt")
+    file.writeText(lines.joinToString("\n"))
+    shareFiles(context, listOf(file))
+}
+
+/* ---------------------------------------------------------------- small covers */
+
+/** A small cover for the shelf and the Recent cards: a notebook's cover, a page for other kinds. */
+@Composable
+fun MiniCover(item: LibraryItem, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    if (item.kind == ItemKind.Notebook && !item.encrypted) {
+        Box(modifier.clip(RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 8.dp, bottomEnd = 8.dp))) {
+            org.inkstead.app.looks.NotebookCover(item, fallback = { Box(Modifier.fillMaxSize().background(plainCoverColor(item))) })
+            Box(Modifier.width(4.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.14f)))
+        }
+    } else {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier
+                .clip(RoundedCornerShape(4.dp))
+                .background(if (item.kind == ItemKind.Folder) ink.accentContainer else ink.page)
+                .border(1.dp, ink.outline, RoundedCornerShape(4.dp)),
+        ) {
+            Icon(painterResource(iconFor(item.kind, item.path)), contentDescription = null, tint = ink.outlineStrong, modifier = Modifier.size(18.dp))
+        }
+    }
+}

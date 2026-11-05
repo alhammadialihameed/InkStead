@@ -24,11 +24,22 @@ export struct PlaceContent {
   };
   onOpenHit: (path: string, line: number) => void = () => {
   };
+  /** Flow 1: the empty library's Record and "Set up". */
+  onPlace: (id: string) => void = () => {
+  };
+  onOpenSync: () => void = () => {
+  };
 
   build() {
     Column() {
       if (showsLibrary(this.place)) {
-        LibraryView({ folderPath: $folderPath, columns: this.columns, onOpenItem: this.onOpenItem })
+        LibraryView({
+          folderPath: $folderPath,
+          columns: this.columns,
+          onOpenItem: this.onOpenItem,
+          onPlace: this.onPlace,
+          onOpenSync: this.onOpenSync
+        })
       } else if (this.place === 'recent') {
         RecentView({ onOpenItem: this.onOpenItem })
       } else if (this.place === 'pinned') {

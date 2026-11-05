@@ -706,6 +706,7 @@ private fun AppFrameBody(
                 onOpen = { open(it) },
                 onOpenHit = { hit -> openSearchHit(hit) },
                 onPlace = ::go,
+                onOpenSync = { syncCode = SyncPage.Main.name },
             )
             org.inkstead.app.workspace.WorkspacePill(workspace, Modifier.align(Alignment.BottomEnd).padding(InkTokens.Spacing.s4))
             val handoff = repository.handoff
@@ -930,6 +931,7 @@ private fun PlaceContent(
     onOpen: (LibraryItem) -> Unit,
     onOpenHit: (org.inkstead.app.search.SourceHit) -> Unit,
     onPlace: (Place) -> Unit,
+    onOpenSync: () -> Unit,
 ) {
     when (place) {
         is Place.Folder -> LibraryScreen(
@@ -939,6 +941,8 @@ private fun PlaceContent(
             snackbar = snackbar,
             onOpen = onOpen,
             onFolder = { onPlace(Place.Folder(it)) },
+            onPlace = onPlace,
+            onOpenSync = onOpenSync,
         )
         is Place.Tag -> TagItemsScreen(repository, place.tag, onOpen)
         Place.Search -> SearchScreen(repository, search, onOpenHit = onOpenHit, onOpen = onOpen)

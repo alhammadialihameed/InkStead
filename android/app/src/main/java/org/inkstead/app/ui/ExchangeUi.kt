@@ -80,9 +80,9 @@ import org.inkstead.app.library.LibraryPaths
 import java.io.File
 
 /**
- * Export and import from the library (M8, SYN-21, SYN-22, ORG-15, ORG-16): the work runs off
- * the main thread, an export ends in the share sheet, an import in the report (flow 1, Report
- * A2). Null when the core has no export and import API.
+ * Export from the library (M8, SYN-21, SYN-22): the work runs off the main thread and ends in
+ * the share sheet. Imports (ORG-15, ORG-16) run in [ImportFlow]. Null when the core has no
+ * export and import API.
  */
 @Stable
 class Exchange internal constructor(
@@ -94,11 +94,6 @@ class Exchange internal constructor(
     @get:StringRes
     var busy by mutableStateOf<Int?>(null)
         private set
-    var report by mutableStateOf<ImportReport?>(null)
-    internal var pickArchive: () -> Unit = {}
-    internal var pickVault: () -> Unit = {}
-    internal var pickAppExport: () -> Unit = {}
-    internal var parent = ""
 
     private val support get() = ExchangeBridge.support
 
@@ -120,73 +115,14 @@ class Exchange internal constructor(
                 .onFailure { snackbar.showSnackbar(context.getString(R.string.ex_export_failed)) }
         }
     }
-
-    fun importArchive(folder: String) {
-        parent = folder
-        pickArchive()
-    }
-
-    fun importVault(folder: String) {
-        parent = folder
-        pickVault()
-    }
-
-    /** An Evernote `.enex` or a OneNote `.mht`; the core tells them apart by name (ORG-19). */
-    fun importAppExport(folder: String) {
-        parent = folder
-        pickAppExport()
-    }
-
-    internal enum class Kind { Archive, Folder, AppExport }
-
-    internal fun run(copy: (File) -> File, kind: Kind) {
-        val support = support ?: return
-        val parent = parent
-        busy = R.string.ex_importing
-        scope.launch {
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    val dir = File(context.cacheDir, "import/${System.nanoTime()}").apply { mkdirs() }
-                    try {
-                        val source = copy(dir)
-                        when (kind) {
-                            Kind.Folder -> support.importFolder(repository.library, source.absolutePath, parent)
-                            Kind.Archive -> support.importArchive(repository.library, source.absolutePath, parent)
-                            Kind.AppExport -> support.importAppExport(repository.library, source.absolutePath, parent)
-                        }
-                    } finally {
-                        dir.deleteRecursively()
-                    }
-                }
-            }
-            busy = null
-            repository.changed()
-            result
-                .onSuccess { report = it }
-                .onFailure { snackbar.showSnackbar(context.getString(R.string.ex_import_failed)) }
-        }
-    }
 }
 
-/** The library's [Exchange], with its two pickers; null without the core API. */
+/** The library's [Exchange] for exports; null without the core API. Imports go through [ImportFlow]. */
 @Composable
 fun rememberExchange(repository: InkRepository, snackbar: SnackbarHostState): Exchange? {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val exchange = remember(repository) { Exchange(context.applicationContext, repository, scope, snackbar) }
-    val archive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) exchange.run({ dir -> copyDocument(context, uri, dir) }, Exchange.Kind.Archive)
-    }
-    // .enex and .mht have no MIME type Android knows, so any file can be picked.
-    val appExport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) exchange.run({ dir -> copyDocument(context, uri, dir) }, Exchange.Kind.AppExport)
-    }
-    val vault = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) exchange.run({ dir -> copyTree(context, uri, dir) }, Exchange.Kind.Folder)
-    }
-    exchange.pickArchive = { archive.launch(arrayOf("application/zip", "application/x-zip-compressed")) }
-    exchange.pickVault = { vault.launch(null) }
-    exchange.pickAppExport = { appExport.launch(arrayOf("*/*")) }
     return if (ExchangeBridge.support != null) exchange else null
 }
 
@@ -212,9 +148,9 @@ private val ExportFormat.label: Int
         ExportFormat.Zip -> R.string.ex_export_zip
     }
 
-/** The progress dialog and the report of [exchange]. */
+/** The progress of an export of [exchange]. */
 @Composable
-fun ExchangeDialogs(exchange: Exchange, onShowFolder: (String) -> Unit) {
+fun ExchangeDialogs(exchange: Exchange) {
     exchange.busy?.let { message ->
         InkAlertDialog(
             onDismissRequest = {},
@@ -228,148 +164,10 @@ fun ExchangeDialogs(exchange: Exchange, onShowFolder: (String) -> Unit) {
             modifier = Modifier.testTag("exchangeProgress"),
         )
     }
-    exchange.report?.let { report ->
-        ImportReportSheet(
-            report = report,
-            onDismiss = { exchange.report = null },
-            onShow = {
-                exchange.report = null
-                onShowFolder(report.folder)
-            },
-        )
-    }
 }
 
-/** The import report (ORG-15 step 7, ORG-16 step 8): what came in, and what needs a look. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-fun ImportReportSheet(report: ImportReport, onDismiss: () -> Unit, onShow: () -> Unit) {
-    val ink = LocalInkColors.current
-    val context = LocalContext.current
-    val name = LibraryPaths.fileName(report.folder)
-    InkBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        modifier = Modifier.testTag("importReport"),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.s6)) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.s6)) {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Icon(painterResource(R.drawable.ic_import), contentDescription = null, tint = ink.accent, modifier = Modifier.size(32.dp))
-                        Spacer(Modifier.weight(1f))
-                        IconButton(onClick = onDismiss, modifier = Modifier.testTag("reportClose")) {
-                            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurfaceMuted)
-                        }
-                    }
-                    Text(
-                        stringResource(R.string.ex_report_title, isolate(name)),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = ink.onSurface,
-                        modifier = Modifier.semantics { heading() }.testTag("reportTitle"),
-                    )
-                    val subtitle = when (report.source) {
-                        ImportSource.Obsidian -> R.string.ex_report_from_obsidian
-                        ImportSource.Inkstead -> R.string.ex_report_from_inkstead
-                        ImportSource.Folder -> R.string.ex_report_from_folder
-                        ImportSource.Evernote -> R.string.ex_report_from_evernote
-                        ImportSource.OneNote -> R.string.ex_report_from_onenote
-                    }
-                    Text(stringResource(subtitle, isolate(report.folder)), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                    StatTile(report.notes, R.string.ex_stat_notes)
-                    if (report.notebooks > 0) StatTile(report.notebooks, R.string.ex_stat_notebooks)
-                    StatTile(report.files, R.string.ex_stat_files)
-                    if (report.relinked > 0) StatTile(report.relinked, R.string.ex_stat_relinked)
-                }
-                val findings = ImportFinding.list(report)
-                if (findings.isEmpty()) {
-                    Text(stringResource(R.string.ex_report_clean), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                        Text(
-                            stringResource(R.string.ex_report_look),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = ink.onSurface,
-                            modifier = Modifier.semantics { heading() },
-                        )
-                        Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, ink.outline)) {
-                            Column {
-                                findings.forEachIndexed { i, finding ->
-                                    if (i > 0) HorizontalDivider(color = ink.outline)
-                                    FindingRow(finding, report)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            HorizontalDivider(color = ink.outline, modifier = Modifier.padding(top = Spacing.s4))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.s4),
-            ) {
-                OutlinedButton(onClick = { saveReport(context, report) }, modifier = Modifier.testTag("reportSave")) {
-                    Text(stringResource(R.string.ex_report_save))
-                }
-                Spacer(Modifier.weight(1f))
-                Button(
-                    onClick = onShow,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("reportShow"),
-                ) { Text(stringResource(R.string.ex_report_show)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatTile(count: Int, @StringRes label: Int) {
-    val ink = LocalInkColors.current
-    Column(
-        Modifier
-            .widthIn(min = 140.dp)
-            .background(ink.surfaceSunken, MaterialTheme.shapes.medium)
-            .padding(Spacing.s4),
-    ) {
-        Text("%,d".format(count), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = ink.onSurface)
-        Text(stringResource(label), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-    }
-}
-
-@Composable
-private fun FindingRow(finding: ImportFinding, report: ImportReport) {
-    val ink = LocalInkColors.current
-    val (title, detail) = findingText(finding, report)
-    Row(Modifier.fillMaxWidth().padding(Spacing.s4).testTag("finding-${finding.id}"), verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(32.dp).background(ink.warningContainer, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = ink.warning, modifier = Modifier.size(18.dp))
-        }
-        Column(Modifier.padding(start = Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-            finding.entries.take(if (finding.id == "plugins") 0 else 3).forEach { entry ->
-                Text(
-                    entry,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
-                    color = ink.onSurfaceMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.MiddleEllipsis,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun findingText(finding: ImportFinding, report: ImportReport): Pair<String, String> {
-    val context = LocalContext.current
-    return findingText(context, finding, report)
-}
-
-private fun findingText(context: Context, finding: ImportFinding, report: ImportReport): Pair<String, String> {
+/** A finding of the core's import report as its title and the line under it. */
+internal fun findingText(context: Context, finding: ImportFinding, report: ImportReport): Pair<String, String> {
     val n = finding.count
     return when (finding.id) {
         "links" -> context.getString(R.string.ex_finding_links, n) to context.getString(R.string.ex_finding_links_detail)
@@ -388,25 +186,6 @@ private fun findingText(context: Context, finding: ImportFinding, report: Import
         else -> context.getString(R.string.ex_finding_plugins) to
             context.getString(R.string.ex_finding_plugins_detail, report.plugins.joinToString(", "))
     }
-}
-
-/** The report as a text file, shared. */
-private fun saveReport(context: Context, report: ImportReport) {
-    val name = LibraryPaths.fileName(report.folder)
-    val lines = mutableListOf(context.getString(R.string.ex_report_title, name), "")
-    lines += "${context.getString(R.string.ex_stat_notes)}: ${report.notes}"
-    lines += "${context.getString(R.string.ex_stat_notebooks)}: ${report.notebooks}"
-    lines += "${context.getString(R.string.ex_stat_files)}: ${report.files}"
-    lines += "${context.getString(R.string.ex_stat_relinked)}: ${report.relinked}"
-    ImportFinding.list(report).forEach { finding ->
-        lines += ""
-        lines += findingText(context, finding, report).first
-        finding.entries.forEach { lines += "  $it" }
-    }
-    val dir = File(context.cacheDir, "export/${System.nanoTime()}").apply { mkdirs() }
-    val file = File(dir, LibraryPaths.cleanName("${context.getString(R.string.ex_report_file)} $name.txt") ?: "report.txt")
-    file.writeText(lines.joinToString("\n"))
-    shareFiles(context, listOf(file))
 }
 
 /** Hands the exported files to the share sheet through the app's FileProvider. */
@@ -436,7 +215,7 @@ internal fun mimeOf(name: String): String {
 }
 
 /** Copies a picked document into [dir] under its own name. */
-private fun copyDocument(context: Context, uri: Uri, dir: File): File {
+internal fun copyDocument(context: Context, uri: Uri, dir: File): File {
     val name = displayName(context, uri) ?: "Import.zip"
     val out = File(dir, LibraryPaths.cleanName(name) ?: "Import.zip")
     context.contentResolver.openInputStream(uri)?.use { input -> out.outputStream().use { input.copyTo(it) } }
@@ -444,7 +223,7 @@ private fun copyDocument(context: Context, uri: Uri, dir: File): File {
     return out
 }
 
-private fun displayName(context: Context, uri: Uri): String? =
+internal fun displayName(context: Context, uri: Uri): String? =
     context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
         if (c.moveToFirst()) c.getString(0) else null
     }
@@ -453,7 +232,7 @@ private fun displayName(context: Context, uri: Uri): String? =
  * Copies a folder picked with the Storage Access Framework into [dir], keeping its tree, so the
  * core can read it as files. Returns the copy.
  */
-private fun copyTree(context: Context, tree: Uri, dir: File): File {
+internal fun copyTree(context: Context, tree: Uri, dir: File): File {
     val rootId = DocumentsContract.getTreeDocumentId(tree)
     val rootName = queryName(context, DocumentsContract.buildDocumentUriUsingTree(tree, rootId)) ?: "Vault"
     val root = File(dir, LibraryPaths.cleanName(rootName) ?: "Vault").apply { mkdirs() }
