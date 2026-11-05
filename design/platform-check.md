@@ -181,6 +181,25 @@ The transcript with real words was not seen on any platform: the signed model li
 word highlight, lasso bar and Show in transcript were checked against the prototype's layout only, without a
 finished transcript.
 
+## Made the same in round 6 (flow 1)
+
+Laid next to the flow 1 prototype (Empty A1, Choose app A1, Choose backup A1, Importing A2, Report A2, Library
+A1) with an empty library, two PDFs through Noteful, an Obsidian vault with a dangling link and an Evernote `.enex`.
+
+| Area | Was | Now |
+|---|---|---|
+| Empty library (flow 1, Empty A1) | One line with New notebook and Import. | Four quick action cards (New notebook, Quick note, Record, Import) on their tinted squares, the "Get started" card in the reading face with "1 of 4 done", a bar and the four steps (where the library lives is done; Import, Start and Set up), and "Your shelf is empty" on dotted paper with the ink line. Step 4 is done when sync or a cloud folder is on. |
+| Choose an app (flow 1, Choose A1) | The Import menu with a picker per app. | The "Import notes" sheet: "Bring your notes along", "Search apps and file types" with the no-match line, and the groups Handwriting apps (Goodnotes, Notability, OneNote, Noteful, StarNote), Text and Markdown (Obsidian, Niman, Evernote) and Anything else (Other files), each on the importer the app already had. |
+| Choose the export (flow 1, Backup A1) | The system picker straight away. | The app's name, "1. Get your notes out of …" with its steps, "2. Choose the export" with Choose in Files and what it accepts, the picked file with Change, and Start import. |
+| Importing (flow 1, Importing A2) | A spinner. | "Bringing your notebooks over" with "Notebook 3 of 12", the percent, the bar, the "Just arrived" shelf that fills with the covers and "N of M notebooks". On the iPad "Continue in background" keeps it going and the toast says when it is done. |
+| Report (flow 1, Report A2) | A list sheet. | The check on dotted paper, "N notebooks are here", "Imported from … into the folder “…”.", the counts from the core's report, "N things need a look" with the findings, Save full report and Show in library; afterwards the toast "N notebooks imported. N items need a look." with View report. |
+| Library (flow 1, Library A1) | No counts, Recent with its own tiles, icon-only Import and New. | Counts beside All notes, Pinned and the folders; Recent as horizontal cards with cover, title and when; "All notes, N shown" over the grid with the sort as a text menu; Import and New with their words (New filled); grid or list as a two-part control. |
+
+HarmonyOS follows Android in all of this except Quick note, which it has no in-app path for; it was built and
+tested with hypium only. Android keeps "Export library as .zip" as a link at the foot of the import sheet and an
+"Inkstead" row for a `.zip` of the library; the iPad keeps Files…, .zip archive… and Export as .zip on a long press
+of Import.
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -219,14 +238,18 @@ one can take them flow by flow.
   sample to a library the core already has open needs the core to import it.
 - **First run** (flow 11): the prototype ends on "Choose how to sync" with Not now; the apps end on "Sync your
   notes?" with Set up sync and Later.
-- **Library and import** (flow 1): the empty library is still the one-line empty state with New notebook and
-  Import, not the prototype's five quick actions, the "Get started" checklist and the empty shelf; Import is a
-  menu with a file picker per app, not the sheet with the app grid, the backup steps, the shelf that fills up
-  and the summary sheet; the sidebar shows no counts beside Pinned, All notes and the folders; the Recent strip
-  keeps its own tiles. On Android and HarmonyOS the order stays in the top bar menu instead of "All notes, 16
-  shown" over the grid, and HarmonyOS keeps its plain notebook tile under a core-drawn cover. Other notebooks
-  show their cover, not their first page. On the iPad Import and New show only their icons, and grid or list
-  is one button, not the prototype's two-part control.
+- **Library and import** (flow 1): Scan is not among the quick actions (flow 10); Record opens Voice notes
+  rather than starting a recording. The import sheet has no "3. Options" (keep folders, ink, recordings,
+  recognize now: the core has no switches for them), no Microsoft sign-in for OneNote (it takes `.one`, `.onepkg`
+  and `.mht` files), no "How to export from each app" page and no buttons on the report's findings (Open pages,
+  How to unlock); Goodnotes and Notability take notebook files (the iPad also a folder of them), not a whole
+  backup. While importing there is no count of pages on Android and HarmonyOS and of recordings anywhere, the
+  sidebar does not say "Importing, 62 %", and Android and HarmonyOS keep the sheet open until the import ends.
+  The All notes count is the items at the top of the library, not every note in it. The sort keeps each folder's
+  own default (Name) instead of "Last edited". On the iPad the import sheet keeps its full height when the
+  content is shorter and the toolbar shows icons only at the largest text sizes. HarmonyOS keeps its plain
+  notebook tile under a core-drawn cover, other notebooks show their cover, not their first page, and no Arabic
+  screenshot of the new screens was taken on the iPad.
 - **Editor** (flow 2): the prototype groups the pages under the headings found in the handwriting ("48
   pages, grouped by your headings", the heading in the hand's face with its first page), lists bookmarks by
   their heading and color, and has Notebook info, Share, Find in notebook, Export as PDF and Notebook settings
