@@ -2543,6 +2543,34 @@
     {
       "name": "close",
       "value": "Sluiten"
+    },
+    {
+      "name": "audio_capsule_label",
+      "value": "Opname. Bediening tonen"
+    },
+    {
+      "name": "audio_paused",
+      "value": "Gepauzeerd"
+    },
+    {
+      "name": "audio_now",
+      "value": "Nu"
+    },
+    {
+      "name": "audio_started",
+      "value": "Opname gestart"
+    },
+    {
+      "name": "audio_timeline_so_far",
+      "value": "Tijdlijn tot nu toe"
+    },
+    {
+      "name": "audio_hide",
+      "value": "Verbergen"
+    },
+    {
+      "name": "audio_state_paused",
+      "value": "Gepauzeerd · tik op Doorgaan om verder te gaan"
     }
   ]
 }

@@ -197,3 +197,35 @@ export function pcmNameOf(audioPath: string): string {
 export function recordingAudioPath(notebookPath: string, file: string): string {
   return notebookPath.length === 0 ? `audio/${file}` : `${notebookPath}/audio/${file}`;
 }
+
+const SPEECH_ERROR_PREFIXES: string[] = ['invalid argument:', 'not found:', 'transcription:'];
+
+/**
+ * The reason of a core speech error, without the core's prefixes ("invalid argument:
+ * transcription: "), which mean nothing to the reader; starts with a capital (the same wording
+ * as iOS and Android).
+ */
+export function cleanSpeechError(message: string): string {
+  let m = message.trim();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const prefix of SPEECH_ERROR_PREFIXES) {
+      if (m.toLowerCase().startsWith(prefix)) {
+        m = m.substring(prefix.length).trim();
+        changed = true;
+      }
+    }
+  }
+  return m.length > 0 ? m.charAt(0).toUpperCase() + m.substring(1) : m;
+}
+
+/** A download failed because the core has no model list. */
+export function isMissingModelList(message: string): boolean {
+  return cleanSpeechError(message).startsWith('The model list is not available');
+}
+
+/** Fetching the model list again answered that it is not there (HTTP 4xx): not published yet. */
+export function modelListNotOnline(refreshError: string): boolean {
+  return refreshError.indexOf('HTTP 4') >= 0;
+}

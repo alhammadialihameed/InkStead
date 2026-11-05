@@ -2543,6 +2543,34 @@
     {
       "name": "close",
       "value": "إغلاق"
+    },
+    {
+      "name": "audio_capsule_label",
+      "value": "تسجيل. إظهار عناصر التحكم"
+    },
+    {
+      "name": "audio_paused",
+      "value": "متوقف مؤقتًا"
+    },
+    {
+      "name": "audio_now",
+      "value": "الآن"
+    },
+    {
+      "name": "audio_started",
+      "value": "بدأ التسجيل"
+    },
+    {
+      "name": "audio_timeline_so_far",
+      "value": "الخط الزمني حتى الآن"
+    },
+    {
+      "name": "audio_hide",
+      "value": "إخفاء"
+    },
+    {
+      "name": "audio_state_paused",
+      "value": "متوقف مؤقتًا · اضغط «متابعة» للاستمرار"
     }
   ]
 }

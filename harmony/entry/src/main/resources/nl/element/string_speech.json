@@ -181,6 +181,14 @@
       "value": "Maak verbinding met wifi om een model te downloaden, of zet “Modellen alleen via wifi downloaden” uit."
     },
     {
+      "name": "speech_list_not_online",
+      "value": "De lijst met modellen staat nog niet online, dus modellen downloaden kan nog niet. Probeer het later opnieuw."
+    },
+    {
+      "name": "speech_list_unreachable",
+      "value": "De lijst met modellen is niet bereikbaar. Controleer je verbinding en probeer het opnieuw."
+    },
+    {
       "name": "transcript_elsewhere",
       "value": "Nog geen transcript. Opnames worden uitgeschreven op een apparaat dat ze kan decoderen; het transcript komt hier via synchronisatie."
     },
@@ -355,6 +363,38 @@
     {
       "name": "voice_yesterday",
       "value": "Gisteren"
+    },
+    {
+      "name": "transcript_transcribing_here",
+      "value": "Wordt uitgeschreven op dit apparaat"
+    },
+    {
+      "name": "transcript_read_ready",
+      "value": "Er gaat niets van het apparaat af. Wat klaar is, kun je al lezen."
+    },
+    {
+      "name": "voice_waiting_title",
+      "value": "Uitschrijven wacht op een spraakmodel"
+    },
+    {
+      "name": "voice_waiting_body",
+      "value": "De audio is bewaard. Download één keer een model en elke notitie wordt offline uitgeschreven."
+    },
+    {
+      "name": "voice_not_transcribed",
+      "value": "Nog niet uitgeschreven"
+    },
+    {
+      "name": "voice_accurate",
+      "value": "Nauwkeurig"
+    },
+    {
+      "name": "voice_more",
+      "value": "Meer"
+    },
+    {
+      "name": "speech_open_settings",
+      "value": "Instellingen openen"
     }
   ]
 }

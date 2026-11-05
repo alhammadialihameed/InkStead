@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { WaitingForModel } from './TranscriptView';
 import { abilityAccessCtrl, common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { pasteboard } from '@kit.BasicServicesKit';
@@ -19,9 +20,9 @@ import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
-import { DayGroup, groupByDay, INBOX_PATH, isRtl, positionAt, pressOf, TAP_MS, WordRef } from './SpeechModel';
+import { cleanSpeechError, DayGroup, groupByDay, INBOX_PATH, isRtl, positionAt, pressOf, TAP_MS, WordRef } from './SpeechModel';
 import { VoiceRecorder } from './VoiceRecorder';
-import { inkContextMenu } from '../design/SheetStyle';
+import { inkContextMenu, inkMenu } from '../design/SheetStyle';
 
 // Voice notes (AUD-07): the conversations of Voice notes/ as a chat of voice, text and photo
 // messages. The sidebar place on tablets and the Voice tab on phones.
@@ -211,9 +212,10 @@ export struct VoiceNotesView {
   header() {
     Row({ space: Spacing.s2 }) {
       Column({ space: 2 }) {
+        // Flow 5: the conversation's name in the sans face, bold.
         Text(this.currentTitle())
-          .fontSize(TypeSize.title)
-          .fontFamily(ReadingFont.SEMIBOLD)
+          .fontSize(22)
+          .fontWeight(FontWeight.Bold)
           .fontColor(this.c().onSurface)
         Text(this.subtitle())
           .fontSize(TypeSize.footnote)
@@ -240,15 +242,26 @@ export struct VoiceNotesView {
   chips() {
     Scroll() {
       Row({ space: Spacing.s2 }) {
+        // Flow 5: a pill per conversation with its icon, name and count; the open one raised and
+        // ringed in the accent.
         ForEach(this.conversations, (c: VoiceConversation) => {
-          Text(c.path === INBOX_PATH ? $r('app.string.voice_inbox') : c.title)
-            .fontSize(TypeSize.subhead)
-            .fontWeight(c.path === this.current ? FontWeights.title : FontWeights.body)
-            .fontColor(c.path === this.current ? this.c().onAccentContainer : this.c().onSurface)
-            .padding(edges(Spacing.s3, Spacing.s3, 6, 6))
+          Row({ space: 7 }) {
+            InkIcon({ path: c.path === INBOX_PATH ? IconPaths.inbox : IconPaths.waveform,
+              color: c.path === this.current ? this.c().accent : this.c().onSurface, iconSize: 16 })
+            Text(c.path === INBOX_PATH ? $r('app.string.voice_inbox') : c.title)
+              .fontSize(TypeSize.subhead)
+              .fontWeight(FontWeights.title)
+              .fontColor(c.path === this.current ? this.c().accent : this.c().onSurface)
+            Text(`${c.messages}`)
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+            .height(34)
+            .padding(edges(10, 12, 0, 0))
             .borderRadius(Radius.full)
-            .backgroundColor(c.path === this.current ? this.c().accentContainer : this.c().surfaceRaised)
-            .border({ width: c.path === this.current ? 0 : 1, color: this.c().outline })
+            .backgroundColor(c.path === this.current ? this.c().surfaceRaised : Color.Transparent)
+            .border({ width: c.path === this.current ? 1.5 : 1, color: c.path === this.current ? this.c().accent : this.c().outline })
+            .accessibilitySelected(c.path === this.current)
             .onClick(() => {
               this.player.close();
               this.playingId = '';
@@ -267,14 +280,13 @@ export struct VoiceNotesView {
 
   @Builder
   dayHeader(d: DayGroup) {
-    Row() {
+    Row({ space: 12 }) {
+      Divider().color(this.c().outline).layoutWeight(1)
       Text(this.dayTitle(d.dayMs))
         .fontSize(TypeSize.caption)
         .fontWeight(FontWeights.caption)
         .fontColor(this.c().onSurfaceMuted)
-        .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1, Spacing.s1))
-        .borderRadius(Radius.full)
-        .backgroundColor(this.c().surfaceSunken)
+      Divider().color(this.c().outline).layoutWeight(1)
     }
     .width('100%')
     .justifyContent(FlexAlign.Center)
@@ -283,10 +295,8 @@ export struct VoiceNotesView {
 
   @Builder
   message(m: VoiceMessage) {
+    // Flow 5: every message starts at the leading edge, as in the prototype.
     Row() {
-      if (m.kind !== 'voice') {
-        Blank()
-      }
       Column({ space: Spacing.s2 }) {
         if (m.kind === 'voice') {
           this.voiceBody(m)
@@ -314,15 +324,14 @@ export struct VoiceNotesView {
       }
       .alignItems(HorizontalAlign.Start)
       .constraintSize({ maxWidth: 520 })
-      .padding(Spacing.s3)
-      .borderRadius(Radius.l)
+      .width(m.kind === 'voice' ? '100%' : undefined)
+      .padding(m.kind === 'voice' ? edges(12, 16, 12, 12) : edges(16, 16, 10, 10))
+      .borderRadius(18)
       .backgroundColor(m.kind === 'text' ? this.c().accentContainer : this.c().surfaceRaised)
       .border({ width: m.kind === 'text' ? 0 : 1, color: this.c().outline })
       .bindContextMenu(this.messageMenu(m), ResponseType.LongPress, inkContextMenu())
       .id('voiceMessage')
-      if (m.kind === 'voice') {
-        Blank()
-      }
+      Blank()
     }
     .width('100%')
   }
@@ -332,11 +341,12 @@ export struct VoiceNotesView {
     Row({ space: Spacing.s3 }) {
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: this.playingId === m.id && this.playing ? IconPaths.pause : IconPaths.play,
-          color: this.c().onAccent, iconSize: 18 })
+          color: this.playingId === m.id && this.playing ? this.c().onAccent : this.c().accent, iconSize: 18 })
       }
-      .width(40)
-      .height(40)
-      .backgroundColor(this.c().accent)
+      .width(38)
+      .height(38)
+      .responseRegion({ x: -5, y: -5, width: 48, height: 48 })
+      .backgroundColor(this.playingId === m.id && this.playing ? this.c().accent : this.c().accentContainer)
       .accessibilityText(this.playingId === m.id && this.playing ? $r('app.string.voice_pause') :
         $r('app.string.voice_play'))
       .onClick(() => this.togglePlay(m))
@@ -353,10 +363,22 @@ export struct VoiceNotesView {
       .height(28)
       .alignItems(VerticalAlign.Center)
       .accessibilityLevel('no')
-      Text(mmss(this.playingId === m.id && this.positionMs > 0 ? this.positionMs : m.durationMs))
+      Blank().layoutWeight(1)
+      Text(this.playingId === m.id && this.positionMs > 0 ? `${mmss(this.positionMs)} / ${mmss(m.durationMs)}` : mmss(m.durationMs))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
+      Button({ type: ButtonType.Circle, stateEffect: true }) {
+        InkIcon({ path: IconPaths.more, color: this.c().onSurfaceMuted, iconSize: 20 })
+      }
+      .width(32)
+      .height(32)
+      .responseRegion({ x: -8, y: -8, width: 48, height: 48 })
+      .backgroundColor(Color.Transparent)
+      .accessibilityText($r('app.string.voice_more'))
+      .bindMenu(this.messageMenu(m), inkMenu())
+      .id('voiceMore')
     }
+    .width('100%')
     if (m.transcript === 'queued' || m.transcript === 'running' || m.transcript === 'paused') {
       Row({ space: Spacing.s2 }) {
         LoadingProgress().width(16).height(16).color(this.c().accent)
@@ -365,15 +387,13 @@ export struct VoiceNotesView {
           .fontColor(this.c().onSurfaceMuted)
       }
     } else if (m.transcript === 'waitingmodel') {
-      Text($r('app.string.speech_waiting_model'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
+      WaitingForModel()
     } else if (m.transcript === 'nospeech') {
       Text($r('app.string.voice_no_speech'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
     } else if (m.transcript === 'failed') {
-      Text(m.message.length > 0 ? m.message : this.str($r('app.string.speech_failed')))
+      Text(m.message.length > 0 ? cleanSpeechError(m.message) : this.str($r('app.string.speech_failed')))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().danger)
     } else if (this.playingId === m.id && this.transcript !== null) {
@@ -383,12 +403,12 @@ export struct VoiceNotesView {
           Text(w.text)
             .fontSize(TypeSize.body)
             .fontFamily(ReadingFont.REGULAR)
-            .fontColor(w.here ? this.c().onAccentContainer : this.c().onSurface)
-            .backgroundColor(w.here ? this.c().accentContainer : Color.Transparent)
+            .fontColor(w.here ? this.c().onAccent : this.c().onSurface)
+            .backgroundColor(w.here ? this.c().accent : Color.Transparent)
             .decoration({ type: w.low ? TextDecorationType.Underline : TextDecorationType.None,
               color: this.c().outlineStrong })
-            .borderRadius(3)
-            .padding(edges(1, 3, 0, 0))
+            .borderRadius(5)
+            .padding(edges(w.here ? 3 : 1, 3, 0, 0))
             .onClick(() => this.player.seek(w.atMs))
         }, (w: ShownWord) => `${w.key}:${w.here}`)
       }
@@ -414,7 +434,8 @@ export struct VoiceNotesView {
           this.editText = m.text;
         })
       if (m.kind === 'voice' && m.audioPath !== null) {
-        MenuItem({ content: $r('app.string.voice_transcribe_again') }).onClick(() => this.transcribeAgain(m))
+        MenuItem({ content: $r('app.string.voice_transcribe_again'), labelInfo: $r('app.string.voice_accurate') })
+          .onClick(() => this.transcribeAgain(m))
         if (m.transcript === 'done' && this.speakerLabels()) {
           MenuItem({ content: $r('app.string.speech_set_speakers') }).onClick(() => this.identifySpeakers(m))
         }
@@ -871,10 +892,12 @@ export struct VoiceNotesView {
     const d = new Date(m.atMs);
     const time = `${d.getHours()}:${d.getMinutes() < 10 ? '0' : ''}${d.getMinutes()}`;
     const parts: string[] = [time];
-    if (m.lang.length > 0) {
+    if (m.transcript === 'waitingmodel') {
+      parts.push(this.str($r('app.string.voice_not_transcribed')));
+    } else if (m.lang.length > 0) {
       parts.push(m.lang);
     }
-    if (m.transcript === 'done') {
+    if (m.kind === 'voice') {
       parts.push(this.str($r('app.string.voice_meta_on_device')));
     }
     return parts.join(' · ');

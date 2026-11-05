@@ -4,12 +4,15 @@ import { describe, expect, it } from '@ohos/hypium';
 import { SpeechModel, TranscriptCue, TranscriptWord, VoiceMessage } from 'libinkstead_ohos.so';
 import { StubSpeech } from '../main/ets/core/StubSpeech';
 import {
+  cleanSpeechError,
   DayGroup,
   downsample48to16,
   effectiveModel,
   groupByDay,
+  isMissingModelList,
   isRtl,
   jobOptions,
+  modelListNotOnline,
   pcmNameOf,
   plainText,
   positionAt,
@@ -165,5 +168,11 @@ export default function speechTest() {
       expect(list.filter((m: SpeechModel) => m.recommended).length).assertEqual(3);
       expect(list.filter((m: SpeechModel) => m.id === 'large-v3-turbo-q5_0')[0].fits).assertFalse();
     });
-  });
+    it('speech errors read without the core prefixes', 0, () => {
+      expect(cleanSpeechError('invalid argument: transcription: speech recognition is off')).assertEqual('Speech recognition is off');
+      expect(isMissingModelList('not found: the model list is not available; connect and try again')).assertTrue();
+      expect(modelListNotOnline('not found: model manifest not available (https://x/manifest.json: HTTP 404)')).assertTrue();
+      expect(modelListNotOnline('not found: model manifest not available (error sending request)')).assertFalse();
+    });
+});
 }

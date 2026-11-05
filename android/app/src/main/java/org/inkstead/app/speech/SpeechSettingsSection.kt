@@ -132,6 +132,16 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
             downloads = withContext(Dispatchers.IO) { downloads.mapValues { (id, d) -> runCatching { lib.speechModelDownload(id) }.getOrNull() ?: d } }
         }
     }
+    // Without the model list the core can only say it is missing, so the list is asked for
+    // again to tell a list that is not online yet from a device that is offline.
+    suspend fun downloadFailure(e: Throwable): String {
+        if (!SpeechErrors.isMissingList(e.message)) return SpeechErrors.clean(e.message)
+        val again = withContext(Dispatchers.IO) { runCatching { lib.refreshSpeechManifest(null) } }
+        return when (SpeechErrors.modelList(again.exceptionOrNull()?.message)) {
+            SpeechErrors.ModelList.NotOnline -> context.getString(R.string.speech_list_not_online)
+            SpeechErrors.ModelList.Unreachable -> context.getString(R.string.speech_list_unreachable)
+        }
+    }
     fun download(m: SpeechModel) {
         if (s.wifiOnly && onMeteredNetwork(context)) {
             message = context.getString(R.string.speech_wifi_needed)
@@ -141,7 +151,7 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
         scope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { lib.downloadSpeechModel(m.id, ram, null) } }
             downloads = downloads - m.id
-            result.onFailure { message = it.message }
+            result.onFailure { message = downloadFailure(it) }
             reload()
             if (models.any { it.id == m.id && it.installed }) {
                 if (s.model.isEmpty()) set(s.copy(model = m.id))
@@ -203,7 +213,7 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
         scope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { lib.downloadSpeakerModel(m.id, null) } }
             downloads = downloads - m.id
-            result.onFailure { message = it.message }
+            result.onFailure { message = downloadFailure(it) }
             reloadSpeakers()
         }
     }

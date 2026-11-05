@@ -158,6 +158,29 @@ HarmonyOS follows Android in the bar order, words, Annotate, bookmarks, "Here", 
 scopes, the selection and excerpt menus and the ePub bar, footer and hyphenation; it keeps its margin and export
 sheets and has no Look up. It was built and tested with hypium only.
 
+## Made the same in round 5 (flow 5)
+
+Laid next to the flow 5 prototype (recording while you write, tapping a stroke to hear it, the transcript and
+voice notes), with a recording of about 40 seconds of spoken English, five strokes and one marked moment.
+
+| Area | Was | Now |
+|---|---|---|
+| Recording (flow 5) | The capsule and card, Pause with an icon. | Pause without an icon, toasts for a marked moment and for "Recording saved (0:41). Transcribing on this iPad, nothing leaves the device." The capsule keeps its contrast in the dark theme; at the largest text sizes the card widens, stacks and scrolls. On Android the level runs from the end of the line in right-to-left. |
+| Player (flow 5) | The transcript behind a button in the player. | The transcript is a button in the title bar. On Android the recording is a waveform with the played part in the accent, the marks as flags and a dark playhead. |
+| Stroke menu (flow 5) | Play from here. | Show in transcript (all three); Android adds Select strokes and Make flashcard, and lassoed ink written while recording gets "Written at 0:37" with Play this part. |
+| Transcript (flow 5) | A system list (iPad) or a sheet (Android). | A panel beside the page (420 dp on an Android tablet): "On this iPad · model · language" or how far transcription is, the transcribing card, speaker chips with "Name this speaker" and Rename all, passages with their speaker and time, the word playing now on the accent, and Insert as text box, Copy and Play for what was said while lassoed ink was written. |
+| Voice notes (flow 5) | Stacked controls, the microphone under the field. | Conversation chips with icon and count, day rules, bubbles with a play button, More and "time · language · On device", typed notes on the accent tint, the live transcript as the newest message, and one composer row with the large microphone, Release here to cancel, the Lock pill and Send. |
+| Speech errors (flow 5) | "not found: the model list is not available; connect and try again" for a model list that is not online, and "Transcription failed: invalid argument: transcription: …". | A model list that answers "not there" says it is not online yet; no answer says to check the connection. Transcription failures show the reason without the core's prefixes. |
+
+HarmonyOS follows Android for the capsule and recording card, the transcript's speaker dots, accent word,
+transcribing and waiting cards, the voice notes and the speech errors; it has no waveform player, transcript side
+panel or speaker dialog yet. It was built and tested with hypium only.
+
+The transcript with real words was not seen on any platform: the signed model list is not published
+(`speech-models` release, HTTP 404), and the simulator does not allow Apple's recognizer. The passages, speakers,
+word highlight, lasso bar and Show in transcript were checked against the prototype's layout only, without a
+finished transcript.
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -243,8 +266,10 @@ one can take them flow by flow.
   card makers (lasso and side panel, quick mode), tape cards and the statistics tab were not laid next to their
   boards in this round.
 - **Recording and search** (flow 5): handwriting hits show the recognized words, not a picture of the ink with
-  the word boxed; the recording capsule, the player, the transcript panel and voice notes were not compared in
-  this round (no recording was made on the simulator).
+  the word boxed; the transcript with real words is unseen until the signed model list is published (the
+  `speech-models` release returns 404, so no model can be downloaded); Skip silence, the "Said at" chip and
+  numbered marked moments are not built; on the iPad Select strokes and Make flashcard are not in the stroke
+  menu; HarmonyOS has no waveform player, transcript side panel or speaker dialog.
 - **PDF and ePub** (flow 4): Underline and Strikethrough in the selection menu need a highlight style in the core;
   the fifth highlight color is still orange where the boards show purple (stored data on all three); "Your
   outline" and "Insert page after" need the core; the extra margin keeps one right-hand lined margin (Side Left

@@ -181,6 +181,14 @@
       "value": "Connect to Wi-Fi to download a model, or turn off “Download models on Wi-Fi only”."
     },
     {
+      "name": "speech_list_not_online",
+      "value": "The model list isn’t online yet, so models can’t be downloaded. Try again later."
+    },
+    {
+      "name": "speech_list_unreachable",
+      "value": "Can’t reach the model list. Check your connection and try again."
+    },
+    {
       "name": "transcript_elsewhere",
       "value": "No transcript yet. Recordings are transcribed on a device that can decode them, and the transcript arrives here through sync."
     },
@@ -355,6 +363,38 @@
     {
       "name": "voice_yesterday",
       "value": "Yesterday"
+    },
+    {
+      "name": "transcript_transcribing_here",
+      "value": "Transcribing on this device"
+    },
+    {
+      "name": "transcript_read_ready",
+      "value": "Nothing leaves the device. You can read what is ready."
+    },
+    {
+      "name": "voice_waiting_title",
+      "value": "Transcription is waiting for a speech model"
+    },
+    {
+      "name": "voice_waiting_body",
+      "value": "The audio is saved. Download a model once and every note is transcribed offline."
+    },
+    {
+      "name": "voice_not_transcribed",
+      "value": "Not transcribed yet"
+    },
+    {
+      "name": "voice_accurate",
+      "value": "Accurate"
+    },
+    {
+      "name": "voice_more",
+      "value": "More"
+    },
+    {
+      "name": "speech_open_settings",
+      "value": "Open settings"
     }
   ]
 }

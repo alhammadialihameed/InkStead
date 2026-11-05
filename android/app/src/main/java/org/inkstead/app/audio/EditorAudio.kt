@@ -117,8 +117,8 @@ fun AudioMicItem(audio: NotebookAudio) {
     MicButton(recordingHere = live?.notebookId == audio.controller.notebookId) { audio.onMic() }
 }
 
-/** About the height of the long-press menu (title and two rows). */
-private val MENU_HEIGHT = 130.dp
+/** The height of the long-press menu: its title and 42 dp per row. */
+private fun menuHeight(rows: Int) = (46 + 42 * rows).dp
 
 private sealed interface AudioDialog {
     data object Notice : AudioDialog
@@ -145,7 +145,14 @@ private fun Context.activity(): Activity? {
  * Also hands the canvas its replay frame and tappable marks, and the editor its taps.
  */
 @Composable
-fun BoxScope.AudioOverlays(audio: NotebookAudio, view: InkSurfaceView?, transform: ViewTransform?, compact: Boolean) {
+fun BoxScope.AudioOverlays(
+    audio: NotebookAudio,
+    view: InkSurfaceView?,
+    transform: ViewTransform?,
+    compact: Boolean,
+    /** The editor's selection, read from its state so the bar follows the lasso. */
+    selection: org.inkstead.app.ink.Selection? = null,
+) {
     val context = LocalContext.current
     val ink = LocalInkColors.current
     val prefs = remember { AudioPrefs(context) }
@@ -285,7 +292,8 @@ fun BoxScope.AudioOverlays(audio: NotebookAudio, view: InkSurfaceView?, transfor
                     transcriptOpen = audio.transcriptOpen,
                 )
                 val speech = audio.speech
-                if (audio.transcriptOpen && speech != null) {
+                // On a tablet the transcript is a panel beside the page (TranscriptPanel in the editor).
+                if (compact && audio.transcriptOpen && speech != null) {
                     org.inkstead.app.speech.TranscriptSheet(
                         controller = audio.controller,
                         lib = speech,
@@ -325,6 +333,21 @@ fun BoxScope.AudioOverlays(audio: NotebookAudio, view: InkSurfaceView?, transfor
                 MiniPlayerPill(rec, audio.ownPlayer(player), audio::time) { audio.panelOpen = true }
             }
         }
+        // Lassoed ink that was written while recording (flow 5): when, Play this part and the transcript.
+        val sel = selection
+        val moment = if (l == null && sel != null) audio.selectionMoment(sel.ids + sel.objects) else null
+        if (moment != null) {
+            val recOf = audio.recordingOf(moment.rec)
+            if (recOf != null) {
+                SelectionAudioBar(
+                    label = stringResource(R.string.audio_written_chip, audio.time(moment.atMs)),
+                    onPlay = { audio.panelOpen = true; audio.load(recOf, (moment.atMs - audio.settings.leadInS * 1000L).coerceAtLeast(0), play = true) },
+                    onTranscript = if (audio.speech != null) ({ audio.panelOpen = true; audio.selectedId = recOf.id; audio.transcriptOpen = true }) else null,
+                    transcriptOpen = audio.transcriptOpen,
+                    onClear = { audio.controller.clearSelection() },
+                )
+            }
+        }
     }
 
     // The long-press menu next to the ink it belongs to.
@@ -338,13 +361,25 @@ fun BoxScope.AudioOverlays(audio: NotebookAudio, view: InkSurfaceView?, transfor
             val w = with(density) { maxWidth.toPx() }
             val h = with(density) { maxHeight.toPx() }
             val menuW = with(density) { 280.dp.toPx() }
-            val menuH = with(density) { MENU_HEIGHT.toPx() }
+            val showTranscript = audio.speech != null
+            val canSelect = true
+            val card = audio.makeCard != null
+            val menuH = with(density) { menuHeight(strokeMenuRows(showTranscript, canSelect, card)).toPx() }
             val gap = with(density) { 16.dp.toPx() }
             // Under the ink, or above it when there is no room below (the pen tray).
             val top = if (y + gap + menuH > h - with(density) { 110.dp.toPx() }) y - gap - menuH else y + gap
             val left = (x - menuW / 2).coerceIn(8f, (w - menuW - 8f).coerceAtLeast(8f))
             Box(Modifier.offset { IntOffset(left.toInt(), top.toInt().coerceAtLeast(8)) }) {
-                StrokeMenuCard(m, title, audio::time, onPlay = { audio.play(m.hit) }, onCopyLink = { audio.copyTimeLink(m.hit) })
+                StrokeMenuCard(
+                    m,
+                    title,
+                    audio::time,
+                    onPlay = { audio.play(m.hit) },
+                    onCopyLink = { audio.copyTimeLink(m.hit) },
+                    onShowTranscript = if (showTranscript) ({ audio.showInTranscript(m.hit) }) else null,
+                    onSelect = { audio.selectStrokes(m.hit) },
+                    onMakeCard = audio.makeCard?.let { make -> { if (audio.selectStrokes(m.hit)) make() } },
+                )
             }
         }
     }

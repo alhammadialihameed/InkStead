@@ -140,18 +140,20 @@ class NotebookAudio(
     fun stopped(s: AudioRecorder.Stopped) {
         reload()
         val rec = s.recording
-        when {
-            rec != null && s.ended == AudioRecorder.Ended.LowStorage -> show(context.getString(R.string.audio_stopped_low_storage, time(rec.durationMs)))
-            rec != null -> show(context.getString(R.string.audio_saved, time(rec.durationMs)))
-            else -> show(context.getString(R.string.audio_stop_failed))
-        }
         if (rec != null) selectedId = rec.id
         // M5: transcribe it on this device when the settings say so (AUD-08).
         val speechPrefs = org.inkstead.app.speech.SpeechPrefs(context).load()
         val lib = speech
-        if (rec != null && lib != null && speechPrefs.afterRecording && speechPrefs.whenToRun != org.inkstead.app.speech.TranscribeWhen.Manual) {
+        val transcribing = rec != null && lib != null && speechPrefs.afterRecording && speechPrefs.whenToRun != org.inkstead.app.speech.TranscribeWhen.Manual
+        if (transcribing && rec != null && lib != null) {
             org.inkstead.app.speech.SpeechQueue.attach(context, lib)
             org.inkstead.app.speech.SpeechQueue.queue(org.inkstead.app.speech.audioLibraryPath(controller.notebookPath, rec), speechPrefs.jobOptions(), user = false)
+        }
+        when {
+            rec != null && s.ended == AudioRecorder.Ended.LowStorage -> show(context.getString(R.string.audio_stopped_low_storage, time(rec.durationMs)))
+            rec != null && transcribing -> show(context.getString(R.string.audio_saved_transcribing, time(rec.durationMs)))
+            rec != null -> show(context.getString(R.string.audio_saved, time(rec.durationMs)))
+            else -> show(context.getString(R.string.audio_stop_failed))
         }
     }
 
@@ -245,6 +247,33 @@ class NotebookAudio(
         load(rec, hit.playFromMs, play = true)
     }
 
+    /** "Show in transcript" (flow 5): plays from the ink's moment with the transcript open. */
+    fun showInTranscript(hit: AudioHit) {
+        transcriptOpen = true
+        play(hit)
+    }
+
+    /** "Select strokes" (flow 5): the ink under the finger becomes the selection, as with the lasso. */
+    fun selectStrokes(hit: AudioHit): Boolean {
+        menu = null
+        val sel = if (controller.scene[hit.id] != null) {
+            org.inkstead.app.ink.CanvasSelection(listOf(hit.id), emptyList())
+        } else {
+            org.inkstead.app.ink.CanvasSelection(emptyList(), listOf(hit.id))
+        }
+        return controller.select(sel)
+    }
+
+    /** Set by the editor when the notebook makes cards: a card from the selection (flow 5, Make flashcard). */
+    var makeCard: (() -> Unit)? = null
+
+    /** The earliest moment of the selected ink in a recording of this notebook, or null. */
+    fun selectionMoment(ids: Collection<String>): StampedItem? {
+        if (ids.isEmpty()) return null
+        val set = ids.toSet()
+        return stamped().filter { it.id in set }.minByOrNull { it.atMs }
+    }
+
     fun copyTimeLink(hit: AudioHit) {
         menu = null
         val rec = recordingOf(hit.rec) ?: return
@@ -257,7 +286,7 @@ class NotebookAudio(
 
     private var stampCache: Pair<Pair<String, Int>, List<StampedItem>>? = null
 
-    private fun stamped(): List<StampedItem> {
+    internal fun stamped(): List<StampedItem> {
         val key = controller.state.currentPage.id to controller.scene.version
         stampCache?.let { if (it.first == key) return it.second }
         val known = recordings.map { it.id }.toSet()
