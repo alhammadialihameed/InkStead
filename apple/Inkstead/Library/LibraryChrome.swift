@@ -186,6 +186,7 @@ private struct LibraryChrome: ViewModifier {
                     .environment(store)
                     .inkThemed()
             }
+            .importSheet(store)
             .pairingRequestPrompt(store)
             .knowledgeChrome(store)
             .alert(

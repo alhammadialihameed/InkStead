@@ -28,7 +28,7 @@ final class ExchangeController {
     private var parent = ""
     private var pending = Picking.archive
 
-    static func contentTypes(_ kind: Picking) -> [UTType] {
+    nonisolated static func contentTypes(_ kind: Picking) -> [UTType] {
         switch kind {
         case .vault, .niman: [.folder]
         case .archive: [.zip]
@@ -171,9 +171,10 @@ struct ExchangeHost: View {
                     .ignoresSafeArea()
             }
             .sheet(item: $controller.report) { report in
-                ImportReportSheet(report: report)
+                ImportReportView(summary: .make(report)) { controller.report = nil }
                     .environment(store)
                     .inkThemed()
+                    .presentationSizing(ImportSheetSizing())
             }
             .overlay {
                 if let busy = controller.busy {
@@ -205,178 +206,6 @@ private struct ExchangeProgress: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("exchange.progress")
-    }
-}
-
-/// The import report (ORG-15 step 7, ORG-16 step 8): what came in, and the
-/// things that need a look.
-struct ImportReportSheet: View {
-    let report: ImportReport
-
-    @Environment(LibraryStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.inkColors) private var colors
-    @State private var savedReport: SharedFiles?
-
-    private var folderName: String { LibraryPath.lastComponent(report.folder) }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-                    header
-                    stats
-                    findings
-                }
-                .padding(Tokens.Spacing.s6)
-            }
-            actions
-        }
-        .background(colors.surface)
-        .presentationDetents([.large])
-        .sheet(item: $savedReport) { shared in
-            ShareSheet(items: shared.urls).ignoresSafeArea()
-        }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-            HStack(alignment: .top) {
-                Image(systemName: "tray.and.arrow.down.fill")
-                    .font(.title)
-                    .foregroundStyle(colors.accent)
-                    .accessibilityHidden(true)
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                }
-                .accessibilityLabel(Text("Close"))
-                .accessibilityIdentifier("report.close")
-            }
-            Text("\(folderName) is in your library")
-                .font(.reading(.title2, weight: .semibold))
-                .foregroundStyle(colors.onSurface)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("report.title")
-            Text(subtitle)
-                .font(.subheadline)
-                .foregroundStyle(colors.onSurfaceMuted)
-        }
-    }
-
-    private var subtitle: LocalizedStringKey {
-        let folder = report.folder
-        switch report.source {
-        case .obsidian: return "Imported from an Obsidian vault into the folder \(folder)."
-        case .inkstead: return "Imported from an Inkstead export into the folder \(folder)."
-        case .folder: return "Imported into the folder \(folder)."
-        case .evernote: return "Imported from Evernote into the folder \(folder)."
-        case .onenote: return "Imported from OneNote into the folder \(folder)."
-        }
-    }
-
-    private var stats: some View {
-        var tiles: [(Int, LocalizedStringKey)] = [(report.notes, "Notes")]
-        if report.notebooks > 0 { tiles.append((report.notebooks, "Notebooks")) }
-        tiles.append((report.files, "Pictures and files"))
-        if report.relinked > 0 { tiles.append((report.relinked, "Links updated")) }
-        return LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 104), spacing: Tokens.Spacing.s3, alignment: .top)],
-            alignment: .leading,
-            spacing: Tokens.Spacing.s3
-        ) {
-            statTiles(tiles)
-        }
-    }
-
-    private func statTiles(_ tiles: [(Int, LocalizedStringKey)]) -> some View {
-        ForEach(Array(tiles.enumerated()), id: \.offset) { _, tile in
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
-                Text(tile.0, format: .number)
-                    .font(.system(.title, design: .rounded).weight(.bold))
-                    .foregroundStyle(colors.onSurface)
-                    .contentTransition(.numericText())
-                Text(tile.1)
-                    .font(.footnote)
-                    .foregroundStyle(colors.onSurfaceMuted)
-            }
-            .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
-            .padding(Tokens.Spacing.s4)
-            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceSunken))
-            .accessibilityElement(children: .combine)
-        }
-    }
-
-    private var findings: some View {
-        let list = ImportFinding.list(report)
-        return VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            if list.isEmpty {
-                Label("Everything came over. Nothing needs a look.", systemImage: "checkmark.circle")
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurfaceMuted)
-            } else {
-                Text("Things to look at")
-                    .font(.headline)
-                    .foregroundStyle(colors.onSurface)
-                    .accessibilityAddTraits(.isHeader)
-                VStack(spacing: 0) {
-                    ForEach(list) { finding in
-                        FindingRow(finding: finding)
-                        if finding.id != list.last?.id {
-                            Rectangle().fill(colors.outline).frame(height: 1)
-                        }
-                    }
-                }
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceRaised))
-                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outline))
-            }
-        }
-    }
-
-    private var actions: some View {
-        HStack(spacing: Tokens.Spacing.s3) {
-            Button("Save full report") { saveReport() }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("report.save")
-            Spacer()
-            Button("Show in library") {
-                store.folderRequest = report.folder
-                dismiss()
-            }
-            .buttonStyle(.inkProminent)
-            .tint(colors.accent)
-            .accessibilityIdentifier("report.show")
-        }
-        .controlSize(.large)
-        .padding(.horizontal, Tokens.Spacing.s6)
-        .padding(.vertical, Tokens.Spacing.s3)
-        .background(colors.surface)
-        .overlay(alignment: .top) { Rectangle().fill(colors.outline).frame(height: 1) }
-    }
-
-    /// The report as a text file, every finding with its entries.
-    private func saveReport() {
-        var lines = [L10n.tr("\(folderName) is in your library"), ""]
-        lines.append("\(L10n.tr("Notes")): \(report.notes)")
-        lines.append("\(L10n.tr("Notebooks")): \(report.notebooks)")
-        lines.append("\(L10n.tr("Pictures and files")): \(report.files)")
-        lines.append("\(L10n.tr("Links updated")): \(report.relinked)")
-        for finding in ImportFinding.list(report) {
-            lines.append("")
-            lines.append(L10n.tr(finding.titleText))
-            lines.append(contentsOf: finding.entries.map { "  \($0)" })
-        }
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent(L10n.tr("Import report") + " " + folderName + ".txt")
-        do {
-            try Data(lines.joined(separator: "\n").utf8).write(to: url)
-            savedReport = SharedFiles(urls: [url])
-        } catch {
-            store.errorMessage = error.localizedDescription
-        }
     }
 }
 
@@ -503,43 +332,5 @@ struct ImportFinding: Identifiable {
             ))
         }
         return out
-    }
-}
-
-private struct FindingRow: View {
-    let finding: ImportFinding
-
-    @Environment(\.inkColors) private var colors
-
-    var body: some View {
-        HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
-            Image(systemName: finding.icon)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(colors.warning)
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(colors.warningContainer))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
-                Text(finding.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                Text(finding.detail)
-                    .font(.footnote)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-                // The plugin names are already in the detail line.
-                ForEach(finding.id == "plugins" ? [] : Array(finding.entries.prefix(3)), id: \.self) { entry in
-                    Text(verbatim: entry)
-                        .font(.footnote.monospaced())
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(Tokens.Spacing.s4)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("report.finding.\(finding.id)")
     }
 }

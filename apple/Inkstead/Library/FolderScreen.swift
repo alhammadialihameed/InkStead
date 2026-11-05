@@ -31,6 +31,11 @@ struct FolderViewOptions: Codable, Equatable {
 }
 
 extension SortKey {
+    /// The order's name over the items ("Last edited ⌄", flow 1).
+    var headingTitle: LocalizedStringKey {
+        self == .modified ? "Last edited" : title
+    }
+
     var title: LocalizedStringKey {
         switch self {
         case .name: "Name"
@@ -62,6 +67,8 @@ struct FolderScreen: View {
     @Environment(LibraryNavigator.self) private var navigator
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// Read here: inside the toolbar the text size is capped.
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var items: [LibraryEntry] = []
     @State private var recents: [LibraryEntry] = []
@@ -79,8 +86,6 @@ struct FolderScreen: View {
     @State private var renameText = ""
     @State private var moving: LibraryEntry?
     @State private var importing = false
-    /// The picker shows only PDFs: an export of Noteful or StarNote.
-    @State private var importingPDF = false
     @State private var savingWebPage = false
     @State private var savedWebPage: LibraryEntry?
     @State private var dropTarget: String?
@@ -110,41 +115,6 @@ struct FolderScreen: View {
         return [GridItem(.adaptive(minimum: minimum, maximum: max(180, minimum)), spacing: Tokens.Spacing.s6, alignment: .top)]
     }
 
-    /// Import from other note apps (ORG-19), each with what to export
-    /// there first.
-    private var fromAnotherApp: some View {
-        Menu {
-            Button { exchange.pick(.evernote, into: path) } label: {
-                Text(verbatim: "Evernote")
-                Text("Export a notebook as .enex")
-            }
-            .accessibilityIdentifier("import.evernote")
-            Button { exchange.pick(.onenote, into: path) } label: {
-                Text(verbatim: "OneNote")
-                Text("Pick a section (.one), a notebook (.onepkg) or a web page (.mht)")
-            }
-            .accessibilityIdentifier("import.onenote")
-            Button { exchange.pick(.niman, into: path) } label: {
-                Text(verbatim: "Niman")
-                Text("Pick its folder of Markdown notes")
-            }
-            .accessibilityIdentifier("import.niman")
-            Button { importingPDF = true; importing = true } label: {
-                Text(verbatim: "Noteful")
-                Text("Export notebooks as PDF")
-            }
-            .accessibilityIdentifier("import.noteful")
-            Button { importingPDF = true; importing = true } label: {
-                Text(verbatim: "StarNote")
-                Text("Export notes as PDF")
-            }
-            .accessibilityIdentifier("import.starnote")
-        } label: {
-            Label("From another app", systemImage: "arrow.down.app")
-        }
-        .accessibilityIdentifier("import.apps")
-    }
-
     var body: some View {
         content
             .background(colors.surface)
@@ -156,7 +126,7 @@ struct FolderScreen: View {
             }
             .onChange(of: options) { _, new in new.save(for: path) }
             .onChange(of: importing) { _, on in
-                if on { pickerIsExchange = false } else { importingPDF = false }
+                if on { pickerIsExchange = false }
             }
             .onChange(of: exchange.picking) { _, kind in if kind != nil { pickerIsExchange = true } }
             .onReceive(NotificationCenter.default.publisher(for: RecentActivity.changedNotification).receive(on: RunLoop.main)) { _ in
@@ -169,7 +139,7 @@ struct FolderScreen: View {
                     get: { importing || exchange.picking != nil },
                     set: { if !$0 { importing = false; exchange.picking = nil } }
                 ),
-                allowedContentTypes: exchange.picking.map(ExchangeController.contentTypes) ?? (importingPDF ? [.pdf] : ImportTypes.all),
+                allowedContentTypes: exchange.picking.map(ExchangeController.contentTypes) ?? ImportTypes.all,
                 allowsMultipleSelection: exchange.picking == nil
             ) { result in
                 guard case .success(let urls) = result else { return }
@@ -318,11 +288,24 @@ struct FolderScreen: View {
                 }
             }
             if isLoaded, items.isEmpty, mounts.isEmpty {
-                EmptyFolder(
-                    isLibrary: path.isEmpty,
-                    onNotebook: { newNotebook() },
-                    onImport: { importing = true }
-                )
+                if path.isEmpty {
+                    // Flow 1, Empty library A1.
+                    LibraryStart(
+                        onNotebook: { newNotebook() },
+                        onQuickNote: {
+                            GetStarted.markWrote()
+                            KnowledgeActions.shared.request = .capture(kind: KnowledgeSettings.shared.captureKind, via: "app")
+                        },
+                        onRecord: { store.sectionRequest = .voiceNotes },
+                        onImport: { store.openImport(into: path) },
+                        onSync: { FirstRun.shared.requestedPage = .sync }
+                    )
+                } else {
+                    EmptyFolder(
+                        onNotebook: { newNotebook() },
+                        onImport: { store.openImport(into: path) }
+                    )
+                }
             }
         }
     }
@@ -354,7 +337,7 @@ struct FolderScreen: View {
                 }
             } label: {
                 HStack(spacing: Tokens.Spacing.s1) {
-                    Text(options.sort.key.title)
+                    Text(options.sort.key.headingTitle)
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                 }
                 .font(.subheadline.weight(.medium))
@@ -363,7 +346,7 @@ struct FolderScreen: View {
                 .frame(minHeight: Tokens.Size.hitTarget)
             }
             .accessibilityLabel(Text("Sort"))
-            .accessibilityValue(Text(options.sort.key.title))
+            .accessibilityValue(Text(options.sort.key.headingTitle))
             .accessibilityIdentifier("library.sort")
         }
     }
@@ -371,7 +354,7 @@ struct FolderScreen: View {
     /// Flow 11: after the first run, under the library's notebooks.
     @ViewBuilder
     private var readyCard: some View {
-        if path.isEmpty, isLoaded, FirstRun.shared.showsReadyCard {
+        if path.isEmpty, isLoaded, !items.isEmpty, FirstRun.shared.showsReadyCard {
             LibraryReadyCard(
                 sample: StarterContent.path.flatMap { sample in items.first { $0.path == sample } },
                 onOpenSample: { store.open($0, from: title) },
@@ -404,26 +387,16 @@ struct FolderScreen: View {
             }
 
 
-            Button {
-                options.layout = options.layout == .grid ? .list : .grid
-            } label: {
-                if options.layout == .grid {
-                    Label("Show as list", systemImage: "list.bullet")
-                } else {
-                    Label("Show as grid", systemImage: "square.grid.2x2")
-                }
-            }
-            .accessibilityIdentifier("library.layout")
+            layoutControl
 
+            // Flow 1: Import opens the import sheet; a long press has the
+            // .zip archive and the export.
             Menu {
                 Button { importing = true } label: { Label("Files…", systemImage: "doc.on.doc") }
                     .accessibilityIdentifier("import.files")
                 if store.backend is ExchangeBackend {
-                    Button { exchange.pick(.vault, into: path) } label: { Label("Obsidian vault or folder…", systemImage: "folder") }
-                        .accessibilityIdentifier("import.vault")
                     Button { exchange.pick(.archive, into: path) } label: { Label(".zip archive…", systemImage: "doc.zipper") }
                         .accessibilityIdentifier("import.zip")
-                    fromAnotherApp
                     Divider()
                     Button { exchange.export(path, as: .zip, store: store) } label: {
                         if path.isEmpty {
@@ -435,7 +408,9 @@ struct FolderScreen: View {
                     .accessibilityIdentifier("export.folder")
                 }
             } label: {
-                Label("Import", systemImage: "square.and.arrow.down")
+                ToolbarWordButton(title: "Import", systemImage: "square.and.arrow.down", iconOnly: typeSize.isAccessibilitySize)
+            } primaryAction: {
+                store.openImport(into: path)
             }
             .disabled(store.backend == nil)
             .accessibilityIdentifier("library.import")
@@ -451,14 +426,47 @@ struct FolderScreen: View {
                 Divider()
                 KnowledgeNewMenuItems(parent: path)
                 Divider()
-                Button { importing = true } label: { Label("Import", systemImage: "square.and.arrow.down") }
+                Button { store.openImport(into: path) } label: { Label("Import", systemImage: "square.and.arrow.down") }
                 Button { savingWebPage = true } label: { Label("Web page as PDF", systemImage: "globe") }
                     .accessibilityIdentifier("new.webPage")
             } label: {
-                Label("New", systemImage: "plus")
+                ToolbarWordButton(title: "New", systemImage: "plus", iconOnly: typeSize.isAccessibilitySize)
             }
+            .modifier(ProminentToolbarButton())
             .disabled(store.backend == nil)
             .accessibilityIdentifier("library.new")
+        }
+    }
+
+    /// Grid or list: a two-part control where there is room (flow 1,
+    /// Library A1), one button on a narrow screen.
+    @ViewBuilder
+    private var layoutControl: some View {
+        if sizeClass == .compact {
+            Button {
+                options.layout = options.layout == .grid ? .list : .grid
+            } label: {
+                if options.layout == .grid {
+                    Label("Show as list", systemImage: "list.bullet")
+                } else {
+                    Label("Show as grid", systemImage: "square.grid.2x2")
+                }
+            }
+            .accessibilityIdentifier("library.layout")
+        } else {
+            Picker(selection: $options.layout) {
+                Image(systemName: "square.grid.2x2")
+                    .accessibilityLabel(Text("Grid"))
+                    .tag(FolderViewOptions.Layout.grid)
+                Image(systemName: "list.bullet")
+                    .accessibilityLabel(Text("List"))
+                    .tag(FolderViewOptions.Layout.list)
+            } label: {
+                Text("Layout")
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            .accessibilityIdentifier("library.layout")
         }
     }
 
@@ -535,6 +543,7 @@ struct FolderScreen: View {
     }
 
     private func newNotebook() {
+        GetStarted.markWrote()
         if let entry = store.createNotebook(in: path) { store.open(entry, from: title) }
     }
 
@@ -659,14 +668,13 @@ struct IndexBanner: View {
 /// UI-16: an empty library or folder, with New notebook and Import. A
 /// Markdown note and the other kinds are in the New menu above.
 private struct EmptyFolder: View {
-    let isLibrary: Bool
     let onNotebook: () -> Void
     let onImport: () -> Void
 
     var body: some View {
         InkEmptyState(
-            systemImage: isLibrary ? "book.closed" : "folder",
-            title: isLibrary ? "Nothing here yet. Start writing." : "This folder is empty.",
+            systemImage: "folder",
+            title: "This folder is empty.",
             primary: .init(title: "New notebook", identifier: "empty.newNotebook", perform: onNotebook),
             secondary: .init(title: "Import", identifier: "empty.import", perform: onImport)
         )
@@ -691,5 +699,45 @@ struct ItemActions: ViewModifier {
             .accessibilityAction(named: Text("Rename")) { rename(entry) }
             .accessibilityAction(named: Text("Move to…")) { move(entry) }
             .accessibilityAction(named: Text("Delete")) { store.trash(entry) }
+    }
+}
+
+/// The filled accent button of the toolbar (New).
+private struct ProminentToolbarButton: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.menuStyle(.button).buttonStyle(.glassProminent)
+        } else {
+            content.buttonStyle(.borderedProminent)
+        }
+    }
+}
+
+/// A toolbar button with its word beside the icon (flow 1: Import, New).
+private struct ToolbarWordButton: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    /// At the accessibility text sizes: the toolbar does not grow its
+    /// text, so it shows the icon alone, as before, with the word as label.
+    let iconOnly: Bool
+
+    var body: some View {
+        if iconOnly {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.iconOnly)
+        } else {
+            words
+        }
+    }
+
+    private var words: some View {
+        HStack(spacing: 6) {
+            Image(systemName: systemImage)
+                .accessibilityHidden(true)
+            Text(title)
+        }
+        .font(.subheadline.weight(.semibold))
+        .padding(.horizontal, 4)
+        .fixedSize()
     }
 }

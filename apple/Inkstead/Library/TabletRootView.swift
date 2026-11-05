@@ -58,6 +58,13 @@ struct TabletRootView: View {
             selection = folder.isEmpty ? .section(.allNotes) : .folder(folder)
             compactColumn = .detail
         }
+        // Flow 1: Record on the empty library opens Voice notes.
+        .onChange(of: store.sectionRequest) { _, section in
+            guard let section else { return }
+            store.sectionRequest = nil
+            selection = .section(section)
+            compactColumn = .detail
+        }
         // M6: `inkstead://tasks` shows the Tasks place.
         .onChange(of: KnowledgeActions.shared.tasksRevision) { _, _ in
             selection = .section(.tasks)

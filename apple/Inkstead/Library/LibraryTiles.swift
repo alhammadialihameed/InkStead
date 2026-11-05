@@ -487,8 +487,10 @@ struct RecentTile: View {
                 if entry.kind == .notebook {
                     coverShape.fill(CoverColor.color(for: entry.notebookID ?? entry.path))
                 } else {
+                    // Flow 1: other kinds as a sheet of paper.
                     RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
-                        .fill(colors.surfaceSunken)
+                        .fill(colors.page)
+                        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).strokeBorder(colors.outline))
                         .overlay(Image(systemName: entry.kind.systemImage).foregroundStyle(colors.onSurfaceMuted))
                 }
             }
