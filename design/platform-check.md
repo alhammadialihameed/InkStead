@@ -200,6 +200,22 @@ tested with hypium only. Android keeps "Export library as .zip" as a link at the
 "Inkstead" row for a `.zip` of the library; the iPad keeps Files…, .zip archive… and Export as .zip on a long press
 of Import.
 
+## Made the same in round 7 (flow 8)
+
+Laid next to the flow 8 prototype, group by group. A setting went in only where it changes something the app
+can do without the core.
+
+| Area | Was | Now |
+|---|---|---|
+| General (flow 8) | Language and the welcome again. | Open at startup (Last notebook, Library, New note) and Resume where you left off, both following you (`ui.startup`, `ui.resumeLastNote`); the library card with "Switch library…"; "Start the welcome tour again". Resume brings back the page, not zoom or tool, and its line says so. |
+| Appearance (flow 8, Appearance A1) | A theme menu. | Theme cards with small pages: Light, Paper (iPad), Dark, Match system; "Pages in dark theme" as Keep light or Dark. A synced "paper" shows as Light on Android and HarmonyOS. |
+| Pen and handwriting (flow 8, Pen A1) | Pen settings spread over other groups. | Draw with finger (Automatic, Always, Never), Palm sensitivity (iPad and Android), Double tap and Squeeze on the iPad, and "Check your pen", a test page with pressure and tilt (and speed on the iPad). |
+| Gestures and keyboard (flow 8) | — | Two-finger tap (Undo) and three-finger tap (Redo), following you; the list of the keyboard shortcuts each app handles. |
+| Privacy (flow 8, Privacy A1) | The lock on its own page. | Lock Inkstead, quick capture while locked and Lock after (Immediately, 1, 5, 15 minutes) on the page, the note on what the lock covers, "See what others see" with Preview lock screen, and "What Inkstead collects". |
+| Accessibility (flow 8) | — | Increase contrast through the theme tokens (iPad and Android); Reduce motion on the iPad. |
+| Study, Sync, About (flow 8) | — | New cards per day and Show streak on the iPad; the sync status and devices with Add a device inside the group on Android and HarmonyOS; Licenses for the fonts and libraries the repo records. |
+| Every group (flow 8, Search A1) | — | "Restore … defaults" at the foot of the groups with settings, resetting only that group; search lists results with their group and jumps to the row with a short highlight. |
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -224,16 +240,18 @@ arguments by position.
 Against the prototypes, these parts still differ. They are larger than this pass and are listed so the next
 one can take them flow by flow.
 
-- **Settings, per group** (flow 8): the groups hold the settings the apps have, not yet all the prototype
-  shows. Not built: Open at startup, Resume where you left off, Show tips, the theme cards and live preview, text
-  size inside the app, writing hand, palm sensitivity, the pen test page, toolbar position on Android and
-  HarmonyOS beside the editor, two- and three-finger taps, keyboard shortcuts on Android and HarmonyOS, the PDF
-  and ePub reading defaults outside the reader (on the iPad only the ePub theme and page turn), the study card
-  limits and reminders, the devices list and plan inside Sync and devices on Android and HarmonyOS (they open their
-  own screen), automatic backup and export inside Backup, lock after, quick capture while locked, the lock
-  screen preview, increase contrast, licenses, and "Restore defaults" per group. On the iPad the sheet is the
-  system page size, a little narrower than the prototype's. The Toolbar group on Android and HarmonyOS is the
-  row that opens the toolbar editor.
+- **Settings, per group** (flow 8): not built yet: Show tips (the apps have no tips), Writing hand (menus and
+  panels on the other side for left hands), the pressure curve (the ink engine), text size inside the app, tap
+  timeout, the study reminder, the Sync Plus plan row, automatic backup and its location, and Restore defaults
+  on Markdown, PDF and ePub, Audio and AI, Toolbar, Sync and Backup. The Paper theme exists on the iPad only;
+  Android and HarmonyOS show a synced "paper" as Light. Palm sensitivity is not on HarmonyOS (its touch events
+  carry no size), Increase contrast not on HarmonyOS, Reduce motion and Show streak not on Android and HarmonyOS
+  (they follow the system and always show the streak). On the iPad the header "Apple Pencil Pro connected" is not
+  shown (the app cannot tell which pencil is paired), Language keeps the in-app picker, the library card shows no
+  count or size, and the Sync group keeps its own page. Licenses do not list the core's Rust crates (that needs a
+  list made from the crates). Some scope tags differ where the app stores the setting differently (Double tap and
+  Squeeze stay on the iPad; Increase contrast stays on the device). The pen test page was tried with a finger
+  only; the simulator and emulator give no pencil pressure. HarmonyOS was built and tested with hypium only.
 - **Welcome notebook again**: Settings › General › "Add the Welcome notebook again" is not built; adding the
   sample to a library the core already has open needs the core to import it.
 - **First run** (flow 11): the prototype ends on "Choose how to sync" with Not now; the apps end on "Sync your
