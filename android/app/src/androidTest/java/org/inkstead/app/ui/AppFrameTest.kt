@@ -27,6 +27,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.ink.StubSync
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -41,6 +43,11 @@ class AppFrameTest {
     val compose = createComposeRule()
 
     private val version = CoreBridge.Version("9.9.9", isNative = true)
+
+    @After
+    fun restorePairingDelay() {
+        StubSync.pairingDelayMs = StubSync.PAIRING_DELAY_MS
+    }
 
     private fun tablet() = compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
 
@@ -92,6 +99,9 @@ class AppFrameTest {
         compose.onAllNodesWithText("sync.example.org", substring = true).onFirst().performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("transport-Server").performScrollTo().assertIsDisplayed()
 
+        // The stub's made-up device answers an offer after a few seconds and the dialog then
+        // asks about it instead; keep it waiting so the QR code and the typed code stay.
+        StubSync.pairingDelayMs = 10 * 60_000L
         compose.onNodeWithTag("syncAddDeviceRow").performScrollTo().performClick()
         waitForTag("pairingQr")
         compose.onNodeWithTag("pairToggle").performClick()

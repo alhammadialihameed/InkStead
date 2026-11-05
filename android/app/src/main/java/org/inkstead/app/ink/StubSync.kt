@@ -27,7 +27,7 @@ import kotlin.concurrent.schedule
 /**
  * Sync for the stub core: a device that is always in step with a server it never talks to. It
  * lets the sync screens run without the native core. Nothing is sent anywhere. A pairing offer
- * is answered by a made-up device [PAIRING_DELAY_MS] later (through [schedule]), which can then
+ * is answered by a made-up device [pairingDelayMs] later (through [schedule]), which can then
  * be added or turned away; an added device only shows up in the device list.
  *
  * LAN and own cloud (M2b part 2): with LAN sync on it always sees one made-up device nearby,
@@ -122,7 +122,7 @@ class StubSync(
             request = null
             PairingOffer(qrPayload = payload, code = randomCode(8), expiresMs = clock() + PAIRING_LIFETIME_MS) to ++offerRound
         }
-        schedule(PAIRING_DELAY_MS) { answerOffer(round) }
+        schedule(pairingDelayMs) { answerOffer(round) }
         return offer
     }
 
@@ -296,6 +296,14 @@ class StubSync(
 
         /** How long the made-up new device takes to answer an offer. */
         const val PAIRING_DELAY_MS = 4000L
+
+        /**
+         * The delay in use. UI tests that look at the offer itself (the QR code, the typed code)
+         * make it long, so the made-up device does not answer while a slow emulator is still on
+         * the way there.
+         */
+        @Volatile
+        var pairingDelayMs = PAIRING_DELAY_MS
 
         /** The name of the made-up new device. */
         const val STUB_NEW_DEVICE = "Galaxy Tab S9"
