@@ -12,7 +12,7 @@ final class FirstRunUITests: XCTestCase {
     @MainActor
     func testFirstRunOpensTheLibraryAndComesBackFromSettings() throws {
         let app = XCUIApplication()
-        app.launchArguments += ["-ui.language", "en", "-AppleLanguages", "(en)", "-ui.onboarding.completed", "NO"]
+        app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO"]
         app.launch()
 
         let start = app.buttons["onboarding.start"].firstMatch

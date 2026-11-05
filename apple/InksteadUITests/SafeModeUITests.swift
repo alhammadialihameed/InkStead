@@ -14,19 +14,15 @@ final class SafeModeUITests: XCTestCase {
     @MainActor
     func testTwoEarlyCrashesStartSafeMode() throws {
         let app = XCUIApplication()
-        let base = ["-privacy.crashReports", "ask", "-ui.language", "en", "-AppleLanguages", "(en)"]
+        let base = ["-privacy.crashReports", "ask"] + UITestLaunch.fresh(keepCrashes: true)
 
         for (n, extra) in [["-crash.reset"], []].enumerated() {
             app.launchArguments = base + extra + ["-crash.injectAtLaunch"]
-            // UI-15: past the first run.
-            app.launchArguments += ["-ui.onboarding.completed", "YES"]
             app.launch()
             XCTAssertTrue(app.wait(for: .notRunning, timeout: 30), "launch \(n + 1) didn't crash")
         }
 
         app.launchArguments = base
-        // UI-15: past the first run.
-        app.launchArguments += ["-ui.onboarding.completed", "YES"]
         app.launch()
         let safeMode = app.descendants(matching: .any)["crash.safeMode"].firstMatch
         if !safeMode.waitForExistence(timeout: 20) {

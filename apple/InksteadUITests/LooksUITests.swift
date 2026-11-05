@@ -33,8 +33,8 @@ final class LooksUITests: XCTestCase {
     func testFolderLookCoverAndPins() {
         let app = XCUIApplication()
         app.launchArguments = ["-demo.seed"]
-        // UI-15: past the first run.
-        app.launchArguments += ["-ui.onboarding.completed", "YES"]
+        // UI-15: past the first run, in a new library.
+        app.launchArguments += UITestLaunch.fresh()
         app.launch()
 
         // A color and a symbol for School.

@@ -25,7 +25,7 @@ final class AudioUITests: XCTestCase {
             XCUIDevice.shared.orientation = .landscapeLeft
         }
         let app = XCUIApplication()
-        app.launchArguments += ["-pen.fingerDrawing", "always", "-ui.language", "en", "-AppleLanguages", "(en)"]
+        app.launchArguments += ["-pen.fingerDrawing", "always"]
         addUIInterruptionMonitor(withDescription: "Microphone") { alert in
             for label in ["Allow", "OK"] where alert.buttons[label].exists {
                 alert.buttons[label].tap()
@@ -34,7 +34,7 @@ final class AudioUITests: XCTestCase {
             return false
         }
         // UI-15: past the first run, in a new library with only the sample.
-        app.launchArguments += ["-ui.onboarding.completed", "YES", "-library.reset"]
+        app.launchArguments += UITestLaunch.fresh()
         app.launch()
 
         if !isPad {

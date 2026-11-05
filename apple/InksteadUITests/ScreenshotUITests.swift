@@ -81,16 +81,13 @@ final class ScreenshotUITests: XCTestCase {
         try capture("ar-markdown", app: arabic)
     }
 
-    /// Launches with the sample library and, if given, an interface language.
+    /// Launches with the sample library in the given language, English if none.
     @MainActor
     private func launch(language: String?) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-demo.seed"]
-        if let language {
-            app.launchArguments += ["-ui.language", language, "-AppleLanguages", "(\(language))", "-AppleLocale", language]
-        }
-        // UI-15: past the first run.
-        app.launchArguments += ["-ui.onboarding.completed", "YES"]
+        // UI-15: past the first run, in a new library.
+        app.launchArguments += UITestLaunch.fresh(language: language ?? "en")
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
         return app
