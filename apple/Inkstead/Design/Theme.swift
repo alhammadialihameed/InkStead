@@ -14,7 +14,16 @@ extension Tokens.Theme {
 
     /// E-ink mode (M9) has its own black and white theme over any choice.
     static func current(_ scheme: ColorScheme) -> Tokens.Theme {
-        DisplaySettings.shared.eink ? .eink : system(scheme)
+        resolve(scheme: scheme, paper: false, contrast: DisplaySettings.shared.increaseContrast, eink: DisplaySettings.shared.eink)
+    }
+
+    /// The theme for the settings of flow 8: e-ink over everything, then
+    /// increased contrast, then Paper on a light appearance.
+    static func resolve(scheme: ColorScheme, paper: Bool, contrast: Bool, eink: Bool) -> Tokens.Theme {
+        if eink { return .eink }
+        if contrast { return scheme == .dark ? .hcDark : .hcLight }
+        if paper && scheme == .light { return .paper }
+        return system(scheme)
     }
 }
 
@@ -44,7 +53,9 @@ private struct InkThemed: ViewModifier {
     func body(content: Content) -> some View {
         let eink = display.eink
         let effective = eink ? .light : settings.theme.colorScheme ?? scheme
-        let colors = Tokens.Theme.current(effective).colors
+        let colors = Tokens.Theme.resolve(
+            scheme: effective, paper: settings.theme == .paper, contrast: display.increaseContrast, eink: eink
+        ).colors
         return content
             .environment(\.inkColors, colors)
             .environment(\.locale, settings.localeOverride ?? locale)

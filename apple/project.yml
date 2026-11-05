@@ -73,6 +73,15 @@ targets:
         type: folder
         buildPhase: resources
         optional: true
+      # Flow 8: the license texts Settings › About › Licenses shows.
+      - path: ../design/fonts/OFL-Literata.txt
+        buildPhase: resources
+      - path: ../design/fonts/OFL-MarkaziText.txt
+        buildPhase: resources
+      - path: ../design/fonts/OFL-Caveat.txt
+        buildPhase: resources
+      - path: ../core/crates/inkstead-core/src/stickers/TWEMOJI-LICENSE.txt
+        buildPhase: resources
     # M6: the app group the widgets read today's tasks from.
     entitlements:
       path: Inkstead/Inkstead.entitlements

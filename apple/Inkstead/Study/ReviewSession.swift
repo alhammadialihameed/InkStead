@@ -637,7 +637,7 @@ struct SessionSummaryView: View {
         let s = model.summary ?? StudySummaryInfo()
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-                if model.streak > 0 {
+                if model.streak > 0, AppSettings.shared.showStreak {
                     HStack {
                         // The day's mark lands after the last card (design/motion.md, "Study streak").
                         StreakChip(days: model.streak).inkLands(Tokens.Motion.streak)

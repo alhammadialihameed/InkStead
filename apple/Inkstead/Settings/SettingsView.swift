@@ -10,6 +10,8 @@ enum SettingsPage: Hashable {
     case location
     // Pages a settings search result opens (UI-03 item 3).
     case eyeComfort, toolbar, canvas, audio, ai, backup, encryption, appLock, crashReports, about
+    /// Flow 8: Pen and handwriting › Check your pen.
+    case penTest
 }
 
 /// Where the settings sheet's navigation stack can go: a group (on a phone,
@@ -88,6 +90,7 @@ struct SettingsView: View {
         }
         .environment(\.selectSettingsGroup, select)
         .environment(\.closeSettings, { dismiss() })
+        .environment(\.pushSettingsPage) { page in path.append(.page(page)) }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: narrow, initial: false) { _, narrow in
             guard let narrow, narrow != compact || !measured else { return }
@@ -160,6 +163,7 @@ struct SettingsView: View {
             case .appLock: AppLockSettingsView()
             case .crashReports: CrashReportsSettingsView()
             case .about: AboutView()
+            case .penTest: PenTestView()
             }
         }
     }
@@ -217,6 +221,19 @@ struct AboutView: View {
             Section {
                 row("Version", value: AppInfo.version, identifier: "about.appVersion")
                 row("Core", value: CoreBridge.version(), identifier: "about.coreVersion")
+                row("Source code", value: "GPL-3.0", identifier: "about.source")
+                NavigationLink {
+                    LicensesView()
+                } label: {
+                    HStack {
+                        Text("Licenses")
+                        Spacer()
+                        Text(verbatim: L10n.tr("\(LicenseList.entries.count) libraries"))
+                            .foregroundStyle(.inkMuted)
+                    }
+                }
+                .accessibilityIdentifier("about.licenses")
+                .settingsRow("about.licenses")
             }
             Section {
                 Text("Inkstead is free software, licensed under the GNU General Public License, version 3 or later.")

@@ -23,7 +23,7 @@ struct RecordingCapsule: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Tokens.Spacing.s2) {
-                PulsingDot(color: ink, size: 8, pulses: !recorder.isPaused && !reduceMotion)
+                PulsingDot(color: ink, size: 8, pulses: !recorder.isPaused && !reduceMotion && !AppSettings.shared.reduceMotion)
                 Text(verbatim: AudioTime.clock(recorder.elapsedMs))
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()

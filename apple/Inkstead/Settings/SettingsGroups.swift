@@ -62,6 +62,7 @@ extension SettingsPage {
         case .eyeComfort: (.appearance, self)
         case .toolbar: (.toolbar, nil)
         case .canvas: (.pen, nil)
+        case .penTest: (.pen, self)
         case .audio: (.audio, nil)
         case .ai: (.audio, self)
         case .backup: (.backup, nil)
@@ -201,6 +202,11 @@ private struct SettingsCloseKey: EnvironmentKey {
     static let defaultValue: () -> Void = {}
 }
 
+/// Opens a page of the open group, for buttons that are not list links.
+private struct SettingsPushKey: EnvironmentKey {
+    static let defaultValue: (SettingsPage) -> Void = { _ in }
+}
+
 extension EnvironmentValues {
     var selectSettingsGroup: (SettingsGroup) -> Void {
         get { self[SettingsSelectKey.self] }
@@ -210,6 +216,11 @@ extension EnvironmentValues {
     var closeSettings: () -> Void {
         get { self[SettingsCloseKey.self] }
         set { self[SettingsCloseKey.self] = newValue }
+    }
+
+    var pushSettingsPage: (SettingsPage) -> Void {
+        get { self[SettingsPushKey.self] }
+        set { self[SettingsPushKey.self] = newValue }
     }
 }
 
@@ -374,39 +385,76 @@ struct SettingsGroupPage: View {
     }
 }
 
-/// The sections of the groups that have no screen of their own.
+/// The sections of the groups that have no screen of their own, as in the
+/// panels of flow 8.
 private struct GroupSections: View {
     let group: SettingsGroup
     @Environment(LibraryStore.self) private var store
     @Environment(\.openURL) private var openURL
     @Environment(\.closeSettings) private var close
     @Environment(\.selectSettingsGroup) private var select
+    @Environment(\.pushSettingsPage) private var push
     @Environment(\.inkColors) private var colors
     @AppStorage("study.showScratch") private var showScratch = true
     @AppStorage("study.showIntervals") private var showIntervals = true
     @AppStorage("epub.scroll") private var epubScroll = false
     @AppStorage("epub.themeChoice") private var epubTheme = EpubTheme.auto.rawValue
+    @State private var lock = AppLockController.shared
+    @State private var previewsLock = false
+    @State private var newPerDay: Int?
 
     private var settings: AppSettings { AppSettings.shared }
+    private var display: DisplaySettings { DisplaySettings.shared }
 
     var body: some View {
-        switch group {
-        case .general: general
-        case .appearance: appearance
-        case .gestures: gestures
-        case .markdown: KnowledgeSettingsSection()
-        case .documents: documents
-        case .audio: audio
-        case .study: study
-        case .privacy: privacy
-        case .accessibility: accessibility
-        default: EmptyView()
+        Group {
+            switch group {
+            case .general: general
+            case .appearance: appearance
+            case .gestures: gestures
+            case .markdown: KnowledgeSettingsSection()
+            case .documents: documents
+            case .audio: audio
+            case .study: study
+            case .privacy: privacy
+            case .accessibility: accessibility
+            default: EmptyView()
+            }
+        }
+        if SettingsRestore.groups.contains(group) {
+            Section {
+            } footer: {
+                RestoreDefaultsButton(group: group)
+            }
         }
     }
 
     private func openSystemSettings() {
         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
     }
+
+    private func flag(_ key: String) -> Binding<Bool> {
+        Binding(get: { settings.flag(key) }, set: { settings.setFlag(key, $0) })
+    }
+
+    /// A menu button on the trailing side of a row, as in the prototype.
+    private func menuValue(_ text: String) -> some View {
+        HStack(spacing: 6) {
+            Text(verbatim: text)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(colors.onSurface)
+                .lineLimit(1)
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(colors.onSurfaceMuted)
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 36)
+        .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 10))
+        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(colors.outline) }
+    }
+
+    // MARK: General
 
     @ViewBuilder private var general: some View {
         Section {
@@ -419,36 +467,56 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.language")
             .settingsRow("settings.language")
-            Button(action: openSystemSettings) {
-                HStack {
-                    SettingLabel("Open iOS Settings", detail: "Permissions for the microphone, camera and photos")
-                    Spacer()
-                    Image(systemName: "arrow.up.forward")
-                        .foregroundStyle(colors.onSurfaceMuted)
+            HStack {
+                SettingLabel("Open at startup", scope: .followsYou)
+                Spacer(minLength: Tokens.Spacing.s3)
+                Menu {
+                    Picker(selection: Binding(get: { settings.startup }, set: { settings.setStartup($0) })) {
+                        ForEach(StartupChoice.allCases) { Text(verbatim: $0.title).tag($0) }
+                    } label: { EmptyView() }
+                } label: {
+                    menuValue(settings.startup.title)
                 }
+                .accessibilityLabel(Text("Open at startup"))
+                .accessibilityValue(Text(verbatim: settings.startup.title))
+                .accessibilityIdentifier("settings.startup")
             }
-            .buttonStyle(.plain)
+            .settingsRow("settings.startup")
+            Toggle(isOn: flag(SyncedSetting.resume)) {
+                SettingLabel("Resume where you left off", detail: "Same page as when you left the notebook", scope: .followsYou)
+            }
+            .accessibilityIdentifier("settings.resume")
+            .settingsRow("settings.resume")
         } header: {
             SettingsSectionHeader("Language and startup")
         }
         Section {
-            NavigationLink(value: SettingsRoute.page(.location)) {
-                HStack(spacing: Tokens.Spacing.s3) {
-                    Image(systemName: "folder")
-                        .foregroundStyle(colors.accent)
-                        .frame(width: 40, height: 40)
-                        .background(colors.accentContainer, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
-                    SettingLabel(
-                        Text(verbatim: LibraryStore.isInFolder ? (LibraryPlace.folder?.name ?? "") : LibraryLocationView.onThisDevice),
-                        detail: Text("Library location"),
-                        scope: .thisDevice
-                    )
-                }
+            HStack(spacing: Tokens.Spacing.s3) {
+                Image(systemName: "folder")
+                    .foregroundStyle(colors.accent)
+                    .frame(width: 40, height: 40)
+                    .background(colors.accentContainer, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
+                    .accessibilityHidden(true)
+                SettingLabel(
+                    Text(verbatim: LibraryStore.isInFolder ? (LibraryPlace.folder?.name ?? "") : "Inkstead"),
+                    detail: Text(verbatim: libraryLine),
+                    scope: .thisDevice
+                )
+                Spacer(minLength: Tokens.Spacing.s2)
+                Button("Switch library…") { push(.location) }
+                    .buttonStyle(.inkBar)
+                .fixedSize()
+                .accessibilityIdentifier("settings.location")
             }
-            .accessibilityIdentifier("settings.location")
             .settingsRow("settings.location")
         } header: {
             SettingsSectionHeader("Library")
+        } footer: {
+            Label {
+                Text("Switching library asks first. Your files stay where they are.")
+            } icon: {
+                Image(systemName: "info.circle")
+            }
         }
         Section {
             // UI-15: the first run again.
@@ -456,58 +524,73 @@ private struct GroupSections: View {
                 close()
                 FirstRun.shared.showAgain()
             } label: {
-                SettingLabel("Show the welcome again")
+                HStack {
+                    SettingLabel("Start the welcome tour again")
+                    Spacer()
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("settings.welcome")
             .settingsRow("settings.welcome")
+            Button(action: openSystemSettings) {
+                HStack {
+                    SettingLabel("Open iOS Settings", detail: "Permissions for the microphone, camera and photos")
+                    Spacer()
+                    Image(systemName: "arrow.up.forward")
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         } header: {
             SettingsSectionHeader("Tips")
         }
     }
 
+    /// "On this iPad · plain files".
+    private var libraryLine: String {
+        let place = LibraryStore.isInFolder ? L10n.tr("In a folder you chose") : LibraryLocationView.onThisDevice
+        return [place, L10n.tr("plain files")].joined(separator: " · ")
+    }
+
+    // MARK: Appearance
+
     @ViewBuilder private var appearance: some View {
         Section {
-            Picker(selection: Binding(get: { settings.theme }, set: { theme in InkMotion.themeSwitch { settings.setTheme(theme) } })) {
-                ForEach(AppTheme.allCases) { theme in
-                    Text(theme.title).tag(theme)
-                }
-            } label: {
-                SettingLabel("Theme", scope: .followsYou)
-            }
-            .accessibilityIdentifier("settings.theme")
-            .settingsRow("settings.theme")
+            ThemeCards()
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text("Theme"))
+                .accessibilityIdentifier("settings.theme")
+                .settingsRow("settings.theme")
         } header: {
-            SettingsSectionHeader("Theme")
+            SettingsSectionHeader("Theme", scope: .followsYou)
         }
         Section {
-            // design/dark-pages.md: Paper keeps pages white, Tinted turns them dark gray.
-            Picker(selection: Binding(get: { settings.darkPages }, set: { settings.setDarkPages($0) })) {
-                Text("Paper").tag(false)
-                Text("Tinted").tag(true)
-            } label: {
+            HStack {
                 SettingLabel("Pages in dark theme", detail: "Ink colors never change in your files", scope: .followsYou)
+                Spacer(minLength: Tokens.Spacing.s3)
+                // design/dark-pages.md: Keep light keeps pages white, Dark turns them dark gray.
+                Picker(selection: Binding(get: { settings.darkPages }, set: { settings.setDarkPages($0) })) {
+                    Text("Keep light").tag(false)
+                    Text("Dark").tag(true)
+                } label: {
+                    Text("Pages in dark theme")
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+                .accessibilityIdentifier("settings.darkPages")
             }
-            .accessibilityIdentifier("settings.darkPages")
             .settingsRow("settings.darkPages")
         } header: {
             SettingsSectionHeader("Dark theme")
         }
+        eyeComfort
         Section {
-            NavigationLink(value: SettingsRoute.page(.eyeComfort)) {
-                HStack {
-                    SettingLabel(Text(display: "Eye comfort"), scope: .followsYou)
-                    Spacer()
-                    Text(verbatim: settings.eyeComfort.on ? DL.tr("On") : DL.tr("Off"))
-                        .foregroundStyle(colors.onSurfaceMuted)
-                }
-            }
-            .accessibilityIdentifier("settings.eyeComfort")
-        } header: {
-            SettingsSectionHeader(Text(display: "Eye comfort"))
-        }
-        Section {
-            Toggle(isOn: Binding(get: { DisplaySettings.shared.eink }, set: { DisplaySettings.shared.setEink($0) })) {
+            Toggle(isOn: Binding(get: { display.eink }, set: { display.setEink($0) })) {
                 SettingLabel(Text(display: "E-ink mode"), detail: Text("No animation, high contrast, larger buttons"), scope: .thisDevice)
             }
             .accessibilityIdentifier("settings.eink")
@@ -517,8 +600,73 @@ private struct GroupSections: View {
         }
     }
 
+    private enum ComfortMode: Hashable { case off, on, scheduled }
+
+    @ViewBuilder private var eyeComfort: some View {
+        let value = settings.eyeComfort
+        let mode: ComfortMode = !value.on ? .off : (value.scheduled ? .scheduled : .on)
+        Section {
+            HStack {
+                SettingLabel(Text(display: "Eye comfort"), scope: .followsYou)
+                Spacer(minLength: Tokens.Spacing.s3)
+                Picker(selection: Binding(get: { mode }, set: { next in
+                    var v = settings.eyeComfort
+                    v.on = next != .off
+                    if next != .off { v.scheduled = next == .scheduled }
+                    settings.setEyeComfort(v)
+                })) {
+                    Text(verbatim: DL.tr("Off")).tag(ComfortMode.off)
+                    Text(verbatim: DL.tr("On")).tag(ComfortMode.on)
+                    Text("Scheduled").tag(ComfortMode.scheduled)
+                } label: {
+                    Text(display: "Eye comfort")
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+                .accessibilityIdentifier("settings.eyeComfort")
+            }
+            .settingsRow("settings.eyeComfort")
+            NavigationLink(value: SettingsRoute.page(.eyeComfort)) {
+                HStack {
+                    SettingLabel("Schedule", detail: "Used when Eye comfort is set to Scheduled", scope: .followsYou)
+                    Spacer(minLength: Tokens.Spacing.s3)
+                    Text(verbatim: "\(clock(value.fromMinute)) – \(clock(value.toMinute))")
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+            }
+            .accessibilityIdentifier("settings.eyeSchedule")
+            .settingsRow("settings.eyeSchedule")
+            HStack {
+                SettingLabel("Warmth", scope: .followsYou)
+                Spacer(minLength: Tokens.Spacing.s3)
+                Slider(value: Binding(get: { value.strength }, set: { s in
+                    var v = settings.eyeComfort
+                    v.strength = s
+                    settings.setEyeComfort(v)
+                }), in: 0.1...1, step: 0.05)
+                .frame(maxWidth: 200)
+                .accessibilityLabel(Text("Warmth"))
+                .accessibilityIdentifier("settings.warmth")
+            }
+            .disabled(!value.on)
+            .settingsRow("settings.warmth")
+        } header: {
+            SettingsSectionHeader(Text(display: "Eye comfort"))
+        }
+    }
+
+    private func clock(_ minute: Int) -> String {
+        let date = Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: Date()) ?? Date()
+        return date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(settings.locale))
+    }
+
+    // MARK: Gestures and keyboard
+
     @ViewBuilder private var gestures: some View {
         Section {
+            gestureRow("Two-finger tap", key: SyncedSetting.twoFingerTap, action: L10n.tr("Undo"), identifier: "settings.twoFingerTap")
+            gestureRow("Three-finger tap", key: SyncedSetting.threeFingerTap, action: L10n.tr("Redo"), identifier: "settings.threeFingerTap")
             Button {
                 select(.pen)
             } label: {
@@ -534,13 +682,47 @@ private struct GroupSections: View {
             .buttonStyle(.plain)
         } header: {
             SettingsSectionHeader("Gestures")
+        } footer: {
+            Text("Taps on the page of a notebook, with your fingers.")
         }
         Section {
-            SettingLabel("Keyboard shortcuts", detail: "Hold the Command key on a keyboard to see them in any screen")
+            NavigationLink {
+                KeyboardShortcutsView()
+            } label: {
+                HStack {
+                    SettingLabel("Keyboard shortcuts", detail: "Hold the Command key on a keyboard to see them in any screen")
+                    Spacer(minLength: Tokens.Spacing.s3)
+                    Text(verbatim: L10n.tr("\(KeyboardShortcutList.count) shortcuts"))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+            }
+            .accessibilityIdentifier("settings.keyboard")
+            .settingsRow("settings.keyboard")
         } header: {
             SettingsSectionHeader("Keyboard")
         }
     }
+
+    private func gestureRow(_ title: LocalizedStringKey, key: String, action: String, identifier: String) -> some View {
+        HStack {
+            SettingLabel(title, scope: .followsYou)
+            Spacer(minLength: Tokens.Spacing.s3)
+            Menu {
+                Picker(selection: flag(key)) {
+                    Text(verbatim: action).tag(true)
+                    Text("Nothing").tag(false)
+                } label: { EmptyView() }
+            } label: {
+                menuValue(settings.flag(key) ? action : L10n.tr("Nothing"))
+            }
+            .accessibilityLabel(Text(title))
+            .accessibilityValue(Text(verbatim: settings.flag(key) ? action : L10n.tr("Nothing")))
+            .accessibilityIdentifier(identifier)
+        }
+        .settingsRow(identifier)
+    }
+
+    // MARK: PDF and ePub
 
     @ViewBuilder private var documents: some View {
         Section {
@@ -569,6 +751,8 @@ private struct GroupSections: View {
         }
     }
 
+    // MARK: Audio and AI
+
     @ViewBuilder private var audio: some View {
         AudioSettingsSections()
         Section {
@@ -587,7 +771,32 @@ private struct GroupSections: View {
         }
     }
 
+    // MARK: Study
+
     @ViewBuilder private var study: some View {
+        Section {
+            if let newPerDay {
+                Stepper(value: Binding(get: { newPerDay }, set: { setNewPerDay($0) }), in: 0...999, step: 5) {
+                    HStack {
+                        SettingLabel("New cards per day", detail: "For decks that use the default preset", scope: .followsYou)
+                        Spacer(minLength: Tokens.Spacing.s2)
+                        Text(verbatim: L10n.number(newPerDay))
+                            .monospacedDigit()
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                }
+                .accessibilityIdentifier("settings.newPerDay")
+                .settingsRow("settings.newPerDay")
+            }
+            Toggle(isOn: flag(SyncedSetting.showStreak)) {
+                SettingLabel("Show streak", detail: "In Study and after a review", scope: .followsYou)
+            }
+            .accessibilityIdentifier("settings.streak")
+            .settingsRow("settings.streak")
+        } header: {
+            SettingsSectionHeader("Daily study")
+        }
+        .task(id: store.backend == nil) { newPerDay = defaultPreset?.newPerDay }
         Section {
             Toggle(isOn: $showScratch) { SettingLabel(Text(s: "Show scratch area"), scope: .thisDevice) }
                 .accessibilityIdentifier("settings.studyScratch")
@@ -600,17 +809,93 @@ private struct GroupSections: View {
         }
     }
 
+    /// The preset new decks use: "Default", else the first.
+    private var defaultPreset: StudyPresetEntry? {
+        guard let presets = try? store.backend?.study?.studyPresets(), !presets.isEmpty else { return nil }
+        return presets.first { $0.name == "Default" } ?? presets.first
+    }
+
+    private func setNewPerDay(_ value: Int) {
+        guard var preset = defaultPreset, let study = store.backend?.study else { return }
+        preset.newPerDay = value
+        do {
+            try study.setStudyPreset(preset)
+            newPerDay = value
+            store.studyRevision += 1
+        } catch {
+            store.errorMessage = error.userMessage
+        }
+    }
+
+    // MARK: Privacy
+
     @ViewBuilder private var privacy: some View {
+        let value = lock.value
         Section {
-            NavigationLink(value: SettingsRoute.page(.appLock)) {
-                HStack {
-                    SettingLabel(Text(EL.tr("App lock")), scope: .thisDevice)
-                    Spacer()
-                    Text(verbatim: AppLockController.shared.value.on ? EL.tr("On") : EL.tr("Off"))
-                        .foregroundStyle(colors.onSurfaceMuted)
-                }
+            Toggle(isOn: Binding(get: { value.on }, set: { on in Task { await lock.setOn(on) } })) {
+                SettingLabel(Text(verbatim: EL.tr("Lock Inkstead")), detail: Text(verbatim: lockLine), scope: .thisDevice)
             }
-            .accessibilityIdentifier("settings.appLock")
+            .disabled(!SystemAuth.isAvailable && !value.on)
+            .accessibilityIdentifier("applock.toggle")
+            .settingsRow("applock.toggle")
+            Toggle(isOn: Binding(get: { value.quickCapture }, set: { lock.setQuickCapture($0) })) {
+                SettingLabel("Allow quick capture while locked", detail: "A new blank note opens, nothing else shows", scope: .thisDevice)
+            }
+            .disabled(!value.on)
+            .accessibilityIdentifier("applock.quickCapture")
+            .settingsRow("applock.quickCapture")
+        } header: {
+            SettingsSectionHeader("App lock")
+        }
+        Section {
+            ForEach(AppLockAfter.allCases) { after in
+                Button {
+                    lock.setAfter(after)
+                } label: {
+                    HStack {
+                        Text(verbatim: AppLockSettingsText.after(after))
+                            .foregroundStyle(colors.onSurface)
+                        Spacer()
+                        if value.afterMinutes == after.rawValue {
+                            Image(systemName: "checkmark")
+                                .foregroundStyle(colors.accent)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(value.afterMinutes == after.rawValue ? .isSelected : [])
+                .accessibilityIdentifier("applock.after.\(after.rawValue)")
+                .settingsRow(after == .immediately ? "applock.after" : "applock.after.\(after.rawValue)")
+            }
+            .disabled(!value.on)
+        } header: {
+            SettingsSectionHeader("Lock after")
+        } footer: {
+            Label {
+                Text("The lock covers the app, not your files. For notebooks that must stay unreadable, use a locked notebook.")
+            } icon: {
+                Image(systemName: "lock")
+            }
+        }
+        Section {
+            HStack {
+                SettingLabel("See what others see", detail: "The same blank screen shows in the app switcher")
+                Spacer(minLength: Tokens.Spacing.s3)
+                Button("Preview lock screen") { previewsLock = true }
+                    .buttonStyle(.inkBar)
+                    .fixedSize()
+                    .accessibilityIdentifier("settings.lockPreview")
+            }
+            .settingsRow("settings.lockPreview")
+            .fullScreenCover(isPresented: $previewsLock) {
+                LockScreenPreview().inkThemed()
+            }
+        } header: {
+            SettingsSectionHeader("Preview")
+        }
+        Section {
             NavigationLink(value: SettingsRoute.page(.encryption)) {
                 HStack {
                     SettingLabel(Text(EL.tr("Encrypted notes")))
@@ -621,26 +906,62 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.encryption")
         } header: {
-            SettingsSectionHeader("Lock and encryption")
+            SettingsSectionHeader("Encryption")
         }
         Section {
+            HStack {
+                SettingLabel("Usage data", detail: "Inkstead has no analytics and no tracking")
+                Spacer(minLength: Tokens.Spacing.s3)
+                Text("Never collected")
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+            .accessibilityElement(children: .combine)
+            .settingsRow("settings.usage")
             // M9: crash reports, only with consent (PLT-14).
             CrashSettingsRow()
+                .settingsRow("settings.crashReports")
         } header: {
             SettingsSectionHeader("What Inkstead collects")
-        } footer: {
-            Text("Inkstead has no analytics and no tracking.")
         }
     }
+
+    /// "Face ID, with your iPad passcode as fallback".
+    private var lockLine: String {
+        guard SystemAuth.isAvailable else { return EL.tr("Set a passcode for this iPad in Settings to use the app lock.") }
+        guard BiometricKey.kind != nil else { return L10n.tr("With your iPad passcode") }
+        return L10n.tr("\(BiometricKey.name), with your iPad passcode as fallback")
+    }
+
+    // MARK: Accessibility
 
     @ViewBuilder private var accessibility: some View {
         Section {
             systemRow("Text size", identifier: "settings.textSize")
-            systemRow("Reduce motion", identifier: "settings.reduceMotion")
+            Toggle(isOn: Binding(get: { display.increaseContrast }, set: { display.setIncreaseContrast($0) })) {
+                SettingLabel("Increase contrast", detail: "Darker text and lines in every theme", scope: .thisDevice)
+            }
+            .accessibilityIdentifier("settings.contrast")
+            .settingsRow("settings.contrast")
+            HStack {
+                SettingLabel("Reduce motion", scope: .followsYou)
+                Spacer(minLength: Tokens.Spacing.s3)
+                Menu {
+                    Picker(selection: flag(SyncedSetting.reduceMotion)) {
+                        Text("Follows the system").tag(false)
+                        Text("On").tag(true)
+                    } label: { EmptyView() }
+                } label: {
+                    menuValue(settings.reduceMotion ? L10n.tr("On") : L10n.tr("Follows the system"))
+                }
+                .accessibilityLabel(Text("Reduce motion"))
+                .accessibilityValue(Text(settings.reduceMotion ? "On" : "Follows the system"))
+                .accessibilityIdentifier("settings.reduceMotion")
+            }
+            .settingsRow("settings.reduceMotion")
         } header: {
-            SettingsSectionHeader("The system's settings")
+            SettingsSectionHeader("Seeing and moving")
         } footer: {
-            Text("Inkstead follows these from Settings › Accessibility on this device. E-ink mode is under Appearance.")
+            Text("Text size follows Settings › Accessibility on this device. With Reduce motion on, nothing slides or zooms. E-ink mode is under Appearance.")
         }
     }
 
@@ -657,5 +978,17 @@ private struct GroupSections: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)
         .settingsRow(identifier)
+    }
+}
+
+/// "After 1 minute" and its neighbors, as the Lock after list says them.
+enum AppLockSettingsText {
+    static func after(_ after: AppLockAfter) -> String {
+        switch after {
+        case .immediately: EL.tr("Immediately")
+        case .oneMinute: L10n.tr("After 1 minute")
+        case .fiveMinutes: L10n.tr("After 5 minutes")
+        case .fifteenMinutes: L10n.tr("After 15 minutes")
+        }
     }
 }

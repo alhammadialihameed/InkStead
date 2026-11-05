@@ -242,7 +242,7 @@ struct StudyScreen: View {
                 Text(Date().formatted(Date.FormatStyle(date: .complete, time: .omitted).locale(AppSettings.shared.locale)))
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
-                if model.overview.streak > 0 {
+                if model.overview.streak > 0, AppSettings.shared.showStreak {
                     StreakChip(days: model.overview.streak)
                 }
             }

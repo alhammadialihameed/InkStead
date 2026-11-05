@@ -11,8 +11,9 @@ import UIKit
 // E-ink mode turns animations off altogether (Theme.swift, DisplaySettings).
 
 enum InkMotion {
-    /// Reduce Motion in the system's accessibility settings.
-    static var isReduced: Bool { UIAccessibility.isReduceMotionEnabled }
+    /// Reduce Motion in the system's accessibility settings, or Inkstead's
+    /// own in Settings › Accessibility (flow 8).
+    static var isReduced: Bool { UIAccessibility.isReduceMotionEnabled || AppSettings.shared.reduceMotion }
 
     /// E-ink mode: every change shows at once.
     static var isOff: Bool { DisplaySettings.shared.eink }
