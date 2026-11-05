@@ -1,0 +1,356 @@
+{
+  "string": [
+    {
+      "name": "settings_open_at_startup",
+      "value": "الفتح عند البدء"
+    },
+    {
+      "name": "startup_last_notebook",
+      "value": "آخر دفتر"
+    },
+    {
+      "name": "startup_library",
+      "value": "المكتبة"
+    },
+    {
+      "name": "startup_new_note",
+      "value": "ملاحظة جديدة"
+    },
+    {
+      "name": "settings_resume",
+      "value": "المتابعة من حيث توقفت"
+    },
+    {
+      "name": "settings_resume_detail",
+      "value": "الدفاتر نفسها والصفحة نفسها"
+    },
+    {
+      "name": "settings_switch_library",
+      "value": "تبديل المكتبة…"
+    },
+    {
+      "name": "settings_welcome_tour",
+      "value": "بدء الجولة الترحيبية من جديد"
+    },
+    {
+      "name": "settings_restore_defaults",
+      "value": "استعادة الإعدادات الافتراضية لـ%s"
+    },
+    {
+      "name": "settings_restored",
+      "value": "عادت %s إلى الإعدادات الافتراضية"
+    },
+    {
+      "name": "dark_pages_keep_light",
+      "value": "إبقاؤها فاتحة"
+    },
+    {
+      "name": "dark_pages_dark",
+      "value": "داكنة"
+    },
+    {
+      "name": "theme_card_selected",
+      "value": "%s، محدد"
+    },
+    {
+      "name": "settings_pen_and_touch",
+      "value": "القلم واللمس"
+    },
+    {
+      "name": "settings_draw_finger",
+      "value": "الرسم بالإصبع"
+    },
+    {
+      "name": "settings_draw_finger_detail",
+      "value": "ترسم الأصابع حتى يُستخدم قلم، وبعدها يكتب القلم وحده"
+    },
+    {
+      "name": "settings_check_pen",
+      "value": "افحص قلمك"
+    },
+    {
+      "name": "settings_pen_test",
+      "value": "صفحة الاختبار والضغط"
+    },
+    {
+      "name": "settings_pen_test_detail",
+      "value": "اكتب على صفحة وشاهد الضغط والميل أثناء الكتابة."
+    },
+    {
+      "name": "settings_pen_test_open",
+      "value": "فتح صفحة الاختبار"
+    },
+    {
+      "name": "pen_test_title",
+      "value": "صفحة الاختبار"
+    },
+    {
+      "name": "pen_test_hint",
+      "value": "اكتب شيئًا، اضغط بخفة ثم بقوة"
+    },
+    {
+      "name": "pen_test_area",
+      "value": "اكتب هنا بقلمك"
+    },
+    {
+      "name": "pen_test_pressure",
+      "value": "الضغط"
+    },
+    {
+      "name": "pen_test_tilt",
+      "value": "الميل"
+    },
+    {
+      "name": "pen_test_tool",
+      "value": "تكتب بـ"
+    },
+    {
+      "name": "pen_test_tool_pen",
+      "value": "القلم"
+    },
+    {
+      "name": "pen_test_tool_finger",
+      "value": "الإصبع"
+    },
+    {
+      "name": "pen_test_none",
+      "value": "لا ضغط"
+    },
+    {
+      "name": "pen_test_clear",
+      "value": "مسح"
+    },
+    {
+      "name": "gestures_two_finger",
+      "value": "النقر بإصبعين"
+    },
+    {
+      "name": "gestures_three_finger",
+      "value": "النقر بثلاثة أصابع"
+    },
+    {
+      "name": "tap_undo",
+      "value": "تراجع"
+    },
+    {
+      "name": "tap_redo",
+      "value": "إعادة"
+    },
+    {
+      "name": "tap_nothing",
+      "value": "لا شيء"
+    },
+    {
+      "name": "settings_keyboard",
+      "value": "لوحة المفاتيح"
+    },
+    {
+      "name": "settings_keyboard_shortcuts",
+      "value": "اختصارات لوحة المفاتيح"
+    },
+    {
+      "name": "shortcuts_library",
+      "value": "المكتبة"
+    },
+    {
+      "name": "shortcuts_notebook",
+      "value": "الدفتر"
+    },
+    {
+      "name": "shortcuts_note",
+      "value": "ملاحظة Markdown"
+    },
+    {
+      "name": "shortcut_quick_open",
+      "value": "فتح سريع"
+    },
+    {
+      "name": "shortcut_search",
+      "value": "بحث"
+    },
+    {
+      "name": "shortcut_new_note",
+      "value": "ملاحظة جديدة"
+    },
+    {
+      "name": "shortcut_settings",
+      "value": "الإعدادات"
+    },
+    {
+      "name": "shortcut_undo",
+      "value": "تراجع"
+    },
+    {
+      "name": "shortcut_redo",
+      "value": "إعادة"
+    },
+    {
+      "name": "shortcut_copy",
+      "value": "نسخ التحديد"
+    },
+    {
+      "name": "shortcut_cut",
+      "value": "قص التحديد"
+    },
+    {
+      "name": "shortcut_paste",
+      "value": "لصق"
+    },
+    {
+      "name": "shortcut_focus",
+      "value": "وضع التركيز"
+    },
+    {
+      "name": "shortcut_bold",
+      "value": "غامق"
+    },
+    {
+      "name": "shortcut_italic",
+      "value": "مائل"
+    },
+    {
+      "name": "shortcut_link",
+      "value": "رابط"
+    },
+    {
+      "name": "shortcut_wikilink",
+      "value": "رابط ويكي"
+    },
+    {
+      "name": "shortcut_reading",
+      "value": "عرض القراءة"
+    },
+    {
+      "name": "privacy_lock_footer",
+      "value": "يحمي القفل التطبيق لا ملفاتك. للدفاتر التي يجب أن تبقى غير مقروءة، استخدم دفترًا مقفلًا."
+    },
+    {
+      "name": "privacy_preview",
+      "value": "معاينة"
+    },
+    {
+      "name": "privacy_see_what",
+      "value": "شاهد ما يراه الآخرون"
+    },
+    {
+      "name": "privacy_see_what_detail",
+      "value": "تظهر الشاشة الفارغة نفسها في مبدّل التطبيقات"
+    },
+    {
+      "name": "privacy_preview_button",
+      "value": "معاينة شاشة القفل"
+    },
+    {
+      "name": "privacy_preview_back",
+      "value": "معاينة · انقر للرجوع"
+    },
+    {
+      "name": "privacy_collects",
+      "value": "ما يجمعه Inkstead"
+    },
+    {
+      "name": "privacy_usage",
+      "value": "بيانات الاستخدام"
+    },
+    {
+      "name": "privacy_usage_detail",
+      "value": "لا يحتوي Inkstead على تحليلات ولا تتبع"
+    },
+    {
+      "name": "privacy_never_collected",
+      "value": "لا تُجمع أبدًا"
+    },
+    {
+      "name": "privacy_diagnostics",
+      "value": "التشخيص"
+    },
+    {
+      "name": "privacy_diagnostics_detail",
+      "value": "سجل أخطاء بلا محتوى الملاحظات، وأنت تختار متى تشاركه"
+    },
+    {
+      "name": "about_licenses",
+      "value": "التراخيص"
+    },
+    {
+      "name": "about_licenses_detail",
+      "value": "بُني Inkstead بهذه المكتبات والخطوط."
+    },
+    {
+      "name": "sync_method",
+      "value": "طريقة المزامنة"
+    },
+    {
+      "name": "sync_open_settings",
+      "value": "إعدادات المزامنة"
+    },
+    {
+      "name": "syn_startup",
+      "value": "تشغيل، فتح، بدء"
+    },
+    {
+      "name": "syn_resume",
+      "value": "استعادة، إعادة فتح، متابعة"
+    },
+    {
+      "name": "syn_finger",
+      "value": "لمس، قلم، ستايلس"
+    },
+    {
+      "name": "syn_pen_test",
+      "value": "ضغط، ميل، اختبار، معايرة"
+    },
+    {
+      "name": "syn_finger_tap",
+      "value": "تراجع، إعادة، إيماءة"
+    },
+    {
+      "name": "syn_shortcuts",
+      "value": "مفاتيح، اختصار، ctrl"
+    },
+    {
+      "name": "syn_lock_after",
+      "value": "مهلة، دقائق، فورًا"
+    },
+    {
+      "name": "syn_lock_preview",
+      "value": "شاشة القفل، التطبيقات الأخيرة"
+    },
+    {
+      "name": "syn_usage",
+      "value": "تحليلات، تتبع، قياس"
+    },
+    {
+      "name": "syn_licenses",
+      "value": "طرف ثالث، مفتوح المصدر"
+    },
+    {
+      "name": "syn_devices",
+      "value": "جهاز لوحي، هاتف، آخر ظهور، إضافة جهاز"
+    },
+    {
+      "name": "shortcut_source_view",
+      "value": "عرض المصدر أو العرض المباشر"
+    },
+    {
+      "name": "shortcut_template",
+      "value": "إدراج قالب"
+    },
+    {
+      "name": "shortcut_find",
+      "value": "البحث في المستند"
+    },
+    {
+      "name": "shortcut_today",
+      "value": "ملاحظة اليوم"
+    },
+    {
+      "name": "shortcuts_reader",
+      "value": "PDF وePub"
+    },
+    {
+      "name": "shortcuts_today",
+      "value": "اليوم"
+    }
+  ]
+}

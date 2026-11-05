@@ -72,6 +72,16 @@ class InkSurfaceView(
         var penSeen: Boolean
         /** Called the first time a pen is seen, so the screen can explain pen-only mode. */
         fun onFirstPen()
+
+        /** One finger writes (Draw with finger: Automatic until a pen is seen, Always, Never). */
+        val fingerWrites: Boolean get() = !penSeen
+
+        /** A touch larger than this, in dp, is a resting palm (Palm sensitivity). */
+        val palmMajorDp: Float get() = 40f
+
+        /** A two-finger tap undoes; a three-finger tap redoes (Gestures and keyboard). */
+        val twoFingerUndo: Boolean get() = true
+        val threeFingerRedo: Boolean get() = true
     }
 
     /**
@@ -838,7 +848,7 @@ class InkSurfaceView(
                             requestUnbufferedDispatch(e)
                             penDown(c, e, i, type, isFinger = true)
                         }
-                        !reading && fingers.isEmpty() && !settings.penSeen -> {
+                        !reading && fingers.isEmpty() && settings.fingerWrites -> {
                             requestUnbufferedDispatch(e)
                             penDown(c, e, i, type, isFinger = true)
                         }
@@ -893,7 +903,7 @@ class InkSurfaceView(
 
     private fun isPen(type: Int) = type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER
 
-    private fun isPalm(e: MotionEvent, i: Int): Boolean = e.getTouchMajor(i) > PALM_MAJOR_DP * density
+    private fun isPalm(e: MotionEvent, i: Int): Boolean = e.getTouchMajor(i) > settings.palmMajorDp * density
 
     private fun pageX(sx: Float) = transform.toPageX(sx)
     private fun pageY(sy: Float) = transform.toPageY(sy)
@@ -970,7 +980,7 @@ class InkSurfaceView(
             selection != null && hitsSelection(selection.bounds, sx, sy) -> Mode.MoveSelection
             tool == EditorTool.Eraser -> Mode.Erase
             tool == EditorTool.Lasso -> Mode.Lasso
-            isFinger && settings.penSeen -> Mode.None
+            isFinger && !settings.fingerWrites -> Mode.None
             gestures?.handles(tool) == true -> Mode.Canvas
             else -> Mode.Ink
         }
@@ -1391,8 +1401,8 @@ class InkSurfaceView(
             if (quick && !gestureMoved) {
                 when (gestureMaxFingers) {
                     1 -> onTap?.invoke(pageX(startCx), pageY(startCy))
-                    2 -> c.undo()
-                    3 -> c.redo()
+                    2 -> if (settings.twoFingerUndo) c.undo()
+                    3 -> if (settings.threeFingerRedo) c.redo()
                 }
             } else if (!gestureMoved && gestureMaxFingers == 1 && SystemClock.uptimeMillis() - gestureStart >= LONG_PRESS_MS) {
                 // A long press on stamped ink opens its menu while the player is open (AUD-02).
@@ -1469,7 +1479,6 @@ class InkSurfaceView(
         private const val TAP_SLOP_DP = 10f
         private const val SWIPE_TIMEOUT_MS = 600L
         private const val SWIPE_MIN_DP = 80f
-        private const val PALM_MAJOR_DP = 40f
         private const val HANDLE_TOUCH_DP = 22f
         private const val ROTATE_SNAP_RAD = Math.PI / 12
         private const val EDGE_EXCLUSION_DP = 24f

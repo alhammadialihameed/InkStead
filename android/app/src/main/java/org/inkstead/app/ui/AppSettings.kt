@@ -24,7 +24,8 @@ enum class ThemeChoice(val nightMode: Int, val synced: String) {
     ;
 
     companion object {
-        fun fromSynced(value: String?): ThemeChoice? = entries.firstOrNull { it.synced == value }
+        /** "paper" (the iPad's paper theme) shows as Light until Android has it. */
+        fun fromSynced(value: String?): ThemeChoice? = if (value == "paper") Light else entries.firstOrNull { it.synced == value }
     }
 }
 
@@ -142,6 +143,147 @@ class AppSettings(private val prefs: SharedPreferences?) {
             LanguageChoice.fromSynced(SyncedSettings.parseString(language))?.let(::applyLanguage)
         }
         display.applySynced(read)
+        applySyncedChoices(read)
+    }
+
+    /** Takes in the synced choices of flow 8 (startup, resume, finger taps); see [applySynced]. */
+    fun applySyncedChoices(read: (String) -> String?) {
+        applySyncedChoice(read, KEY_STARTUP_SYNCED, startup.synced) { StartupChoice.fromSynced(it)?.let(::applyStartup) }
+        applySyncedChoice(read, KEY_RESUME_SYNCED, resume.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyResume) }
+        // The finger taps are JSON true (undo, redo) or false (nothing), as on the iPad.
+        applySyncedChoice(read, KEY_TWO_TAP_SYNCED, (twoFingerTap != TapAction.Nothing).toString()) { v ->
+            v.toBooleanStrictOrNull()?.let { applyTwoFingerTap(if (it) TapAction.Undo else TapAction.Nothing) }
+        }
+        applySyncedChoice(read, KEY_THREE_TAP_SYNCED, (threeFingerTap != TapAction.Nothing).toString()) { v ->
+            v.toBooleanStrictOrNull()?.let { applyThreeFingerTap(if (it) TapAction.Redo else TapAction.Nothing) }
+        }
+    }
+
+    /** Booleans are JSON true or false, the other choices JSON strings. */
+    private fun applySyncedChoice(read: (String) -> String?, key: String, current: String, apply: (String) -> Unit) {
+        val json = read(key)
+        if (json == null) {
+            syncWriter?.invoke(key, syncedJson(current))
+        } else {
+            (SyncedSettings.parseString(json) ?: json.trim()).let(apply)
+        }
+    }
+
+    private fun syncedJson(value: String): String =
+        if (value == "true" || value == "false") value else SyncedSettings.jsonString(value)
+
+    private fun writeSynced(key: String, value: String) = syncWriter?.invoke(key, syncedJson(value))
+
+    /** Settings › General › Open at startup (flow 8). Follows you. */
+    var startup: StartupChoice by mutableStateOf(StartupChoice.fromSynced(read(KEY_STARTUP)) ?: StartupChoice.LastNotebook)
+        private set
+
+    fun updateStartup(choice: StartupChoice) {
+        applyStartup(choice)
+        writeSynced(KEY_STARTUP_SYNCED, choice.synced)
+    }
+
+    private fun applyStartup(choice: StartupChoice) {
+        startup = choice
+        write(KEY_STARTUP, choice.synced)
+    }
+
+    /** Settings › General › Resume where you left off: tabs open on the page they were left on. Follows you. */
+    var resume: Boolean by mutableStateOf(read(KEY_RESUME) != "false")
+        private set
+
+    fun updateResume(on: Boolean) {
+        applyResume(on)
+        writeSynced(KEY_RESUME_SYNCED, on.toString())
+    }
+
+    private fun applyResume(on: Boolean) {
+        resume = on
+        write(KEY_RESUME, on.toString())
+    }
+
+    /** Settings › Pen and handwriting › Draw with finger. This device only. */
+    var fingerDrawing: FingerDrawing by mutableStateOf(FingerDrawing.fromStored(read(KEY_FINGER)))
+        private set
+
+    fun updateFingerDrawing(choice: FingerDrawing) {
+        fingerDrawing = choice
+        write(KEY_FINGER, choice.stored)
+    }
+
+    /** Settings › Pen and handwriting › Palm sensitivity. This device only. */
+    var palm: PalmSensitivity by mutableStateOf(PalmSensitivity.fromStored(read(KEY_PALM)))
+        private set
+
+    fun updatePalm(choice: PalmSensitivity) {
+        palm = choice
+        write(KEY_PALM, choice.stored)
+    }
+
+    /** Settings › Gestures and keyboard › Two-finger tap: Undo or nothing. Follows you. */
+    var twoFingerTap: TapAction by mutableStateOf(TapAction.fromSynced(read(KEY_TWO_TAP)) ?: TapAction.Undo)
+        private set
+
+    fun updateTwoFingerTap(action: TapAction) {
+        applyTwoFingerTap(action)
+        writeSynced(KEY_TWO_TAP_SYNCED, (action != TapAction.Nothing).toString())
+    }
+
+    private fun applyTwoFingerTap(action: TapAction) {
+        twoFingerTap = action
+        write(KEY_TWO_TAP, action.synced)
+    }
+
+    /** Settings › Gestures and keyboard › Three-finger tap: Redo or nothing. Follows you. */
+    var threeFingerTap: TapAction by mutableStateOf(TapAction.fromSynced(read(KEY_THREE_TAP)) ?: TapAction.Redo)
+        private set
+
+    fun updateThreeFingerTap(action: TapAction) {
+        applyThreeFingerTap(action)
+        writeSynced(KEY_THREE_TAP_SYNCED, (action != TapAction.Nothing).toString())
+    }
+
+    private fun applyThreeFingerTap(action: TapAction) {
+        threeFingerTap = action
+        write(KEY_THREE_TAP, action.synced)
+    }
+
+    /** Settings › Accessibility › Increase contrast: stronger lines and muted text. This device only. */
+    var contrast: Boolean by mutableStateOf(read(KEY_CONTRAST) == "true")
+        private set
+
+    fun updateContrast(on: Boolean) {
+        contrast = on
+        write(KEY_CONTRAST, on.toString())
+    }
+
+    /**
+     * "Restore <group> defaults" (flow 8): puts the settings of [group] that the app keeps back to
+     * their defaults. Returns false for a group without such settings.
+     */
+    fun restoreDefaults(group: SettingsGroup): Boolean {
+        when (group) {
+            SettingsGroup.General -> {
+                updateStartup(StartupChoice.LastNotebook)
+                updateResume(true)
+            }
+            SettingsGroup.Appearance -> {
+                updateTheme(ThemeChoice.System)
+                updateDarkPages(DarkPages.Paper)
+                display.restoreDefaults()
+            }
+            SettingsGroup.Pen -> {
+                updateFingerDrawing(FingerDrawing.Automatic)
+                updatePalm(PalmSensitivity.Normal)
+            }
+            SettingsGroup.Gestures -> {
+                updateTwoFingerTap(TapAction.Undo)
+                updateThreeFingerTap(TapAction.Redo)
+            }
+            SettingsGroup.Accessibility -> updateContrast(false)
+            else -> return false
+        }
+        return true
     }
 
     /** UI-15: whether the first run was finished or skipped on this device. */
@@ -184,6 +326,25 @@ class AppSettings(private val prefs: SharedPreferences?) {
         private const val KEY_READY_CARD = "library.readyCard"
         private const val KEY_SAMPLE = "library.sample"
         private const val KEY_FOLDER = "folderView:"
+        private const val KEY_STARTUP = "general.openAtStartup"
+        private const val KEY_RESUME = "general.resume"
+        const val KEY_FINGER = "pen.fingerDrawing"
+        const val KEY_PALM = "pen.palmSensitivity"
+        const val KEY_TWO_TAP = "gestures.twoFingerTap"
+        const val KEY_THREE_TAP = "gestures.threeFingerTap"
+        private const val KEY_CONTRAST = "a11y.increaseContrast"
+
+        /** The keys in the synced settings (SYN-10), platform-neutral. */
+        const val KEY_STARTUP_SYNCED = "ui.startup"
+        const val KEY_RESUME_SYNCED = "ui.resumeLastNote"
+        const val KEY_TWO_TAP_SYNCED = "gestures.twoFingerTap"
+        const val KEY_THREE_TAP_SYNCED = "gestures.threeFingerTap"
+
+        /** The synced keys the app frame reads when they change. */
+        val SYNCED_KEYS = listOf(KEY_STARTUP_SYNCED, KEY_RESUME_SYNCED, KEY_TWO_TAP_SYNCED, KEY_THREE_TAP_SYNCED)
+
+        /** This device's settings file, for readers outside Compose such as the page's touch input. */
+        fun prefs(context: Context): SharedPreferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         private const val KEY_NOTE_VIEW = "noteView:"
 
         /** Remembers where [SampleNotebook][org.inkstead.app.library.SampleNotebook] put the sample. */

@@ -60,6 +60,20 @@ export class CanvasPrefs {
     }
   }
 
+  /** "Restore Pen and handwriting defaults" (flow 8): forgets every choice, so the spec's defaults apply. */
+  static clear(): void {
+    const store = CanvasPrefs.store;
+    if (store === undefined) {
+      return;
+    }
+    try {
+      store.clearSync();
+      store.flush();
+    } catch (e) {
+      // Kept for this session only.
+    }
+  }
+
   /** The remembered choices on top of an editor's settings (the spec's defaults otherwise). */
   static applyTo(s: ToolSettings): void {
     s.holdForShape = CanvasPrefs.bool('holdForShape', s.holdForShape);

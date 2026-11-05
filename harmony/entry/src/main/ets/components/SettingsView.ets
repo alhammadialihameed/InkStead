@@ -35,6 +35,14 @@ import { LibraryLocation } from '../location/LibraryLocation';
 import { LocationView } from '../location/LocationModel';
 import { locationSummary } from '../location/LocationSettingsView';
 import { InkThemeSwitch } from '../design/Motion';
+import { AppLock } from 'libinkstead_ohos.so';
+import { APP_LOCK_AFTER } from '../encryption/AppLockModel';
+import { afterLabel, AppLockScreen } from '../encryption/AppLockView';
+import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
+import { StartupChoice, TapAction } from '../common/SettingsChoices';
+import { inkSheet } from '../design/SheetStyle';
+import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, thirdParties, ThemeCards } from './SettingsParts';
+import { promptAction } from '@kit.ArkUI';
 
 function readAppVersion(): string {
   try {
@@ -62,8 +70,30 @@ const THEMES: Choice[] = [
 ];
 
 const DARK_PAGES: Choice[] = [
-  new Choice('paper', $r('app.string.pages_paper')),
-  new Choice('tinted', $r('app.string.pages_tinted'))
+  new Choice('paper', $r('app.string.dark_pages_keep_light')),
+  new Choice('tinted', $r('app.string.dark_pages_dark'))
+];
+
+const STARTUP: Choice[] = [
+  new Choice('lastNotebook', $r('app.string.startup_last_notebook')),
+  new Choice('library', $r('app.string.startup_library')),
+  new Choice('newNote', $r('app.string.startup_new_note'))
+];
+
+const FINGER: Choice[] = [
+  new Choice('auto', $r('app.string.finger_auto')),
+  new Choice('always', $r('app.string.finger_always')),
+  new Choice('never', $r('app.string.finger_never'))
+];
+
+const TWO_TAP: Choice[] = [
+  new Choice('undo', $r('app.string.tap_undo')),
+  new Choice('none', $r('app.string.tap_nothing'))
+];
+
+const THREE_TAP: Choice[] = [
+  new Choice('redo', $r('app.string.tap_redo')),
+  new Choice('none', $r('app.string.tap_nothing'))
 ];
 
 const NOTE_VIEWS: Choice[] = [
@@ -92,6 +122,19 @@ export struct SettingsView {
   @State darkPages: string = AppSettings.darkPages();
   @State language: string = AppSettings.language();
   @State noteView: string = AppSettings.defaultNoteView();
+  // Flow 8.
+  @State startup: string = AppSettings.startup();
+  @State resume: boolean = AppSettings.resume();
+  @State finger: string = DeviceSettings.fingerDrawing();
+  @State twoTap: string = AppSettings.twoFingerTap();
+  @State threeTap: string = AppSettings.threeFingerTap();
+  @State lock: AppLock = AppLockCenter.value();
+  @State lockSwitch: boolean = AppLockCenter.value().on;
+  @State lockAvailable: boolean = false;
+  @State penTestSheet: boolean = false;
+  @State shortcutsSheet: boolean = false;
+  @State licensesSheet: boolean = false;
+  @State lockPreview: boolean = false;
   /**
    * The open group's id ('' for none: the list on a phone, General beside the list); Index owns it
    * so Back steps back.
@@ -114,7 +157,7 @@ export struct SettingsView {
   };
   onOpenAppLock: () => void = () => {
   };
-  @StorageProp('inkstead.appLockSetting') appLockSetting: number = 0;
+  @StorageProp('inkstead.appLockSetting') @Watch('reloadLock') appLockSetting: number = 0;
   onOpenLocation: () => void = () => {
   };
   onShowWelcome: () => void = () => {
@@ -129,6 +172,13 @@ export struct SettingsView {
   aboutToAppear(): void {
     this.reloadEncryption();
     this.reloadLocation();
+    this.reloadLock();
+  }
+
+  reloadLock(): void {
+    this.lock = AppLockCenter.value();
+    this.lockSwitch = this.lock.on;
+    this.lockAvailable = AppLockCenter.available();
   }
 
   reloadLocation(): void {
@@ -238,6 +288,70 @@ export struct SettingsView {
     .onAreaChange((_old: Area, now: Area) => {
       this.areaWidth = Number(now.width);
     })
+    .bindSheet($$this.penTestSheet, this.penTestContent(), inkSheet({
+      height: SheetSize.LARGE,
+      title: { title: $r('app.string.pen_test_title') },
+      onDisappear: () => {
+        this.penTestSheet = false;
+      }
+    }))
+    .bindSheet($$this.shortcutsSheet, this.shortcutsContent(), inkSheet({
+      height: SheetSize.MEDIUM,
+      title: { title: $r('app.string.settings_keyboard_shortcuts') },
+      onDisappear: () => {
+        this.shortcutsSheet = false;
+      }
+    }))
+    .bindSheet($$this.licensesSheet, this.licensesContent(), inkSheet({
+      height: SheetSize.MEDIUM,
+      title: { title: $r('app.string.about_licenses') },
+      onDisappear: () => {
+        this.licensesSheet = false;
+      }
+    }))
+    .bindContentCover($$this.lockPreview, this.lockPreviewContent(), { modalTransition: ModalTransition.ALPHA })
+  }
+
+  @Builder
+  penTestContent() {
+    PenTestPage()
+  }
+
+  @Builder
+  shortcutsContent() {
+    ShortcutsList()
+  }
+
+  @Builder
+  licensesContent() {
+    LicensesList()
+  }
+
+  /** Settings › Privacy › Preview lock screen: the lock screen as others see it, until a tap. */
+  @Builder
+  lockPreviewContent() {
+    Stack({ alignContent: Alignment.Top }) {
+      AppLockScreen({ preview: true, onPreviewEnd: () => {
+        this.lockPreview = false;
+      } })
+      Text($r('app.string.privacy_preview_back'))
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.callout)
+        .fontColor(this.c().onAccent)
+        .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3, bottom: Spacing.s3 })
+        .borderRadius(Size.hitTarget)
+        .backgroundColor(this.c().accent)
+        .margin({ top: Spacing.s8 })
+        .constraintSize({ minHeight: Size.hitTarget })
+        .onClick(() => {
+          this.lockPreview = false;
+        })
+        .id('lockPreviewBack')
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.c().surface)
+    .id('lockPreview')
   }
 
   /** The list and the group side by side: room for both, and text that is not very large. */
@@ -496,20 +610,11 @@ export struct SettingsView {
     if (id === 'appearance') {
       this.appearancePage()
     } else if (id === 'pen') {
-      PenSettingsSection()
+      this.penPage()
     } else if (id === 'toolbar') {
       DisplaySettingsSection({ showEyeComfort: false, showEink: false })
     } else if (id === 'gestures') {
-      SettingsSectionHeader({ title: $r('app.string.settings_gestures') })
-      Column() {
-        this.linkRow($r('app.string.settings_gestures_pen'), $r('app.string.settings_gestures_pen_detail'), 'device', 'settingsGesturesPen',
-          () => {
-            this.page = 'pen';
-          })
-      }
-      .width('100%')
-      .borderRadius(Radius.l)
-      .backgroundColor(this.c().surfaceRaised)
+      this.gesturesPage()
     } else if (id === 'markdown') {
       this.notesPage()
     } else if (id === 'documents') {
@@ -548,44 +653,65 @@ export struct SettingsView {
   generalPage() {
     SettingsSectionHeader({ title: $r('app.string.settings_language_and_startup') })
     Column() {
-      this.titleRow($r('app.string.language'), $r('app.string.settings_language_hint'), 'follows')
-      ForEach(LANGUAGES, (choice: Choice) => {
-        this.radioRow(choice)
-      }, (choice: Choice) => choice.id)
+      Column() {
+        this.titleRow($r('app.string.language'), $r('app.string.settings_language_hint'), 'follows')
+        ForEach(LANGUAGES, (choice: Choice) => {
+          this.radioRow(choice)
+        }, (choice: Choice) => choice.id)
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('language'))
+      .id('language')
+      Divider().color(this.c().outline)
+      // Flow 8: what opens when Inkstead starts, and whether tabs open on their page.
+      Column() {
+        this.segmentRow($r('app.string.settings_open_at_startup'), STARTUP, this.startup, 'startup', 'follows')
+        Divider().color(this.c().outline)
+        this.switchRow($r('app.string.settings_resume'), $r('app.string.settings_resume_detail'), 'follows', this.resume,
+          'settingsResume', (on: boolean) => {
+            this.resume = on;
+            AppSettings.setResume(on);
+          })
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('startup'))
+      .id('startup')
     }
     .width('100%')
     .borderRadius(Radius.l)
-    .backgroundColor(this.groupBackground('language'))
-    .id('language')
+    .clip(true)
+    .backgroundColor(this.c().surfaceRaised)
 
     // M8: the library on this tablet or in a folder a cloud provider syncs.
     SettingsSectionHeader({ title: $r('app.string.settings_library') })
     Column() {
       Row({ space: Spacing.s3 }) {
-        InkIcon({ path: IconPaths.folder, color: this.c().accent })
-        Column() {
-          Text($r('app.string.loc_title'))
+        Stack() {
+          InkIcon({ path: IconPaths.folder, color: this.c().accent })
+        }
+        .width(40)
+        .height(40)
+        .borderRadius(Radius.m)
+        .backgroundColor(this.c().accentContainer)
+        Column({ space: 2 }) {
+          Text(locationSummary(this.location))
             .fontSize(TypeSize.body)
             .fontWeight(FontWeights.callout)
-            .fontColor(this.c().onSurface)
+            .fontColor(this.location.inFolder && !this.location.reachable ? this.c().danger : this.c().onSurface)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text($r('app.string.loc_title'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
           ScopeLabel({ scope: 'device' })
         }
         .alignItems(HorizontalAlign.Start)
-        Text(locationSummary(this.location))
-          .fontSize(TypeSize.body)
-          .fontColor(this.location.inFolder && !this.location.reachable ? this.c().danger :
-            this.c().onSurfaceMuted)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .textAlign(TextAlign.End)
-          .layoutWeight(1)
-        InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+        .layoutWeight(1)
+        this.outlineButton($r('app.string.settings_switch_library'), 'settingsLocation', () => this.onOpenLocation())
       }
       .width('100%')
       .constraintSize({ minHeight: Size.hitTarget })
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
-      .onClick(() => this.onOpenLocation())
-      .id('settingsLocation')
     }
     .width('100%')
     .borderRadius(Radius.l)
@@ -595,19 +721,27 @@ export struct SettingsView {
     SettingsSectionHeader({ title: $r('app.string.settings_tips') })
     Column() {
       // UI-15: the first run again.
-      this.linkRow($r('app.string.onb_show_again'), undefined, '', 'settingsWelcome', () => this.onShowWelcome())
+      this.linkRow($r('app.string.settings_welcome_tour'), undefined, '', 'settingsWelcome', () => this.onShowWelcome())
     }
     .width('100%')
     .borderRadius(Radius.l)
     .backgroundColor(this.groupBackground('welcome'))
     .id('welcome')
+    this.restoreLink('general', $r('app.string.settings_general'))
   }
 
   @Builder
   appearancePage() {
-    SettingsSectionHeader({ title: $r('app.string.theme') })
+    SettingsSectionHeader({ title: $r('app.string.theme'), scope: 'follows' })
     Column() {
-      this.segmentRow($r('app.string.theme'), THEMES, this.theme, 'theme', 'follows')
+      // Flow 8: a card per theme with a small page. Paper comes with the paper theme.
+      ThemeCards({
+        theme: this.theme, onPick: (id: string) => {
+          if (id !== this.theme) {
+            this.choose('theme', id);
+          }
+        }
+      })
     }
     .width('100%')
     .borderRadius(Radius.l)
@@ -616,7 +750,7 @@ export struct SettingsView {
     SettingsSectionHeader({ title: $r('app.string.settings_dark_theme') })
     Column() {
       this.segmentRow($r('app.string.pages_in_dark_theme'), DARK_PAGES, this.darkPages, 'darkPages', 'follows')
-      Text($r('app.string.pages_in_dark_theme_hint'))
+      Text($r('app.string.settings_ink_colors_hint'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
         .width('100%')
@@ -634,6 +768,87 @@ export struct SettingsView {
     .borderRadius(Radius.l)
     .backgroundColor(this.searchMark === 'display' ? this.searchHighlight(0.25) : Color.Transparent)
     .id('display')
+    this.restoreLink('appearance', $r('app.string.settings_appearance'))
+  }
+
+  @Builder
+  penPage() {
+    SettingsSectionHeader({ title: $r('app.string.settings_pen_and_touch') })
+    Column() {
+      this.segmentRow($r('app.string.settings_draw_finger'), FINGER, this.finger, 'finger', 'device')
+      Text($r('app.string.settings_draw_finger_detail'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+        .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s3))
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('penTouch'))
+    .id('penTouch')
+    SettingsSectionHeader({ title: $r('app.string.settings_check_pen') })
+    Column() {
+      Row({ space: Spacing.s3 }) {
+        Column({ space: 2 }) {
+          Text($r('app.string.settings_pen_test'))
+            .fontSize(TypeSize.body)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.c().onSurface)
+          Text($r('app.string.settings_pen_test_detail'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        this.outlineButton($r('app.string.settings_pen_test_open'), 'settingsPenTest', () => {
+          this.penTestSheet = true;
+        })
+      }
+      .width('100%')
+      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('penTest'))
+    .id('penTest')
+    PenSettingsSection()
+    this.restoreLink('pen', $r('app.string.settings_group_pen'))
+  }
+
+  @Builder
+  gesturesPage() {
+    SettingsSectionHeader({ title: $r('app.string.settings_gestures') })
+    Column() {
+      Column() {
+        this.segmentRow($r('app.string.gestures_two_finger'), TWO_TAP, this.twoTap, 'twoTap', 'follows')
+        Divider().color(this.c().outline)
+        this.segmentRow($r('app.string.gestures_three_finger'), THREE_TAP, this.threeTap, 'threeTap', 'follows')
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('taps'))
+      .id('taps')
+      Divider().color(this.c().outline)
+      this.linkRow($r('app.string.settings_gestures_pen'), $r('app.string.settings_gestures_pen_detail'), 'device', 'settingsGesturesPen',
+        () => {
+          this.page = 'pen';
+        })
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .clip(true)
+    .backgroundColor(this.c().surfaceRaised)
+    SettingsSectionHeader({ title: $r('app.string.settings_keyboard') })
+    Column() {
+      this.valueLinkRow($r('app.string.settings_keyboard_shortcuts'),
+        plural(getContext(this), $r('app.plural.shortcuts_count'), shortcuts().length), 'settingsShortcuts', () => {
+          this.shortcutsSheet = true;
+        })
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('shortcuts'))
+    .id('shortcuts')
+    this.restoreLink('gestures', $r('app.string.settings_group_gestures'))
   }
 
   @Builder
@@ -651,12 +866,12 @@ export struct SettingsView {
 
   @Builder
   syncPage() {
-    SettingsSectionHeader({ title: $r('app.string.settings_sync_and_devices') })
+    SettingsSectionHeader({ title: $r('app.string.sync_method') })
     Column() {
       Row() {
-        Text($r('app.string.settings_sync_and_devices'))
+        Text($r('app.string.sync_open_settings'))
           .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurface)
+          .fontColor(this.c().accent)
           .layoutWeight(1)
         InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
       }
@@ -671,6 +886,15 @@ export struct SettingsView {
     .width('100%')
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
+    // Flow 8: the devices in the group; pairing and revoking stay on the Sync screen.
+    SettingsSectionHeader({ title: $r('app.string.sync_your_devices') })
+    Column() {
+      SyncDevicesCard({ onAddDevice: () => this.onOpenSync() })
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('devices'))
+    .id('devices')
   }
 
   @Builder
@@ -699,34 +923,85 @@ export struct SettingsView {
 
   @Builder
   privacyPage() {
-    // M9: the app lock, encrypted notes and crash reports, together (UI-03).
-    SettingsSectionHeader({ title: $r('app.string.settings_privacy') })
+    // M9: the app lock of this device (UI-26), with Lock after and quick capture (flow 8).
+    SettingsSectionHeader({ title: $r('app.string.applock_title') })
     Column() {
-      // M9: the app lock of this device (UI-26).
       Row({ space: Spacing.s3 }) {
-        InkIcon({ path: IconPaths.lock, color: this.c().onSurface })
-        Column() {
-          Text($r('app.string.applock_title'))
+        Column({ space: 2 }) {
+          Text($r('app.string.applock_toggle'))
             .fontSize(TypeSize.body)
-            .fontColor(this.c().onSurface)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.lockAvailable || this.lock.on ? this.c().onSurface : this.c().onSurfaceMuted)
+          if (!this.lockAvailable) {
+            Text($r('app.string.applock_no_screen_lock'))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+          }
           ScopeLabel({ scope: 'device' })
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
-        Text(this.appLockSetting >= 0 && AppLockCenter.value().on ? $r('app.string.applock_on') : $r('app.string.enc_state_off'))
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurfaceMuted)
-        InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+        Toggle({ type: ToggleType.Switch, isOn: $$this.lockSwitch })
+          .selectedColor(this.c().accent)
+          .enabled(this.lockAvailable || this.lock.on)
+          .onChange((on: boolean) => this.setLockOn(on))
+          .id('appLockToggle')
       }
       .width('100%')
       .constraintSize({ minHeight: Size.hitTarget })
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
-      .backgroundColor(this.searchMark === 'appLock' ? this.searchHighlight(0.25) : Color.Transparent)
-      .onClick(() => this.onOpenAppLock())
-      .id('appLock')
-      // M8: encrypted notes (SYN-23).
-      if (this.encryptionAvailable) {
-        Divider().color(this.c().outline)
+      Divider().color(this.c().outline)
+      this.switchRow($r('app.string.applock_quick_capture'), $r('app.string.applock_quick_capture_footer'), 'device',
+        this.lock.quickCapture, 'appLockQuickCapture', (on: boolean) => this.saveLock(this.lock.afterMinutes, on), this.lock.on)
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .clip(true)
+    .backgroundColor(this.searchMark === 'appLock' ? this.searchHighlight(0.25) : this.c().surfaceRaised)
+    .id('appLock')
+
+    SettingsSectionHeader({ title: $r('app.string.enc_lock_after') })
+    Column() {
+      ForEach(APP_LOCK_AFTER, (m: number, i: number) => {
+        if (i > 0) {
+          Divider().color(this.c().outline)
+        }
+        Row() {
+          Text(afterLabel(m))
+            .fontSize(TypeSize.body)
+            .fontColor(this.lock.on ? this.c().onSurface : this.c().onSurfaceMuted)
+            .layoutWeight(1)
+          if (this.lock.afterMinutes === m) {
+            InkIcon({ path: IconPaths.check, color: this.lock.on ? this.c().accent : this.c().onSurfaceMuted })
+          }
+        }
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+        .enabled(this.lock.on)
+        .accessibilitySelected(this.lock.afterMinutes === m)
+        .onClick(() => this.saveLock(m, this.lock.quickCapture))
+        .id(`appLockAfter-${m}`)
+      }, (m: number) => `${m}`)
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('lockAfter'))
+    .id('lockAfter')
+    Row({ space: 6 }) {
+      InkIcon({ path: IconPaths.lock, iconSize: 14, color: this.c().onSurfaceMuted })
+      Text($r('app.string.privacy_lock_footer'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .layoutWeight(1)
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Top)
+    .padding(edges(Spacing.s2, Spacing.s2, Spacing.s2, Spacing.s2))
+
+    // M8: encrypted notes (SYN-23).
+    if (this.encryptionAvailable) {
+      Column() {
         Row({ space: Spacing.s3 }) {
           InkIcon({ path: IconPaths.lock, color: this.c().onSurface })
           Text($r('app.string.enc_settings_title'))
@@ -741,15 +1016,68 @@ export struct SettingsView {
         .width('100%')
         .constraintSize({ minHeight: Size.hitTarget })
         .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
-        .backgroundColor(this.searchMark === 'encryption' ? this.searchHighlight(0.25) : Color.Transparent)
         .onClick(() => this.onOpenEncryption())
-        .id('encryption')
       }
+      .width('100%')
+      .borderRadius(Radius.l)
+      .backgroundColor(this.groupBackground('encryption'))
+      .id('encryption')
+    }
+
+    SettingsSectionHeader({ title: $r('app.string.privacy_preview') })
+    Column() {
+      Row({ space: Spacing.s3 }) {
+        InkIcon({ path: IconPaths.eye, color: this.c().accent })
+        Column({ space: 2 }) {
+          Text($r('app.string.privacy_see_what'))
+            .fontSize(TypeSize.body)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.c().onSurface)
+          Text($r('app.string.privacy_see_what_detail'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        this.outlineButton($r('app.string.privacy_preview_button'), 'settingsLockPreview', () => {
+          this.lockPreview = true;
+        })
+      }
+      .width('100%')
+      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
     }
     .width('100%')
     .borderRadius(Radius.l)
-    .clip(true)
-    .backgroundColor(this.c().surfaceRaised)
+    .backgroundColor(this.groupBackground('preview'))
+    .id('preview')
+
+    SettingsSectionHeader({ title: $r('app.string.privacy_collects') })
+    Column() {
+      Row({ space: Spacing.s3 }) {
+        Column({ space: 2 }) {
+          Text($r('app.string.privacy_usage'))
+            .fontSize(TypeSize.body)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.c().onSurface)
+          Text($r('app.string.privacy_usage_detail'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        Text($r('app.string.privacy_never_collected'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .width('100%')
+      .constraintSize({ minHeight: Size.hitTarget })
+      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+      .accessibilityGroup(true)
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('collects'))
+    .id('collects')
 
     // M9: crash reports, only with consent (PLT-14).
     Column() {
@@ -759,6 +1087,32 @@ export struct SettingsView {
     .borderRadius(Radius.l)
     .backgroundColor(this.searchMark === 'crash' ? this.searchHighlight(0.25) : Color.Transparent)
     .id('crash')
+  }
+
+  private setLockOn(on: boolean): void {
+    if (!on) {
+      this.saveLock(this.lock.afterMinutes, this.lock.quickCapture, false);
+      return;
+    }
+    // One check first, so nobody locks themselves out.
+    let reason = '';
+    try {
+      reason = getContext(this).resourceManager.getStringSync($r('app.string.applock_check_turn_on').id);
+    } catch (e) {
+      reason = '';
+    }
+    AppLockCenter.turnOn(reason).then((ok: boolean) => {
+      if (!ok) {
+        this.lockSwitch = false;
+      }
+      this.reloadLock();
+    });
+  }
+
+  private saveLock(after: number, quickCapture: boolean, on: boolean = this.lock.on): void {
+    const next: AppLock = { on: on, afterMinutes: after, quickCapture: quickCapture };
+    AppLockCenter.save(next);
+    this.reloadLock();
   }
 
   @Builder
@@ -792,10 +1146,141 @@ export struct SettingsView {
       }
       Divider().color(this.c().outline)
       this.row($r('app.string.about_license'), $r('app.string.about_license_value'))
+      Divider().color(this.c().outline)
+      Column() {
+        this.valueLinkRow($r('app.string.about_licenses'),
+          plural(getContext(this), $r('app.plural.licenses_count'), thirdParties().length), 'settingsLicenses', () => {
+            this.licensesSheet = true;
+          })
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('licenses'))
+      .id('licenses')
     }
     .width('100%')
     .borderRadius(Radius.l)
+    .clip(true)
     .backgroundColor(this.c().surfaceRaised)
+  }
+
+  /** A setting with a switch at its end. */
+  @Builder
+  switchRow(title: Resource, detail: Resource | undefined, scope: string, on: boolean, id: string,
+    change: (on: boolean) => void, enabled: boolean = true) {
+    Row({ space: Spacing.s3 }) {
+      Column({ space: 2 }) {
+        Text(title)
+          .fontSize(TypeSize.body)
+          .fontWeight(FontWeights.callout)
+          .fontColor(enabled ? this.c().onSurface : this.c().onSurfaceMuted)
+        if (detail !== undefined) {
+          Text(detail)
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        if (scope.length > 0) {
+          ScopeLabel({ scope: scope })
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      Toggle({ type: ToggleType.Switch, isOn: on })
+        .selectedColor(this.c().accent)
+        .enabled(enabled)
+        .onChange(change)
+        .id(id)
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+  }
+
+  /** A row with a value and a chevron that opens a page. */
+  @Builder
+  valueLinkRow(title: Resource, value: string, id: string, action: () => void) {
+    Row({ space: Spacing.s2 }) {
+      Text(title)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurface)
+        .layoutWeight(1)
+      Text(value)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurfaceMuted)
+      InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+    .onClick(action)
+    .id(id)
+  }
+
+  /** An outlined button at the end of a row, as "Switch library…" and "Preview lock screen". */
+  @Builder
+  outlineButton(label: Resource, id: string, action: () => void) {
+    Button(label)
+      .fontSize(TypeSize.subhead)
+      .fontWeight(FontWeights.callout)
+      .fontColor(this.c().onSurface)
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: 1, color: this.c().outline, radius: Size.hitTarget })
+      .constraintSize({ minHeight: Size.hitTarget })
+      .padding({ left: Spacing.s4, right: Spacing.s4 })
+      .onClick(action)
+      .id(id)
+  }
+
+  /** "Restore <group> defaults" at the foot of a group (flow 8). */
+  @Builder
+  restoreLink(group: string, name: Resource) {
+    Row({ space: 6 }) {
+      InkIcon({ path: IconPaths.undo, iconSize: 16, color: this.c().accent })
+      Text($r('app.string.settings_restore_defaults', this.resText(name)))
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().accent)
+    }
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding({ left: Spacing.s2, right: Spacing.s2 })
+    .margin({ top: Spacing.s6 })
+    .borderRadius(8)
+    .accessibilityGroup(true)
+    .onClick(() => this.restore(group, name))
+    .id(`settingsRestore-${group}`)
+  }
+
+  private resText(r: Resource): string {
+    try {
+      return getContext(this).resourceManager.getStringSync(r.id);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  private restore(group: string, name: Resource): void {
+    if (!AppSettings.restoreDefaults(group)) {
+      return;
+    }
+    this.theme = AppSettings.theme();
+    this.darkPages = AppSettings.darkPages();
+    this.startup = AppSettings.startup();
+    this.resume = AppSettings.resume();
+    this.finger = DeviceSettings.fingerDrawing();
+    this.twoTap = AppSettings.twoFingerTap();
+    this.threeTap = AppSettings.threeFingerTap();
+    // The pen settings section reads its choices when it is built: build the group again.
+    if (group === 'pen') {
+      this.page = 'general';
+      setTimeout(() => {
+        this.page = 'pen';
+      }, 0);
+    }
+    try {
+      promptAction.showToast({ message: getContext(this).resourceManager.getStringSync(
+        $r('app.string.settings_restored').id, this.resText(name)) });
+    } catch (e) {
+      // The toast is only a confirmation.
+    }
   }
 
   /** A setting's name with a line that explains it and where it lives. */
@@ -872,6 +1357,7 @@ export struct SettingsView {
             .height(Size.hitTarget - 8)
             .borderRadius(Radius.m)
             .backgroundColor(this.selectedIn(key, choice.id) ? this.c().accentContainer : Color.Transparent)
+            .accessibilitySelected(this.selectedIn(key, choice.id))
             .onClick(() => this.choose(key, choice.id))
             .id(`${key}-${choice.id}`)
         }, (choice: Choice) => choice.id)
@@ -912,6 +1398,14 @@ export struct SettingsView {
         return this.darkPages === id;
       case 'noteView':
         return this.noteView === id;
+      case 'startup':
+        return this.startup === id;
+      case 'finger':
+        return this.finger === id;
+      case 'twoTap':
+        return this.twoTap === id;
+      case 'threeTap':
+        return this.threeTap === id;
       default:
         return this.language === id;
     }
@@ -931,6 +1425,22 @@ export struct SettingsView {
       case 'noteView':
         this.noteView = id;
         AppSettings.setDefaultNoteView(id as NoteView);
+        break;
+      case 'startup':
+        this.startup = id;
+        AppSettings.setStartup(id as StartupChoice);
+        break;
+      case 'finger':
+        this.finger = id;
+        DeviceSettings.setFingerDrawing(id as FingerDrawing);
+        break;
+      case 'twoTap':
+        this.twoTap = id;
+        AppSettings.setTwoFingerTap(id as TapAction);
+        break;
+      case 'threeTap':
+        this.threeTap = id;
+        AppSettings.setThreeFingerTap(id as TapAction);
         break;
       default:
         if (this.language !== id) {

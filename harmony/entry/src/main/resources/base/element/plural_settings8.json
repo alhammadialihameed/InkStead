@@ -1,0 +1,30 @@
+{
+  "plural": [
+    {
+      "name": "shortcuts_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d shortcut"
+        },
+        {
+          "quantity": "other",
+          "value": "%d shortcuts"
+        }
+      ]
+    },
+    {
+      "name": "licenses_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d library"
+        },
+        {
+          "quantity": "other",
+          "value": "%d libraries"
+        }
+      ]
+    }
+  ]
+}

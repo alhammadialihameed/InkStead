@@ -49,6 +49,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -90,6 +92,7 @@ fun SettingsScreen(
     onOpenAppLock: () -> Unit = {},
     onOpenLocation: () -> Unit = {},
     onShowWelcome: () -> Unit = {},
+    onAddDevice: () -> Unit = onOpenSync,
 ) {
     val ink = LocalInkColors.current
     var group by rememberSaveable { mutableStateOf(SettingsGroup.General) }
@@ -108,7 +111,7 @@ fun SettingsScreen(
             select(target.group)
             jump = target
         }
-        val links = SettingsLinks(onOpenSync, onOpenBackup, onOpenEncryption, onOpenAppLock, onOpenLocation, onShowWelcome, ::select)
+        val links = SettingsLinks(onOpenSync, onOpenBackup, onOpenEncryption, onOpenAppLock, onOpenLocation, onShowWelcome, ::select, onAddDevice)
         if (split) {
             Row(Modifier.fillMaxSize().systemBarsPadding()) {
                 Column(
@@ -198,6 +201,7 @@ private class SettingsLinks(
     val location: () -> Unit,
     val welcome: () -> Unit,
     val select: (SettingsGroup) -> Unit,
+    val addDevice: () -> Unit,
 )
 
 /**
@@ -242,7 +246,28 @@ private fun GroupPage(
                 .padding(bottom = Spacing.s8)
                 .testTag("settingsPage-${group.name}"),
         ) {
-            GroupContent(group, settings, coreVersion, links, ::mark)
+            // "Restore <group> defaults" builds the group again, so sections that keep their own
+            // copy of the settings (the canvas settings) read them anew.
+            var restored by remember { mutableStateOf(0) }
+            val context = LocalContext.current
+            key(restored) {
+                GroupContent(group, settings, coreVersion, links, ::mark) {
+                    if (group == SettingsGroup.Pen) {
+                        val store = org.inkstead.app.canvas.CanvasPrefsStore(context)
+                        val defaults = org.inkstead.app.canvas.CanvasPrefs()
+                        store.save(defaults)
+                        org.inkstead.app.canvas.CanvasPrefsStore.changed(defaults)
+                    }
+                    if (settings.restoreDefaults(group) || group == SettingsGroup.Pen) {
+                        restored++
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(R.string.settings_restored, context.getString(group.title)),
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+            }
         }
     }
 }
@@ -254,26 +279,53 @@ private fun GroupContent(
     coreVersion: CoreBridge.Version,
     links: SettingsLinks,
     mark: (SettingsTarget) -> Modifier,
+    onRestore: () -> Unit,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     when (group) {
         SettingsGroup.General -> {
             SettingsSectionHeader(stringResource(R.string.settings_language_and_startup))
-            Card(mark(SettingsTarget.Language)) {
-                SettingTitle(
-                    stringResource(R.string.settings_language),
-                    Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
-                    detail = stringResource(R.string.settings_language_hint),
-                    scope = SettingScope.FollowsYou,
-                )
-                val language = settings.language
-                LanguageChoice.entries.forEach { choice ->
-                    ChoiceRow(
-                        label = languageLabel(choice),
-                        selected = choice == language,
-                        onClick = { settings.updateLanguage(choice) },
-                        tag = "language-${choice.name}",
+            Card {
+                Column(mark(SettingsTarget.Language)) {
+                    SettingTitle(
+                        stringResource(R.string.settings_language),
+                        Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
+                        detail = stringResource(R.string.settings_language_hint),
+                        scope = SettingScope.FollowsYou,
+                    )
+                    val language = settings.language
+                    LanguageChoice.entries.forEach { choice ->
+                        ChoiceRow(
+                            label = languageLabel(choice),
+                            selected = choice == language,
+                            onClick = { settings.updateLanguage(choice) },
+                            tag = "language-${choice.name}",
+                        )
+                    }
+                }
+                HorizontalDivider(color = ink.outline)
+                // Flow 8: what opens when Inkstead starts, and whether tabs open on their page.
+                Column(mark(SettingsTarget.Startup)) {
+                    val choices = StartupChoice.entries
+                    SettingMenuRow(
+                        stringResource(R.string.settings_open_at_startup),
+                        listOf(R.string.startup_last_notebook, R.string.startup_library, R.string.startup_new_note).map { stringResource(it) },
+                        choices.indexOf(settings.startup),
+                        { settings.updateStartup(choices[it]) },
+                        "settingsStartup",
+                        scope = SettingScope.FollowsYou,
+                    )
+                }
+                HorizontalDivider(color = ink.outline)
+                Column(mark(SettingsTarget.Resume)) {
+                    SettingSwitchRow(
+                        stringResource(R.string.settings_resume),
+                        settings.resume,
+                        settings::updateResume,
+                        "settingsResume",
+                        detail = stringResource(R.string.settings_resume_detail),
+                        scope = SettingScope.FollowsYou,
                     )
                 }
             }
@@ -282,82 +334,135 @@ private fun GroupContent(
                 SettingsSectionHeader(stringResource(R.string.settings_library))
                 Card(mark(SettingsTarget.Location)) {
                     val location = org.inkstead.app.cloudfolder.CloudFolderSync.location
-                    SettingsLinkRow(
-                        stringResource(R.string.location_title),
-                        links.location,
-                        "settingsLocation",
-                        scope = SettingScope.ThisDevice,
-                        value = location?.name?.let { "⁨$it⁩" } ?: stringResource(R.string.location_on_device),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3).testTag("settingsLocation"),
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_folder),
+                            contentDescription = null,
+                            tint = ink.accent,
+                            modifier = Modifier.size(40.dp).background(ink.accentContainer, MaterialTheme.shapes.medium).padding(10.dp),
+                        )
+                        SettingTitle(
+                            location?.name?.let { "⁨$it⁩" } ?: stringResource(R.string.location_on_device),
+                            Modifier.weight(1f).padding(horizontal = Spacing.s3),
+                            detail = stringResource(R.string.location_title),
+                            scope = SettingScope.ThisDevice,
+                        )
+                        RowButton(stringResource(R.string.settings_switch_library), links.location, "settingsSwitchLibrary")
+                    }
                 }
             }
             SettingsSectionHeader(stringResource(R.string.settings_tips))
             Card(mark(SettingsTarget.Welcome)) {
                 // UI-15: the first run again.
-                SettingsLinkRow(stringResource(R.string.onb_show_again), links.welcome, "settingsWelcome")
+                SettingsLinkRow(stringResource(R.string.settings_welcome_tour), links.welcome, "settingsWelcome")
             }
+            RestoreDefaultsLink(group, onRestore)
         }
         SettingsGroup.Appearance -> {
             val themeSwitch = LocalInkOpen.current
             val window = remember(context) { context.findActivity()?.window }
-            SettingsSectionHeader(stringResource(R.string.settings_theme))
+            SettingsSectionHeader(stringResource(R.string.settings_theme), SettingScope.FollowsYou)
             Card(mark(SettingsTarget.Theme)) {
-                SettingTitle(
-                    stringResource(R.string.settings_theme),
-                    Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
-                    scope = SettingScope.FollowsYou,
-                )
-                listOf(
-                    ThemeChoice.System to R.string.theme_system,
-                    ThemeChoice.Light to R.string.theme_light,
-                    ThemeChoice.Dark to R.string.theme_dark,
-                ).forEach { (choice, label) ->
-                    ChoiceRow(
-                        label = stringResource(label),
-                        selected = settings.theme == choice,
+                // Flow 8: a card per theme with a small page. Paper comes with the paper theme.
+                ThemeCards(settings.theme) { choice ->
+                    if (settings.theme != choice) {
                         // The app fades into the new theme (design/motion.md, "Theme switch").
-                        onClick = {
-                            if (settings.theme != choice) {
-                                val change = { settings.updateTheme(choice) }
-                                themeSwitch?.themeSwitch(window, change) ?: change()
-                            }
-                        },
-                        tag = "theme-${choice.name}",
-                    )
+                        val change = { settings.updateTheme(choice) }
+                        themeSwitch?.themeSwitch(window, change) ?: change()
+                    }
                 }
             }
             SettingsSectionHeader(stringResource(R.string.settings_dark_theme))
             Card(mark(SettingsTarget.DarkPages)) {
-                SettingTitle(
+                val pages = listOf(DarkPages.Paper, DarkPages.Tinted)
+                SettingSegmentedRow(
                     stringResource(R.string.settings_dark_pages),
-                    Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
+                    listOf(stringResource(R.string.dark_pages_keep_light), stringResource(R.string.dark_pages_dark)),
+                    pages.indexOf(settings.darkPages).coerceAtLeast(0),
+                    { settings.updateDarkPages(pages[it]) },
+                    "darkPages",
                     detail = stringResource(R.string.settings_ink_colors_hint),
                     scope = SettingScope.ThisDevice,
                 )
-                listOf(
-                    DarkPages.Paper to R.string.dark_pages_paper,
-                    DarkPages.Tinted to R.string.dark_pages_tinted,
-                ).forEach { (choice, label) ->
-                    ChoiceRow(
-                        label = stringResource(label),
-                        selected = settings.darkPages == choice,
-                        onClick = { settings.updateDarkPages(choice) },
-                        tag = "darkPages-${choice.name}",
-                    )
-                }
             }
             // M9: eye comfort and e-ink mode.
             Column(mark(SettingsTarget.EyeComfort)) {
                 org.inkstead.app.display.DisplaySettingsSection(settings.display, toolbar = false)
             }
+            RestoreDefaultsLink(group, onRestore)
         }
-        SettingsGroup.Pen -> Column(mark(SettingsTarget.Pen)) { org.inkstead.app.canvas.CanvasSettingsSection() }
+        SettingsGroup.Pen -> {
+            SettingsSectionHeader(stringResource(R.string.settings_pen_and_touch))
+            Card {
+                Column(mark(SettingsTarget.Finger)) {
+                    val choices = FingerDrawing.entries
+                    SettingMenuRow(
+                        stringResource(R.string.settings_draw_finger),
+                        listOf(R.string.finger_automatic, R.string.finger_always, R.string.finger_never).map { stringResource(it) },
+                        choices.indexOf(settings.fingerDrawing),
+                        { settings.updateFingerDrawing(choices[it]) },
+                        "settingsFinger",
+                        detail = stringResource(R.string.settings_draw_finger_detail),
+                        scope = SettingScope.ThisDevice,
+                    )
+                }
+                HorizontalDivider(color = ink.outline)
+                Column(mark(SettingsTarget.Palm)) {
+                    val choices = PalmSensitivity.entries
+                    SettingSegmentedRow(
+                        stringResource(R.string.settings_palm),
+                        listOf(R.string.palm_low, R.string.palm_normal, R.string.palm_high).map { stringResource(it) },
+                        choices.indexOf(settings.palm),
+                        { settings.updatePalm(choices[it]) },
+                        "settingsPalm",
+                        scope = SettingScope.ThisDevice,
+                    )
+                }
+            }
+            SettingsSectionHeader(stringResource(R.string.settings_check_pen))
+            var testing by remember { mutableStateOf(false) }
+            Card(mark(SettingsTarget.PenTest)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+                ) {
+                    SettingTitle(stringResource(R.string.settings_pen_test), Modifier.weight(1f).padding(end = Spacing.s3), detail = stringResource(R.string.settings_pen_test_detail))
+                    RowButton(stringResource(R.string.settings_pen_test_open), { testing = true }, "settingsPenTest")
+                }
+            }
+            if (testing) PenTestDialog { testing = false }
+            Column(mark(SettingsTarget.Pen)) { org.inkstead.app.canvas.CanvasSettingsSection() }
+            RestoreDefaultsLink(group, onRestore)
+        }
         SettingsGroup.Toolbar -> Column(mark(SettingsTarget.Toolbar)) {
             org.inkstead.app.display.DisplaySettingsSection(settings.display, eyeComfort = false, eink = false)
         }
         SettingsGroup.Gestures -> {
             SettingsSectionHeader(stringResource(R.string.settings_gestures))
             Card {
+                Column(mark(SettingsTarget.FingerTaps)) {
+                    SettingMenuRow(
+                        stringResource(R.string.gestures_two_finger),
+                        listOf(stringResource(R.string.tap_undo), stringResource(R.string.tap_nothing)),
+                        if (settings.twoFingerTap == TapAction.Nothing) 1 else 0,
+                        { settings.updateTwoFingerTap(if (it == 0) TapAction.Undo else TapAction.Nothing) },
+                        "settingsTwoFinger",
+                        scope = SettingScope.FollowsYou,
+                    )
+                    HorizontalDivider(color = ink.outline)
+                    SettingMenuRow(
+                        stringResource(R.string.gestures_three_finger),
+                        listOf(stringResource(R.string.tap_redo), stringResource(R.string.tap_nothing)),
+                        if (settings.threeFingerTap == TapAction.Nothing) 1 else 0,
+                        { settings.updateThreeFingerTap(if (it == 0) TapAction.Redo else TapAction.Nothing) },
+                        "settingsThreeFinger",
+                        scope = SettingScope.FollowsYou,
+                    )
+                }
+                HorizontalDivider(color = ink.outline)
                 SettingsLinkRow(
                     stringResource(R.string.settings_gestures_pen),
                     { links.select(SettingsGroup.Pen) },
@@ -366,6 +471,13 @@ private fun GroupContent(
                     scope = SettingScope.ThisDevice,
                 )
             }
+            SettingsSectionHeader(stringResource(R.string.settings_keyboard))
+            var shortcuts by remember { mutableStateOf(false) }
+            Card(mark(SettingsTarget.Shortcuts)) {
+                SettingsLinkRow(stringResource(R.string.settings_keyboard_shortcuts), { shortcuts = true }, "settingsShortcuts", value = shortcutsCount())
+            }
+            if (shortcuts) ShortcutsDialog { shortcuts = false }
+            RestoreDefaultsLink(group, onRestore)
         }
         // M6: blocks, templates and daily notes, tasks, todo.txt and calendar.txt, slides, capture.
         SettingsGroup.Markdown -> Column(mark(SettingsTarget.Notes)) { org.inkstead.app.knowledge.KnowledgeSettingsSection() }
@@ -406,12 +518,7 @@ private fun GroupContent(
         }
         // M7: the study timer and focus mode (LRN-09, LRN-10).
         SettingsGroup.Study -> Column(mark(SettingsTarget.Study)) { org.inkstead.app.study.TimerSettingsSection() }
-        SettingsGroup.Sync -> {
-            SettingsSectionHeader(stringResource(R.string.settings_sync_and_devices))
-            Card(mark(SettingsTarget.Sync)) {
-                SettingsLinkRow(stringResource(R.string.settings_sync_and_devices), links.sync, "settingsSync")
-            }
-        }
+        SettingsGroup.Sync -> SyncGroup(links, mark)
         SettingsGroup.Backup -> {
             SettingsSectionHeader(stringResource(R.string.backup_title))
             Card(mark(SettingsTarget.Backup)) {
@@ -424,49 +531,34 @@ private fun GroupContent(
             }
         }
         // M8 and M9: what keeps notes private, together (UI-03).
-        SettingsGroup.Privacy -> {
-            SettingsSectionHeader(stringResource(R.string.settings_privacy))
-            Card {
-                // M9: the app lock of this device (UI-26).
-                val appLock = remember { org.inkstead.app.encryption.AppLockController.of(context) }
-                Column(mark(SettingsTarget.AppLock)) {
-                    SettingsLinkRow(
-                        stringResource(R.string.applock_title),
-                        links.appLock,
-                        "settingsAppLock",
-                        scope = SettingScope.ThisDevice,
-                        value = stringResource(if (appLock.settings.on) R.string.enc_on else R.string.enc_value_off),
-                    )
-                }
-                // M8: encrypted notes (SYN-23). Not offered by a core without them.
-                val encryption = org.inkstead.app.encryption.LocalEncryption.current
-                if (encryption != null && encryption.model.available) {
-                    HorizontalDivider(color = ink.outline)
-                    Column(mark(SettingsTarget.Encryption)) {
-                        SettingsLinkRow(
-                            stringResource(R.string.enc_settings_title),
-                            links.encryption,
-                            "settingsEncryption",
-                            value = stringResource(org.inkstead.app.encryption.encryptionValue(encryption.model.status)),
-                        )
-                    }
-                }
-            }
-            // M9: crash reports, only with consent (PLT-14).
-            Column(mark(SettingsTarget.Crash)) { org.inkstead.app.crash.CrashSettingsSection() }
-        }
+        SettingsGroup.Privacy -> PrivacyGroup(links, mark)
         SettingsGroup.Accessibility -> {
-            SettingsSectionHeader(stringResource(R.string.a11y_system))
-            Card(mark(SettingsTarget.Accessibility)) {
+            SettingsSectionHeader(stringResource(R.string.settings_group_accessibility))
+            Card {
                 val openSystem = {
                     runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                     Unit
                 }
-                SettingsLinkRow(stringResource(R.string.a11y_text_size), openSystem, "settingsTextSize", value = stringResource(R.string.a11y_follows_system))
+                Column(mark(SettingsTarget.Accessibility)) {
+                    SettingsLinkRow(stringResource(R.string.a11y_text_size), openSystem, "settingsTextSize", value = stringResource(R.string.a11y_follows_system))
+                }
+                HorizontalDivider(color = ink.outline)
+                // Flow 8: stronger lines and muted text through the theme's tokens.
+                Column(mark(SettingsTarget.Contrast)) {
+                    SettingSwitchRow(
+                        stringResource(R.string.a11y_contrast),
+                        settings.contrast,
+                        settings::updateContrast,
+                        "settingsContrast",
+                        detail = stringResource(R.string.a11y_contrast_detail),
+                        scope = SettingScope.ThisDevice,
+                    )
+                }
                 HorizontalDivider(color = ink.outline)
                 SettingsLinkRow(stringResource(R.string.a11y_reduce_motion), openSystem, "settingsReduceMotion", value = stringResource(R.string.a11y_follows_system))
             }
             Hint(stringResource(R.string.a11y_footer))
+            RestoreDefaultsLink(group, onRestore)
         }
         SettingsGroup.About -> {
             SettingsSectionHeader(stringResource(R.string.settings_about))
@@ -481,9 +573,186 @@ private fun GroupContent(
                 SettingRow(R.string.about_core_version, core, Modifier.testTag("coreVersion"))
                 HorizontalDivider(color = ink.outline)
                 SettingRow(R.string.about_license, stringResource(R.string.about_license_value))
+                HorizontalDivider(color = ink.outline)
+                var licenses by remember { mutableStateOf(false) }
+                val parties = remember { thirdParties(withMlKit = !BuildConfig.FDROID) }
+                Column(mark(SettingsTarget.Licenses)) {
+                    SettingsLinkRow(stringResource(R.string.about_licenses), { licenses = true }, "settingsLicenses", value = licensesCount(parties.size))
+                }
+                if (licenses) LicensesDialog(parties) { licenses = false }
             }
         }
     }
+}
+
+/**
+ * Settings › Sync and devices (flow 8): the sync status and this library's devices in the group;
+ * pairing, transports and turning sync off stay on the Sync screen.
+ */
+@Composable
+private fun SyncGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifier) {
+    val ink = LocalInkColors.current
+    val repository = org.inkstead.app.editor.LocalInkRepository.current
+    val status = repository?.syncStatus ?: org.inkstead.app.library.SyncStatus.Off
+    val now = org.inkstead.app.ui.sync.rememberNow()
+    SettingsSectionHeader(stringResource(R.string.sync_method))
+    Card(mark(SettingsTarget.Sync)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = links.sync)
+                .heightIn(min = Size.hitTarget)
+                .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+                .testTag("settingsSync"),
+        ) {
+            Icon(
+                painterResource(org.inkstead.app.ui.sync.syncIcon(status)),
+                contentDescription = null,
+                tint = org.inkstead.app.ui.sync.syncTint(status),
+                modifier = Modifier.size(24.dp),
+            )
+            SettingTitle(
+                org.inkstead.app.ui.sync.syncTitle(status),
+                Modifier.weight(1f).padding(horizontal = Spacing.s3),
+                detail = org.inkstead.app.ui.sync.syncDetail(status, now),
+            )
+            Text(stringResource(R.string.sync_open_settings), style = MaterialTheme.typography.bodyMedium, color = ink.accent)
+            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+        }
+    }
+    if (repository != null && status.isOn) {
+        var devices by remember { mutableStateOf<List<org.inkstead.app.library.DeviceInfo>>(emptyList()) }
+        LaunchedEffect(status) {
+            devices = runCatching { repository.io { devices() } }.getOrDefault(emptyList())
+        }
+        SettingsSectionHeader(stringResource(R.string.sync_devices))
+        Card(mark(SettingsTarget.Devices)) {
+            devices.forEachIndexed { i, device ->
+                if (i > 0) HorizontalDivider(color = ink.outline)
+                org.inkstead.app.ui.sync.DeviceRow(device, now)
+            }
+            if (devices.isNotEmpty()) HorizontalDivider(color = ink.outline)
+            SettingsLinkRow(stringResource(R.string.sync_add_device), links.addDevice, "settingsAddDevice")
+        }
+    } else {
+        Column(mark(SettingsTarget.Devices)) {}
+    }
+}
+
+/**
+ * Settings › Privacy (flow 8): the app lock with Lock after and quick capture, the lock screen
+ * preview, encrypted notes, and what Inkstead collects.
+ */
+@Composable
+private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifier) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // M9: the app lock of this device (UI-26).
+    val lock = remember { org.inkstead.app.encryption.AppLockController.of(context) }
+    val available = remember { org.inkstead.app.encryption.DeviceAuth.available(context) }
+    val title = stringResource(R.string.applock_check_turn_on)
+    val lockSettings = lock.settings
+    SettingsSectionHeader(stringResource(R.string.applock_title))
+    Card(mark(SettingsTarget.AppLock)) {
+        SettingSwitchRow(
+            stringResource(R.string.applock_toggle),
+            lockSettings.on,
+            { on ->
+                if (!on) {
+                    lock.save(lockSettings.copy(on = false))
+                } else {
+                    // One check first, so nobody locks themselves out.
+                    val activity = context.findFragmentActivity()
+                    if (activity != null) {
+                        scope.launch {
+                            if (org.inkstead.app.encryption.DeviceAuth.check(activity, title, null)) lock.save(lock.settings.copy(on = true))
+                        }
+                    }
+                }
+            },
+            "appLockToggle",
+            detail = if (available) null else stringResource(R.string.applock_no_screen_lock),
+            scope = SettingScope.ThisDevice,
+            enabled = available || lockSettings.on,
+        )
+        HorizontalDivider(color = ink.outline)
+        SettingSwitchRow(
+            stringResource(R.string.applock_quick_capture),
+            lockSettings.quickCapture,
+            { on -> lock.save(lockSettings.copy(quickCapture = on)) },
+            "appLockQuickCapture",
+            detail = stringResource(R.string.applock_quick_capture_footer),
+            scope = SettingScope.ThisDevice,
+            enabled = lockSettings.on,
+        )
+    }
+    SettingsSectionHeader(stringResource(R.string.enc_lock_after))
+    Card(mark(SettingsTarget.LockAfter)) {
+        org.inkstead.app.encryption.AppLockSettings.AFTER_CHOICES.forEachIndexed { i, minutes ->
+            if (i > 0) HorizontalDivider(color = ink.outline)
+            ChoiceRow(
+                label = stringResource(if (minutes == 0) R.string.applock_immediately else org.inkstead.app.encryption.autoLockLabel(minutes)),
+                selected = lockSettings.afterMinutes == minutes,
+                onClick = { lock.save(lockSettings.copy(afterMinutes = minutes)) },
+                tag = "appLockAfter-$minutes",
+                enabled = lockSettings.on,
+            )
+        }
+    }
+    SettingsFootnote(stringResource(R.string.privacy_lock_footer), R.drawable.ic_lock)
+    // M8: encrypted notes (SYN-23). Not offered by a core without them.
+    val encryption = org.inkstead.app.encryption.LocalEncryption.current
+    if (encryption != null && encryption.model.available) {
+        Card(Modifier.padding(top = Spacing.s2).then(mark(SettingsTarget.Encryption))) {
+            SettingsLinkRow(
+                stringResource(R.string.enc_settings_title),
+                links.encryption,
+                "settingsEncryption",
+                value = stringResource(org.inkstead.app.encryption.encryptionValue(encryption.model.status)),
+            )
+        }
+    }
+    SettingsSectionHeader(stringResource(R.string.privacy_preview))
+    var preview by remember { mutableStateOf(false) }
+    Card(mark(SettingsTarget.LockPreview)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+        ) {
+            Icon(painterResource(R.drawable.ic_eye), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+            SettingTitle(
+                stringResource(R.string.privacy_see_what),
+                Modifier.weight(1f).padding(horizontal = Spacing.s3),
+                detail = stringResource(R.string.privacy_see_what_detail),
+            )
+            RowButton(stringResource(R.string.privacy_preview_button), { preview = true }, "settingsLockPreview")
+        }
+    }
+    if (preview) LockPreview { preview = false }
+    SettingsSectionHeader(stringResource(R.string.privacy_collects))
+    Card(mark(SettingsTarget.Collects)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .semantics(mergeDescendants = true) {}
+                .fillMaxWidth()
+                .heightIn(min = Size.hitTarget)
+                .padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+        ) {
+            SettingTitle(stringResource(R.string.privacy_usage), Modifier.weight(1f), detail = stringResource(R.string.privacy_usage_detail))
+            Text(stringResource(R.string.privacy_never_collected), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(start = Spacing.s2))
+        }
+    }
+    // M9: crash reports, only with consent (PLT-14).
+    Column(mark(SettingsTarget.Crash)) { org.inkstead.app.crash.CrashSettingsSection() }
+}
+
+private tailrec fun android.content.Context.findFragmentActivity(): androidx.fragment.app.FragmentActivity? = when (this) {
+    is androidx.fragment.app.FragmentActivity -> this
+    is android.content.ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
 }
 
 /** A white card that holds the rows of a section. */
@@ -514,21 +783,22 @@ private fun languageLabel(choice: LanguageChoice): String = when (choice) {
 }
 
 @Composable
-private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, tag: String) {
+private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, tag: String, enabled: Boolean = true) {
     val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = Size.hitTarget)
             .padding(horizontal = Spacing.s4, vertical = Spacing.s1)
             .testTag(tag),
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = if (enabled) ink.onSurface else ink.onSurfaceMuted, modifier = Modifier.weight(1f))
         RadioButton(
             selected = selected,
             onClick = null,
+            enabled = enabled,
             colors = RadioButtonDefaults.colors(selectedColor = ink.accent, unselectedColor = ink.outlineStrong),
         )
     }

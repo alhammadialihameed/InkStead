@@ -120,6 +120,10 @@ import org.inkstead.app.ui.sync.rememberNow
 internal object StartupTrace {
     @Volatile
     var reported = false
+
+    /** Open at startup was followed once in this process (flow 8). */
+    @Volatile
+    var planned = false
 }
 
 /**
@@ -360,7 +364,7 @@ private fun AppFrameBody(
     org.inkstead.app.a11y.SyncAnnouncements(repository.syncStatus)
     LaunchedEffect(repository.settingsRevision, syncOn) {
         if (!syncOn) return@LaunchedEffect
-        val keys = listOf(SyncedSettings.THEME, SyncedSettings.LANGUAGE, org.inkstead.app.display.DisplaySettings.EYE_COMFORT_KEY)
+        val keys = listOf(SyncedSettings.THEME, SyncedSettings.LANGUAGE, org.inkstead.app.display.DisplaySettings.EYE_COMFORT_KEY) + AppSettings.SYNCED_KEYS
         val values = withContext(Dispatchers.IO) { keys.associateWith { repository.setting(it) } }
         settings.applySynced { values[it] }
     }
@@ -665,7 +669,11 @@ private fun AppFrameBody(
     LaunchedEffect(workspace) {
         // M9: safe mode (PLT-14) starts without the tabs of the last run.
         if (workspace.persistent && !org.inkstead.app.crash.SafeMode.active) {
-            workspace.restore(show = true)
+            // Settings › General › Open at startup and Resume where you left off (flow 8).
+            val plan = Startup.plan(settings.startup, settings.resume, firstInProcess = !StartupTrace.planned)
+            StartupTrace.planned = true
+            workspace.restore(show = plan.showTabs, keepPages = plan.keepPages)
+            if (plan.newNote) newNote(currentFolder)
         } else {
             windowPath?.let { openPath(it) }
         }
@@ -882,6 +890,7 @@ private fun AppFrameBody(
                 onOpenEncryption = { showEncryption = true },
                 onOpenAppLock = { showAppLock = true },
                 onOpenLocation = { showLocation = true },
+                onAddDevice = { syncCode = "add" },
                 onShowWelcome = {
                     showSettings = false
                     settings.updateOnboardingCompleted(false)

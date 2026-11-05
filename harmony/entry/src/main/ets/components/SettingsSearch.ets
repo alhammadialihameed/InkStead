@@ -40,6 +40,7 @@ export function settingsIndex(): SettingsEntry[] {
   const pen = $r('app.string.settings_group_pen');
   const toolbar = $r('app.string.display_toolbar');
   const notes = $r('app.string.settings_group_markdown');
+  const gestures = $r('app.string.settings_group_gestures');
   const documents = $r('app.string.settings_group_documents');
   const audio = $r('app.string.settings_group_audio');
   const study = $r('app.string.settings_group_study');
@@ -50,12 +51,16 @@ export function settingsIndex(): SettingsEntry[] {
   const about = $r('app.string.settings_group_about');
   return [
     new SettingsEntry($r('app.string.language'), general, $r('app.string.syn_language'), 'general/language'),
+    new SettingsEntry($r('app.string.settings_open_at_startup'), general, $r('app.string.syn_startup'), 'general/startup'),
+    new SettingsEntry($r('app.string.settings_resume'), general, $r('app.string.syn_resume'), 'general/startup'),
     new SettingsEntry($r('app.string.loc_title'), general, $r('app.string.syn_location'), 'general/location'),
-    new SettingsEntry($r('app.string.onb_show_again'), general, $r('app.string.syn_welcome'), 'general/welcome'),
+    new SettingsEntry($r('app.string.settings_welcome_tour'), general, $r('app.string.syn_welcome'), 'general/welcome'),
     new SettingsEntry($r('app.string.theme'), appearance, $r('app.string.syn_theme'), 'appearance/theme'),
     new SettingsEntry($r('app.string.pages_in_dark_theme'), appearance, $r('app.string.syn_theme'), 'appearance/darkPages'),
     new SettingsEntry($r('app.string.display_eye_comfort'), appearance, $r('app.string.syn_eye'), 'appearance/display'),
     new SettingsEntry($r('app.string.display_eink'), appearance, $r('app.string.syn_eink'), 'appearance/display'),
+    new SettingsEntry($r('app.string.settings_draw_finger'), pen, $r('app.string.syn_finger'), 'pen/penTouch'),
+    new SettingsEntry($r('app.string.settings_check_pen'), pen, $r('app.string.syn_pen_test'), 'pen/penTest'),
     new SettingsEntry(pen, pen, $r('app.string.syn_pen'), 'pen'),
     new SettingsEntry($r('app.string.pen_set_hold_for_shape'), pen, undefined, 'pen'),
     new SettingsEntry($r('app.string.pen_set_scribble'), pen, undefined, 'pen'),
@@ -64,6 +69,9 @@ export function settingsIndex(): SettingsEntry[] {
     new SettingsEntry($r('app.string.pen_set_laser_trail'), pen, undefined, 'pen'),
     new SettingsEntry($r('app.string.pen_set_typing_text_box'), pen, undefined, 'pen'),
     new SettingsEntry(toolbar, toolbar, $r('app.string.syn_toolbar'), 'toolbar'),
+    new SettingsEntry($r('app.string.gestures_two_finger'), gestures, $r('app.string.syn_finger_tap'), 'gestures/taps'),
+    new SettingsEntry($r('app.string.gestures_three_finger'), gestures, $r('app.string.syn_finger_tap'), 'gestures/taps'),
+    new SettingsEntry($r('app.string.settings_keyboard_shortcuts'), gestures, $r('app.string.syn_shortcuts'), 'gestures/shortcuts'),
     new SettingsEntry($r('app.string.open_notes_in'), notes, $r('app.string.syn_notes'), 'markdown'),
     new SettingsEntry($r('app.string.kn_set_markdown_blocks'), notes, undefined, 'markdown'),
     new SettingsEntry($r('app.string.kn_set_templates'), notes, undefined, 'markdown'),
@@ -82,14 +90,19 @@ export function settingsIndex(): SettingsEntry[] {
     new SettingsEntry($r('app.string.ai_speech_and_ai'), audio, undefined, 'audio'),
     new SettingsEntry($r('app.string.timer_settings'), study, $r('app.string.syn_timer'), 'study'),
     new SettingsEntry(sync, sync, $r('app.string.syn_sync'), 'sync'),
+    new SettingsEntry($r('app.string.sync_your_devices'), sync, $r('app.string.syn_devices'), 'sync/devices'),
     new SettingsEntry($r('app.string.backup_title'), backup, $r('app.string.syn_backup'), 'backup'),
-    new SettingsEntry($r('app.string.applock_title'), privacy, $r('app.string.syn_applock'), 'privacy/appLock'),
+    new SettingsEntry($r('app.string.applock_toggle'), privacy, $r('app.string.syn_applock'), 'privacy/appLock'),
+    new SettingsEntry($r('app.string.enc_lock_after'), privacy, $r('app.string.syn_lock_after'), 'privacy/lockAfter'),
+    new SettingsEntry($r('app.string.privacy_see_what'), privacy, $r('app.string.syn_lock_preview'), 'privacy/preview'),
+    new SettingsEntry($r('app.string.privacy_usage'), privacy, $r('app.string.syn_usage'), 'privacy/collects'),
     new SettingsEntry($r('app.string.enc_settings_title'), privacy, $r('app.string.syn_encryption'), 'privacy/encryption'),
     new SettingsEntry($r('app.string.crash_settings'), privacy, $r('app.string.syn_crash'), 'privacy/crash'),
     new SettingsEntry($r('app.string.a11y_text_size'), access, $r('app.string.syn_text_size'), 'accessibility'),
     new SettingsEntry($r('app.string.a11y_reduce_motion'), access, $r('app.string.syn_motion'), 'accessibility'),
     new SettingsEntry($r('app.string.about_app_version'), about, $r('app.string.syn_about'), 'about'),
-    new SettingsEntry($r('app.string.about_license'), about, $r('app.string.syn_about'), 'about')
+    new SettingsEntry($r('app.string.about_license'), about, $r('app.string.syn_about'), 'about'),
+    new SettingsEntry($r('app.string.about_licenses'), about, $r('app.string.syn_licenses'), 'about/licenses')
   ];
 }
 

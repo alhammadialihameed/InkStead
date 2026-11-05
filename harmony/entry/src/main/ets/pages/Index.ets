@@ -42,7 +42,8 @@ import { MarkdownEditor } from '../markdown/MarkdownEditor';
 import { LocationSettingsView } from '../location/LocationSettingsView';
 import { CollabCenter } from '../collab/CollabCenter';
 import { ShareSheet } from '../collab/ShareSheet';
-import { closeTab, closeTabsWhere, emptyWorkspace, openTab, renameTab, tabIndex } from '../workspace/WorkspaceModel';
+import { closeTab, closeTabsWhere, emptyWorkspace, openTab, renameTab, tabIndex, withoutPages } from '../workspace/WorkspaceModel';
+import { startupPlan } from '../common/SettingsChoices';
 import { loadWorkspace, saveWorkspace } from '../workspace/WorkspaceStore';
 import { OpenHint, TabsPill, WorkspaceView } from '../workspace/WorkspaceView';
 import { WindowCenter } from '../workspace/WindowCenter';
@@ -171,8 +172,11 @@ struct Index {
     }
     // M9: the tabs come back, on the tab that was in front; not in safe mode (PLT-14).
     if (!SafeMode.active) {
-      this.workspace = loadWorkspace(appLibrary(getContext(this)));
-      this.showWorkspace = this.workspace.tabs.length > 0;
+      // Flow 8: Open at startup and Resume where you left off.
+      const plan = startupPlan(AppSettings.startup(), AppSettings.resume());
+      const saved = loadWorkspace(appLibrary(getContext(this)));
+      this.workspace = plan.keepPages ? saved : withoutPages(saved);
+      this.showWorkspace = plan.showTabs && this.workspace.tabs.length > 0;
       // M9: the other windows that were open last time come back with their tabs.
       WindowCenter.restore(ability, appLibrary(getContext(this)));
     }
@@ -183,6 +187,8 @@ struct Index {
     }
     if (this.intent.length > 0) {
       this.onIntent();
+    } else if (!SafeMode.active && AppSettings.startup() === 'newNote') {
+      this.createAndOpenNote(this.untitledNote());
     } else {
       const daily = dailyOnLaunch(getContext(this));
       if (daily !== undefined) {
@@ -1154,6 +1160,15 @@ struct Index {
       return;
     }
     this.openItem(item, line, pageId);
+  }
+
+  /** "Untitled" in the app's language, for Open at startup › New note. */
+  private untitledNote(): string {
+    try {
+      return getContext(this).resourceManager.getStringSync($r('app.string.untitled_note').id);
+    } catch (e) {
+      return 'Untitled';
+    }
   }
 
   private createAndOpenNote(title: string): void {

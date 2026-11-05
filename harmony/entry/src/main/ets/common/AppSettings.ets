@@ -9,6 +9,9 @@ import { jsonString } from '../core/SyncModel';
 import { EINK_COLOR_MODE } from '../design/Theme';
 import { DisplayRemote, DisplaySettings } from './DisplaySettings';
 import { AppKeys } from './Breakpoints';
+import { isStartupChoice, StartupChoice, syncedBool, TapAction } from './SettingsChoices';
+import { DeviceSettings } from './DeviceSettings';
+import { CanvasPrefs } from '../canvas/CanvasPrefs';
 
 /** UI-07 `ui.theme`, without Paper until M9. */
 export type ThemeChoice = 'system' | 'light' | 'dark';
@@ -53,10 +56,23 @@ export class SyncedKeys {
   static readonly LANGUAGE: string = 'language';
   static readonly DARK_PAGES: string = 'darkPages';
   static readonly NOTE_VIEW: string = 'editor.mode';
+  /**
+   * Flow 8, as on the iPad and Android: Open at startup ("lastNotebook", "library", "newNote"),
+   * Resume where you left off and the finger taps (JSON true or false; false does nothing).
+   */
+  static readonly STARTUP: string = 'ui.startup';
+  static readonly RESUME: string = 'ui.resumeLastNote';
+  static readonly TWO_FINGER_TAP: string = 'gestures.twoFingerTap';
+  static readonly THREE_FINGER_TAP: string = 'gestures.threeFingerTap';
 }
 
 function isTheme(v: string): boolean {
   return v === 'system' || v === 'light' || v === 'dark';
+}
+
+/** The iPad's paper theme shows as Light until HarmonyOS has it. */
+function themeOf(v: string): string {
+  return v === 'paper' ? 'light' : v;
 }
 
 function isLanguage(v: string): boolean {
@@ -85,6 +101,10 @@ export class AppSettings {
   private static darkPagesChoice: DarkPagesChoice = 'paper';
   private static languageChoice: LanguageChoice = 'system';
   private static noteView: NoteView = 'live';
+  private static startupChoice: StartupChoice = 'lastNotebook';
+  private static resumeOn: boolean = true;
+  private static twoTap: TapAction = 'undo';
+  private static threeTap: TapAction = 'redo';
 
   /** Reads the settings and applies theme and language. Call before the first page loads. */
   static init(context: common.UIAbilityContext): void {
@@ -100,6 +120,13 @@ export class AppSettings {
       AppSettings.languageChoice = lang === 'en' || lang === 'nl' || lang === 'ar' ? lang as LanguageChoice : 'system';
       const view = store.getSync('md.defaultView', 'live') as string;
       AppSettings.noteView = view === 'source' || view === 'reading' ? view as NoteView : 'live';
+      const startup = store.getSync('general.openAtStartup', 'lastNotebook') as string;
+      AppSettings.startupChoice = isStartupChoice(startup) ? startup as StartupChoice : 'lastNotebook';
+      AppSettings.resumeOn = store.getSync('general.resume', true) as boolean;
+      const two = store.getSync('gestures.twoFingerTap', 'undo') as string;
+      AppSettings.twoTap = two === 'none' ? 'none' : 'undo';
+      const three = store.getSync('gestures.threeFingerTap', 'redo') as string;
+      AppSettings.threeTap = three === 'none' ? 'none' : 'redo';
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'app preferences unavailable: %{public}s', JSON.stringify(e));
     }
@@ -262,6 +289,81 @@ export class AppSettings {
     AppSettings.write(`md.view.${path}`, view);
   }
 
+  // Open at startup and Resume where you left off (flow 8); both follow you.
+
+  static startup(): StartupChoice {
+    return AppSettings.startupChoice;
+  }
+
+  static setStartup(choice: StartupChoice): void {
+    AppSettings.startupChoice = choice;
+    AppSettings.write('general.openAtStartup', choice);
+    AppSettings.push(SyncedKeys.STARTUP, choice);
+  }
+
+  static resume(): boolean {
+    return AppSettings.resumeOn;
+  }
+
+  static setResume(on: boolean): void {
+    AppSettings.resumeOn = on;
+    AppSettings.write('general.resume', on);
+    AppSettings.pushRaw(SyncedKeys.RESUME, on ? 'true' : 'false');
+  }
+
+  // Two- and three-finger taps on the page (flow 8); both follow you.
+
+  static twoFingerTap(): TapAction {
+    return AppSettings.twoTap;
+  }
+
+  static setTwoFingerTap(action: TapAction): void {
+    AppSettings.twoTap = action;
+    AppSettings.write('gestures.twoFingerTap', action);
+    AppSettings.pushRaw(SyncedKeys.TWO_FINGER_TAP, action === 'none' ? 'false' : 'true');
+  }
+
+  static threeFingerTap(): TapAction {
+    return AppSettings.threeTap;
+  }
+
+  static setThreeFingerTap(action: TapAction): void {
+    AppSettings.threeTap = action;
+    AppSettings.write('gestures.threeFingerTap', action);
+    AppSettings.pushRaw(SyncedKeys.THREE_FINGER_TAP, action === 'none' ? 'false' : 'true');
+  }
+
+  /**
+   * "Restore <group> defaults" (flow 8): puts the settings of one group that the app keeps back
+   * to their defaults. False for a group without such settings.
+   */
+  static restoreDefaults(group: string): boolean {
+    switch (group) {
+      case 'general':
+        AppSettings.setStartup('lastNotebook');
+        AppSettings.setResume(true);
+        return true;
+      case 'appearance':
+        AppSettings.setTheme('system');
+        AppSettings.setDarkPages('paper');
+        DisplaySettings.setEyeComfort(DisplaySettings.parseComfort(''), AppSettings.remote);
+        if (DisplaySettings.eink()) {
+          DisplaySettings.setEink(false);
+        }
+        return true;
+      case 'pen':
+        DeviceSettings.setFingerDrawing('auto');
+        CanvasPrefs.clear();
+        return true;
+      case 'gestures':
+        AppSettings.setTwoFingerTap('undo');
+        AppSettings.setThreeFingerTap('redo');
+        return true;
+      default:
+        return false;
+    }
+  }
+
   // Folder views (ORG-04): remembered per folder path in app-local settings for now.
 
   static folderView(path: string): FolderView {
@@ -285,7 +387,7 @@ export class AppSettings {
    * malformed values are ignored, so a newer app on another device cannot break this one.
    */
   static applyRemote(): void {
-    const theme = AppSettings.remoteValue(SyncedKeys.THEME);
+    const theme = themeOf(AppSettings.remoteValue(SyncedKeys.THEME));
     if (isTheme(theme) && theme !== AppSettings.themeChoice) {
       AppSettings.themeChoice = theme as ThemeChoice;
       AppSettings.write('ui.theme', theme);
@@ -309,6 +411,26 @@ export class AppSettings {
       AppSettings.applyLanguage();
       AppStorage.setOrCreate<number>(AppKeys.LANGUAGE_EPOCH, (AppStorage.get<number>(AppKeys.LANGUAGE_EPOCH) ?? 0) + 1);
     }
+    const startup = AppSettings.remoteValue(SyncedKeys.STARTUP);
+    if (isStartupChoice(startup) && startup !== AppSettings.startupChoice) {
+      AppSettings.startupChoice = startup as StartupChoice;
+      AppSettings.write('general.openAtStartup', startup);
+    }
+    const resume = syncedBool(AppSettings.remoteRaw(SyncedKeys.RESUME));
+    if (resume !== undefined && resume !== AppSettings.resumeOn) {
+      AppSettings.resumeOn = resume;
+      AppSettings.write('general.resume', resume);
+    }
+    const two = syncedBool(AppSettings.remoteRaw(SyncedKeys.TWO_FINGER_TAP));
+    if (two !== undefined) {
+      AppSettings.twoTap = two ? 'undo' : 'none';
+      AppSettings.write('gestures.twoFingerTap', AppSettings.twoTap);
+    }
+    const three = syncedBool(AppSettings.remoteRaw(SyncedKeys.THREE_FINGER_TAP));
+    if (three !== undefined) {
+      AppSettings.threeTap = three ? 'redo' : 'none';
+      AppSettings.write('gestures.threeFingerTap', AppSettings.threeTap);
+    }
     if (AppSettings.remote !== undefined) {
       DisplaySettings.applyRemote(AppSettings.remote);
     }
@@ -325,6 +447,18 @@ export class AppSettings {
     AppSettings.pushIfMissing(SyncedKeys.DARK_PAGES, AppSettings.darkPagesChoice);
     AppSettings.pushIfMissing(SyncedKeys.NOTE_VIEW, AppSettings.noteView);
     AppSettings.pushIfMissing(SyncedKeys.LANGUAGE, AppSettings.languageChoice);
+    AppSettings.pushIfMissing(SyncedKeys.STARTUP, AppSettings.startupChoice);
+    if (AppSettings.remote !== undefined) {
+      if (AppSettings.remoteRaw(SyncedKeys.RESUME).length === 0) {
+        AppSettings.pushRaw(SyncedKeys.RESUME, AppSettings.resumeOn ? 'true' : 'false');
+      }
+      if (AppSettings.remoteRaw(SyncedKeys.TWO_FINGER_TAP).length === 0) {
+        AppSettings.pushRaw(SyncedKeys.TWO_FINGER_TAP, AppSettings.twoTap === 'none' ? 'false' : 'true');
+      }
+      if (AppSettings.remoteRaw(SyncedKeys.THREE_FINGER_TAP).length === 0) {
+        AppSettings.pushRaw(SyncedKeys.THREE_FINGER_TAP, AppSettings.threeTap === 'none' ? 'false' : 'true');
+      }
+    }
     if (AppSettings.remote !== undefined) {
       DisplaySettings.applyRemote(AppSettings.remote);
     }
@@ -340,6 +474,32 @@ export class AppSettings {
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'synced setting %{public}s unreadable: %{public}s', key, JSON.stringify(e));
       return '';
+    }
+  }
+
+  /** The synced JSON as it is, '' when unset; for values that are not strings. */
+  private static remoteRaw(key: string): string {
+    const remote = AppSettings.remote;
+    if (remote === undefined) {
+      return '';
+    }
+    try {
+      return remote.get(key) ?? '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /** Writes `json` as it is (a JSON boolean or number). */
+  private static pushRaw(key: string, json: string): void {
+    const remote = AppSettings.remote;
+    if (remote === undefined) {
+      return;
+    }
+    try {
+      remote.set(key, json);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'synced setting %{public}s not written: %{public}s', key, JSON.stringify(e));
     }
   }
 

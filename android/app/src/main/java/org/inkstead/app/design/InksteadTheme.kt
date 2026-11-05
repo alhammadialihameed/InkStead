@@ -25,19 +25,22 @@ val LocalInkColors = staticCompositionLocalOf { InkTokens.light }
 
 /**
  * Material 3 driven by the generated tokens in [InkTokens]. Light or dark follows the system;
- * e-ink mode (M9) has its own black and white theme.
+ * e-ink mode (M9) has its own black and white theme; [contrast] is Increase contrast (flow 8).
  */
 @Composable
 fun InksteadTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     eink: Boolean = false,
+    contrast: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val ink = when {
+    val base = when {
         eink -> InkTokens.eink
         darkTheme -> InkTokens.dark
         else -> InkTokens.light
     }
+    // E-ink is black on white already.
+    val ink = if (contrast && !eink) base.withMoreContrast() else base
     MaterialTheme(
         colorScheme = ink.toColorScheme(darkTheme),
         typography = InkTypography,

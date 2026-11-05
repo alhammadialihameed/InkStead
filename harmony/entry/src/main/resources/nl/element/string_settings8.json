@@ -1,0 +1,356 @@
+{
+  "string": [
+    {
+      "name": "settings_open_at_startup",
+      "value": "Openen bij starten"
+    },
+    {
+      "name": "startup_last_notebook",
+      "value": "Laatste notitieboek"
+    },
+    {
+      "name": "startup_library",
+      "value": "Bibliotheek"
+    },
+    {
+      "name": "startup_new_note",
+      "value": "Nieuwe notitie"
+    },
+    {
+      "name": "settings_resume",
+      "value": "Verdergaan waar je was"
+    },
+    {
+      "name": "settings_resume_detail",
+      "value": "Dezelfde notitieboeken, dezelfde pagina"
+    },
+    {
+      "name": "settings_switch_library",
+      "value": "Andere bibliotheek…"
+    },
+    {
+      "name": "settings_welcome_tour",
+      "value": "Rondleiding opnieuw starten"
+    },
+    {
+      "name": "settings_restore_defaults",
+      "value": "Standaard voor %s herstellen"
+    },
+    {
+      "name": "settings_restored",
+      "value": "%s staat weer op de standaard"
+    },
+    {
+      "name": "dark_pages_keep_light",
+      "value": "Licht houden"
+    },
+    {
+      "name": "dark_pages_dark",
+      "value": "Donker"
+    },
+    {
+      "name": "theme_card_selected",
+      "value": "%s, gekozen"
+    },
+    {
+      "name": "settings_pen_and_touch",
+      "value": "Pen en aanraking"
+    },
+    {
+      "name": "settings_draw_finger",
+      "value": "Tekenen met vinger"
+    },
+    {
+      "name": "settings_draw_finger_detail",
+      "value": "Vingers tekenen tot je een pen gebruikt, daarna schrijft alleen de pen"
+    },
+    {
+      "name": "settings_check_pen",
+      "value": "Je pen controleren"
+    },
+    {
+      "name": "settings_pen_test",
+      "value": "Testpagina en druk"
+    },
+    {
+      "name": "settings_pen_test_detail",
+      "value": "Schrijf op een pagina en zie meteen de druk en de hoek."
+    },
+    {
+      "name": "settings_pen_test_open",
+      "value": "Testpagina openen"
+    },
+    {
+      "name": "pen_test_title",
+      "value": "Testpagina"
+    },
+    {
+      "name": "pen_test_hint",
+      "value": "Schrijf iets, druk eerst licht en dan stevig"
+    },
+    {
+      "name": "pen_test_area",
+      "value": "Schrijf hier met je pen"
+    },
+    {
+      "name": "pen_test_pressure",
+      "value": "Druk"
+    },
+    {
+      "name": "pen_test_tilt",
+      "value": "Hoek"
+    },
+    {
+      "name": "pen_test_tool",
+      "value": "Schrijft met"
+    },
+    {
+      "name": "pen_test_tool_pen",
+      "value": "Pen"
+    },
+    {
+      "name": "pen_test_tool_finger",
+      "value": "Vinger"
+    },
+    {
+      "name": "pen_test_none",
+      "value": "Geen druk"
+    },
+    {
+      "name": "pen_test_clear",
+      "value": "Wissen"
+    },
+    {
+      "name": "gestures_two_finger",
+      "value": "Tikken met twee vingers"
+    },
+    {
+      "name": "gestures_three_finger",
+      "value": "Tikken met drie vingers"
+    },
+    {
+      "name": "tap_undo",
+      "value": "Ongedaan maken"
+    },
+    {
+      "name": "tap_redo",
+      "value": "Opnieuw"
+    },
+    {
+      "name": "tap_nothing",
+      "value": "Niets doen"
+    },
+    {
+      "name": "settings_keyboard",
+      "value": "Toetsenbord"
+    },
+    {
+      "name": "settings_keyboard_shortcuts",
+      "value": "Sneltoetsen"
+    },
+    {
+      "name": "shortcuts_library",
+      "value": "Bibliotheek"
+    },
+    {
+      "name": "shortcuts_notebook",
+      "value": "Notitieboek"
+    },
+    {
+      "name": "shortcuts_note",
+      "value": "Markdown-notitie"
+    },
+    {
+      "name": "shortcut_quick_open",
+      "value": "Snel openen"
+    },
+    {
+      "name": "shortcut_search",
+      "value": "Zoeken"
+    },
+    {
+      "name": "shortcut_new_note",
+      "value": "Nieuwe notitie"
+    },
+    {
+      "name": "shortcut_settings",
+      "value": "Instellingen"
+    },
+    {
+      "name": "shortcut_undo",
+      "value": "Ongedaan maken"
+    },
+    {
+      "name": "shortcut_redo",
+      "value": "Opnieuw"
+    },
+    {
+      "name": "shortcut_copy",
+      "value": "Selectie kopiëren"
+    },
+    {
+      "name": "shortcut_cut",
+      "value": "Selectie knippen"
+    },
+    {
+      "name": "shortcut_paste",
+      "value": "Plakken"
+    },
+    {
+      "name": "shortcut_focus",
+      "value": "Focusmodus"
+    },
+    {
+      "name": "shortcut_bold",
+      "value": "Vet"
+    },
+    {
+      "name": "shortcut_italic",
+      "value": "Cursief"
+    },
+    {
+      "name": "shortcut_link",
+      "value": "Link"
+    },
+    {
+      "name": "shortcut_wikilink",
+      "value": "Wikilink"
+    },
+    {
+      "name": "shortcut_reading",
+      "value": "Leesweergave"
+    },
+    {
+      "name": "privacy_lock_footer",
+      "value": "De vergrendeling dekt de app af, niet je bestanden. Gebruik voor notitieboeken die onleesbaar moeten blijven een vergrendeld notitieboek."
+    },
+    {
+      "name": "privacy_preview",
+      "value": "Voorbeeld"
+    },
+    {
+      "name": "privacy_see_what",
+      "value": "Zien wat anderen zien"
+    },
+    {
+      "name": "privacy_see_what_detail",
+      "value": "Hetzelfde lege scherm staat in het overzicht van apps"
+    },
+    {
+      "name": "privacy_preview_button",
+      "value": "Vergrendelscherm bekijken"
+    },
+    {
+      "name": "privacy_preview_back",
+      "value": "Voorbeeld · tik om terug te gaan"
+    },
+    {
+      "name": "privacy_collects",
+      "value": "Wat Inkstead verzamelt"
+    },
+    {
+      "name": "privacy_usage",
+      "value": "Gebruiksgegevens"
+    },
+    {
+      "name": "privacy_usage_detail",
+      "value": "Inkstead heeft geen analyse en volgt je niet"
+    },
+    {
+      "name": "privacy_never_collected",
+      "value": "Nooit verzameld"
+    },
+    {
+      "name": "privacy_diagnostics",
+      "value": "Diagnose"
+    },
+    {
+      "name": "privacy_diagnostics_detail",
+      "value": "Foutenlog zonder inhoud van notities, jij kiest wanneer je het deelt"
+    },
+    {
+      "name": "about_licenses",
+      "value": "Licenties"
+    },
+    {
+      "name": "about_licenses_detail",
+      "value": "Inkstead is gemaakt met deze bibliotheken en lettertypen."
+    },
+    {
+      "name": "sync_method",
+      "value": "Synchronisatiemethode"
+    },
+    {
+      "name": "sync_open_settings",
+      "value": "Synchronisatie-instellingen"
+    },
+    {
+      "name": "syn_startup",
+      "value": "starten, openen, opstarten"
+    },
+    {
+      "name": "syn_resume",
+      "value": "herstellen, opnieuw openen, verder"
+    },
+    {
+      "name": "syn_finger",
+      "value": "aanraking, stylus, potlood"
+    },
+    {
+      "name": "syn_pen_test",
+      "value": "druk, hoek, test, kalibreren"
+    },
+    {
+      "name": "syn_finger_tap",
+      "value": "ongedaan maken, opnieuw, gebaar"
+    },
+    {
+      "name": "syn_shortcuts",
+      "value": "toetsen, sneltoets, ctrl"
+    },
+    {
+      "name": "syn_lock_after",
+      "value": "time-out, minuten, meteen"
+    },
+    {
+      "name": "syn_lock_preview",
+      "value": "vergrendelscherm, recente apps"
+    },
+    {
+      "name": "syn_usage",
+      "value": "analyse, volgen, telemetrie"
+    },
+    {
+      "name": "syn_licenses",
+      "value": "derden, open source"
+    },
+    {
+      "name": "syn_devices",
+      "value": "tablet, telefoon, laatst gezien, apparaat toevoegen"
+    },
+    {
+      "name": "shortcut_source_view",
+      "value": "Bron- of liveweergave"
+    },
+    {
+      "name": "shortcut_template",
+      "value": "Sjabloon invoegen"
+    },
+    {
+      "name": "shortcut_find",
+      "value": "Zoeken in document"
+    },
+    {
+      "name": "shortcut_today",
+      "value": "Notitie van vandaag"
+    },
+    {
+      "name": "shortcuts_reader",
+      "value": "PDF en ePub"
+    },
+    {
+      "name": "shortcuts_today",
+      "value": "Vandaag"
+    }
+  ]
+}
