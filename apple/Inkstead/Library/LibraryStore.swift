@@ -745,11 +745,15 @@ enum DemoContent {
     }
 
     /// Note templates and a database of the lab notes (flow 3), once per
-    /// library: the Templates folder marks that it was seeded.
+    /// library: the templates folder marks that it was seeded. It sits in
+    /// School, so the library's first screen keeps the tiles the UI tests
+    /// know (a Templates tile at the top pushed Sketchbook off a portrait
+    /// screen once something was pinned).
     static func seedKnowledge(_ backend: LibraryBackend) {
-        guard (try? backend.item("Templates")) == nil, (try? backend.item("School/Lab notes")) != nil else { return }
+        guard (try? backend.item("School/Templates")) == nil, (try? backend.item("School/Lab notes")) != nil else { return }
         do {
-            let templates = try backend.createFolder(in: "", name: "Templates")
+            let templates = try backend.createFolder(in: "School", name: "Templates")
+            try backend.setSetting("templates.folder", value: SyncedSetting.encode(templates.path))
             let study = try backend.createFolder(in: templates.path, name: "Study")
             let work = try backend.createFolder(in: templates.path, name: "Work")
             try write(backend, in: study.path, title: "Lab report", text: """
