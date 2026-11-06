@@ -207,7 +207,10 @@ struct SidebarSyncCard: View {
     }
 }
 
-/// What the status card opens: the state in a few rows and the devices (SYN-12 step 2).
+/// What the status card opens (flow 7, Status A1): the state with its icon
+/// and line, the rows the app knows (Sync, Connection, Waiting to send; the
+/// storage used is not known to this build), the devices with when they
+/// were last seen, and Add device and Sync settings.
 struct SyncDetailsView: View {
     let onAddDevice: () -> Void
     let onSettings: () -> Void
@@ -225,29 +228,28 @@ struct SyncDetailsView: View {
                     Text(verbatim: info.health.title)
                         .font(.headline)
                         .foregroundStyle(colors.onSurface)
-                    Text(verbatim: info.health.detail(deviceCount: info.deviceCount))
-                        .font(.footnote)
-                        .foregroundStyle(colors.onSurfaceMuted)
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        Text(verbatim: SyncFacts.summary(info, now: context.date))
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
                 }
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("sync.details.state")
 
             VStack(spacing: 0) {
-                SyncFactRow(title: L10n.tr("Last sync"), value: SyncTime.relative(info.lastSynced))
-                Divider()
-                SyncFactRow(title: L10n.tr("Connection"), value: SyncFacts.connection(info))
-                Divider()
-                if LanPreference.isEnabled {
-                    SyncFactRow(title: L10n.tr("Same Wi-Fi"), value: SyncFacts.nearby(info))
-                    Divider()
+                ForEach(Array(SyncFacts.rows(info).enumerated()), id: \.offset) { index, row in
+                    if index > 0 { Divider() }
+                    SyncFactRow(title: row.title, value: row.value)
                 }
-                SyncFactRow(title: L10n.tr("Waiting to send"), value: info.pending == 0 ? L10n.tr("Nothing") : L10n.tr("\(info.pending) changes"))
             }
-            .padding(.horizontal, Tokens.Spacing.s3)
-            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
+            .accessibilityIdentifier("sync.details.rows")
 
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                 Text("Your devices")
                     .font(.caption.weight(.semibold))
+                    .textCase(.uppercase)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(devices) { device in
@@ -255,31 +257,113 @@ struct SyncDetailsView: View {
                 }
             }
 
-            HStack {
-                Button(action: onAddDevice) {
-                    Label("Add device", systemImage: "plus")
-                }
-                .buttonStyle(.bordered)
-                Spacer()
-                Button("Sync settings", action: onSettings)
-                    .buttonStyle(.borderless)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Tokens.Spacing.s2) { detailButtons }
+                VStack(spacing: Tokens.Spacing.s2) { detailButtons }
             }
+            .buttonStyle(InkBarButtonStyle())
         }
         .padding(Tokens.Spacing.s4)
-        .background(colors.surface)
+        .background(colors.surfaceRaised)
         .task(id: info) {
             // Also every 30 s: contact over the same Wi-Fi changes "last
             // seen" without a status event from the server (item 3).
             while !Task.isCancelled {
                 guard let backend = store.backend else { return }
-                devices = await Task.detached(priority: .utility) { (try? backend.devices()) ?? [] }.value
+                let list = await Task.detached(priority: .utility) { (try? backend.devices()) ?? [] }.value
+                devices = SyncDevice.ordered(list)
                 try? await Task.sleep(for: .seconds(30))
             }
         }
     }
 }
 
+extension SyncDetailsView {
+    @ViewBuilder fileprivate var detailButtons: some View {
+        Button(action: onAddDevice) {
+            Label("Add device", systemImage: "plus")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+        }
+        .accessibilityIdentifier("sync.details.addDevice")
+        Button(action: onSettings) {
+            Label("Sync settings", systemImage: "gearshape")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+        }
+        .accessibilityIdentifier("sync.details.settings")
+    }
+}
+
+extension SyncDevice {
+    /// This device first, then the others by when they were last seen.
+    static func ordered(_ list: [SyncDevice]) -> [SyncDevice] {
+        list.sorted { a, b in
+            if a.isThisDevice != b.isThisDevice { return a.isThisDevice }
+            return a.lastSeenMs > b.lastSeenMs
+        }
+    }
+
+    /// Seen in the last five minutes: the dot beside "last seen" is green.
+    func isRecent(now: Date = .now) -> Bool {
+        if isThisDevice { return true }
+        guard let lastSeen else { return false }
+        return now.timeIntervalSince(lastSeen) < 5 * 60
+    }
+}
+
 enum SyncFacts {
+    struct Row: Equatable {
+        var title: String
+        var value: String
+    }
+
+    /// The popover's rows (Status A1), only those the app knows: how this
+    /// library syncs, the connection and what waits to be sent. The storage
+    /// used is not reported by the core, so its row is left out.
+    static func rows(_ info: SyncInfo) -> [Row] {
+        [
+            Row(title: L10n.tr("Sync"), value: method(info)),
+            Row(title: L10n.tr("Connection"), value: connection(info)),
+            Row(title: L10n.tr("Waiting to send"), value: info.pending == 0 ? L10n.tr("Nothing") : L10n.tr("\(info.pending) changes")),
+        ]
+    }
+
+    /// "Own cloud · Google Drive", "Own server" or "Same Wi-Fi only".
+    static func method(_ info: SyncInfo) -> String {
+        let clouds = info.clouds
+        if !clouds.isEmpty {
+            return L10n.tr("Own cloud · \(clouds.map(\.name).joined(separator: ", "))")
+        }
+        if info.server != nil || info.transports.contains(.server) { return L10n.tr("Own server") }
+        if info.isDirect || info.transports.isEmpty { return L10n.tr("Same Wi-Fi only") }
+        return info.transportSummary ?? L10n.tr("Off")
+    }
+
+    /// The status card's headline: "Your 4 devices are in step" while
+    /// everything is sent, else what is going on.
+    static func headline(_ info: SyncInfo) -> String {
+        if case .upToDate = info.health, info.deviceCount > 1 {
+            return L10n.tr("Your \(info.deviceCount) devices are in step")
+        }
+        return info.health.detail(deviceCount: info.deviceCount)
+    }
+
+    /// "Same Wi-Fi · end-to-end encrypted", or the server's host.
+    static func encryptedLine(_ info: SyncInfo) -> String {
+        let ways = info.clouds.isEmpty ? (info.serverHost ?? info.transportSummary) : info.transportSummary
+        guard let ways else { return L10n.tr("End-to-end encrypted") }
+        return L10n.tr("\(ways) · end-to-end encrypted")
+    }
+
+    /// The line under the state: "Everything sent and received, just now".
+    static func summary(_ info: SyncInfo, now: Date = .now) -> String {
+        if case .upToDate = info.health {
+            return L10n.tr("Everything sent and received, \(SyncTime.relative(info.lastSynced, now: now).localizedLowercase)")
+        }
+        return info.health.detail(deviceCount: info.deviceCount)
+    }
+
     static func connection(_ info: SyncInfo) -> String {
         let host = info.serverHost ?? ""
         switch info.phase {
@@ -328,38 +412,60 @@ struct SyncFactRow: View {
     }
 }
 
-/// One device: icon, name, platform and when it was last seen.
+/// One device: icon, name, platform and when it was last seen, with a dot
+/// that is green while it was seen in the last five minutes (Status A1).
 struct DeviceRow: View {
     let device: SyncDevice
+    var showsLastSeen = true
 
     @Environment(\.inkColors) private var colors
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
             Image(systemName: device.systemImage)
-                .font(.body)
-                .foregroundStyle(colors.onSurfaceMuted)
-                .frame(width: 28)
+                .font(.subheadline)
+                .foregroundStyle(device.isThisDevice ? colors.onAccentContainer : colors.onSurfaceMuted)
+                .frame(width: 30, height: 30)
+                .background(
+                    RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
+                        .fill(device.isThisDevice ? colors.accentContainer : colors.surfaceSunken)
+                )
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: device.name)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(wrappingAtLargeSizes: 1)
-                Text(verbatim: device.isThisDevice
-                     ? L10n.tr("\(device.platformName) · This device")
-                     : device.platformName)
+                Text(verbatim: device.detail)
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
             }
             Spacer(minLength: Tokens.Spacing.s2)
+            if showsLastSeen {
             TimelineView(.periodic(from: .now, by: 30)) { context in
-                Text(verbatim: device.isThisDevice ? L10n.tr("Now") : SyncTime.relative(device.lastSeen, now: context.date))
-                    .font(.caption)
-                    .foregroundStyle(colors.onSurfaceMuted)
+                HStack(spacing: Tokens.Spacing.s1) {
+                    Circle()
+                        .fill(device.isRecent(now: context.date) ? colors.success : colors.outlineStrong)
+                        .frame(width: 6, height: 6)
+                        .accessibilityHidden(true)
+                    Text(verbatim: device.isThisDevice ? L10n.tr("Now") : SyncTime.relative(device.lastSeen, now: context.date))
+                        .font(.caption)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+            }
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension SyncDevice {
+    /// "iPadOS · This iPad", "Android · Phone" or the platform alone.
+    var detail: String {
+        if isThisDevice {
+            return platform == "ios" ? L10n.tr("\(platformName) · This iPhone") : L10n.tr("\(platformName) · This iPad")
+        }
+        return platform == "ios" ? L10n.tr("\(platformName) · Phone") : platformName
     }
 }
 

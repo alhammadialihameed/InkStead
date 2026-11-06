@@ -3,11 +3,15 @@
 import SwiftUI
 import UIKit
 
-/// "Pair with your other device" (SYN-06, flow 7) on the new device: scan
-/// the QR code from Add a device, or type its code with the server address.
+/// "Pair with your other tablet" (SYN-06, flow 7) on the new device: the
+/// camera frame on one side, "Set up this tablet" and the three steps that
+/// tick as they happen on the other. Without a camera, or after "Can't
+/// scan?", the code from Add a device is typed with the server address.
+/// Once the code is read, the six digits to compare show under the steps.
 struct JoinLibraryView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var typing = !CameraAccess.hasCamera
     @State private var typedCode = ""
@@ -15,6 +19,7 @@ struct JoinLibraryView: View {
     @State private var scanned: String?
     @State private var deviceName = SyncIdentity.deviceName
     @State private var flow = LibrarySwitchFlow()
+    @State private var width: CGFloat = 0
     @FocusState private var focus: Field?
 
     private enum Field { case code, server, name }
@@ -24,34 +29,41 @@ struct JoinLibraryView: View {
     private var canJoinTyped: Bool {
         SyncCodes.looksComplete(typedCode) && SyncCodes.isValidServerURL(typedServerURL) && !trimmedName.isEmpty && !flow.isRunning
     }
+    private var isWide: Bool { width >= 700 && !typeSize.isAccessibilitySize }
+    /// The other device has the request and shows the same digits.
+    private var waitingCode: String? { flow.waiting?.confirmCode }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
+            Group {
                 if flow.isDone {
                     LibrarySwitchDone()
+                } else if isWide {
+                    HStack(alignment: .top, spacing: Tokens.Spacing.s8) {
+                        leading
+                            .frame(maxWidth: .infinity)
+                        trailing
+                            .frame(maxWidth: 400, alignment: .leading)
+                    }
                 } else {
-                    header
-                    nameField
-                    if typing { typedForm } else { scanner }
-                    switchButton
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
+                        trailing
+                        leading
+                    }
+                    .frame(maxWidth: 620, alignment: .leading)
                 }
             }
             .padding(Tokens.Spacing.s6)
-            .frame(maxWidth: 620, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(colors.surface)
         .navigationTitle(Text("Join a library"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(flow.isRunning)
         .overlay {
-            if flow.isRunning {
-                if let waiting = flow.waiting {
-                    JoinConfirmProgress(code: waiting.confirmCode) { flow.cancelJoin() }
-                } else {
-                    LibrarySwitchProgress()
-                }
+            if flow.isRunning, flow.waiting == nil {
+                LibrarySwitchProgress()
             }
         }
         .libraryReplaceConfirmation(flow: $flow, store: store)
@@ -65,16 +77,77 @@ struct JoinLibraryView: View {
         }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            Text("Pair with your other device")
+    // MARK: Sides
+
+    /// The camera, or the typed code where there is none.
+    @ViewBuilder
+    private var leading: some View {
+        if typing {
+            typedForm
+                .padding(Tokens.Spacing.s4)
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        } else {
+            scanner
+        }
+    }
+
+    private var trailing: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+            Text(waitingCode == nil ? LocalizedStringKey("Set up this tablet") : LocalizedStringKey("Almost done"))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(colors.onSurfaceMuted)
+            Text("Pair with your other tablet")
                 .font(.title2.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+                .accessibilityAddTraits(.isHeader)
             Text("Your notes, pens and settings come over from it. No account or password needed.")
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
-            PairingStep(number: 1, title: "On your other device, open Settings › Sync and devices", detail: "Tap Add a device. A code appears there.")
-            PairingStep(number: 2, title: "Point this camera at the code", detail: "Hold the devices about 30 cm apart.")
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                PairingStep(number: 1, title: "On your other tablet, open Settings › Sync and devices",
+                            detail: "Tap Add a device. A code appears there.", isDone: true)
+                PairingStep(number: 2, title: typing ? "Type the code from your other tablet" : "Point this camera at the code",
+                            detail: typing ? "With the server address shown under it." : "Hold the tablets about 30 cm apart.",
+                            isDone: waitingCode != nil, isCurrent: waitingCode == nil)
+                PairingStep(number: 3, title: "Check the six digits",
+                            detail: "Both screens show the same code. Tap Add on the other tablet.",
+                            isCurrent: waitingCode != nil)
+            }
+            .padding(.vertical, Tokens.Spacing.s2)
+            if let waitingCode {
+                waiting(waitingCode)
+            } else {
+                nameField
+            }
+            switchButton
         }
+    }
+
+    /// The code is read: the digits the other device shows too, and a way out.
+    private func waiting(_ code: String) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            Text("Your other tablet shows this code too:")
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+            ConfirmDigits(code: code)
+                .accessibilityIdentifier("sync.joinConfirmCode")
+            HStack(spacing: Tokens.Spacing.s2) {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Waiting for you to tap Add on your other tablet")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+            .accessibilityElement(children: .combine)
+            Button("Cancel", role: .cancel) { flow.cancelJoin() }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("sync.cancelJoin")
+        }
+        .padding(Tokens.Spacing.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.accent, lineWidth: 1.5))
     }
 
     private var nameField: some View {
@@ -90,6 +163,7 @@ struct JoinLibraryView: View {
             .submitLabel(.done)
             .padding(Tokens.Spacing.s3)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
             .accessibilityIdentifier("sync.joinDeviceName")
             Text("Your other devices show this name, for example in the device list.")
                 .font(.footnote)
@@ -97,8 +171,10 @@ struct JoinLibraryView: View {
         }
     }
 
+    /// The camera in a dark frame with the finder's corners and the line
+    /// under it that says what the camera is for.
     private var scanner: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+        VStack(spacing: Tokens.Spacing.s3) {
             QRScannerView { code in
                 guard SyncCodes.isPairingPayload(code), scanned == nil, !flow.isRunning, !trimmedName.isEmpty else { return }
                 scanned = code
@@ -106,17 +182,32 @@ struct JoinLibraryView: View {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 flow.request(.pairing(offer: code, serverURL: nil, deviceName: trimmedName), store: store)
             }
-            .frame(height: 320)
-            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
-                    .strokeBorder(colors.outline, lineWidth: 1)
-            )
+            .frame(height: 340)
+            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous))
+            .overlay { finder }
             .accessibilityLabel(Text("Camera, looking for the code"))
-            Label("The camera is only used to read the code", systemImage: "lock")
+            Label("The camera is only used to read the code", systemImage: "camera")
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
         }
+    }
+
+    /// Yellow corners while looking, green once the code is read.
+    private var finder: some View {
+        let read = scanned != nil
+        return VStack {
+            Spacer()
+            FinderCorners(color: read ? Tokens.Ink.hlGreen : Tokens.Ink.hlYellow)
+                .frame(width: 180, height: 180)
+                .accessibilityHidden(true)
+            Spacer()
+            Text(read ? LocalizedStringKey("Code read") : LocalizedStringKey("Point at the code on your other tablet"))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.5), radius: 3)
+                .padding(.bottom, Tokens.Spacing.s4)
+        }
+        .allowsHitTesting(false)
     }
 
     private var typedForm: some View {
@@ -138,7 +229,7 @@ struct JoinLibraryView: View {
                 .focused($focus, equals: .code)
                 .lineLimit(2...4)
                 .padding(Tokens.Spacing.s3)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
                 .accessibilityIdentifier("sync.typedCodeField")
             }
             VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
@@ -155,7 +246,7 @@ struct JoinLibraryView: View {
                 .environment(\.layoutDirection, .leftToRight)
                 .focused($focus, equals: .server)
                 .padding(Tokens.Spacing.s3)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
                 .accessibilityIdentifier("sync.joinServer")
             }
             Button {
@@ -177,19 +268,39 @@ struct JoinLibraryView: View {
 
     @ViewBuilder
     private var switchButton: some View {
-        if CameraAccess.hasCamera {
+        if CameraAccess.hasCamera, waitingCode == nil {
             Button {
                 withInkAnimation(Tokens.Motion.crossfade) {
                     typing.toggle()
                     scanned = nil
                 }
             } label: {
-                Text(typing ? LocalizedStringKey("Scan the code instead") : LocalizedStringKey("Can't scan? Enter the code"))
-                    .font(.subheadline.weight(.medium))
+                Label(typing ? LocalizedStringKey("Scan the code instead") : LocalizedStringKey("Can't scan? Enter the code"),
+                      systemImage: typing ? "qrcode.viewfinder" : "key")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.accent)
             }
             .buttonStyle(.borderless)
-            .frame(maxWidth: .infinity)
+            .padding(.top, Tokens.Spacing.s4)
             .accessibilityIdentifier("sync.toggleTyping")
+        }
+    }
+}
+
+/// The four corners of the camera's finder.
+private struct FinderCorners: View {
+    let color: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let length = min(size.width, size.height) * 0.22
+            let w = size.width, h = size.height
+            var path = Path()
+            path.move(to: CGPoint(x: 0, y: length)); path.addLine(to: .zero); path.addLine(to: CGPoint(x: length, y: 0))
+            path.move(to: CGPoint(x: w - length, y: 0)); path.addLine(to: CGPoint(x: w, y: 0)); path.addLine(to: CGPoint(x: w, y: length))
+            path.move(to: CGPoint(x: w, y: h - length)); path.addLine(to: CGPoint(x: w, y: h)); path.addLine(to: CGPoint(x: w - length, y: h))
+            path.move(to: CGPoint(x: length, y: h)); path.addLine(to: CGPoint(x: 0, y: h)); path.addLine(to: CGPoint(x: 0, y: h - length))
+            context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
         }
     }
 }

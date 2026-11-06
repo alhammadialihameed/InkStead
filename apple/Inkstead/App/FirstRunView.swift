@@ -54,9 +54,9 @@ final class FirstRun {
 
 /// The first run (UI-15, flow 11): the welcome and where the notes live
 /// (Step 1 of 3), the hand and pen (Step 2 of 3) and, for a new library,
-/// whether to set up sync now (Step 3 of 3). Everything else is found
-/// later. "Later" is as large as "Set up sync" (Q-UI-11), and only the
-/// library choice has no skip, because it already has a recommended answer.
+/// "Choose how to sync" (Step 3 of 3, flow 7 Choose A4): the four ways with
+/// "Not now" at the top. Everything else is found later. Only the library
+/// choice has no skip, because it already has a recommended answer.
 /// The same screens as `FirstRunView` on Android and HarmonyOS.
 struct FirstRunView: View {
     let onFinish: (SettingsPage?) -> Void
@@ -66,6 +66,7 @@ struct FirstRunView: View {
 
     @State private var step: Step = .welcome
     @State private var place: Place = .device
+    @State private var choice = SyncChoice.current
     @Environment(\.inkColors) private var colors
 
     var body: some View {
@@ -93,6 +94,19 @@ struct FirstRunView: View {
                     .padding(.leading, step == .welcome ? Tokens.Spacing.s3 : 0)
                     .accessibilityIdentifier("onboarding.step")
                 Spacer()
+                if step == .sync {
+                    // Flow 7: as quiet as Skip, at the top (Choose A4).
+                    Button(action: notNow) {
+                        Text("Not now")
+                            .font(.body.weight(.semibold))
+                            .padding(.horizontal, Tokens.Spacing.s3)
+                            .frame(minHeight: Tokens.Size.hitTarget)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(colors.accent)
+                    .accessibilityHint(Text("Sync stays off. Settings › Sync and devices turns it on later."))
+                    .accessibilityIdentifier("onboarding.notNow")
+                }
                 if step == .hand {
                     // Skip leaves the hand not set, which works as right.
                     Button(action: afterHand) {
@@ -184,32 +198,48 @@ struct FirstRunView: View {
         }
     }
 
+    /// Flow 7, Choose A4: the four ways inline, the promise, and one button
+    /// that names the choice. A way this build cannot offer is dimmed with
+    /// its reason. The choice opens what it needs in Sync and devices.
     private var sync: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-            heading("Sync your notes?")
-            Text("Sync is off. Your notes are only on this device. Turn it on to have them on your other tablets and phones too.")
-                .font(.body)
-                .foregroundStyle(colors.onSurfaceMuted)
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+            heading("Choose how to sync")
             VStack(spacing: Tokens.Spacing.s3) {
-                primary("Set up sync", identifier: "onboarding.sync") {
-                    FirstRun.shared.newLibraryReady()
-                    onFinish(.sync)
+                ForEach(SyncWay.allCases) { way in
+                    SyncWayCard(way: way, choice: $choice)
                 }
-                Button {
-                    FirstRun.shared.newLibraryReady()
-                    onFinish(nil)
-                } label: {
-                    Text("Later")
-                        .font(.body.weight(.medium))
-                        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 4)
-                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-                        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outlineStrong))
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(colors.onSurface)
-                .accessibilityIdentifier("onboarding.later")
             }
+            Label {
+                Text("Every option is end-to-end encrypted. Nobody, including us, can read your notes.")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "checkmark.shield")
+                    .font(.footnote)
+                    .foregroundStyle(colors.success)
+            }
+            .padding(.top, Tokens.Spacing.s2)
+            .accessibilityIdentifier("onboarding.promise")
+            Button {
+                FirstRun.shared.newLibraryReady()
+                onFinish(choice.page)
+            } label: {
+                Text(verbatim: choice.buttonTitle)
+                    .font(.body.weight(.medium))
+                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 4)
+                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.accent))
+                    .foregroundStyle(colors.onAccent)
+            }
+            .buttonStyle(.plain)
+            .disabled(choice.page == nil)
+            .accessibilityIdentifier("onboarding.continue")
         }
+    }
+
+    private func notNow() {
+        FirstRun.shared.newLibraryReady()
+        onFinish(nil)
     }
 
     private func heading(_ text: LocalizedStringKey) -> some View {

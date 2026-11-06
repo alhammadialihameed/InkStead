@@ -12,6 +12,10 @@ enum SettingsPage: Hashable {
     case eyeComfort, toolbar, canvas, audio, ai, backup, encryption, appLock, crashReports, about
     /// Flow 8: Pen and handwriting › Check your pen.
     case penTest
+    /// Flow 7: what the first run's "Choose how to sync" leads to: the
+    /// server address, the same Wi-Fi only, or a provider's sign-in.
+    case syncServer, syncLan
+    case syncCloud(CloudService)
 }
 
 /// Where the settings sheet's navigation stack can go: a group (on a phone,
@@ -164,6 +168,9 @@ struct SettingsView: View {
             case .crashReports: CrashReportsSettingsView()
             case .about: AboutView()
             case .penTest: PenTestView()
+            case .syncServer: TurnOnSyncView()
+            case .syncLan: LanOnlySetupView()
+            case .syncCloud(let service): CloudSyncSetupView(service: service)
             }
         }
     }
