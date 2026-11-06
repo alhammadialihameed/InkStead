@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { LengthMetrics } from '@kit.ArkUI';
 import { intl } from '@kit.LocalizationKit';
 import { DeckCount, StudyCard } from 'libinkstead_ohos.so';
 import { InkIcon } from '../components/InkIcon';
@@ -10,6 +11,7 @@ import { KIcons } from '../knowledge/KnowledgeIcons';
 import { CardSide } from './CardSide';
 import { waitingIn } from './StudyCore';
 import { heatLevel, lastN, StudyColors, withAlpha } from './StudyFormat';
+import { heatStart, monthStarts, MonthStart } from './StatsMath';
 import { plural, str, studyLocale } from './StudyText';
 import { RollingCount } from '../design/Motion';
 
@@ -197,9 +199,12 @@ export struct WeekCard {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop days: number[] = [];
   @Prop best: number = 0;
+  /** "This week" and the best streak above the days; the session summary shows the days alone. */
+  @Prop showHeader: boolean = true;
 
   build() {
     Column({ space: Spacing.s3 }) {
+      if (this.showHeader) {
       Row() {
         Text($r('app.string.study_this_week'))
           .fontSize(TypeSize.subhead)
@@ -211,6 +216,7 @@ export struct WeekCard {
           .fontColor(this.c().onSurfaceMuted)
       }
       .width('100%')
+      }
 
       Row() {
         ForEach(this.week(), (d: WeekDay) => {
@@ -242,6 +248,8 @@ export struct WeekCard {
         }, (d: WeekDay) => d.key)
       }
       .width('100%')
+      .accessibilityText($r('app.string.study_heat_label', lastN(this.days, 7).filter((n: number) => n > 0).length, 7))
+      .accessibilityGroup(true)
     }
     .width('100%')
   }
@@ -277,31 +285,64 @@ class HeatColumn {
 export struct Heatmap {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop counts: number[] = [];
+  /** The largest square; the statistics tab lets the year fill the card (flow 6 "Stats" A1). */
+  @Prop maxSide: number = 14;
+  /** With [months], the first day (YYYY-MM-DD) for the month names under the squares. */
+  @Prop start: string = '';
+  @Prop months: boolean = false;
   @State side: number = 10;
 
   build() {
-    Row({ space: 3 }) {
-      ForEach(this.columns(), (col: HeatColumn) => {
-        Column({ space: 3 }) {
-          ForEach(col.levels, (level: number, i: number) => {
-            Column()
-              .width(this.side)
-              .height(this.side)
-              .backgroundColor(level < 0 ? Color.Transparent : heatColor(level, this.c()))
-              .borderRadius(2)
-          }, (level: number, i: number) => `${i}:${level}`)
+    Column({ space: 6 }) {
+      Row({ space: 3 }) {
+        ForEach(this.columns(), (col: HeatColumn) => {
+          Column({ space: 3 }) {
+            ForEach(col.levels, (level: number, i: number) => {
+              Column()
+                .width(this.side)
+                .height(this.side)
+                .backgroundColor(level < 0 ? Color.Transparent : heatColor(level, this.c()))
+                .borderRadius(2)
+            }, (level: number, i: number) => `${i}:${level}`)
+          }
+        }, (col: HeatColumn) => `${col.key}:${this.side}`)
+      }
+      .width('100%')
+      .onAreaChange((o: Area, n: Area) => {
+        const cols = Math.max(1, Math.ceil(this.counts.length / 7));
+        const w = Number(n.width);
+        this.side = Math.max(4, Math.min(this.maxSide, Math.floor((w - 3 * (cols - 1)) / cols)));
+      })
+      .accessibilityText($r('app.string.study_heat_label', this.counts.filter((n: number) => n > 0).length,
+        this.counts.length))
+      .accessibilityGroup(true)
+
+      if (this.months) {
+        // Every other month named under the week it starts in, from the reading direction's start.
+        Stack({ alignContent: Alignment.TopStart }) {
+          ForEach(this.monthLabels(), (m: MonthStart) => {
+            Text(this.monthName(m.day))
+              .fontSize(TypeSize.caption)
+              .fontColor(this.c().onSurfaceMuted)
+              .maxLines(1)
+              .margin({ start: LengthMetrics.vp(m.col * (this.side + 3)) })
+          }, (m: MonthStart) => `${m.col}:${m.day.getTime()}:${this.side}`)
         }
-      }, (col: HeatColumn) => `${col.key}:${this.side}`)
+        .width('100%')
+        .height(16)
+        .accessibilityLevel('no')
+      }
     }
     .width('100%')
-    .onAreaChange((o: Area, n: Area) => {
-      const cols = Math.max(1, Math.ceil(this.counts.length / 7));
-      const w = Number(n.width);
-      this.side = Math.max(4, Math.min(14, Math.floor((w - 3 * (cols - 1)) / cols)));
-    })
-    .accessibilityText($r('app.string.study_heat_label', this.counts.filter((n: number) => n > 0).length,
-      this.counts.length))
-    .accessibilityGroup(true)
+  }
+
+  private monthLabels(): MonthStart[] {
+    return monthStarts(heatStart(this.start, this.counts.length, new Date()), this.counts.length);
+  }
+
+  private monthName(day: Date): string {
+    const options: intl.DateTimeOptions = { month: 'short' };
+    return new intl.DateTimeFormat(studyLocale(), options).format(day);
   }
 
   private columns(): HeatColumn[] {

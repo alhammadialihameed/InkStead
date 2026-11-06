@@ -194,6 +194,45 @@
           "value": "%d vragen"
         }
       ]
+    },
+    {
+      "name": "study_review_missed",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Herhaal de %d kaart die je fout had"
+        },
+        {
+          "quantity": "other",
+          "value": "Herhaal de %d kaarten die je fout had"
+        }
+      ]
+    },
+    {
+      "name": "study_tape_strips",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d tapestrook op deze pagina"
+        },
+        {
+          "quantity": "other",
+          "value": "%d tapestroken op deze pagina"
+        }
+      ]
+    },
+    {
+      "name": "study_make_occlusion",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d afdekkaart maken"
+        },
+        {
+          "quantity": "other",
+          "value": "%d afdekkaarten maken"
+        }
+      ]
     }
   ]
 }

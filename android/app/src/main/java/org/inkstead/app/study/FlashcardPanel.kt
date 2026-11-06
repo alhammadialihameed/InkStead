@@ -3,6 +3,11 @@
 package org.inkstead.app.study
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -134,20 +139,26 @@ fun FlashcardPanel(cards: NotebookCards, scope: CoroutineScope, onToast: (String
         ) {
             if (draft.quick) QuickHint(draft, cards.quickMade)
             Section(stringResource(R.string.study_question_from_lasso)) {
-                SidePicture(draft.question, stringResource(R.string.study_lasso_question))
+                SidePicture(draft.question, stringResource(R.string.study_lasso_question), note = stringResource(R.string.study_ink_kept))
             }
             Section(stringResource(R.string.study_answer)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                    for ((mode, label) in listOf(
-                        CardDraft.AnswerMode.Select to R.string.study_select_on_page,
-                        CardDraft.AnswerMode.Type to R.string.study_type,
-                        CardDraft.AnswerMode.Write to R.string.study_write,
-                    )) {
-                        KbChip(stringResource(label), selected = draft.answerMode == mode, tag = "cardAnswer$mode") {
-                            update { it.copy(answerMode = mode, waitingForAnswer = mode == CardDraft.AnswerMode.Select && it.answer == null) }
-                        }
-                    }
-                }
+                // Type, Write and Select on page on one track, as the prototype draws them.
+                val modes = listOf(
+                    CardDraft.AnswerMode.Type to R.string.study_type,
+                    CardDraft.AnswerMode.Write to R.string.study_write,
+                    CardDraft.AnswerMode.Select to R.string.study_select_on_page,
+                )
+                StudySegments(
+                    options = modes.map { stringResource(it.second) },
+                    selected = modes.indexOfFirst { it.first == draft.answerMode },
+                    onSelect = { i ->
+                        val mode = modes[i].first
+                        update { it.copy(answerMode = mode, waitingForAnswer = mode == CardDraft.AnswerMode.Select && it.answer == null) }
+                    },
+                    tags = modes.map { "cardAnswer${it.first}" },
+                    fill = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 when (draft.answerMode) {
                     CardDraft.AnswerMode.Select -> SidePicture(draft.answer, stringResource(R.string.study_lasso_answer))
                     CardDraft.AnswerMode.Type -> OutlinedTextField(
@@ -174,24 +185,28 @@ fun FlashcardPanel(cards: NotebookCards, scope: CoroutineScope, onToast: (String
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(ink.surfaceSunken, shape)
-                            .padding(horizontal = Spacing.s1)
+                            .heightIn(min = 48.dp)
+                            .clip(shape)
+                            .background(ink.surfaceRaised, shape)
+                            .border(1.dp, ink.outline, shape)
+                            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.study_deck)) { deckMenu = true }
+                            .padding(horizontal = Spacing.s3)
                             .testTag("cardDeck"),
                     ) {
-                        Icon(painterResource(R.drawable.ic_kb_cards), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.padding(start = Spacing.s2).size(18.dp))
+                        Icon(painterResource(R.drawable.ic_kb_cards), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
                         Text(
-                            draft.deckFile.ifEmpty { stringResource(R.string.study_notebook_deck) },
+                            draft.deckFile.ifEmpty { stringResource(R.string.study_notebook_deck) }.removePrefix("Flashcards/").removeSuffix(".md"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = ink.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        KbIconButton(R.drawable.ic_chevron_down, stringResource(R.string.study_deck)) { deckMenu = true }
+                        Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
                     }
                     InkDropdownMenu(expanded = deckMenu, onDismissRequest = { deckMenu = false }) {
                         for (file in decks) {
-                            DropdownMenuItem(text = { Text(file) }, onClick = {
+                            DropdownMenuItem(text = { Text(file.removePrefix("Flashcards/").removeSuffix(".md")) }, onClick = {
                                 deckMenu = false
                                 update { it.copy(deckFile = file) }
                             })
@@ -199,11 +214,20 @@ fun FlashcardPanel(cards: NotebookCards, scope: CoroutineScope, onToast: (String
                     }
                 }
             }
-            Section(stringResource(R.string.study_direction)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                    KbChip(stringResource(R.string.study_one_way), selected = !draft.bothWays) { update { it.copy(bothWays = false) } }
-                    KbChip(stringResource(R.string.study_both_ways), selected = draft.bothWays, tag = "cardBothWays") { update { it.copy(bothWays = true) } }
-                }
+            // The direction on one line: its name, then One way / Both ways.
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                itemVerticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.study_direction), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
+                StudySegments(
+                    options = listOf(stringResource(R.string.study_one_way), stringResource(R.string.study_both_ways)),
+                    selected = if (draft.bothWays) 1 else 0,
+                    onSelect = { i -> update { it.copy(bothWays = i == 1) } },
+                    tags = listOf("cardOneWay", "cardBothWays"),
+                )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
                 Column(Modifier.weight(1f)) {
@@ -225,15 +249,17 @@ fun FlashcardPanel(cards: NotebookCards, scope: CoroutineScope, onToast: (String
         HorizontalDivider(color = ink.outline)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.padding(Spacing.s4)) {
             // Cancel keeps its own width, so Save has room for longer labels.
-            OutlinedButton(onClick = { close() }) {
+            OutlinedButton(onClick = { close() }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(if (draft.quick) R.string.study_done else R.string.study_cancel))
             }
             Button(
                 onClick = ::save,
                 enabled = draft.ready(!written.isEmpty) && !draft.saving,
                 colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.weight(1f).testTag("cardSave"),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("cardSave"),
             ) {
+                Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
                 Text(stringResource(if (draft.bothWays) R.string.study_save_two else R.string.study_save_card), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -273,7 +299,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SidePicture(side: LassoSide?, empty: String) {
+private fun SidePicture(side: LassoSide?, empty: String, note: String? = null) {
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(Radius.m)
     val dash = side == null
@@ -303,7 +329,11 @@ private fun SidePicture(side: LassoSide?, empty: String) {
         }
         val image = side?.image
         if (image != null) {
-            Image(image, contentDescription = stringResource(R.string.study_handwriting), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 120.dp))
+            // "Ink, kept as drawn" in the top corner: the card keeps the handwriting, not a reading of it.
+            Column(horizontalAlignment = Alignment.End) {
+                if (note != null) Text(note, style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
+                Image(image, contentDescription = stringResource(R.string.study_handwriting), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 120.dp))
+            }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                 Icon(painterResource(R.drawable.ic_lasso), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))

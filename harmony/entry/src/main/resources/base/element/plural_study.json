@@ -194,6 +194,45 @@
           "value": "%d questions"
         }
       ]
+    },
+    {
+      "name": "study_review_missed",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Review the %d card you missed"
+        },
+        {
+          "quantity": "other",
+          "value": "Review the %d cards you missed"
+        }
+      ]
+    },
+    {
+      "name": "study_tape_strips",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d tape strip on this page"
+        },
+        {
+          "quantity": "other",
+          "value": "%d tape strips on this page"
+        }
+      ]
+    },
+    {
+      "name": "study_make_occlusion",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Make %d occlusion card"
+        },
+        {
+          "quantity": "other",
+          "value": "Make %d occlusion cards"
+        }
+      ]
     }
   ]
 }

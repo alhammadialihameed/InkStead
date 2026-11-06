@@ -7,6 +7,7 @@ import { InkIcon } from '../components/InkIcon';
 import { errorText } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
+import { KIcons } from '../knowledge/KnowledgeIcons';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import {
@@ -105,13 +106,6 @@ export struct FlashcardPanel {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Text($r('app.string.study_quick_mode')).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
-        Toggle({ type: ToggleType.Switch, isOn: this.draft.quick })
-          .selectedColor(this.c().accent)
-          .onChange((on: boolean) => {
-            this.cards.setQuick(on);
-          })
-          .id('cardQuick')
         Button({ type: ButtonType.Circle }) {
           InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 20 })
         }
@@ -146,13 +140,24 @@ export struct FlashcardPanel {
       Scroll() {
         Column({ space: Spacing.s4 }) {
           this.sectionTitle($r('app.string.study_question_from_lasso'))
-          this.sidePreview(this.questionUri, $r('app.string.study_lasso_question'))
+          // "Ink, kept as drawn": the card keeps the handwriting, not a reading of it.
+          if (this.questionUri.length > 0) {
+            Column({ space: 2 }) {
+              Text($r('app.string.study_ink_kept')).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+              this.sidePreview(this.questionUri, $r('app.string.study_lasso_question'))
+            }
+            .alignItems(HorizontalAlign.End)
+            .width('100%')
+          } else {
+            this.sidePreview(this.questionUri, $r('app.string.study_lasso_question'))
+          }
 
           if (!this.draft.quick) {
             this.sectionTitle($r('app.string.study_answer'))
-            this.segments([new Choice(ANSWER_SELECT, $r('app.string.study_select_on_page')),
-              new Choice(ANSWER_TYPE, $r('app.string.study_type')),
-              new Choice(ANSWER_WRITE, $r('app.string.study_write'))], this.draft.answerMode, (id: string) => {
+            // Type, Write and Select on page on one track, as the prototype draws them.
+            this.segments([new Choice(ANSWER_TYPE, $r('app.string.study_type')),
+              new Choice(ANSWER_WRITE, $r('app.string.study_write')),
+              new Choice(ANSWER_SELECT, $r('app.string.study_select_on_page'))], this.draft.answerMode, (id: string) => {
               this.cards.setAnswerMode(id);
             })
             if (this.draft.answerMode === ANSWER_SELECT) {
@@ -186,6 +191,7 @@ export struct FlashcardPanel {
           this.sectionTitle($r('app.string.study_deck'))
           Button() {
             Row({ space: Spacing.s2 }) {
+              InkIcon({ path: KIcons.cards, color: this.c().onSurfaceMuted, iconSize: 18 })
               Text(this.deckLabel())
                 .fontSize(TypeSize.subhead)
                 .fontColor(this.c().onSurface)
@@ -200,17 +206,44 @@ export struct FlashcardPanel {
           .width('100%')
           .height(Size.hitTarget)
           .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
-          .backgroundColor(this.c().surfaceSunken)
-          .borderRadius(Radius.m)
+          .backgroundColor(this.c().surfaceRaised)
+          .border({ width: 1, color: this.c().outline, radius: Radius.m })
           .bindMenu(this.deckMenu(), inkMenu())
           .id('cardDeck')
 
-          this.sectionTitle($r('app.string.study_direction'))
-          this.segments([new Choice('one', $r('app.string.study_one_way')),
-            new Choice('both', $r('app.string.study_both_ways'))], this.draft.bothWays ? 'both' : 'one',
-            (id: string) => {
-              this.draft.bothWays = id === 'both';
-            })
+          // The direction on one line: its name, then One way / Both ways.
+          Row({ space: Spacing.s3 }) {
+            Text($r('app.string.study_direction'))
+              .fontSize(TypeSize.body)
+              .fontColor(this.c().onSurface)
+              .layoutWeight(1)
+            Column() {
+              this.segments([new Choice('one', $r('app.string.study_one_way')),
+                new Choice('both', $r('app.string.study_both_ways'))], this.draft.bothWays ? 'both' : 'one',
+                (id: string) => {
+                  this.draft.bothWays = id === 'both';
+                })
+            }
+            .width(200)
+          }
+          .width('100%')
+
+          Row({ space: Spacing.s3 }) {
+            Column({ space: 2 }) {
+              Text($r('app.string.study_quick_mode')).fontSize(TypeSize.body).fontColor(this.c().onSurface)
+              Text($r('app.string.study_quick_hint')).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+            Toggle({ type: ToggleType.Switch, isOn: this.draft.quick })
+              .selectedColor(this.c().accent)
+              .accessibilityText($r('app.string.study_quick_mode'))
+              .onChange((on: boolean) => {
+                this.cards.setQuick(on);
+              })
+              .id('cardQuick')
+          }
+          .width('100%')
 
           if (this.failed.length > 0) {
             Text(this.failed).fontSize(TypeSize.footnote).fontColor(this.c().danger)
@@ -222,19 +255,39 @@ export struct FlashcardPanel {
       .layoutWeight(1)
       .align(Alignment.Top)
 
-      if (!this.draft.quick) {
-        Button(this.draft.bothWays ? $r('app.string.study_save_two') : $r('app.string.study_save_card'),
-          { type: ButtonType.Normal })
-          .width('100%')
+      Row({ space: Spacing.s3 }) {
+        // Cancel keeps its own width, so Save has room for longer labels; quick mode ends with Done.
+        Button(this.draft.quick ? $r('app.string.study_done') : $r('app.string.study_cancel'), { type: ButtonType.Normal })
           .height(48)
-          .fontColor(this.c().onAccent)
+          .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
+          .fontColor(this.c().onSurface)
+          .backgroundColor(this.c().surfaceRaised)
+          .border({ width: 1, color: this.c().outline, radius: Radius.m })
+          .onClick(() => this.onClose(this.cards.end()))
+          .id('cardCancel')
+        if (!this.draft.quick) {
+          Button() {
+            Row({ space: 6 }) {
+              InkIcon({ path: KIcons.check, color: this.c().onAccent, iconSize: 16 })
+              Text(this.draft.bothWays ? $r('app.string.study_save_two') : $r('app.string.study_save_card'))
+                .fontSize(TypeSize.body)
+                .fontWeight(FontWeights.headline)
+                .fontColor(this.c().onAccent)
+                .maxLines(1)
+            }
+          }
+          .type(ButtonType.Normal)
+          .layoutWeight(1)
+          .height(48)
           .backgroundColor(this.c().accent)
           .borderRadius(Radius.m)
           .enabled(this.draft.ready(!this.written.isEmpty()) && !this.draft.saving)
           .opacity(this.draft.ready(!this.written.isEmpty()) ? 1 : 0.5)
           .onClick(() => this.save())
           .id('cardSave')
+        }
       }
+      .width('100%')
     }
     .width('100%')
     .height('100%')
@@ -279,19 +332,23 @@ export struct FlashcardPanel {
       ForEach(choices, (ch: Choice) => {
         Button(ch.label, { type: ButtonType.Normal })
           .layoutWeight(1)
-          .height(36)
+          .height(34)
+          .padding(edges(4, 4, 0, 0))
           .fontSize(TypeSize.footnote)
-          .fontColor(selected === ch.id ? this.c().onAccentContainer : this.c().onSurface)
-          .backgroundColor(selected === ch.id ? this.c().accentContainer : Color.Transparent)
-          .borderRadius(Radius.s)
+          .fontWeight(FontWeights.headline)
+          .fontColor(selected === ch.id ? this.c().accent : this.c().onSurface)
+          .backgroundColor(selected === ch.id ? this.c().surfaceRaised : Color.Transparent)
+          .shadow(selected === ch.id ? { radius: 3, color: '#14000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+          .borderRadius(10)
+          .accessibilitySelected(selected === ch.id)
           .onClick(() => pick(ch.id))
           .id(`cardChoice:${ch.id}`)
       }, (ch: Choice) => `${ch.id}:${selected === ch.id}`)
     }
     .width('100%')
-    .padding(2)
+    .padding(3)
     .backgroundColor(this.c().surfaceSunken)
-    .borderRadius(Radius.m)
+    .borderRadius(12)
   }
 
   @Builder

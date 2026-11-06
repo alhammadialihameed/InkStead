@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { LengthMetrics } from '@kit.ArkUI';
 import { KeyCode } from '@kit.InputKit';
 import { RatingPreview, StudyCard } from 'libinkstead_ohos.so';
 import { edges } from '../common/Format';
@@ -14,7 +15,10 @@ import { FOCUS_KEY, FocusMode } from './FocusMode';
 import { ReviewModel } from './ReviewModel';
 import { ScratchModel, ScratchPad } from './ScratchPad';
 import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
-import { Figure, RatingBar, ratingName, StreakChip } from './StudyPieces';
+import { Figure, RatingBar, ratingName, StreakChip, WeekCard } from './StudyPieces';
+import { parseCardSource, SourcePanel } from './SourcePanel';
+import { Breakpoints } from '../common/Breakpoints';
+import { KIcons } from '../knowledge/KnowledgeIcons';
 import { agoText, intervalText, plural, str, strArgs, whenDue } from './StudyText';
 import { inkMenu } from '../design/SheetStyle';
 import { InkMotion, InkSmall } from '../design/Motion';
@@ -51,9 +55,15 @@ export struct ReviewSession {
   @State scratch: ScratchModel = new ScratchModel();
   @State showScratch: boolean = true;
   @State showIntervals: boolean = true;
+  // Review A3: the card's page beside it, for a card made from handwriting on a tablet.
+  @State sourceOpen: boolean = false;
+  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
   onClose: () => void = () => {
   };
   onOpen: (path: string, line: number) => void = () => {
+  };
+  /** "Review the cards you missed": a practice round over them. */
+  onMissed: (cards: StudyCard[]) => void = () => {
   };
 
   aboutToAppear(): void {
@@ -74,21 +84,43 @@ export struct ReviewSession {
       if (this.model.finished) {
         this.summaryView()
       } else if (this.model.card !== undefined) {
-        Scroll() {
-          Column({ space: Spacing.s4 }) {
-            this.cardView(this.model.card as StudyCard)
-            if (this.showScratch && !this.model.flipped) {
-              this.scratchArea()
+        Row() {
+          Scroll() {
+            Column({ space: Spacing.s4 }) {
+              this.cardView(this.model.card as StudyCard)
+              if (this.showScratch && !this.model.flipped) {
+                this.scratchArea()
+              }
+              this.ratingRow()
             }
-            this.ratingRow()
+            .width('100%')
+            .constraintSize({ maxWidth: 720 })
+            .padding(Spacing.s6)
           }
-          .width('100%')
-          .constraintSize({ maxWidth: 720 })
-          .padding(Spacing.s6)
+          .layoutWeight(1)
+          .height('100%')
+          .align(Alignment.Top)
+
+          if (this.sourceOpen && this.hasSource()) {
+            Divider().vertical(true).color(this.c().outline)
+            SourcePanel({
+              card: this.model.card as StudyCard,
+              onOpen: () => {
+                const src = parseCardSource((this.model.card as StudyCard).source);
+                if (src !== undefined) {
+                  this.onOpen(src.notebook, 0);
+                }
+              },
+              onClose: () => {
+                this.sourceOpen = false;
+              }
+            })
+              .layoutWeight(0.8)
+              .height('100%')
+          }
         }
         .layoutWeight(1)
         .width('100%')
-        .align(Alignment.Top)
       }
     }
     .width('100%')
@@ -132,7 +164,30 @@ export struct ReviewSession {
         .fontSize(TypeSize.subhead)
         .fontColor(this.c().onSurfaceMuted)
         .padding({ left: Spacing.s2, right: Spacing.s2 })
-      // Focus sits in the bar with its name, as in the prototype.
+      // Source and Focus sit in the bar with their names, as in the prototype.
+      if (this.hasSource()) {
+        Button({ type: ButtonType.Normal }) {
+          Row({ space: 6 }) {
+            InkIcon({
+              path: IconPaths.link,
+              color: this.sourceOpen ? this.c().onAccentContainer : this.c().onSurface,
+              iconSize: 16
+            })
+            Text($r('app.string.study_source'))
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.sourceOpen ? this.c().onAccentContainer : this.c().onSurface)
+          }
+        }
+        .height(Size.hitTarget)
+        .padding({ left: Spacing.s3, right: Spacing.s3 })
+        .borderRadius(Radius.m)
+        .backgroundColor(this.sourceOpen ? this.c().accentContainer : Color.Transparent)
+        .accessibilitySelected(this.sourceOpen)
+        .onClick(() => {
+          this.sourceOpen = !this.sourceOpen;
+        })
+        .id('studySourceButton')
+      }
       Button($r('app.string.timer_focus'), { type: ButtonType.Normal })
         .height(Size.hitTarget)
         .fontSize(TypeSize.subhead)
@@ -241,15 +296,31 @@ export struct ReviewSession {
           .fontColor(this.c().onSurface)
           .width('100%')
         OcclusionPicture({ card: card, revealed: this.model.flipped })
-        if (this.model.flipped) {
-          Text(card.back.length > 0 ? card.back : str(getContext(this), $r('app.string.study_no_label')))
-            .fontSize(TypeSize.title)
-            .fontFamily(ReadingFont.REGULAR)
-            .fontColor(this.c().onSurface)
-            .width('100%')
+        // Tape A3: the answer as a chip once turned, and which cover is asked.
+        Row({ space: Spacing.s3 }) {
+          if (this.model.flipped) {
+            Row({ space: 4 }) {
+              InkIcon({ path: KIcons.check, color: this.c().onAccentContainer, iconSize: 14 })
+              Text(card.back.length > 0 ? card.back : str(getContext(this), $r('app.string.study_no_label')))
+                .fontSize(TypeSize.body)
+                .fontWeight(FontWeights.headline)
+                .fontColor(this.c().onAccentContainer)
+            }
+            .padding({ left: Spacing.s2, right: Spacing.s2, top: 4, bottom: 4 })
+            .backgroundColor(this.c().accentContainer)
+            .borderRadius(Radius.s)
             .id('studyAnswer')
             .transition(InkMotion.fade(Motion.disclosure))
+          }
+          if (this.shapeIndex(card) > 0) {
+            Text(strArgs(getContext(this), card.mode === 'hide-all-guess-one' ?
+              $r('app.string.study_shape_others_stay') : $r('app.string.study_shape_of'),
+              [this.shapeIndex(card), card.masks.length]))
+              .fontSize(TypeSize.caption)
+              .fontColor(this.c().onSurfaceMuted)
+          }
         }
+        .width('100%')
       } else {
         // Clear of the button in the corner, as in the prototype; a right-to-left question (an
         // Arabic word) keeps the whole width.
@@ -282,7 +353,7 @@ export struct ReviewSession {
         }
       }
       Blank()
-      Row() {
+      Row({ space: Spacing.s3 }) {
         if (card.source !== null) {
           Text($r('app.string.study_from_handwriting')).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
         }
@@ -309,6 +380,12 @@ export struct ReviewSession {
     .onClick(() => this.flip())
     .accessibilityText($r('app.string.study_turn'))
     .id('studyCard')
+  }
+
+  /** The asked cover's number among the card's covers (from 1), or 0. */
+  private shapeIndex(card: StudyCard): number {
+    const ids = card.masks.map((m) => m.id).sort((a: number, b: number) => a - b);
+    return ids.indexOf(card.asked) + 1;
   }
 
   private seenText(): string {
@@ -414,7 +491,11 @@ export struct ReviewSession {
     return p === undefined ? '' : intervalText(getContext(this), p.intervalMs);
   }
 
-  /** After the last card (flow 6 "Stats" A2). */
+  /**
+   * After the last card (flow 6 "Stats" A2): over the dimmed session, the streak, the title and
+   * when the next card comes back, the cards, time, right and new cards learned, the ratings, the
+   * week, and the way on: more new cards, Done, or the cards answered Again once more.
+   */
   @Builder
   summaryView() {
     Scroll() {
@@ -427,16 +508,20 @@ export struct ReviewSession {
             Text($r('app.string.study_one_more_day')).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
           }
         }
-        Text($r('app.string.study_done_today', this.model.request.title))
-          .fontSize(TypeSize.title)
-          .fontFamily(ReadingFont.SEMIBOLD)
-          .fontColor(this.c().onSurface)
-        if (this.model.nextDueMs !== null) {
-          Text($r('app.string.study_next_back', whenDue(getContext(this), this.model.nextDueMs)))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().onSurfaceMuted)
+        Column({ space: Spacing.s1 }) {
+          Text($r('app.string.study_done_today', this.shortTitle()))
+            .fontSize(TypeSize.title)
+            .fontFamily(ReadingFont.SEMIBOLD)
+            .fontColor(this.c().onSurface)
+            .accessibilityRole(AccessibilityRoleType.TITLE_BAR)
+          if (this.model.nextDueMs !== null) {
+            Text($r('app.string.study_next_back', whenDue(getContext(this), this.model.nextDueMs)))
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.c().onSurfaceMuted)
+          }
         }
-        Row({ space: Spacing.s8 }) {
+        .alignItems(HorizontalAlign.Start)
+        Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s6), cross: LengthMetrics.vp(Spacing.s2) } }) {
           Figure({ heading: $r('app.string.study_cards_label'), value: `${this.model.summary.cards}` })
           Figure({
             heading: $r('app.string.study_time'),
@@ -444,41 +529,88 @@ export struct ReviewSession {
               [Math.max(1, Math.round(this.model.summary.ms / 60000))])
           })
           Figure({ heading: $r('app.string.study_right'), value: `${this.model.summary.rightPercent} %` })
+          if (!this.model.request.practice) {
+            Figure({ heading: $r('app.string.study_new_learned'), value: `+${this.model.tally.newLearned}` })
+          }
         }
 
         RatingBar({ counts: this.model.summary.byRating })
+        if (this.model.week.length > 0) {
+          Column() {
+            WeekCard({ days: this.model.week, best: 0, showHeader: false })
+          }
+          .width('100%')
+          .padding({ top: Spacing.s3, bottom: Spacing.s3 })
+          .backgroundColor(this.c().surfaceSunken)
+          .borderRadius(Radius.l)
+        }
         Row({ space: Spacing.s3 }) {
-          Button($r('app.string.study_more_new'), { type: ButtonType.Normal })
-            .layoutWeight(1)
-            .height(44)
-            .fontColor(this.c().accent)
-            .backgroundColor(this.c().surface)
-            .border({ width: 1, color: this.c().outlineStrong, radius: Radius.m })
-            .enabled(!this.model.request.practice)
-            .onClick(() => this.model.studyMoreNew())
+          Button() {
+            Row({ space: 6 }) {
+              InkIcon({ path: IconPaths.plus, color: this.c().onSurface, iconSize: 16 })
+              Text($r('app.string.study_more_new')).fontSize(TypeSize.body).fontColor(this.c().onSurface).maxLines(2)
+            }
+          }
+          .type(ButtonType.Normal)
+          .layoutWeight(1)
+          .height(50)
+          .backgroundColor(this.c().surfaceRaised)
+          .border({ width: 1, color: this.c().outline, radius: 14 })
+          .enabled(!this.model.request.practice)
+          .opacity(this.model.request.practice ? 0.5 : 1)
+          .onClick(() => this.model.studyMoreNew())
+          .id('studyMoreNew')
           Button($r('app.string.study_done'), { type: ButtonType.Normal })
             .layoutWeight(1)
-            .height(44)
+            .height(50)
             .fontColor(this.c().onAccent)
+            .fontWeight(FontWeights.headline)
             .backgroundColor(this.c().accent)
-            .borderRadius(Radius.m)
+            .borderRadius(14)
             .onClick(() => this.onClose())
             .id('studyDone')
         }
         .width('100%')
+        if (this.model.tally.missedCards.length > 0) {
+          Button(plural(getContext(this), $r('app.plural.study_review_missed'), this.model.tally.missedCards.length),
+            { type: ButtonType.Normal })
+            .height(Size.hitTarget)
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().accent)
+            .backgroundColor(Color.Transparent)
+            .alignSelf(ItemAlign.Center)
+            .onClick(() => this.onMissed(this.model.tally.missedCards))
+            .id('studyMissed')
+        }
       }
       .width('100%')
-      .constraintSize({ maxWidth: 520 })
-      .padding(Spacing.s8)
+      .constraintSize({ maxWidth: 480 })
+      .padding(Spacing.s6)
       .alignItems(HorizontalAlign.Start)
       .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline, radius: Radius.xl })
+      .borderRadius(Radius.xl)
+      .shadow({ radius: 24, color: '#2E000000', offsetY: 8 })
       .id('studySummary')
     }
     .layoutWeight(1)
     .width('100%')
     .padding(Spacing.s8)
-    .align(Alignment.Top)
+    .backgroundColor('#2E000000')
+    .align(Alignment.Center)
+  }
+
+  /** "Oscillations" for "Physics / Oscillations", as the prototype titles the summary. */
+  private shortTitle(): string {
+    const t = this.model.request.title;
+    const i = t.lastIndexOf(' / ');
+    return i >= 0 ? t.substring(i + 3) : t;
+  }
+
+  /** A card made from handwriting, on a screen wide enough for its page beside it. */
+  private hasSource(): boolean {
+    const c = this.model.card;
+    return c !== undefined && this.breakpoint !== Breakpoints.SM && parseCardSource(c.source) !== undefined;
   }
 
   private flip(): void {

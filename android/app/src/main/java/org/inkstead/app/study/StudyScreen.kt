@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -110,6 +112,24 @@ data class StudyHome(
     }
 }
 
+/**
+ * The notebook "Make cards" opens: the last one opened, else the first one found in the library
+ * (folders a few levels deep), else null. Touches the library, so not on the main thread.
+ */
+internal fun notebookForCards(library: org.inkstead.app.ink.InkLibraryHandle): LibraryItem? {
+    runCatching { library.recent(20) }.getOrNull()?.firstOrNull { it.kind == org.inkstead.app.library.ItemKind.Notebook }?.let { return it }
+    val folders = ArrayDeque(listOf("" to 0))
+    var seen = 0
+    while (folders.isNotEmpty() && seen < 500) {
+        val (folder, depth) = folders.removeFirst()
+        val items = runCatching { library.listFolder(folder, org.inkstead.app.library.SortOrder.Default) }.getOrDefault(emptyList())
+        seen += items.size
+        items.firstOrNull { it.kind == org.inkstead.app.library.ItemKind.Notebook }?.let { return it }
+        if (depth < 3) items.filter { it.kind == org.inkstead.app.library.ItemKind.Folder && !it.name.startsWith(".") }.forEach { folders.addLast(it.path to depth + 1) }
+    }
+    return null
+}
+
 /** Creates `Flashcards/<name>.md` with the deck tag and a first card. */
 internal fun newDeckText(name: String): String {
     val tag = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString("-")
@@ -130,6 +150,9 @@ fun StudyScreen(
     val failed = stringResource(R.string.toast_action_failed)
     var home by remember { mutableStateOf<StudyHome?>(null) }
     var tab by remember { mutableIntStateOf(0) }
+    // The statistics' range and deck, set in the header row beside the tabs.
+    var statsDays by remember { mutableIntStateOf(30) }
+    var statsDeck by remember { mutableStateOf("") }
     var session by remember { mutableStateOf<StudySessionRequest?>(null) }
     var naming by remember { mutableStateOf(false) }
     var settingUpQuiz by remember { mutableStateOf(false) }
@@ -138,15 +161,31 @@ fun StudyScreen(
     val allDecks = stringResource(R.string.study_all_decks)
     val practiceTitle = stringResource(R.string.study_practice)
 
+    // "Make cards" (flow 6, Home A2): a notebook with the lasso picking cards, or, in a library
+    // without one, a new deck to type cards in.
+    fun makeCards() {
+        scope.launch {
+            val notebook = repository.io { notebookForCards(this) }
+            if (notebook == null) {
+                naming = true
+            } else {
+                CardPicking.pendingPath = notebook.path
+                onOpen(notebook)
+            }
+        }
+    }
+
     LaunchedEffect(repository.revision, repository.settingsRevision, reload) {
         home = repository.studying { StudyHome.load(this, System.currentTimeMillis()) } ?: StudyHome()
     }
 
     Column(modifier.fillMaxSize().background(ink.surface).testTag("studyScreen")) {
-        StudyHeader(tab = tab, onTab = { tab = it })
+        StudyHeader(tab = tab, onTab = { tab = it }) {
+            if (tab == 1) StatsControls(statsDays, { statsDays = it }, statsDeck, home?.overview?.decks.orEmpty()) { statsDeck = it }
+        }
         val h = home
         when {
-            tab == 1 -> StudyStatsView(repository)
+            tab == 1 -> StudyStatsView(repository, statsDays, statsDeck)
             h == null -> Unit
             h.overview.decks.isEmpty() -> KbEmpty(
                 stringResource(R.string.study_no_cards),
@@ -164,11 +203,11 @@ fun StudyScreen(
                 ) {
                     if (wide) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6)) {
-                            Today(h, Modifier.weight(1f), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, allDecks = allDecks, practiceTitle = practiceTitle)
+                            Today(h, Modifier.weight(1f), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, onMakeCards = ::makeCards, allDecks = allDecks, practiceTitle = practiceTitle)
                             SideColumn(h, Modifier.width(280.dp))
                         }
                     } else {
-                        Today(h, Modifier.fillMaxWidth(), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, allDecks = allDecks, practiceTitle = practiceTitle)
+                        Today(h, Modifier.fillMaxWidth(), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, onNewDeck = { naming = true }, onMakeCards = ::makeCards, allDecks = allDecks, practiceTitle = practiceTitle)
                         SideColumn(h, Modifier.fillMaxWidth())
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
@@ -270,7 +309,7 @@ fun StudyScreen(
 private const val DECK_FOLDER = "Flashcards"
 
 @Composable
-private fun StudyHeader(tab: Int, onTab: (Int) -> Unit) {
+private fun StudyHeader(tab: Int, onTab: (Int) -> Unit, end: @Composable () -> Unit = {}) {
     // The prototype's header is the two tabs alone: the frame's title bar already says "Study",
     // and starting a session is the first button of the plan.
     val ink = LocalInkColors.current
@@ -285,6 +324,8 @@ private fun StudyHeader(tab: Int, onTab: (Int) -> Unit) {
             StudyTab(stringResource(R.string.study_decks), selected = tab == 0, tag = "studyTabDecks") { onTab(0) }
             StudyTab(stringResource(R.string.study_statistics), selected = tab == 1, tag = "studyTabStats") { onTab(1) }
         }
+        Spacer(Modifier.weight(1f))
+        end()
     }
 }
 
@@ -319,6 +360,8 @@ private fun StudyAction(
     tag: String,
     prominent: Boolean = false,
     enabled: Boolean = true,
+    /** Only the icon shows; [label] is read out. */
+    iconOnly: Boolean = false,
     onClick: () -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -333,18 +376,27 @@ private fun StudyAction(
             .background(if (prominent) ink.accent else ink.surfaceRaised, shape)
             .then(if (prominent) Modifier else Modifier.border(1.dp, ink.outline, shape))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = if (iconOnly) 11.dp else 14.dp)
             .testTag(tag),
     ) {
         val color = if (prominent) ink.onAccent else ink.onSurface
-        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1)
+        if (icon != null) Icon(painterResource(icon), contentDescription = if (iconOnly) label else null, tint = color, modifier = Modifier.size(16.dp))
+        if (!iconOnly) Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Today(home: StudyHome, modifier: Modifier, onStudy: (StudySessionRequest) -> Unit, onQuiz: () -> Unit, onNewDeck: () -> Unit, allDecks: String, practiceTitle: String) {
+private fun Today(
+    home: StudyHome,
+    modifier: Modifier,
+    onStudy: (StudySessionRequest) -> Unit,
+    onQuiz: () -> Unit,
+    onNewDeck: () -> Unit,
+    onMakeCards: () -> Unit,
+    allDecks: String,
+    practiceTitle: String,
+) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val o = home.overview
@@ -380,11 +432,29 @@ private fun Today(home: StudyHome, modifier: Modifier, onStudy: (StudySessionReq
                 onStudy(StudySessionRequest("", allDecks))
             }
             StudyAction(stringResource(R.string.timer_study_timer), R.drawable.ic_kb_timer, "studyTimer") { StudyTimer.start("focus", "") }
-            StudyAction(stringResource(R.string.study_quiz), R.drawable.ic_callout_help, "studyQuiz", onClick = onQuiz)
-            StudyAction(stringResource(R.string.study_new_deck), R.drawable.ic_plus, "studyNewDeck", onClick = onNewDeck)
+            StudyAction(stringResource(R.string.study_make_cards), R.drawable.ic_lasso, "studyMakeCards", onClick = onMakeCards)
             if (o.waiting == 0) {
                 StudyAction(stringResource(R.string.study_practice_more), null, "studyPractice") {
                     onStudy(StudySessionRequest("", practiceTitle, practice = true))
+                }
+            }
+            // Quiz and New deck stay a tap away, in More.
+            Box {
+                var more by remember { mutableStateOf(false) }
+                StudyAction(stringResource(R.string.study_more_actions), R.drawable.ic_more, "studyMoreActions", iconOnly = true) { more = true }
+                InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.study_quiz)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_callout_help), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = { more = false; onQuiz() },
+                        modifier = Modifier.testTag("studyQuiz"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.study_new_deck)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = { more = false; onNewDeck() },
+                        modifier = Modifier.testTag("studyNewDeck"),
+                    )
                 }
             }
         }

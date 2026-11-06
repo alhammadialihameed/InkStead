@@ -340,7 +340,20 @@ fun NotebookEditorScreen(
     LaunchedEffect(cards?.pageMarks) { surface?.refresh() }
     LaunchedEffect(state.selection) {
         val c = cards ?: return@LaunchedEffect
-        if (state.selection != null && c.draft != null) c.lassoForCard()
+        if (state.selection != null) c.lassoMade()
+    }
+    // Flow 6: "Make cards" on the Study overview opens the notebook with the lasso picking cards.
+    val lassoOn = stringResource(R.string.study_lasso_on)
+    fun pickCards(on: Boolean) {
+        val c = cards ?: return
+        c.picking = on
+        if (on) {
+            controller.selectTool(EditorTool.Lasso)
+            show(lassoOn)
+        }
+    }
+    LaunchedEffect(cards) {
+        if (cards != null && org.inkstead.app.study.CardPicking.take(controller.notebookPath)) pickCards(true)
     }
 
     BackHandler {
@@ -452,6 +465,7 @@ fun NotebookEditorScreen(
                 onRecognizePage = { controller.recognizePage() },
                 keyNav = keyNav,
                 canvasActions = cv?.let { screen -> { CanvasTitleActions(screen, compact) } },
+                cardsButton = cards?.let { c -> { org.inkstead.app.study.LassoPicksButton(c.picking) { pickCards(!c.picking) } } },
                 moreItems = { close ->
                     if (controller.versionHistory != null) {
                         DropdownMenuItem(
@@ -483,7 +497,17 @@ fun NotebookEditorScreen(
                     }
                     cv?.let { screen -> CanvasMoreItems(screen, close) }
                     org.inkstead.app.ai.AiMenuItems(aiSheets, controller.notebookPath, R.string.ai_ask_notebook, close)
-                    cards?.let { c -> org.inkstead.app.study.PageCardItems(c, cardScope, close, ::show) }
+                    cards?.let { c ->
+                        // On a phone "Lasso picks cards" is here; a tablet has it in the bar.
+                        if (compact) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.study_lasso_picks)) },
+                                trailingIcon = { androidx.compose.material3.Checkbox(checked = c.picking, onCheckedChange = null) },
+                                onClick = { close(); pickCards(!c.picking) },
+                            )
+                        }
+                        org.inkstead.app.study.PageCardItems(c, cardScope, close, ::show)
+                    }
                     org.inkstead.app.study.TimerMenuItems(controller.notebookPath, close)
                 },
                 recordCapsule = audio?.let { a -> { org.inkstead.app.audio.AudioCapsuleItem(a) } },
@@ -806,6 +830,21 @@ fun NotebookEditorScreen(
                         }
                         // Flow 11: the first new notebook says where to write, until its first stroke.
                         if (firstHint && !bare) FirstNotebookHint(Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
+                        // Flow 6, Tape A2: with the tape out, the page's strips and what to do with them.
+                        val tapeStrips = remember(cards, state.currentPage.id, state.savedVersions[state.currentPage.id], state.canUndo, state.canRedo) { cards?.tapeStrips ?: 0 }
+                        if (cards != null && cv != null && state.tool == EditorTool.Tape && !bare && !compact && tapeStrips > 0) {
+                            org.inkstead.app.study.TapeCard(
+                                cards = cards,
+                                strips = tapeStrips,
+                                scope = cardScope,
+                                onPeelAll = {
+                                    val all = cv.state.openTape.size >= tapeStrips
+                                    if (all) cv.canvas.closeAllTape() else cv.canvas.openAllTape()
+                                },
+                                onToast = ::show,
+                                modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s4).widthIn(max = 400.dp),
+                            )
+                        }
                         // Flow 11: a contextual tip, over the tool it is about.
                         val tip = tips?.showing
                         if (tip != null && !reading) {
@@ -850,7 +889,7 @@ fun NotebookEditorScreen(
                 cards?.draft?.let {
                     if (!compact) {
                         Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                        org.inkstead.app.study.FlashcardPanel(cards, cardScope, ::show, Modifier.width(340.dp).fillMaxHeight())
+                        org.inkstead.app.study.FlashcardPanel(cards, cardScope, ::show, Modifier.width(380.dp).fillMaxHeight())
                     }
                 }
                 cards?.let { org.inkstead.app.study.OcclusionEditorDialog(it, cardScope, ::show) }
@@ -922,6 +961,8 @@ private fun TitleBar(
     keyNav: KeyNavigation = remember { KeyNavigation() },
     /** The M4 buttons (read mode, guides, insert, today), before undo. */
     canvasActions: (@Composable () -> Unit)? = null,
+    /** "Lasso picks cards" (flow 6), before undo on a tablet. */
+    cardsButton: (@Composable () -> Unit)? = null,
     /** The M4 entries of the More menu; they get a function that closes the menu. */
     moreItems: (@Composable (() -> Unit) -> Unit)? = null,
     /** The recording capsule (M5, A3), before undo. */
@@ -972,6 +1013,7 @@ private fun TitleBar(
         }
         recordCapsule?.invoke()
         canvasActions?.invoke()
+        if (!compact) cardsButton?.invoke()
         BarButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, onClick = onUndo, tag = "undo")
         BarButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, onClick = onRedo, tag = "redo")
         // Text box, shapes, image and the microphone on a sunken track (flow 2, Writing); the

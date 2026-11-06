@@ -434,6 +434,93 @@
           "value": "%d سؤال"
         }
       ]
+    },
+    {
+      "name": "study_review_missed",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "راجع %d بطاقة أخطأت فيها"
+        },
+        {
+          "quantity": "one",
+          "value": "راجع البطاقة التي أخطأت فيها"
+        },
+        {
+          "quantity": "two",
+          "value": "راجع البطاقتين اللتين أخطأت فيهما"
+        },
+        {
+          "quantity": "few",
+          "value": "راجع %d بطاقات أخطأت فيها"
+        },
+        {
+          "quantity": "many",
+          "value": "راجع %d بطاقة أخطأت فيها"
+        },
+        {
+          "quantity": "other",
+          "value": "راجع %d بطاقة أخطأت فيها"
+        }
+      ]
+    },
+    {
+      "name": "study_tape_strips",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا أشرطة على هذه الصفحة"
+        },
+        {
+          "quantity": "one",
+          "value": "شريط واحد على هذه الصفحة"
+        },
+        {
+          "quantity": "two",
+          "value": "شريطان على هذه الصفحة"
+        },
+        {
+          "quantity": "few",
+          "value": "%d أشرطة على هذه الصفحة"
+        },
+        {
+          "quantity": "many",
+          "value": "%d شريطًا على هذه الصفحة"
+        },
+        {
+          "quantity": "other",
+          "value": "%d شريط على هذه الصفحة"
+        }
+      ]
+    },
+    {
+      "name": "study_make_occlusion",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "اصنع %d بطاقة تغطية"
+        },
+        {
+          "quantity": "one",
+          "value": "اصنع بطاقة تغطية واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "اصنع بطاقتي تغطية"
+        },
+        {
+          "quantity": "few",
+          "value": "اصنع %d بطاقات تغطية"
+        },
+        {
+          "quantity": "many",
+          "value": "اصنع %d بطاقة تغطية"
+        },
+        {
+          "quantity": "other",
+          "value": "اصنع %d بطاقة تغطية"
+        }
+      ]
     }
   ]
 }

@@ -651,6 +651,78 @@
     {
       "name": "study_quiz_keep_going",
       "value": "Keep going"
+    },
+    {
+      "name": "study_next_7",
+      "value": "Next 7 days"
+    },
+    {
+      "name": "study_reviews_chart",
+      "value": "Reviews a day over %d days: %d right, %d Again; %d today"
+    },
+    {
+      "name": "study_forecast_chart",
+      "value": "Cards due in the next %d days: %d, %d of them today"
+    },
+    {
+      "name": "study_new_learned",
+      "value": "New learned"
+    },
+    {
+      "name": "study_make_cards",
+      "value": "Make cards"
+    },
+    {
+      "name": "study_more_actions",
+      "value": "More"
+    },
+    {
+      "name": "study_lasso_picks",
+      "value": "Lasso picks cards"
+    },
+    {
+      "name": "study_lasso_on",
+      "value": "The lasso is on. Lasso a question on the page."
+    },
+    {
+      "name": "study_ink_kept",
+      "value": "Ink, kept as drawn"
+    },
+    {
+      "name": "study_tape_line",
+      "value": "Tap a strip to peel it and check yourself. Or turn the tape into cards, and Inkstead asks you on schedule."
+    },
+    {
+      "name": "study_peel_all",
+      "value": "Peel all"
+    },
+    {
+      "name": "study_source",
+      "value": "Source"
+    },
+    {
+      "name": "study_source_page",
+      "value": "Source: %s, page %d"
+    },
+    {
+      "name": "study_source_of",
+      "value": "Source: %s"
+    },
+    {
+      "name": "study_source_line",
+      "value": "The card was made from these strokes"
+    },
+    {
+      "name": "study_source_page_label",
+      "value": "The page of %s the card was made from"
+    },
+    {
+      "name": "study_shape_of",
+      "value": "Shape %d of %d"
+    },
+    {
+      "name": "study_shape_others_stay",
+      "value": "Shape %d of %d · the other covers stay on"
     }
   ]
 }

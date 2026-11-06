@@ -13,9 +13,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -35,9 +38,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -91,36 +96,45 @@ fun GoalCard(done: Int, goal: Int, modifier: Modifier = Modifier) {
 @Composable
 fun WeekCard(days: List<Int>, best: Int, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
-    val locale = StudyFormat.locale(LocalContext.current)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.study_this_week), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
             Text(pluralStringResource(R.plurals.study_best_colon, best, best), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
         }
-        val week = (List(7) { 0 } + days).takeLast(7)
-        val today = LocalDate.now()
-        Row(Modifier.fillMaxWidth()) {
-            week.forEachIndexed { i, count ->
-                val isToday = i == 6
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(30.dp)) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            if (count > 0) {
-                                // Today, once studied, is marked like the streak: in the highlight yellow.
-                                drawCircle(if (isToday) InkTokens.Ink.hlYellow else ink.accent)
-                            } else {
-                                val width = (if (isToday) 2.dp else 1.2.dp).toPx()
-                                drawCircle(ink.accent, radius = (size.minDimension - width) / 2, style = Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))))
-                            }
+        WeekDots(days)
+    }
+}
+
+/** The last 7 days as circles, today last: checked once studied, today in the highlight yellow. */
+@Composable
+fun WeekDots(days: List<Int>, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val locale = StudyFormat.locale(LocalContext.current)
+    val week = (List(7) { 0 } + days).takeLast(7)
+    val today = LocalDate.now()
+    // Read out as one line: how many of the last 7 days were studied.
+    val label = stringResource(R.string.study_heat_label, week.count { it > 0 }, 7)
+    Row(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = label }) {
+        week.forEachIndexed { i, count ->
+            val isToday = i == 6
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(30.dp)) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        if (count > 0) {
+                            // Today, once studied, is marked like the streak: in the highlight yellow.
+                            drawCircle(if (isToday) InkTokens.Ink.hlYellow else ink.accent)
+                        } else {
+                            val width = (if (isToday) 2.dp else 1.2.dp).toPx()
+                            drawCircle(ink.accent, radius = (size.minDimension - width) / 2, style = Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))))
                         }
-                        if (count > 0) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = if (isToday) Color(0xFF3D2F00) else ink.onAccent, modifier = Modifier.size(14.dp))
                     }
-                    Text(
-                        today.plusDays((i - 6).toLong()).dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal),
-                        color = if (isToday) ink.onSurface else ink.onSurfaceMuted,
-                    )
+                    if (count > 0) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = if (isToday) Color(0xFF3D2F00) else ink.onAccent, modifier = Modifier.size(14.dp))
                 }
+                Text(
+                    today.plusDays((i - 6).toLong()).dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal),
+                    color = if (isToday) ink.onSurface else ink.onSurfaceMuted,
+                )
             }
         }
     }
@@ -275,6 +289,50 @@ fun DeckTile(deck: DeckInfo, sample: Flashcard?, repository: InkRepository, modi
             )
             Spacer(Modifier.size(Spacing.s2))
             DeckCounts(deck)
+        }
+    }
+}
+
+/**
+ * A few choices on a sunken track with the chosen one raised, as the prototype draws "7 days /
+ * 30 days", the answer's Type / Write / Select on page and One way / Both ways.
+ */
+@Composable
+fun StudySegments(
+    options: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    tags: List<String?> = emptyList(),
+    fill: Boolean = false,
+) {
+    val ink = LocalInkColors.current
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = modifier.background(ink.surfaceSunken, RoundedCornerShape(12.dp)).padding(3.dp).selectableGroup(),
+    ) {
+        options.forEachIndexed { i, label ->
+            val on = i == selected
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .then(if (fill) Modifier.weight(1f) else Modifier)
+                    .heightIn(min = 34.dp)
+                    .then(if (on) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
+                    .clip(shape)
+                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
+                    .padding(horizontal = if (fill) 6.dp else 12.dp)
+                    .then(tags.getOrNull(i)?.let { Modifier.testTag(it) } ?: Modifier),
+            ) {
+                Text(
+                    label,
+                    style = (if (fill) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge).copy(fontWeight = FontWeight.SemiBold),
+                    color = if (on) ink.accent else ink.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

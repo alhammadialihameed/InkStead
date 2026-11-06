@@ -18,6 +18,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -115,7 +127,13 @@ import kotlin.math.roundToInt
  */
 
 /** What to study in a session. */
-data class StudySessionRequest(val deck: String, val title: String, val practice: Boolean = false)
+data class StudySessionRequest(
+    val deck: String,
+    val title: String,
+    val practice: Boolean = false,
+    /** Practice these cards (the summary's "Review the cards you missed"), not the deck's. */
+    val cards: List<Flashcard>? = null,
+)
 
 /** The state of one session; [load] and the actions run the core off the main thread. */
 class ReviewModel(private val repository: InkRepository, val request: StudySessionRequest) {
@@ -138,6 +156,11 @@ class ReviewModel(private val repository: InkRepository, val request: StudySessi
         private set
     var nextDueMs by mutableStateOf<Long?>(null)
         private set
+    /** Ratings on each of the last 7 days, for the summary's week. */
+    var week by mutableStateOf<List<Int>>(emptyList())
+        private set
+    /** New cards learned and cards missed in this session (flow 6 "Stats" A2). */
+    val tally = SessionTally()
     var failed by mutableStateOf<String?>(null)
     val scratch = ScratchModel()
     val startMs = System.currentTimeMillis()
@@ -146,7 +169,10 @@ class ReviewModel(private val repository: InkRepository, val request: StudySessi
     private var practice = ArrayDeque<Flashcard>()
 
     suspend fun start() {
-        if (request.practice) {
+        if (request.cards != null) {
+            practice = ArrayDeque(request.cards)
+            total = practice.size
+        } else if (request.practice) {
             practice = ArrayDeque(runCatching { repository.studying { practice(request.deck, 20, System.currentTimeMillis()) } }.getOrDefault(emptyList()))
             total = practice.size
         }
@@ -189,11 +215,17 @@ class ReviewModel(private val repository: InkRepository, val request: StudySessi
     private suspend fun finish() {
         card = null
         finished = true
-        val (s, o) = repository.studying {
-            runCatching { summary(request.deck, startMs) }.getOrNull() to runCatching { overview(System.currentTimeMillis()) }.getOrNull()
+        val now = System.currentTimeMillis()
+        val (s, o, w) = repository.studying {
+            Triple(
+                runCatching { summary(request.deck, startMs) }.getOrNull(),
+                runCatching { overview(now) }.getOrNull(),
+                runCatching { stats("", 7, now) }.getOrNull(),
+            )
         }
         summary = s
         streak = o?.streak ?: 0
+        week = w?.let { st -> st.rightPerDay.indices.map { st.rightPerDay[it] + st.againPerDay.getOrElse(it) { 0 } } }.orEmpty()
     }
 
     suspend fun rate(rating: Int) {
@@ -207,8 +239,12 @@ class ReviewModel(private val repository: InkRepository, val request: StudySessi
             return next()
         }
         val ms = (System.currentTimeMillis() - shownAt).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+        val phase = state?.phase
         runCatching { repository.studying { rate(c.id, rating, ms, System.currentTimeMillis()) } }
-            .onSuccess { done++ }
+            .onSuccess {
+                done++
+                tally.rated(c, phase, rating)
+            }
             .onFailure { failed = it.message ?: it.javaClass.simpleName }
         next()
     }
@@ -219,6 +255,7 @@ class ReviewModel(private val repository: InkRepository, val request: StudySessi
             .onSuccess {
                 if (it != null) {
                     done = (done - 1).coerceAtLeast(0)
+                    tally.undo()
                     finished = false
                     summary = null
                 }
@@ -344,11 +381,16 @@ fun ReviewSession(
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val model = remember(request) { ReviewModel(repository, request) }
+    // "Review the cards you missed" starts a practice round over them in the same window.
+    var current by remember(request) { mutableStateOf(request) }
+    val model = remember(current) { ReviewModel(repository, current) }
     val focus = remember { FocusRequester() }
     var showScratch by remember { mutableStateOf(ReviewPreferences.get(context, ReviewPreferences.SHOW_SCRATCH)) }
     var showIntervals by remember { mutableStateOf(ReviewPreferences.get(context, ReviewPreferences.SHOW_INTERVALS)) }
     val speech = rememberCardSpeech()
+    // Review A3: the card's page beside it, for a card made from handwriting on a tablet.
+    var sourceOpen by remember { mutableStateOf(false) }
+    val wide = LocalConfiguration.current.screenWidthDp >= 840
 
     LaunchedEffect(model) {
         model.start()
@@ -371,7 +413,7 @@ fun ReviewSession(
             .focusable()
             .onKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown || model.finished) return@onKeyEvent false
-                val twoButtons = request.practice || model.previews.size == 2
+                val twoButtons = current.practice || model.previews.size == 2
                 when (e.key) {
                     Key.Spacebar -> model.flipped = !model.flipped
                     Key.One -> scope.launch { model.rate(1) }
@@ -394,6 +436,8 @@ fun ReviewSession(
             }
         } else ReviewTopBar(
             model = model,
+            sourceOpen = sourceOpen,
+            onSource = if (wide && CardSource.parse(model.card?.source) != null) ({ sourceOpen = !sourceOpen }) else null,
             showScratch = showScratch,
             showIntervals = showIntervals,
             onClose = onClose,
@@ -415,11 +459,17 @@ fun ReviewSession(
         )
         val card = model.card
         when {
-            model.finished -> SessionSummary(model, onDone = onClose, onMore = { scope.launch { model.studyMoreNew() } })
-            card != null -> Column(
+            model.finished -> SessionSummary(
+                model,
+                onDone = onClose,
+                onMore = { scope.launch { model.studyMoreNew() } },
+                onMissed = { cards -> current = StudySessionRequest(current.deck, current.title, practice = true, cards = cards) },
+            )
+            card != null -> Row(Modifier.fillMaxSize()) {
+            Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(Spacing.s4),
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.s6),
+                modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Spacing.s6),
             ) {
                 val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
                 // A new key draws the card's images again after "Update from source".
@@ -430,6 +480,17 @@ fun ReviewSession(
                 }
                 if (showScratch && !model.flipped) ScratchArea(model.scratch, width)
                 RatingRow(model, showIntervals, width) { r -> scope.launch { model.rate(r) } }
+            }
+            if (sourceOpen && wide && CardSource.parse(card.source) != null) {
+                Box(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                SourcePanel(
+                    card = card,
+                    repository = repository,
+                    onOpen = { CardSource.parse(card.source)?.let { onOpen(it.notebook, 0) } },
+                    onClose = { sourceOpen = false },
+                    modifier = Modifier.weight(0.8f).fillMaxHeight(),
+                )
+            }
             }
         }
     }
@@ -447,6 +508,9 @@ fun ReviewSession(
 @Composable
 private fun ReviewTopBar(
     model: ReviewModel,
+    sourceOpen: Boolean,
+    /** Opens or closes the card's page beside it; null when the card has no page to show. */
+    onSource: (() -> Unit)?,
     showScratch: Boolean,
     showIntervals: Boolean,
     onClose: () -> Unit,
@@ -474,7 +538,18 @@ private fun ReviewTopBar(
             color = ink.onSurfaceMuted,
             modifier = Modifier.padding(horizontal = Spacing.s2),
         )
-        // Focus sits in the bar with its name, as in the prototype.
+        // Source and Focus sit in the bar with their names, as in the prototype.
+        if (onSource != null) {
+            TextButton(
+                onClick = onSource,
+                colors = ButtonDefaults.textButtonColors(containerColor = if (sourceOpen) ink.accentContainer else Color.Transparent),
+                modifier = Modifier.testTag("studySourceButton").semantics { selected = sourceOpen },
+            ) {
+                Icon(painterResource(R.drawable.ic_link), contentDescription = null, tint = if (sourceOpen) ink.onAccentContainer else ink.onSurface, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.study_source), style = MaterialTheme.typography.labelLarge, color = if (sourceOpen) ink.onAccentContainer else ink.onSurface)
+            }
+        }
         TextButton(onClick = { FocusMode.request(true) }, modifier = Modifier.testTag("studyFocus")) {
             Text(stringResource(R.string.timer_focus), style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
         }
@@ -584,7 +659,7 @@ fun FlashcardView(
             }
         }
         Spacer(Modifier.weight(1f, fill = false))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
             if (card.source != null) {
                 Text(stringResource(R.string.study_from_handwriting), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
             }
@@ -620,12 +695,24 @@ private fun OcclusionCard(card: Flashcard, revealed: Boolean, repository: InkRep
         val target = card.image ?: return@LaunchedEffect
         image = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CardImages.load(repository, target, "") }
     }
+    // Tape A3: the covers are numbered, so "Shape 4 of 6" can be found on the picture.
+    val measurer = rememberTextMeasurer()
+    val numberStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, color = Color.White)
+    val ordered = remember(card.masks) { card.masks.sortedBy { it.id } }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
         Text(stringResource(R.string.study_occlusion_question), style = MaterialTheme.typography.titleLarge.copy(fontFamily = ReadingFont, fontWeight = FontWeight.SemiBold), color = ink.onSurface)
         image?.let { bitmap ->
             val ratio = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
-            Box(Modifier.fillMaxWidth().heightIn(max = 360.dp).background(ink.page, RoundedCornerShape(Radius.s))) {
-                Canvas(Modifier.fillMaxWidth().aspectRatio(ratio.takeIf { it > 0f && it.isFinite() } ?: 1f)) {
+            // A whole page is tall: the picture keeps within 420 high, centred, and never draws
+            // over the question above it.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Canvas(
+                    Modifier
+                        .heightIn(max = 420.dp)
+                        .aspectRatio(ratio.takeIf { it > 0f && it.isFinite() } ?: 1f, matchHeightConstraintsFirst = true)
+                        .background(ink.page, RoundedCornerShape(Radius.s))
+                        .clipToBounds(),
+                ) {
                     drawImage(bitmap, dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), size.height.roundToInt()))
                     for (mask in card.masks) {
                         val asked = mask.id == card.asked
@@ -642,16 +729,40 @@ private fun OcclusionCard(card: Flashcard, revealed: Boolean, repository: InkRep
                                 cornerRadius = CornerRadius(3.dp.toPx()),
                             )
                         }
+                        val number = measurer.measure((ordered.indexOf(mask) + 1).toString(), numberStyle)
+                        val cx = ((mask.x + mask.width / 2) * size.width).toFloat()
+                        val cy = ((mask.y + mask.height / 2) * size.height).toFloat()
+                        if (number.size.width < mask.width * size.width && number.size.height < mask.height * size.height) {
+                            drawText(number, topLeft = Offset(cx - number.size.width / 2f, cy - number.size.height / 2f))
+                        }
                     }
                 }
             }
         }
-        if (revealed) {
-            Text(
-                card.back.ifEmpty { stringResource(R.string.study_no_label) },
-                style = MaterialTheme.typography.titleLarge.copy(fontFamily = ReadingFont, textDirection = TextDirection.Content),
-                color = ink.onSurface,
-            )
+        // The answer as a chip once turned, and which cover is asked.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+            if (revealed) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.background(ink.accentContainer, RoundedCornerShape(Radius.s)).padding(horizontal = Spacing.s2, vertical = 4.dp).testTag("studyOcclusionAnswer"),
+                ) {
+                    Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = ink.onAccentContainer, modifier = Modifier.size(14.dp))
+                    Text(
+                        card.back.ifEmpty { stringResource(R.string.study_no_label) },
+                        style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
+                        color = ink.onAccentContainer,
+                    )
+                }
+            }
+            val index = ordered.indexOfFirst { it.id == card.asked } + 1
+            if (index > 0) {
+                Text(
+                    stringResource(if (card.mode == "hide-all-guess-one") R.string.study_shape_others_stay else R.string.study_shape_of, index, ordered.size),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ink.onSurfaceMuted,
+                )
+            }
         }
     }
 }
@@ -770,22 +881,31 @@ private fun RatingButton(rating: Int, twoButtons: Boolean, interval: String?, mo
     }
 }
 
-/** After the last card (flow 6 "Stats" A2). */
+/**
+ * After the last card (flow 6 "Stats" A2): over the dimmed session, the streak, the title and
+ * when the next card comes back, the cards, time, right and new cards learned, the ratings, the
+ * week, and the way on: more new cards, Done, or the cards answered Again once more.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SessionSummary(model: ReviewModel, onDone: () -> Unit, onMore: () -> Unit) {
+private fun SessionSummary(model: ReviewModel, onDone: () -> Unit, onMore: () -> Unit, onMissed: (List<Flashcard>) -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val s = model.summary ?: StudySummaryInfo()
     val shape = RoundedCornerShape(Radius.xl)
-    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.s8), contentAlignment = Alignment.TopCenter) {
+    val missed = model.tally.missedCards
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)).verticalScroll(rememberScrollState()).padding(Spacing.s8),
+    ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             modifier = Modifier
-                .widthIn(max = 520.dp)
+                .widthIn(max = 480.dp)
                 .fillMaxWidth()
+                .shadow(24.dp, shape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
                 .background(ink.surfaceRaised, shape)
-                .border(1.dp, ink.outline, shape)
-                .padding(Spacing.s8)
+                .padding(Spacing.s6)
                 .testTag("studySummary"),
         ) {
             if (model.streak > 0) {
@@ -795,30 +915,48 @@ private fun SessionSummary(model: ReviewModel, onDone: () -> Unit, onMore: () ->
                     Text(stringResource(R.string.study_one_more_day), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                 }
             }
-            Text(
-                stringResource(R.string.study_done_today, model.request.title),
-                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = ReadingFont, fontWeight = FontWeight.SemiBold),
-                color = ink.onSurface,
-            )
-            model.nextDueMs?.let {
-                Text(stringResource(R.string.study_next_back, StudyFormat.whenDue(context, it)), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                Text(
+                    stringResource(R.string.study_done_today, model.request.title.substringAfterLast(" / ")),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = ReadingFont, fontWeight = FontWeight.SemiBold),
+                    color = ink.onSurface,
+                    modifier = Modifier.semantics { heading() },
+                )
+                model.nextDueMs?.let {
+                    Text(stringResource(R.string.study_next_back, StudyFormat.whenDue(context, it)), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s6), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                 Figure(stringResource(R.string.study_cards_label), "${s.cards}")
                 Figure(stringResource(R.string.study_time), stringResource(R.string.study_min, (s.ms / 60_000.0).roundToInt().coerceAtLeast(1)))
                 Figure(stringResource(R.string.study_right), "${s.rightPercent} %")
+                if (!model.request.practice) Figure(stringResource(R.string.study_new_learned), "+${model.tally.newLearned}")
             }
             RatingBar(s.byRating)
+            if (model.week.isNotEmpty()) {
+                WeekDots(model.week, Modifier.background(ink.surfaceSunken, RoundedCornerShape(Radius.l)).padding(vertical = Spacing.s3))
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                OutlinedButton(onClick = onMore, enabled = !model.request.practice, modifier = Modifier.weight(1f).heightIn(min = 44.dp)) {
+                OutlinedButton(
+                    onClick = onMore,
+                    enabled = !model.request.practice,
+                    modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("studyMoreNew"),
+                ) {
+                    Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.study_more_new), maxLines = 2)
                 }
                 Button(
                     onClick = onDone,
                     colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("studyDone"),
+                    modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("studyDone"),
                 ) {
                     Text(stringResource(R.string.study_done))
+                }
+            }
+            if (missed.isNotEmpty()) {
+                TextButton(onClick = { onMissed(missed) }, modifier = Modifier.align(Alignment.CenterHorizontally).testTag("studyMissed")) {
+                    Text(pluralStringResource(R.plurals.study_review_missed, missed.size, missed.size), color = ink.accent)
                 }
             }
         }

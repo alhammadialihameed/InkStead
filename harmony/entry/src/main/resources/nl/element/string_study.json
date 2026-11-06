@@ -651,6 +651,78 @@
     {
       "name": "study_quiz_keep_going",
       "value": "Doorgaan"
+    },
+    {
+      "name": "study_next_7",
+      "value": "Komende 7 dagen"
+    },
+    {
+      "name": "study_reviews_chart",
+      "value": "Herhalingen per dag over %d dagen: %d goed, %d Opnieuw; %d vandaag"
+    },
+    {
+      "name": "study_forecast_chart",
+      "value": "Kaarten aan de beurt in de komende %d dagen: %d, waarvan %d vandaag"
+    },
+    {
+      "name": "study_new_learned",
+      "value": "Nieuw geleerd"
+    },
+    {
+      "name": "study_make_cards",
+      "value": "Kaarten maken"
+    },
+    {
+      "name": "study_more_actions",
+      "value": "Meer"
+    },
+    {
+      "name": "study_lasso_picks",
+      "value": "Lasso kiest kaarten"
+    },
+    {
+      "name": "study_lasso_on",
+      "value": "De lasso staat aan. Selecteer een vraag op de pagina."
+    },
+    {
+      "name": "study_ink_kept",
+      "value": "Inkt, zoals geschreven"
+    },
+    {
+      "name": "study_tape_line",
+      "value": "Tik op een strook om hem los te trekken en jezelf te overhoren. Of maak kaarten van de tape, dan vraagt Inkstead je op schema."
+    },
+    {
+      "name": "study_peel_all",
+      "value": "Alles lostrekken"
+    },
+    {
+      "name": "study_source",
+      "value": "Bron"
+    },
+    {
+      "name": "study_source_page",
+      "value": "Bron: %s, pagina %d"
+    },
+    {
+      "name": "study_source_of",
+      "value": "Bron: %s"
+    },
+    {
+      "name": "study_source_line",
+      "value": "De kaart is van deze lijnen gemaakt"
+    },
+    {
+      "name": "study_source_page_label",
+      "value": "De pagina van %s waar de kaart van gemaakt is"
+    },
+    {
+      "name": "study_shape_of",
+      "value": "Vorm %d van %d"
+    },
+    {
+      "name": "study_shape_others_stay",
+      "value": "Vorm %d van %d · de andere stroken blijven erop"
     }
   ]
 }
