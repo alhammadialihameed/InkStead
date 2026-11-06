@@ -272,6 +272,19 @@ without the core.
 | Pages panel (flow 2, Pages A1) | The plain grid; bookmarks by page number. | "N pages, grouped by your headings" under the outline's top-level headings with "p. N" (the plain grid and "N pages" without headings); the grid/list switch (iPad, Android); the ribbon on bookmarked thumbnails; Bookmarks listed by heading. |
 | Add page sheet (flow 2, Templates A1) | The core's papers as "Dots" and others. | One Paper chip; Blank, Lined, Grid, Dotted; the summary at the foot ("Lined, A4 portrait") with the size the new page will really get. |
 
+## Made the same in round 12 (flow 3)
+
+Laid the Markdown screens next to the flow 3 artifact's chosen boards: Templates A1, the four Views boards (table,
+kanban, column menu and filters, dragging a card), which round 4 had not compared, and what round 4 left open.
+
+| Area | Was | Now |
+|---|---|---|
+| New note gallery (flow 3, Templates A1) | A list of template names. | "New note" with "in Folder / Subfolder"; chips for All, the Templates folder's subfolders and My templates (iPad); cards with a preview drawn from the template, its name and its sections, Blank first; beside them the template's name, "N fields" and its markdown with the fields marked in the accent; "Use as the default for this folder", Cancel and Use template. Inserting a template into a note keeps the old list. |
+| Table (flow 3, Views A1) | The base's rows as plain text. | The folder line over the base's name, the views on a sunken track (iPad: "+" for a new view), filter, sort and columns menus and New note; a type icon per column, status chips in Main's tones (Planned grey, Draft yellow, In review blue, Done green), course and tag chips, "Empty", tasks as a bar with "2/4"; a New note row and a summary row; the tip "Tap a cell to change the property in the note itself"; a cell tap writes the property into the note. |
+| Filters and column menu (flow 3, Views A3) | None. | Filter chips ("Course is Physics 2 ×"), "+ Add filter" and the base's file name; the column menu with Sort A to Z, Sort Z to A, Filter by, Group by and Hide column. Filters (and-joined), sort, grouping and columns are written into the view's own keys in the `.base` file, leaving other keys as they were. |
+| Kanban (flow 3, Views A2 and A4) | Columns without order or color. | "Grouped by Status"; columns in the order work moves with a colored dot, the count and "+"; cards with the title in the reading face, the course chip, the date, the person's initial and the tasks bar; a held card lifts and tilts over a dashed placeholder, the target column is outlined, "Drop to set Status to In review" shows, and the drop writes the property. Values are matched without case. |
+| Markdown note (flow 3, Main) | Properties as chips above the text. | The properties as chips under the note's title; tapping Status moves it Planned → Draft → In review → Done ("Status: In review"); Note info has Add property, Add tag and Created; the formatting bar has an image button. |
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -348,16 +361,15 @@ one can take them flow by flow.
   pages list or "Before this page", and keeps its More menu as a system menu and its sheets as half-sheets.
   The strip shows the saved previews, so a page that was never saved shows its paper only. No Arabic or
   largest-text screenshots of the new screens were taken.
-- **Markdown** (flow 3): the properties are chips above the text, not under the note's title as in the prototype;
-  the source view is the same text view in the code face, not a card with line numbers; the link picker sits
-  above the formatting bar, not under the caret; the formatting bar has no image and voice note buttons (the
-  editors cannot insert either yet), and Note info shows no "Add property", "Add tag", "Created" or "Synced"
-  (no feature behind them yet); the Status chip is not tappable to cycle. The template gallery (Templates A1: the
-  gallery with categories, previews and "Use as the default for this folder") and the table and kanban views
-  (Views A1 to A4) were not laid next to the app's template picker and base views in this round. HarmonyOS keeps
-  its outline in the info panel instead of a panel button. On Android in Arabic the editor lays out English lines
-  right to left (list markers at the end), and the live formula block on the iPad simulator shows a KaTeX error
-  ("window.katex.renderToString"); both were there before this round.
+- **Markdown** (flow 3): the source view is the same text view in the code face, not a card with line numbers;
+  the link picker sits above the formatting bar, not under the caret; the formatting bar has no voice note button
+  (the editors cannot record into a note); Note info shows no "Synced". Bases have no Calendar view and no
+  "Property type" (a base stores no types); only and-joined filters become chips; a base block inside a note keeps
+  its view settings only while open; Android and HarmonyOS have no "+" for a new view. HarmonyOS keeps its outline
+  in the info panel, has no "Move to" accessibility action (ArkUI has no custom actions), its screen readers don't
+  read the chips in the live view, Backspace at the start of the first line deletes a chip until the next redraw,
+  and none of the new HarmonyOS screens were seen on a device. On Android in Arabic the editor lays out English
+  lines right to left, and the live formula block on the iPad simulator shows a KaTeX error.
 - **Tasks** (flow 9): handwritten tasks show their recognized text, not the ink with "Read as …"; the date reads "6
   Nov 2026" rather than "Fri, Nov 6"; the iPad's search button shows the filter field rather than opening search;
   Android and HarmonyOS keep saved views as chips in the filter row; HarmonyOS adds a task from the field at the
