@@ -1,0 +1,17 @@
+{
+  "plural": [
+    {
+      "name": "sync_in_step",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Your device is in step"
+        },
+        {
+          "quantity": "other",
+          "value": "Your %d devices are in step"
+        }
+      ]
+    }
+  ]
+}

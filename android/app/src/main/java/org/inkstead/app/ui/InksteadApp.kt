@@ -187,7 +187,14 @@ private fun InksteadAppBody() {
             // UI-15: the first run, once per device, before the library shows.
             val settings = LocalAppSettings.current
             if (settings != null && !settings.onboardingCompleted) {
-                FirstRun(folderOffered = org.inkstead.app.cloudfolder.CloudFolderSync.available) { end ->
+                FirstRun(
+                    folderOffered = org.inkstead.app.cloudfolder.CloudFolderSync.available,
+                    onSync = { pick ->
+                        settings.updateOnboardingCompleted(true)
+                        settings.updateReadyCard(true)
+                        SettingsRequests.openPage(org.inkstead.app.library.SyncChoice.encode(pick))
+                    },
+                ) { end ->
                     settings.updateOnboardingCompleted(true)
                     when (end) {
                         FirstRunEnd.Folder -> SettingsRequests.openPage(SettingsRequests.LOCATION)
@@ -204,6 +211,8 @@ private fun InksteadAppBody() {
             CompositionLocalProvider(LocalInkRepository provides repository) {
                 Box(Modifier.fillMaxSize()) {
                     AppFrame(layout = layout, coreVersion = { CoreBridge.version })
+                    // Flow 7, Options: "Tell me when sync stops".
+                    org.inkstead.app.ui.sync.SyncStopWatcher(repository)
                     StudyTimerOverlay()
                     // The way out of focus mode, over the library and the editors (LRN-10 step 6).
                     if (org.inkstead.app.study.FocusMode.active) {
@@ -866,6 +875,7 @@ private fun AppFrameBody(
                 },
                 startPage = SyncPage.entries.firstOrNull { it.name == shown.code } ?: SyncPage.Main,
                 openAddDevice = shown.code == "add",
+                startPick = org.inkstead.app.library.SyncChoice.decode(shown.code),
                 onShareLibrary = collab?.let { c -> { c.shareSheetOpen = true } },
             )
             AppScreen.Backup -> org.inkstead.app.backup.BackupScreen(

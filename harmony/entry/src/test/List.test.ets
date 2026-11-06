@@ -13,6 +13,7 @@ import lanTest from './Lan.test';
 import libraryTest from './Library.test';
 import markdownTest from './Markdown.test';
 import syncTest from './Sync.test';
+import syncChoiceTest from './SyncChoice.test';
 import audioTest from './Audio.test';
 import speechTest from './Speech.test';
 import searchMathTest from './SearchMath.test';
@@ -55,6 +56,7 @@ export default function testsuite() {
   markdownTest();
   darkPagesTest();
   syncTest();
+  syncChoiceTest();
   lanTest();
   documentTest();
   knowledgeTest();

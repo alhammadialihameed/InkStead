@@ -6,6 +6,8 @@ import { ReadingFont } from '../design/ReadingFont';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Ink, LineHeight, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkIcon } from './InkIcon';
+import { ChooseSyncView } from '../sync/ChooseSyncView';
+import { SyncPick } from '../sync/SyncChoice';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { canSkip, FirstRunStep, stepCount, stepNumber, WritingHand } from '../common/Onboarding';
 
@@ -80,6 +82,9 @@ export struct FirstRunView {
   private strip: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.stripSettings);
   private strokes: number[][] = [];
   private current: number[] = [];
+  /** Flow 7: the way picked on "Choose how to sync"; Index opens Sync and devices with it. */
+  onSync: (pick: SyncPick) => void = () => {
+  };
   onFinish: (end: FirstRunEnd) => void = () => {
   };
 
@@ -104,7 +109,8 @@ export struct FirstRunView {
           .margin({ left: Spacing.s2, right: Spacing.s2 })
           .id('onboardingStep')
         if (canSkip(this.step)) {
-          Button($r('app.string.onb_skip'))
+          // Flow 7: the sync step says "Not now", as in the prototype.
+          Button(this.step === 'sync' ? $r('app.string.onb_not_now') : $r('app.string.onb_skip'))
             .fontSize(TypeSize.callout)
             .fontWeight(FontWeights.callout)
             .fontColor(this.c().accent)
@@ -137,7 +143,7 @@ export struct FirstRunView {
           }
         }
         .width('100%')
-        .constraintSize({ maxWidth: this.step === 'hand' ? 560 : 440 })
+        .constraintSize({ maxWidth: this.step === 'hand' || this.step === 'sync' ? 560 : 440 })
         .padding(edges(Spacing.s6, Spacing.s6, Spacing.s4, Spacing.s8))
       }
       .layoutWeight(1)
@@ -461,30 +467,13 @@ export struct FirstRunView {
     }
   }
 
+  /** Flow 7 (Choose A4): the four ways inline, the promise, and one button that names the choice. */
   @Builder
   sync() {
-    this.heading($r('app.string.onb_sync_title'))
-    Text($r('app.string.onb_sync_body'))
-      .fontSize(TypeSize.body)
-      .lineHeight(LineHeight.body)
-      .fontColor(this.c().onSurfaceMuted)
-      .width('100%')
-    // The same size and weight: neither answer is the "right" one (Q-UI-11).
-    Column({ space: Spacing.s3 }) {
-      this.primary($r('app.string.onb_sync_setup'), 'onboardingSync', () => this.onFinish('sync'))
-      Button($r('app.string.onb_later'))
-        .fontSize(TypeSize.callout)
-        .fontWeight(FontWeights.callout)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(this.c().surfaceRaised)
-        .borderWidth(1)
-        .borderColor(this.c().outlineStrong)
-        .width('100%')
-        .height(Size.hitTarget + 4)
-        .onClick(() => this.onFinish('library'))
-        .id('onboardingLater')
-    }
-    .width('100%')
+    ChooseSyncView({
+      firstRun: true,
+      onChoose: (pick: SyncPick) => this.onSync(pick)
+    })
   }
 
   @Builder

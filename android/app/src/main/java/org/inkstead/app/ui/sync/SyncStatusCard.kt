@@ -49,6 +49,23 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.DeviceInfo
 import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.TransportText
+import org.inkstead.app.library.CloudProvider
+import org.inkstead.app.library.SyncMethod
+import org.inkstead.app.library.SyncWays
+import org.inkstead.app.library.Transport
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 
 /**
  * The sync status card at the bottom of the sidebar (SYN-12). With sync off it is the old
@@ -106,25 +123,32 @@ fun SyncStatusCard(repository: InkRepository, onOpenSyncSettings: () -> Unit, on
                 Text(line, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-    }
-    if (open) {
-        SyncStatusDialog(
-            repository = repository,
-            status = status,
-            now = now,
-            onDismiss = { open = false },
-            onOpenSyncSettings = {
-                open = false
-                onOpenSyncSettings()
-            },
-            onAddDevice = {
-                open = false
-                onAddDevice()
-            },
-        )
+        // Inside the card, so the popover is placed against it.
+        if (open) {
+            SyncStatusDialog(
+                repository = repository,
+                status = status,
+                now = now,
+                onDismiss = { open = false },
+                onOpenSyncSettings = {
+                    open = false
+                    onOpenSyncSettings()
+                },
+                onAddDevice = {
+                    open = false
+                    onAddDevice()
+                },
+            )
+        }
     }
 }
 
+/**
+ * Flow 7, Status A1: the popover over the sidebar's sync card. It opens beside the card (on the
+ * trailing side, its foot level with the card's), or above it where there is no room beside.
+ * State with icon and line; Sync, Connection and Waiting to send (Storage only once the app
+ * knows it); your devices with when each was last seen; Add device and Sync settings.
+ */
 @Composable
 private fun SyncStatusDialog(
     repository: InkRepository,
@@ -135,62 +159,126 @@ private fun SyncStatusDialog(
     onAddDevice: () -> Unit,
 ) {
     val ink = LocalInkColors.current
+    val density = LocalDensity.current
     var devices by remember { mutableStateOf<List<DeviceInfo>>(emptyList()) }
     LaunchedEffect(status) {
         devices = runCatching { repository.io { devices() } }.getOrDefault(emptyList())
     }
-    InkDialog(onDismissRequest = onDismiss) {
+    val gap = with(density) { Spacing.s2.roundToPx() }
+    Popup(
+        popupPositionProvider = remember(gap) { BesideAnchor(gap) },
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
+    ) {
         Surface(
             color = ink.surfaceRaised,
             shape = MaterialTheme.shapes.large,
-            modifier = Modifier.widthIn(max = 420.dp).testTag("syncStatusDialog"),
+            shadowElevation = 8.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
+            modifier = Modifier.widthIn(min = 300.dp, max = 380.dp).testTag("syncStatusDialog"),
         ) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = Spacing.s4)) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s4)) {
-                    Icon(
-                        painterResource(syncIcon(status)),
-                        contentDescription = null,
-                        tint = syncTint(status),
-                        modifier = Modifier.inkTurning(SyncText.line(status) == SyncText.Line.Syncing),
-                    )
+            Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(vertical = Spacing.s3)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = Spacing.s4).semantics(mergeDescendants = true) {},
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(36.dp).background(
+                            if (SyncText.line(status) == SyncText.Line.UpToDate) ink.successContainer else ink.surfaceSunken,
+                            MaterialTheme.shapes.small,
+                        ),
+                    ) {
+                        Icon(
+                            painterResource(syncIcon(status)),
+                            contentDescription = null,
+                            tint = syncTint(status),
+                            modifier = Modifier.size(20.dp).inkTurning(SyncText.line(status) == SyncText.Line.Syncing),
+                        )
+                    }
                     Column(Modifier.padding(start = Spacing.s3)) {
                         Text(syncTitle(status), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
                         Text(syncDetail(status, now), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                     }
                 }
-                Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3)) {
-                    DetailRow(stringResource(R.string.sync_detail_sync), syncStateName(status.state))
-                    DetailRow(
-                        stringResource(R.string.sync_detail_server),
-                        TransportText.serverOf(status)?.let(::hostOf) ?: stringResource(R.string.server_none),
-                        ltr = TransportText.serverOf(status) != null,
-                    )
-                    DetailRow(stringResource(R.string.sync_detail_transports), transportsSummary(status))
-                    DetailRow(
-                        stringResource(R.string.sync_detail_waiting),
-                        if (status.pending == 0) stringResource(R.string.sync_waiting_nothing) else status.pending.toString(),
-                    )
-                    DetailRow(stringResource(R.string.sync_detail_last), relativeTime(status.lastSyncedMs, now))
+                Spacer(Modifier.height(Spacing.s2))
+                HorizontalDivider(color = ink.outline)
+                Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2)) {
+                    SyncWays.rows(status).forEach { row ->
+                        when (row) {
+                            SyncWays.Row.Sync -> DetailRow(stringResource(R.string.sync_detail_sync), wayName(status))
+                            SyncWays.Row.Connection -> DetailRow(stringResource(R.string.sync_detail_connection), connectionLine(status, repository.lanEnabled))
+                            SyncWays.Row.Waiting -> DetailRow(
+                                stringResource(R.string.sync_detail_waiting),
+                                if (status.pending == 0) stringResource(R.string.sync_waiting_nothing) else status.pending.toString(),
+                            )
+                            SyncWays.Row.Storage -> Unit
+                        }
+                    }
                 }
                 HorizontalDivider(color = ink.outline)
                 Text(
-                    stringResource(R.string.sync_detail_devices),
-                    style = MaterialTheme.typography.labelMedium,
+                    stringResource(R.string.sync_detail_devices).uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
                     color = ink.onSurfaceMuted,
                     modifier = Modifier.padding(start = Spacing.s4, top = Spacing.s3, bottom = Spacing.s1),
                 )
-                devices.forEach { DeviceRow(it, now) }
+                SyncWays.ordered(devices).forEach { DeviceListRow(it, now) }
                 Row(
-                    horizontalArrangement = Arrangement.End,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s2, vertical = Spacing.s2),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s2),
                 ) {
-                    TextButton(onClick = onOpenSyncSettings) { Text(stringResource(R.string.sync_settings_button)) }
-                    TextButton(onClick = onAddDevice, modifier = Modifier.testTag("syncAddDevice")) {
-                        Text(stringResource(R.string.sync_add_device))
+                    OutlinedButton(onClick = onAddDevice, modifier = Modifier.weight(1f).testTag("syncAddDevice")) {
+                        Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(stringResource(R.string.sync_add_device_short), modifier = Modifier.padding(start = Spacing.s1), maxLines = 1)
+                    }
+                    OutlinedButton(onClick = onOpenSyncSettings, modifier = Modifier.weight(1f).testTag("syncOpenSettings")) {
+                        Icon(painterResource(R.drawable.ic_settings), contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(stringResource(R.string.sync_settings_button), modifier = Modifier.padding(start = Spacing.s1), maxLines = 1)
                     }
                 }
             }
         }
+    }
+}
+
+/** Beside the anchor on the trailing side, foot to foot; above it when there is no room. */
+private class BesideAnchor(private val gap: Int) : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val ltr = layoutDirection == LayoutDirection.Ltr
+        val besideX = if (ltr) anchorBounds.right + gap else anchorBounds.left - gap - popupContentSize.width
+        val fits = besideX >= 0 && besideX + popupContentSize.width <= windowSize.width
+        return if (fits) {
+            val y = (anchorBounds.bottom - popupContentSize.height).coerceIn(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0))
+            IntOffset(besideX, y)
+        } else {
+            val x = (if (ltr) anchorBounds.left else anchorBounds.right - popupContentSize.width)
+                .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+            IntOffset(x, (anchorBounds.top - gap - popupContentSize.height).coerceAtLeast(0))
+        }
+    }
+}
+
+/** "Own server", "Own cloud · Google Drive", "Same Wi-Fi only". */
+@Composable
+internal fun wayName(status: SyncStatus): String = when (SyncWays.methodOf(status)) {
+    SyncMethod.Server -> stringResource(R.string.sync_way_server)
+    SyncMethod.Cloud -> stringResource(R.string.sync_way_cloud, TransportText.providerName(SyncWays.cloudOf(status) ?: CloudProvider.GoogleDrive))
+    SyncMethod.Wifi -> stringResource(R.string.sync_option_wifi)
+    SyncMethod.Inkstead -> stringResource(R.string.sync_option_inkstead)
+    null -> syncStateName(status.state)
+}
+
+/** "sync.example.org", "Not reachable right now", "Direct, on this Wi-Fi", "Google Drive". */
+@Composable
+internal fun connectionLine(status: SyncStatus, lanOn: Boolean): String {
+    val server = TransportText.serverOf(status)
+    return when {
+        server != null -> if (Transport.Server in TransportText.active(status)) "\u2066${hostOf(server)}\u2069" else stringResource(R.string.server_unreachable)
+        SyncWays.cloudOf(status) != null -> transportsSummary(status)
+        lanOn && status.lanPeers > 0 -> pluralStringResource(R.plurals.lan_peers_nearby, status.lanPeers, status.lanPeers)
+        lanOn -> stringResource(R.string.sync_connection_direct)
+        else -> stringResource(R.string.transports_none)
     }
 }
 

@@ -18,6 +18,9 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { countdown, relativeTime, stateLabel } from './SyncText';
+import { BrandMark } from '../components/FirstRunView';
+import { platformLabel } from '../core/SyncModel';
+import { ringFraction } from './SyncChoice';
 
 // The sheets of Sync and devices: the recovery code, "Add a device" with the QR code, and
 // diagnostics.
@@ -213,17 +216,68 @@ export struct PairingPanel {
     .align(Alignment.Top)
   }
 
-  /** The QR code, the typed code and the steps. */
+  /**
+   * Flow 7, Pair A1: the QR code with the mark in its middle and the countdown ring beside the
+   * heading and the three steps; side by side where there is room.
+   */
   @Builder
   offerBody() {
-    Text($r('app.string.pair_scan_body'))
-      .fontSize(TypeSize.headline)
-      .fontWeight(FontWeights.headline)
-      .fontColor(this.c().onSurface)
-    Text($r('app.string.pair_scan_sub'))
-      .fontSize(TypeSize.callout)
-      .fontColor(this.c().onSurfaceMuted)
+    Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.Center }) {
+      Column({ space: Spacing.s3 }) {
+        this.codeColumn()
+      }
+      .constraintSize({ minWidth: 280 })
+      .flexGrow(1)
+      .flexBasis(0)
+      .padding(Spacing.s2)
+      Column({ space: Spacing.s3 }) {
+        Text($r('app.string.pair_scan_body'))
+          .fontSize(TypeSize.headline)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+        Text($r('app.string.pair_scan_sub'))
+          .fontSize(TypeSize.callout)
+          .fontColor(this.c().onSurfaceMuted)
+        ForEach(PAIR_STEPS, (step: Step) => {
+          Row({ space: Spacing.s3 }) {
+            Text(`${step.n}`)
+              .fontSize(TypeSize.footnote)
+              .fontWeight(FontWeights.callout)
+              .fontColor(this.c().onAccentContainer)
+              .textAlign(TextAlign.Center)
+              .width(24)
+              .height(24)
+              .borderRadius(12)
+              .backgroundColor(this.c().accentContainer)
+            Column({ space: 2 }) {
+              Text(step.title)
+                .fontSize(TypeSize.subhead)
+                .fontWeight(FontWeights.callout)
+                .fontColor(this.c().onSurface)
+              Text(step.body)
+                .fontSize(TypeSize.footnote)
+                .fontColor(this.c().onSurfaceMuted)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Top)
+          .accessibilityGroup(true)
+        }, (step: Step) => `${step.n}`)
+      }
+      .constraintSize({ minWidth: 280 })
+      .flexGrow(1)
+      .flexBasis(0)
+      .alignItems(HorizontalAlign.Start)
+      .padding(Spacing.s2)
+    }
+    .width('100%')
+  }
 
+  /** The QR code on white with the mark, the ring with "Works once…", and the typed code. */
+  @Builder
+  codeColumn() {
     Stack() {
       if (this.failure.length > 0) {
         Text($r('app.string.pair_failed', this.failure))
@@ -247,6 +301,16 @@ export struct PairingPanel {
           .interpolation(ImageInterpolation.None)
           .accessibilityText($r('app.string.pair_qr_label'))
           .id('pairQr')
+        // The mark in the middle; error correction H keeps the code readable under it.
+        Column() {
+          BrandMark({ markHeight: 30 })
+        }
+        .width(QR_VP * 0.2)
+        .height(QR_VP * 0.2)
+        .justifyContent(FlexAlign.Center)
+        .borderRadius(Radius.s)
+        .backgroundColor('#FFFFFF')
+        .accessibilityLevel('no')
       } else {
         LoadingProgress().width(48).height(48).color(this.c().accent)
       }
@@ -260,97 +324,150 @@ export struct PairingPanel {
     .alignSelf(ItemAlign.Center)
 
     if (!this.expired() && this.failure.length === 0 && this.code.length > 0) {
-      Text($r('app.string.pair_expires', countdown(this.remainingMs)))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-        .alignSelf(ItemAlign.Center)
-      Column({ space: Spacing.s1 }) {
-        Text($r('app.string.pair_typed_code'))
+      Row({ space: Spacing.s2 }) {
+        Stack() {
+          Progress({ value: ringFraction(this.remainingMs) * 100, total: 100, type: ProgressType.Ring })
+            .width(40)
+            .height(40)
+            .color(this.c().accent)
+            .style({ strokeWidth: 3 })
+          Text(ltr(countdown(this.remainingMs)))
+            .fontSize(TypeSize.caption)
+            .fontColor(this.c().onSurface)
+        }
+        Text(this.request !== undefined ? $r('app.string.pair_expires', countdown(this.remainingMs)) :
+          $r('app.string.pair_works_once'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
-        Text(ltr(this.code))
-          .fontSize(TypeSize.headline)
-          .fontFamily('monospace')
-          .fontColor(this.c().onSurface)
-          .copyOption(CopyOptions.LocalDevice)
-          .id('pairCode')
+          .layoutWeight(1)
       }
       .width('100%')
-      .alignItems(HorizontalAlign.Center)
-      .padding(Spacing.s3)
-      .borderRadius(Radius.m)
-      .backgroundColor(this.c().surfaceSunken)
-    }
-
-    ForEach(PAIR_STEPS, (step: Step) => {
-      Row({ space: Spacing.s3 }) {
-        Text(`${step.n}`)
-          .fontSize(TypeSize.footnote)
-          .fontWeight(FontWeights.callout)
-          .fontColor(this.c().onAccentContainer)
-          .textAlign(TextAlign.Center)
-          .width(24)
-          .height(24)
-          .borderRadius(12)
-          .backgroundColor(this.c().accentContainer)
-        Column({ space: 2 }) {
-          Text(step.title)
-            .fontSize(TypeSize.subhead)
-            .fontWeight(FontWeights.callout)
-            .fontColor(this.c().onSurface)
-          Text(step.body)
+      .accessibilityGroup(true)
+      .id('pairCountdown')
+      if (this.request === undefined) {
+        Column({ space: Spacing.s1 }) {
+          Text($r('app.string.pair_typed_code'))
             .fontSize(TypeSize.footnote)
             .fontColor(this.c().onSurfaceMuted)
+          Text(ltr(this.code))
+            .fontSize(TypeSize.headline)
+            .fontFamily('monospace')
+            .fontColor(this.c().onSurface)
+            .copyOption(CopyOptions.LocalDevice)
+            .id('pairCode')
         }
-        .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
+        .width('100%')
+        .alignItems(HorizontalAlign.Center)
+        .padding(Spacing.s3)
+        .borderRadius(Radius.m)
+        .backgroundColor(this.c().surfaceSunken)
       }
-      .width('100%')
-      .alignItems(VerticalAlign.Top)
-    }, (step: Step) => `${step.n}`)
+    }
   }
 
-  /** "Add <name>?" with the code both screens show. */
+  /** Pair A2: what happened so far, ticked, and what waits for the user. */
+  @Builder
+  checkLine(text: ResourceStr, done: boolean) {
+    Row({ space: Spacing.s2 }) {
+      Stack() {
+        if (done) {
+          InkIcon({ path: IconPaths.check, iconSize: 12, color: this.c().success })
+        }
+      }
+      .width(18)
+      .height(18)
+      .borderRadius(9)
+      .backgroundColor(done ? this.c().successContainer : this.c().accentContainer)
+      Text(text)
+        .fontSize(TypeSize.subhead)
+        .fontColor(done ? this.c().onSurface : this.c().accent)
+    }
+    .accessibilityGroup(true)
+  }
+
+  /**
+   * Flow 7, Pair A2: when a device asks, the request beside the code: what happened so far, the
+   * device, the six digits to compare, Add and Not mine, and what Add means.
+   */
   @Builder
   requestCard() {
-    Column({ space: Spacing.s4 }) {
-      Text($r('app.string.pair_request_title', isolate(this.requestName())))
-        .fontSize(TypeSize.headline)
-        .fontWeight(FontWeights.headline)
-        .fontColor(this.c().onSurface)
-        .id('pairRequestTitle')
-      ConfirmCode({ code: this.requestCode() })
-      Text($r('app.string.pair_request_body', isolate(this.requestName())))
-        .fontSize(TypeSize.callout)
-        .fontColor(this.c().onSurfaceMuted)
-      if (this.answerFailure.length > 0) {
-        Text($r('app.string.pair_answer_failed', this.answerFailure))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().danger)
+    Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
+      if (!this.answersOnly) {
+        Column({ space: Spacing.s3 }) {
+          this.codeColumn()
+        }
+        .constraintSize({ minWidth: 280 })
+        .flexGrow(1)
+        .flexBasis(0)
+        .padding(Spacing.s2)
       }
-      Row({ space: Spacing.s3 }) {
-        Button($r('app.string.pair_dont_add'))
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget)
-          .layoutWeight(1)
-          .onClick(() => this.answer(false))
-          .id('pairDontAdd')
-        Button($r('app.string.pair_add'))
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .height(Size.hitTarget)
-          .layoutWeight(1)
-          .onClick(() => this.answer(true))
-          .id('pairAdd')
+      Column({ space: Spacing.s3 }) {
+        if (!this.answersOnly) {
+          this.checkLine($r('app.string.pair_code_shown'), true)
+          this.checkLine($r('app.string.pair_scanned', isolate(this.requestName())), true)
+          this.checkLine($r('app.string.pair_waiting_confirm'), false)
+        }
+        Column({ space: Spacing.s3 }) {
+          Row({ space: Spacing.s3 }) {
+            InkIcon({ path: IconPaths.device, color: this.c().onSurfaceMuted })
+            Column({ space: 2 }) {
+              Text($r('app.string.pair_request_title', isolate(this.requestName())))
+                .fontSize(TypeSize.headline)
+                .fontWeight(FontWeights.headline)
+                .fontColor(this.c().onSurface)
+                .id('pairRequestTitle')
+              Text(`${platformLabel(this.request === undefined ? '' : this.request.platform)}`)
+                .fontSize(TypeSize.footnote)
+                .fontColor(this.c().onSurfaceMuted)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+          }
+          .width('100%')
+          .accessibilityGroup(true)
+          Text($r('app.string.pair_request_body', isolate(this.requestName())))
+            .fontSize(TypeSize.callout)
+            .fontColor(this.c().onSurfaceMuted)
+          ConfirmCode({ code: this.requestCode() })
+          if (this.answerFailure.length > 0) {
+            Text($r('app.string.pair_answer_failed', this.answerFailure))
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.c().danger)
+          }
+          Row({ space: Spacing.s3 }) {
+            Button($r('app.string.pair_add', isolate(this.requestName())))
+              .fontColor(this.c().onAccent)
+              .backgroundColor(this.c().accent)
+              .height(Size.hitTarget)
+              .layoutWeight(1)
+              .onClick(() => this.answer(true))
+              .id('pairAdd')
+            Button($r('app.string.pair_dont_add'))
+              .fontColor(this.c().accent)
+              .backgroundColor(this.c().accentContainer)
+              .height(Size.hitTarget)
+              .onClick(() => this.answer(false))
+              .id('pairDontAdd')
+          }
+          .width('100%')
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .padding(Spacing.s4)
+        .borderRadius(Radius.l)
+        .border({ width: 2, color: this.c().accent, radius: Radius.l })
+        .backgroundColor(this.c().surfaceRaised)
+        Text($r('app.string.pair_request_note'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
       }
-      .width('100%')
+      .constraintSize({ minWidth: 280 })
+      .flexGrow(1)
+      .flexBasis(0)
+      .alignItems(HorizontalAlign.Start)
+      .padding(Spacing.s2)
     }
     .width('100%')
-    .alignItems(HorizontalAlign.Start)
-    .padding(Spacing.s4)
-    .borderRadius(Radius.l)
-    .backgroundColor(this.c().surfaceRaised)
   }
 
   /** The device was added, or turned away (then with "Get a new code"). */
@@ -464,7 +581,9 @@ export struct PairingPanel {
       scanType: scanCore.ScanType.QR_CODE,
       width: QR_PX,
       height: QR_PX,
-      margin: 1
+      margin: 1,
+      // H: the mark in the middle covers a few modules.
+      level: generateBarcode.ErrorCorrectionLevel.LEVEL_H
     };
     generateBarcode.createBarcode(offer.qrPayload, options).then((pixels: image.PixelMap) => {
       this.qr = pixels;

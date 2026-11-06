@@ -1,0 +1,33 @@
+{
+  "plural": [
+    {
+      "name": "sync_in_step",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا أجهزة متزامنة"
+        },
+        {
+          "quantity": "one",
+          "value": "جهازك متزامن"
+        },
+        {
+          "quantity": "two",
+          "value": "جهازاك متزامنان"
+        },
+        {
+          "quantity": "few",
+          "value": "أجهزتك الـ%d متزامنة"
+        },
+        {
+          "quantity": "many",
+          "value": "أجهزتك الـ%d متزامنة"
+        },
+        {
+          "quantity": "other",
+          "value": "أجهزتك الـ%d متزامنة"
+        }
+      ]
+    }
+  ]
+}

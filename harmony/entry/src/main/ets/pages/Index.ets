@@ -10,6 +10,7 @@ import { DisplaySettings } from '../common/DisplaySettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { FirstRunEnd, FirstRunView } from '../components/FirstRunView';
+import { SyncPick } from '../sync/SyncChoice';
 import { PhoneFrame } from '../components/PhoneFrame';
 import { ReadingFont } from '../design/ReadingFont';
 import { QuickSwitcher } from '../components/SearchView';
@@ -83,6 +84,9 @@ struct Index {
   @State showSync: boolean = false;
   /** 'main', 'join', 'recover', 'libraries' or 'joinLink' inside Sync and devices. */
   @State syncPage: string = 'main';
+  /** Flow 7: the way picked on the first run's "Choose how to sync" ('' when none). */
+  @State syncPickMethod: string = '';
+  @State syncPickProvider: string = '';
   /** M8: the share sheet of the open library (CollabCenter.openShareSheet). */
   @State shareSheet: boolean = false;
   @StorageProp('inkstead.shareSheet') @Watch('onShareSheet') shareSheetRequest: number = 0;
@@ -627,7 +631,14 @@ struct Index {
   @Builder
   content() {
     if (this.showFirstRun) {
-      FirstRunView({ onFinish: (end: FirstRunEnd) => this.finishFirstRun(end) })
+      FirstRunView({
+        onFinish: (end: FirstRunEnd) => this.finishFirstRun(end),
+        onSync: (pick: SyncPick) => {
+          this.syncPickMethod = pick.method;
+          this.syncPickProvider = pick.provider;
+          this.finishFirstRun('sync');
+        }
+      })
     } else if (this.editorShown()) {
       WorkspaceView({
         workspace: this.workspace,
@@ -700,6 +711,8 @@ struct Index {
         Column() {
           SyncSettingsView({
             page: $syncPage,
+            pickMethod: this.syncPickMethod,
+            pickProvider: this.syncPickProvider,
             onBack: () => {
               this.showSync = false;
             },

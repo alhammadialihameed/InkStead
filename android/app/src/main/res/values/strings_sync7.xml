@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Flow 7 (sync) design round: Choose how to sync, Add a device, joining, the status popover and page. -->
+<resources>
+    <string name="sync_option_cloud_unavailable">A few seconds · Not configured in this build</string>
+    <string name="sync_choose_continue_with">Continue with %1$s</string>
+    <string name="sync_choose_connect_server">Connect a server</string>
+    <string name="sync_choose_use_wifi">Use same Wi-Fi only</string>
+    <string name="sync_choose_trial">Start 14 days free</string>
+    <string name="onb_not_now">Not now</string>
+    <string name="sync_last_change">Last sync %1$s</string>
+    <string name="sync_e2e_lower">end-to-end encrypted</string>
+    <string name="sync_options">Options</string>
+    <string name="sync_option_stop_alert">Tell me when sync stops</string>
+    <string name="sync_option_stop_alert_detail">After a day offline with unsent changes</string>
+    <string name="sync_stop_channel">Sync</string>
+    <string name="sync_stop_title">Sync stopped</string>
+    <string name="pair_works_once">Works once, for the next 5 minutes · waiting for a scan…</string>
+    <string name="pair_single_use">Single use · expires in %1$s</string>
+    <string name="pair_scan_with_new">Scan with your new tablet</string>
+    <string name="pair_code_shown">Code shown</string>
+    <string name="pair_scanned">%1$s scanned it</string>
+    <string name="pair_waiting_confirm">Waiting for you to confirm</string>
+    <string name="pair_request_note">Nothing is shared until you tap Add. If someone photographs the code, you will see their tablet here and can refuse it.</string>
+    <string name="pair_step3_detail">Then check that both screens show the same six digits.</string>
+    <string name="sync_detail_connection">Connection</string>
+    <string name="sync_way_server">Own server</string>
+    <string name="sync_way_cloud">Own cloud · %1$s</string>
+    <string name="sync_connection_direct">Direct, on this Wi-Fi</string>
+    <string name="sync_add_device_short">Add device</string>
+    <string name="join_eyebrow">Set up this tablet</string>
+    <string name="join_point_at">Point at the code on your other tablet</string>
+    <string name="join_step3">Check the six digits</string>
+    <string name="join_step3_detail">Both screens show the same code. Tap Add on the other tablet.</string>
+    <string name="join_step_done">Done</string>
+    <plurals name="sync_in_step">
+        <item quantity="one">Your device is in step</item>
+        <item quantity="other">Your %d devices are in step</item>
+    </plurals>
+    <plurals name="sync_stop_text">
+        <item quantity="one">%d change has waited more than a day. Open Sync and devices to see why.</item>
+        <item quantity="other">%d changes have waited more than a day. Open Sync and devices to see why.</item>
+    </plurals>
+</resources>

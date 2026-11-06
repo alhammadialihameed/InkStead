@@ -342,6 +342,20 @@ class AppSettings(private val prefs: SharedPreferences?) {
         write(KEY_READY_CARD, on.toString())
     }
 
+    /** Flow 7, Options: "Tell me when sync stops" (after a day offline with unsent changes). On by default. */
+    var syncStopAlert: Boolean by mutableStateOf(read(KEY_SYNC_STOP_ALERT) != "false")
+        private set
+
+    fun updateSyncStopAlert(on: Boolean) {
+        syncStopAlert = on
+        write(KEY_SYNC_STOP_ALERT, on.toString())
+    }
+
+    /** The last sync time a "sync stopped" notification was posted for, so each stop is told once. */
+    var syncStopNotifiedFor: Long
+        get() = read(KEY_SYNC_STOP_NOTIFIED)?.toLongOrNull() ?: 0L
+        set(value) = write(KEY_SYNC_STOP_NOTIFIED, value.toString())
+
     /** The folder of the sample notebook in this device's library, if it was put there. */
     val sampleFolder: String? get() = read(KEY_SAMPLE)
 
@@ -359,6 +373,8 @@ class AppSettings(private val prefs: SharedPreferences?) {
         private const val KEY_DARK_PAGES = "ui.theme.darkPages"
         private const val KEY_ONBOARDING = "ui.onboarding.completed"
         private const val KEY_READY_CARD = "library.readyCard"
+        private const val KEY_SYNC_STOP_ALERT = "sync.stopAlert"
+        private const val KEY_SYNC_STOP_NOTIFIED = "sync.stopNotified"
         private const val KEY_SAMPLE = "library.sample"
         private const val KEY_FOLDER = "folderView:"
         private const val KEY_STARTUP = "general.openAtStartup"

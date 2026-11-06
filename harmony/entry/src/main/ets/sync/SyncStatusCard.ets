@@ -9,17 +9,31 @@ import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } fro
 import { InkMotion } from '../design/Motion';
 import { statusColor, statusDetail, statusIcon, statusTitleOf } from './SyncText';
 import { TransportChips } from './TransportViews';
+import { DeviceInfo } from 'libinkstead_ohos.so';
+import { platformLabel } from '../core/SyncModel';
+import { providerName } from '../core/LanModel';
+import { IconPaths } from '../design/IconPaths';
+import { orderedDevices, popoverRows, wayOf } from './SyncChoice';
+import { relativeTime } from './SyncText';
+import { checkSyncStop } from './SyncStopNotice';
+
+/** Set by the popover's Add device: Sync and devices opens Add a device at once. */
+export const OPEN_PAIR_KEY: string = 'inkstead.syncOpenPair';
 
 /**
  * The sync status card at the bottom of the sidebar (SYN-12). With sync off it is the old
  * "On this tablet, saved as files" card. With sync on it lists the transports in use (server, same
- * Wi-Fi, a cloud). A tap opens Sync and devices.
+ * Wi-Fi, a cloud). With sync off a tap opens Sync and devices; with sync on it opens the status
+ * popover (flow 7, Status A1): the state, Sync, Connection and Waiting to send, your devices with
+ * when each was last seen, Add device and Sync settings.
  */
 @Component
 export struct SyncStatusCard {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.syncVersion') @Watch('reload') syncVersion: number = 0;
   @State view: SyncView = new SyncView();
+  @State popOpen: boolean = false;
+  @State devices: DeviceInfo[] = [];
   /** True in the sidebar; false gives a plain row for settings lists. */
   @Prop compact: boolean = true;
   onOpen: () => void = () => {
@@ -36,6 +50,9 @@ export struct SyncStatusCard {
 
   reload(): void {
     this.view = SyncCenter.status();
+    if (this.compact) {
+      checkSyncStop(getContext(this), this.view);
+    }
     if (this.shown) {
       this.turnArrows();
     }
@@ -96,12 +113,171 @@ export struct SyncStatusCard {
     .borderRadius(Radius.m)
     .backgroundColor(this.compact ? this.c().surfaceSunken : Color.Transparent)
     .accessibilityGroup(true)
-    .onClick(() => this.onOpen())
+    .onClick(() => {
+      if (this.compact && this.view.isOn()) {
+        this.devices = SyncCenter.devices();
+        this.popOpen = true;
+      } else {
+        this.onOpen();
+      }
+    })
+    .bindPopup(this.popOpen, {
+      builder: this.popover(),
+      placement: Placement.RightBottom,
+      enableArrow: true,
+      popupColor: this.c().surfaceRaised,
+      onStateChange: (e) => {
+        if (!e.isVisible) {
+          this.popOpen = false;
+        }
+      }
+    })
     .onAppear(() => {
       this.shown = true;
       this.turnArrows();
     })
     .id('syncStatusCard')
+  }
+
+  @Builder
+  popover() {
+    Column({ space: Spacing.s2 }) {
+      Row({ space: Spacing.s3 }) {
+        Stack() {
+          InkIcon({ path: statusIcon(this.kind()), iconSize: 20, color: statusColor(this.kind(), this.c()) })
+        }
+        .width(36)
+        .height(36)
+        .borderRadius(Radius.s)
+        .backgroundColor(this.kind() === 'upToDate' ? this.c().successContainer : this.c().surfaceSunken)
+        Column({ space: 2 }) {
+          Text(statusTitleOf(this.view))
+            .fontSize(TypeSize.callout)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.c().onSurface)
+          Text(statusDetail(this.view))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+      }
+      .width('100%')
+      .accessibilityGroup(true)
+      Divider().color(this.c().outline)
+      ForEach(popoverRows(this.view), (row: string) => {
+        Row() {
+          Text(this.rowLabel(row))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurfaceMuted)
+            .layoutWeight(1)
+          Text(this.rowValue(row))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurface)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .width('100%')
+        .accessibilityGroup(true)
+      }, (row: string) => row)
+      Divider().color(this.c().outline)
+      Text($r('app.string.sync_your_devices'))
+        .fontSize(TypeSize.caption)
+        .fontWeight(FontWeights.caption)
+        .fontColor(this.c().onSurfaceMuted)
+      ForEach(orderedDevices(this.devices), (d: DeviceInfo) => {
+        Row({ space: Spacing.s3 }) {
+          InkIcon({ path: IconPaths.device, iconSize: 18, color: d.thisDevice ? this.c().accent : this.c().onSurfaceMuted })
+          Column({ space: 2 }) {
+            Text(d.name)
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.c().onSurface)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+            Text(platformLabel(d.platform))
+              .fontSize(TypeSize.caption)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          Text(d.thisDevice ? $r('app.string.device_this') :
+            (Number(d.lastSeenMs) > 0 ? relativeTime(Number(d.lastSeenMs)) : '-'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(d.thisDevice ? this.c().accent : this.c().onSurfaceMuted)
+        }
+        .width('100%')
+        .accessibilityGroup(true)
+      }, (d: DeviceInfo) => `${d.id}|${d.lastSeenMs}`)
+      Row({ space: Spacing.s2 }) {
+        Button($r('app.string.sync_add_device_short'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurface)
+          .backgroundColor(this.c().surfaceSunken)
+          .height(Size.hitTarget)
+          .layoutWeight(1)
+          .onClick(() => {
+            this.popOpen = false;
+            AppStorage.setOrCreate(OPEN_PAIR_KEY, true);
+            this.onOpen();
+          })
+          .id('syncPopoverAddDevice')
+        Button($r('app.string.sync_settings_button'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurface)
+          .backgroundColor(this.c().surfaceSunken)
+          .height(Size.hitTarget)
+          .layoutWeight(1)
+          .onClick(() => {
+            this.popOpen = false;
+            this.onOpen();
+          })
+          .id('syncPopoverSettings')
+      }
+      .width('100%')
+      .padding({ top: Spacing.s2 })
+    }
+    .width(340)
+    .padding(Spacing.s4)
+    .alignItems(HorizontalAlign.Start)
+    .id('syncPopover')
+  }
+
+  private rowLabel(row: string): ResourceStr {
+    if (row === 'sync') {
+      return $r('app.string.sync_row_sync');
+    }
+    if (row === 'connection') {
+      return $r('app.string.sync_connection_row');
+    }
+    return $r('app.string.sync_waiting_row');
+  }
+
+  private rowValue(row: string): ResourceStr {
+    const way = wayOf(this.view);
+    if (row === 'sync') {
+      if (way === 'server') {
+        return $r('app.string.sync_way_server');
+      }
+      if (way === 'cloud') {
+        return $r('app.string.sync_way_cloud', this.cloudName());
+      }
+      return $r('app.string.choose_lan');
+    }
+    if (row === 'connection') {
+      if (way === 'server') {
+        return this.view.uses('server') ? `\u2066${hostOf(this.view.server)}\u2069` : $r('app.string.sync_unreachable');
+      }
+      if (way === 'cloud') {
+        return this.cloudName();
+      }
+      return $r('app.string.sync_connection_direct');
+    }
+    return this.view.pending > 0 ? `${this.view.pending}` : $r('app.string.sync_nothing');
+  }
+
+  private cloudName(): string {
+    const p = ['googledrive', 'onedrive', 'dropbox'].find((t: string) => this.view.uses(t));
+    return p === undefined ? '' : providerName(p);
   }
 
   private kind(): string {
@@ -111,6 +287,13 @@ export struct SyncStatusCard {
   private c(): ThemeColors {
     return inkColors(this.colorMode);
   }
+}
+
+/** "sync.example.org" for "https://sync.example.org/". */
+function hostOf(server: string): string {
+  const rest = server.indexOf('://') >= 0 ? server.substring(server.indexOf('://') + 3) : server;
+  const slash = rest.indexOf('/');
+  return slash >= 0 ? rest.substring(0, slash) : rest;
 }
 
 /** One turn of the syncing arrows. */

@@ -10,6 +10,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -62,6 +63,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -80,6 +83,9 @@ import org.inkstead.app.library.CloudProvider
 import org.inkstead.app.library.DeviceInfo
 import org.inkstead.app.library.SYNC_PLATFORM
 import org.inkstead.app.library.SyncText
+import org.inkstead.app.library.SyncWays
+import org.inkstead.app.library.SyncMethod
+import org.inkstead.app.library.SyncPick
 import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.app.ui.isolate
 import org.inkstead.app.sync.CloudConfig
@@ -105,6 +111,8 @@ fun SyncSettingsScreen(
     openAddDevice: Boolean = false,
     /** M8: opens the share sheet of this library; null when this build has no sharing. */
     onShareLibrary: (() -> Unit)? = null,
+    /** Flow 7: the way picked on the first run's "Choose how to sync", opened ready to finish. */
+    startPick: SyncPick? = null,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
@@ -138,7 +146,7 @@ fun SyncSettingsScreen(
                         stringResource(
                             when (page) {
                                 SyncPage.Main -> R.string.settings_sync_and_devices
-                                SyncPage.Join -> R.string.join_title
+                                SyncPage.Join -> R.string.sync_join_title
                                 SyncPage.Recover -> R.string.recover_title
                             },
                         ),
@@ -163,7 +171,7 @@ fun SyncSettingsScreen(
         Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = if ((page == SyncPage.Main && status.isOn) || page == SyncPage.Join) 960.dp else 640.dp)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
@@ -186,6 +194,7 @@ fun SyncSettingsScreen(
                     } else {
                         SyncOff(
                             repository = repository,
+                            startPick = startPick,
                             onEnabled = { code -> recovery = code },
                             onJoin = { page = SyncPage.Join },
                             onRecover = { page = SyncPage.Recover },
@@ -221,6 +230,7 @@ fun SyncSettingsScreen(
 @Composable
 private fun SyncOff(
     repository: InkRepository,
+    startPick: SyncPick?,
     onEnabled: (recoveryCode: String?) -> Unit,
     onJoin: () -> Unit,
     onRecover: () -> Unit,
@@ -233,7 +243,7 @@ private fun SyncOff(
     var working by remember { mutableStateOf(false) }
     var tried by remember { mutableStateOf(false) }
     val url = SyncText.normalizeServer(server)
-    var method by rememberSaveable { mutableStateOf(SyncMethod.Server) }
+    var method by rememberSaveable { mutableStateOf(startPick?.method ?: SyncMethod.Server) }
 
     // design/sync.md: "Sync is off", the ways to sync for a first device, then the other device.
     Card {
@@ -247,7 +257,7 @@ private fun SyncOff(
     }
     SectionTitle(stringResource(R.string.sync_first_device))
     ChooseHowToSync(method, onSelect = { method = it })
-    SyncMethodPanel(method, repository, onEnabled, onFailed)
+    SyncMethodPanel(method, repository, onEnabled, onFailed, signInWith = startPick?.provider)
     if (method == SyncMethod.Server) Card {
         Column(Modifier.padding(Spacing.s4)) {
             Text(stringResource(R.string.sync_turn_on), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
@@ -344,24 +354,61 @@ private fun SyncOn(
         }
     }
 
-    // The status card, as in the design: state, last change, how many devices, encryption.
-    Card {
-        Row(Modifier.padding(Spacing.s4), verticalAlignment = Alignment.Top) {
-            Icon(painterResource(syncIcon(status)), contentDescription = null, tint = syncTint(status), modifier = Modifier.size(28.dp))
-            Column(Modifier.padding(start = Spacing.s3)) {
-                Text(syncTitle(status), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
-                Text(syncDetail(status, now), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-                Spacer(Modifier.height(Spacing.s2))
-                Text(
-                    pluralStringResource(R.plurals.sync_device_count, status.deviceCount, status.deviceCount),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink.onSurface,
-                )
-                Text(
-                    transportsSummary(status) + " · " + stringResource(R.string.sync_e2e),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ink.onSurfaceMuted,
-                )
+    val settings = org.inkstead.app.ui.LocalAppSettings.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wide = maxWidth >= 720.dp
+        Column {
+            // The status card (flow 7, the status board): state, last sync, devices in step, the way, the diagram.
+            SyncStatusHero(status, devices, now, wide)
+
+            val ordered = SyncWays.ordered(devices)
+            val devicesPart: @Composable (Modifier) -> Unit = { m ->
+                Column(m) {
+                    SectionTitle(stringResource(R.string.sync_devices))
+                    Card {
+                        ordered.forEachIndexed { i, device ->
+                            if (i > 0) HorizontalDivider(color = ink.outline)
+                            DeviceListRow(device, now) {
+                                if (!device.thisDevice) {
+                                    TextButton(onClick = { revoke = device }, modifier = Modifier.testTag("revoke-${device.id}")) {
+                                        Text(stringResource(R.string.sync_revoke), color = ink.danger)
+                                    }
+                                }
+                            }
+                        }
+                        if (ordered.isNotEmpty()) HorizontalDivider(color = ink.outline)
+                        NavRow(R.drawable.ic_plus, stringResource(R.string.sync_add_device), null, onAddDevice, "syncAddDeviceRow")
+                    }
+                }
+            }
+            val optionsPart: @Composable (Modifier) -> Unit = { m ->
+                Column(m) {
+                    SectionTitle(stringResource(R.string.sync_options))
+                    Card {
+                        if (settings != null) {
+                            OptionSwitchRow(
+                                title = stringResource(R.string.sync_option_stop_alert),
+                                detail = stringResource(R.string.sync_option_stop_alert_detail),
+                                checked = settings.syncStopAlert,
+                                tag = "syncStopAlert",
+                                onChange = settings::updateSyncStopAlert,
+                            )
+                            HorizontalDivider(color = ink.outline)
+                        }
+                        NavRow(R.drawable.ic_lock, stringResource(R.string.sync_show_recovery), stringResource(R.string.sync_show_recovery_detail), onRecovery, "syncShowRecovery")
+                        HorizontalDivider(color = ink.outline)
+                        NavRow(R.drawable.ic_info, stringResource(R.string.diag_title), stringResource(R.string.sync_diagnostics_detail), onDiagnostics, "syncDiagnostics")
+                    }
+                }
+            }
+            if (wide) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                    devicesPart(Modifier.weight(1f))
+                    optionsPart(Modifier.weight(1f))
+                }
+            } else {
+                devicesPart(Modifier.fillMaxWidth())
+                optionsPart(Modifier.fillMaxWidth())
             }
         }
     }
@@ -380,29 +427,6 @@ private fun SyncOn(
                 tag = "syncShareLibrary",
             )
         }
-    }
-
-    SectionTitle(stringResource(R.string.sync_devices))
-    Card {
-        devices.forEachIndexed { i, device ->
-            if (i > 0) HorizontalDivider(color = ink.outline)
-            DeviceRow(device, now) {
-                if (!device.thisDevice) {
-                    TextButton(onClick = { revoke = device }, modifier = Modifier.testTag("revoke-${device.id}")) {
-                        Text(stringResource(R.string.sync_revoke), color = ink.danger)
-                    }
-                }
-            }
-        }
-        if (devices.isNotEmpty()) HorizontalDivider(color = ink.outline)
-        NavRow(R.drawable.ic_plus, stringResource(R.string.sync_add_device), null, onAddDevice, "syncAddDeviceRow")
-    }
-
-    Spacer(Modifier.height(Spacing.s4))
-    Card {
-        NavRow(R.drawable.ic_lock, stringResource(R.string.sync_show_recovery), stringResource(R.string.sync_show_recovery_detail), onRecovery, "syncShowRecovery")
-        HorizontalDivider(color = ink.outline)
-        NavRow(R.drawable.ic_info, stringResource(R.string.diag_title), stringResource(R.string.sync_diagnostics_detail), onDiagnostics, "syncDiagnostics")
     }
 
     Spacer(Modifier.height(Spacing.s4))
@@ -553,146 +577,195 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
         if (!typing && !permitted && !denied) request.launch(Manifest.permission.CAMERA)
     }
 
-    Text(stringResource(R.string.join_detail), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
-    Spacer(Modifier.height(Spacing.s4))
     val waiting = joining
     val failure = joinError
-    if (failure != null && !connecting && !added && waiting == null) {
-        val text = when (org.inkstead.app.library.SyncErrors.kind(failure.message)) {
-            org.inkstead.app.library.SyncErrors.Kind.CodeExpired -> stringResource(R.string.join_code_expired)
-            org.inkstead.app.library.SyncErrors.Kind.Other ->
-                org.inkstead.app.library.SyncErrors.clean(failure.message)?.let { stringResource(R.string.sync_failed, it) }
-                    ?: stringResource(R.string.sync_failed_unknown)
-        }
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = ink.danger,
-            modifier = Modifier.padding(bottom = Spacing.s3).testTag("joinError"),
-        )
-    }
-    if (connecting || added) {
-        Card {
-            Column(Modifier.fillMaxWidth().padding(Spacing.s6), horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator()
-                Spacer(Modifier.height(Spacing.s3))
-                if (added) {
-                    Text(stringResource(R.string.join_working), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
-                    Text(stringResource(R.string.join_working_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-                } else {
-                    Text(stringResource(R.string.join_connecting), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+    // Flow 7, the join board: the camera (or where the join stands) beside the steps, which
+    // tick as they happen.
+    val left: @Composable (Modifier) -> Unit = { m ->
+        Column(m) {
+            if (failure != null && !connecting && !added && waiting == null) {
+                val text = when (org.inkstead.app.library.SyncErrors.kind(failure.message)) {
+                    org.inkstead.app.library.SyncErrors.Kind.CodeExpired -> stringResource(R.string.join_code_expired)
+                    org.inkstead.app.library.SyncErrors.Kind.Other ->
+                        org.inkstead.app.library.SyncErrors.clean(failure.message)?.let { stringResource(R.string.sync_failed, it) }
+                            ?: stringResource(R.string.sync_failed_unknown)
                 }
-            }
-        }
-        return
-    }
-    if (waiting != null) {
-        Card {
-            Column(Modifier.fillMaxWidth().padding(Spacing.s6).testTag("joinCheck"), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.join_check_title), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
-                Spacer(Modifier.height(Spacing.s4))
-                ConfirmCodeText(waiting.confirmCode)
-                Spacer(Modifier.height(Spacing.s4))
                 Text(
-                    stringResource(R.string.join_check_detail),
+                    text,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = ink.onSurfaceMuted,
-                    textAlign = TextAlign.Center,
+                    color = ink.danger,
+                    modifier = Modifier.padding(bottom = Spacing.s3).testTag("joinError"),
                 )
+            }
+            when {
+                connecting || added -> Card {
+                    Column(Modifier.fillMaxWidth().padding(Spacing.s6), horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator()
+                        Spacer(Modifier.height(Spacing.s3))
+                        if (added) {
+                            Text(stringResource(R.string.join_working), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+                            Text(stringResource(R.string.join_working_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                        } else {
+                            Text(stringResource(R.string.join_connecting), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+                        }
+                    }
+                }
+                waiting != null -> Card {
+                    Column(Modifier.fillMaxWidth().padding(Spacing.s6).testTag("joinCheck"), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(R.string.join_check_title), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+                        Spacer(Modifier.height(Spacing.s4))
+                        DigitBoxes(waiting.confirmCode)
+                        Spacer(Modifier.height(Spacing.s4))
+                        Text(
+                            stringResource(R.string.join_check_detail),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ink.onSurfaceMuted,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(Spacing.s4))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Text(
+                                stringResource(R.string.pair_waiting),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ink.onSurfaceMuted,
+                                modifier = Modifier.padding(start = Spacing.s2),
+                            )
+                        }
+                        Spacer(Modifier.height(Spacing.s3))
+                        OutlinedButton(onClick = ::cancel, modifier = Modifier.testTag("joinCancel")) { Text(stringResource(R.string.cancel)) }
+                    }
+                }
+                !typing -> {
+                    Surface(
+                        color = JOIN_CAMERA_BACKGROUND,
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(MaterialTheme.shapes.large).testTag("joinFinder"),
+                    ) {
+                        if (permitted) {
+                            Box {
+                                key(scanRound) {
+                                    QrScanner(
+                                        onCode = { text ->
+                                            val offer = SyncText.normalizeCode(text)
+                                            if (SyncText.isQrPayload(offer)) join(offer, null)
+                                        },
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                                Text(
+                                    stringResource(R.string.join_point_at),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = androidx.compose.ui.graphics.Color.White,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(Spacing.s4),
+                                )
+                            }
+                        } else {
+                            Column(Modifier.padding(Spacing.s6), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = androidx.compose.ui.graphics.Color.White)
+                                Spacer(Modifier.height(Spacing.s2))
+                                Text(stringResource(R.string.join_camera_denied), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                                TextButton(onClick = { request.launch(Manifest.permission.CAMERA) }) { Text(stringResource(R.string.join_allow_camera), color = androidx.compose.ui.graphics.Color.White) }
+                            }
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = Spacing.s2).semantics(mergeDescendants = true) {},
+                    ) {
+                        Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(14.dp))
+                        Text(
+                            stringResource(R.string.join_camera_only),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ink.onSurfaceMuted,
+                            modifier = Modifier.padding(start = Spacing.s1),
+                        )
+                    }
+                }
+                else -> Card {
+                    Column(Modifier.padding(Spacing.s4)) {
+                        val normalized = SyncText.normalizeCode(code)
+                        val needsServer = !SyncText.isQrPayload(normalized)
+                        val url = SyncText.normalizeServer(server)
+                        OutlinedTextField(
+                            value = code,
+                            onValueChange = { code = it },
+                            label = { Text(stringResource(R.string.join_code_label)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+                            modifier = Modifier.fillMaxWidth().testTag("joinCode"),
+                        )
+                        if (needsServer) {
+                            Spacer(Modifier.height(Spacing.s2))
+                            OutlinedTextField(
+                                value = server,
+                                onValueChange = { server = it },
+                                label = { Text(stringResource(R.string.sync_server_label)) },
+                                placeholder = { Text(stringResource(R.string.sync_server_placeholder)) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                                modifier = Modifier.fillMaxWidth().testTag("joinServer"),
+                            )
+                        }
+                        Spacer(Modifier.height(Spacing.s3))
+                        Button(
+                            onClick = { join(normalized, if (needsServer) url else null) },
+                            enabled = normalized.isNotEmpty() && (!needsServer || url != null),
+                            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                            modifier = Modifier.testTag("joinPair"),
+                        ) { Text(stringResource(R.string.join_button)) }
+                    }
+                }
+            }
+        }
+    }
+    val right: @Composable (Modifier) -> Unit = { m ->
+        Column(m) {
+            Text(stringResource(R.string.join_eyebrow), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            Spacer(Modifier.height(Spacing.s2))
+            Text(
+                stringResource(R.string.join_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = ink.onSurface,
+                modifier = Modifier.semantics { heading() },
+            )
+            Spacer(Modifier.height(Spacing.s1))
+            Text(stringResource(R.string.join_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+            Spacer(Modifier.height(Spacing.s4))
+            val read = connecting || waiting != null || added
+            TickStep(1, stringResource(R.string.join_step1), stringResource(R.string.join_step1_detail), done = true)
+            TickStep(2, stringResource(R.string.join_step2), stringResource(R.string.join_step2_detail), done = read)
+            TickStep(3, stringResource(R.string.join_step3), stringResource(R.string.join_step3_detail), done = added)
+            Spacer(Modifier.height(Spacing.s3))
+            DeviceNameField(name, { name = it }, "joinDeviceName")
+            if (!typing) {
+                TextButton(onClick = { typing = true }, modifier = Modifier.testTag("joinType")) {
+                    Icon(painterResource(R.drawable.ic_kb_keyboard), contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(Spacing.s2))
+                    Text(stringResource(R.string.join_type_instead))
+                }
+            } else if (camera) {
+                TextButton(onClick = { typing = false }) { Text(stringResource(R.string.join_scan_instead)) }
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 600.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6), verticalAlignment = Alignment.Top) {
+                left(Modifier.weight(1f))
+                right(Modifier.weight(1f))
+            }
+        } else {
+            Column {
+                right(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(Spacing.s4))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Text(
-                        stringResource(R.string.pair_waiting),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ink.onSurfaceMuted,
-                        modifier = Modifier.padding(start = Spacing.s2),
-                    )
-                }
-                Spacer(Modifier.height(Spacing.s3))
-                OutlinedButton(onClick = ::cancel, modifier = Modifier.testTag("joinCancel")) { Text(stringResource(R.string.cancel)) }
+                left(Modifier.fillMaxWidth())
             }
-        }
-        return
-    }
-    if (!typing) {
-        Step(1, stringResource(R.string.join_step1), stringResource(R.string.join_step1_detail))
-        Step(2, stringResource(R.string.join_step2), stringResource(R.string.join_step2_detail))
-        Spacer(Modifier.height(Spacing.s3))
-        Surface(
-            color = ink.surfaceSunken,
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(MaterialTheme.shapes.large).testTag("joinFinder"),
-        ) {
-            if (permitted) {
-                key(scanRound) {
-                    QrScanner(
-                        onCode = { text ->
-                            val offer = SyncText.normalizeCode(text)
-                            if (SyncText.isQrPayload(offer)) join(offer, null)
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            } else {
-                Column(Modifier.padding(Spacing.s6), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = ink.onSurfaceMuted)
-                    Spacer(Modifier.height(Spacing.s2))
-                    Text(stringResource(R.string.join_camera_denied), color = ink.onSurface, style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { request.launch(Manifest.permission.CAMERA) }) { Text(stringResource(R.string.join_allow_camera)) }
-                }
-            }
-        }
-        Text(
-            stringResource(R.string.join_camera_only),
-            style = MaterialTheme.typography.bodySmall,
-            color = ink.onSurfaceMuted,
-            modifier = Modifier.padding(top = Spacing.s2),
-        )
-        Spacer(Modifier.height(Spacing.s3))
-        DeviceNameField(name, { name = it }, "joinDeviceName")
-        TextButton(onClick = { typing = true }, modifier = Modifier.testTag("joinType")) { Text(stringResource(R.string.join_type_instead)) }
-    } else {
-        Card {
-            Column(Modifier.padding(Spacing.s4)) {
-                val normalized = SyncText.normalizeCode(code)
-                val needsServer = !SyncText.isQrPayload(normalized)
-                val url = SyncText.normalizeServer(server)
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = it },
-                    label = { Text(stringResource(R.string.join_code_label)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
-                    modifier = Modifier.fillMaxWidth().testTag("joinCode"),
-                )
-                if (needsServer) {
-                    Spacer(Modifier.height(Spacing.s2))
-                    OutlinedTextField(
-                        value = server,
-                        onValueChange = { server = it },
-                        label = { Text(stringResource(R.string.sync_server_label)) },
-                        placeholder = { Text(stringResource(R.string.sync_server_placeholder)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                        modifier = Modifier.fillMaxWidth().testTag("joinServer"),
-                    )
-                }
-                Spacer(Modifier.height(Spacing.s2))
-                DeviceNameField(name, { name = it }, "joinDeviceName")
-                Spacer(Modifier.height(Spacing.s3))
-                Button(
-                    onClick = { join(normalized, if (needsServer) url else null) },
-                    enabled = normalized.isNotEmpty() && (!needsServer || url != null),
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("joinPair"),
-                ) { Text(stringResource(R.string.join_button)) }
-            }
-        }
-        if (camera) {
-            TextButton(onClick = { typing = false }) { Text(stringResource(R.string.join_scan_instead)) }
         }
     }
+    if (connecting || added || waiting != null) return
     Text(
         stringResource(R.string.join_existing),
         style = MaterialTheme.typography.bodySmall,
@@ -701,6 +774,35 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
     )
     JoinThroughCloud(repository, onSignedIn = ::joinThroughCloud, onFailed = onFailed)
 }
+
+/** A numbered step that turns into a tick once it has happened (the join board). */
+@Composable
+private fun TickStep(number: Int, title: String, detail: String, done: Boolean) {
+    val ink = LocalInkColors.current
+    Row(Modifier.padding(vertical = Spacing.s1).semantics(mergeDescendants = true) {}) {
+        Surface(
+            color = if (done) ink.accent else ink.accentContainer,
+            contentColor = if (done) ink.onAccent else ink.onAccentContainer,
+            shape = MaterialTheme.shapes.extraLarge,
+            modifier = Modifier.size(24.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                if (done) {
+                    Icon(painterResource(R.drawable.ic_check), contentDescription = stringResource(R.string.join_step_done), modifier = Modifier.size(14.dp))
+                } else {
+                    Text(number.toString(), style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        Column(Modifier.padding(start = Spacing.s3)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        }
+    }
+}
+
+/** The dark frame behind the camera, as on the board, in both themes. */
+private val JOIN_CAMERA_BACKGROUND = androidx.compose.ui.graphics.Color(0xFF1E2426)
 
 /** The name other devices show for this one, as in the Turn on sync form. */
 @Composable
