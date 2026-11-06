@@ -48,6 +48,9 @@ export class BlockPictureData {
   /** Base block: a few rows of the first view, already as text. */
   rows: PictureLine[] = [];
   caption: string = '';
+  /** A chip of the note's property line (flow 3): its colors; the label is the title. */
+  chipBg: string = '';
+  chipFg: string = '';
 
   constructor(colors: ThemeColors) {
     this.colors = colors;
@@ -193,9 +196,26 @@ export function inkPicture(d: BlockPictureData) {
     .backgroundColor(d.colors.page)
 }
 
+/** One chip of the property line under the note's title (flow 3, Write A1). */
+@Builder
+export function chipPicture(d: BlockPictureData) {
+  Text(d.title)
+    .fontSize(TypeSize.caption)
+    .fontWeight(FontWeights.title)
+    .fontColor(d.chipFg)
+    .maxLines(1)
+    .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+    .constraintSize({ minHeight: 24, maxWidth: d.width })
+    .borderRadius(7)
+    .backgroundColor(d.chipBg)
+    .direction(Direction.Auto)
+}
+
 @Builder
 export function blockPicture(d: BlockPictureData) {
-  if (d.kind === 'callout') {
+  if (d.kind === 'chip') {
+    chipPicture(d)
+  } else if (d.kind === 'callout') {
     calloutPicture(d)
   } else if (d.kind === 'columns') {
     columnsPicture(d)

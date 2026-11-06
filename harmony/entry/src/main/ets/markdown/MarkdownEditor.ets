@@ -65,8 +65,17 @@ import { KIcons } from '../knowledge/KnowledgeIcons';
 import { Knowledge, parseNaturalDate } from '../knowledge/KnowledgeCore';
 import { KnowledgeKeys, settingBool, settingString } from '../knowledge/KnowledgeSettings';
 import { TemplatePicker } from '../knowledge/TemplatePicker';
-import { isoOfMs, langOf, shortDateLabel } from '../knowledge/Dates';
-import { diffText, isChecklist, lineBounds, lineOfOffset, TextChange, toggleChecklistLine } from '../knowledge/TextEdits';
+import { formatMoment, isoOfMs, langOf, msOf, shortDateLabel } from '../knowledge/Dates';
+import {
+  diffText,
+  isChecklist,
+  lineBounds,
+  lineOfOffset,
+  setFrontmatterLine,
+  setFrontmatterValue,
+  TextChange,
+  toggleChecklistLine
+} from '../knowledge/TextEdits';
 import { PresentationView } from '../slides/PresentationView';
 import { TaskDatePicker } from '../tasks/TaskDatePicker';
 import { formatFields, parseTaskLine, ParsedTask, rewriteTaskLine, toggleTaskLine } from '../tasks/TaskLine';
@@ -94,6 +103,10 @@ import { Announcer } from '../common/Accessibility';
 import { cardMarkInfo, cardMarkLine, hasWarning, noteCardMarks } from '../study/CardMarks';
 import { Study } from '../study/StudyCore';
 import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
+import { photoAccessHelper } from '@kit.MediaLibraryKit';
+import { parseDate, statusColors } from '../knowledge/Flow3Logic';
+import { cleanTag, cycleStatus, PropChip, propertyChips, withTag } from './PropertyLine';
+import { LineChip } from './LiveBlocks';
 
 const RESTYLE_DELAY_MS = 150;
 /** AppStorage key: the next note opened shows its graph (set when opened from the graph). */
@@ -191,6 +204,19 @@ const MORE_FORMATS: FormatAction[] = [
   new FormatAction('numbered', '1.', $r('app.string.fmt_numbered'))
 ];
 
+/** A picked photo's name without its extension ("IMG_2041"), for the copy next to the note. */
+function pickedName(uri: string): string {
+  let name = uri.substring(uri.lastIndexOf('/') + 1);
+  try {
+    name = decodeURIComponent(name);
+  } catch (e) {
+    // Keep it as it is.
+  }
+  const dot = name.lastIndexOf('.');
+  const base = (dot > 0 ? name.substring(0, dot) : name).replace(/[\\/:*?"<>|#\[\]]/g, ' ').trim();
+  return base.length > 0 ? base : `Image ${Date.now()}`;
+}
+
 /** The level of a heading line ("## A" is 2), 0 for any other line. */
 function headingLevelOf(line: string): number {
   let n = 0;
@@ -240,6 +266,10 @@ export struct MarkdownEditor {
   @State infoOpen: boolean = false;
   @State infoSheet: boolean = false;
   @State props: NoteProperty[] = [];
+  /** Flow 3: the properties as chips under the title. */
+  @State chipItems: PropChip[] = [];
+  /** When the note was made (Note info), 0 when unknown. */
+  @State createdMs: number = 0;
   @State outlineEntries: OutlineEntry[] = [];
   @State infoStats: NoteStats = new NoteStats();
   @State pickerItems: LibraryItem[] = [];
@@ -305,6 +335,7 @@ export struct MarkdownEditor {
 
   aboutToAppear(): void {
     this.session.onSaved = () => Announcer.saved(getContext(this));
+    this.live.onChip = (index: number) => this.tapChip(index);
     try {
       this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
     } catch (e) {
@@ -365,6 +396,11 @@ export struct MarkdownEditor {
     this.loaded = this.session.open(lib, this.notePath);
     this.title = this.session.title;
     this.contextLine = folderOf(this.session.path);
+    try {
+      this.createdMs = LibraryApi.of(getContext(this)).item(this.session.path).createdMs;
+    } catch (e) {
+      this.createdMs = 0;
+    }
     this.mode = AppSettings.viewFor(this.notePath);
     this.pickerOpen = false;
     this.resumeCaret = -1;
@@ -411,8 +447,10 @@ export struct MarkdownEditor {
                 .layoutWeight(1)
                 .textAlign(TextAlign.Center)
             } else {
-              if (this.mode !== 'source' && this.props.length > 0) {
-                this.propertiesBlock()
+              // Flow 3: in the live view the chips sit in the text under the title; the reading view
+              // (and a live view that draws no blocks) shows them above.
+              if (this.chipItems.length > 0 && (this.mode === 'reading' || (this.mode === 'live' && !this.live.enabled))) {
+                this.chipRow()
               }
               if (this.mode === 'reading') {
                 this.readingView()
@@ -786,35 +824,32 @@ export struct MarkdownEditor {
 
   // Body
 
+  /** The properties as a line of chips (flow 3, Write A1): the status moves on when tapped. */
   @Builder
-  propertiesBlock() {
-    Column({ space: Spacing.s1 }) {
-      ForEach(this.props, (p: NoteProperty) => {
-        Row({ space: Spacing.s3 }) {
-          Text(p.key)
-            .fontSize(TypeSize.footnote)
-            .fontColor(this.c().onSurfaceMuted)
-            .width(120)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text(propertyText(p))
-            .fontSize(TypeSize.footnote)
-            .fontColor(p.key === 'tags' ? this.c().accent : this.c().onSurface)
-            .layoutWeight(1)
-            .maxLines(2)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-        }
-        .width('100%')
-      }, (p: NoteProperty) => `${p.key}=${p.value}`)
+  chipRow() {
+    Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(6), cross: LengthMetrics.vp(6) } }) {
+      ForEach(this.chipItems, (chip: PropChip, i: number) => {
+        Text(this.chipLabel(chip))
+          .fontSize(TypeSize.caption)
+          .fontWeight(FontWeights.title)
+          .fontColor(this.chipColors(chip)[1])
+          .maxLines(1)
+          .padding(edges(8, 8, 3, 3))
+          .constraintSize({ minHeight: 24 })
+          .borderRadius(7)
+          .backgroundColor(this.chipColors(chip)[0])
+          .responseRegion({ x: 0, y: -10, width: '100%', height: 44 })
+          .accessibilityText(`${chip.key}: ${this.chipLabel(chip)}`)
+          .accessibilityDescription(chip.kind === 'status' ? $r('app.string.f3_status_cycle') :
+            $r('app.string.f3_props_edit'))
+          .onClick(() => this.tapChip(i))
+          .id(chip.kind === 'status' ? 'statusChip' : `propChip-${i}`)
+      }, (chip: PropChip, i: number) => `${i}:${chip.key}=${chip.value}`)
     }
     .width('100%')
     .constraintSize({ maxWidth: READABLE_WIDTH })
-    .padding(Spacing.s3)
-    .margin(edges(Spacing.s4, Spacing.s4, Spacing.s3, 0))
-    .borderRadius(Radius.m)
-    .backgroundColor(this.c().surfaceSunken)
-    .accessibilityText($r('app.string.properties'))
-    .id('propertiesBlock')
+    .padding(edges(Spacing.s6, Spacing.s6, Spacing.s3, Spacing.s1))
+    .id('propertyChips')
   }
 
   @Builder
@@ -1007,7 +1042,13 @@ export struct MarkdownEditor {
     if (InkBlockHost.canCreate()) {
       this.barDivider()
       this.iconButton(KIcons.ink, $r('app.string.kn_insert_ink'), 'fmt-ink', () => this.insertBlock('ink'), false)
+    } else {
+      this.barDivider()
     }
+    // Flow 3: an image from the photo picker, copied next to the note and embedded.
+    this.iconButton(IconPaths.image, $r('app.string.f3_insert_image'), 'fmt-image', () => {
+      this.pickImage();
+    }, false)
     if (this.dateHint.length > 0 || this.caretTask || this.caretInCode) {
       this.barDivider()
     }
@@ -1269,6 +1310,9 @@ export struct MarkdownEditor {
       properties: this.props,
       outlineEntries: this.outlineEntries,
       stats: this.infoStats,
+      createdMs: this.createdMs,
+      onAddProperty: (key: string, value: string) => this.addProperty(key, value),
+      onAddTag: (tag: string) => this.addTag(tag),
       onEditYaml: () => {
         this.infoSheet = false;
         this.infoOpen = false;
@@ -1368,7 +1412,7 @@ export struct MarkdownEditor {
   private refresh(fromLoad: boolean): void {
     const text = this.session.text;
     this.spans = markdownSpans(text);
-    this.props = noteProperties(text);
+    this.readProps(text);
     this.outlineEntries = outlineOf(text, this.spans);
     this.infoStats = noteStats(text, this.spans, this.props);
     this.canUndo = this.session.canUndo();
@@ -1822,7 +1866,7 @@ export struct MarkdownEditor {
     const selEnd = sel[1];
     const text = this.session.text;
     this.spans = markdownSpans(text);
-    this.props = noteProperties(text);
+    this.readProps(text);
     this.outlineEntries = outlineOf(text, this.spans);
     this.infoStats = noteStats(text, this.spans, this.props);
     this.canUndo = this.session.canUndo();
@@ -2212,6 +2256,11 @@ export struct MarkdownEditor {
     if (file.length === 0) {
       return;
     }
+    this.embedFile(file);
+  }
+
+  /** Copies an image file next to the note and embeds it on a line of its own. */
+  private embedFile(file: string): void {
     try {
       const item = LibraryApi.of(getContext(this)).importFile(file, folderOf(this.session.path));
       const slash = item.path.lastIndexOf('/');
@@ -2556,6 +2605,128 @@ export struct MarkdownEditor {
 
   private usesSidePanel(): boolean {
     return this.breakpoint === Breakpoints.LG;
+  }
+
+  // Flow 3: the property chips, Note info's additions and the image button
+
+  /** Reads the note's properties and the chips the live view draws under the title. */
+  private readProps(text: string): void {
+    this.props = noteProperties(text);
+    this.chipItems = propertyChips(this.props);
+    const dark = this.isDark();
+    this.live.setChips(this.chipItems.map((chip: PropChip): LineChip => {
+      const colors = this.chipColors(chip);
+      return new LineChip(this.chipLabel(chip), colors[0], colors[1], dark);
+    }));
+  }
+
+  /** "#lab" for a tag, "Oct 25, 2026" for a date, the value for others. */
+  private chipLabel(chip: PropChip): string {
+    if (chip.kind === 'tag') {
+      return isolate(`#${chip.value}`);
+    }
+    if (chip.kind === 'date') {
+      const ms = msOf(parseDate(chip.value), '');
+      return Number.isNaN(ms) ? chip.value : formatMoment('MMM D, YYYY', ms, langOf(AppSettings.languageTag()));
+    }
+    return isolate(chip.value);
+  }
+
+  /** [background, text]: a status on its tone (as the bases draw it), tags on the accent. */
+  private chipColors(chip: PropChip): string[] {
+    const c = this.c();
+    if (chip.kind === 'status') {
+      const tones = statusColors(chip.value, this.isDark());
+      return tones.length > 0 ? [tones[0], tones[1]] : [c.surfaceSunken, c.onSurfaceMuted];
+    }
+    if (chip.kind === 'tag') {
+      return [c.accentContainer, c.onAccentContainer];
+    }
+    return [c.surfaceSunken, c.onSurface];
+  }
+
+  /** A tap on chip i: the status moves on; any other chip shows the YAML. */
+  private tapChip(index: number): void {
+    if (index < 0 || index >= this.chipItems.length) {
+      return;
+    }
+    const chip = this.chipItems[index];
+    if (chip.kind === 'status') {
+      const r = cycleStatus(this.session.text, chip.value);
+      this.setNoteText(r[0]);
+      this.toast(this.fmt($r('app.string.f3_status_toast'), r[1]));
+      return;
+    }
+    this.editYaml();
+  }
+
+  /** The front matter as YAML: at its first key in the live view, else in the source view. */
+  private editYaml(): void {
+    if (this.mode === 'live' && this.richReady) {
+      this.applyStyledText(Math.min(4, this.session.text.length));
+      return;
+    }
+    this.setMode('source');
+    this.resumeCaret = 0;
+  }
+
+  /** The whole text as one undoable edit; the caret keeps its place in the text after the change. */
+  private setNoteText(next: string): void {
+    const text = this.session.text;
+    if (next === text) {
+      return;
+    }
+    const ch = diffText(text, next);
+    const caret = this.richReady && this.mode !== 'reading' ? this.caretText() : 0;
+    const at = caret > ch.start ? Math.max(ch.start, caret + ch.insert.length - ch.removed) : caret;
+    this.applyEdit(new LineEdit(ch.start, ch.removed, ch.insert, at));
+  }
+
+  /** Note info's "Add property". */
+  private addProperty(key: string, value: string): void {
+    const text = this.session.text;
+    this.setNoteText(value.length > 0 ? setFrontmatterValue(text, key, value) : setFrontmatterLine(text, key, `${key}: ""`));
+  }
+
+  /** Note info's "Add tag": the tag joins the `tags` list. */
+  private addTag(raw: string): void {
+    const tag = cleanTag(raw);
+    if (tag.length > 0) {
+      this.setNoteText(withTag(this.session.text, this.props, tag));
+    }
+  }
+
+  /** The formatting bar's image: the photo picker, then the image copied next to the note and embedded. */
+  private async pickImage(): Promise<void> {
+    let uri = '';
+    try {
+      const options = new photoAccessHelper.PhotoSelectOptions();
+      options.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
+      options.maxSelectNumber = 1;
+      const result = await new photoAccessHelper.PhotoViewPicker().select(options);
+      if (result.photoUris.length === 0) {
+        return;
+      }
+      uri = result.photoUris[0];
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'photo picker failed: %{public}s', errorText(e));
+      this.toast($r('app.string.toast_failed'));
+      return;
+    }
+    const file = copyDropped(uri, getContext(this).cacheDir, pickedName(uri));
+    if (file.length === 0) {
+      this.toast($r('app.string.toast_failed'));
+      return;
+    }
+    this.embedFile(file);
+  }
+
+  private fmt(r: Resource, ...args: string[]): string {
+    try {
+      return getContext(this).resourceManager.getStringSync(r.id, ...args);
+    } catch (e) {
+      return '';
+    }
   }
 
   private toast(message: ResourceStr): void {

@@ -70,8 +70,11 @@ export function canSkip(step: FirstRunStep): boolean {
   return step === 'hand' || step === 'sync';
 }
 
-/** The contextual tips (flow 11), and flow 2's first-use hint over the tray. */
-export type TipId = 'twoFingerUndo' | 'lassoDrag' | 'writeHint';
+/**
+ * The contextual tips (flow 11), flow 2's first-use hint over the tray, and flow 3's "Tap a cell
+ * to change the property in the note itself" over a base's table.
+ */
+export type TipId = 'twoFingerUndo' | 'lassoDrag' | 'writeHint' | 'baseCellEdit';
 
 /** Where the tips keep their two settings: on/off and the seen ones. */
 export interface TipStore {
@@ -96,7 +99,8 @@ export function parseSeen(value: string): TipId[] {
   const out: TipId[] = [];
   value.split(',').forEach((s: string) => {
     const t = s.trim();
-    if ((t === 'twoFingerUndo' || t === 'lassoDrag' || t === 'writeHint') && out.indexOf(t) < 0) {
+    if ((t === 'twoFingerUndo' || t === 'lassoDrag' || t === 'writeHint' || t === 'baseCellEdit') &&
+      out.indexOf(t) < 0) {
       out.push(t);
     }
   });

@@ -25,9 +25,20 @@ function yamlScalar(value: string): string {
  * removes the key.
  */
 export function setFrontmatterValue(text: string, key: string, value: string): string {
+  return setFrontmatterLine(text, key, value.length === 0 ? '' : `${key}: ${yamlScalar(value)}`);
+}
+
+/** Sets a list in the front matter as a flow list ("tags: [lab, physics]"); an empty list removes the key. */
+export function setFrontmatterList(text: string, key: string, values: string[]): string {
+  const items = values.map((v: string) => /^[\w./@+-]+$/.test(v) && !/^(true|false|null|yes|no|\d.*)$/i.test(v) ? v :
+    JSON.stringify(v));
+  return setFrontmatterLine(text, key, values.length === 0 ? '' : `${key}: [${items.join(', ')}]`);
+}
+
+/** Puts `line` in place of the key's line (and a block list under it); '' removes the key. */
+export function setFrontmatterLine(text: string, key: string, line: string): string {
   const eol = eolOf(text);
   const lines = text.split(/\r?\n/);
-  const line = `${key}: ${yamlScalar(value)}`;
   if (lines.length > 1 && lines[0].trimEnd() === '---') {
     let end = -1;
     for (let i = 1; i < lines.length; i++) {
@@ -45,19 +56,19 @@ export function setFrontmatterValue(text: string, key: string, value: string): s
           while (j < end && /^(\s+-|\s{2,}\S)/.test(lines[j])) {
             j++;
           }
-          const replacement = value.length === 0 ? [] : [line];
+          const replacement = line.length === 0 ? [] : [line];
           const out = lines.slice(0, i).concat(replacement).concat(lines.slice(j));
           return out.join(eol);
         }
       }
-      if (value.length === 0) {
+      if (line.length === 0) {
         return text;
       }
       const out = lines.slice(0, end).concat([line]).concat(lines.slice(end));
       return out.join(eol);
     }
   }
-  if (value.length === 0) {
+  if (line.length === 0) {
     return text;
   }
   return `---${eol}${line}${eol}---${eol}${text}`;

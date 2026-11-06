@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { common } from '@kit.AbilityKit';
+import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { LengthMetrics } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { GraphNode, InkLibrary, LinkRef, MdSpan, NoteProperty } from 'libinkstead_ohos.so';
@@ -14,7 +14,11 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { IconPaths } from '../design/IconPaths';
 import { InkIcon } from '../components/InkIcon';
 import { NoteGraphView } from '../graph/NoteGraphView';
+import { AppSettings } from '../common/AppSettings';
+import { formatMoment, langOf } from '../knowledge/Dates';
+import { isStatusKey, statusColors } from '../knowledge/Flow3Logic';
 import { linkMentionIn, OutlineEntry, propertyText } from './MdRuns';
+import { cleanTag, propertyKey } from './PropertyLine';
 
 /** The Details of the info panel and the note's tags, read from the text and its spans. */
 export class NoteStats {
@@ -74,6 +78,13 @@ export struct NoteInfo {
   @Prop properties: NoteProperty[] = [];
   @Prop outlineEntries: OutlineEntry[] = [];
   @Prop stats: NoteStats = new NoteStats();
+  /** When the note was made, Unix ms; 0 when unknown. */
+  @Prop createdMs: number = 0;
+  /** Flow 3: "Add property" (1) or "Add tag" (2) open under their group. */
+  @State adding: number = 0;
+  @State newKey: string = '';
+  @State newValue: string = '';
+  @State newTag: string = '';
   @State backlinks: LinkRef[] = [];
   @State mentions: LinkRef[] = [];
   /** 'info' or 'graph'. */
@@ -89,6 +100,10 @@ export struct NoteInfo {
   onOpenNote: (path: string, line: number) => void = () => {
   };
   onEditYaml: () => void = () => {
+  };
+  onAddProperty: (key: string, value: string) => void = () => {
+  };
+  onAddTag: (tag: string) => void = () => {
   };
   onClose: () => void = () => {
   };
@@ -202,8 +217,21 @@ export struct NoteInfo {
             this.muted($r('app.string.no_properties'))
           }
           ForEach(this.properties, (p: NoteProperty) => {
-            this.row(p.key, propertyText(p), p.key === 'tags')
+            if (isStatusKey(p.key) && p.value.trim().length > 0) {
+              this.statusRow(p.key, p.value.trim())
+            } else {
+              this.row(p.key, propertyText(p), p.key === 'tags')
+            }
           }, (p: NoteProperty) => `${p.key}=${p.value}`)
+          if (this.adding === 1) {
+            this.propertyForm()
+          } else {
+            this.addLine($r('app.string.f3_info_add_property'), 'infoAddProperty', () => {
+              this.newKey = '';
+              this.newValue = '';
+              this.adding = 1;
+            })
+          }
         }
         .width('100%')
         .padding(edges(14, 14, 6, 6))
@@ -211,20 +239,48 @@ export struct NoteInfo {
         .backgroundColor(this.c().surfaceRaised)
         .border({ width: 1, color: this.c().outline, radius: 14 })
 
-        if (this.stats.tags.length > 0) {
-          this.label($r('app.string.tags'))
-          Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(6), cross: LengthMetrics.vp(6) } }) {
-            ForEach(this.stats.tags, (tag: string) => {
-              Text(isolate(`#${tag}`))
+        this.label($r('app.string.tags'))
+        Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(6), cross: LengthMetrics.vp(6) } }) {
+          ForEach(this.stats.tags, (tag: string) => {
+            Text(isolate(`#${tag}`))
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.c().onAccentContainer)
+              .backgroundColor(this.c().accentContainer)
+              .borderRadius(6)
+              .padding(edges(7, 7, 2, 2))
+          }, (tag: string) => tag)
+          if (this.adding === 2) {
+            TextInput({ text: this.newTag, placeholder: $r('app.string.kn_tag') })
+              .width(160)
+              .height(32)
+              .fontSize(TypeSize.subhead)
+              .defaultFocus(true)
+              .onChange((v: string) => {
+                this.newTag = v;
+              })
+              .onSubmit(() => this.submitTag())
+              .onBlur(() => this.submitTag())
+              .id('infoTagField')
+          } else {
+            Row({ space: 4 }) {
+              InkIcon({ path: IconPaths.plus, color: this.c().accent, iconSize: 14 })
+              Text($r('app.string.f3_info_add_tag'))
                 .fontSize(TypeSize.subhead)
-                .fontColor(this.c().onAccentContainer)
-                .backgroundColor(this.c().accentContainer)
-                .borderRadius(6)
-                .padding(edges(7, 7, 2, 2))
-            }, (tag: string) => tag)
+                .fontColor(this.c().accent)
+            }
+            .padding(edges(7, 7, 2, 2))
+            .borderRadius(6)
+            .border({ width: 1, color: this.c().outline, radius: 6 })
+            .responseRegion({ x: 0, y: -8, width: '100%', height: 44 })
+            .accessibilityGroup(true)
+            .onClick(() => {
+              this.newTag = '';
+              this.adding = 2;
+            })
+            .id('infoAddTag')
           }
-          .width('100%')
         }
+        .width('100%')
 
         this.label($r('app.string.outline'))
         Column() {
@@ -272,6 +328,10 @@ export struct NoteInfo {
             this.row(this.str('tasks'), this.str('info_tasks_done', this.stats.tasksDone, this.stats.tasks), false)
           }
           this.row(this.str('info_links_out'), `${this.stats.linksOut}`, false)
+          if (this.createdMs > 0) {
+            this.row(this.str('f3_info_created'), formatMoment('MMM D, YYYY, HH:mm', this.createdMs,
+              langOf(AppSettings.languageTag())), false)
+          }
         }
         .width('100%')
         .padding(edges(14, 14, 6, 6))
@@ -340,6 +400,86 @@ export struct NoteInfo {
     .accessibilityGroup(true)
   }
 
+  /** The status on its tone, as the chip under the title shows it. */
+  @Builder
+  statusRow(name: string, value: string) {
+    Row({ space: 10 }) {
+      Text(name)
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .width(96)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      Text(value)
+        .fontSize(TypeSize.caption)
+        .fontWeight(FontWeights.title)
+        .fontColor(this.statusTone(value)[1])
+        .backgroundColor(this.statusTone(value)[0])
+        .borderRadius(7)
+        .padding(edges(8, 8, 2, 2))
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
+    .constraintSize({ minHeight: 40 })
+    .accessibilityGroup(true)
+  }
+
+  /** "Add property" (or "Add tag") in the accent. */
+  @Builder
+  addLine(text: Resource, id: string, action: () => void) {
+    Row({ space: 6 }) {
+      InkIcon({ path: IconPaths.plus, color: this.c().accent, iconSize: 16 })
+      Text(text)
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().accent)
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .accessibilityGroup(true)
+    .onClick(action)
+    .id(id)
+  }
+
+  /** A new property: its name and value, then Add. */
+  @Builder
+  propertyForm() {
+    Column({ space: Spacing.s2 }) {
+      TextInput({ text: this.newKey, placeholder: $r('app.string.f3_prop_name') })
+        .width('100%')
+        .defaultFocus(true)
+        .onChange((v: string) => {
+          this.newKey = v;
+        })
+        .id('infoPropName')
+      TextInput({ text: this.newValue, placeholder: $r('app.string.f3_prop_value') })
+        .width('100%')
+        .onChange((v: string) => {
+          this.newValue = v;
+        })
+        .onSubmit(() => this.submitProperty())
+        .id('infoPropValue')
+      Row({ space: Spacing.s2 }) {
+        Blank()
+        Button($r('app.string.cancel'), { type: ButtonType.Capsule })
+          .backgroundColor(Color.Transparent)
+          .fontColor(this.c().accent)
+          .onClick(() => {
+            this.adding = 0;
+          })
+        Button($r('app.string.f3_info_add_property'), { type: ButtonType.Capsule })
+          .backgroundColor(this.c().accent)
+          .fontColor(this.c().onAccent)
+          .enabled(propertyKey(this.newKey).length > 0)
+          .onClick(() => this.submitProperty())
+          .id('infoPropAdd')
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding(edges(0, 0, Spacing.s2, Spacing.s2))
+  }
+
   @Builder
   muted(label: Resource) {
     Text(label)
@@ -385,6 +525,31 @@ export struct NoteInfo {
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline, radius: 12 })
     .onClick(() => this.onOpenNote(r.sourcePath, r.line))
+  }
+
+  private submitProperty(): void {
+    const key = propertyKey(this.newKey);
+    if (key.length === 0) {
+      return;
+    }
+    this.adding = 0;
+    this.onAddProperty(key, this.newValue.trim());
+  }
+
+  private submitTag(): void {
+    if (this.adding !== 2) {
+      return;
+    }
+    this.adding = 0;
+    const tag = cleanTag(this.newTag);
+    if (tag.length > 0) {
+      this.onAddTag(tag);
+    }
+  }
+
+  private statusTone(value: string): string[] {
+    const tones = statusColors(value, this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
+    return tones.length > 0 ? tones : [this.c().surfaceSunken, this.c().onSurfaceMuted];
   }
 
   private str(name: string, ...args: number[]): string {

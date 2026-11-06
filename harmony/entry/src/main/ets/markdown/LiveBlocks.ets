@@ -22,11 +22,29 @@ import {
 import { BlockPictureData, PictureColumn, PictureLine, pictureLines } from './BlockPictures';
 import { plainPreview } from './BlocksHtml';
 import { BUILTIN_CALLOUTS, parseCustomCallouts, resolveCallout } from './Callouts';
+import { chipLineAt } from './PropertyLine';
 import { mermaidTheme } from './RenderJobs';
 import { RenderedPicture, RenderService } from './RenderService';
 
 const PREVIEW_LINES = 12;
 const MAX_HIGHLIGHT = 200000;
+/** The fold that shows the note's property chips (flow 3). */
+const CHIPS_KEY = 'chips';
+
+/** One chip of the property line as the editor wants it drawn. */
+export class LineChip {
+  key: string;
+  label: string;
+  bg: string;
+  fg: string;
+
+  constructor(label: string, bg: string, fg: string, dark: boolean) {
+    this.key = `chip|${label}|${bg}|${fg}|${dark}`;
+    this.label = label;
+    this.bg = bg;
+    this.fg = fg;
+  }
+}
 
 /** A block picture the editor still has to draw with componentSnapshot. */
 export class PictureJob {
@@ -64,6 +82,11 @@ export class LiveBlocks {
   private pictures: Map<string, RenderedPicture> = new Map<string, RenderedPicture>();
   private queued: Set<string> = new Set<string>();
   private jobs: PictureJob[] = [];
+  /** Flow 3: the note's property chips, drawn under its title (chipLineAt). */
+  private chips: LineChip[] = [];
+  /** A tap on chip i of the line. */
+  onChip: (index: number) => void = () => {
+  };
 
   attach(knowledge: Knowledge, notePath: string): void {
     this.knowledge = knowledge;
@@ -131,6 +154,16 @@ export class LiveBlocks {
     this.queued.delete(key);
   }
 
+  /** Flow 3: the chips of the note's property line. */
+  setChips(chips: LineChip[]): void {
+    this.chips = chips;
+  }
+
+  /** Whether the live view can draw the property line (its pictures are there). */
+  chipsReady(): boolean {
+    return this.enabled && this.chips.length > 0 && this.chips.every((c: LineChip) => this.picture(c.key) !== undefined);
+  }
+
   /** Plans the folds for this caret and keeps the map; the editor applies them. */
   plan(text: string, spans: MdSpan[], caret: number): Fold[] {
     if (!this.enabled) {
@@ -138,8 +171,7 @@ export class LiveBlocks {
       return [];
     }
     this.update(text);
-    const folds = planFolds(text, this.blocks, spans, caret, (key: string) => this.picture(key) !== undefined,
-      (b: MdBlock) => this.keyOf(text, b), (s: MdSpan) => this.inlineKeyOf(text, s));
+    const folds = this.allFolds(text, spans, caret);
     this.map = new OffsetMap(folds);
     return folds;
   }
@@ -149,14 +181,56 @@ export class LiveBlocks {
     if (!this.enabled) {
       return '';
     }
-    const folds = planFolds(text, this.blocks, spans, caret, (key: string) => this.picture(key) !== undefined,
-      (b: MdBlock) => this.keyOf(text, b), (s: MdSpan) => this.inlineKeyOf(text, s));
-    return folds.map((f: Fold) => `${f.start}-${f.end}`).join(',');
+    return this.allFolds(text, spans, caret).map((f: Fold) => `${f.start}-${f.end}-${f.len}`).join(',');
   }
 
   /** The current folds' signature. */
   currentSignature(): string {
-    return this.map.folds.map((f: Fold) => `${f.start}-${f.end}`).join(',');
+    return this.map.folds.map((f: Fold) => `${f.start}-${f.end}-${f.len}`).join(',');
+  }
+
+  private allFolds(text: string, spans: MdSpan[], caret: number): Fold[] {
+    const folds = planFolds(text, this.blocks, spans, caret, (key: string) => this.picture(key) !== undefined,
+      (b: MdBlock) => this.keyOf(text, b), (s: MdSpan) => this.inlineKeyOf(text, s));
+    const at = this.chips.length > 0 ? chipLineAt(text) : -1;
+    if (at < 0 || at > text.length || !this.chipsReady()) {
+      return folds;
+    }
+    // The YAML shows while the cursor is in it, and the chips go.
+    const front = spans.find((s: MdSpan) => s.kind === 'frontmatter');
+    if (front !== undefined && caret >= front.start && caret <= front.end) {
+      return folds;
+    }
+    if (folds.some((f: Fold) => f.start < at && f.end > at) || folds.some((f: Fold) => f.start === at && f.end === at)) {
+      return folds;
+    }
+    const out = folds.concat([new Fold(at, at, 1 + this.chips.length, CHIPS_KEY)]);
+    out.sort((a: Fold, b: Fold) => a.start - b.start);
+    return out;
+  }
+
+  /** The property line as text: a line break, then each chip's picture, a tap on it runs onChip. */
+  private chipLine(): MutableStyledString {
+    const out = new MutableStyledString('\n');
+    this.chips.forEach((c: LineChip, i: number) => {
+      const pic = this.picture(c.key) as RenderedPicture;
+      out.appendStyledString(new StyledString(new ImageAttachment({
+        value: pic.pixels,
+        size: { width: pic.width, height: pic.height },
+        verticalAlign: ImageSpanAlignment.CENTER,
+        objectFit: ImageFit.Contain,
+        layoutStyle: { margin: LengthMetrics.vp(3) }
+      })));
+      out.setStyle({
+        start: i + 1,
+        length: 1,
+        styledKey: StyledStringKey.GESTURE,
+        styledValue: new GestureStyle({
+          onClick: () => this.onChip(i)
+        })
+      });
+    });
+    return out;
   }
 
   /** Keeps the map in step with an edit the editor made (text offsets). */
@@ -223,6 +297,20 @@ export class LiveBlocks {
         this.queued.add(key);
         out.push(new PictureJob(key, data));
       }
+    }
+    // Flow 3: the chips of the property line.
+    for (const c of this.chips) {
+      if (this.picture(c.key) !== undefined || this.queued.has(c.key)) {
+        continue;
+      }
+      const d = new BlockPictureData(colors);
+      d.kind = 'chip';
+      d.title = c.label;
+      d.chipBg = c.bg;
+      d.chipFg = c.fg;
+      d.width = this.width;
+      this.queued.add(c.key);
+      out.push(new PictureJob(c.key, d));
     }
     if (this.renderMath) {
       for (const s of spans) {
@@ -316,6 +404,10 @@ export class LiveBlocks {
     const folds = this.map.folds;
     for (let i = folds.length - 1; i >= 0; i--) {
       const f = folds[i];
+      if (f.key === CHIPS_KEY) {
+        ms.insertStyledString(f.start, this.chipLine());
+        continue;
+      }
       const pic = this.picture(f.key);
       if (pic === undefined) {
         continue;
