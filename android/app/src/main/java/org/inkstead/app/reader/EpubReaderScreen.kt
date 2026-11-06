@@ -36,6 +36,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -278,6 +279,15 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     var hits by remember { mutableStateOf<List<DocHit>>(emptyList()) }
     var footnote by remember { mutableStateOf<Footnote?>(null) }
     var searchFirst by remember { mutableStateOf(false) }
+    // ePub A2: a tap in the middle of the page hides the bars and leaves a running head.
+    var chromeHidden by rememberSaveable { mutableStateOf(false) }
+    var controlsHint by remember { mutableStateOf(false) }
+    LaunchedEffect(controlsHint) {
+        if (controlsHint) {
+            kotlinx.coroutines.delay(3_000)
+            controlsHint = false
+        }
+    }
     val containerId = remember { View.generateViewId() }
 
     LaunchedEffect(book) {
@@ -298,6 +308,7 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     BackHandler {
         when {
             footnote != null -> footnote = null
+            chromeHidden -> chromeHidden = false
             showType -> showType = false
             panel != null -> panel = null
             else -> onBack()
@@ -385,8 +396,15 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
         val compact = WidthClass.of(maxWidth).isCompact
         Column(Modifier.fillMaxSize()) {
             // ePub A1: Library, the chapter over the book's title, then Contents, Search, Text and
-            // display, Bookmark and More.
-            Row(
+            // display, Bookmark and More. ePub A2: the running head in its place while hidden.
+            if (chromeHidden) {
+                RunningHead(
+                    title = book.publication.metadata.title ?: book.item.name,
+                    chapter = chapterTitle,
+                    onShow = { chromeHidden = false },
+                    modifier = Modifier.padding(horizontal = if (compact) Spacing.s4 else 90.dp),
+                )
+            } else Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Spacing.s2),
@@ -459,7 +477,27 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
                         val fragment = factory.instantiate(context.classLoader, EpubNavigatorFragment::class.java.name) as EpubNavigatorFragment
                         fm.commitNow(allowStateLoss = true) { replace(containerId, fragment, EPUB_TAG) }
                         navigator = fragment
+                        // ePub A2: the middle third of the page shows and hides the bars; a tap
+                        // there first closes a footnote that is open.
+                        val middleTap = object : org.readium.r2.navigator.input.InputListener {
+                            override fun onTap(event: org.readium.r2.navigator.input.TapEvent): Boolean {
+                                val width = fragment.view?.width ?: return false
+                                if (!EpubChrome.isMiddle(event.point.x, width.toFloat())) return false
+                                when {
+                                    footnote != null -> footnote = null
+                                    showType || panel != null -> return false
+                                    else -> {
+                                        chromeHidden = !chromeHidden
+                                        controlsHint = chromeHidden
+                                        overflow = false
+                                    }
+                                }
+                                return true
+                            }
+                        }
+                        fragment.addInputListener(middleTap)
                         onDispose {
+                            runCatching { fragment.removeInputListener(middleTap) }
                             navigator = null
                             runCatching { fm.commitNow(allowStateLoss = true) { remove(fragment) } }
                         }
@@ -489,6 +527,21 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
                         }
                         Text(line, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(top = 8.dp))
                     }
+                }
+                if (controlsHint && chromeHidden && footnote == null) {
+                    Text(
+                        stringResource(R.string.reader_controls_hint),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ink.onSurface.copy(alpha = 0.8f),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 64.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(ink.surface)
+                            .border(1.dp, ink.onSurface.copy(alpha = 0.15f), RoundedCornerShape(50))
+                            .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                            .testTag("epubControlsHint"),
+                    )
                 }
                 footnote?.let { note ->
                     FootnotePopover(
@@ -598,6 +651,43 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
 /** A bookmark's title: the place in the book as a percentage, so bookmarks in one chapter differ. */
 private fun bookmarkTitle(l: Locator): String =
     (l.title ?: "") + " · " + EpubProgress.percent((l.locations.totalProgression ?: 0.0).toFloat()) + "%"
+
+/** Where a tap shows or hides the bars (ePub A2): the middle third, away from the page edges. */
+internal object EpubChrome {
+    fun isMiddle(x: Float, width: Float): Boolean = width > 0f && x >= width / 3f && x <= width * 2f / 3f
+}
+
+/** The book on the leading side and the chapter on the trailing side, while the bars are hidden (ePub A2). */
+@Composable
+private fun RunningHead(title: String, chapter: String?, onShow: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val show = stringResource(R.string.reader_show_controls)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .semantics(mergeDescendants = true) {
+                customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(show) { onShow(); true })
+            }
+            .clickable(onClickLabel = show, onClick = onShow)
+            .then(modifier)
+            .testTag("epubRunningHead"),
+    ) {
+        Text(title, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (chapter != null) {
+            Text(
+                chapter,
+                style = MaterialTheme.typography.labelMedium,
+                color = ink.onSurfaceMuted,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                modifier = Modifier.padding(start = Spacing.s4).weight(1f),
+            )
+        }
+    }
+}
 
 /** A footnote shown in a popover (ePub A2). */
 private class Footnote(val link: Link, val text: String)

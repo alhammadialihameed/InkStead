@@ -74,4 +74,37 @@
     <string name="reader_two_columns">Two columns in landscape</string>
     <string name="reader_scroll">Scroll instead of turning pages</string>
     <string name="reader_theme">Theme</string>
+    <!-- Flow 4 recheck: the page edge pull, the excerpt loop and collection, flashcards and the running head. -->
+    <string name="reader_margin_pull">Pull to add a margin</string>
+    <string name="reader_margin_percent">Margin %1$d %%</string>
+    <string name="reader_margin_release">Release to add</string>
+    <string name="reader_margin_further">Pull further</string>
+    <string name="reader_margin_pull_hint">Pull any page edge to make room for notes. Pull it back to remove the margin.</string>
+    <string name="reader_margin_added">Margin added on every page</string>
+    <string name="reader_margin_removed">Margin removed</string>
+    <string name="reader_excerpt_loop">Loop</string>
+    <string name="reader_excerpt_rectangle">Rectangle</string>
+    <string name="reader_excerpt_pen_hint">Excerpt pen: draw a loop around a formula, figure or sentence</string>
+    <string name="reader_collection">Collection</string>
+    <string name="reader_collection_empty">Clip formulas and quotes from the book with the excerpt pen or the selection menu. They land here with a link back to the page.</string>
+    <plurals name="reader_excerpts">
+        <item quantity="one">%d excerpt</item>
+        <item quantity="other">%d excerpts</item>
+    </plurals>
+    <plurals name="reader_sources">
+        <item quantity="one">%d source</item>
+        <item quantity="other">%d sources</item>
+    </plurals>
+    <string name="reader_grid">Grid</string>
+    <string name="reader_list">List</string>
+    <string name="reader_source_go">%1$s, go to the page</string>
+    <string name="reader_make_flashcard">Make a flashcard</string>
+    <string name="reader_card_front">Front</string>
+    <string name="reader_card_back">Back</string>
+    <string name="reader_card_question">Question</string>
+    <string name="reader_card_linked">Linked to %1$s</string>
+    <string name="reader_add_card">Add card</string>
+    <string name="reader_card_added">Card added to %1$s</string>
+    <string name="reader_controls_hint">Tap the middle of the page for controls</string>
+    <string name="reader_show_controls">Show controls</string>
 </resources>

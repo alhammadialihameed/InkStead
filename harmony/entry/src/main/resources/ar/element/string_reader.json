@@ -111,6 +111,82 @@
     {
       "name": "reader_font_arabic",
       "value": "عربي"
+    },
+    {
+      "name": "reader_excerpt_loop",
+      "value": "حلقة"
+    },
+    {
+      "name": "reader_excerpt_rectangle",
+      "value": "مستطيل"
+    },
+    {
+      "name": "reader_excerpt_pen_hint",
+      "value": "قلم المقتطفات: ارسم حلقة حول معادلة أو شكل أو جملة"
+    },
+    {
+      "name": "reader_collection",
+      "value": "المجموعة"
+    },
+    {
+      "name": "reader_collection_empty",
+      "value": "اقتطع المعادلات والاقتباسات من الكتاب بقلم المقتطفات أو بقائمة التحديد. تصل إلى هنا مع رابط يعيدك إلى الصفحة."
+    },
+    {
+      "name": "reader_grid",
+      "value": "شبكة"
+    },
+    {
+      "name": "reader_list",
+      "value": "قائمة"
+    },
+    {
+      "name": "reader_source_go",
+      "value": "%s، الانتقال إلى الصفحة"
+    },
+    {
+      "name": "reader_flashcard",
+      "value": "بطاقة تعليمية"
+    },
+    {
+      "name": "reader_make_flashcard",
+      "value": "إنشاء بطاقة تعليمية"
+    },
+    {
+      "name": "reader_card_front",
+      "value": "الوجه"
+    },
+    {
+      "name": "reader_card_back",
+      "value": "الظهر"
+    },
+    {
+      "name": "reader_card_question",
+      "value": "السؤال"
+    },
+    {
+      "name": "reader_card_answer",
+      "value": "الجواب"
+    },
+    {
+      "name": "reader_card_linked",
+      "value": "مرتبطة بـ %s"
+    },
+    {
+      "name": "reader_add_card",
+      "value": "إضافة البطاقة"
+    },
+    {
+      "name": "reader_card_added",
+      "value": "أُضيفت البطاقة إلى %s"
+    },
+    {
+      "name": "reader_controls_hint",
+      "value": "انقر وسط الصفحة لإظهار عناصر التحكم"
+    },
+    {
+      "name": "reader_show_controls",
+      "value": "إظهار عناصر التحكم"
     }
   ]
 }

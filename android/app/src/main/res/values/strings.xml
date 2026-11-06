@@ -490,7 +490,7 @@
     <string name="doc_margin_apply_to">Apply to</string>
     <string name="doc_margin_this_page">This page</string>
     <string name="doc_margin_all_pages">All pages</string>
-    <string name="doc_margin_hint">The PDF file is not changed. Margins live in Inkstead and can be included when you export.</string>
+    <string name="doc_margin_hint">The PDF file is not changed. You can also pull the handle on the page edge.</string>
     <string name="doc_margin_apply">Apply</string>
     <string name="doc_margin_hide_ink">This margin has ink in it. The ink is kept and comes back when you add the margin again.</string>
     <string name="doc_no_annotations">No highlights or notes yet</string>

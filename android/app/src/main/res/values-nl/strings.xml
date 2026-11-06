@@ -487,7 +487,7 @@
     <string name="doc_margin_apply_to">Toepassen op</string>
     <string name="doc_margin_this_page">Deze pagina</string>
     <string name="doc_margin_all_pages">Alle pagina’s</string>
-    <string name="doc_margin_hint">Het pdf-bestand verandert niet. Marges blijven in Inkstead en kunnen mee bij het exporteren.</string>
+    <string name="doc_margin_hint">Het pdf-bestand verandert niet. Je kunt ook aan de greep op de paginarand trekken.</string>
     <string name="doc_margin_apply">Toepassen</string>
     <string name="doc_margin_hide_ink">Er staat inkt in deze marge. De inkt blijft bewaard en komt terug als je de marge weer toevoegt.</string>
     <string name="doc_no_annotations">Nog geen markeringen of notities</string>

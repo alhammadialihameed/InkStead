@@ -111,6 +111,82 @@
     {
       "name": "reader_font_arabic",
       "value": "Arabisch"
+    },
+    {
+      "name": "reader_excerpt_loop",
+      "value": "Lus"
+    },
+    {
+      "name": "reader_excerpt_rectangle",
+      "value": "Rechthoek"
+    },
+    {
+      "name": "reader_excerpt_pen_hint",
+      "value": "Fragmentpen: trek een lus om een formule, figuur of zin"
+    },
+    {
+      "name": "reader_collection",
+      "value": "Verzameling"
+    },
+    {
+      "name": "reader_collection_empty",
+      "value": "Knip formules en citaten uit het boek met de fragmentpen of het selectiemenu. Ze komen hier terecht met een link terug naar de pagina."
+    },
+    {
+      "name": "reader_grid",
+      "value": "Raster"
+    },
+    {
+      "name": "reader_list",
+      "value": "Lijst"
+    },
+    {
+      "name": "reader_source_go",
+      "value": "%s, naar de pagina"
+    },
+    {
+      "name": "reader_flashcard",
+      "value": "Flashcard"
+    },
+    {
+      "name": "reader_make_flashcard",
+      "value": "Een flashcard maken"
+    },
+    {
+      "name": "reader_card_front",
+      "value": "Voorkant"
+    },
+    {
+      "name": "reader_card_back",
+      "value": "Achterkant"
+    },
+    {
+      "name": "reader_card_question",
+      "value": "Vraag"
+    },
+    {
+      "name": "reader_card_answer",
+      "value": "Antwoord"
+    },
+    {
+      "name": "reader_card_linked",
+      "value": "Gekoppeld aan %s"
+    },
+    {
+      "name": "reader_add_card",
+      "value": "Kaart toevoegen"
+    },
+    {
+      "name": "reader_card_added",
+      "value": "Kaart toegevoegd aan %s"
+    },
+    {
+      "name": "reader_controls_hint",
+      "value": "Tik in het midden van de pagina voor de knoppen"
+    },
+    {
+      "name": "reader_show_controls",
+      "value": "Knoppen tonen"
     }
   ]
 }

@@ -111,6 +111,82 @@
     {
       "name": "reader_font_arabic",
       "value": "Arabic"
+    },
+    {
+      "name": "reader_excerpt_loop",
+      "value": "Loop"
+    },
+    {
+      "name": "reader_excerpt_rectangle",
+      "value": "Rectangle"
+    },
+    {
+      "name": "reader_excerpt_pen_hint",
+      "value": "Excerpt pen: draw a loop around a formula, figure or sentence"
+    },
+    {
+      "name": "reader_collection",
+      "value": "Collection"
+    },
+    {
+      "name": "reader_collection_empty",
+      "value": "Clip formulas and quotes from the book with the excerpt pen or the selection menu. They land here with a link back to the page."
+    },
+    {
+      "name": "reader_grid",
+      "value": "Grid"
+    },
+    {
+      "name": "reader_list",
+      "value": "List"
+    },
+    {
+      "name": "reader_source_go",
+      "value": "%s, go to the page"
+    },
+    {
+      "name": "reader_flashcard",
+      "value": "Flashcard"
+    },
+    {
+      "name": "reader_make_flashcard",
+      "value": "Make a flashcard"
+    },
+    {
+      "name": "reader_card_front",
+      "value": "Front"
+    },
+    {
+      "name": "reader_card_back",
+      "value": "Back"
+    },
+    {
+      "name": "reader_card_question",
+      "value": "Question"
+    },
+    {
+      "name": "reader_card_answer",
+      "value": "Answer"
+    },
+    {
+      "name": "reader_card_linked",
+      "value": "Linked to %s"
+    },
+    {
+      "name": "reader_add_card",
+      "value": "Add card"
+    },
+    {
+      "name": "reader_card_added",
+      "value": "Card added to %s"
+    },
+    {
+      "name": "reader_controls_hint",
+      "value": "Tap the middle of the page for controls"
+    },
+    {
+      "name": "reader_show_controls",
+      "value": "Show controls"
     }
   ]
 }

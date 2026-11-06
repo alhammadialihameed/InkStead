@@ -1,0 +1,62 @@
+{
+  "plural": [
+    {
+      "name": "reader_excerpts",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا مقتطفات"
+        },
+        {
+          "quantity": "one",
+          "value": "مقتطف واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "مقتطفان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d مقتطفات"
+        },
+        {
+          "quantity": "many",
+          "value": "%d مقتطفًا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d مقتطف"
+        }
+      ]
+    },
+    {
+      "name": "reader_sources",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا مصادر"
+        },
+        {
+          "quantity": "one",
+          "value": "مصدر واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "مصدران"
+        },
+        {
+          "quantity": "few",
+          "value": "%d مصادر"
+        },
+        {
+          "quantity": "many",
+          "value": "%d مصدرًا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d مصدر"
+        }
+      ]
+    }
+  ]
+}

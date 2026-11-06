@@ -81,4 +81,45 @@
     <string name="reader_two_columns">عمودان في الوضع الأفقي</string>
     <string name="reader_scroll">التمرير بدل قلب الصفحات</string>
     <string name="reader_theme">المظهر</string>
+    <!-- Flow 4 recheck: the page edge pull, the excerpt loop and collection, flashcards and the running head. -->
+    <string name="reader_margin_pull">اسحب لإضافة هامش</string>
+    <string name="reader_margin_percent">الهامش %1$d %%</string>
+    <string name="reader_margin_release">أفلت للإضافة</string>
+    <string name="reader_margin_further">اسحب أكثر</string>
+    <string name="reader_margin_pull_hint">اسحب أي حافة للصفحة لتفسح مكانًا للملاحظات. أرجعها لإزالة الهامش.</string>
+    <string name="reader_margin_added">أُضيف هامش إلى كل صفحة</string>
+    <string name="reader_margin_removed">أُزيل الهامش</string>
+    <string name="reader_excerpt_loop">حلقة</string>
+    <string name="reader_excerpt_rectangle">مستطيل</string>
+    <string name="reader_excerpt_pen_hint">قلم المقتطفات: ارسم حلقة حول معادلة أو شكل أو جملة</string>
+    <string name="reader_collection">المجموعة</string>
+    <string name="reader_collection_empty">اقتطع المعادلات والاقتباسات من الكتاب بقلم المقتطفات أو بقائمة التحديد. تصل إلى هنا مع رابط يعيدك إلى الصفحة.</string>
+    <plurals name="reader_excerpts">
+        <item quantity="zero">لا مقتطفات</item>
+        <item quantity="one">مقتطف واحد</item>
+        <item quantity="two">مقتطفان</item>
+        <item quantity="few">%d مقتطفات</item>
+        <item quantity="many">%d مقتطفًا</item>
+        <item quantity="other">%d مقتطف</item>
+    </plurals>
+    <plurals name="reader_sources">
+        <item quantity="zero">لا مصادر</item>
+        <item quantity="one">مصدر واحد</item>
+        <item quantity="two">مصدران</item>
+        <item quantity="few">%d مصادر</item>
+        <item quantity="many">%d مصدرًا</item>
+        <item quantity="other">%d مصدر</item>
+    </plurals>
+    <string name="reader_grid">شبكة</string>
+    <string name="reader_list">قائمة</string>
+    <string name="reader_source_go">%1$s، الانتقال إلى الصفحة</string>
+    <string name="reader_make_flashcard">إنشاء بطاقة تعليمية</string>
+    <string name="reader_card_front">الوجه</string>
+    <string name="reader_card_back">الظهر</string>
+    <string name="reader_card_question">السؤال</string>
+    <string name="reader_card_linked">مرتبطة بـ %1$s</string>
+    <string name="reader_add_card">إضافة البطاقة</string>
+    <string name="reader_card_added">أُضيفت البطاقة إلى %1$s</string>
+    <string name="reader_controls_hint">انقر وسط الصفحة لإظهار عناصر التحكم</string>
+    <string name="reader_show_controls">إظهار عناصر التحكم</string>
 </resources>

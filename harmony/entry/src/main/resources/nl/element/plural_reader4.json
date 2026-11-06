@@ -1,0 +1,30 @@
+{
+  "plural": [
+    {
+      "name": "reader_excerpts",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d fragment"
+        },
+        {
+          "quantity": "other",
+          "value": "%d fragmenten"
+        }
+      ]
+    },
+    {
+      "name": "reader_sources",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d bron"
+        },
+        {
+          "quantity": "other",
+          "value": "%d bronnen"
+        }
+      ]
+    }
+  ]
+}

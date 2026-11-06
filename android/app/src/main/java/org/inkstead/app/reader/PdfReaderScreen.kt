@@ -165,6 +165,12 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     var sidebarTab by rememberSaveable { mutableStateOf(PdfPanel.Contents) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var marginOpen by remember { mutableStateOf(false) }
+    // Margin A3 and A4: how the excerpt pen catches, and the collection beside the page.
+    var excerptShape by rememberSaveable { mutableStateOf(ExcerptShape.Loop) }
+    var collectionOpen by rememberSaveable { mutableStateOf(false) }
+    var collectionRevision by remember { mutableIntStateOf(0) }
+    // Mark A1: the selected text and its page, while the flashcard dialog is open.
+    var flashcard by remember { mutableStateOf<Pair<String, Int>?>(null) }
     val split = LocalReaderSplit.current
     var penBoxOpen by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
@@ -216,6 +222,12 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         onDispose { lifecycle.removeObserver(observer) }
     }
 
+    // The collection beside the page makes the page narrower: fit it again once it has its width.
+    LaunchedEffect(collectionOpen) {
+        delay(Motion.panel.durationMillis.toLong() + 50)
+        view?.fitToWidth()
+    }
+
     // New highlights, hits or fields change what is drawn under the ink.
     LaunchedEffect(session.lookRevision, session.showFields, session.tool) { view?.refresh() }
 
@@ -223,6 +235,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         when {
             penBoxOpen -> penBoxOpen = false
             marginOpen -> marginOpen = false
+            collectionOpen -> collectionOpen = false
             searchOpen -> searchOpen = false
             state.selection != null -> controller.clearSelection()
             session.tool != ReaderTool.Ink -> session.tool = ReaderTool.Ink
@@ -253,7 +266,37 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             failed = { show(failedText) },
         ) { path ->
             session.repository.changed()
+            collectionRevision++
             show(context.getString(R.string.doc_excerpt_saved, LibraryPaths.stem(path)))
+        }
+    }
+
+    /** The excerpt pen in or out of the hand; picking it says what it does (Margin A3). */
+    fun toggleExcerpt() {
+        if (session.tool == ReaderTool.Excerpt) {
+            session.tool = ReaderTool.Ink
+        } else {
+            session.tool = ReaderTool.Excerpt
+            if (excerptShape == ExcerptShape.Loop) show(context.getString(R.string.reader_excerpt_pen_hint))
+        }
+    }
+
+    /** Letting go of the page edge (Margin A2): a margin on every page, or none. */
+    fun marginPulled(outcome: MarginPull.Outcome) {
+        val all = 0 until session.pageCount
+        when (outcome) {
+            is MarginPull.Outcome.Add -> {
+                session.setMargin(all, outcome.fraction) { view?.fitToWidth() }
+                show(context.getString(R.string.reader_margin_added))
+            }
+            MarginPull.Outcome.Remove -> if (marginHasInk(session, session.currentPage)) {
+                pendingMargin = 0f to true
+                sheet = Sheet.HideMarginInk
+            } else {
+                session.setMargin(all, 0f) { view?.fitToWidth() }
+                show(context.getString(R.string.reader_margin_removed))
+            }
+            MarginPull.Outcome.Nothing -> Unit
         }
     }
 
@@ -327,6 +370,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             .testTag("pdfReader"),
     ) {
         val compact = WidthClass.of(maxWidth).isCompact
+        val screenWidth = maxWidth
         // Beside a note (Read A3) the pane is about half the screen: the page field, Extra margin
         // and Share move into More so the title keeps its room.
         val narrow = !compact && maxWidth < NARROW_BAR
@@ -341,6 +385,13 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         val sideBySide = {
             if (split?.besideNote == true) split.close() else sheet = Sheet.NoteBeside
         }
+        // Flow 11: the sidebar and the page strip go to the side away from the writing hand, the
+        // cards over the page (search, margin) to the other side; the pen box away from the hand.
+        val hand = org.inkstead.app.ui.LocalAppSettings.current?.writingHand
+        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        val panelAtEnd = org.inkstead.app.ui.HandSides.panelAtEnd(hand, rtl)
+        val cardAlignment = if (panelAtEnd) Alignment.TopStart else Alignment.TopEnd
+        val popover = org.inkstead.app.ui.HandSides.popover(hand)
         val chapter = session.chapterOf(pageNumber)?.title
         val pageOf = stringResource(R.string.doc_page_of, pageNumber + 1, session.pageCount)
         Column(Modifier.fillMaxSize()) {
@@ -370,8 +421,11 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                         add(OverflowItem(R.drawable.ic_search, R.string.doc_go_to_page, tag = "menuGoTo") { sheet = Sheet.GoTo })
                     }
                     add(OverflowItem(R.drawable.ic_margin, R.string.doc_margin_title, tag = "marginMenu") { marginOpen = true; searchOpen = false })
-                    add(OverflowItem(R.drawable.ic_scissors, R.string.doc_tool_excerpt, checked = session.tool == ReaderTool.Excerpt, tag = "toolExcerpt") {
-                        session.tool = if (session.tool == ReaderTool.Excerpt) ReaderTool.Ink else ReaderTool.Excerpt
+                    add(OverflowItem(R.drawable.ic_scissors, R.string.doc_tool_excerpt, checked = session.tool == ReaderTool.Excerpt, tag = "toolExcerpt") { toggleExcerpt() })
+                    add(OverflowItem(R.drawable.ic_grid, R.string.reader_collection, checked = collectionOpen, tag = "menuCollection") {
+                        collectionOpen = !collectionOpen
+                        searchOpen = false
+                        marginOpen = false
                     })
                     session.versionHistory?.let {
                         add(OverflowItem(R.drawable.ic_history, R.string.history_menu, tag = "versionHistory") {
@@ -411,25 +465,31 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             }
             HorizontalDivider(color = ink.outline)
             Row(Modifier.weight(1f)) {
-                AnimatedVisibility(sidebar, enter = inkSlideIn(InkEdge.Start, Motion.panel), exit = inkSlideOut(InkEdge.Start, Motion.panel)) {
-                    Row(Modifier.fillMaxHeight()) {
-                        PdfSidebar(
-                            session = session,
-                            item = item,
-                            tab = sidebarTab,
-                            onTab = { sidebarTab = it },
-                            onEditHighlight = { h -> session.freshHighlight(h) { editing = it } },
-                            onPageMenu = { page, action -> pageAction(page, action) },
-                            modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(340.dp),
-                        )
-                        if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                val panelEdge = if (panelAtEnd) InkEdge.End else InkEdge.Start
+                val sidePanel: @Composable () -> Unit = {
+                    AnimatedVisibility(sidebar, enter = inkSlideIn(panelEdge, Motion.panel), exit = inkSlideOut(panelEdge, Motion.panel)) {
+                        Row(Modifier.fillMaxHeight()) {
+                            if (!compact && panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                            PdfSidebar(
+                                session = session,
+                                item = item,
+                                tab = sidebarTab,
+                                onTab = { sidebarTab = it },
+                                onEditHighlight = { h -> session.freshHighlight(h) { editing = it } },
+                                onPageMenu = { page, action -> pageAction(page, action) },
+                                modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(340.dp),
+                            )
+                            if (!compact && !panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                        }
+                    }
+                    // Read A1: the page strip on the sidebar's side while the sidebar is closed.
+                    if (!compact && !sidebar && session.pageCount > 1) {
+                        if (panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                        PageStrip(session, item)
+                        if (!panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     }
                 }
-                // Read A1: the page strip on the leading side while the sidebar is closed.
-                if (!compact && !sidebar && session.pageCount > 1) {
-                    PageStrip(session, item)
-                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                }
+                if (!panelAtEnd) sidePanel()
                 if (!(compact && sidebar)) {
                     Box(
                         Modifier
@@ -484,6 +544,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                     searchOpen = true
                                     session.search(q)
                                 },
+                                onFlashcard = { q -> flashcard = q to pageNumber },
                             )
                             ReaderTool.Excerpt -> ExcerptOverlay(
                                 transform = transform,
@@ -492,7 +553,11 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                     pendingExcerpt = area
                                     sheet = Sheet.NotePicker
                                 },
-                                onCollection = { area -> excerptTo(area, DocFiles.collectionNotePath(item.path)) },
+                                // An empty path is the collection note `Excerpts - <name>.md`, which the
+                                // core makes the first time; a path it would have to find first.
+                                onCollection = { area -> excerptTo(area, "") },
+                                shape = excerptShape,
+                                onShape = { excerptShape = it },
                                 source = context.getString(R.string.reader_source_page, pageTitle, pageNumber + 1),
                                 onCopy = { area ->
                                     val text = Excerpts.text(session.pageText, area)
@@ -506,6 +571,22 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                             )
                             ReaderTool.Form -> FormOverlay(session, transform, formFocus)
                             ReaderTool.Ink -> Unit
+                        }
+                        // Margin A2: the handle on the page edge, while writing or selecting text.
+                        if (session.tool == ReaderTool.Ink || session.tool == ReaderTool.Select) {
+                            val size = session.notebook.pageSize(pageNumber)
+                            MarginPullHandle(
+                                transform = transform,
+                                pageWidth = size.width,
+                                pageHeight = size.height,
+                                current = if (size.width > 0f) session.notebook.margin(pageNumber) / size.width else 0f,
+                                onRelease = ::marginPulled,
+                                onOpenPanel = {
+                                    marginOpen = true
+                                    searchOpen = false
+                                },
+                                hintBottom = if (session.tool == ReaderTool.Ink) 124.dp else 18.dp,
+                            )
                         }
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -537,7 +618,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 )
                             }
                             if (session.tool == ReaderTool.Ink || session.tool == ReaderTool.Excerpt) {
-                                if (penBoxOpen && session.tool == ReaderTool.Ink) {
+                                if (penBoxOpen && session.tool == ReaderTool.Ink) AwayFromHandBox(popover) {
                                     PenBox(
                                         state = state,
                                         actions = PenBoxActions(
@@ -559,7 +640,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 ToolTray(
                                     state = state,
                                     compact = compact || narrow,
-                                    extra = { ExcerptPenButton(selected = session.tool == ReaderTool.Excerpt) { session.tool = if (session.tool == ReaderTool.Excerpt) ReaderTool.Ink else ReaderTool.Excerpt } },
+                                    extra = { ExcerptPenButton(selected = session.tool == ReaderTool.Excerpt) { toggleExcerpt() } },
                                     extraSelected = session.tool == ReaderTool.Excerpt,
                                     onTool = { tool ->
                                         if (session.tool == ReaderTool.Excerpt) {
@@ -591,7 +672,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 compact = compact,
                                 onClose = { searchOpen = false },
                                 onHighlight = { h -> session.freshHighlight(h) { editing = it } },
-                                modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s4).fillMaxHeight(),
+                                modifier = Modifier.align(cardAlignment).padding(Spacing.s4).fillMaxHeight(),
                             )
                         }
                         if (marginOpen) {
@@ -603,14 +684,29 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                         pendingMargin = fraction to all
                                         sheet = Sheet.HideMarginInk
                                     } else {
-                                        session.setMargin(pages, fraction)
+                                        session.setMargin(pages, fraction) { view?.fitToWidth() }
                                     }
                                 },
-                                modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s4),
+                                modifier = Modifier.align(cardAlignment).padding(Spacing.s4),
                             )
                         }
                     }
                 }
+                // Margin A4: the excerpt collection beside the page.
+                if (collectionOpen && !(compact && sidebar)) {
+                    val paneWidth = if (compact) screenWidth else (screenWidth * 0.42f).coerceIn(320.dp, 560.dp)
+                    if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    ExcerptCollectionPane(
+                        repository = session.repository,
+                        notePath = DocFiles.collectionNotePath(item.path),
+                        revision = collectionRevision,
+                        pdfPath = item.path,
+                        onGo = { e -> session.jumpTo(e.page - 1) },
+                        onClose = { collectionOpen = false },
+                        modifier = Modifier.width(paneWidth).fillMaxHeight(),
+                    )
+                }
+                if (panelAtEnd) sidePanel()
             }
         }
     }
@@ -634,6 +730,20 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         )
     }
 
+    flashcard?.let { (quote, page) ->
+        FlashcardDialog(
+            back = quote,
+            source = context.getString(R.string.reader_source_page, session.doc.title(), page + 1),
+            onDismiss = { flashcard = null },
+        ) { front, back ->
+            flashcard = null
+            session.run({ addSelectionFlashcard(session.repository.library, item.path, front, back, page) }, failed = { show(failedText) }) { path ->
+                session.repository.changed()
+                show(context.getString(R.string.reader_card_added, LibraryPaths.stem(path)))
+            }
+        }
+    }
+
     when (sheet) {
         Sheet.Export -> ExportSheet(onDismiss = { sheet = null }) { choice ->
             sheet = null
@@ -653,7 +763,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             },
             onConfirm = {
                 pendingMargin?.let { (fraction, all) ->
-                    session.setMargin(if (all) 0 until session.pageCount else pageNumber..pageNumber, fraction)
+                    session.setMargin(if (all) 0 until session.pageCount else pageNumber..pageNumber, fraction) { view?.fitToWidth() }
                 }
                 pendingMargin = null
                 sheet = null
@@ -684,6 +794,22 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         }
         null -> Unit
     }
+}
+
+/**
+ * A pop-up over the page (the pen box) on the side away from the writing hand (flow 11); in the
+ * middle while no hand is set. Sides are physical.
+ */
+@Composable
+private fun AwayFromHandBox(side: org.inkstead.app.ui.PopoverSide, content: @Composable () -> Unit) {
+    if (side == org.inkstead.app.ui.PopoverSide.Center) {
+        content()
+        return
+    }
+    Box(
+        contentAlignment = if (side == org.inkstead.app.ui.PopoverSide.Left) androidx.compose.ui.AbsoluteAlignment.CenterLeft else androidx.compose.ui.AbsoluteAlignment.CenterRight,
+        modifier = Modifier.fillMaxWidth(),
+    ) { content() }
 }
 
 /** True when the current page has ink right of the PDF page, in the margin (DOC-05). */

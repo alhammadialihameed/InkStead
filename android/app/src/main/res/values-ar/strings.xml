@@ -527,7 +527,7 @@
     <string name="doc_margin_apply_to">تطبيق على</string>
     <string name="doc_margin_this_page">هذه الصفحة</string>
     <string name="doc_margin_all_pages">كل الصفحات</string>
-    <string name="doc_margin_hint">لا يتغير ملف PDF. تبقى الهوامش في Inkstead ويمكن تضمينها عند التصدير.</string>
+    <string name="doc_margin_hint">لا يتغير ملف PDF. يمكنك أيضًا سحب المقبض على حافة الصفحة.</string>
     <string name="doc_margin_apply">تطبيق</string>
     <string name="doc_margin_hide_ink">يحتوي هذا الهامش على حبر. يبقى الحبر محفوظًا ويعود عندما تضيف الهامش مرة أخرى.</string>
     <string name="doc_no_annotations">لا توجد تظليلات أو ملاحظات بعد</string>

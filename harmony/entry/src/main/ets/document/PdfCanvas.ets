@@ -14,6 +14,7 @@ import { PageBox, PagePoint } from './PdfLayout';
 import { MAX_PAGE_PX, PageBitmap, PdfSession } from './PdfSession';
 import { charAt, posAt, select, TextPos, TextSelection, wordAt } from './PdfText';
 import { FieldBox, PdfViewController } from './PdfViewController';
+import { addLoopPoint, LoopPoint, loopArea } from './ReaderFlow4b';
 
 // The continuous PDF view on one viewport-sized canvas pair (DOC-01, 02, 03, 05, 10, 14, 15):
 // the dry canvas draws the visible pages (bitmap or tile from the core or PDF Kit, margin paper,
@@ -112,6 +113,8 @@ export struct PdfCanvas {
   private dragHandleEnd: boolean = true;
   private excerptStart: PagePoint | undefined = undefined;
   private excerptRect: DocRect | undefined = undefined;
+  /** Margin A3: the loop the excerpt pen draws, in page points; empty for a dragged rectangle. */
+  private excerptLoop: LoopPoint[] = [];
 
   // Fingers
   private fingers: Map<number, Finger> = new Map();
@@ -214,6 +217,7 @@ export struct PdfCanvas {
     }
     if (this.tool !== 'excerpt') {
       this.excerptRect = undefined;
+      this.excerptLoop = [];
     }
     this.redrawWet();
   }
@@ -475,10 +479,28 @@ export struct PdfCanvas {
       this.handle(ctx, first.x, first.y, first.height, k);
       this.handle(ctx, last.x + last.width, last.y, last.height, k);
     }
-    // Excerpt area.
+    // Excerpt area: the loop as drawn (Margin A3), or the rectangle.
     const eb = box(this.textPage);
     const ex = this.excerptRect;
-    if (eb !== undefined && ex !== undefined) {
+    const loop = this.excerptLoop;
+    if (eb !== undefined && loop.length > 1 && this.controller.excerptLoop) {
+      ctx.setTransform(k, 0, 0, k, l.toViewX(eb.x), l.toViewY(eb.y));
+      const path = new Path2D();
+      path.moveTo(loop[0].x, loop[0].y);
+      for (let i = 1; i < loop.length; i++) {
+        path.lineTo(loop[i].x, loop[i].y);
+      }
+      if (this.mode !== Mode.Excerpt) {
+        path.closePath();
+        ctx.fillStyle = 'rgba(0,104,122,0.08)';
+        ctx.fill(path);
+      }
+      ctx.strokeStyle = colors.accent;
+      ctx.lineWidth = 1.5 / k;
+      ctx.setLineDash([6 / k, 4 / k]);
+      ctx.stroke(path);
+      ctx.setLineDash([]);
+    } else if (eb !== undefined && ex !== undefined) {
       ctx.setTransform(k, 0, 0, k, l.toViewX(eb.x), l.toViewY(eb.y));
       ctx.fillStyle = 'rgba(0,104,122,0.08)';
       ctx.fillRect(ex.x, ex.y, ex.width, ex.height);
@@ -690,6 +712,7 @@ export struct PdfCanvas {
         this.textPage = hit.page;
         this.excerptStart = hit;
         this.excerptRect = rectFromPoints(hit.x, hit.y, hit.x, hit.y);
+        this.excerptLoop = this.controller.excerptLoop ? [{ x: hit.x, y: hit.y }] : [];
         break;
       case 'lasso':
         if (this.selectionPage === hit.page && this.selectionBox !== undefined &&
@@ -777,7 +800,10 @@ export struct PdfCanvas {
       }
       case Mode.Excerpt: {
         const start = this.excerptStart;
-        if (start !== undefined) {
+        if (this.controller.excerptLoop) {
+          this.excerptLoop = addLoopPoint(this.excerptLoop, { x: p.x, y: p.y });
+          this.excerptRect = loopArea(this.excerptLoop, 0);
+        } else if (start !== undefined) {
           this.excerptRect = rectFromPoints(start.x, start.y, p.x, p.y);
         }
         break;
@@ -909,6 +935,7 @@ export struct PdfCanvas {
     const clipped = clipToPage(rect, { width: b.width, height: b.height });
     if (clipped.width < 8 || clipped.height < 8) {
       this.excerptRect = undefined;
+      this.excerptLoop = [];
       return;
     }
     this.excerptRect = clipped;
@@ -934,6 +961,7 @@ export struct PdfCanvas {
     this.textSel = undefined;
     this.textAnchor = undefined;
     this.excerptRect = undefined;
+    this.excerptLoop = [];
     if (notify && had) {
       this.onSelection(undefined, -1, 0, 0);
     }
