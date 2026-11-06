@@ -244,6 +244,20 @@ Sync and devices page with sync on. A way or option this build cannot offer stay
 | Status popover (flow 7, Status A1) | The sidebar card opened Settings. | The card opens a popover: the state and its line, Sync, Connection and Waiting to send, your devices with last seen, Add device and Sync settings. |
 | Sync and devices, sync on (flow 7) | Status, ways and devices in one list. | The status card ("Your N devices are in step", the last sync, the ways, end-to-end encrypted, Sync now, the devices diagram by platform), Devices (this device first, then by last seen, Revoke, Add a device) and Options with "Tell me when sync stops": one notification after a day offline with unsent changes (off by default on the iPad, which asks for permission; on by default on Android and HarmonyOS, while the app runs). |
 
+## Made the same in round 10 (flow 6)
+
+Laid next to the chosen flow 6 boards that round 3b had not compared: the statistics tab, the session summary,
+the card maker, tape, the source page and the plan's third button.
+
+| Area | Was | Now |
+|---|---|---|
+| Statistics (flow 6, Stats A1) | Tiles and charts in their own order, with Year as a range. | The dashboard: All decks and 7 days / 30 days beside the Decks / Statistics tabs; Streak with best, Reviews with a day's average, Retention with the target, Time a day with seconds per card; a year of study days by weekday with the months named and Less…More; Reviews a day as Right / Again with today in yellow; Next 7 or 30 days of cards due. Each chart has a spoken summary. Numbers come from the study log. |
+| Session summary (flow 6, Stats A2) | A plain end screen. | The card over the dimmed session: the streak line, Cards, Time, Right and New learned, the ratings bar, the week, "Study 10 more new", Done, and "Review the N cards you missed" (a practice round of the cards rated Again, saving no ratings). |
+| Making cards (flow 6, Make A1) | The card maker from the lasso menu. | "Lasso picks cards" in the note's title bar (the page menu on phones); each lasso opens the New flashcard panel: "Ink, kept as drawn", Answer as Type / Write / Select on page, Deck, Direction One way / Both ways, Quick mode, Cancel and Save. |
+| Tape (flow 6, Tape A2 and A3) | Strips that peel, cards made from the menu. | The card beside the page: "N tape strips on this page", "Make N occlusion cards" and "Peel all" (iPad: "Put all back" once all are off; a Tape button in the title bar); in review the other covers numbered, the answer as a chip and "Shape N of M · the other covers stay on". |
+| Review session (flow 6, Review A3) | Source only in More. | "Source" in the bar opens the page a handwriting card was made from beside the card, the card's strokes outlined, with Open; typed cards open their note as before. |
+| Study overview (flow 6, Home A3) | Start studying, Study timer, New deck and Quiz. | Start studying, Study timer and "Make cards" (the last notebook with the lasso picking cards, or New deck when there is none); New deck and Quiz in a More menu beside them. |
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -341,11 +355,13 @@ one can take them flow by flow.
 - **Language button** on the welcome: the language is in Settings › General on all three.
 - **Settings icon**: a gear on the iPad, the sliders icon on Android and HarmonyOS (`design/icons` has no
   gear yet).
-- **Study** (flow 6): the card's star (marking a card) has no feature behind it yet; "Source" in the prototype
-  shows the card's page beside it (Review A3), the apps open the note instead (More › Open source); the plan's
-  third button is "Make cards" (lasso cards in a note) in the prototype and New deck and Quiz in the apps; the
-  card makers (lasso and side panel, quick mode), tape cards and the statistics tab were not laid next to their
-  boards in this round.
+- **Study** (flow 6): the card's star (marking a card) needs the core and is not built; quick mode is in the
+  card panel, not the pill over the page with the "Made here" strip of Make A2; the scheduler note gives no review
+  count (the preset does not keep one); tape's "Study them now" (the editor cannot start a session of just those
+  cards) and the Tape pill in Android's and HarmonyOS's title bar are not built; the source page shows the page's
+  saved preview, so typed text boxes may be missing, and pages of locked notebooks are not drawn there ("This page
+  can't be shown here."). HarmonyOS was built and tested with hypium only; no Arabic or largest-text screens of
+  this round on Android, and only the light theme on the iPad.
 - **Recording and search** (flow 5): handwriting hits show the recognized words, not a picture of the ink with
   the word boxed; the transcript with real words is unseen until the signed model list is published (the
   `speech-models` release returns 404, so no model can be downloaded); Skip silence, the "Said at" chip and
