@@ -26,6 +26,7 @@
     <string name="f3_base_no_values">No values to filter by</string>
     <string name="f3_filter_is">%1$s is</string>
     <string name="f3_filter_is_not">%1$s is not</string>
+    <string name="f3_filter_has">%1$s has</string>
     <string name="f3_filter_remove">Remove filter</string>
     <string name="f3_filter_switch">Switch between is and is not</string>
     <string name="f3_base_other_value">Other value</string>
@@ -57,6 +58,7 @@
 
     <string name="f3_props_edit">Edit the properties</string>
     <string name="f3_status_cycle">Change status</string>
+    <string name="f3_status_toast">Status: %1$s</string>
     <string name="f3_status_set">%1$s: %2$s</string>
     <string name="f3_info_add_property">Add property</string>
     <string name="f3_info_add_tag">Add tag</string>

@@ -15,11 +15,8 @@ import java.time.LocalDate
 /** What a column holds, from its key and its values. */
 enum class ColumnKind { Name, Status, Category, Person, Date, Progress, List, Number, Text }
 
-/** The tone of a status value: planned, draft, doing or in review, done. */
-enum class StatusTone { Neutral, Warning, Accent, Success }
-
-/** One filter chip: "Course is Physics 2", or with [negate] "Status is not Planned". */
-data class BaseFilter(val column: Int, val value: String, val negate: Boolean = false)
+/** The tone of a status value, as Main's TONE map: Planned, Draft, In review, Done, and others. */
+enum class StatusTone { Planned, Draft, Review, Done, Other }
 
 data class BaseSort(val column: Int, val descending: Boolean = false)
 
@@ -53,15 +50,13 @@ object BaseLook {
     /** Keys that name a person, shown as an initial on kanban cards. */
     private val personKeys = setOf("person", "partner", "owner", "assignee", "author", "people", "who", "with")
 
+    private val plannedWords = setOf("planned", "todo", "to do", "gepland", "مخطط")
+    private val draftWords = setOf("draft", "concept", "مسودة")
+    private val reviewWords = setOf("in review", "review", "doing", "in progress", "bezig", "قيد المراجعة", "قيد التنفيذ")
     private val doneWords = setOf("done", "completed", "complete", "finished", "klaar", "gedaan", "منجز", "مكتمل")
-    private val accentWords = setOf("doing", "in progress", "in review", "review", "bezig", "قيد التنفيذ")
-    private val warningWords = setOf("draft", "concept", "مسودة")
 
-    /** The status cycle when the status chip is tapped. */
-    private val cycle = listOf("draft", "doing", "done")
-
-    /** The order of status columns on a kanban; values not in it go after, by name. */
-    private val statusOrder = listOf("planned", "todo", "to do", "draft", "doing", "in progress", "in review", "review", "done", "completed")
+    /** The status cycle of Main.dc.html's nextStatus: Planned, Draft, In review, Done, and round. */
+    val CYCLE = listOf("Planned", "Draft", "In review", "Done")
 
     fun key(column: String): String = column.removePrefix("note.")
 
@@ -69,23 +64,25 @@ object BaseLook {
 
     fun isDone(value: String): Boolean = value.trim().lowercase() in doneWords
 
-    fun statusTone(value: String): StatusTone {
-        val v = value.trim().lowercase()
-        return when {
-            v in doneWords -> StatusTone.Success
-            v in accentWords -> StatusTone.Accent
-            v in warningWords -> StatusTone.Warning
-            else -> StatusTone.Neutral
-        }
+    fun statusTone(value: String): StatusTone = when (value.trim().lowercase()) {
+        in plannedWords -> StatusTone.Planned
+        in draftWords -> StatusTone.Draft
+        in reviewWords -> StatusTone.Review
+        in doneWords -> StatusTone.Done
+        else -> StatusTone.Other
     }
 
-    /** draft → doing → done → draft; anything else starts at draft. Keeps a leading capital. */
-    fun nextStatus(current: String): String {
-        val i = cycle.indexOf(current.trim().lowercase())
-        val next = cycle[(i + 1) % cycle.size]
-        val capital = current.trim().firstOrNull()?.isUpperCase() == true
-        return if (capital) next.replaceFirstChar { it.uppercase() } else next
+    /** Where a value stands in [CYCLE], matched without case ("doing" counts as In review); -1 for others. */
+    fun statusIndex(value: String): Int = when (statusTone(value)) {
+        StatusTone.Planned -> 0
+        StatusTone.Draft -> 1
+        StatusTone.Review -> 2
+        StatusTone.Done -> 3
+        StatusTone.Other -> -1
     }
+
+    /** Planned → Draft → In review → Done → Planned, in the cycle's spelling; others start at Planned. */
+    fun nextStatus(current: String): String = CYCLE[(statusIndex(current) + 1) % CYCLE.size]
 
     fun parseProgress(cell: String): Pair<Int, Int>? {
         val m = progress.matchEntire(cell) ?: return null
@@ -150,16 +147,26 @@ object BaseLook {
         }
     }
 
-    fun matches(row: BaseRow, filter: BaseFilter): Boolean {
-        val hit = values(row.cells.getOrNull(filter.column).orEmpty()).any { it.equals(filter.value, ignoreCase = true) }
-        return hit != filter.negate
+    /**
+     * Whether a row passes a filter, as the core reads its expression: "is" and "is not" compare
+     * the value, "has" looks in a list. A filter on a column the view does not show passes.
+     */
+    fun matches(row: BaseRow, columns: List<String>, filter: BaseFilterChip): Boolean {
+        val column = columns.indexOfFirst { it == filter.property || key(it) == key(filter.property) }
+        if (column < 0) return true
+        val values = values(row.cells.getOrNull(column).orEmpty())
+        return when (filter.operation) {
+            BaseFilterChip.Operation.Equals -> filter.value in values
+            BaseFilterChip.Operation.NotEquals -> filter.value !in values
+            BaseFilterChip.Operation.Contains -> filter.value in values
+        }
     }
 
     /** The rows that pass every filter and whose name holds [query]. */
-    fun filter(rows: List<BaseRow>, filters: List<BaseFilter>, query: String = ""): List<BaseRow> {
+    fun filter(rows: List<BaseRow>, columns: List<String>, filters: List<BaseFilterChip>, query: String = ""): List<BaseRow> {
         val q = query.trim()
         return rows.filter { row ->
-            filters.all { matches(row, it) } && (q.isEmpty() || row.cells.firstOrNull().orEmpty().contains(q, ignoreCase = true))
+            filters.all { matches(row, columns, it) } && (q.isEmpty() || row.cells.firstOrNull().orEmpty().contains(q, ignoreCase = true))
         }
     }
 
@@ -188,16 +195,23 @@ object BaseLook {
         }
     }
 
-    private fun statusRank(value: String): Int {
-        val i = statusOrder.indexOf(value.trim().lowercase())
-        return if (i < 0) statusOrder.size else i
+    private fun statusRank(value: String): Int = statusIndex(value).let { if (it < 0) CYCLE.size else it }
+
+    /**
+     * Kanban columns in reading order, one per value whatever its case ("draft" and "Draft" are
+     * one column): statuses in the cycle's order and spelling, empty last.
+     */
+    fun orderGroups(groups: List<String>, groupBy: String?): List<String> {
+        val status = groupBy != null && isStatusKey(groupBy)
+        val merged = groups.groupBy { it.trim().lowercase() }.map { (_, same) ->
+            if (status) CYCLE.getOrNull(statusIndex(same.first())) ?: same.first() else same.first()
+        }
+        if (!status) return merged
+        return merged.sortedWith(compareBy<String>({ it.isEmpty() }, { statusRank(it) }))
     }
 
-    /** Kanban columns in reading order: by status for a status property, empty last. */
-    fun orderGroups(groups: List<String>, groupBy: String?): List<String> {
-        if (groupBy == null || !isStatusKey(groupBy)) return groups
-        return groups.sortedWith(compareBy<String>({ it.isEmpty() }, { statusRank(it) }))
-    }
+    /** Whether a row's group is the kanban column [column] (matched without case). */
+    fun inGroup(rowGroup: String, column: String): Boolean = rowGroup.trim().equals(column.trim(), ignoreCase = true)
 
     /**
      * The rows of a table grouped by a column: groups in the column's order (status by status,
@@ -205,9 +219,13 @@ object BaseLook {
      */
     fun group(rows: List<BaseRow>, column: Int, kind: ColumnKind): List<Pair<String, List<BaseRow>>> {
         val by = LinkedHashMap<String, MutableList<BaseRow>>()
+        val names = HashMap<String, String>()
         rows.forEach { row ->
-            val g = values(row.cells.getOrNull(column).orEmpty()).firstOrNull().orEmpty()
-            by.getOrPut(g) { ArrayList() } += row
+            val value = values(row.cells.getOrNull(column).orEmpty()).firstOrNull().orEmpty()
+            val name = names.getOrPut(value.lowercase()) {
+                if (kind == ColumnKind.Status) CYCLE.getOrNull(statusIndex(value)) ?: value else value
+            }
+            by.getOrPut(name) { ArrayList() } += row
         }
         val keys = by.keys.sortedWith { a, b -> compare(kind, a, b) }
         return keys.map { it to by.getValue(it) }

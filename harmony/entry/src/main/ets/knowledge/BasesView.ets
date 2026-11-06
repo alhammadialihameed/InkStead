@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { promptAction } from '@kit.ArkUI';
+import { ConfigurationConstant } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppSettings } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
@@ -40,6 +41,8 @@ import {
   filterChoices,
   filterRows,
   initialOf,
+  inGroup,
+  nextStatus,
   isStatusKey,
   orderGroups,
   parseDate,
@@ -497,7 +500,7 @@ export struct BasesView {
   @Builder
   moveMenu(row: BaseRow) {
     Menu() {
-      ForEach(this.kanbanGroups().filter((g: string) => g !== row.group), (g: string) => {
+      ForEach(this.kanbanGroups().filter((g: string) => !inGroup(row.group, g)), (g: string) => {
         MenuItem({ content: g.length > 0 ? g : '—' })
           .onClick(() => this.moveTo(row.path, g))
       }, (g: string) => g)
@@ -936,6 +939,18 @@ export struct BasesView {
       this.onOpenNote(row.path);
       return;
     }
+    if (this.kindAt(i) === ColumnKind.Status) {
+      // As Main's table: a tap moves the status on (Planned, Draft, In review, Done).
+      const next = nextStatus(this.cellAt(row, i));
+      try {
+        Knowledge.of(getContext(this)).setNoteProperty(row.path, propertyOfColumn(col), next);
+        bumpLibrary();
+        promptAction.showToast({ message: `${row.cells.length > 0 ? row.cells[0] : ''}: ${next}`, duration: Motion.toastHold });
+      } catch (e) {
+        this.fail(e);
+      }
+      return;
+    }
     this.editRow = row.path;
     this.editColumn = i;
     this.editValue = i < row.cells.length ? cellText(row.cells[i]) : '';
@@ -1080,43 +1095,33 @@ export struct BasesView {
     return p !== undefined ? p[0] / p[1] : 0;
   }
 
-  private statusBg(v: string): string {
+  /** Main's TONE map: [chip background, chip text, kanban dot], light and dark; '' for others. */
+  private statusTones(v: string): string[] {
+    const dark = this.c().surface === inkColors(ConfigurationConstant.ColorMode.COLOR_MODE_DARK).surface;
     switch (statusTone(v)) {
-      case StatusTone.Success:
-        return this.c().successContainer;
-      case StatusTone.Accent:
-        return this.c().accentContainer;
-      case StatusTone.Warning:
-        return this.c().warningContainer;
+      case StatusTone.Planned:
+        return dark ? ['#263031', '#E5EDED', '#7B8E90'] : ['#E9EEEE', '#152022', '#9AA9AB'];
+      case StatusTone.Draft:
+        return dark ? ['#3A2908', '#F3C86E', '#E0A93A'] : ['#FBEDD0', '#5C3B00', '#D99A1E'];
+      case StatusTone.Review:
+        return dark ? ['#172A47', '#ADC6F2', '#6F95DA'] : ['#DDE7F7', '#173A73', '#3F6FC4'];
+      case StatusTone.Done:
+        return dark ? ['#143220', '#9AD8AC', '#4CBB6C'] : ['#DCEFE0', '#14462A', '#2A9D4B'];
       default:
-        return this.c().surfaceSunken;
+        return [this.c().surfaceSunken, this.c().onSurfaceMuted, this.c().outlineStrong];
     }
+  }
+
+  private statusBg(v: string): string {
+    return this.statusTones(v)[0];
   }
 
   private statusFg(v: string): string {
-    switch (statusTone(v)) {
-      case StatusTone.Success:
-        return this.c().success;
-      case StatusTone.Accent:
-        return this.c().onAccentContainer;
-      case StatusTone.Warning:
-        return this.c().warning;
-      default:
-        return this.c().onSurfaceMuted;
-    }
+    return this.statusTones(v)[1];
   }
 
   private statusDot(v: string): string {
-    switch (statusTone(v)) {
-      case StatusTone.Success:
-        return this.c().success;
-      case StatusTone.Accent:
-        return this.c().accent;
-      case StatusTone.Warning:
-        return this.c().warning;
-      default:
-        return this.c().outlineStrong;
-    }
+    return this.statusTones(v)[2];
   }
 
   private categoryBg(v: string): string {
@@ -1154,7 +1159,7 @@ export struct BasesView {
   }
 
   private groupRows(group: string): BaseRow[] {
-    return this.shownRows().filter((r: BaseRow) => r.group === group);
+    return this.shownRows().filter((r: BaseRow) => inGroup(r.group, group));
   }
 
   private fields(): CardFields {

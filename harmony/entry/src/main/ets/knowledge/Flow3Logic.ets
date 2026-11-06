@@ -11,7 +11,8 @@ import { formatMoment, msOf } from './Dates';
 
 export enum ColumnKind { Name, Status, Category, Person, Date, Progress, List, Number, Text }
 
-export enum StatusTone { Neutral, Warning, Accent, Success }
+/** The tone of a status, as Main's TONE map: Planned, Draft, In review, Done, and others. */
+export enum StatusTone { Planned, Draft, Review, Done, Other }
 
 /** One filter chip: "Course is Physics 2", or with negate "Status is not Planned". */
 export class BaseFilter {
@@ -52,12 +53,12 @@ export class CardFields {
 }
 
 const PERSON_KEYS: string[] = ['person', 'partner', 'owner', 'assignee', 'author', 'people', 'who', 'with'];
+const PLANNED_WORDS: string[] = ['planned', 'todo', 'to do', 'gepland', 'مخطط'];
+const DRAFT_WORDS: string[] = ['draft', 'concept', 'مسودة'];
+const REVIEW_WORDS: string[] = ['in review', 'review', 'doing', 'in progress', 'bezig', 'قيد المراجعة', 'قيد التنفيذ'];
 const DONE_WORDS: string[] = ['done', 'completed', 'complete', 'finished', 'klaar', 'gedaan', 'منجز', 'مكتمل'];
-const ACCENT_WORDS: string[] = ['doing', 'in progress', 'in review', 'review', 'bezig', 'قيد التنفيذ'];
-const WARNING_WORDS: string[] = ['draft', 'concept', 'مسودة'];
-const CYCLE: string[] = ['draft', 'doing', 'done'];
-const STATUS_ORDER: string[] = ['planned', 'todo', 'to do', 'draft', 'doing', 'in progress', 'in review', 'review', 'done',
-  'completed'];
+/** Main.dc.html's nextStatus order, in its spelling. */
+export const STATUS_CYCLE: string[] = ['Planned', 'Draft', 'In review', 'Done'];
 
 export function columnKey(column: string): string {
   return column.startsWith('note.') ? column.substring(5) : column;
@@ -73,26 +74,45 @@ export function isDone(value: string): boolean {
 
 export function statusTone(value: string): StatusTone {
   const v = value.trim().toLowerCase();
+  if (PLANNED_WORDS.indexOf(v) >= 0) {
+    return StatusTone.Planned;
+  }
+  if (DRAFT_WORDS.indexOf(v) >= 0) {
+    return StatusTone.Draft;
+  }
+  if (REVIEW_WORDS.indexOf(v) >= 0) {
+    return StatusTone.Review;
+  }
   if (DONE_WORDS.indexOf(v) >= 0) {
-    return StatusTone.Success;
+    return StatusTone.Done;
   }
-  if (ACCENT_WORDS.indexOf(v) >= 0) {
-    return StatusTone.Accent;
-  }
-  if (WARNING_WORDS.indexOf(v) >= 0) {
-    return StatusTone.Warning;
-  }
-  return StatusTone.Neutral;
+  return StatusTone.Other;
 }
 
-/** draft → doing → done → draft; anything else starts at draft. Keeps a leading capital. */
+/** Where a value stands in STATUS_CYCLE, without case ("doing" is In review); -1 for others. */
+export function statusIndex(value: string): number {
+  switch (statusTone(value)) {
+    case StatusTone.Planned:
+      return 0;
+    case StatusTone.Draft:
+      return 1;
+    case StatusTone.Review:
+      return 2;
+    case StatusTone.Done:
+      return 3;
+    default:
+      return -1;
+  }
+}
+
+/** Planned → Draft → In review → Done → Planned, in the cycle's spelling; others start at Planned. */
 export function nextStatus(current: string): string {
-  const t = current.trim();
-  const i = CYCLE.indexOf(t.toLowerCase());
-  const next = CYCLE[(i + 1) % CYCLE.length];
-  const first = t.length > 0 ? t.charAt(0) : '';
-  const capital = first.length > 0 && first !== first.toLowerCase();
-  return capital ? next.charAt(0).toUpperCase() + next.substring(1) : next;
+  return STATUS_CYCLE[(statusIndex(current) + 1) % STATUS_CYCLE.length];
+}
+
+/** Whether a row's group is a kanban column, without case ("draft" is in "Draft"). */
+export function inGroup(rowGroup: string, column: string): boolean {
+  return rowGroup.trim().toLowerCase() === column.trim().toLowerCase();
 }
 
 /** "2/4" as [2, 4]; undefined for other values. */
@@ -242,8 +262,8 @@ export function filterRows(rows: BaseRow[], filters: BaseFilter[], query: string
 }
 
 function statusRank(v: string): number {
-  const i = STATUS_ORDER.indexOf(v.trim().toLowerCase());
-  return i < 0 ? STATUS_ORDER.length : i;
+  const i = statusIndex(v);
+  return i < 0 ? STATUS_CYCLE.length : i;
 }
 
 /** Compares two cells of a column of a kind; empty cells go last. */
@@ -287,10 +307,22 @@ export function sortByKind(rows: BaseRow[], column: number, descending: boolean,
 
 /** Kanban columns in reading order: by status for a status property, no value last. */
 export function orderGroups(groups: string[], groupBy: string): string[] {
-  if (!isStatusKey(groupBy)) {
-    return groups;
+  const status = isStatusKey(groupBy);
+  // One column per value whatever its case, a status in the cycle's spelling.
+  const out: string[] = [];
+  const seen: string[] = [];
+  for (const g of groups) {
+    const k = g.trim().toLowerCase();
+    if (seen.indexOf(k) >= 0) {
+      continue;
+    }
+    seen.push(k);
+    const i = status ? statusIndex(g) : -1;
+    out.push(i >= 0 ? STATUS_CYCLE[i] : g);
   }
-  const out = groups.slice();
+  if (!status) {
+    return out;
+  }
   out.sort((a: string, b: string) => {
     if ((a.length === 0) !== (b.length === 0)) {
       return a.length === 0 ? 1 : -1;

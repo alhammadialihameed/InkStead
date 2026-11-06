@@ -42,6 +42,6 @@ class FrontMatterChipsTest {
     @Test
     fun statusCycleWritesTheFrontMatter() {
         val next = FrontMatter.set(note, "status", BaseLook.nextStatus("draft"))
-        assertEquals(note.replace("status: draft", "status: doing"), next)
+        assertEquals(note.replace("status: draft", "status: In review"), next)
     }
 }

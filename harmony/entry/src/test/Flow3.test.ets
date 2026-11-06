@@ -10,6 +10,7 @@ import {
   fieldCount,
   filterRows,
   initialOf,
+  inGroup,
   markedParts,
   nextStatus,
   orderGroups,
@@ -100,11 +101,15 @@ export default function flow3Test() {
     });
 
     it('statusCyclesAndMovingWritesTheProperty', 0, () => {
-      expect(nextStatus('draft')).assertEqual('doing');
-      expect(nextStatus('Doing')).assertEqual('Done');
-      expect(nextStatus('Done')).assertEqual('Draft');
-      expect(statusTone('In review')).assertEqual(StatusTone.Accent);
-      expect(statusTone('Planned')).assertEqual(StatusTone.Neutral);
+      expect(nextStatus('Planned')).assertEqual('Draft');
+      expect(nextStatus('draft')).assertEqual('In review');
+      expect(nextStatus('doing')).assertEqual('Done');
+      expect(nextStatus('Done')).assertEqual('Planned');
+      expect(nextStatus('someday')).assertEqual('Planned');
+      expect(statusTone('In review')).assertEqual(StatusTone.Review);
+      expect(statusTone('planned')).assertEqual(StatusTone.Planned);
+      expect(orderGroups(['done', 'draft', 'Draft'], 'status').join('|')).assertEqual('Draft|Done');
+      expect(inGroup('draft', 'Draft')).assertTrue();
       expect(parseProgress('5/4') === undefined).assertTrue();
       const moved = setFrontmatterValue('---\nstatus: Draft\n---\n# T\n', 'status', 'In review');
       expect(moved.indexOf('status: In review') >= 0).assertTrue();

@@ -623,11 +623,11 @@ private fun NoteEditor(
         setProperty("tags", (now + tag).joinToString(",", "[", "]") { "\"" + it.replace("\"", "\\\"") + "\"" })
     }
 
-    /** Flow 3: the status chip goes draft, doing, done, and says so. */
+    /** Flow 3: the status chip goes Planned, Draft, In review, Done, and says so ("Status: Draft"). */
     fun cycleStatus(current: String) {
         val next = BaseLook.nextStatus(current)
         setProperty("status", next)
-        scope.launch { snackbar.showSnackbar(context.getString(R.string.f3_status_set, title, next)) }
+        scope.launch { snackbar.showSnackbar(context.getString(R.string.f3_status_toast, next)) }
     }
 
     /** "Edit as YAML": the source view, at the front matter. */

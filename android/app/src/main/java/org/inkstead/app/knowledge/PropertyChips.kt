@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,29 +34,46 @@ import org.inkstead.app.design.LocalInkColors
  * Note info, and the table and kanban views of a base share them.
  */
 
+/**
+ * The status colors of Main.dc.html's TONE map (chip background and text) and its kanban dots,
+ * with counterparts for the dark theme. They are flow 3's own; the shared tokens have no green.
+ */
+object StatusPalette {
+    private class Tone(val bg: Long, val fg: Long, val dot: Long)
+
+    private val light = mapOf(
+        StatusTone.Planned to Tone(0xFFE9EEEE, 0xFF152022, 0xFF9AA9AB),
+        StatusTone.Draft to Tone(0xFFFBEDD0, 0xFF5C3B00, 0xFFD99A1E),
+        StatusTone.Review to Tone(0xFFDDE7F7, 0xFF173A73, 0xFF3F6FC4),
+        StatusTone.Done to Tone(0xFFDCEFE0, 0xFF14462A, 0xFF2A9D4B),
+    )
+    private val dark = mapOf(
+        StatusTone.Planned to Tone(0xFF263031, 0xFFE5EDED, 0xFF7B8E90),
+        StatusTone.Draft to Tone(0xFF3A2908, 0xFFF3C86E, 0xFFE0A93A),
+        StatusTone.Review to Tone(0xFF172A47, 0xFFADC6F2, 0xFF6F95DA),
+        StatusTone.Done to Tone(0xFF143220, 0xFF9AD8AC, 0xFF4CBB6C),
+    )
+
+    private fun tone(value: String, isDark: Boolean): Tone? = (if (isDark) dark else light)[BaseLook.statusTone(value)]
+
+    fun colors(value: String, isDark: Boolean): Pair<Color, Color>? = tone(value, isDark)?.let { Color(it.bg) to Color(it.fg) }
+
+    fun dot(value: String, isDark: Boolean): Color? = tone(value, isDark)?.let { Color(it.dot) }
+}
+
+@Composable
+private fun isDarkInk(): Boolean = LocalInkColors.current.surface.luminance() < 0.5f
+
 /** Background and text color of a status chip. */
 @Composable
 fun statusColors(value: String): Pair<Color, Color> {
     val ink = LocalInkColors.current
-    return when (BaseLook.statusTone(value)) {
-        StatusTone.Success -> ink.successContainer to ink.success
-        StatusTone.Accent -> ink.accentContainer to ink.onAccentContainer
-        StatusTone.Warning -> ink.warningContainer to ink.warning
-        StatusTone.Neutral -> ink.surfaceSunken to ink.onSurfaceMuted
-    }
+    return StatusPalette.colors(value, isDarkInk()) ?: (ink.surfaceSunken to ink.onSurfaceMuted)
 }
 
 /** The dot of a kanban column of statuses. */
 @Composable
-fun statusDot(value: String): Color {
-    val ink = LocalInkColors.current
-    return when (BaseLook.statusTone(value)) {
-        StatusTone.Success -> ink.success
-        StatusTone.Accent -> ink.accent
-        StatusTone.Warning -> ink.warning
-        StatusTone.Neutral -> ink.outlineStrong
-    }
-}
+fun statusDot(value: String): Color = StatusPalette.dot(value, isDarkInk()) ?: LocalInkColors.current.outlineStrong
 
 /** Background and text color of a category chip: four tones, the same value always the same. */
 @Composable

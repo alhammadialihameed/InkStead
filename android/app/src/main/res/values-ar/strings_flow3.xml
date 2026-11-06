@@ -30,6 +30,7 @@
     <string name="f3_base_no_values">لا قيم للتصفية بها</string>
     <string name="f3_filter_is">%1$s هو</string>
     <string name="f3_filter_is_not">%1$s ليس</string>
+    <string name="f3_filter_has">%1$s يحوي</string>
     <string name="f3_filter_remove">أزل عامل التصفية</string>
     <string name="f3_filter_switch">بدّل بين «هو» و«ليس»</string>
     <string name="f3_base_other_value">قيمة أخرى</string>
@@ -69,6 +70,7 @@
 
     <string name="f3_props_edit">حرّر الخصائص</string>
     <string name="f3_status_cycle">غيّر الحالة</string>
+    <string name="f3_status_toast">الحالة: %1$s</string>
     <string name="f3_status_set">%1$s: %2$s</string>
     <string name="f3_info_add_property">أضف خاصية</string>
     <string name="f3_info_add_tag">أضف وسمًا</string>

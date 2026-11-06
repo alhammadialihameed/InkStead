@@ -51,12 +51,15 @@ class BaseLookTest {
 
     @Test
     fun filtersMatchValuesAndListItems() {
-        val physics = BaseLook.filter(rows, listOf(BaseFilter(1, "physics 2")))
+        val eq = BaseFilterChip.Operation.Equals
+        val physics = BaseLook.filter(rows, columns, listOf(BaseFilterChip("course", eq, "Physics 2")))
         assertEquals(4, physics.size)
-        val notPlanned = BaseLook.filter(physics, listOf(BaseFilter(2, "Planned", negate = true)))
+        val notPlanned = BaseLook.filter(physics, columns, listOf(BaseFilterChip("note.status", BaseFilterChip.Operation.NotEquals, "Planned")))
         assertEquals(listOf("The pendulum", "Lab 3: springs", "Error analysis"), notPlanned.map { it.cells[0] })
-        assertEquals(2, BaseLook.filter(rows, listOf(BaseFilter(6, "chemistry"))).size)
-        assertEquals(listOf("Titration"), BaseLook.filter(rows, emptyList(), query = "titr").map { it.cells[0] })
+        assertEquals(2, BaseLook.filter(rows, columns, listOf(BaseFilterChip("tags", BaseFilterChip.Operation.Contains, "chemistry"))).size)
+        // A filter on a column the view does not show is the core's to apply.
+        assertEquals(rows.size, BaseLook.filter(rows, columns, listOf(BaseFilterChip("room", eq, "B"))).size)
+        assertEquals(listOf("Titration"), BaseLook.filter(rows, columns, emptyList(), query = "titr").map { it.cells[0] })
     }
 
     @Test
@@ -81,6 +84,9 @@ class BaseLookTest {
             listOf("Planned", "Draft", "In review", "Done", ""),
             BaseLook.orderGroups(listOf("", "Done", "Draft", "In review", "Planned"), "status"),
         )
+        // "draft" and "Draft" are one column, named as the cycle spells it.
+        assertEquals(listOf("Draft", "Done"), BaseLook.orderGroups(listOf("done", "draft", "Draft"), "note.status"))
+        assertTrue(BaseLook.inGroup("draft", "Draft"))
         assertEquals(listOf("b", "a"), BaseLook.orderGroups(listOf("b", "a"), "course"))
     }
 
@@ -93,14 +99,18 @@ class BaseLookTest {
 
     @Test
     fun statusCyclesAndTones() {
-        assertEquals("doing", BaseLook.nextStatus("draft"))
-        assertEquals("Done", BaseLook.nextStatus("Doing"))
-        assertEquals("Draft", BaseLook.nextStatus("Done"))
+        // Main.dc.html's nextStatus: Planned, Draft, In review, Done, and round, in that spelling.
         assertEquals("Draft", BaseLook.nextStatus("Planned"))
-        assertEquals(StatusTone.Success, BaseLook.statusTone("Done"))
-        assertEquals(StatusTone.Accent, BaseLook.statusTone("In review"))
-        assertEquals(StatusTone.Warning, BaseLook.statusTone("draft"))
-        assertEquals(StatusTone.Neutral, BaseLook.statusTone("Planned"))
+        assertEquals("In review", BaseLook.nextStatus("draft"))
+        assertEquals("Done", BaseLook.nextStatus("In Review"))
+        assertEquals("Done", BaseLook.nextStatus("doing"))
+        assertEquals("Planned", BaseLook.nextStatus("Done"))
+        assertEquals("Planned", BaseLook.nextStatus("someday"))
+        assertEquals(StatusTone.Done, BaseLook.statusTone("Done"))
+        assertEquals(StatusTone.Review, BaseLook.statusTone("In review"))
+        assertEquals(StatusTone.Draft, BaseLook.statusTone("draft"))
+        assertEquals(StatusTone.Planned, BaseLook.statusTone("planned"))
+        assertEquals(StatusTone.Other, BaseLook.statusTone("someday"))
         assertTrue(BaseLook.isDone("completed"))
         assertFalse(BaseLook.isDone("doing"))
     }

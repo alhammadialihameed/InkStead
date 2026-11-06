@@ -114,6 +114,7 @@ import org.inkstead.app.design.inkSlideIn
 import org.inkstead.app.design.inkSlideOut
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.tasks.TextFiles
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.TipId
 import java.time.LocalDate
@@ -168,13 +169,130 @@ private suspend fun loadMore(repository: InkRepository, state: BaseState) {
 
 /**
  * What the open view adds to the base (flow 3, Views A3): filters, sort, grouping and hidden
- * columns. The core never rewrites the `.base` file, so these last while the view is open.
+ * columns. A `.base` file keeps them in the view's own keys ([FileChoices]); a `base` block in a
+ * note keeps them while the view is open ([MemoryChoices]).
  */
-private class ViewChoices {
-    var filters by mutableStateOf<List<BaseFilter>>(emptyList())
-    var sort by mutableStateOf<BaseSort?>(null)
-    var group by mutableStateOf<Int?>(null)
-    var hidden by mutableStateOf<Set<Int>>(emptySet())
+private abstract class ViewChoices {
+    /** True when the core applies them (they are in the file), false when the app does. */
+    abstract val persisted: Boolean
+    abstract val filters: List<BaseFilterChip>
+
+    /** False when the view's filters use `or`, `not` or nesting, which these screens leave alone. */
+    abstract val canFilter: Boolean
+    abstract val sort: BaseSort?
+    abstract val group: Int?
+    abstract val hidden: Set<Int>
+
+    /** Columns the view does not show that can be shown again: property keys. */
+    open val more: List<String> = emptyList()
+
+    abstract fun addFilter(chip: BaseFilterChip)
+    abstract fun removeFilter(chip: BaseFilterChip)
+    abstract fun replaceFilter(old: BaseFilterChip, new: BaseFilterChip)
+    abstract fun sortBy(sort: BaseSort?)
+    abstract fun groupBy(column: Int?)
+    abstract fun hide(column: Int)
+    abstract fun show(column: Int)
+    open fun showKey(key: String) = Unit
+}
+
+private class MemoryChoices : ViewChoices() {
+    override val persisted = false
+    override var filters by mutableStateOf<List<BaseFilterChip>>(emptyList())
+    override val canFilter = true
+    override var sort by mutableStateOf<BaseSort?>(null)
+    override var group by mutableStateOf<Int?>(null)
+    override var hidden by mutableStateOf<Set<Int>>(emptySet())
+
+    override fun addFilter(chip: BaseFilterChip) {
+        if (chip !in filters) filters = filters + chip
+    }
+
+    override fun removeFilter(chip: BaseFilterChip) {
+        filters = filters - chip
+    }
+
+    override fun replaceFilter(old: BaseFilterChip, new: BaseFilterChip) {
+        filters = filters.map { if (it == old) new else it }
+    }
+
+    override fun sortBy(sort: BaseSort?) {
+        this.sort = sort
+    }
+
+    override fun groupBy(column: Int?) {
+        group = column
+    }
+
+    override fun hide(column: Int) {
+        hidden = hidden + column
+        if (group == column) group = null
+    }
+
+    override fun show(column: Int) {
+        hidden = hidden - column
+    }
+}
+
+/**
+ * The view's settings in the `.base` file (as on the iPad): filters joined by "and", the first
+ * sort, `groupBy` and the columns in `order`. Each change rewrites only that key's lines through
+ * [edit]; the core then runs the query with them.
+ */
+private class FileChoices(
+    private val file: BaseFile,
+    private val view: Int,
+    private val columns: List<String>,
+    properties: List<String>,
+    private val edit: ((BaseFile) -> Unit) -> Unit,
+) : ViewChoices() {
+    override val persisted = true
+    private val expressions = file.filterExpressions(view)
+    override val canFilter = expressions != null
+
+    /** Expressions the chips cannot show stay in the file as they are; only these are edited. */
+    override val filters: List<BaseFilterChip> = expressions.orEmpty().mapNotNull { BaseFilterChip.parse(it) }
+
+    override val sort: BaseSort? = file.sort(view)?.let { (property, descending) ->
+        indexOf(property)?.let { BaseSort(it, descending) }
+    }
+    override val group: Int? = file.groupBy(view)?.let { indexOf(it) }
+    override val hidden: Set<Int> = emptySet()
+    override val more: List<String> = (listOf("file.name") + properties)
+        .filter { key -> indexOf(key) == null && BaseFilterChip.canFilter(key) }
+        .distinct()
+
+    private fun indexOf(property: String): Int? =
+        columns.indexOfFirst { it == property || BaseLook.key(it) == BaseLook.key(property) }.takeIf { it >= 0 }
+
+    private fun setFilters(change: (List<String>) -> List<String>) = edit { f ->
+        f.filterExpressions(view)?.let { now -> f.setFilterExpressions(view, change(now)) }
+    }
+
+    override fun addFilter(chip: BaseFilterChip) = setFilters { if (chip.expression in it) it else it + chip.expression }
+
+    override fun removeFilter(chip: BaseFilterChip) = setFilters { list -> list.filter { it != chip.expression } }
+
+    override fun replaceFilter(old: BaseFilterChip, new: BaseFilterChip) =
+        setFilters { list -> list.map { if (it == old.expression) new.expression else it } }
+
+    override fun sortBy(sort: BaseSort?) = edit { it.setSort(view, sort?.let { s -> columns.getOrNull(s.column) }, sort?.descending == true) }
+
+    override fun groupBy(column: Int?) = edit { it.setGroupBy(view, column?.let { c -> columns.getOrNull(c)?.let(BaseLook::key) }) }
+
+    private fun setOrder(change: (List<String>) -> List<String>) = edit { f ->
+        val order = f.order(view).ifEmpty { columns }
+        f.setOrder(view, change(order))
+    }
+
+    override fun hide(column: Int) {
+        val key = columns.getOrNull(column) ?: return
+        setOrder { order -> order.filter { it != key } }
+    }
+
+    override fun show(column: Int) = Unit
+
+    override fun showKey(key: String) = setOrder { order -> if (key in order) order else order + key }
 }
 
 /** A `.base` file, full screen (flow 3, Views A1): the folder over the base's name, search and share. */
@@ -281,11 +399,45 @@ private fun BaseBody(
     var editing by remember { mutableStateOf<Pair<BaseRow, Int>?>(null) }
     val current = result?.views?.firstOrNull { it.name == state.view } ?: result?.views?.firstOrNull()
     val failed = stringResource(R.string.kb_action_failed)
-    val choices = remember(state.source, current?.name) { ViewChoices() }
     val columns = result?.columns.orEmpty()
+    // A `.base` file keeps the view's filters, sort, grouping and columns in its own keys.
+    val isFile = state.source.endsWith(".base", ignoreCase = true) && '#' !in state.source
+    var file by remember(state.source) { mutableStateOf<BaseFile?>(null) }
+    var properties by remember(state.source) { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(state.source, state.result) {
+        if (!isFile) return@LaunchedEffect
+        file = runCatching { repository.io { BaseFile(TextFiles.read(this, state.source)) } }.getOrNull()
+        val paths = state.rows.take(200).map { it.path }
+        properties = runCatching {
+            repository.io { paths.flatMap { p -> runCatching { repository.core.noteProperties(openNote(p).text()).map { it.key } }.getOrDefault(emptyList()) } }
+        }.getOrDefault(emptyList()).distinct()
+    }
+    val memory = remember(state.source, current?.name) { MemoryChoices() }
+    val viewIndex = current?.let { file?.viewIndex(it.name) }
+    val choices: ViewChoices = file?.let { f ->
+        viewIndex?.let { index ->
+            FileChoices(f, index, columns, properties) { change ->
+                scope.launch {
+                    val next = f.copy().also(change)
+                    if (next.text == f.text) return@launch
+                    runCatching { repository.io { TextFiles.write(this, state.source, next.text) } }
+                        .onSuccess {
+                            file = next
+                            repository.changed()
+                            onChanged()
+                        }
+                        .onFailure { snackbar.showSnackbar(context.getString(R.string.kb_action_failed)) }
+                }
+            }
+        }
+    } ?: memory
     val kinds = remember(result, state.rows) { BaseLook.kinds(columns, state.rows) }
-    val shown = remember(state.rows, choices.filters, choices.sort, query, kinds) {
-        BaseLook.sort(BaseLook.filter(state.rows, choices.filters, query), choices.sort, kinds)
+    val shown = remember(state.rows, choices.persisted, choices.filters, choices.sort, query, kinds, columns) {
+        if (choices.persisted) {
+            BaseLook.filter(state.rows, columns, emptyList(), query)
+        } else {
+            BaseLook.sort(BaseLook.filter(state.rows, columns, choices.filters, query), choices.sort, kinds)
+        }
     }
     val writable = result != null && !result.readOnly && result.unsupported == null
     val tips = LocalAppSettings.current?.tips
@@ -303,7 +455,16 @@ private fun BaseBody(
 
     fun edit(row: BaseRow, col: Int) {
         if (tips?.showing == TipId.BaseCellEdit) tips.dismiss()
-        if (writable && editable(columns.getOrNull(col).orEmpty())) editing = row to col
+        val column = columns.getOrNull(col).orEmpty()
+        if (!writable || !editable(column)) return
+        if (kinds.getOrNull(col) == ColumnKind.Status) {
+            // As Main's table: a tap moves the status on (Planned, Draft, In review, Done).
+            val next = BaseLook.nextStatus(row.cells.getOrNull(col).orEmpty())
+            write { setNoteProperty(row.path, BaseLook.key(column), next) }
+            scope.launch { snackbar.showSnackbar(context.getString(R.string.f3_status_set, row.cells.firstOrNull().orEmpty(), next)) }
+            return
+        }
+        editing = row to col
     }
 
     // Flow 11 tips: "Tap a cell to change the property in the note itself", once.
@@ -432,9 +593,8 @@ private fun BaseBody(
             }
             write { setNoteProperty(row.path, BaseLook.key(key), v) }
         }
-        if (kind == ColumnKind.Status || kind == ColumnKind.Category) {
-            val options = (BaseLook.choices(state.rows, col) + if (kind == ColumnKind.Status) listOf("draft", "doing", "done") else emptyList())
-                .distinctBy { it.lowercase() }
+        if (kind == ColumnKind.Category) {
+            val options = BaseLook.choices(state.rows, col)
             ChoiceDialog(title, cell, options, onDismiss = { editing = null }, onPick = ::save)
         } else {
             TextPromptDialog(
@@ -546,10 +706,12 @@ private fun BaseToolbar(
             }
         }
         if (table || current?.kind == "kanban") {
-            Box {
-                var open by remember { mutableStateOf(false) }
-                KbIconButton(R.drawable.ic_filter, stringResource(R.string.f3_base_filter), pressed = choices.filters.isNotEmpty(), tag = "baseFilter") { open = true }
-                FilterMenu(open, result, kinds, rows, choices, column = null) { open = false }
+            if (choices.canFilter) {
+                Box {
+                    var open by remember { mutableStateOf(false) }
+                    KbIconButton(R.drawable.ic_filter, stringResource(R.string.f3_base_filter), pressed = choices.filters.isNotEmpty(), tag = "baseFilter") { open = true }
+                    FilterMenu(open, result, kinds, rows, choices, column = null) { open = false }
+                }
             }
             Box {
                 var open by remember { mutableStateOf(false) }
@@ -563,7 +725,7 @@ private fun BaseToolbar(
                             leadingIcon = { Icon(painterResource(kindIcon(kinds.getOrElse(i) { ColumnKind.Text })), contentDescription = null) },
                             trailingIcon = if (on) ({ Text(stringResource(if (choices.sort?.descending == true) R.string.f3_col_za_short else R.string.f3_col_az_short), color = ink.accent) }) else null,
                             onClick = {
-                                choices.sort = if (on) choices.sort?.copy(descending = choices.sort?.descending != true) else BaseSort(i)
+                                choices.sortBy(if (on) choices.sort?.copy(descending = choices.sort?.descending != true) else BaseSort(i))
                                 open = false
                             },
                             modifier = Modifier.testTag("baseSort-$title"),
@@ -571,7 +733,7 @@ private fun BaseToolbar(
                     }
                     if (choices.sort != null) {
                         HorizontalDivider(color = ink.outline)
-                        DropdownMenuItem(text = { Text(stringResource(R.string.f3_base_sort_clear)) }, onClick = { choices.sort = null; open = false })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.f3_base_sort_clear)) }, onClick = { choices.sortBy(null); open = false })
                     }
                 }
             }
@@ -588,8 +750,20 @@ private fun BaseToolbar(
                             text = { Text(title) },
                             leadingIcon = { Icon(painterResource(if (visible) R.drawable.ic_eye else R.drawable.ic_cv_eye_off), contentDescription = null) },
                             trailingIcon = if (visible) ({ Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = ink.accent) }) else null,
-                            onClick = { choices.hidden = if (visible) choices.hidden + i else choices.hidden - i },
+                            onClick = { if (visible) choices.hide(i) else choices.show(i) },
                             modifier = Modifier.testTag("baseColumn-$title"),
+                        )
+                    }
+                    // Columns a `.base` file's view does not show yet: they go back into its order.
+                    choices.more.forEach { key ->
+                        DropdownMenuItem(
+                            text = { Text(BaseLook.key(key).replaceFirstChar { it.uppercase() }) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_cv_eye_off), contentDescription = null) },
+                            onClick = {
+                                choices.showKey(key)
+                                open = false
+                            },
+                            modifier = Modifier.testTag("baseColumn-$key"),
                         )
                     }
                 }
@@ -653,8 +827,11 @@ private fun FilterMenu(
                 DropdownMenuItem(
                     text = { Text(isolate(value)) },
                     onClick = {
-                        val f = BaseFilter(col, value)
-                        if (f !in choices.filters) choices.filters = choices.filters + f
+                        val property = result.columns.getOrNull(col)
+                        if (property != null) {
+                            val op = if (kinds.getOrNull(col) == ColumnKind.List) BaseFilterChip.Operation.Contains else BaseFilterChip.Operation.Equals
+                            choices.addFilter(BaseFilterChip(property, op, value))
+                        }
                         onClose()
                     },
                     modifier = Modifier.testTag("baseFilterValue-$value"),
@@ -683,8 +860,16 @@ private fun FiltersLine(result: BaseResult, kinds: List<ColumnKind>, rows: List<
             modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
         ) {
             choices.filters.forEach { f ->
-                val title = result.titles.getOrNull(f.column).orEmpty()
-                val label = stringResource(if (f.negate) R.string.f3_filter_is_not else R.string.f3_filter_is, title)
+                val column = result.columns.indexOfFirst { it == f.property || BaseLook.key(it) == BaseLook.key(f.property) }
+                val title = result.titles.getOrNull(column) ?: BaseLook.key(f.property)
+                val label = stringResource(
+                    when (f.operation) {
+                        BaseFilterChip.Operation.Equals -> R.string.f3_filter_is
+                        BaseFilterChip.Operation.NotEquals -> R.string.f3_filter_is_not
+                        BaseFilterChip.Operation.Contains -> R.string.f3_filter_has
+                    },
+                    title,
+                )
                 val removeLabel = stringResource(R.string.f3_filter_remove)
                 val shape = RoundedCornerShape(8.dp)
                 Row(
@@ -698,8 +883,13 @@ private fun FiltersLine(result: BaseResult, kinds: List<ColumnKind>, rows: List<
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.f3_filter_switch)) {
-                                choices.filters = choices.filters.map { if (it == f) it.copy(negate = !it.negate) else it }
+                            .clickable(
+                                enabled = f.operation != BaseFilterChip.Operation.Contains,
+                                role = Role.Button,
+                                onClickLabel = stringResource(R.string.f3_filter_switch),
+                            ) {
+                                val other = if (f.operation == BaseFilterChip.Operation.Equals) BaseFilterChip.Operation.NotEquals else BaseFilterChip.Operation.Equals
+                                choices.replaceFilter(f, f.copy(operation = other))
                             }
                             .padding(start = 10.dp, top = 4.dp, bottom = 4.dp),
                     ) {
@@ -710,7 +900,7 @@ private fun FiltersLine(result: BaseResult, kinds: List<ColumnKind>, rows: List<
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(32.dp)
-                            .clickable(role = Role.Button) { choices.filters = choices.filters - f }
+                            .clickable(role = Role.Button) { choices.removeFilter(f) }
                             .semantics { contentDescription = "$removeLabel: $label ${f.value}" },
                     ) {
                         Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(12.dp))
@@ -967,21 +1157,20 @@ private fun HeaderCell(result: BaseResult, i: Int, kinds: List<ColumnKind>, choi
                 onClick = onClick,
                 modifier = Modifier.testTag(tag),
             )
-            item(stringResource(R.string.f3_col_sort_az), R.drawable.ic_sort_order, "colSortAz") { choices.sort = BaseSort(i); open = false }
-            item(stringResource(R.string.f3_col_sort_za), R.drawable.ic_sort_order, "colSortZa") { choices.sort = BaseSort(i, descending = true); open = false }
+            item(stringResource(R.string.f3_col_sort_az), R.drawable.ic_sort_order, "colSortAz") { choices.sortBy(BaseSort(i)); open = false }
+            item(stringResource(R.string.f3_col_sort_za), R.drawable.ic_sort_order, "colSortZa") { choices.sortBy(BaseSort(i, descending = true)); open = false }
             if (kind != ColumnKind.Name && kind != ColumnKind.Progress) {
                 item(stringResource(R.string.f3_col_filter, title), R.drawable.ic_filter, "colFilter") { open = false; filtering = true }
             }
             if (kind != ColumnKind.Name) {
                 if (choices.group == i) {
-                    item(stringResource(R.string.f3_col_ungroup), R.drawable.ic_kb_kanban, "colUngroup") { choices.group = null; open = false }
+                    item(stringResource(R.string.f3_col_ungroup), R.drawable.ic_kb_kanban, "colUngroup") { choices.groupBy(null); open = false }
                 } else {
-                    item(stringResource(R.string.f3_col_group, title), R.drawable.ic_kb_kanban, "colGroup") { choices.group = i; open = false }
+                    item(stringResource(R.string.f3_col_group, title), R.drawable.ic_kb_kanban, "colGroup") { choices.groupBy(i); open = false }
                 }
                 HorizontalDivider(color = ink.outline)
                 item(stringResource(R.string.f3_col_hide), R.drawable.ic_cv_eye_off, "colHide") {
-                    choices.hidden = choices.hidden + i
-                    if (choices.group == i) choices.group = null
+                    choices.hide(i)
                     open = false
                 }
             }
@@ -1084,7 +1273,7 @@ private fun BaseKanban(
             modifier = Modifier.fillMaxWidth().testTag("baseKanban"),
         ) {
             itemsIndexed(groups, key = { _, g -> "g:$g" }) { gi, group ->
-                val cards = rows.filter { it.group == group }
+                val cards = rows.filter { BaseLook.inGroup(it.group, group) }
                 val over = target == gi && dragFrom != gi
                 val name = group.ifEmpty { noValue }
                 Column(
@@ -1119,7 +1308,7 @@ private fun BaseKanban(
                     cards.forEach { row ->
                         val lifted = dragging == row
                         val moves = if (canMove) {
-                            groups.filter { it != group }.map { to ->
+                            groups.filter { !BaseLook.inGroup(it, group) }.map { to ->
                                 CustomAccessibilityAction(context.getString(R.string.kb_base_move_to, to.ifEmpty { noValue })) {
                                     onMove(row, to)
                                     true
@@ -1164,7 +1353,7 @@ private fun BaseKanban(
                                                     onDrag = { change, amount -> change.consume(); drag += amount },
                                                     onDragEnd = {
                                                         val to = groups.getOrNull(targetOf(gi))
-                                                        if (to != null && to != group) onMove(row, to)
+                                                        if (to != null && !BaseLook.inGroup(row.group, to)) onMove(row, to)
                                                         dragging = null
                                                         dragFrom = -1
                                                         drag = Offset.Zero
