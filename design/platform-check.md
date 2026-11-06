@@ -231,6 +231,19 @@ went in only where it changes something the app can do without the core.
 | Big folder (flow 11, Library A3) | The index built without a word in the sidebar. | The sidebar's library card shows "Indexing, 26%" with a thin bar while a picked folder is indexed (iPad and Android), and once "Indexing runs here. You can use the library now." |
 | Folder access (flow 11, Library A4) | A plain error. | On the iPad the Library A4 card ("Inkstead can't open “…” yet", the three steps, "Choose the folder again"); on Android and HarmonyOS "Choose the folder again", and on Android "Access to the folder wasn't given. Nothing was changed." |
 
+## Made the same in round 9 (flow 7)
+
+Laid next to the chosen flow 7 boards: Choose A4, Add a device A1 then A2, the status popover (Status A1) and the
+Sync and devices page with sync on. A way or option this build cannot offer stays dimmed with its reason.
+
+| Area | Was | Now |
+|---|---|---|
+| First run, Step 3 of 3 (flow 7, Choose A4) | "Sync your notes?" with Set up sync and Later. | "Choose how to sync" with Not now at the top: the four ways inline with their speed and price, the promise line, and one button that names the choice ("Continue with …", "Connect a server", "Use same Wi-Fi only"), opening that way in Sync and devices. Inkstead Sync ("Not available yet") and Your own cloud ("Not configured in this build") are dimmed and cannot be picked. |
+| Add a device (flow 7, Pair A1 and A2) | The code with a line of text. | The QR code with the mark in its middle, the five-minute countdown ring ("Works once, for the next 5 minutes · waiting for a scan…"), "Scan this code with your other tablet" and three numbered steps; when a device answers, the request beside the code: the ticks, "… wants to join", the six digits in boxes, "Add …" and "Not mine". |
+| Joining (flow 7) | A scanner and a field. | "Set up this tablet", "Pair with your other tablet", three steps that tick as they happen, the camera frame with "Point at the code on your other tablet" and "The camera is only used to read the code" (iPad and Android; HarmonyOS keeps Scan Kit's own camera screen). |
+| Status popover (flow 7, Status A1) | The sidebar card opened Settings. | The card opens a popover: the state and its line, Sync, Connection and Waiting to send, your devices with last seen, Add device and Sync settings. |
+| Sync and devices, sync on (flow 7) | Status, ways and devices in one list. | The status card ("Your N devices are in step", the last sync, the ways, end-to-end encrypted, Sync now, the devices diagram by platform), Devices (this device first, then by last seen, Revoke, Add a device) and Options with "Tell me when sync stops": one notification after a day offline with unsent changes (off by default on the iPad, which asks for permission; on by default on Android and HarmonyOS, while the app runs). |
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -268,8 +281,7 @@ one can take them flow by flow.
   only; the simulator and emulator give no pencil pressure. HarmonyOS was built and tested with hypium only.
 - **Welcome notebook again**: Settings › General › "Add the Welcome notebook again" is not built; adding the
   sample to a library the core already has open needs the core to import it.
-- **First run** (flow 11): the prototype ends on "Choose how to sync" with Not now; the apps end on "Sync your
-  notes?" with Set up sync and Later. Not built from the onboarding boards: the rename callout on a new
+- **First run** (flow 11): not built from the onboarding boards: the rename callout on a new
   notebook's title (Android and HarmonyOS name a notebook before it opens, so "Saved as Untitled notebook" is on
   the iPad only), the "Tips you have seen" list, and a pen name on Android ("Your pen") and HarmonyOS (no stylus
   detection, so no pressure or tilt line and no palm guess). The writing hand does not move the iPad's flashcard
@@ -277,6 +289,15 @@ one can take them flow by flow.
   indexing percentage (its reindex runs in one call, `refreshIndex`). The palm guess was not seen on a device
   (simulator and emulator touches are never palm-sized). Opening a folder of new Markdown files blocks the iPad
   for minutes while the core adopts them (seen with 30,000 notes; in the core's open, there before this round).
+- **Sync** (flow 7): "Can't scan? Use six words instead" is a typed code (the core's pairing offer has no word
+  list); Storage in the popover and "Last change from …" on the status card (the core reports neither); the
+  options Attachments and audio Wi-Fi only / Always (no network rule for attachments in the core) and Keep
+  everything offline (every notebook is already a file on the device); Your own cloud has no provider client ids
+  in this build, so it stays dimmed, and the server screens of Own A1–A4 (invites, the server test) are not
+  built; Inkstead Sync plans (Plans A2–A4) wait for the hosted service. The sidebar card keeps its own words, not
+  "Synced" / "Up to date · N devices". "Tell me when sync stops" differs in its default between the iPad and
+  Android/HarmonyOS, and fires on Android and HarmonyOS only while the app runs. HarmonyOS was built and tested
+  with hypium only; the Arabic and largest-text screens of this round were not photographed.
 - **Library and import** (flow 1): Scan is not among the quick actions (flow 10); Record opens Voice notes
   rather than starting a recording. The import sheet has no "3. Options" (keep folders, ink, recordings,
   recognize now: the core has no switches for them), no Microsoft sign-in for OneNote (it takes `.one`, `.onepkg`
