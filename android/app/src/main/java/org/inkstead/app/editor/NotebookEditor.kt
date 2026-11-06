@@ -266,7 +266,7 @@ fun NotebookEditorScreen(
         when (tips?.showing) {
             org.inkstead.app.ui.TipId.LassoDrag -> if (state.selection != null) tips.dismiss()
             org.inkstead.app.ui.TipId.TwoFingerUndo -> if (state.canRedo) tips.dismiss()
-            org.inkstead.app.ui.TipId.WriteHint, null -> Unit
+            org.inkstead.app.ui.TipId.WriteHint, org.inkstead.app.ui.TipId.BaseCellEdit, null -> Unit
         }
     }
     var firstHintShown by remember(controller) { mutableStateOf(false) }

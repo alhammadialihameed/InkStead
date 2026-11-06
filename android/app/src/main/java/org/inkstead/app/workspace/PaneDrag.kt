@@ -209,7 +209,8 @@ fun Modifier.noteDropTarget(repository: InkRepository, notePath: String, onInser
         .dragAndDropTarget(shouldStartDragAndDrop = { it.accepts() }, target = target)
 }
 
-private fun copyToFile(context: Context, uri: Uri, dir: File, i: Int): File {
+/** Copies a picked or dropped image to [dir] under its own name. */
+internal fun copyToFile(context: Context, uri: Uri, dir: File, i: Int): File {
     val resolver = context.contentResolver
     val name = runCatching {
         resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }

@@ -4,6 +4,7 @@ package org.inkstead.app.markdown
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,11 +25,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
@@ -185,6 +193,8 @@ class NoteInfo(
     val tasksDone: Int = 0,
     val tasks: Int = 0,
     val linksOut: Int = 0,
+    /** When the note was made, in Unix milliseconds; 0 when unknown. */
+    val createdMs: Long = 0,
 )
 
 /**
@@ -201,8 +211,11 @@ fun InfoPanel(
     onLinkMention: (LinkRef) -> Unit,
     onEditYaml: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onAddProperty: ((String, String) -> Unit)? = null,
+    onAddTag: ((String) -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
+    var adding by remember { mutableStateOf(0) }
     LazyColumn(
         modifier.testTag("infoPanel"),
         contentPadding = PaddingValues(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s4),
@@ -247,11 +260,18 @@ fun InfoPanel(
                         modifier = Modifier.padding(vertical = 10.dp),
                     )
                 } else {
-                    info.properties.forEach { p -> InfoRow(p.key, propertyText(p.value)) }
+                    info.properties.forEach { p ->
+                        if (org.inkstead.app.knowledge.BaseLook.isStatusKey(p.key) && p.value.isNotBlank()) {
+                            InfoRow(p.key, propertyText(p.value)) { org.inkstead.app.knowledge.StatusChip(p.value.trim()) }
+                        } else {
+                            InfoRow(p.key, propertyText(p.value))
+                        }
+                    }
                 }
+                if (onAddProperty != null) AddLine(stringResource(R.string.f3_info_add_property), "infoAddProperty") { adding = 1 }
             }
         }
-        if (info.tags.isNotEmpty()) {
+        if (info.tags.isNotEmpty() || onAddTag != null) {
             item { CapsLabel(stringResource(R.string.tags)) }
             item {
                 FlowRow(
@@ -268,6 +288,21 @@ fun InfoPanel(
                             Text(isolate("#$tag"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
                         }
                     }
+                    if (onAddTag != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .border(1.dp, ink.outline, RoundedCornerShape(6.dp))
+                                .clickable(role = Role.Button) { adding = 2 }
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                .testTag("infoAddTag"),
+                        ) {
+                            Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.accent, modifier = Modifier.size(14.dp))
+                            Text(stringResource(R.string.f3_info_add_tag), style = MaterialTheme.typography.bodyMedium, color = ink.accent)
+                        }
+                    }
                 }
             }
         }
@@ -281,6 +316,13 @@ fun InfoPanel(
                 InfoRow(stringResource(R.string.info_words), info.words.toString())
                 if (info.tasks > 0) InfoRow(stringResource(R.string.tasks), stringResource(R.string.info_tasks_done, info.tasksDone, info.tasks))
                 InfoRow(stringResource(R.string.info_links_out), info.linksOut.toString())
+                if (info.createdMs > 0) {
+                    InfoRow(
+                        stringResource(R.string.f3_info_created),
+                        java.time.Instant.ofEpochMilli(info.createdMs).atZone(java.time.ZoneId.systemDefault())
+                            .format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT)),
+                    )
+                }
             }
         }
         item {
@@ -304,6 +346,64 @@ fun InfoPanel(
             }
         }
     }
+    when (adding) {
+        1 -> AddPropertyDialog(onDismiss = { adding = 0 }) { k, v ->
+            adding = 0
+            onAddProperty?.invoke(k, v)
+        }
+        2 -> org.inkstead.app.knowledge.TextPromptDialog(
+            title = stringResource(R.string.f3_info_add_tag),
+            label = stringResource(R.string.kb_tag),
+            initial = "",
+            confirm = stringResource(R.string.f3_info_add_tag),
+            onDismiss = { adding = 0 },
+        ) { tag ->
+            adding = 0
+            tag.trim().removePrefix("#").takeIf { it.isNotEmpty() && it.none(Char::isWhitespace) }?.let { onAddTag?.invoke(it) }
+        }
+    }
+}
+
+/** "Add property" under the properties, in the accent. */
+@Composable
+private fun AddLine(text: String, tag: String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 40.dp)
+            .testTag(tag),
+    ) {
+        Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.accent, modifier = Modifier.size(16.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge, color = ink.accent)
+    }
+}
+
+/** A new property: its name and value. */
+@Composable
+private fun AddPropertyDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var value by remember { mutableStateOf("") }
+    val key = name.trim().replace(Regex("\\s+"), "_")
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.f3_info_add_property)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(R.string.f3_prop_name)) }, modifier = Modifier.fillMaxWidth().testTag("propName"))
+                OutlinedTextField(value, { value = it }, singleLine = true, label = { Text(stringResource(R.string.f3_prop_value)) }, modifier = Modifier.fillMaxWidth().testTag("propValue"))
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = key.isNotEmpty() && key.none { it in ":#{}[]," }, onClick = { onAdd(key, value.trim()) }, modifier = Modifier.testTag("propAdd")) {
+                Text(stringResource(R.string.f3_info_add_property))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** A small capital label over a group. */
@@ -333,13 +433,13 @@ private fun InfoCard(content: @Composable () -> Unit) {
 
 /** The name in a 96 wide column, the value beside it; under each other when the text is large. */
 @Composable
-private fun InfoRow(name: String, value: String) {
+private fun InfoRow(name: String, value: String, chip: (@Composable () -> Unit)? = null) {
     val ink = LocalInkColors.current
     val large = LocalDensity.current.fontScale >= 1.5f
     if (large) {
         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).semantics(mergeDescendants = true) {}) {
             Text(name, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-            Text(value, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+            if (chip != null) chip() else Text(value, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
         }
     } else {
         Row(
@@ -348,7 +448,7 @@ private fun InfoRow(name: String, value: String) {
             modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).semantics(mergeDescendants = true) {},
         ) {
             Text(name, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(96.dp))
-            Text(value, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
+            if (chip != null) Box(Modifier.weight(1f)) { chip() } else Text(value, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
         }
     }
 }

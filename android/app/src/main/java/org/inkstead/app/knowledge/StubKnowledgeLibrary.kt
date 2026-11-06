@@ -287,7 +287,7 @@ class StubKnowledgeLibrary(private val library: InkLibraryHandle) : KnowledgeLib
             views = views,
             columns = listOf("file.name", "status", "file.mtime"),
             titles = listOf("Name", "Status", "Modified"),
-            rows = rows.drop(offset).take(limit),
+            rows = rows.drop(offset).let { if (limit == 0) it else it.take(limit) },
             groups = if (current.kind == "kanban") groups else emptyList(),
         )
     }

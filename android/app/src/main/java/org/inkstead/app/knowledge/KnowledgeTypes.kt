@@ -11,7 +11,8 @@ package org.inkstead.app.knowledge
  * No Android imports, so the logic around them is tested on the JVM.
  */
 
-enum class MdBlockKind { Math, Mermaid, Code, Callout, Columns, Div, Base, Dataview, InkBlock }
+/** [Properties] is the app's own: the front matter the live view draws as the note's chip line. */
+enum class MdBlockKind { Math, Mermaid, Code, Callout, Columns, Div, Base, Dataview, InkBlock, Properties }
 
 /** One column of a Pandoc columns div. [width] is a fraction of the row, 0 when not given. */
 data class MdColumn(val start: Int, val end: Int, val width: Float)

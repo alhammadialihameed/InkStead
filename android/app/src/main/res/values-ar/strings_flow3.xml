@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Flow 3 (Markdown): the new note gallery, the table and kanban views of a base, the note's chip line. -->
+<resources>
+    <string name="f3_gallery_title">ملاحظة جديدة</string>
+    <string name="f3_gallery_in">في %1$s</string>
+    <string name="f3_gallery_all">الكل</string>
+    <string name="f3_gallery_blank">فارغة</string>
+    <string name="f3_gallery_blank_line">ابدأ من لا شيء</string>
+    <plurals name="f3_gallery_fields">
+        <item quantity="zero">لا حقول</item>
+        <item quantity="one">حقل واحد</item>
+        <item quantity="two">حقلان</item>
+        <item quantity="few">%d حقول</item>
+        <item quantity="many">%d حقلًا</item>
+        <item quantity="other">%d حقل</item>
+    </plurals>
+    <string name="f3_gallery_note">تُملأ الحقول الملوّنة عند إنشاء الملاحظة. القوالب ملفات ماركداون عادية في مجلد %1$s.</string>
+    <string name="f3_gallery_default">اجعله الافتراضي لهذا المجلد</string>
+    <string name="f3_gallery_use">استخدم القالب</string>
+
+    <string name="f3_base_share">مشاركة</string>
+    <string name="f3_base_grouped_by">مجمّعة حسب %1$s</string>
+    <string name="f3_base_filter">تصفية</string>
+    <string name="f3_base_sort">ترتيب</string>
+    <string name="f3_base_sort_clear">بلا ترتيب</string>
+    <string name="f3_base_columns">الأعمدة الظاهرة</string>
+    <string name="f3_base_filters">عوامل التصفية</string>
+    <string name="f3_base_add_filter">أضف عامل تصفية</string>
+    <string name="f3_base_no_values">لا قيم للتصفية بها</string>
+    <string name="f3_filter_is">%1$s هو</string>
+    <string name="f3_filter_is_not">%1$s ليس</string>
+    <string name="f3_filter_remove">أزل عامل التصفية</string>
+    <string name="f3_filter_switch">بدّل بين «هو» و«ليس»</string>
+    <string name="f3_base_other_value">قيمة أخرى</string>
+    <string name="f3_base_edit_cell">غيّر %1$s</string>
+    <string name="f3_base_empty">فارغ</string>
+    <string name="f3_base_tip">انقر خلية لتغيير الخاصية في الملاحظة نفسها</string>
+    <plurals name="f3_sum_notes">
+        <item quantity="zero">لا ملاحظات</item>
+        <item quantity="one">ملاحظة واحدة</item>
+        <item quantity="two">ملاحظتان</item>
+        <item quantity="few">%d ملاحظات</item>
+        <item quantity="many">%d ملاحظة</item>
+        <item quantity="other">%d ملاحظة</item>
+    </plurals>
+    <plurals name="f3_sum_values">
+        <item quantity="zero">لا قيم</item>
+        <item quantity="one">قيمة واحدة</item>
+        <item quantity="two">قيمتان</item>
+        <item quantity="few">%d قيم</item>
+        <item quantity="many">%d قيمة</item>
+        <item quantity="other">%d قيمة</item>
+    </plurals>
+    <string name="f3_sum_done">%1$d من %2$d منجزة</string>
+    <string name="f3_sum_dates">%1$s إلى %2$s</string>
+    <string name="f3_sum_tasks">%1$d من %2$d مهام</string>
+    <string name="f3_col_menu">خيارات العمود</string>
+    <string name="f3_col_sort_az">رتّب من أ إلى ي</string>
+    <string name="f3_col_sort_za">رتّب من ي إلى أ</string>
+    <string name="f3_col_az_short">أ إلى ي</string>
+    <string name="f3_col_za_short">ي إلى أ</string>
+    <string name="f3_col_filter">صفِّ حسب %1$s</string>
+    <string name="f3_col_group">جمّع حسب %1$s</string>
+    <string name="f3_col_ungroup">أوقف التجميع</string>
+    <string name="f3_col_hide">أخفِ العمود</string>
+    <string name="f3_kanban_new_in">ملاحظة جديدة في %1$s</string>
+    <string name="f3_kanban_drop">أفلت لتجعل %1$s %2$s</string>
+
+    <string name="f3_props_edit">حرّر الخصائص</string>
+    <string name="f3_status_cycle">غيّر الحالة</string>
+    <string name="f3_status_set">%1$s: %2$s</string>
+    <string name="f3_info_add_property">أضف خاصية</string>
+    <string name="f3_info_add_tag">أضف وسمًا</string>
+    <string name="f3_info_created">أُنشئت</string>
+    <string name="f3_prop_name">الاسم</string>
+    <string name="f3_prop_value">القيمة</string>
+    <string name="f3_insert_image">صورة</string>
+</resources>
