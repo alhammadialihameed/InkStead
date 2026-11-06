@@ -258,6 +258,20 @@ the card maker, tape, the source page and the plan's third button.
 | Review session (flow 6, Review A3) | Source only in More. | "Source" in the bar opens the page a handwriting card was made from beside the card, the card's strokes outlined, with Open; typed cards open their note as before. |
 | Study overview (flow 6, Home A3) | Start studying, Study timer, New deck and Quiz. | Start studying, Study timer and "Make cards" (the last notebook with the lasso picking cards, or New deck when there is none); New deck and Quiz in a More menu beside them. |
 
+## Made the same in round 11 (flow 2)
+
+Laid the editor next to the chosen flow 2 boards again and closed what round 4 left and the apps can now do
+without the core.
+
+| Area | Was | Now |
+|---|---|---|
+| Title bar (flow 2, Write A2) | "Page N of M" over the title; no Notebook info; Export as PDF in the page section. | "Folder · Page N of M"; Notebook info (the i) opens what the app knows (folder, created, paper, pages, bookmarks, recordings, cards made from it, size, modified, path; HarmonyOS shows fewer rows in a sheet); Share sends the notebook as a PDF (iPad, Android); More starts with Notebook info, Find in notebook (flow 5 search within this notebook, iPad and Android) and Export as PDF. |
+| First-use hint (flow 2) | None. | "Write on the page. Tap the active pen again for its settings." as the dark pill above the tray, a flow 11 tip: once, never with Show tips off. Tapping the active pen now really opens the pen box (iPad). |
+| Pen box (flow 2, Pen A4) | Saved pens fixed in order; a width slider under the widths. | "Tap to switch, hold to reorder" (drag on iPad and Android, a hold menu on HarmonyOS, Move actions for VoiceOver and TalkBack); a trash button; the saved pen's name as a field; five widths with Opacity and its slider (iPad; Android in canvas notebooks); the colors row ending in the color wheel (iPad, Android). The width slider is gone. |
+| Lasso (flow 2, Lasso A3 and A2) | The count over the bar; More in the app's own order. | The count tag over the selection's top edge; More in the board's order with Insert space above on all three, Share as image (iPad, Android) and Convert to text (iPad, with on-device recognition, the ink replaced by a text box); the toasts in Main's words. Android and HarmonyOS say where to paste after Cut, because paste works differently there. |
+| Pages panel (flow 2, Pages A1) | The plain grid; bookmarks by page number. | "N pages, grouped by your headings" under the outline's top-level headings with "p. N" (the plain grid and "N pages" without headings); the grid/list switch (iPad, Android); the ribbon on bookmarked thumbnails; Bookmarks listed by heading. |
+| Add page sheet (flow 2, Templates A1) | The core's papers as "Dots" and others. | One Paper chip; Blank, Lined, Grid, Dotted; the summary at the foot ("Lined, A4 portrait") with the size the new page will really get. |
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -324,18 +338,16 @@ one can take them flow by flow.
   content is shorter and the toolbar shows icons only at the largest text sizes. HarmonyOS keeps its plain
   notebook tile under a core-drawn cover, other notebooks show their cover, not their first page, and no Arabic
   screenshot of the new screens was taken on the iPad.
-- **Editor** (flow 2): the prototype groups the pages under the headings found in the handwriting ("48
-  pages, grouped by your headings", the heading in the hand's face with its first page), lists bookmarks by
-  their heading and color, and has Notebook info, Share, Find in notebook, Export as PDF and Notebook settings
-  in the title bar and its More menu; the apps have no page headings and no notebook info panel yet, so the
-  panel shows the plain grid and the bookmarks by page number. The Add page sheet's categories (Planners, Study,
-  Music, My templates), paper colors, sizes, orientation, "Use for new pages" and "Import PDF page" wait for
-  the features (only the core's papers are shown: blank, lined, dots and grid). The pen box has no opacity
-  slider; the iPad and Android keep their width slider under the width buttons. Lasso: "Convert to text",
-  "Insert space above" (the iPad and Android) and "Share as image" are not built, and the count is a tag over
-  the bar, not over the selection. HarmonyOS has no "Before this page" and keeps its More menu as a system
-  menu and its sheets as half-sheets. The strip shows the saved previews, so a page that was never saved shows
-  its paper only.
+- **Editor** (flow 2): headings come from the outline only, not from recognised handwriting, and the iPad
+  draws them in the reading face; bookmark ribbons are always red because the core keeps no bookmark color.
+  The Add page sheet's other categories (Planners, Study, Music, My templates), paper colors, sizes,
+  orientation, "Use for new pages" and "Import PDF page" wait for templates and for an insert-page call that
+  takes a size and color. There is no notebook settings sheet. Saved pens keep no opacity (Android), and
+  Android and HarmonyOS have no "Convert to text" for a selection, because recognition there reads a whole
+  page without word positions. HarmonyOS has no Share, Find in notebook, opacity, color wheel, Share as image,
+  pages list or "Before this page", and keeps its More menu as a system menu and its sheets as half-sheets.
+  The strip shows the saved previews, so a page that was never saved shows its paper only. No Arabic or
+  largest-text screenshots of the new screens were taken.
 - **Markdown** (flow 3): the properties are chips above the text, not under the note's title as in the prototype;
   the source view is the same text view in the code face, not a card with line numbers; the link picker sits
   above the formatting bar, not under the caret; the formatting bar has no image and voice note buttons (the
