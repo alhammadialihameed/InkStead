@@ -357,15 +357,7 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
             val dest = File(dir, "$name.pdf")
             val pages = if (choice.allPages) canvas.editor.state.pages.map { it.id } else listOf(canvas.editor.state.currentPage.id)
             if (canvas.exportPdf(dest.absolutePath, pages, choice.layerIds, choice.tape)) {
-                runCatching {
-                    val uri = FileProvider.getUriForFile(context, context.packageName + ".files", dest)
-                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                        type = "application/pdf"
-                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    context.startActivity(android.content.Intent.createChooser(send, null))
-                }
+                shareFile(context, dest, "application/pdf")
             } else {
                 onDone(context.getString(R.string.toast_edit_failed))
             }
@@ -467,7 +459,6 @@ fun CanvasMoreItems(screen: CanvasScreenState, close: () -> Unit) {
     if (editor.state.currentPage.plannerDate != null) {
         item(if (screen.showCalendar) R.string.cv_hide_calendar else R.string.cv_show_calendar) { screen.showCalendar = !screen.showCalendar }
     }
-    item(R.string.cv_export_pdf) { screen.dialog = CanvasDialog.Export }
     if (org.inkstead.app.BuildConfig.DEBUG) item(R.string.cv_inkblock_scratch) { screen.dialog = CanvasDialog.InkBlockScratch }
 }
 
@@ -523,4 +514,62 @@ fun InsertButton(icon: Int, label: Int, on: Boolean = false, danger: Boolean = f
             modifier = androidx.compose.ui.Modifier.size(21.dp),
         )
     }
+}
+
+/** Hands [file] (in the cache's export folder) to the share sheet through the app's FileProvider. */
+fun shareFile(context: android.content.Context, file: File, mime: String): Boolean = runCatching {
+    val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = mime
+        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(android.content.Intent.createChooser(send, null))
+}.isSuccess
+
+/** A file name for an export from the notebook's title. */
+private fun exportName(canvas: CanvasController): String =
+    canvas.editor.state.notebookTitle.ifBlank { "Notebook" }.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+
+/**
+ * Share in the title bar (flow 2, Writing): every page with its visible layers and tape as a PDF,
+ * straight to the share sheet. False when the export failed.
+ */
+fun shareNotebookPdf(context: android.content.Context, canvas: CanvasController, layers: List<org.inkstead.app.ink.LayerInfo>): Boolean {
+    val dir = File(context.cacheDir, "export").apply { mkdirs() }
+    val dest = File(dir, "${exportName(canvas)}.pdf")
+    val pages = canvas.editor.state.pages.map { it.id }
+    val visible = layers.filter { !it.isDeleted && it.visible }.map { it.id }
+    if (!canvas.exportPdf(dest.absolutePath, pages, visible, true)) return false
+    return shareFile(context, dest, "application/pdf")
+}
+
+/**
+ * "Share as image" in the lasso's More (flow 2, Lasso A2): the selected ink drawn on white at twice
+ * its size, as a PNG to the share sheet. Text boxes and images in the selection are not drawn.
+ */
+fun shareSelectionImage(context: android.content.Context, editor: org.inkstead.app.ink.EditorController): Boolean {
+    val sel = editor.state.selection ?: return false
+    val strokes = sel.ids.mapNotNull { editor.scene[it] }
+    if (strokes.isEmpty()) return false
+    val pad = 12f
+    val b = sel.bounds
+    val k = 2f
+    val w = ((b.width + 2 * pad) * k).toInt().coerceIn(1, 4096)
+    val h = ((b.height + 2 * pad) * k).toInt().coerceIn(1, 4096)
+    val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bitmap)
+    c.drawColor(android.graphics.Color.WHITE)
+    c.scale(k, k)
+    c.translate(pad - b.x, pad - b.y)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.FILL }
+    for (v in strokes) {
+        paint.color = SceneRenderer.argbOf(v)
+        c.drawPath(SceneRenderer.pathOf(v.outline), paint)
+    }
+    val dir = File(context.cacheDir, "export").apply { mkdirs() }
+    val dest = File(dir, "selection-${System.currentTimeMillis()}.png")
+    val ok = runCatching { dest.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }.getOrDefault(false)
+    bitmap.recycle()
+    return ok && shareFile(context, dest, "image/png")
 }

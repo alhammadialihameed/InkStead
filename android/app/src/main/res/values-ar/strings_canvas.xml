@@ -126,7 +126,7 @@
     <string name="cv_notice_restyled">تم الترتيب. يمكنك استعادة الأصل.</string>
     <string name="cv_notice_scribbled">شُطب</string>
     <string name="cv_notice_space_inserted">أُضيفت مساحة</string>
-    <string name="cv_notice_sticker_made">أُضيف الملصق إلى حزمتك</string>
+    <string name="cv_notice_sticker_made">حُفظ في ملصقاتك</string>
     <string name="cv_notice_unlocked">تم فتح القفل</string>
     <string name="cv_numbered">قائمة مرقمة</string>
     <string name="cv_off">إيقاف</string>
@@ -312,12 +312,12 @@
     <string name="cv_convert_shapes">تحويل إلى شكل</string>
     <string name="cv_notice_no_shape">لم يُتعرّف على شكل</string>
     <plurals name="cv_notice_shapes_converted">
-        <item quantity="zero">لم يُحوَّل شيء</item>
-        <item quantity="one">حُوّل عنصر واحد إلى شكل</item>
-        <item quantity="two">حُوّل عنصران إلى أشكال</item>
-        <item quantity="few">حُوّلت %d عناصر إلى أشكال</item>
-        <item quantity="many">حُوّل %d عنصرًا إلى أشكال</item>
-        <item quantity="other">حُوّل %d عنصر إلى أشكال</item>
+        <item quantity="zero">حُوّلت إلى أشكال نظيفة</item>
+        <item quantity="one">حُوّلت إلى أشكال نظيفة</item>
+        <item quantity="two">حُوّلت إلى أشكال نظيفة</item>
+        <item quantity="few">حُوّلت إلى أشكال نظيفة</item>
+        <item quantity="many">حُوّلت إلى أشكال نظيفة</item>
+        <item quantity="other">حُوّلت إلى أشكال نظيفة</item>
     </plurals>
     <string name="cv_tape_checks">مربعات</string>
     <string name="cv_tape_washi">واشي</string>
@@ -343,4 +343,14 @@
     <string name="cv_font_handwriting">خط اليد</string>
     <string name="cv_font_naskh">نسخ</string>
     <string name="cv_font_sans_arabic">عربي غير مذيّل</string>
+
+    <!-- Flow 2 lasso recheck -->
+    <string name="cv_notice_cut">قُصّ. ألصقه من جديد من «المزيد».</string>
+    <string name="cv_notice_deleted">حُذف. التراجع يعيده.</string>
+    <string name="cv_notice_duplicated">نُسخ بجانب الأصل</string>
+    <string name="cv_notice_straightened">قُوّمت الخطوط</string>
+    <string name="cv_notice_moved_to_layer">نُقل إلى الطبقة %d</string>
+    <string name="cv_notice_space_above">أُدرجت مساحة فوقه</string>
+    <string name="cv_insert_space_above">إدراج مساحة فوقه</string>
+    <string name="cv_share_as_image">مشاركة كصورة</string>
 </resources>

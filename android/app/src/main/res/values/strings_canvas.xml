@@ -126,7 +126,7 @@
     <string name="cv_notice_restyled">Tidied up. You can restore the original.</string>
     <string name="cv_notice_scribbled">Scribbled out</string>
     <string name="cv_notice_space_inserted">Space added</string>
-    <string name="cv_notice_sticker_made">Sticker added to your pack</string>
+    <string name="cv_notice_sticker_made">Saved to your stickers</string>
     <string name="cv_notice_unlocked">Unlocked</string>
     <string name="cv_numbered">Numbered list</string>
     <string name="cv_off">Off</string>
@@ -300,8 +300,8 @@
     <string name="cv_convert_shapes">Convert to shape</string>
     <string name="cv_notice_no_shape">No shape recognized</string>
     <plurals name="cv_notice_shapes_converted">
-        <item quantity="one">%d converted to a shape</item>
-        <item quantity="other">%d converted to shapes</item>
+        <item quantity="one">Converted to a clean shape</item>
+        <item quantity="other">Converted to clean shapes</item>
     </plurals>
     <string name="cv_tape_checks">Checks</string>
     <string name="cv_tape_washi">Washi</string>
@@ -327,4 +327,14 @@
     <string name="cv_font_handwriting">Handwriting</string>
     <string name="cv_font_naskh">Naskh</string>
     <string name="cv_font_sans_arabic">Arabic sans</string>
+
+    <!-- Flow 2 lasso recheck -->
+    <string name="cv_notice_cut">Cut. Paste it back from More.</string>
+    <string name="cv_notice_deleted">Deleted. Undo brings it back.</string>
+    <string name="cv_notice_duplicated">Duplicated next to the original</string>
+    <string name="cv_notice_straightened">Lines straightened</string>
+    <string name="cv_notice_moved_to_layer">Moved to layer %d</string>
+    <string name="cv_notice_space_above">Space inserted above</string>
+    <string name="cv_insert_space_above">Insert space above</string>
+    <string name="cv_share_as_image">Share as image</string>
 </resources>

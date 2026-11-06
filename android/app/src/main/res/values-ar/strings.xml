@@ -175,7 +175,7 @@
     <string name="pen_type_fountain">حبر سائل</string>
     <string name="more_colors">مزيد من الألوان وإعدادات القلم</string>
     <string name="pen_box">علبة الأقلام</string>
-    <string name="pen_box_hint">اضغط على قلم لاستخدامه</string>
+    <string name="pen_box_hint">اضغط للتبديل، واضغط مطولًا لإعادة الترتيب</string>
     <string name="save_current_pen">حفظ القلم الحالي</string>
     <string name="delete_preset">حذف القلم</string>
     <string name="no_presets">احفظ قلمك المفضل</string>
@@ -715,4 +715,63 @@
     <string name="info_words">الكلمات</string>
     <string name="info_links_out">الروابط الصادرة</string>
     <string name="insert_menu">إدراج</string>
+
+    <!-- Flow 2 editor recheck -->
+    <string name="editor_context_folder">%1$s · الصفحة %2$d من %3$d</string>
+    <string name="notebook_info">معلومات الدفتر</string>
+    <string name="nb_share">مشاركة</string>
+    <string name="find_in_notebook">البحث في الدفتر</string>
+    <string name="find_placeholder">ابحث في هذا الدفتر</string>
+    <string name="find_none">لا نتائج في هذا الدفتر</string>
+    <string name="info_properties">الخصائص</string>
+    <string name="nb_info_details">التفاصيل</string>
+    <string name="info_folder">المجلد</string>
+    <string name="info_created">تاريخ الإنشاء</string>
+    <string name="info_paper">الورق</string>
+    <string name="info_pages">الصفحات</string>
+    <string name="info_bookmarks">العلامات المرجعية</string>
+    <string name="info_recordings">التسجيلات</string>
+    <string name="info_cards">البطاقات المصنوعة منه</string>
+    <string name="info_size">الحجم</string>
+    <string name="info_modified">آخر تعديل</string>
+    <string name="paper_with_size">%1$s، %2$s</string>
+    <string name="tip_write_hint">اكتب على الصفحة. اضغط على القلم النشط مرة أخرى لإعداداته.</string>
+    <string name="pen_name">اسم القلم</string>
+    <string name="pen_opacity">العتامة</string>
+    <string name="nb_percent">%d٪</string>
+    <string name="color_wheel">عجلة الألوان</string>
+    <string name="color_hue">الصبغة</string>
+    <string name="color_saturation">التشبع</string>
+    <string name="color_brightness">السطوع</string>
+    <string name="color_use">استخدام اللون</string>
+    <string name="pages_first_page">ص. %d</string>
+    <string name="paper_category">الورق</string>
+    <string name="paper_portrait">عمودي</string>
+    <string name="paper_landscape">أفقي</string>
+    <string name="paper_summary">%1$s، %2$s %3$s</string>
+    <string name="paper_summary_no_size">%1$s، %2$s</string>
+    <plurals name="selection_strokes">
+        <item quantity="zero">لا خطوط</item>
+        <item quantity="one">خط واحد</item>
+        <item quantity="two">خطان</item>
+        <item quantity="few">%d خطوط</item>
+        <item quantity="many">%d خطًا</item>
+        <item quantity="other">%d خط</item>
+    </plurals>
+    <plurals name="pages_count">
+        <item quantity="zero">لا صفحات</item>
+        <item quantity="one">صفحة واحدة</item>
+        <item quantity="two">صفحتان</item>
+        <item quantity="few">%d صفحات</item>
+        <item quantity="many">%d صفحة</item>
+        <item quantity="other">%d صفحة</item>
+    </plurals>
+    <plurals name="pages_grouped">
+        <item quantity="zero">لا صفحات</item>
+        <item quantity="one">صفحة واحدة، مجمّعة تحت عناوينك</item>
+        <item quantity="two">صفحتان، مجمّعتان تحت عناوينك</item>
+        <item quantity="few">%d صفحات، مجمّعة تحت عناوينك</item>
+        <item quantity="many">%d صفحة، مجمّعة تحت عناوينك</item>
+        <item quantity="other">%d صفحة، مجمّعة تحت عناوينك</item>
+    </plurals>
 </resources>

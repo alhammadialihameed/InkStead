@@ -34,7 +34,7 @@ import org.inkstead.app.library.LinkRef
 import org.inkstead.app.planner.EventBox
 
 /** Short messages the canvas shows after an action (a snackbar on Android). */
-enum class CanvasNotice { Copied, Pasted, Erased, NothingToErase, LayerLocked, PageLocked, MovedToPage, Grouped, Locked, Unlocked, Restyled, Restored, SpaceInserted, Exported, Scribbled, ShapesConverted, NoShape }
+enum class CanvasNotice { Copied, Pasted, Erased, NothingToErase, LayerLocked, PageLocked, MovedToPage, Grouped, Locked, Unlocked, Restyled, Restored, SpaceInserted, Exported, Scribbled, ShapesConverted, NoShape, Cut, Duplicated, Straightened, MovedToLayer, SpaceAbove }
 
 /** A new sticker's side in pt, as on iOS. */
 const val STICKER_SIZE = 96f
@@ -55,6 +55,8 @@ data class CanvasState(
     val shapeFill: String? = null,
     val lineStyle: LineStyle = LineStyle.Solid,
     val heads: String = "none",
+    /** Opacity per pen from the pen box (flow 2, Pen settings A2), 0.1 to 1; strokes keep it. */
+    val penOpacity: Map<PenTool, Float> = emptyMap(),
     /** The ruler, set square or protractor on the page, or null (PEN-21). */
     val ruler: RulerPose? = null,
     val mirror: MirrorAxis? = null,
@@ -146,13 +148,20 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
     /** The full pen style for a stroke: line style, fill and calligraphy settings (PEN-19, PEN-28). */
     fun penStyle(s: StrokeStyle): PenStyle {
         val p = state.prefs
+        val o = opacityOf(s.tool)
         return when (s.tool) {
             PenTool.Tape -> PenStyle(PenTool.Tape, p.tapeColor, p.tapeWidth, pattern = p.tapePattern)
-            PenTool.Calligraphy -> PenStyle(s.tool, s.color, s.width, nibAngle = p.nibAngle, ratio = p.nibRatio)
-            PenTool.SoftPaint -> PenStyle(s.tool, s.color, s.width, opacity = PenDefaults.opacity(s.tool))
-            else -> PenStyle(s.tool, s.color, s.width, lineStyle = state.lineStyle)
+            PenTool.Calligraphy -> PenStyle(s.tool, s.color, s.width, nibAngle = p.nibAngle, ratio = p.nibRatio, opacity = o)
+            PenTool.SoftPaint -> PenStyle(s.tool, s.color, s.width, opacity = PenDefaults.opacity(s.tool) * o)
+            else -> PenStyle(s.tool, s.color, s.width, lineStyle = state.lineStyle, opacity = o)
         }
     }
+
+    /** The pen box's opacity of [tool]; 1 until it is changed. */
+    fun opacityOf(tool: PenTool): Float = state.penOpacity[tool] ?: 1f
+
+    fun setPenOpacity(tool: PenTool, opacity: Float) =
+        update { it.copy(penOpacity = it.penOpacity + (tool to opacity.coerceIn(0.1f, 1f))) }
 
     /** The style the shape tool draws with: the last pen, plus the panel's fill and heads. */
     fun shapeStyle(): PenStyle {
@@ -357,8 +366,13 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
 
     fun moveToLayer(layerId: String) {
         val sel = selection ?: return
-        apply(guarded { page?.moveToLayer(sel, layerId) })
+        val change = guarded { page?.moveToLayer(sel, layerId) }
+        apply(change)
         reselect(sel)
+        // "Moved to layer 2": the layer's place from the bottom, as the Layers panel counts.
+        val live = state.layers.filter { !it.isDeleted }.sortedBy { it.order }
+        val n = live.indexOfFirst { it.id == layerId } + 1
+        if (change != null && n > 0) notify(CanvasNotice.MovedToLayer, n)
     }
 
     /** Moves the selection to another page in one undo step, keeping its place (PEN-13). */
@@ -386,8 +400,10 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
 
     fun straighten() {
         val sel = selection ?: return
-        apply(guarded { page?.straighten(sel) })
+        val change = guarded { page?.straighten(sel) }
+        apply(change)
         reselect(sel)
+        if (change != null) notify(CanvasNotice.Straightened)
     }
 
     /**
@@ -484,18 +500,21 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
     fun clearMeasurement() = update { it.copy(measurement = null) }
 
     /** Copies the selection: the fragment for Inkstead, plus SVG for other apps (PEN-13). */
-    fun copy(): Pair<String, String>? {
+    fun copy(): Pair<String, String>? = copy(CanvasNotice.Copied)
+
+    private fun copy(notice: CanvasNotice?): Pair<String, String>? {
         val sel = selection ?: return null
         val p = page ?: return null
         val fragment = p.copy(sel)
         val svg = runCatching { p.fragmentSvg(fragment) }.getOrDefault("")
-        notify(CanvasNotice.Copied)
+        notice?.let { notify(it) }
         return fragment to svg
     }
 
     fun cut(): Pair<String, String>? {
-        val copied = copy() ?: return null
+        val copied = copy(null) ?: return null
         editor.deleteSelection()
+        notify(CanvasNotice.Cut)
         return copied
     }
 
@@ -504,7 +523,9 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         val p = page ?: return
         val bounds = editor.state.selection?.bounds ?: return
         val fragment = p.copy(sel)
-        apply(guarded { p.paste(fragment, bounds.x + 24f, bounds.y + 24f) })
+        val change = guarded { p.paste(fragment, bounds.x + 24f, bounds.y + 24f) }
+        apply(change)
+        if (change != null) notify(CanvasNotice.Duplicated)
     }
 
     /** Pastes a fragment with its top left at ([x], [y]), and selects what came in. */
@@ -545,14 +566,21 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
 
     // Space (PEN-25)
 
-    fun insertSpace(y: Float, dy: Float) {
+    /** "Insert space above" in the lasso's More (flow 2): room above the selection, as tall as it (48 to 144 pt). */
+    fun insertSpaceAbove() {
+        val bounds = editor.state.selection?.bounds ?: return
+        editor.clearSelection()
+        insertSpace(bounds.y, bounds.height.coerceIn(48f, 144f), CanvasNotice.SpaceAbove)
+    }
+
+    fun insertSpace(y: Float, dy: Float, notice: CanvasNotice = CanvasNotice.SpaceInserted) {
         val nb = notebook ?: return
         if (refuseLocked()) return
         val changed = guarded { nb.insertSpace(pageId, y, dy, state.prefs.pushSpaceToNext) } ?: return
         if (changed.isEmpty()) return
         editor.reloadPages()
         editor.reloadPage()
-        notify(CanvasNotice.SpaceInserted)
+        notify(notice)
     }
 
     // Shapes and pen (PEN-18, PEN-19)

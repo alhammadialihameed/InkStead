@@ -3,6 +3,13 @@
 package org.inkstead.app.editor
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -80,6 +87,13 @@ class PenBoxActions(
     val onEraserMode: (EraserMode) -> Unit,
     val onEraserSize: (Float) -> Unit,
     val onClose: () -> Unit,
+    /** Hold to reorder (flow 2, Pen settings A4). */
+    val onMovePreset: (from: Int, to: Int) -> Unit = { _, _ -> },
+    /** The chosen saved pen's name, edited before the kinds. */
+    val onRenamePreset: (id: String, name: String) -> Unit = { _, _ -> },
+    /** The pen's opacity; null where strokes cannot carry one (the PDF reader, notebooks without the canvas). */
+    val opacity: Float? = null,
+    val onOpacity: ((Float) -> Unit)? = null,
 )
 
 /** Width in pt shown in mm with one or two decimals. */
@@ -119,8 +133,17 @@ fun PenBox(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
-                Text(stringResource(R.string.pen_box_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                Text(stringResource(R.string.pen_box_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.weight(1f))
+                // Deletes the chosen saved pen (flow 2, Pen settings A4).
+                val chosen = state.presets.firstOrNull { it.id == state.activePresetId }
+                IconButton(onClick = { chosen?.let { actions.onDeletePreset(it.id) } }, enabled = chosen != null, modifier = Modifier.testTag("deletePreset")) {
+                    Icon(
+                        painterResource(R.drawable.ic_trash),
+                        contentDescription = stringResource(R.string.delete_preset),
+                        tint = if (chosen != null) ink.onSurface else ink.onSurfaceMuted.copy(alpha = 0.4f),
+                    )
+                }
                 IconButton(onClick = actions.onClose) {
                     Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
                 }
@@ -132,40 +155,70 @@ fun PenBox(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PresetRow(state: EditorState, actions: PenBoxActions) {
     val ink = LocalInkColors.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // Hold a pen, then drag it along the row: it lands in the slot it is dropped over.
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var dragX by remember { mutableStateOf(0f) }
+    val stepPx = with(density) { (68.dp + 8.dp).toPx() }
+    val earlier = stringResource(R.string.move_earlier)
+    val later = stringResource(R.string.move_later)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.presets.isEmpty()) {
             Text(stringResource(R.string.no_presets), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
             Spacer(Modifier.weight(1f))
         } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                items(state.presets, key = { it.id }) { preset ->
-                    var menu by remember { mutableStateOf(false) }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState(), enabled = dragging == null),
+            ) {
+                state.presets.forEachIndexed { index, preset ->
                     val on = preset.id == state.activePresetId
-                    Box {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .width(68.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (on) ink.accentContainer.copy(alpha = 0.3f) else ink.surface)
-                                .then(if (on) Modifier.border(2.dp, ink.accent, RoundedCornerShape(12.dp)) else Modifier)
-                                .combinedClickable(onClick = { actions.onPreset(preset) }, onLongClick = { menu = true })
-                                .semantics { role = Role.Button; selected = on }
-                                .padding(vertical = 6.dp),
-                        ) {
-                            StrokeSample(preset.style.color, preset.style.width, preset.style.tool, Modifier.size(width = 52.dp, height = 22.dp))
-                            Text(preset.name, style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1)
-                        }
-                        InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.delete_preset)) },
-                                onClick = { menu = false; actions.onDeletePreset(preset.id) },
-                            )
-                        }
+                    val lifted = dragging == preset.id
+                    val count = state.presets.size
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .width(68.dp)
+                            .zIndex(if (lifted) 1f else 0f)
+                            .graphicsLayer {
+                                translationX = if (lifted) dragX else 0f
+                                scaleX = if (lifted) 1.06f else 1f
+                                scaleY = if (lifted) 1.06f else 1f
+                                shadowElevation = if (lifted) 8f else 0f
+                            }
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (on) ink.accentContainer.copy(alpha = 0.3f) else ink.surface)
+                            .then(if (on) Modifier.border(2.dp, ink.accent, RoundedCornerShape(12.dp)) else Modifier)
+                            .pointerInput(preset.id, index, count) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { dragging = preset.id; dragX = 0f },
+                                    onDrag = { change, amount -> change.consume(); dragX += amount.x },
+                                    onDragEnd = {
+                                        val to = PresetOrder.slot(index, dragX, stepPx, count)
+                                        dragging = null
+                                        dragX = 0f
+                                        if (to != index) actions.onMovePreset(index, to)
+                                    },
+                                    onDragCancel = { dragging = null; dragX = 0f },
+                                )
+                            }
+                            .clickable { actions.onPreset(preset) }
+                            .semantics {
+                                role = Role.Button
+                                selected = on
+                                customActions = listOfNotNull(
+                                    if (index > 0) CustomAccessibilityAction(earlier) { actions.onMovePreset(index, index - 1); true } else null,
+                                    if (index < count - 1) CustomAccessibilityAction(later) { actions.onMovePreset(index, index + 1); true } else null,
+                                )
+                            }
+                            .testTag("preset-$index")
+                            .padding(vertical = 6.dp),
+                    ) {
+                        StrokeSample(preset.style.color, preset.style.width, preset.style.tool, Modifier.size(width = 52.dp, height = 22.dp))
+                        Text(preset.name, style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1)
                     }
                 }
             }
@@ -195,18 +248,14 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.horizontalScroll(rememberScrollState()),
     ) {
-        // The pen's name before its kinds, as in the prototype (flow 2, Pen settings).
-        Text(
-            stringResource(pen.label),
-            style = MaterialTheme.typography.titleSmall,
-            color = ink.onSurface,
-            maxLines = 2,
-            modifier = Modifier.width(110.dp),
-        )
+        // The pen's name before its kinds, as in the prototype (flow 2, Pen settings A2): the chosen
+        // saved pen's name to edit, or the kind's name while no saved pen is chosen.
+        PenNameField(state, stringResource(pen.label), actions)
         PenTool.entries.filter { it != PenTool.Tape && (extraPens || it.ordinal <= PenTool.Highlighter.ordinal) }.forEach { t ->
             Chip(stringResource(t.label), selected = t == pen, onClick = { actions.onPenType(t) })
         }
     }
+    // Five widths, then Opacity beside them (flow 2, Pen settings A2); the board has no width slider.
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PenDefaults.widthOptions(pen).forEach { w ->
             val on = abs(w - style.width) < 0.05f
@@ -237,30 +286,37 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
                 }
             }
         }
+        val opacity = actions.opacity
+        val onOpacity = actions.onOpacity
+        if (opacity != null && onOpacity != null) {
+            Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.pen_opacity), style = MaterialTheme.typography.labelLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.nb_percent, Math.round(opacity * 100)), style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
+                }
+                val opacityLabel = stringResource(R.string.pen_opacity)
+                Slider(
+                    value = opacity,
+                    onValueChange = onOpacity,
+                    valueRange = 0.1f..1f,
+                    colors = SliderDefaults.colors(thumbColor = ink.accent, activeTrackColor = ink.accent, inactiveTrackColor = ink.surfaceSunken),
+                    modifier = Modifier.semantics { contentDescription = opacityLabel }.testTag("opacitySlider"),
+                )
+            }
+        }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-        val range = PenDefaults.widthRange(pen)
-        Text(stringResource(R.string.width), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
-        Slider(
-            value = style.width.coerceIn(range),
-            onValueChange = { actions.onWidth(it) },
-            valueRange = range,
-            colors = SliderDefaults.colors(thumbColor = ink.accent, activeTrackColor = ink.accent, inactiveTrackColor = ink.surfaceSunken),
-            modifier = Modifier
-                .weight(1f)
-                .testTag("widthSlider"),
-        )
-        Text(
-            stringResource(R.string.width_mm, mmLabel(style.width)),
-            style = MaterialTheme.typography.bodyMedium,
-            color = ink.onSurfaceMuted,
-            modifier = Modifier.widthIn(min = 56.dp),
-        )
-    }
-    StrokeSample(style.color, style.width, style.tool, Modifier.fillMaxWidth().height(28.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        PenDefaults.paletteFor(pen).forEach { c ->
+        val palette = PenDefaults.paletteFor(pen)
+        palette.forEach { c ->
             ColorSwatch(c, selected = c.equals(style.color, ignoreCase = true), onClick = { actions.onColor(c) })
+        }
+        Spacer(Modifier.weight(1f))
+        // The color wheel ends the row: any color, ringed while the pen has one outside the palette.
+        var wheel by remember { mutableStateOf(false) }
+        val custom = palette.none { it.equals(style.color, ignoreCase = true) }
+        ColorWheelButton(selected = custom, onClick = { wheel = true })
+        if (wheel) {
+            ColorWheelDialog(style.color, onDismiss = { wheel = false }, onPick = { wheel = false; actions.onColor(it) })
         }
     }
 }
@@ -338,8 +394,118 @@ fun StrokeSample(color: String, width: Float, tool: PenTool, modifier: Modifier 
     }
 }
 
+@Composable
+private fun PenNameField(state: EditorState, kindName: String, actions: PenBoxActions) {
+    val ink = LocalInkColors.current
+    val chosen = state.presets.firstOrNull { it.id == state.activePresetId }
+    var text by remember(chosen?.id, chosen?.name) { mutableStateOf(chosen?.name ?: kindName) }
+    val label = stringResource(R.string.pen_name)
+    androidx.compose.foundation.text.BasicTextField(
+        value = if (chosen != null) text else kindName,
+        onValueChange = { v ->
+            text = v.take(24)
+            chosen?.let { actions.onRenamePreset(it.id, text) }
+        },
+        enabled = chosen != null,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.labelLarge.copy(color = ink.onSurface),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(ink.accent),
+        modifier = Modifier
+            .width(110.dp)
+            .heightIn(min = 34.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .border(1.5.dp, if (chosen != null) ink.accent else ink.outline, RoundedCornerShape(8.dp))
+            .semantics { contentDescription = label }
+            .testTag("penName"),
+        decorationBox = { inner -> Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) { inner() } },
+    )
+}
+
 private fun isDarkNeutral(c: Color): Boolean {
     val hi = maxOf(c.red, c.green, c.blue)
     val lo = minOf(c.red, c.green, c.blue)
     return hi - lo < 0.1f && hi < 0.35f
+}
+
+/** The color wheel at the end of the pen box's colors: opens the wheel for any color. */
+@Composable
+private fun ColorWheelButton(selected: Boolean, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    val label = stringResource(R.string.color_wheel)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(org.inkstead.app.design.InkTokens.Size.swatch + 8.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label; role = Role.Button; this.selected = selected }
+            .testTag("colorWheel"),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(org.inkstead.app.design.InkTokens.Size.swatch)
+                .then(if (selected) Modifier.border(2.dp, ink.accent, androidx.compose.foundation.shape.CircleShape).padding(3.dp) else Modifier)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(androidx.compose.ui.graphics.Brush.sweepGradient(WHEEL)),
+        ) {
+            Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(ink.surfaceRaised))
+        }
+    }
+}
+
+private val WHEEL = listOf(Color(0xFFD62828), Color(0xFFF07F1A), Color(0xFFFFE14D), Color(0xFF2A9D4B), Color(0xFF1F5FBF), Color(0xFF7B3FB8), Color(0xFFD62828))
+
+/** A pen color from hue, saturation and brightness, with a preview of the stroke. */
+@Composable
+private fun ColorWheelDialog(current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    val ink = LocalInkColors.current
+    val start = remember(current) {
+        FloatArray(3).also { android.graphics.Color.colorToHSV(InkColor.toArgb(current), it) }
+    }
+    var hue by remember { mutableStateOf(start[0]) }
+    var sat by remember { mutableStateOf(start[1]) }
+    var value by remember { mutableStateOf(start[2]) }
+    val argb = android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, value))
+    org.inkstead.app.design.InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.color_wheel)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(argb))
+                        .testTag("colorWheelPreview"),
+                )
+                WheelSlider(R.string.color_hue, hue, 0f..360f) { hue = it }
+                WheelSlider(R.string.color_saturation, sat, 0f..1f) { sat = it }
+                WheelSlider(R.string.color_brightness, value, 0f..1f) { value = it }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { onPick(InkColor.fromArgb(argb)) }, modifier = Modifier.testTag("colorWheelUse")) {
+                Text(stringResource(R.string.color_use), color = ink.accent)
+            }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = ink.onSurface) }
+        },
+    )
+}
+
+@Composable
+private fun WheelSlider(label: Int, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+    val ink = LocalInkColors.current
+    val name = stringResource(label)
+    Text(name, style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
+    Slider(
+        value = value,
+        onValueChange = onChange,
+        valueRange = range,
+        colors = SliderDefaults.colors(thumbColor = ink.accent, activeTrackColor = ink.accent, inactiveTrackColor = ink.surfaceSunken),
+        modifier = Modifier.semantics { contentDescription = name },
+    )
 }

@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -91,8 +92,13 @@ fun TemplatePicker(
     forNewPage: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (template: String, position: AddPosition) -> Unit,
+    /** The page the new one takes its size from (the core copies its neighbor's), for the summary. */
+    pageWidth: Float = PenDefaults.A4_WIDTH,
+    pageHeight: Float = PenDefaults.A4_HEIGHT,
 ) {
     val ink = LocalInkColors.current
+    // The prototype's order: Blank, Lined, Grid, Dotted, then any paper a newer core adds.
+    val ordered = remember(templates) { TemplateOrder.sort(templates) }
     var chosen by remember { mutableStateOf(templates.firstOrNull { it == initial } ?: templates.firstOrNull() ?: "blank") }
     var position by remember { mutableStateOf(AddPosition.AfterCurrent) }
     // As wide as the prototype's sheet (840), not the platform's narrow dialog.
@@ -135,6 +141,23 @@ fun TemplatePicker(
                         Spacer(Modifier.width(44.dp))
                     }
                     HorizontalDivider(color = ink.surfaceSunken)
+                    // The categories with papers: only Paper so far (Planners, Study, Music and
+                    // My templates wait for templates of their own).
+                    if (forNewPage) {
+                        Row(Modifier.padding(start = Spacing.s6, end = Spacing.s6, top = Spacing.s4)) {
+                            Text(
+                                stringResource(R.string.paper_category),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = ink.surface,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(ink.onSurface)
+                                    .semantics { selected = true }
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
+                                    .testTag("paperCategory"),
+                            )
+                        }
+                    }
                     if (stacked) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(Spacing.s4),
@@ -143,13 +166,13 @@ fun TemplatePicker(
                                 .verticalScroll(rememberScrollState())
                                 .padding(horizontal = Spacing.s6, vertical = Spacing.s4),
                         ) {
-                            PaperGrid(templates, chosen, columns = 3) { chosen = it }
+                            PaperGrid(ordered, chosen, columns = 3) { chosen = it }
                             PaperOptions(forNewPage, position) { position = it }
                         }
                     } else {
                         Row(Modifier.weight(1f, fill = false).height(IntrinsicSize.Min)) {
                             Box(Modifier.weight(1f).padding(horizontal = Spacing.s6, vertical = Spacing.s4)) {
-                                PaperGrid(templates, chosen, columns = 5) { chosen = it }
+                                PaperGrid(ordered, chosen, columns = 5) { chosen = it }
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(ink.surfaceSunken))
                             Box(Modifier.width(240.dp).padding(horizontal = 20.dp, vertical = Spacing.s4)) {
@@ -163,7 +186,14 @@ fun TemplatePicker(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
                         modifier = Modifier.padding(horizontal = Spacing.s6, vertical = 14.dp),
                     ) {
-                        Text(templateName(chosen), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
+                        val (size, portrait) = PaperSize.of(pageWidth, pageHeight)
+                        val orientation = stringResource(if (portrait) R.string.paper_portrait else R.string.paper_landscape)
+                        val summary = if (size != null) {
+                            stringResource(R.string.paper_summary, templateName(chosen), size.label, orientation)
+                        } else {
+                            stringResource(R.string.paper_summary_no_size, templateName(chosen), orientation)
+                        }
+                        Text(summary, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f).testTag("paperSummary"))
                         OutlinedButton(
                             onClick = onDismiss,
                             shape = RoundedCornerShape(14.dp),
@@ -278,4 +308,12 @@ fun TemplatePreview(name: String, modifier: Modifier = Modifier) {
             for ((x, y) in pattern.dots) drawCircle(ink.templateLine, radius = maxOf(pattern.dotRadius * 1.5f, w), center = Offset(x, y))
         }
     }
+}
+
+/** The papers in the prototype's order; unknown ones keep their place after them. */
+object TemplateOrder {
+    private val order = listOf("blank", "lined", "narrow", "grid", "dotted")
+
+    fun sort(templates: List<String>): List<String> =
+        templates.sortedBy { t -> order.indexOf(t).let { if (it < 0) order.size else it } }
 }

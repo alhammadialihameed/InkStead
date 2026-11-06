@@ -1,0 +1,104 @@
+{
+  "string": [
+    {
+      "name": "page_of_folder",
+      "value": "%s · Page %d of %d"
+    },
+    {
+      "name": "notebook_info",
+      "value": "Notebook info"
+    },
+    {
+      "name": "info_properties",
+      "value": "Properties"
+    },
+    {
+      "name": "nb_info_details",
+      "value": "Details"
+    },
+    {
+      "name": "info_folder",
+      "value": "Folder"
+    },
+    {
+      "name": "info_paper",
+      "value": "Paper"
+    },
+    {
+      "name": "info_pages",
+      "value": "Pages"
+    },
+    {
+      "name": "info_bookmarks",
+      "value": "Bookmarks"
+    },
+    {
+      "name": "info_recordings",
+      "value": "Recordings"
+    },
+    {
+      "name": "info_modified",
+      "value": "Modified"
+    },
+    {
+      "name": "tip_write_hint",
+      "value": "Write on the page. Tap the active pen again for its settings."
+    },
+    {
+      "name": "pen_name",
+      "value": "Pen name"
+    },
+    {
+      "name": "delete_preset",
+      "value": "Delete pen"
+    },
+    {
+      "name": "pages_first_page",
+      "value": "p. %d"
+    },
+    {
+      "name": "paper_category",
+      "value": "Paper"
+    },
+    {
+      "name": "paper_portrait",
+      "value": "portrait"
+    },
+    {
+      "name": "paper_landscape",
+      "value": "landscape"
+    },
+    {
+      "name": "paper_summary",
+      "value": "%s, %s %s"
+    },
+    {
+      "name": "paper_summary_no_size",
+      "value": "%s, %s"
+    },
+    {
+      "name": "canvas_toast_cut",
+      "value": "Cut. Tap the page to paste it back."
+    },
+    {
+      "name": "canvas_toast_duplicated",
+      "value": "Duplicated next to the original"
+    },
+    {
+      "name": "canvas_toast_deleted",
+      "value": "Deleted. Undo brings it back."
+    },
+    {
+      "name": "canvas_toast_straightened",
+      "value": "Lines straightened"
+    },
+    {
+      "name": "canvas_toast_space_above",
+      "value": "Space inserted above"
+    },
+    {
+      "name": "canvas_toast_moved_to_layer",
+      "value": "Moved to layer %d"
+    }
+  ]
+}

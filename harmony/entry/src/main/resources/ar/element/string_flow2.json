@@ -1,0 +1,104 @@
+{
+  "string": [
+    {
+      "name": "page_of_folder",
+      "value": "%s · الصفحة %d من %d"
+    },
+    {
+      "name": "notebook_info",
+      "value": "معلومات الدفتر"
+    },
+    {
+      "name": "info_properties",
+      "value": "الخصائص"
+    },
+    {
+      "name": "nb_info_details",
+      "value": "التفاصيل"
+    },
+    {
+      "name": "info_folder",
+      "value": "المجلد"
+    },
+    {
+      "name": "info_paper",
+      "value": "الورق"
+    },
+    {
+      "name": "info_pages",
+      "value": "الصفحات"
+    },
+    {
+      "name": "info_bookmarks",
+      "value": "العلامات المرجعية"
+    },
+    {
+      "name": "info_recordings",
+      "value": "التسجيلات"
+    },
+    {
+      "name": "info_modified",
+      "value": "آخر تعديل"
+    },
+    {
+      "name": "tip_write_hint",
+      "value": "اكتب على الصفحة. اضغط على القلم النشط مرة أخرى لإعداداته."
+    },
+    {
+      "name": "pen_name",
+      "value": "اسم القلم"
+    },
+    {
+      "name": "delete_preset",
+      "value": "حذف القلم"
+    },
+    {
+      "name": "pages_first_page",
+      "value": "ص. %d"
+    },
+    {
+      "name": "paper_category",
+      "value": "الورق"
+    },
+    {
+      "name": "paper_portrait",
+      "value": "عمودي"
+    },
+    {
+      "name": "paper_landscape",
+      "value": "أفقي"
+    },
+    {
+      "name": "paper_summary",
+      "value": "%s، %s %s"
+    },
+    {
+      "name": "paper_summary_no_size",
+      "value": "%s، %s"
+    },
+    {
+      "name": "canvas_toast_cut",
+      "value": "قُصّ. اضغط على الصفحة لإلصاقه من جديد."
+    },
+    {
+      "name": "canvas_toast_duplicated",
+      "value": "نُسخ بجانب الأصل"
+    },
+    {
+      "name": "canvas_toast_deleted",
+      "value": "حُذف. التراجع يعيده."
+    },
+    {
+      "name": "canvas_toast_straightened",
+      "value": "قُوّمت الخطوط"
+    },
+    {
+      "name": "canvas_toast_space_above",
+      "value": "أُدرجت مساحة فوقه"
+    },
+    {
+      "name": "canvas_toast_moved_to_layer",
+      "value": "نُقل إلى الطبقة %d"
+    }
+  ]
+}

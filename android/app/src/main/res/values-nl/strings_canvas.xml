@@ -126,7 +126,7 @@
     <string name="cv_notice_restyled">Opgeschoond. Je kunt het origineel terugzetten.</string>
     <string name="cv_notice_scribbled">Weggekrast</string>
     <string name="cv_notice_space_inserted">Ruimte toegevoegd</string>
-    <string name="cv_notice_sticker_made">Sticker toegevoegd aan je pakket</string>
+    <string name="cv_notice_sticker_made">Bewaard bij je stickers</string>
     <string name="cv_notice_unlocked">Ontgrendeld</string>
     <string name="cv_numbered">Genummerde lijst</string>
     <string name="cv_off">Uit</string>
@@ -300,8 +300,8 @@
     <string name="cv_convert_shapes">Omzetten naar vorm</string>
     <string name="cv_notice_no_shape">Geen vorm herkend</string>
     <plurals name="cv_notice_shapes_converted">
-        <item quantity="one">%d omgezet naar een vorm</item>
-        <item quantity="other">%d omgezet naar vormen</item>
+        <item quantity="one">Omgezet naar een nette vorm</item>
+        <item quantity="other">Omgezet naar nette vormen</item>
     </plurals>
     <string name="cv_tape_checks">Ruitjes</string>
     <string name="cv_tape_washi">Washi</string>
@@ -327,4 +327,14 @@
     <string name="cv_font_handwriting">Handschrift</string>
     <string name="cv_font_naskh">Naskh</string>
     <string name="cv_font_sans_arabic">Arabisch schreefloos</string>
+
+    <!-- Flow 2 lasso recheck -->
+    <string name="cv_notice_cut">Geknipt. Plak het terug via Meer.</string>
+    <string name="cv_notice_deleted">Verwijderd. Ongedaan maken haalt het terug.</string>
+    <string name="cv_notice_duplicated">Gedupliceerd naast het origineel</string>
+    <string name="cv_notice_straightened">Lijnen rechtgetrokken</string>
+    <string name="cv_notice_moved_to_layer">Verplaatst naar laag %d</string>
+    <string name="cv_notice_space_above">Ruimte erboven ingevoegd</string>
+    <string name="cv_insert_space_above">Ruimte erboven invoegen</string>
+    <string name="cv_share_as_image">Delen als afbeelding</string>
 </resources>

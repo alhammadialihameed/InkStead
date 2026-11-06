@@ -242,7 +242,7 @@
     },
     {
       "name": "pen_box_hint",
-      "value": "Tap a pen to use it"
+      "value": "Tap to switch, hold to reorder"
     },
     {
       "name": "redo",

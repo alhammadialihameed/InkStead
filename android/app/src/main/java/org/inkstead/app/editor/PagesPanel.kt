@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -95,10 +96,21 @@ fun PagesPanel(
     modifier: Modifier = Modifier,
     outline: PanelExtra? = null,
     layers: PanelExtra? = null,
+    /** The notebook's outline: its top-level headings group the pages (flow 2, Pages A1). */
+    headings: List<org.inkstead.app.ink.OutlineItem> = emptyList(),
 ) {
     val ink = LocalInkColors.current
-    val pages = PanelExtra(R.string.tab_pages) { PageGrid(state, actions) }
-    val bookmarks = PanelExtra(R.string.tab_bookmarks) { BookmarkList(state, actions) }
+    val groups = remember(state.pages, headings) { PageGroups.group(state.pages, headings) }
+    var asList by rememberSaveable { mutableStateOf(false) }
+    val pages = PanelExtra(R.string.tab_pages) {
+        Column {
+            PagesHeader(state.pages.size, grouped = groups != null, asList = asList, onToggle = { asList = !asList })
+            Box(Modifier.weight(1f)) {
+                if (asList) PageList(state, actions, state.pages, headings) else PageGrid(state, actions, groups)
+            }
+        }
+    }
+    val bookmarks = PanelExtra(R.string.tab_bookmarks) { BookmarkList(state, actions, headings) }
     val tabs = listOfNotNull(pages, outline, bookmarks, layers)
     var tab by rememberSaveable { mutableStateOf(0) }
     val open = tabs.getOrElse(tab) { pages }
@@ -225,17 +237,138 @@ fun PageStrip(state: EditorState, actions: PageActions, modifier: Modifier = Mod
     }
 }
 
+/** "48 pages, grouped by your headings" (or "4 pages") and the grid or list button (flow 2, Pages A1). */
 @Composable
-private fun PageGrid(state: EditorState, actions: PageActions) {
+private fun PagesHeader(count: Int, grouped: Boolean, asList: Boolean, onToggle: () -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp),
+    ) {
+        Text(
+            androidx.compose.ui.res.pluralStringResource(if (grouped) R.plurals.pages_grouped else R.plurals.pages_count, count, count),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.onSurfaceMuted,
+            modifier = Modifier.weight(1f).testTag("pagesSummary"),
+        )
+        androidx.compose.material3.IconButton(onClick = onToggle, modifier = Modifier.testTag("pagesViewToggle")) {
+            Icon(
+                painterResource(if (asList) R.drawable.ic_grid else R.drawable.ic_list),
+                contentDescription = stringResource(if (asList) R.string.view_as_grid else R.string.view_as_list),
+                tint = ink.onSurface,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** A heading over its pages, in the hand's face, with its first page ("p. 47"). */
+@Composable
+private fun GroupHeading(title: String, firstIndex: Int) {
+    val ink = LocalInkColors.current
+    val first = stringResource(R.string.pages_first_page, firstIndex + 1)
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        modifier = Modifier.fillMaxWidth().padding(top = Spacing.s2).semantics(mergeDescendants = true) { heading() },
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.caveat))),
+            color = ink.onSurface,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(first, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(start = Spacing.s2))
+    }
+}
+
+@Composable
+private fun PageGrid(state: EditorState, actions: PageActions, groups: List<PageGroup>?) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 112.dp),
         contentPadding = PaddingValues(horizontal = Spacing.s3, vertical = Spacing.s2),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
-        itemsIndexed(state.pages, key = { _, p -> p.id }) { index, page ->
-            PageTile(index, page, state, actions)
+        if (groups == null) {
+            itemsIndexed(state.pages, key = { _, p -> p.id }) { index, page ->
+                PageTile(index, page, state, actions)
+            }
+        } else {
+            groups.forEach { group ->
+                if (group.title != null) {
+                    item(key = "h-${group.firstIndex}", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                        GroupHeading(group.title, group.firstIndex)
+                    }
+                }
+                group.indices.forEach { index ->
+                    val page = state.pages[index]
+                    item(key = page.id) { PageTile(index, page, state, actions) }
+                }
+            }
         }
+    }
+}
+
+/** The list view: a small page, its number and the heading it sits under. */
+@Composable
+private fun PageList(state: EditorState, actions: PageActions, pages: List<PageSummary>, headings: List<org.inkstead.app.ink.OutlineItem>) {
+    val ink = LocalInkColors.current
+    LazyColumn(contentPadding = PaddingValues(horizontal = Spacing.s3, vertical = Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        itemsIndexed(pages, key = { _, p -> p.id }) { index, page ->
+            val current = index == state.currentIndex
+            val label = stringResource(R.string.page_number, index + 1)
+            val heading = remember(pages, headings, index) { PageGroups.headingOf(index, pages, headings) }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (current) ink.surfaceRaised else ink.surface)
+                    .clickable { actions.onOpen(index) }
+                    .semantics(mergeDescendants = true) { selected = current }
+                    .padding(Spacing.s2)
+                    .testTag("pageRow-$index"),
+            ) {
+                Box {
+                    PageThumbnail(
+                        page = page,
+                        version = state.savedVersions[page.id] ?: 0,
+                        loadSvg = actions.loadSvg,
+                        modifier = Modifier
+                            .width(44.dp)
+                            .aspectRatio(page.width / page.height)
+                            .clip(RoundedCornerShape(3.dp))
+                            .border(if (current) 2.dp else 1.dp, if (current) ink.accent else ink.outline, RoundedCornerShape(3.dp)),
+                    )
+                    if (page.bookmarked) Ribbon(Modifier.align(Alignment.TopEnd).padding(end = 3.dp), small = true)
+                }
+                Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
+                    Text(label, style = MaterialTheme.typography.bodyLarge, color = if (current) ink.accent else ink.onSurface)
+                    heading?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1) }
+                }
+            }
+        }
+    }
+}
+
+/** The bookmark ribbon over a page's top edge (flow 2, Pages A1); bookmarks have one color, red. */
+@Composable
+private fun Ribbon(modifier: Modifier, small: Boolean = false) {
+    val ink = LocalInkColors.current
+    val w = if (small) 8.dp else 12.dp
+    val h = if (small) 12.dp else 18.dp
+    androidx.compose.foundation.Canvas(modifier.size(width = w, height = h)) {
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0f, 0f)
+            lineTo(size.width, 0f)
+            lineTo(size.width, size.height)
+            lineTo(size.width / 2, size.height * 0.72f)
+            lineTo(0f, size.height)
+            close()
+        }
+        drawPath(path, ink.danger)
     }
 }
 
@@ -262,15 +395,8 @@ private fun PageTile(index: Int, page: PageSummary, state: EditorState, actions:
                     .testTag("pageThumb-$index"),
             )
             if (page.bookmarked) {
-                Icon(
-                    painterResource(R.drawable.ic_bookmark),
-                    contentDescription = stringResource(R.string.bookmarked),
-                    tint = ink.danger,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .size(18.dp),
-                )
+                val marked = stringResource(R.string.bookmarked)
+                Ribbon(Modifier.align(Alignment.TopEnd).padding(end = 8.dp).semantics { contentDescription = marked })
             }
             PageMenu(index, page, state.pages.size, menu, onDismiss = { menu = false }, actions = actions)
         }
@@ -309,7 +435,7 @@ private fun PageMenu(index: Int, page: PageSummary, count: Int, expanded: Boolea
 }
 
 @Composable
-private fun BookmarkList(state: EditorState, actions: PageActions) {
+private fun BookmarkList(state: EditorState, actions: PageActions, headings: List<org.inkstead.app.ink.OutlineItem>) {
     val ink = LocalInkColors.current
     val marked = state.pages.withIndex().filter { it.value.bookmarked }
     if (marked.isEmpty()) {
@@ -335,15 +461,21 @@ private fun BookmarkList(state: EditorState, actions: PageActions) {
                     .clickable { actions.onOpen(index) }
                     .padding(horizontal = Spacing.s3),
             ) {
-                Icon(painterResource(R.drawable.ic_bookmark), contentDescription = null, tint = ink.danger, modifier = Modifier.size(18.dp))
+                Ribbon(Modifier)
+                // By the heading the page sits under where the outline has one, with its page.
+                val heading = remember(state.pages, headings, index) { PageGroups.headingOf(index, state.pages, headings) }
                 Text(
-                    stringResource(R.string.page_number, index + 1),
+                    heading ?: stringResource(R.string.page_number, index + 1),
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (on) ink.accent else ink.onSurface,
+                    maxLines = 1,
                     modifier = Modifier
                         .weight(1f)
                         .padding(start = Spacing.s3),
                 )
+                if (heading != null) {
+                    Text(stringResource(R.string.pages_first_page, index + 1), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+                }
             }
         }
     }
