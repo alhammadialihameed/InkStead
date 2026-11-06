@@ -166,6 +166,8 @@ fun BlockView(block: MdBlock, text: String, onEdit: (() -> Unit)?, modifier: Mod
             val ref = env?.inkBlocks?.get(block.start)
             if (env != null && ref != null) InkBlockView(env, ref, modifier) else CodeView("", text.substring(block.start, block.end), modifier = modifier.then(tap))
         }
+        // The live view draws the front matter itself, as the note's chip line.
+        MdBlockKind.Properties -> CodeView("yaml", content, modifier = modifier.then(tap))
     }
 }
 

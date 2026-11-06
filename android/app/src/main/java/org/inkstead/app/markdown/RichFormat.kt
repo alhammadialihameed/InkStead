@@ -47,6 +47,7 @@ fun RichFormatButtons(
     notePath: String,
     onAction: ((TextEdit) -> TextEdit) -> Unit,
     onTaskDate: (() -> Unit)?,
+    onImage: (() -> Unit)? = null,
 ) {
     var callouts by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -64,6 +65,11 @@ fun RichFormatButtons(
                 val embed = runCatching { create(notePath) }.getOrNull()
                 if (embed != null) onAction { BlockInsert.inkBlock(it, embed) }
             }
+        }
+        // Flow 3: an image from the photo picker, copied next to the note and embedded.
+        if (onImage != null) {
+            if (InkBlockHost.create == null) BarDivider()
+            RichButton(R.drawable.ic_image, stringResource(R.string.f3_insert_image), "insertImage", onClick = onImage)
         }
         if (onTaskDate != null) {
             BarDivider()

@@ -1,0 +1,91 @@
+{
+  "plural": [
+    {
+      "name": "f3_gallery_fields",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا حقول"
+        },
+        {
+          "quantity": "one",
+          "value": "حقل واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "حقلان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d حقول"
+        },
+        {
+          "quantity": "many",
+          "value": "%d حقلًا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d حقل"
+        }
+      ]
+    },
+    {
+      "name": "f3_sum_notes",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا ملاحظات"
+        },
+        {
+          "quantity": "one",
+          "value": "ملاحظة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "ملاحظتان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d ملاحظات"
+        },
+        {
+          "quantity": "many",
+          "value": "%d ملاحظة"
+        },
+        {
+          "quantity": "other",
+          "value": "%d ملاحظة"
+        }
+      ]
+    },
+    {
+      "name": "f3_sum_values",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا قيم"
+        },
+        {
+          "quantity": "one",
+          "value": "قيمة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "قيمتان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d قيم"
+        },
+        {
+          "quantity": "many",
+          "value": "%d قيمة"
+        },
+        {
+          "quantity": "other",
+          "value": "%d قيمة"
+        }
+      ]
+    }
+  ]
+}

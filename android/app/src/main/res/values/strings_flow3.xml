@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Flow 3 (Markdown): the new note gallery, the table and kanban views of a base, the note's chip line. -->
+<resources>
+    <string name="f3_gallery_title">New note</string>
+    <string name="f3_gallery_in">in %1$s</string>
+    <string name="f3_gallery_all">All</string>
+    <string name="f3_gallery_blank">Blank</string>
+    <string name="f3_gallery_blank_line">Start from nothing</string>
+    <plurals name="f3_gallery_fields">
+        <item quantity="one">%d field</item>
+        <item quantity="other">%d fields</item>
+    </plurals>
+    <string name="f3_gallery_note">Colored fields are filled in when you create the note. Templates are plain markdown files in your %1$s folder.</string>
+    <string name="f3_gallery_default">Use as the default for this folder</string>
+    <string name="f3_gallery_use">Use template</string>
+
+    <string name="f3_base_share">Share</string>
+    <string name="f3_base_grouped_by">Grouped by %1$s</string>
+    <string name="f3_base_filter">Filter</string>
+    <string name="f3_base_sort">Sort</string>
+    <string name="f3_base_sort_clear">No sort</string>
+    <string name="f3_base_columns">Visible columns</string>
+    <string name="f3_base_filters">Filters</string>
+    <string name="f3_base_add_filter">Add filter</string>
+    <string name="f3_base_no_values">No values to filter by</string>
+    <string name="f3_filter_is">%1$s is</string>
+    <string name="f3_filter_is_not">%1$s is not</string>
+    <string name="f3_filter_has">%1$s has</string>
+    <string name="f3_filter_remove">Remove filter</string>
+    <string name="f3_filter_switch">Switch between is and is not</string>
+    <string name="f3_base_other_value">Other value</string>
+    <string name="f3_base_edit_cell">Change %1$s</string>
+    <string name="f3_base_empty">Empty</string>
+    <string name="f3_base_tip">Tap a cell to change the property in the note itself</string>
+    <plurals name="f3_sum_notes">
+        <item quantity="one">%d note</item>
+        <item quantity="other">%d notes</item>
+    </plurals>
+    <plurals name="f3_sum_values">
+        <item quantity="one">%d value</item>
+        <item quantity="other">%d values</item>
+    </plurals>
+    <string name="f3_sum_done">%1$d of %2$d done</string>
+    <string name="f3_sum_dates">%1$s to %2$s</string>
+    <string name="f3_sum_tasks">%1$d of %2$d tasks</string>
+    <string name="f3_col_menu">Column options</string>
+    <string name="f3_col_sort_az">Sort A to Z</string>
+    <string name="f3_col_sort_za">Sort Z to A</string>
+    <string name="f3_col_az_short">A to Z</string>
+    <string name="f3_col_za_short">Z to A</string>
+    <string name="f3_col_filter">Filter by %1$s</string>
+    <string name="f3_col_group">Group by %1$s</string>
+    <string name="f3_col_ungroup">Stop grouping</string>
+    <string name="f3_col_hide">Hide column</string>
+    <string name="f3_kanban_new_in">New note in %1$s</string>
+    <string name="f3_kanban_drop">Drop to set %1$s to %2$s</string>
+
+    <string name="f3_props_edit">Edit the properties</string>
+    <string name="f3_status_cycle">Change status</string>
+    <string name="f3_status_toast">Status: %1$s</string>
+    <string name="f3_status_set">%1$s: %2$s</string>
+    <string name="f3_info_add_property">Add property</string>
+    <string name="f3_info_add_tag">Add tag</string>
+    <string name="f3_info_created">Created</string>
+    <string name="f3_prop_name">Name</string>
+    <string name="f3_prop_value">Value</string>
+    <string name="f3_insert_image">Image</string>
+</resources>

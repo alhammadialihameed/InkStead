@@ -1,0 +1,108 @@
+{
+  "string": [
+    {
+      "name": "f3_gallery_title",
+      "value": "ملاحظة جديدة"
+    },
+    {
+      "name": "f3_gallery_in",
+      "value": "في %s"
+    },
+    {
+      "name": "f3_gallery_all",
+      "value": "الكل"
+    },
+    {
+      "name": "f3_gallery_blank",
+      "value": "فارغة"
+    },
+    {
+      "name": "f3_gallery_blank_line",
+      "value": "ابدأ من لا شيء"
+    },
+    {
+      "name": "f3_gallery_note",
+      "value": "تُملأ الحقول الملوّنة عند إنشاء الملاحظة. القوالب ملفات ماركداون عادية في مجلد %s."
+    },
+    {
+      "name": "f3_gallery_default",
+      "value": "اجعله الافتراضي لهذا المجلد"
+    },
+    {
+      "name": "f3_gallery_use",
+      "value": "استخدم القالب"
+    },
+    {
+      "name": "f3_base_grouped_by",
+      "value": "مجمّعة حسب %s"
+    },
+    {
+      "name": "f3_base_filter",
+      "value": "تصفية"
+    },
+    {
+      "name": "f3_base_columns",
+      "value": "الأعمدة الظاهرة"
+    },
+    {
+      "name": "f3_base_filters",
+      "value": "عوامل التصفية"
+    },
+    {
+      "name": "f3_base_add_filter",
+      "value": "أضف عامل تصفية"
+    },
+    {
+      "name": "f3_filter_is",
+      "value": "%s هو"
+    },
+    {
+      "name": "f3_filter_is_not",
+      "value": "%s ليس"
+    },
+    {
+      "name": "f3_filter_remove",
+      "value": "أزل عامل التصفية"
+    },
+    {
+      "name": "f3_base_empty",
+      "value": "فارغ"
+    },
+    {
+      "name": "f3_sum_done",
+      "value": "%d من %d منجزة"
+    },
+    {
+      "name": "f3_sum_dates",
+      "value": "%s إلى %s"
+    },
+    {
+      "name": "f3_sum_tasks",
+      "value": "%d من %d مهام"
+    },
+    {
+      "name": "f3_col_menu",
+      "value": "خيارات العمود"
+    },
+    {
+      "name": "f3_col_sort_az",
+      "value": "رتّب من أ إلى ي"
+    },
+    {
+      "name": "f3_col_sort_za",
+      "value": "رتّب من ي إلى أ"
+    },
+    {
+      "name": "f3_col_filter",
+      "value": "صفِّ حسب %s"
+    },
+    {
+      "name": "f3_col_hide",
+      "value": "أخفِ العمود"
+    },
+    {
+      "name": "f3_kanban_new_in",
+      "value": "ملاحظة جديدة في %s"
+    }
+  ]
+}

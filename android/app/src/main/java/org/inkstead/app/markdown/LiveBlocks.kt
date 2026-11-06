@@ -130,18 +130,22 @@ fun LiveBlocksField(
     modifier: Modifier = Modifier,
     formulas: InlineFormulas = InlineFormulas.Empty,
     placeholder: @Composable () -> Unit = {},
+    properties: (@Composable (onEdit: () -> Unit) -> Unit)? = null,
 ) {
     val text = value.text
     val selMin = minOf(value.selection.start, value.selection.end)
     val selMax = maxOf(value.selection.start, value.selection.end)
     val math = env.settings[KnowledgeSettings.RENDER_MATH]
     val diagrams = env.settings[KnowledgeSettings.RENDER_DIAGRAMS]
-    val drawn = remember(text, blocks, selMin, selMax, math, diagrams) {
-        BlockSegments.topLevel(blocks).filter { (b, _) ->
-            b.end <= text.length && drawsBlock(b, env.settings) && !(selMax >= b.start && selMin <= b.end)
+    val chips = properties != null
+    val drawn = remember(text, blocks, selMin, selMax, math, diagrams, chips) {
+        // Flow 3: the front matter as the note's chip line, until the cursor goes into it.
+        val front = if (chips) BlockSegments.frontMatterBlock(text)?.takeIf { selMin !in 1..it.end } else null
+        listOfNotNull(front?.let { it to -1 }) + BlockSegments.topLevel(blocks).filter { (b, _) ->
+            b.end <= text.length && (front == null || b.start > front.end) && drawsBlock(b, env.settings) && !(selMax >= b.start && selMin <= b.end)
         }
     }
-    val segments = remember(text, drawn) { BlockSegments.segments(text, drawn) }
+    val segments = remember(text, drawn) { BlockSegments.propertiesAfterTitle(text, BlockSegments.segments(text, drawn)) }
     var focused by remember { mutableIntStateOf(-1) }
     val texts = segments.filterIsInstance<BlockSegments.Text>()
     // The text segment that holds the cursor gets the editor's focus requester.
@@ -216,6 +220,13 @@ fun LiveBlocksField(
                 }
                 is BlockSegments.Block -> {
                     val b = seg.block
+                    if (b.kind == MdBlockKind.Properties && properties != null) {
+                        Box(Modifier.fillMaxWidth().padding(top = Spacing.s1, bottom = Spacing.s3).testTag("propertyChips")) {
+                            // A tap on a chip that does not act on its own opens the YAML at the first key.
+                            properties { onValueChange(TextFieldValue(text, TextRange(minOf(4, b.end)))) }
+                        }
+                        continue
+                    }
                     BlockView(
                         block = b,
                         text = text,

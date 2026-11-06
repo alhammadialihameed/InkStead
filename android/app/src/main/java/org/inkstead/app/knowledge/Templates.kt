@@ -277,15 +277,37 @@ fun NewFromTemplateFlow(
     var title by remember { mutableStateOf(noteTitle) }
     val t = picked
     when {
-        t == null -> TemplatePickerSheet(repository, onDismiss = onDismiss, folder = folder, onPick = { picked = it.path })
+        // Flow 3, Templates A1: the gallery, with Blank first and the folder default switch.
+        t == null -> NewNoteGallery(repository, folder, onDismiss = onDismiss) { item, makeDefault ->
+            val settings = KnowledgeSettings.forApp(context)
+            val current = settings.folderTemplate(folder)
+            when {
+                makeDefault && item?.path != current -> settings.setFolderTemplate(folder, item?.path)
+                !makeDefault && item != null && item.path == current -> settings.setFolderTemplate(folder, null)
+            }
+            picked = item?.path ?: BLANK
+        }
         title == null -> TextPromptDialog(
-            title = stringResource(R.string.kb_new_from_template),
+            title = stringResource(if (t == BLANK) R.string.f3_gallery_title else R.string.kb_new_from_template),
             label = stringResource(R.string.kb_title),
-            initial = LibraryPaths.stem(t),
+            initial = if (t == BLANK) "" else LibraryPaths.stem(t),
             confirm = stringResource(R.string.create),
             onDismiss = onDismiss,
-            onConfirm = { name -> title = LibraryPaths.cleanName(name) ?: LibraryPaths.stem(t) },
+            onConfirm = { name -> title = LibraryPaths.cleanName(name) ?: if (t == BLANK) context.getString(R.string.new_note_name) else LibraryPaths.stem(t) },
         )
+        t == BLANK -> {
+            val name = title!!
+            LaunchedEffect(name) {
+                val created = runCatching { repository.io { createNote(folder, name) } }.getOrNull()
+                if (created == null) {
+                    Toast.makeText(context, R.string.kb_action_failed, Toast.LENGTH_SHORT).show()
+                    onDismiss()
+                } else {
+                    repository.changed()
+                    onCreated(created)
+                }
+            }
+        }
         else -> {
             val name = title!!
             TemplateRunner(repository, t, name, folder) { result, answers ->
@@ -308,6 +330,9 @@ fun NewFromTemplateFlow(
         }
     }
 }
+
+/** Blank in the gallery: a plain note, not from a template. */
+private const val BLANK = "\u0000blank"
 
 /** "Insert template" in the editor: the expanded text goes to [onInsert], for the editor to place. */
 @Composable

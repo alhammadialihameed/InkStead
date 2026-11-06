@@ -16,6 +16,9 @@ enum class TipId(val stored: String) {
 
     /** Flow 2: on opening a notebook, "Write on the page. Tap the active pen again for its settings." */
     WriteHint("writeHint"),
+
+    /** Flow 3: on a base's table, "Tap a cell to change the property in the note itself". */
+    BaseCellEdit("baseCellEdit"),
 }
 
 /** One app open: at most one tip shows in it. The app frame starts a new one each time the app comes to the front. */

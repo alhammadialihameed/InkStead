@@ -128,6 +128,9 @@ import org.inkstead.app.library.MarkdownEditing
 import org.inkstead.app.library.MdSpan
 import org.inkstead.app.library.MdSpanKind
 import org.inkstead.app.library.NoteProperty
+import org.inkstead.app.knowledge.BaseLook
+import org.inkstead.app.knowledge.BlockSegments
+import org.inkstead.app.knowledge.FrontMatter
 import org.inkstead.app.library.NoteSession
 import org.inkstead.app.library.NoteView
 import org.inkstead.app.library.TextEdit
@@ -575,6 +578,58 @@ private fun NoteEditor(
         runCatching { focus.requestFocus() }
     }
 
+    /** Sets one property in the front matter as one undo step; the cursor stays where it was in the text. */
+    fun setProperty(key: String, newValue: String) {
+        val t = value.text
+        val next = FrontMatter.set(t, key, newValue)
+        val delta = next.length - t.length
+        val end = BlockSegments.frontMatterEnd(t) ?: -1
+        fun move(p: Int) = if (p > end) (p + delta).coerceIn(0, next.length) else p
+        apply(TextEdit(next, move(value.selection.start), move(value.selection.end)))
+    }
+
+    // Flow 3: the formatting bar's image button. The picked image is copied into the note's
+    // folder, as a dropped one is, and embedded at the cursor.
+    val imagePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri: android.net.Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val embed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val dir = java.io.File(context.cacheDir, "pick").apply { deleteRecursively(); mkdirs() }
+                    val file = org.inkstead.app.workspace.copyToFile(context, uri, dir, 0)
+                    val item = repository.library.importFile(file.path, LibraryPaths.parentOf(path))
+                    dir.deleteRecursively()
+                    "![[" + LibraryPaths.fileName(item.path) + "]]"
+                }.getOrNull()
+            }
+            if (embed == null) {
+                snackbar.showSnackbar(context.getString(R.string.toast_action_failed))
+            } else {
+                repository.changed()
+                val c = current()
+                val atLineStart = c.selMin == 0 || c.text[c.selMin - 1] == '\n'
+                val insert = (if (atLineStart) "" else "\n") + embed + "\n"
+                apply(TextEdit(c.text.substring(0, c.selMin) + insert + c.text.substring(c.selMax), c.selMin + insert.length))
+            }
+        }
+    }
+
+    /** Note info's "Add tag": the tag joins the `tags` property's list. */
+    fun addTag(tag: String) {
+        val now = properties.firstOrNull { it.key == "tags" }?.let { propertyValues(it.value) }.orEmpty()
+        if (now.any { it.equals(tag, ignoreCase = true) }) return
+        setProperty("tags", (now + tag).joinToString(",", "[", "]") { "\"" + it.replace("\"", "\\\"") + "\"" })
+    }
+
+    /** Flow 3: the status chip goes Planned, Draft, In review, Done, and says so ("Status: Draft"). */
+    fun cycleStatus(current: String) {
+        val next = BaseLook.nextStatus(current)
+        setProperty("status", next)
+        scope.launch { snackbar.showSnackbar(context.getString(R.string.f3_status_toast, next)) }
+    }
+
     /** "Edit as YAML": the source view, at the front matter. */
     fun editYaml() {
         infoOpen = false
@@ -646,7 +701,12 @@ private fun NoteEditor(
                         ChecklistView(value.text, onText = ::apply, onShowText = { checklistAsText = true }, modifier = Modifier.weight(1f))
                     } else if (view == NoteView.Reading) {
                         if (properties.isNotEmpty()) {
-                            PropertiesBlock(properties, Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s3).widthIn(max = 720.dp))
+                            PropertyChipLine(
+                                properties,
+                                onStatus = ::cycleStatus,
+                                onEdit = ::editYaml,
+                                modifier = Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s3).widthIn(max = 720.dp).testTag("propertyChips"),
+                            )
                         }
                         page?.let { html ->
                             ReadingView(
@@ -701,7 +761,9 @@ private fun NoteEditor(
                                 .verticalScroll(noteScroll, overscrollEffect = null),
                         ) {
                             val blocks = noteBlocks.forText(value.text)
-                            if (view == NoteView.Live && blocks.isNotEmpty()) {
+                            // Flow 3: in the live view the properties are a line of chips under the title.
+                            val chipLine = view == NoteView.Live && properties.isNotEmpty()
+                            if (view == NoteView.Live && (blocks.isNotEmpty() || chipLine)) {
                                 CompositionLocalProvider(LocalBlockEnv provides blockEnv) {
                                     LiveBlocksField(
                                         value = value,
@@ -713,6 +775,11 @@ private fun NoteEditor(
                                         textStyle = MarkdownBodyStyle.copy(color = ink.onSurface),
                                         cursorBrush = SolidColor(ink.accent),
                                         focus = focus,
+                                        properties = if (chipLine) {
+                                            { onEdit -> PropertyChipLine(properties, onStatus = ::cycleStatus, onEdit = onEdit) }
+                                        } else {
+                                            null
+                                        },
                                         modifier = Modifier
                                             .widthIn(max = 720.dp)
                                             .fillMaxWidth()
@@ -801,6 +868,11 @@ private fun NoteEditor(
                                     notePath = path,
                                     onAction = { action -> apply(action(current())) },
                                     onTaskDate = if (taskLine != null) ({ taskSheet = true }) else null,
+                                    onImage = {
+                                        imagePicker.launch(
+                                            androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                        )
+                                    },
                                 )
                             },
                         )
@@ -822,6 +894,8 @@ private fun NoteEditor(
                                 onTag = navigation.onTag,
                                 onLinkMention = ::linkMention,
                                 onEditYaml = ::editYaml,
+                                onAddProperty = ::setProperty,
+                                onAddTag = ::addTag,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -907,6 +981,8 @@ private fun NoteEditor(
                         onTag = navigation.onTag,
                         onLinkMention = ::linkMention,
                         onEditYaml = ::editYaml,
+                                onAddProperty = ::setProperty,
+                                onAddTag = ::addTag,
                         modifier = Modifier.heightIn(max = 560.dp),
                     )
                 }
@@ -983,7 +1059,9 @@ private fun rememberNoteInfo(
         val links = spans.count { it.kind == MdSpanKind.Link || it.kind == MdSpanKind.Wikilink || it.kind == MdSpanKind.Embed }
         intArrayOf(words, done, done + open, links)
     }
-    return NoteInfo(properties, tags, refs.first, refs.second, path, counts[0], counts[1], counts[2], counts[3])
+    var created by remember(path) { mutableStateOf(0L) }
+    LaunchedEffect(path) { created = runCatching { repository.io { item(path).createdMs } }.getOrDefault(0L) }
+    return NoteInfo(properties, tags, refs.first, refs.second, path, counts[0], counts[1], counts[2], counts[3], created)
 }
 
 @Composable

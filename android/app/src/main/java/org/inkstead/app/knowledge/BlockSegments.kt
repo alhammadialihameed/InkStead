@@ -63,6 +63,42 @@ object BlockSegments {
     }
 
     /**
+     * Where the front matter of [text] ends: the end of its closing `---` (or `...`) line, before
+     * the line break. Null when the note has none.
+     */
+    fun frontMatterEnd(text: String): Int? {
+        if (!text.startsWith("---\n") && !text.startsWith("---\r\n")) return null
+        var pos = text.indexOf('\n') + 1
+        while (pos in 1..text.length) {
+            val nl = text.indexOf('\n', pos).let { if (it < 0) text.length else it }
+            val line = text.substring(pos, nl).trimEnd('\r')
+            if (line == "---" || line == "...") return nl
+            if (nl >= text.length) return null
+            pos = nl + 1
+        }
+        return null
+    }
+
+    /** The front matter as a drawn block (the note's chip line), when the note has one. */
+    fun frontMatterBlock(text: String): MdBlock? =
+        frontMatterEnd(text)?.let { end -> MdBlock(0, end, 0, end, MdBlockKind.Properties) }
+
+    /**
+     * Flow 3: the chip line goes under the note's title. When the drawn front matter is followed
+     * by a `# Title` line, the title's line comes first, then the chips, then the rest. Only the
+     * order on screen changes; the offsets stay those of the text.
+     */
+    fun propertiesAfterTitle(text: String, segments: List<Segment>): List<Segment> {
+        val first = segments.firstOrNull() as? Block ?: return segments
+        if (first.block.kind != MdBlockKind.Properties) return segments
+        val next = segments.getOrNull(1) as? Text ?: return segments
+        if (next.start >= next.end || !Regex("^#[ \t]").containsMatchIn(text.substring(next.start, next.end))) return segments
+        val nl = text.indexOf('\n', next.start).takeIf { it in next.start until next.end }
+            ?: return listOf(next, first) + segments.drop(2)
+        return listOf(Text(next.start, nl), first, Text(nl + 1, next.end, next.trailing)) + segments.drop(2)
+    }
+
+    /**
      * Moves [blocks] along with an edit that replaced [len] units at [at] with [inserted] units,
      * so the view stays right until the core has parsed the new text.
      */

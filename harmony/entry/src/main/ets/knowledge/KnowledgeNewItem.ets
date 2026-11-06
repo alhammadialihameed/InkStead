@@ -50,11 +50,7 @@ export struct KnowledgeNewItem {
           .onClick(() => this.onCancel())
         Column({ space: Spacing.s3 }) {
           if (this.action === 'template') {
-            Text($r('app.string.kn_new_from_template'))
-              .fontSize(TypeSize.headline)
-              .fontWeight(FontWeights.headline)
-              .fontColor(this.c().onSurface)
-              .width('100%')
+            // Flow 3: the gallery draws its own "New note" header.
             TemplatePicker({
               mode: 'create',
               parent: this.parent,
@@ -67,8 +63,8 @@ export struct KnowledgeNewItem {
           }
         }
         .width('90%')
-        .constraintSize({ maxWidth: 520, maxHeight: '80%' })
-        .height(this.action === 'template' ? '70%' : undefined)
+        .constraintSize({ maxWidth: this.action === 'template' ? 920 : 520, maxHeight: '86%' })
+        .height(this.action === 'template' ? '86%' : undefined)
         .padding(Spacing.s4)
         .borderRadius(Radius.xl)
         .backgroundColor(this.c().surfaceRaised)
