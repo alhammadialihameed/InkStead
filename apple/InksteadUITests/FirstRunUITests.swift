@@ -3,8 +3,10 @@
 import XCTest
 
 /// UI-15 and flow 11: the first run takes four taps to the library (Get
-/// started, Continue, Skip the hand, Later), shows only once, and Settings ›
-/// General shows it again. The hand step keeps the picked hand.
+/// started, Continue, Skip the hand, Not now), shows only once, and Settings ›
+/// General shows it again. The hand step keeps the picked hand. Flow 7: the
+/// last step is "Choose how to sync"; a dimmed way can't be picked, and the
+/// button names the choice and opens what it needs.
 final class FirstRunUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -30,10 +32,10 @@ final class FirstRunUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Step 2 of 3"].exists)
         XCTAssertFalse(app.buttons["onboarding.handNext"].firstMatch.isEnabled, "Continue waits for a hand")
         skip.tap()
-        let later = app.buttons["onboarding.later"].firstMatch
-        XCTAssertTrue(later.waitForExistence(timeout: 5), "the sync step did not show")
-        XCTAssertTrue(app.buttons["onboarding.sync"].firstMatch.exists)
-        later.tap()
+        let notNow = app.buttons["onboarding.notNow"].firstMatch
+        XCTAssertTrue(notNow.waitForExistence(timeout: 5), "the sync step did not show")
+        XCTAssertTrue(app.buttons["onboarding.continue"].firstMatch.exists)
+        notNow.tap()
 
         let settings = app.buttons["settings.open"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "the library did not open")
@@ -90,10 +92,10 @@ final class FirstRunUITests: XCTestCase {
         let next = app.buttons["onboarding.handNext"].firstMatch
         XCTAssertTrue(next.isEnabled)
         next.tap()
-        let later = app.buttons["onboarding.later"].firstMatch
-        XCTAssertTrue(later.waitForExistence(timeout: 5))
+        let notNow = app.buttons["onboarding.notNow"].firstMatch
+        XCTAssertTrue(notNow.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Step 3 of 3"].exists)
-        later.tap()
+        notNow.tap()
 
         // Settings › Pen and handwriting shows the left hand.
         let settings = app.buttons["settings.open"].firstMatch
@@ -105,5 +107,48 @@ final class FirstRunUITests: XCTestCase {
         let card = app.buttons["settings.hand.left"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5), "the Writing hand cards are missing")
         XCTAssertTrue(card.isSelected)
+    }
+
+    /// Flow 7, Choose A4: the four ways, Inkstead Sync dimmed, the button
+    /// that names the choice, and Same Wi-Fi only going on to its page in
+    /// Sync and devices with "Use same Wi-Fi only".
+    @MainActor
+    func testChooseHowToSyncOpensWhatTheWayNeeds() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
+        app.launch()
+
+        let start = app.buttons["onboarding.start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 15), "the welcome did not show")
+        start.tap()
+        app.buttons["onboarding.next"].firstMatch.tap()
+        let skip = app.buttons["onboarding.skip"].firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        skip.tap()
+
+        XCTAssertTrue(app.staticTexts["Choose how to sync"].waitForExistence(timeout: 5))
+        for way in ["inkstead", "cloud", "server", "lan"] {
+            XCTAssertTrue(app.buttons["onboarding.way.\(way)"].firstMatch.exists, "\(way) is missing")
+        }
+        XCTAssertFalse(app.buttons["onboarding.way.inkstead"].firstMatch.isEnabled, "Inkstead Sync is not available yet")
+        XCTAssertTrue(app.staticTexts["Every option is end-to-end encrypted. Nobody, including us, can read your notes."].exists)
+
+        let server = app.buttons["onboarding.way.server"].firstMatch
+        server.tap()
+        XCTAssertTrue(server.isSelected)
+        let next = app.buttons["onboarding.continue"].firstMatch
+        XCTAssertEqual(next.label, "Connect a server")
+
+        let lan = app.buttons["onboarding.way.lan"].firstMatch
+        lan.tap()
+        XCTAssertTrue(lan.isSelected)
+        XCTAssertEqual(next.label, "Use same Wi-Fi only")
+        next.tap()
+
+        // Settings opens on Sync and devices › Same Wi-Fi, with its own button.
+        let use = app.buttons["sync.lan.start"].firstMatch
+        XCTAssertTrue(use.waitForExistence(timeout: 10), "the Same Wi-Fi page did not open")
+        XCTAssertTrue(app.textFields["sync.lan.deviceName"].firstMatch.exists)
     }
 }

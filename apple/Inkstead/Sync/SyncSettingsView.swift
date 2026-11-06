@@ -7,8 +7,8 @@ import UIKit
 /// Settings › Sync and devices (flow 7, `design/sync.md`). With sync off:
 /// "Sync is off", the ways to sync for a first device, then joining a library
 /// from another device or restoring one with a recovery code. With
-/// sync on: the status, the devices with Revoke, Add a device, the recovery
-/// code, diagnostics, and turning sync off on this device.
+/// sync on (`SyncOnPage`): the status card, the devices with Revoke and Add
+/// a device, and the options.
 struct SyncSettingsView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
@@ -21,11 +21,16 @@ struct SyncSettingsView: View {
 
     var body: some View {
         let info = store.syncInfo
-        List {
+        Group {
             if info.isEnabled {
-                enabledSections(info)
+                SyncOnPage(
+                    info: info, devices: devices, isWorking: isWorking,
+                    onAddDevice: { showsAddDevice = true },
+                    onRevoke: { revoking = $0 },
+                    onTurnOff: { confirmsTurnOff = true }
+                )
             } else {
-                offSections
+                List { offSections }
             }
         }
         .navigationTitle(Text("Sync and devices"))
@@ -114,105 +119,6 @@ struct SyncSettingsView: View {
         }
     }
 
-    // MARK: On
-
-    @ViewBuilder
-    private func enabledSections(_ info: SyncInfo) -> some View {
-        Section {
-            HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
-                SyncHealthIcon(health: info.health, size: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: info.health.title)
-                        .font(.headline)
-                    TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(verbatim: L10n.tr("Last sync: \(SyncTime.relative(info.lastSynced, now: context.date))"))
-                            .font(.subheadline)
-                            .foregroundStyle(colors.onSurfaceMuted)
-                    }
-                    Text(verbatim: info.health.detail(deviceCount: info.deviceCount))
-                        .font(.subheadline)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                    if let host = info.serverHost {
-                        Text(verbatim: L10n.tr("\(host) · end-to-end encrypted"))
-                            .font(.caption)
-                            .foregroundStyle(colors.onSurfaceMuted)
-                    }
-                    if let ways = info.transportSummary {
-                        Text(verbatim: L10n.tr("Through \(ways)"))
-                            .font(.caption)
-                            .foregroundStyle(colors.onSurfaceMuted)
-                    }
-                }
-            }
-            .padding(.vertical, Tokens.Spacing.s1)
-            .accessibilityElement(children: .combine)
-            Button {
-                store.syncNow()
-            } label: {
-                Label("Sync now", systemImage: "arrow.clockwise")
-            }
-            .disabled(info.phase == .offline && !info.isDirect)
-        }
-
-        LanSyncSection()
-        CloudSyncSection()
-
-        Section {
-            ForEach(devices) { device in
-                DeviceRow(device: device)
-                    .swipeActions {
-                        if !device.isThisDevice {
-                            Button("Revoke", role: .destructive) { revoking = device }
-                        }
-                    }
-                    .contextMenu {
-                        if !device.isThisDevice {
-                            Button(role: .destructive) { revoking = device } label: {
-                                Label("Revoke", systemImage: "xmark.shield")
-                            }
-                        }
-                    }
-            }
-            Button {
-                showsAddDevice = true
-            } label: {
-                Label("Add a device", systemImage: "plus")
-            }
-            .accessibilityIdentifier("sync.addDevice")
-        } header: {
-            Text("Devices")
-        } footer: {
-            Text("Swipe a device to revoke it, for example when it is lost or sold.")
-        }
-
-        Section {
-            NavigationLink {
-                RecoveryCodeView(mode: .reveal)
-            } label: {
-                Label("Recovery code", systemImage: "key")
-            }
-            NavigationLink {
-                DiagnosticsView()
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Label("Diagnostics", systemImage: "stethoscope")
-                    Text("Connection test, and a log without content")
-                        .font(.caption)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                }
-            }
-        }
-
-        Section {
-            Button(role: .destructive) {
-                confirmsTurnOff = true
-            } label: {
-                Label("Turn off sync on this device", systemImage: "icloud.slash")
-            }
-            .disabled(isWorking)
-        }
-    }
-
     // MARK: Actions
 
     private func loadDevices() async {
@@ -221,10 +127,7 @@ struct SyncSettingsView: View {
             return
         }
         let list = await Task.detached(priority: .utility) { Perf.measure("devices") { (try? backend.devices()) ?? [] } }.value
-        devices = list.sorted { a, b in
-            if a.isThisDevice != b.isThisDevice { return a.isThisDevice }
-            return a.lastSeenMs > b.lastSeenMs
-        }
+        devices = SyncDevice.ordered(list)
     }
 
     private func revoke(_ device: SyncDevice) {

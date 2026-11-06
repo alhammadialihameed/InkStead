@@ -59,6 +59,7 @@ extension SettingsPage {
     var place: (group: SettingsGroup, push: SettingsPage?) {
         switch self {
         case .sync: (.sync, nil)
+        case .syncServer, .syncLan, .syncCloud: (.sync, self)
         case .location: (.general, self)
         case .eyeComfort: (.appearance, self)
         case .toolbar: (.toolbar, nil)

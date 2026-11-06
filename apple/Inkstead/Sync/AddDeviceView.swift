@@ -5,10 +5,12 @@ import CoreImage.CIFilterBuiltins
 import SwiftUI
 import UIKit
 
-/// "Add a device" (SYN-06, flow 7): a QR code that works once for five
-/// minutes, the same offer as a typed code for devices without a camera,
-/// and a short how-to. When a new device answers, the person compares its
-/// code and adds it or not; only an added device gets the keys.
+/// "Add a device" (SYN-06, flow 7 Pair A1 and A2): the QR code with the
+/// mark in its middle, which works once for five minutes (the ring counts
+/// down), the same offer as a typed code for devices without a camera, and
+/// the three steps. When a new device answers, its request shows beside the
+/// code with the six digits to compare, and the person adds it or not; only
+/// an added device gets the keys.
 struct AddDeviceView: View {
     /// Only asks about the device that is waiting, without making an offer:
     /// for a request that came without Add a device (own cloud, SYN-29).
@@ -28,35 +30,58 @@ struct AddDeviceView: View {
     /// The name of a device the person did not add; the offer is used up.
     @State private var turnedAway: String?
     @State private var answerFailure: String?
+    @State private var width: CGFloat = 0
+
+    /// The code and the steps side by side (Pair A1); under each other in a
+    /// narrow window or at the accessibility text sizes.
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var isWide: Bool { width >= 640 && !typeSize.isAccessibilitySize }
+
+    private var request: PairingRequestInfo? { answering ?? store.pairingRequest }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: Tokens.Spacing.s6) {
+                Group {
                     if let joined {
                         joinedView(joined)
                     } else if let turnedAway {
                         turnedAwayView(turnedAway)
-                    } else if let request = answering ?? store.pairingRequest {
-                        requestView(request)
-                    } else if !answersOnly {
-                        codeArea
-                        steps
+                    } else if answersOnly {
+                        if let request { requestPanel(request) }
+                    } else {
+                        columns
                     }
                 }
                 .padding(Tokens.Spacing.s6)
-                .frame(maxWidth: 620)
+                .frame(maxWidth: 900)
                 .frame(maxWidth: .infinity)
             }
-            .background(colors.surface)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .background(colors.surfaceRaised)
             .navigationTitle(Text("Add a device"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(colors.onSurface)
+                            .frame(width: 36, height: 36)
+                            .background(colors.surfaceSunken, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Close"))
+                    .accessibilityIdentifier("sync.addDevice.close")
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if joined == nil, turnedAway == nil, !answersOnly, request == nil {
+                    footer
                 }
             }
         }
+        .presentationSizing(.page)
         .task { await start() }
         .onAppear { if !answersOnly { store.isAddDeviceOpen = true } }
         .onDisappear { if !answersOnly { store.isAddDeviceOpen = false } }
@@ -77,10 +102,67 @@ struct AddDeviceView: View {
         }
     }
 
+    // MARK: Layout
+
+    @ViewBuilder
+    private var columns: some View {
+        if isWide {
+            HStack(alignment: .top, spacing: Tokens.Spacing.s8) {
+                codeColumn
+                    .frame(width: 300)
+                side
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            VStack(spacing: Tokens.Spacing.s6) {
+                codeColumn
+                side
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var side: some View {
+        if let request {
+            requestPanel(request)
+        } else {
+            steps
+        }
+    }
+
+    /// "Can't scan?" on the leading side, Done on the trailing side (Pair A1).
+    private var footer: some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: Tokens.Spacing.s4) {
+                Button {
+                    withInkAnimation(Tokens.Motion.disclosure) { showsCode.toggle() }
+                } label: {
+                    Label(
+                        showsCode ? LocalizedStringKey("Hide the typed code") : LocalizedStringKey("Can't scan? Use a typed code instead"),
+                        systemImage: "key"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.accent)
+                }
+                .buttonStyle(.borderless)
+                .disabled(offer == nil)
+                .accessibilityIdentifier("sync.showTypedCode")
+                Spacer(minLength: Tokens.Spacing.s2)
+                Button("Done") { dismiss() }
+                    .buttonStyle(InkBarButtonStyle())
+                    .accessibilityIdentifier("sync.addDevice.done")
+            }
+            .padding(.horizontal, Tokens.Spacing.s6)
+            .padding(.vertical, Tokens.Spacing.s3)
+        }
+        .background(colors.surfaceRaised)
+    }
+
     // MARK: Code
 
     @ViewBuilder
-    private var codeArea: some View {
+    private var codeColumn: some View {
         if let offer {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let left = max(0, offer.expires.timeIntervalSince(context.date))
@@ -89,7 +171,11 @@ struct AddDeviceView: View {
                         QRCodeImage(payload: offer.qrPayload)
                             .opacity(left > 0 ? 1 : 0.15)
                             .accessibilityLabel(Text("Pairing code to scan"))
-                        if left == 0 {
+                            .accessibilityIdentifier("sync.qrCode")
+                        if left > 0 {
+                            QRMark()
+                                .frame(width: 48, height: 48)
+                        } else {
                             Button {
                                 Task { await refresh() }
                             } label: {
@@ -98,29 +184,33 @@ struct AddDeviceView: View {
                             .buttonStyle(.inkProminent)
                         }
                     }
-                    .frame(width: 260, height: 260)
+                    .frame(width: 220, height: 220)
                     .padding(Tokens.Spacing.s4)
                     .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(Color.white))
                     .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+                    .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
 
                     if left > 0 {
-                        VStack(spacing: Tokens.Spacing.s1) {
-                            Text(verbatim: Self.countdown(left))
-                                .font(.title2.monospacedDigit().weight(.semibold))
-                                .foregroundStyle(colors.onSurface)
-                                .environment(\.layoutDirection, .leftToRight)
-                            Text("Works once, for the next 5 minutes · waiting for a scan…")
+                        HStack(spacing: Tokens.Spacing.s3) {
+                            CountdownRing(left: left, total: PairingCountdown.lifetime)
+                            Text(request == nil
+                                 ? LocalizedStringKey("Works once, for the next 5 minutes · waiting for a scan…")
+                                 : LocalizedStringKey("Works once, for the next 5 minutes"))
                                 .font(.footnote)
                                 .foregroundStyle(colors.onSurfaceMuted)
-                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("sync.countdown")
                     } else {
                         Text("This code is no longer valid. Show a new code.")
                             .font(.footnote)
                             .foregroundStyle(colors.danger)
                     }
 
-                    typedCode(offer.code, valid: left > 0)
+                    if showsCode {
+                        typedCode(offer.code, valid: left > 0)
+                    }
                 }
             }
         } else if let failure {
@@ -133,114 +223,155 @@ struct AddDeviceView: View {
             }
         } else {
             ProgressView()
-                .frame(height: 300)
+                .frame(width: 252, height: 252)
         }
     }
 
     private func typedCode(_ code: String, valid: Bool) -> some View {
-        VStack(spacing: Tokens.Spacing.s3) {
-            Button {
-                withInkAnimation(Tokens.Motion.disclosure) { showsCode.toggle() }
-            } label: {
-                Text(showsCode ? LocalizedStringKey("Hide the typed code") : LocalizedStringKey("Can't scan? Use a typed code instead"))
-                    .font(.subheadline.weight(.medium))
-            }
-            .buttonStyle(.borderless)
-            .accessibilityIdentifier("sync.showTypedCode")
-            if showsCode {
-                VStack(spacing: Tokens.Spacing.s2) {
-                    Text(verbatim: code)
-                        .font(.system(.title3, design: .monospaced).weight(.medium))
-                        .multilineTextAlignment(.center)
-                        .textSelection(.enabled)
-                        .foregroundStyle(valid ? colors.onSurface : colors.onSurfaceMuted)
-                        .environment(\.layoutDirection, .leftToRight)
-                        .accessibilityIdentifier("sync.typedCode")
-                    Text("Type it on the new device under Join a library, together with this server's address.")
-                        .font(.footnote)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .multilineTextAlignment(.center)
-                    if let host = store.syncInfo.server {
-                        Text(verbatim: host)
-                            .font(.footnote.monospaced())
-                            .foregroundStyle(colors.onSurface)
-                            .textSelection(.enabled)
-                            .environment(\.layoutDirection, .leftToRight)
-                    }
-                }
-                .padding(Tokens.Spacing.s4)
-                .frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-                .transition(.inkFade)
+        VStack(spacing: Tokens.Spacing.s2) {
+            Text(verbatim: code)
+                .font(.system(.body, design: .monospaced).weight(.medium))
+                .multilineTextAlignment(.center)
+                .textSelection(.enabled)
+                .foregroundStyle(valid ? colors.onSurface : colors.onSurfaceMuted)
+                .environment(\.layoutDirection, .leftToRight)
+                .accessibilityIdentifier("sync.typedCode")
+            Text("Type it on the new device under Join a library, together with this server's address.")
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .multilineTextAlignment(.center)
+            if let host = store.syncInfo.server {
+                Text(verbatim: host)
+                    .font(.footnote.monospaced())
+                    .foregroundStyle(colors.onSurface)
+                    .textSelection(.enabled)
+                    .environment(\.layoutDirection, .leftToRight)
             }
         }
+        .padding(Tokens.Spacing.s4)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
+        .transition(.inkFade)
     }
 
     private var steps: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-            Text("Scan this code with your other device")
-                .font(.headline)
+            Text("Scan this code with your other tablet")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+                .accessibilityAddTraits(.isHeader)
             Text("Your notebooks, pens and settings come over. No account or password needed.")
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
-            PairingStep(number: 1, title: "Open Inkstead on the new device", detail: "iPad, Android or HarmonyOS. A phone works too.")
-            PairingStep(number: 2, title: "Go to Settings › Sync and devices", detail: "Choose Join a library from another device.")
-            PairingStep(number: 3, title: "Point the camera at this code", detail: "The library comes over and keeps syncing.")
+            PairingStep(number: 1, title: "Open Inkstead on the new tablet", detail: "iPad, Android or Huawei. A phone works too.")
+            PairingStep(number: 2, title: "Tap “Join a library from another device”", detail: "In Settings › Sync and devices, or From another device on its welcome screen.")
+            PairingStep(number: 3, title: "Point the camera at this code", detail: "Then check that both screens show the same six digits.")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Request
 
-    /// "Add Pixel Tablet?" with the code both devices show.
-    private func requestView(_ request: PairingRequestInfo) -> some View {
-        VStack(spacing: Tokens.Spacing.s4) {
-            Image(systemName: request.device.systemImage)
-                .font(.system(size: 44))
-                .foregroundStyle(colors.accent)
-                .accessibilityHidden(true)
-            Text(verbatim: L10n.tr("Add \(request.deviceName)?"))
-                .font(.title2.weight(.semibold))
-                .multilineTextAlignment(.center)
-            // Digits stay left to right in Arabic too (SYN-06).
-            Text(verbatim: SyncCodes.formattedConfirmCode(request.confirmCode))
-                .font(.system(size: 52, weight: .semibold).monospacedDigit())
-                .foregroundStyle(colors.onSurface)
-                .environment(\.layoutDirection, .leftToRight)
-                .padding(.vertical, Tokens.Spacing.s2)
-                .accessibilityLabel(Text(verbatim: request.confirmCode.map(String.init).joined(separator: " ")))
-                .accessibilityIdentifier("sync.confirmCode")
-            Text(verbatim: L10n.tr("Add it only if \(request.deviceName) shows the same code."))
-                .font(.subheadline)
-                .foregroundStyle(colors.onSurfaceMuted)
-                .multilineTextAlignment(.center)
-            VStack(spacing: Tokens.Spacing.s2) {
-                Button {
-                    Task { await answer(request, accept: true) }
-                } label: {
-                    HStack(spacing: Tokens.Spacing.s2) {
-                        if answering != nil { ProgressView() }
-                        Text("Add")
-                    }
-                    .frame(maxWidth: .infinity)
+    /// Pair A2: what happened so far, the device that wants to join with the
+    /// six digits both devices show, and Add or Not mine.
+    private func requestPanel(_ request: PairingRequestInfo) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                if !answersOnly {
+                    progressLine(Text("Code shown"), done: true)
                 }
-                .buttonStyle(.inkProminent)
-                .controlSize(.large)
-                .accessibilityIdentifier("sync.acceptDevice")
-                Button {
-                    Task { await answer(request, accept: false) }
-                } label: {
-                    Text("Don't add")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .accessibilityIdentifier("sync.rejectDevice")
+                progressLine(Text(verbatim: L10n.tr("\(request.deviceName) scanned it")), done: true)
+                progressLine(Text("Waiting for you to confirm"), done: false)
             }
-            .disabled(answering != nil)
-            .frame(maxWidth: 360)
+
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                HStack(spacing: Tokens.Spacing.s3) {
+                    Image(systemName: request.device.systemImage)
+                        .font(.body)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .frame(width: 36, height: 36)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).fill(colors.surfaceSunken))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: L10n.tr("\(request.deviceName) wants to join"))
+                            .font(.headline)
+                            .foregroundStyle(colors.onSurface)
+                        Text(verbatim: L10n.tr("\(request.device.platformName) · just now"))
+                            .font(.caption)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                Text("Does the other tablet show this code?")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                ConfirmDigits(code: request.confirmCode)
+                    .accessibilityIdentifier("sync.confirmCode")
+                Group {
+                    if typeSize.isAccessibilitySize {
+                        VStack(spacing: Tokens.Spacing.s2) { answerButtons(request) }
+                    } else {
+                        HStack(spacing: Tokens.Spacing.s2) { answerButtons(request) }
+                    }
+                }
+                .disabled(answering != nil)
+            }
+            .padding(Tokens.Spacing.s4)
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.accent, lineWidth: 1.5))
+
+            Text("Nothing is shared until you tap Add. If someone photographs the code, you will see their tablet here and can refuse it.")
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .padding(Tokens.Spacing.s3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
         }
-        .padding(.top, Tokens.Spacing.s8)
+        .frame(maxWidth: 520, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func answerButtons(_ request: PairingRequestInfo) -> some View {
+        Button {
+            Task { await answer(request, accept: true) }
+        } label: {
+            HStack(spacing: Tokens.Spacing.s2) {
+                if answering != nil { ProgressView() }
+                Text(verbatim: L10n.tr("Add \(request.deviceName)"))
+                    .lineLimit(wrappingAtLargeSizes: 1)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(InkBarButtonStyle(prominent: true))
+        .accessibilityIdentifier("sync.acceptDevice")
+        Button {
+            Task { await answer(request, accept: false) }
+        } label: {
+            Text("Not mine")
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .buttonStyle(InkBarButtonStyle())
+        .accessibilityIdentifier("sync.rejectDevice")
+    }
+
+    private func progressLine(_ text: Text, done: Bool) -> some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            if done {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(colors.success)
+                    .accessibilityHidden(true)
+            } else {
+                ProgressView()
+                    .controlSize(.mini)
+                    .frame(width: 17)
+            }
+            text
+                .font(.subheadline)
+                .foregroundStyle(done ? colors.onSurfaceMuted : colors.onSurface)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func turnedAwayView(_ name: String) -> some View {
@@ -277,6 +408,7 @@ struct AddDeviceView: View {
                 .accessibilityIdentifier("sync.newCode")
             }
         }
+        .frame(maxWidth: 480)
         .padding(.top, Tokens.Spacing.s12)
     }
 
@@ -297,6 +429,7 @@ struct AddDeviceView: View {
                 .buttonStyle(.inkProminent)
                 .controlSize(.large)
         }
+        .frame(maxWidth: 480)
         .padding(.top, Tokens.Spacing.s12)
     }
 
@@ -350,27 +483,116 @@ struct AddDeviceView: View {
 
     /// "4:12".
     nonisolated static func countdown(_ seconds: TimeInterval) -> String {
-        let total = Int(seconds.rounded(.up))
-        return String(format: "%d:%02d", total / 60, total % 60)
+        PairingCountdown.label(seconds)
     }
 }
 
-/// A numbered step of a how-to.
+/// The pairing offer's five minutes (SYN-06), as the ring shows them.
+enum PairingCountdown {
+    static let lifetime: TimeInterval = 5 * 60
+
+    /// "4:12", rounded up so the last second shows "0:01".
+    static func label(_ seconds: TimeInterval) -> String {
+        let total = Int(max(0, seconds).rounded(.up))
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    /// How much of the ring is left, 1 when new and 0 when used up.
+    static func fraction(left: TimeInterval, total: TimeInterval = lifetime) -> Double {
+        guard total > 0 else { return 0 }
+        return min(1, max(0, left / total))
+    }
+}
+
+/// The countdown ring with the time left in it (Pair A1).
+struct CountdownRing: View {
+    let left: TimeInterval
+    let total: TimeInterval
+
+    @Environment(\.inkColors) private var colors
+    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 40
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(colors.surfaceSunken, lineWidth: 3)
+            Circle()
+                .trim(from: 0, to: PairingCountdown.fraction(left: left, total: total))
+                .stroke(colors.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Text(verbatim: PairingCountdown.label(left))
+                .font(.caption2.monospacedDigit().weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+                .minimumScaleFactor(0.6)
+                .environment(\.layoutDirection, .leftToRight)
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+/// The mark in the middle of the QR code, on a white tile. It covers about
+/// four percent of the code, well inside what error correction M repairs.
+private struct QRMark: View {
+    var body: some View {
+        BrandMark()
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white))
+            .accessibilityHidden(true)
+    }
+}
+
+/// The six digits both devices show, each in its own box, left to right in
+/// every language (SYN-06).
+struct ConfirmDigits: View {
+    let code: String
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s1) {
+            ForEach(Array(code.filter(\.isNumber).enumerated()), id: \.offset) { index, digit in
+                if index == 3 { Spacer().frame(width: Tokens.Spacing.s2) }
+                Text(String(digit))
+                    .font(.title2.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .frame(minWidth: 34, minHeight: 44)
+                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).fill(colors.surfaceSunken))
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: code.map(String.init).joined(separator: " ")))
+    }
+}
+
+/// A numbered step of a how-to. Done shows a check instead of the number,
+/// and the step that is happening now is ringed in the accent (Join).
 struct PairingStep: View {
     let number: Int
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
+    var isDone = false
+    var isCurrent = false
 
     @Environment(\.inkColors) private var colors
 
     var body: some View {
         HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
-            Text(number, format: .number)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.onAccentContainer)
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(colors.accentContainer))
-                .accessibilityHidden(true)
+            ZStack {
+                Circle().fill(isDone ? colors.accent : colors.accentContainer)
+                if isDone {
+                    Image(systemName: "checkmark")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(colors.onAccent)
+                } else {
+                    Text(number, format: .number)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.onAccentContainer)
+                }
+            }
+            .frame(width: 28, height: 28)
+            .overlay(Circle().strokeBorder(colors.accent, lineWidth: isCurrent ? 1.5 : 0))
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
@@ -379,8 +601,10 @@ struct PairingStep: View {
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityValue(isDone ? Text("Done") : Text(verbatim: ""))
     }
 }
 
