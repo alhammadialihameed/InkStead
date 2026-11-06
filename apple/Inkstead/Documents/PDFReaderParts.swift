@@ -98,6 +98,9 @@ struct PDFPenTray: View {
                 trayButton(glyph: .eraser, label: Text("Eraser"), id: "pdf.tool.eraser", color: colors.accent, isOn: model.tool == .eraser) {
                     model.tool = model.tool == .eraser ? .select : .eraser
                 }
+                trayButton(glyph: .lasso, label: Text("Lasso"), id: "pdf.tool.lasso", color: colors.accent, isOn: model.tool == .lasso) {
+                    model.tool = model.tool == .lasso ? .select : .lasso
+                }
                 trayButton(glyph: .excerpt, label: Text("Excerpt pen"), id: "pdf.tool.excerpt", color: colors.accent, isOn: model.tool == .excerpt) {
                     model.tool = model.tool == .excerpt ? .select : .excerpt
                 }

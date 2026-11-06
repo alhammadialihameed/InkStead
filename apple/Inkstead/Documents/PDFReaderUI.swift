@@ -17,12 +17,15 @@ struct PDFReaderView: View {
     @State private var askingPage = false
     @State private var pageEntry = ""
     @State private var showsExport = false
-    @State private var showsMargin = false
     @State private var showsHistory = false
     @State private var showsSearch = false
     /// The note beside the pages (Read A3), and whether it is on the leading side.
     @State private var splitNote: String?
+    /// The note beside the pages is an excerpt collection, shown as one (Margin A4).
+    @State private var splitIsCollection = false
     @State private var noteLeading = false
+    /// The excerpt waiting for a note to go to (Send to…, Drag to note).
+    @State private var excerptPick: ExcerptPick?
     @State private var pickingNote = false
     @State private var lookUp: LookUpTerm?
     @State private var flashcard: FlashcardDraft?
@@ -41,21 +44,30 @@ struct PDFReaderView: View {
 
     private var showsStrip: Bool { !isCompact && !sidebarVisible && splitNote == nil }
 
+    /// A left hand gets the sidebar and the page strip on the other side (flow 11).
+    @State private var hand = WritingHandSetting.shared
+    @Environment(\.layoutDirection) private var direction
+    private var panelTrails: Bool { HandLayout.panelTrails(hand: hand.hand, rightToLeft: direction == .rightToLeft) }
+
+    @ViewBuilder
+    private var sidePanel: some View {
+        if sidebarVisible {
+            DocumentSidebar(model: model, tab: $sidebarTab, onOpenNotesFile: openNotesFile)
+                .frame(width: 340)
+                .transition(.inkSlide(HandLayout.panelEdge(hand: hand.hand, rightToLeft: direction == .rightToLeft), Tokens.Motion.panel))
+        } else if showsStrip {
+            PDFPageStrip(model: model)
+                .frame(width: 96)
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             topBar
             HStack(spacing: 0) {
-                if !isCompact {
-                    if sidebarVisible {
-                        DocumentSidebar(model: model, tab: $sidebarTab, onOpenNotesFile: openNotesFile)
-                            .frame(width: 340)
-                            .transition(.inkSlide(.leading, Tokens.Motion.panel))
-                        Rectangle().fill(colors.outline).frame(width: 1)
-                    } else if showsStrip {
-                        PDFPageStrip(model: model)
-                            .frame(width: 96)
-                        Rectangle().fill(colors.outline).frame(width: 1)
-                    }
+                if !isCompact, !panelTrails, sidebarVisible || showsStrip {
+                    sidePanel
+                    Rectangle().fill(colors.outline).frame(width: 1)
                 }
                 if let splitNote, noteLeading, !isCompact {
                     notePane(splitNote)
@@ -65,6 +77,10 @@ struct PDFReaderView: View {
                 if let splitNote, !noteLeading, !isCompact {
                     Rectangle().fill(colors.outline).frame(width: 1)
                     notePane(splitNote)
+                }
+                if !isCompact, panelTrails, sidebarVisible || showsStrip {
+                    Rectangle().fill(colors.outline).frame(width: 1)
+                    sidePanel
                 }
             }
         }
@@ -92,15 +108,32 @@ struct PDFReaderView: View {
             HighlightEditorSheet(model: model, highlight: highlight)
                 .inkThemed()
         }
-        .sheet(item: $model.excerptArea, onDismiss: { model.tool = model.tool == .excerpt ? .select : model.tool }) { area in
+        // An excerpt from a selection (Clip to note) asks in a sheet; one the
+        // pen looped gets the menu by its loop.
+        .sheet(item: Binding(get: { model.excerptArea?.fromPen == false ? model.excerptArea : nil },
+                             set: { if $0 == nil, model.excerptArea?.fromPen == false { model.excerptArea = nil } })) { area in
             ExcerptSheet(model: model, area: area)
                 .inkThemed()
+        }
+        .sheet(item: $excerptPick) { pick in
+            NavigationStack {
+                NotePicker(library: model.library, title: pick.openBeside ? "Note side by side" : "Send to…") { path in
+                    excerptPick = nil
+                    sendExcerpt(pick.area, to: path, openBeside: pick.openBeside)
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { excerptPick = nil }
+                    }
+                }
+            }
+            .inkThemed()
         }
         .sheet(isPresented: $showsExport) {
             PDFExportSheet(model: model)
                 .inkThemed()
         }
-        .sheet(isPresented: $showsMargin) {
+        .sheet(isPresented: $model.showsMarginSheet) {
             MarginSheet(model: model)
                 .inkThemed()
         }
@@ -170,10 +203,11 @@ struct PDFReaderView: View {
             if splitNote == nil, let saved = UserDefaults.standard.string(forKey: Self.splitKey(model.path)),
                (try? model.library.item(saved)) != nil {
                 splitNote = saved
+                splitIsCollection = UserDefaults.standard.bool(forKey: Self.splitKey(model.path) + ".collection")
             }
         }
         .task(id: model.toast) {
-            guard model.toast != nil else { return }
+            guard model.toast != nil else { model.toastShowsCollection = false; return }
             await InkMotion.toastHold()
             withInkExit(Tokens.Motion.toast) { model.toast = nil }
         }
@@ -210,18 +244,43 @@ struct PDFReaderView: View {
                 }
                 .transition(.inkFade)
             }
+            if let area = model.excerptArea, area.fromPen {
+                GeometryReader { proxy in
+                    ExcerptMenu(
+                        model: model, area: area,
+                        onToNote: { toNote(area) },
+                        onSend: { excerptPick = ExcerptPick(area: area, openBeside: false) },
+                        onCollection: { addToCollection(area) },
+                        onCancel: closeExcerpt
+                    )
+                    .frame(width: min(440, proxy.size.width - 2 * Tokens.Spacing.s4))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .position(excerptMenuCenter(in: proxy.size))
+                }
+                .transition(.inkFade)
+            }
             VStack(spacing: Tokens.Spacing.s3) {
                 if let back = model.backPage, model.textSelection == nil {
                     BackToPagePill(label: model.pageLabel(back), onBack: model.goBack, onDismiss: model.dismissBack)
                         .transition(.inkSlide(.bottom))
                 }
                 if let toast = model.toast {
-                    ToastBar(toast: LibraryToast(message: toast)) { model.toast = nil }
+                    ToastBar(toast: LibraryToast(
+                        message: toast,
+                        actionTitle: model.toastShowsCollection ? L10n.tr("Show") : nil,
+                        action: model.toastShowsCollection ? { showCollection() } : nil
+                    )) { model.toast = nil }
                         .transition(.inkSlide(.bottom))
                 }
-                if model.textSelection == nil, model.tool != .select {
-                    if model.tool == .excerpt {
-                        HintBar(text: Text("Drag a rectangle around the part to clip"))
+                if model.marginPull != nil {
+                    // Margin A2: what pulling the edge does.
+                    HintBar(text: Text("Pull any page edge to make room for notes. Pull it back to remove the margin."), symbol: "hand.raised")
+                        .transition(.inkFade)
+                } else if model.textSelection == nil, model.tool != .select {
+                    if model.tool == .excerpt, model.excerptArea == nil {
+                        HintBar(text: Text("Draw a loop around a formula, figure or sentence"))
+                    } else if model.tool == .lasso, model.lassoSelection == nil {
+                        HintBar(text: Text("Circle your ink to select it"))
                     }
                     PDFPenTray(model: model)
                         .transition(.inkSlide(.bottom))
@@ -231,6 +290,7 @@ struct PDFReaderView: View {
             .padding(.horizontal, Tokens.Spacing.s4)
             .inkAnimation(Tokens.Motion.bar, value: model.tool)
             .inkAnimation(Tokens.Motion.bar, value: model.backPage)
+            .inkAnimation(Tokens.Motion.select, value: model.marginPull == nil)
         }
         .overlay(alignment: .trailing) {
             if !isCompact, model.pageCount > 1 {
@@ -277,9 +337,80 @@ struct PDFReaderView: View {
         return CGPoint(x: x, y: y)
     }
 
+    /// Under the loop when there is room, else over it, kept on screen.
+    private func excerptMenuCenter(in size: CGSize) -> CGPoint {
+        let height: CGFloat = typeSize.isAccessibilitySize ? 220 : 120
+        let width = min(440, size.width - 2 * Tokens.Spacing.s4)
+        guard let frame = model.excerptFrame else {
+            return CGPoint(x: size.width / 2, y: size.height - height / 2 - Tokens.Spacing.s6)
+        }
+        let x = min(max(frame.minX + width / 2, width / 2 + Tokens.Spacing.s4), size.width - width / 2 - Tokens.Spacing.s4)
+        var y = frame.maxY + Tokens.Spacing.s3 + height / 2
+        if y + height / 2 > size.height - Tokens.Spacing.s2 { y = frame.minY - Tokens.Spacing.s3 - height / 2 }
+        y = min(max(y, height / 2 + Tokens.Spacing.s2), size.height - height / 2 - Tokens.Spacing.s2)
+        return CGPoint(x: x, y: y)
+    }
+
+    // MARK: Excerpts (Margin A3, A4)
+
+    private func closeExcerpt() {
+        model.excerptArea = nil
+        model.excerptFrame = nil
+        model.display?.refreshOverlays(pages: nil)
+    }
+
+    /// Into the note beside the pages; with none there, a note picked now
+    /// opens beside them with the excerpt in it.
+    private func toNote(_ area: ExcerptArea) {
+        if let splitNote, !splitIsCollection {
+            sendExcerpt(area, to: splitNote, openBeside: false)
+        } else {
+            excerptPick = ExcerptPick(area: area, openBeside: true)
+        }
+    }
+
+    private func sendExcerpt(_ area: ExcerptArea, to path: String, openBeside: Bool) {
+        if model.sendExcerpt(area, toNote: path) != nil {
+            model.toast = L10n.tr("Added to \(LibraryPath.stem(path))")
+            store?.changed()
+            if openBeside { self.openBeside(path) }
+        }
+        closeExcerpt()
+    }
+
+    private func addToCollection(_ area: ExcerptArea) {
+        guard let path = model.collectionNotePath() else { return closeExcerpt() }
+        if model.sendExcerpt(area, toNote: path) != nil {
+            store?.changed()
+            model.toast = L10n.tr("Added to the collection \(LibraryPath.stem(path))")
+            model.toastShowsCollection = !(splitIsCollection && splitNote == path)
+        }
+        closeExcerpt()
+    }
+
+    private func showCollection() {
+        model.toast = nil
+        guard let path = model.existingCollectionPath() else { return }
+        openBeside(path, collection: true)
+    }
+
     // MARK: Note beside the pages (Read A3)
 
+    @ViewBuilder
     private func notePane(_ path: String) -> some View {
+        if splitIsCollection {
+            ExcerptCollectionPane(
+                model: model, path: path,
+                onSwap: { withInkAnimation(Tokens.Motion.panel) { noteLeading.toggle() } },
+                onOpenNote: { openBeside(path, collection: false) },
+                onClose: closeSplit
+            )
+        } else {
+            markdownPane(path)
+        }
+    }
+
+    private func markdownPane(_ path: String) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: Tokens.Spacing.s2) {
                 Image(systemName: "doc.text")
@@ -306,8 +437,9 @@ struct PDFReaderView: View {
             .frame(minHeight: 52)
             .background(colors.surface)
             .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
+            // Opened again when an excerpt lands, so the new lines show.
             MarkdownEditorScreen(path: path, line: nil, origin: model.title, onClose: closeSplit)
-                .id(path)
+                .id("\(path)#\(model.excerptRevision)")
         }
         .frame(maxWidth: .infinity)
         .background(colors.surface)
@@ -315,16 +447,19 @@ struct PDFReaderView: View {
         .accessibilityIdentifier("pdf.split.note")
     }
 
-    private func openBeside(_ path: String) {
+    private func openBeside(_ path: String, collection: Bool = false) {
         UserDefaults.standard.set(path, forKey: Self.splitKey(model.path))
+        UserDefaults.standard.set(collection, forKey: Self.splitKey(model.path) + ".collection")
         withInkAnimation(Tokens.Motion.panel) {
             splitNote = path
+            splitIsCollection = collection
             showsSidebar = false
         }
     }
 
     private func closeSplit() {
         UserDefaults.standard.removeObject(forKey: Self.splitKey(model.path))
+        UserDefaults.standard.removeObject(forKey: Self.splitKey(model.path) + ".collection")
         withInkAnimation(Tokens.Motion.panel) { splitNote = nil }
     }
 
@@ -487,7 +622,11 @@ struct PDFReaderView: View {
                 }
                 .accessibilityIdentifier("pdf.more.split")
             }
-            Button { showsMargin = true } label: { Label("Extra margin", systemImage: "rectangle.righthalf.inset.filled") }
+            Button { model.showsMarginSheet = true } label: { Label("Extra margin", systemImage: "rectangle.righthalf.inset.filled") }
+            if !isCompact, model.existingCollectionPath() != nil {
+                Button { showCollection() } label: { Label("Excerpt collection", systemImage: "square.grid.2x2") }
+                    .accessibilityIdentifier("pdf.more.collection")
+            }
             Button { showsExport = true } label: { Label("Export as PDF", systemImage: "square.and.arrow.up") }
             if model.hasHistory {
                 Button {
@@ -555,6 +694,14 @@ struct PDFReaderView: View {
     }
 }
 
+/// An excerpt on its way to a note picked from the list.
+struct ExcerptPick: Identifiable {
+    let id = UUID()
+    let area: ExcerptArea
+    /// Drag to note: the note opens beside the pages afterwards.
+    let openBeside: Bool
+}
+
 extension ReaderTool {
     var penTool: InkTool? {
         if case .pen(let tool) = self { return tool }
@@ -596,11 +743,19 @@ private struct FormBar: View {
 
 struct HintBar: View {
     let text: Text
+    var symbol: String?
 
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        text
+        HStack(spacing: Tokens.Spacing.s3) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .foregroundStyle(colors.accent)
+                    .accessibilityHidden(true)
+            }
+            text
+        }
             .font(.subheadline)
             .foregroundStyle(colors.onSurface)
             .padding(.horizontal, Tokens.Spacing.s4)

@@ -27,6 +27,8 @@ final class ReaderPDFView: PDFView {
 /// `pageOverlayViewProvider`, so only pages on screen load their ink.
 final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProvider {
     let pdfView: PDFView = ReaderPDFView()
+    /// The app's accent, for the loops, the lasso and the page edge.
+    nonisolated(unsafe) static var accent = UIColor.tintColor
     private let model: PDFReaderModel
     private var overlays: [ObjectIdentifier: PDFPageOverlayView] = [:]
     private var observers: [NSObjectProtocol] = []
@@ -45,6 +47,16 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     private var stableAnchor: (page: PDFPage, point: CGPoint)?
     private var isResizing = false
     private var resizeSettle: DispatchWorkItem?
+
+    // Pulling the page edge for a margin (flow 4, Margin A2).
+    private let edgeHandle = MarginEdgeHandle()
+    private let pullArea = CAShapeLayer()
+    private let pullLines = CAShapeLayer()
+    private let pullCover = CAShapeLayer()
+    private let pullTip = MarginPullTip()
+    /// The page being pulled: its index, its frame without the margin, and
+    /// the share it started from.
+    private var pull: (page: Int, content: CGRect, start: Double)?
 
     init(model: PDFReaderModel, startPage: Int) {
         self.model = model
@@ -103,8 +115,138 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         observers.append(center.addObserver(forName: .PDFViewScaleChanged, object: pdfView, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.scaleChanged() }
         })
+        setUpEdgePull()
         model.display = self
         applyToolMode()
+    }
+
+    // MARK: Page edge (Margin A2)
+
+    private func setUpEdgePull() {
+        pullCover.fillColor = UIColor.clear.cgColor
+        pullArea.lineWidth = 2
+        pullArea.lineDashPattern = [7, 5]
+        pullLines.lineWidth = 1
+        for sublayer in [pullCover, pullArea, pullLines] {
+            sublayer.actions = ["path": NSNull(), "hidden": NSNull()]
+            layer.addSublayer(sublayer)
+        }
+        addSubview(pullTip)
+        pullTip.isHidden = true
+        addSubview(edgeHandle)
+        edgeHandle.isHidden = true
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(pulled(_:)))
+        pan.maximumNumberOfTouches = 1
+        edgeHandle.addGestureRecognizer(pan)
+        edgeHandle.onActivate = { [weak self] in self?.model.showsMarginSheet = true }
+    }
+
+    /// The page's frame in this view, and the part of it without the margin.
+    private func edgeFrames(page index: Int) -> (page: CGRect, content: CGRect)? {
+        guard let page = model.pdf.page(at: index) else { return nil }
+        let frame = convert(pdfView.convert(page.bounds(for: pdfView.displayBox), from: page), from: pdfView)
+        let width = model.pageSpace(page).visibleSize.width
+        let margin = model.margin(index)
+        guard frame.width > 0, width > 0 else { return nil }
+        let content = CGRect(x: frame.minX, y: frame.minY, width: frame.width * width / (width + margin), height: frame.height)
+        return (frame, content)
+    }
+
+    /// Puts the handle on the page edge, half way down the part on screen.
+    private func placeEdgeHandle() {
+        guard pull == nil else { return }
+        let size = MarginEdgeHandle.size
+        guard model.tool != .excerpt, model.tool != .lasso, model.textSelection == nil,
+              traitCollection.horizontalSizeClass != .compact,
+              let index = visiblePageIndex(), let frames = edgeFrames(page: index) else {
+            edgeHandle.isHidden = true
+            return
+        }
+        let shown = frames.page.intersection(bounds)
+        // Off screen, or too close to the scrubber on the trailing edge.
+        let x = frames.page.maxX
+        guard !shown.isNull, shown.height > size.height + 40, x > size.width, x < bounds.width - 44 else {
+            edgeHandle.isHidden = true
+            return
+        }
+        edgeHandle.isHidden = false
+        edgeHandle.center = CGPoint(x: x, y: shown.midY)
+        edgeHandle.accessibilityValue = model.margin(index) > 0
+            ? L10n.tr("Margin \(MarginPull.label(model.marginShare(index)))") : nil
+    }
+
+    @objc private func pulled(_ pan: UIPanGestureRecognizer) {
+        switch pan.state {
+        case .began:
+            guard let index = visiblePageIndex(), let frames = edgeFrames(page: index) else { return }
+            pull = (index, frames.content, model.marginShare(index))
+            model.marginPull = pull?.start
+            drawPull(share: pull?.start ?? 0)
+        case .changed:
+            guard let pull else { return }
+            let share = MarginPull.share(start: pull.start, translation: pan.translation(in: self).x,
+                                         pageWidthOnScreen: pull.content.width)
+            model.marginPull = share
+            drawPull(share: share)
+        case .ended:
+            guard let pull else { return }
+            let share = MarginPull.share(start: pull.start, translation: pan.translation(in: self).x,
+                                         pageWidthOnScreen: pull.content.width)
+            endPull()
+            model.finishMarginPull(share)
+        default:
+            endPull()
+            model.marginPull = nil
+        }
+    }
+
+    /// The margin as wide as the finger says: a dashed outline over lined
+    /// paper beside the page, with the width and what letting go does.
+    private func drawPull(share: Double) {
+        guard let pull else { return }
+        let width = CGFloat(share) * pull.content.width
+        let top = max(pull.content.minY, bounds.minY - 4)
+        let bottom = min(pull.content.maxY, bounds.maxY + 4)
+        let area = CGRect(x: pull.content.maxX, y: top, width: width, height: max(0, bottom - top))
+        let accent = Self.accent
+        pullArea.strokeColor = accent.cgColor
+        pullArea.fillColor = MarginPDFPage.paperColor.withAlphaComponent(0.92).cgColor
+        pullArea.path = width > 0 ? CGPath(rect: area, transform: nil) : nil
+        // The lines of the margin's paper, as far apart as on the page.
+        let scale = pull.content.width / max(1, model.pdf.page(at: pull.page).map { model.pageSpace($0).visibleSize.width } ?? 1)
+        let step = max(8, CGFloat(Units.mm(8)) * scale)
+        let lines = CGMutablePath()
+        var y = pull.content.minY + step * 2
+        while y < bottom {
+            if y > top { lines.move(to: CGPoint(x: area.minX + 1, y: y)); lines.addLine(to: CGPoint(x: area.maxX - 1, y: y)) }
+            y += step
+        }
+        pullLines.strokeColor = MarginPDFPage.lineColor.cgColor
+        pullLines.path = width > 2 ? lines : nil
+        // Pulling back over a margin that is there: what goes is covered.
+        let current = CGFloat(model.marginShare(pull.page)) * pull.content.width
+        if current > width {
+            pullCover.fillColor = (pdfView.backgroundColor ?? .systemGray6).withAlphaComponent(0.85).cgColor
+            pullCover.path = CGPath(rect: CGRect(x: area.maxX, y: top, width: current - width, height: area.height), transform: nil)
+        } else {
+            pullCover.path = nil
+        }
+        let shown = area.intersection(bounds)
+        edgeHandle.center = CGPoint(x: area.maxX, y: shown.isNull ? edgeHandle.center.y : shown.midY)
+        pullTip.show(share: share)
+        let tipSize = pullTip.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+        let tipX = min(max(area.maxX - tipSize.width - 12, 8), bounds.width - tipSize.width - 8)
+        pullTip.frame = CGRect(x: tipX, y: max(top, bounds.minY) + 64, width: tipSize.width, height: tipSize.height)
+        pullTip.isHidden = false
+    }
+
+    private func endPull() {
+        pull = nil
+        pullArea.path = nil
+        pullLines.path = nil
+        pullCover.path = nil
+        pullTip.isHidden = true
+        placeEdgeHandle()
     }
 
     /// PDFKit's page views take no touches outside markup mode, so the overlays
@@ -130,6 +272,7 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
             widthChanged(keeping: anchor)
             settleResize(on: anchor)
         }
+        if didStart { placeEdgeHandle() }
         guard !didStart, bounds.width > 0 else { return }
         didStart = true
         laidOutWidth = bounds.width
@@ -210,6 +353,7 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         stableAnchor = centerAnchor()
         pageChanged()
         if model.textSelection != nil { updateSelectionFrame() }
+        placeEdgeHandle()
     }
 
     /// Where the selection is in this view, for the selection menu.
@@ -240,8 +384,10 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         scrollView.setContentOffset(offset, animated: false)
     }
 
-    func setColors(background: UIColor, paper: UIColor, line: UIColor) {
+    func setColors(background: UIColor, paper: UIColor, line: UIColor, accent: UIColor) {
         pdfView.backgroundColor = background
+        Self.accent = accent
+        edgeHandle.tintColor = accent
         MarginPDFPage.paperColor = paper
         MarginPDFPage.lineColor = line
     }
@@ -271,6 +417,7 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     private func selectionChanged() {
         guard model.tool == .select, let selection = pdfView.currentSelection, !(selection.string ?? "").isEmpty else {
             if model.textSelection != nil { model.textSelection = nil }
+            placeEdgeHandle()
             return
         }
         var parts: [Int: PDFTextSelection.Part] = [:]
@@ -290,6 +437,7 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         let sorted = parts.values.sorted { $0.page < $1.page }
         model.textSelection = sorted.isEmpty ? nil : PDFTextSelection(parts: sorted)
         updateSelectionFrame()
+        placeEdgeHandle()
     }
 
     @objc private func longPressed(_ recognizer: UILongPressGestureRecognizer) {
@@ -351,6 +499,7 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
 
     /// Margins changed: PDFKit has to measure the pages again.
     func reloadLayout() {
+        let anchorPage = visiblePageIndex()
         let destination = pdfView.currentDestination
         let scale = pdfView.scaleFactor
         let autoScales = pdfView.autoScales
@@ -362,6 +511,14 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         if !autoScales { pdfView.scaleFactor = scale }
         if let destination { pdfView.go(to: destination) }
         applyToolMode()
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            // Wider pages fit at a smaller scale; stay on the page that was read.
+            if let anchorPage, self.visiblePageIndex() != anchorPage, let page = self.model.pdf.page(at: anchorPage) {
+                self.pdfView.go(to: page)
+            }
+            self.placeEdgeHandle()
+        }
     }
 
     func clearTextSelection() {
@@ -375,12 +532,13 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         if let pan = pdfView.firstSubview(of: UIScrollView.self)?.panGestureRecognizer {
             let fingers = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
             let all = [UITouch.TouchType.direct, .indirect, .pencil, .indirectPointer].map { NSNumber(value: $0.rawValue) }
-            // The Excerpt Pen takes fingers too, so the page holds still while dragging.
-            pan.allowedTouchTypes = model.tool == .excerpt ? [] : (drawing ? fingers : all)
+            // The Excerpt Pen and the lasso take fingers too, so the page holds still while they draw.
+            pan.allowedTouchTypes = model.tool == .excerpt || model.tool == .lasso ? [] : (drawing ? fingers : all)
             // With finger drawing on, two fingers scroll.
             pan.minimumNumberOfTouches = drawing && model.fingerDraws ? 2 : 1
         }
         for overlay in overlays.values { overlay.toolChanged() }
+        placeEdgeHandle()
     }
 
     // MARK: PDFPageOverlayViewProvider
@@ -402,6 +560,113 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     func pdfView(_ pdfView: PDFView, willEndDisplayingOverlayView overlayView: UIView, for page: PDFPage) {
         // Pages far off screen let go of their layers (DOC-14).
         overlays[ObjectIdentifier(page)] = nil
+    }
+}
+
+/// The grip on the page edge that pulls out the margin (Margin A2). For
+/// VoiceOver and Full Keyboard Access it opens the Extra margin panel.
+final class MarginEdgeHandle: UIView {
+    static let size = CGSize(width: 18, height: 72)
+    var onActivate: (() -> Void)?
+
+    override init(frame: CGRect) {
+        super.init(frame: CGRect(origin: .zero, size: Self.size))
+        backgroundColor = .systemBackground
+        layer.cornerRadius = 9
+        layer.borderWidth = 1
+        layer.borderColor = UIColor.separator.cgColor
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.12
+        layer.shadowRadius = 5
+        layer.shadowOffset = CGSize(width: 0, height: 3)
+        let grip = UIImageView(image: UIImage(systemName: "circle.grid.2x3.fill",
+                                              withConfiguration: UIImage.SymbolConfiguration(pointSize: 9, weight: .semibold)))
+        grip.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(grip)
+        NSLayoutConstraint.activate([grip.centerXAnchor.constraint(equalTo: centerXAnchor), grip.centerYAnchor.constraint(equalTo: centerYAnchor)])
+        isAccessibilityElement = true
+        accessibilityLabel = L10n.tr("Pull to add a margin")
+        accessibilityHint = L10n.tr("Opens Extra margin")
+        accessibilityTraits = .button
+        accessibilityIdentifier = "pdf.marginEdge"
+        largeContentTitle = accessibilityLabel
+        showsLargeContentViewer = true
+        addInteraction(UILargeContentViewerInteraction())
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
+
+    /// A wider grip area than the handle itself: 44 points across.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        bounds.insetBy(dx: -13, dy: -6).contains(point)
+    }
+
+    override func accessibilityActivate() -> Bool {
+        onActivate?()
+        return true
+    }
+
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        layer.borderColor = UIColor.separator.cgColor
+    }
+}
+
+/// "Margin 40 %" over "Release to add" while the edge is pulled (Margin A2).
+final class MarginPullTip: UIView {
+    private let title = UILabel()
+    private let detail = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .secondarySystemGroupedBackground
+        layer.cornerRadius = 12
+        layer.borderWidth = 1
+        layer.borderColor = UIColor.separator.cgColor
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.14
+        layer.shadowRadius = 14
+        layer.shadowOffset = CGSize(width: 0, height: 10)
+        title.font = UIFont.preferredFont(forTextStyle: .subheadline).withWeight(.semibold)
+        title.adjustsFontForContentSizeCategory = true
+        title.textAlignment = .center
+        detail.font = .preferredFont(forTextStyle: .caption1)
+        detail.adjustsFontForContentSizeCategory = true
+        detail.textColor = .secondaryLabel
+        detail.textAlignment = .center
+        let stack = UIStackView(arrangedSubviews: [title, detail])
+        stack.axis = .vertical
+        stack.alignment = .center
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            stack.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
+        ])
+        isUserInteractionEnabled = false
+        accessibilityElementsHidden = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
+
+    func show(share: Double) {
+        title.text = L10n.tr("Margin \(MarginPull.label(share))")
+        detail.text = MarginPull.willAdd(share) ? L10n.tr("Release to add") : L10n.tr("Pull further")
+    }
+}
+
+extension UIFont {
+    func withWeight(_ weight: UIFont.Weight) -> UIFont {
+        let descriptor = fontDescriptor.addingAttributes([.traits: [UIFontDescriptor.TraitKey.weight: weight]])
+        return UIFont(descriptor: descriptor, size: 0)
     }
 }
 
@@ -453,12 +718,12 @@ struct PDFReaderRepresentable: UIViewRepresentable {
 
     func makeUIView(context: Context) -> PDFReaderContainer {
         let view = PDFReaderContainer(model: model, startPage: startPage)
-        view.setColors(background: UIColor(colors.surfaceSunken), paper: UIColor(colors.page), line: UIColor(colors.templateLine))
+        view.setColors(background: UIColor(colors.surfaceSunken), paper: UIColor(colors.page), line: UIColor(colors.templateLine), accent: UIColor(colors.accent))
         return view
     }
 
     func updateUIView(_ view: PDFReaderContainer, context: Context) {
-        view.setColors(background: UIColor(colors.surfaceSunken), paper: UIColor(colors.page), line: UIColor(colors.templateLine))
+        view.setColors(background: UIColor(colors.surfaceSunken), paper: UIColor(colors.page), line: UIColor(colors.templateLine), accent: UIColor(colors.accent))
     }
 }
 

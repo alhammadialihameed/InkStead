@@ -56,11 +56,12 @@ struct EpubLayout: Equatable {
     enum Spacing: String, CaseIterable, Identifiable {
         case tight, normal, loose
         var id: String { rawValue }
+        /// The line heights of ePub A1: 1.4, 1.63 and 1.9 times the text size.
         var lineHeight: Double {
             switch self {
-            case .tight: 1.25
-            case .normal: 1.5
-            case .loose: 1.85
+            case .tight: 1.4
+            case .normal: 1.63
+            case .loose: 1.9
             }
         }
     }

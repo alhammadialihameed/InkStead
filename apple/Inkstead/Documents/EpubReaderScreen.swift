@@ -476,6 +476,9 @@ struct EpubReaderView: View {
     @State private var contentsTab: EpubSidebarTab = .contents
     @State private var searching = false
     @State private var showsHint = false
+    /// A left hand gets the contents panel on the other side (flow 11).
+    @State private var hand = WritingHandSetting.shared
+    @Environment(\.layoutDirection) private var direction
     @Environment(\.inkColors) private var colors
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var scheme
@@ -484,6 +487,15 @@ struct EpubReaderView: View {
     @Environment(LibraryStore.self) private var store: LibraryStore?
 
     private var isCompact: Bool { sizeClass == .compact }
+    private var panelTrails: Bool { HandLayout.panelTrails(hand: hand.hand, rightToLeft: direction == .rightToLeft) }
+
+    private var contentsPanel: some View {
+        EpubContentsPanel(model: model, tab: $contentsTab, searching: $searching) {
+            withInkAnimation(Tokens.Motion.panel) { showsContents = false }
+        }
+        .frame(width: 360)
+        .transition(.inkSlide(HandLayout.panelEdge(hand: hand.hand, rightToLeft: direction == .rightToLeft), Tokens.Motion.panel))
+    }
     private var chrome: Color { model.pageTheme.background }
     private var ink: Color { model.pageTheme.text }
     private var muted: Color { model.pageTheme.text.opacity(0.62) }
@@ -498,12 +510,8 @@ struct EpubReaderView: View {
                     .transition(.inkSlide(.top))
             }
             HStack(spacing: 0) {
-                if showsContents && !isCompact {
-                    EpubContentsPanel(model: model, tab: $contentsTab, searching: $searching) {
-                        withInkAnimation(Tokens.Motion.panel) { showsContents = false }
-                    }
-                    .frame(width: 360)
-                    .transition(.inkSlide(.leading, Tokens.Motion.panel))
+                if showsContents && !isCompact && !panelTrails {
+                    contentsPanel
                     Rectangle().fill(colors.outline).frame(width: 1)
                 }
                 ZStack(alignment: .bottom) {
@@ -540,6 +548,10 @@ struct EpubReaderView: View {
                     .padding(.bottom, Tokens.Spacing.s3)
                     .padding(.horizontal, Tokens.Spacing.s4)
                     .inkAnimation(Tokens.Motion.bar, value: model.footnote)
+                }
+                if showsContents && !isCompact && panelTrails {
+                    Rectangle().fill(colors.outline).frame(width: 1)
+                    contentsPanel
                 }
             }
             progressBar
@@ -777,7 +789,7 @@ struct EpubReaderView: View {
     }
 
     private func progressLine(_ progression: Double) -> String {
-        let percent = progression.formatted(.percent.precision(.fractionLength(0)))
+        let percent = DocumentUnits.percentLabel(progression)
         var line: String
         if let page = model.page, model.positionCount > 0 {
             line = L10n.tr("Page \(page) of \(model.positionCount) · \(percent)")
@@ -985,7 +997,7 @@ struct EpubContentsPanel: View {
 
     /// "33 % read · 2 h 10 min left".
     private var progressLine: String {
-        let percent = (model.position?.progression ?? 0).formatted(.percent.precision(.fractionLength(0)))
+        let percent = DocumentUnits.percentLabel(model.position?.progression ?? 0)
         var line = L10n.tr("\(percent) read")
         if let minutes = model.minutesLeftInBook {
             line += " · " + L10n.tr("\(EpubReaderModel.duration(minutes: minutes)) left")
