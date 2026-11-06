@@ -171,6 +171,14 @@ final class NotebookEditorModel {
     var quickCards = 0
     var pageCardMarks: [PageCardMarkEntry] = []
     var tapeStrips = 0
+    /// "Lasso picks cards" (flow 6, Make A1): each lasso opens the card panel.
+    var lassoPicksCards = false
+    /// The tape card beside the page (flow 6, Tape A2).
+    var showsTapeCard = false
+    /// Cards just made from the page's tape, for the card's second state.
+    var tapeCardsMade: Int?
+    /// Tape strips peeled on this page (they are never stored, PEN-22).
+    var peeledTape = 0
 
     // M4 state (NotebookEditorModel+Canvas.swift).
     var canvasSelection = InkSelection.empty
@@ -343,8 +351,11 @@ final class NotebookEditorModel {
             }
             return
         }
-        if next != .lasso { clearSelection() }
-        if next == .lasso { Tips.shared.show(.lasso) }
+        if next != .lasso {
+            clearSelection()
+            lassoPicksCards = false
+        }
+        if next == .lasso, !lassoPicksCards { Tips.shared.show(.lasso) }
         canvas?.endTextEditing()
         if next == .laser || tool == .laser { showsSqueezePalette = false }
         previousTool = tool
@@ -601,6 +612,8 @@ final class NotebookEditorModel {
         dirty = true
         scheduleSave()
         shareWithOtherWindows()
+        // The tape on the page may have changed (flow 6, Tape A2).
+        DispatchQueue.main.async { [weak self] in self?.countTape() }
     }
 
     // MARK: - Other windows (M9)

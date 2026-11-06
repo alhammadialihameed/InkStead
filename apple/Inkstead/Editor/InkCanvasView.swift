@@ -1367,7 +1367,20 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             renderContext.openTape.insert(id)
         }
         renderAll()
+        onTapeChanged?(renderContext.openTape.count)
     }
+
+    /// Opens every tape strip of the page, or closes them all again.
+    func setAllTape(open: Bool) {
+        renderContext.openTape = open ? Set(strokes.values.filter { $0.style.tool == .tape }.map(\.id)) : []
+        renderAll()
+        onTapeChanged?(renderContext.openTape.count)
+    }
+
+    /// Called with the number of open strips when one opens or closes.
+    var onTapeChanged: ((Int) -> Void)?
+
+    var openTapeCount: Int { renderContext.openTape.count }
 
     /// Calendar events as chips in their day slots (PAG-22): drawn, never stored.
     private func drawEvents() {
