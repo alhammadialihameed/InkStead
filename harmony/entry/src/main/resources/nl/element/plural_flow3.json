@@ -1,0 +1,43 @@
+{
+  "plural": [
+    {
+      "name": "f3_gallery_fields",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d veld"
+        },
+        {
+          "quantity": "other",
+          "value": "%d velden"
+        }
+      ]
+    },
+    {
+      "name": "f3_sum_notes",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d notitie"
+        },
+        {
+          "quantity": "other",
+          "value": "%d notities"
+        }
+      ]
+    },
+    {
+      "name": "f3_sum_values",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d waarde"
+        },
+        {
+          "quantity": "other",
+          "value": "%d waarden"
+        }
+      ]
+    }
+  ]
+}

@@ -50,6 +50,7 @@ import settingsSearchTest from './SettingsSearch.test';
 import settingsChoicesTest from './SettingsChoices.test';
 import onboardingTest from './Onboarding.test';
 import editorFlow2Test from './EditorFlow2.test';
+import flow3Test from './Flow3.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -102,4 +103,5 @@ export default function testsuite() {
   settingsChoicesTest();
   onboardingTest();
   editorFlow2Test();
+  flow3Test();
 }

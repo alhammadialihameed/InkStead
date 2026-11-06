@@ -10,9 +10,17 @@ import { errorText } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { langOf } from './Dates';
+import { plural } from '../study/StudyText';
 import { KIcons } from './KnowledgeIcons';
 import { Knowledge } from './KnowledgeCore';
 import { inkContextMenu } from '../design/SheetStyle';
+import { IconPaths } from '../design/IconPaths';
+import { fieldCount, markedParts, PreviewLine, templateCategories, templateCategory, templatePreview,
+  templateSummary } from './Flow3Logic';
+
+/** Blank in the gallery: a plain note, not from a template. */
+const BLANK = '\u0000blank';
+const BLANK_SOURCE = '# {{title}}\n';
 
 /**
  * Picks a template from the templates folder and fills it in (MD-11): asks each prompt and select
@@ -47,6 +55,11 @@ export struct TemplatePicker {
   @State folderName: string = '';
   /** The default template of the folder new notes go to (MD-11 step 7), '' for none. */
   @State folderDefault: string = '';
+  /** Flow 3 gallery: the shown category ('' for All), the chosen card and the folder default switch. */
+  @State category: string = '';
+  @State picked: string = BLANK;
+  @State makeDefault: boolean = false;
+  @State sources: Record<string, string> = {};
   private answers: Record<string, string> = {};
   private knowledge: Knowledge | undefined = undefined;
 
@@ -60,6 +73,21 @@ export struct TemplatePicker {
     } catch (e) {
       this.templates = [];
     }
+    if (this.mode === 'create') {
+      const src: Record<string, string> = {};
+      for (const t of this.templates) {
+        try {
+          src[t.path] = k.openText(t.path).text();
+        } catch (e) {
+          src[t.path] = '';
+        }
+      }
+      this.sources = src;
+      if (this.folderDefault.length > 0 && this.templates.some((t: LibraryItem) => t.path === this.folderDefault)) {
+        this.picked = this.folderDefault;
+        this.makeDefault = true;
+      }
+    }
   }
 
   build() {
@@ -68,6 +96,8 @@ export struct TemplatePicker {
         this.promptView()
       } else if (this.askTitle) {
         this.titleView()
+      } else if (this.mode === 'create') {
+        this.galleryView()
       } else {
         this.listView()
       }
@@ -76,6 +106,259 @@ export struct TemplatePicker {
     .height('100%')
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s4))
     .backgroundColor(this.c().surface)
+  }
+
+  // Flow 3, Templates A1: the new note gallery.
+
+  @Builder
+  galleryView() {
+    Row() {
+      Row({ space: Spacing.s2 }) {
+        Text($r('app.string.f3_gallery_title'))
+          .fontSize(TypeSize.title)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .accessibilityLevel('yes')
+        if (this.parent.length > 0) {
+          Text($r('app.string.f3_gallery_in', isolate(this.parent.split('/').join(' / '))))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+        }
+      }
+      .layoutWeight(1)
+      Button({ type: ButtonType.Circle }) {
+        InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 20 })
+      }
+      .width(Size.hitTarget)
+      .height(Size.hitTarget)
+      .backgroundColor(Color.Transparent)
+      .accessibilityText($r('app.string.close'))
+      .onClick(() => this.onCancel())
+      .id('galleryClose')
+    }
+    .width('100%')
+    Row() {
+      Column({ space: Spacing.s3 }) {
+        Scroll() {
+          Row({ space: 6 }) {
+            this.categoryChip($r('app.string.f3_gallery_all'), '')
+            ForEach(templateCategories(this.templates.map((t: LibraryItem) => t.path), this.folderName), (cat: string) => {
+              this.categoryChip(cat, cat)
+            }, (cat: string) => cat)
+          }
+        }
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .width('100%')
+        Grid() {
+          GridItem() {
+            this.templateCard(BLANK, BLANK_SOURCE)
+          }
+          ForEach(this.shownTemplates(), (t: LibraryItem) => {
+            GridItem() {
+              this.templateCard(t.path, this.sourceOf(t.path))
+            }
+          }, (t: LibraryItem) => t.path)
+        }
+        .columnsTemplate('repeat(auto-fill, 132)')
+        .columnsGap(Spacing.s3)
+        .rowsGap(Spacing.s3)
+        .layoutWeight(1)
+        .width('100%')
+        .id('galleryGrid')
+      }
+      .layoutWeight(1)
+      .height('100%')
+      .padding({ right: Spacing.s3 })
+      this.sourcePanel()
+    }
+    .layoutWeight(1)
+    .width('100%')
+    .alignItems(VerticalAlign.Top)
+    Divider().color(this.c().outline)
+    Row({ space: Spacing.s2 }) {
+      if (this.parent.length > 0 || this.folderDefault.length > 0) {
+        Row({ space: Spacing.s2 }) {
+          Toggle({ type: ToggleType.Switch, isOn: this.makeDefault })
+            .selectedColor(this.c().accent)
+            .onChange((on: boolean) => {
+              this.makeDefault = on;
+            })
+            .id('galleryDefault')
+          Text($r('app.string.f3_gallery_default'))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurface)
+            .layoutWeight(1)
+        }
+        .layoutWeight(1)
+      } else {
+        Blank()
+      }
+      Button($r('app.string.cancel'), { type: ButtonType.Capsule })
+        .backgroundColor(Color.Transparent)
+        .fontColor(this.c().accent)
+        .border({ width: 1, color: this.c().outline })
+        .onClick(() => this.onCancel())
+      Button($r('app.string.f3_gallery_use'), { type: ButtonType.Capsule })
+        .backgroundColor(this.c().accent)
+        .fontColor(this.c().onAccent)
+        .onClick(() => this.useTemplate())
+        .id('galleryUse')
+    }
+    .width('100%')
+    .padding({ top: Spacing.s2 })
+  }
+
+  @Builder
+  categoryChip(label: ResourceStr, value: string) {
+    Text(label)
+      .fontSize(TypeSize.subhead)
+      .fontColor(this.category === value ? this.c().onAccentContainer : this.c().onSurface)
+      .padding(edges(Spacing.s3, Spacing.s3, 6, 6))
+      .borderRadius(8)
+      .backgroundColor(this.category === value ? this.c().accentContainer : this.c().surfaceRaised)
+      .border({ width: 1, color: this.category === value ? this.c().accentContainer : this.c().outline })
+      .accessibilitySelected(this.category === value)
+      .onClick(() => {
+        this.category = value;
+      })
+  }
+
+  @Builder
+  templateCard(path: string, source: string) {
+    Column({ space: 4 }) {
+      Stack() {
+        if (path === BLANK) {
+          InkIcon({ path: IconPaths.plus, color: this.c().onSurfaceMuted, iconSize: 22 })
+        } else {
+          Column({ space: 5 }) {
+            ForEach(templatePreview(source, 7), (l: PreviewLine, i: number) => {
+              Row() {
+                Column()
+                  .width(`${Math.round(l.width * 100)}%`)
+                  .height(l.kind === 'heading' ? 5 : (l.kind === 'table' ? 7 : 3))
+                  .borderRadius(2)
+                  .backgroundColor(l.kind === 'heading' ? this.c().onSurface : (l.kind === 'quote' || l.kind === 'table' ?
+                    this.c().accentContainer : this.c().outline))
+              }
+              .width('100%')
+            }, (l: PreviewLine, i: number) => `${i}`)
+          }
+          .width('100%')
+          .height('100%')
+          .alignItems(HorizontalAlign.Start)
+        }
+      }
+      .width('100%')
+      .aspectRatio(1.05)
+      .padding(12)
+      .borderRadius(12)
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: this.picked === path ? 2.5 : 1, color: this.picked === path ? this.c().accent : this.c().outline })
+      Text(path === BLANK ? $r('app.string.f3_gallery_blank') : this.nameOf(path))
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.title)
+        .fontColor(this.picked === path ? this.c().accent : this.c().onSurface)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .width('100%')
+      Text(path === BLANK ? $r('app.string.f3_gallery_blank_line') : templateSummary(source))
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .width('100%')
+    }
+    .accessibilityGroup(true)
+    .accessibilitySelected(this.picked === path)
+    .onClick(() => {
+      this.picked = path;
+      this.makeDefault = path !== BLANK && path === this.folderDefault;
+    })
+  }
+
+  @Builder
+  sourcePanel() {
+    Column({ space: Spacing.s3 }) {
+      Row() {
+        Text(this.picked === BLANK ? $r('app.string.f3_gallery_blank') : this.nameOf(this.picked))
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.title)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+          .maxLines(1)
+        Text(plural(getContext(this), $r('app.plural.f3_gallery_fields'), fieldCount(this.pickedSource())))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+          .padding(edges(6, 6, 2, 2))
+          .borderRadius(6)
+          .backgroundColor(this.c().surfaceRaised)
+      }
+      .width('100%')
+      Scroll() {
+        Text() {
+          ForEach(markedParts(this.pickedSource()), (part: string, i: number) => {
+            Span(i % 2 === 1 ? ` ${part} ` : part)
+              .fontColor(i % 2 === 1 ? this.c().accent : this.c().onSurface)
+              .fontWeight(i % 2 === 1 ? FontWeight.Bold : FontWeight.Normal)
+          }, (part: string, i: number) => `${i}:${part}`)
+        }
+        .fontSize(12)
+        .fontFamily('monospace')
+        .lineHeight(20)
+        .width('100%')
+      }
+      .layoutWeight(1)
+      .width('100%')
+      .padding(12)
+      .borderRadius(12)
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: 1, color: this.c().outline })
+      .align(Alignment.TopStart)
+      Text($r('app.string.f3_gallery_note', isolate(this.folderName)))
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+    }
+    .width(280)
+    .height('100%')
+    .padding(Spacing.s3)
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceSunken)
+    .id('gallerySource')
+  }
+
+  private nameOf(path: string): string {
+    const t = this.templates.find((x: LibraryItem) => x.path === path);
+    return t !== undefined ? t.name : '';
+  }
+
+  private sourceOf(path: string): string {
+    const s = this.sources[path];
+    return s !== undefined ? s : '';
+  }
+
+  private pickedSource(): string {
+    return this.picked === BLANK ? BLANK_SOURCE : this.sourceOf(this.picked);
+  }
+
+  private shownTemplates(): LibraryItem[] {
+    return this.category.length === 0 ? this.templates :
+      this.templates.filter((t: LibraryItem) => templateCategory(t.path, this.folderName) === this.category);
+  }
+
+  /** "Use template": keeps or clears the folder default, then asks the title. */
+  private useTemplate(): void {
+    const path = this.picked === BLANK ? '' : this.picked;
+    if (this.makeDefault && path !== this.folderDefault) {
+      this.setFolderDefault(path);
+    } else if (!this.makeDefault && path.length > 0 && path === this.folderDefault) {
+      this.setFolderDefault('');
+    }
+    this.choose(this.picked);
   }
 
   @Builder
@@ -298,6 +581,13 @@ export struct TemplatePicker {
     }
     try {
       const ctx = this.context();
+      if (this.chosen === BLANK) {
+        const title = ctx.title.length > 0 ? ctx.title : getContext(this).resourceManager.getStringSync($r('app.string.kn_untitled').id);
+        const item = k.library().createNote(this.parent, title);
+        bumpLibrary();
+        this.onCreated(item);
+        return;
+      }
       const r = k.expandTemplate(this.chosen, ctx);
       const next: TemplatePrompt | undefined = r.prompts.length > 0 ? r.prompts[0] : undefined;
       if (next !== undefined) {
