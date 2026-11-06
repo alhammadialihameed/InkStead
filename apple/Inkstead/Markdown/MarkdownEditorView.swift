@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import PhotosUI
 import SwiftUI
 
 /// A note to show, with where to scroll.
@@ -262,14 +263,9 @@ struct MarkdownEditorView: View {
         }
         .sheet(item: Binding(get: { baseSource.map(BaseSheetItem.init) }, set: { baseSource = $0?.source })) { item in
             NavigationStack {
-                BaseScreen(library: model.library, source: item.source) { path in
+                BaseScreen(library: model.library, source: item.source, onClose: { baseSource = nil }) { path in
                     baseSource = nil
                     openPath(path, heading: nil)
-                }
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button { baseSource = nil } label: { Text(k: "Done") }
-                    }
                 }
             }
             .environment(store)
@@ -386,11 +382,6 @@ struct MarkdownEditorView: View {
                         DailyNoteBar(model: model, onOpenNote: onOpenNote)
                             .padding(.top, Tokens.Spacing.s2)
                     }
-                    if model.mode == .live, !model.properties.isEmpty {
-                        PropertiesStrip(properties: model.properties) { showsInfo = true }
-                            .padding(.horizontal, Tokens.Spacing.s6)
-                            .padding(.top, Tokens.Spacing.s3)
-                    }
                     MarkdownTextView(
                         model: model,
                         revision: model.externalRevision,
@@ -405,7 +396,8 @@ struct MarkdownEditorView: View {
                         },
                         authorSpans: store.showAuthors ? authorSpans : [],
                         followTop: store.followTarget?.item == model.path ? store.followTarget?.top : nil,
-                        onUserScroll: { if store.followTarget != nil { store.unfollow() } }
+                        onUserScroll: { if store.followTarget != nil { store.unfollow() } },
+                        onOpenInfo: { showsInfo = true }
                     )
                     .task(id: "\(store.showAuthors)|\(store.authorsRevision)|\(model.text.utf16.count)") {
                         guard store.showAuthors else { return }
@@ -848,6 +840,7 @@ private struct FormattingBar: View {
     var onTaskDate: () -> Void = {}
 
     @Environment(\.inkColors) private var colors
+    @State private var pickedImage: PhotosPickerItem?
 
     /// The level of the heading on the cursor's line, 0 when it is no heading.
     private var headingLevel: Int {
@@ -916,10 +909,25 @@ private struct FormattingBar: View {
             blockButton(Text(k: "Table"), id: "format.table", action: { InsertBlockMenu.insertTable(model) }) {
                 Image(systemName: "tablecells")
             }
+            divider
             if InkBlockHost.canCreate {
-                divider
                 blockButton(Text(k: "Handwriting block"), id: "format.ink", action: model.insertInkBlock) {
                     Image(systemName: "pencil")
+                }
+            }
+            // An image from Photos, saved next to the note and embedded (flow 3, Write A1).
+            PhotosPicker(selection: $pickedImage, matching: .images) {
+                barLabel { Image(systemName: "photo") }
+            }
+            .accessibilityLabel(Text("Image"))
+            .accessibilityIdentifier("format.image")
+            .onChange(of: pickedImage) { _, item in
+                guard let item else { return }
+                pickedImage = nil
+                Task { @MainActor in
+                    guard let data = try? await item.loadTransferable(type: Data.self),
+                          let png = UIImage(data: data)?.pngData(), let embed = model.embedImage(png) else { return }
+                    model.insertBlock(embed + "\n", caret: (embed as NSString).length + 1)
                 }
             }
             // Date and reminder for the task on the cursor's line (LRN-01 step 3).
@@ -1147,33 +1155,6 @@ private struct LinkPicker: View {
     }
 }
 
-// MARK: - Properties strip
-
-/// The note's properties as chips above the text in live view (MD-10).
-private struct PropertiesStrip: View {
-    let properties: [PropertyEntry]
-    let onOpen: () -> Void
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Tokens.Spacing.s2) {
-                ForEach(properties) { property in
-                    if PropertyChip.isTags(property) {
-                        ForEach(property.listValues, id: \.self) { tag in
-                            TagChip(tag: tag)
-                        }
-                    } else {
-                        PropertyChip(property: property)
-                    }
-                }
-            }
-        }
-        .onTapGesture(perform: onOpen)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Properties"))
-    }
-}
-
 /// A property value as flow 3 draws it: 24 high with 7 corners, on the
 /// raised surface with an outline, or in a status's tone (draft and the
 /// like on the warning container, done on the success container).
@@ -1189,10 +1170,10 @@ struct PropertyChip: View {
     /// The tone of a `status` value, nil for any other property.
     private var tone: (fill: Color, text: Color)? {
         guard property.key.lowercased() == "status" else { return nil }
-        switch property.displayValue.lowercased() {
-        case "done", "finished", "complete", "completed": return (colors.successContainer, colors.onSurface)
-        case "draft", "planned", "todo", "to do", "waiting", "in progress", "doing": return (colors.warningContainer, colors.warning)
-        default: return nil
+        switch StatusTone.of(property.displayValue) {
+        case .done: return (colors.successContainer, colors.onSurface)
+        case .open: return (colors.warningContainer, colors.warning)
+        case .other: return nil
         }
     }
 
