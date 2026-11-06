@@ -97,6 +97,24 @@ class OnboardingTipsTest {
     }
 
     @Test
+    fun theWriteHintShowsOnceAndNeverAgain() {
+        val store = Store()
+        val session = TipSession()
+        val tips = store.tips(session)
+        assertTrue(tips.offer(TipId.WriteHint))
+        tips.dismiss()
+        // Another notebook in the same open, or a later open: it never comes back once seen.
+        assertFalse(tips.offer(TipId.WriteHint))
+        session.newOpen()
+        assertFalse(store.tips(TipSession()).offer(TipId.WriteHint))
+        assertEquals(setOf(TipId.WriteHint), Tips.parse(store.map[Tips.KEY_SEEN]))
+        // With Show tips off it does not show at all.
+        val off = Store().tips(TipSession())
+        off.turnOff()
+        assertFalse(off.offer(TipId.WriteHint))
+    }
+
+    @Test
     fun tipsOffShowNothingAndStayOff() {
         val store = Store()
         val tips = store.tips(TipSession())

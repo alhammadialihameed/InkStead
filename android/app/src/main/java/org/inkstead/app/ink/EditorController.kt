@@ -383,6 +383,19 @@ class EditorController(
         if (state.activePresetId == id) update { it.copy(activePresetId = null) }
     }
 
+    /** Hold to reorder in the pen box (flow 2, Pen settings A4). */
+    fun movePreset(from: Int, to: Int) {
+        val moved = org.inkstead.app.editor.PresetOrder.move(state.presets, from, to)
+        if (moved !== state.presets) storePresets(moved)
+    }
+
+    /** The saved pen's name, edited in the pen box; a blank name keeps the old one. */
+    fun renamePreset(id: String, name: String) {
+        val clean = org.inkstead.app.editor.PresetOrder.cleanName(name) ?: return
+        if (state.presets.none { it.id == id && it.name != clean }) return
+        storePresets(state.presets.map { if (it.id == id) it.copy(name = clean) else it })
+    }
+
     private fun storePresets(presets: List<PenPreset>) {
         update { it.copy(presets = presets) }
         runCatching { library.setPenPresets(presets) }

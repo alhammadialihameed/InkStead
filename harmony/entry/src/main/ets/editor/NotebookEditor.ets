@@ -104,6 +104,8 @@ import {
   leadInMs
 } from '../audio/AudioModel';
 import { formatDateTime, lastSegment } from '../common/Format';
+import { cleanPresetName, folderOf, movePreset, paperSizeName } from './EditorFlow2';
+import { templateLabel } from './TemplateRenderer';
 import { Announcer } from '../common/Accessibility';
 import { FlashcardPanel } from '../study/FlashcardPanel';
 import { CardDraft, CardPicking, NotebookCards, OcclusionDraft } from '../study/NotebookCards';
@@ -214,6 +216,10 @@ export struct NotebookEditor {
   @StorageProp('inkstead.writingHand') hand: WritingHand = DeviceSettings.writingHand();
   @State tip: string = '';
   @State firstHint: boolean = false;
+  private hintStrokes: number = 0;
+  private hintTimer: number = -1;
+  /** Flow 2: Notebook info, as a sheet. */
+  @State infoSheet: boolean = false;
   private firstHintShown: boolean = false;
   @State sideTab: string = 'pages';
   @State overviewSheet: boolean = false;
@@ -323,9 +329,25 @@ export struct NotebookEditor {
     this.loaded = c.open(this.notebookId, this.initialPageId.length > 0 ? this.initialPageId : jumpPage);
     this.title = c.title;
     this.canvasTools = c.canvas.available;
+    if (this.canvasTools) {
+      // The headings group the pages in the panel (flow 2, Pages A1).
+      c.canvas.reloadOutline();
+    }
     this.syncState();
     this.reloadPresets();
     this.initAudio();
+    // Flow 2: "Write on the page. Tap the active pen again for its settings." as a tip, once.
+    if (!this.firstHint && !this.readMode) {
+      this.hintStrokes = c.strokes.length;
+      this.offerTip('writeHint');
+      if (this.tip === 'writeHint') {
+        this.hintTimer = setTimeout(() => {
+          if (this.tip === 'writeHint') {
+            this.dismissTip();
+          }
+        }, 4200);
+      }
+    }
     // Flow 6: "Make cards" on the Study overview opens the notebook with the lasso picking cards.
     if (CardPicking.take(this.notebookPath)) {
       this.pickCards(true);
@@ -1016,7 +1038,9 @@ export struct NotebookEditor {
             }
             if (!this.readMode) {
               Column({ space: Spacing.s3 }) {
-                if (this.tip.length > 0) {
+                if (this.tip === 'writeHint' && !this.penBoxOpen) {
+                  this.writeHintPill()
+                } else if (this.tip.length > 0 && this.tip !== 'writeHint') {
                   this.tipBubble()
                 }
                 this.toolPanels()
@@ -1112,6 +1136,14 @@ export struct NotebookEditor {
         dragBar: true,
         onDisappear: () => {
           this.paperSheet = false;
+        }
+      }))
+      .bindSheet($$this.infoSheet, this.infoSheetContent(), inkSheet({
+        height: SheetSize.MEDIUM,
+        dragBar: true,
+        title: { title: $r('app.string.notebook_info') },
+        onDisappear: () => {
+          this.infoSheet = false;
         }
       }))
       .bindSheet($$this.historySheet, this.historySheetContent(), inkSheet({
@@ -1435,7 +1467,9 @@ export struct NotebookEditor {
       this.barButton(IconPaths.pages, $r('app.string.pages'), 'togglePages', () => this.togglePages())
 
       Column() {
-        Text($r('app.string.page_of', this.pageIndex + 1, Math.max(1, this.pages.length)))
+        Text(folderOf(this.notebookPath).length > 0 ?
+          $r('app.string.page_of_folder', folderOf(this.notebookPath), this.pageIndex + 1, Math.max(1, this.pages.length)) :
+          $r('app.string.page_of', this.pageIndex + 1, Math.max(1, this.pages.length)))
           .fontSize(TypeSize.caption)
           .fontColor(this.c().onSurfaceMuted)
           .maxLines(1)
@@ -1499,6 +1533,12 @@ export struct NotebookEditor {
         .accessibilityText($r('app.string.canvas_insert'))
         .bindMenu(this.insertMenu(), inkMenu())
         .id('editorInsert')
+      }
+      // Notebook info, then More (flow 2, Writing).
+      if (this.breakpoint !== Breakpoints.SM) {
+        this.barButton(IconPaths.info, $r('app.string.notebook_info'), 'notebookInfo', () => {
+          this.infoSheet = true;
+        })
       }
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: IconPaths.more, color: this.c().onSurface })
@@ -1624,6 +1664,27 @@ export struct NotebookEditor {
   @Builder
   moreMenu() {
     Menu() {
+      // The prototype's order: Notebook info, Add page, the bookmark, Find in notebook, Export as PDF.
+      MenuItemGroup() {
+        MenuItem({ content: $r('app.string.notebook_info') })
+          .onClick(() => {
+            this.infoSheet = true;
+          })
+          .id('moreNotebookInfo')
+        MenuItem({ content: $r('app.string.add_page') })
+          .onClick(() => this.openAddPage())
+          .id('addPage')
+        MenuItem({ content: $r('app.string.bookmark_page') })
+          .selected(this.isBookmarked())
+          .selectIcon(true)
+          .onClick(() => this.toggleBookmark())
+          .id('bookmark')
+        if (this.canvasTools) {
+          MenuItem({ content: $r('app.string.export_pdf') })
+            .onClick(() => this.openSheet('pdf'))
+            .id('exportPdf')
+        }
+      }
       MenuItem({ content: $r('app.string.history_menu') })
         .onClick(() => {
           this.controller?.saveNow();
@@ -1640,16 +1701,6 @@ export struct NotebookEditor {
           })
           .id('lockNow')
       }
-      MenuItem({ content: $r('app.string.add_page') })
-        .onClick(() => this.openAddPage())
-        .id('addPage')
-      if (!this.canvasTools) {
-        MenuItem({ content: $r('app.string.bookmark_page') })
-          .selected(this.isBookmarked())
-          .selectIcon(true)
-          .onClick(() => this.toggleBookmark())
-          .id('bookmark')
-      }
       MenuItem({ content: $r('app.string.change_paper') })
         .onClick(() => this.openChangePaper(this.currentPageId()))
       MenuItem({ content: $r('app.string.duplicate_page') })
@@ -1658,10 +1709,6 @@ export struct NotebookEditor {
         .contentFontColor(this.c().danger)
         .onClick(() => this.controller?.deletePage(this.currentPageId()))
       if (this.canvasTools) {
-        MenuItem({ content: $r('app.string.bookmark_page') })
-          .selected(this.isBookmarked())
-          .selectIcon(true)
-          .onClick(() => this.toggleBookmark())
         MenuItem({ content: $r('app.string.canvas_lock_page') })
           .selected(this.pageLocked)
           .selectIcon(true)
@@ -1701,8 +1748,6 @@ export struct NotebookEditor {
           MenuItem({ content: $r('app.string.planner_calendar') })
             .onClick(() => this.openSheet('calendar'))
         }
-        MenuItem({ content: $r('app.string.export_pdf') })
-          .onClick(() => this.openSheet('pdf'))
       }
       if (this.notebookPath.length > 0 && aiIsOn(aiOf(this.library))) {
         MenuItem({ content: $r('app.string.ai_summarize') })
@@ -1809,6 +1854,7 @@ export struct NotebookEditor {
       pages: this.pages,
       currentIndex: this.pageIndex,
       columns: columns,
+      headings: this.canvasTools && this.canvasRev >= 0 && this.controller !== undefined ? this.controller.canvas.outline : [],
       onOpen: (i: number) => {
         this.controller?.openPageAt(i);
         if (!this.usesPanel()) {
@@ -1833,12 +1879,93 @@ export struct NotebookEditor {
     .height('100%')
   }
 
+  /** Notebook info (flow 2, Writing): what the app knows about the notebook. */
+  @Builder
+  infoSheetContent() {
+    Scroll() {
+      Column({ space: Spacing.s2 }) {
+        Text($r('app.string.info_properties'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .width('100%')
+        Column() {
+          this.infoRow($r('app.string.info_folder'), folderOf(this.notebookPath).length > 0 ?
+            folderOf(this.notebookPath) : getContext(this).resourceManager.getStringSync($r('app.string.all_notes').id))
+          this.infoRow($r('app.string.info_paper'), this.paperLabel())
+        }
+        .padding({ left: 14, right: 14, top: 4, bottom: 4 })
+        .borderRadius(14)
+        .backgroundColor(this.c().surfaceRaised)
+        Text($r('app.string.nb_info_details'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .width('100%')
+          .margin({ top: Spacing.s3 })
+        Column() {
+          this.infoRow($r('app.string.info_pages'), `${this.pages.length}`)
+          this.infoRow($r('app.string.info_bookmarks'), `${this.pages.filter((p: PageSummary) => p.bookmarked).length}`)
+          if (this.hasAudio()) {
+            this.infoRow($r('app.string.info_recordings'), `${this.recordings.length}`)
+          }
+          if (this.lastModified() > 0) {
+            this.infoRow($r('app.string.info_modified'), formatDateTime(this.lastModified(), AppSettings.localeTag()))
+          }
+        }
+        .padding({ left: 14, right: 14, top: 4, bottom: 4 })
+        .borderRadius(14)
+        .backgroundColor(this.c().surfaceRaised)
+        Text(this.notebookPath)
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+          .width('100%')
+          .margin({ top: Spacing.s2 })
+      }
+      .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s6 })
+    }
+    .id('notebookInfoSheet')
+  }
+
+  @Builder
+  infoRow(label: Resource, value: string) {
+    Row() {
+      Text(label)
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurfaceMuted)
+        .layoutWeight(1)
+      Text(value)
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurface)
+    }
+    .width('100%')
+    .constraintSize({ minHeight: 40 })
+  }
+
+  /** "Lined, A4" for the page on screen. */
+  private paperLabel(): string {
+    const page = this.pages[this.pageIndex];
+    if (page === undefined) {
+      return '';
+    }
+    const size = paperSizeName(page.width, page.height);
+    return size.length > 0 ? `${templateLabel(page.template)}, ${size}` : templateLabel(page.template);
+  }
+
+  private lastModified(): number {
+    let ms = 0;
+    this.pages.forEach((p: PageSummary) => {
+      ms = Math.max(ms, p.modifiedMs);
+    });
+    return ms;
+  }
+
   @Builder
   paperSheetContent() {
     PaperSheet({
       templates: this.templates,
       selected: this.paperTemplate,
       adding: this.paperAdding,
+      pageWidth: this.pages[this.pageIndex] !== undefined ? this.pages[this.pageIndex].width : 595.28,
+      pageHeight: this.pages[this.pageIndex] !== undefined ? this.pages[this.pageIndex].height : 841.89,
       onPick: (t: string) => {
         this.paperTemplate = t;
       },
@@ -1892,6 +2019,17 @@ export struct NotebookEditor {
         onWidth: (w: number) => this.setWidth(w),
         onColor: (color: string) => this.setColor(color),
         onSavePreset: () => this.savePreset(),
+        onDeletePreset: (id: string) => this.storePresets(this.presets.filter((p: PenPreset) => p.id !== id)),
+        onMovePreset: (from: number, to: number) => this.storePresets(movePreset(this.presets, from, to)),
+        onRenamePreset: (id: string, name: string) => {
+          const clean = cleanPresetName(name);
+          if (clean.length > 0) {
+            this.storePresets(this.presets.map((p: PenPreset): PenPreset => {
+              const named: PenPreset = { id: p.id, name: p.id === id ? clean : p.name, style: p.style };
+              return named;
+            }));
+          }
+        },
         onClose: () => {
           this.penBoxOpen = false;
         },
@@ -2282,6 +2420,19 @@ export struct NotebookEditor {
     this.penWidths = widths;
     this.tool = p.style.tool;
     this.activePreset = p.id;
+  }
+
+  /** Keeps the saved pens (flow 2: delete, hold to reorder, rename); the chosen one stays chosen while it exists. */
+  private storePresets(list: PenPreset[]): void {
+    try {
+      this.library?.setPenPresets(list);
+      this.presets = list;
+      if (list.find((p: PenPreset) => p.id === this.activePreset) === undefined) {
+        this.activePreset = '';
+      }
+    } catch (e) {
+      this.toast($r('app.string.toast_failed'));
+    }
   }
 
   private savePreset(): void {
@@ -2927,6 +3078,25 @@ export struct NotebookEditor {
     .id('firstNotebookHint')
   }
 
+  /** Flow 2's first-use hint: the prototype's dark status pill with its dot, above the tray. */
+  @Builder
+  writeHintPill() {
+    Row({ space: 10 }) {
+      Circle().width(6).height(6).fill('#7FD0DC')
+      Text($r('app.string.tip_write_hint'))
+        .fontSize(TypeSize.footnote)
+        .fontColor('#F6F8F8')
+    }
+    .padding({ left: 12, right: 16, top: 9, bottom: 9 })
+    .borderRadius(14)
+    .backgroundColor('#152022')
+    .shadow({ radius: 14, color: '#2E102022', offsetY: 6 })
+    .accessibilityLevel('yes')
+    .accessibilityText($r('app.string.tip_write_hint'))
+    .id('writeHint')
+    .onClick(() => this.dismissTip())
+  }
+
   /** A contextual tip (flow 11): the dark bubble with "Got it" and "Turn off tips", over the tray. */
   @Builder
   tipBubble() {
@@ -3017,6 +3187,9 @@ export struct NotebookEditor {
     this.canUndo = c.canUndo;
     this.canRedo = c.canRedo;
     this.updateFirstHint(c.pages.length, c.strokes.length);
+    if (this.tip === 'writeHint' && c.strokes.length !== this.hintStrokes) {
+      this.dismissTip();
+    }
     this.readMode = c.canvas.readMode;
     this.pageLocked = c.canvas.pageLocked;
     this.isBoard = c.canvas.pageKind === 'whiteboard';

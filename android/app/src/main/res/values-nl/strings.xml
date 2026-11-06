@@ -175,7 +175,7 @@
     <string name="pen_type_fountain">Vulpen</string>
     <string name="more_colors">Meer kleuren en peninstellingen</string>
     <string name="pen_box">Pennendoos</string>
-    <string name="pen_box_hint">Tik op een pen om hem te gebruiken</string>
+    <string name="pen_box_hint">Tik om te wisselen, houd vast om te ordenen</string>
     <string name="save_current_pen">Huidige pen bewaren</string>
     <string name="delete_preset">Pen verwijderen</string>
     <string name="no_presets">Bewaar je favoriete pen</string>
@@ -667,4 +667,51 @@
     <string name="info_words">Woorden</string>
     <string name="info_links_out">Uitgaande links</string>
     <string name="insert_menu">Invoegen</string>
+
+    <!-- Flow 2 editor recheck -->
+    <string name="editor_context_folder">%1$s · Pagina %2$d van %3$d</string>
+    <string name="notebook_info">Notitieboekinfo</string>
+    <string name="nb_share">Delen</string>
+    <string name="find_in_notebook">Zoeken in notitieboek</string>
+    <string name="find_placeholder">Zoeken in dit notitieboek</string>
+    <string name="find_none">Niets gevonden in dit notitieboek</string>
+    <string name="info_properties">Eigenschappen</string>
+    <string name="nb_info_details">Details</string>
+    <string name="info_folder">Map</string>
+    <string name="info_created">Gemaakt</string>
+    <string name="info_paper">Papier</string>
+    <string name="info_pages">Pagina’s</string>
+    <string name="info_bookmarks">Bladwijzers</string>
+    <string name="info_recordings">Opnames</string>
+    <string name="info_cards">Flashcards hieruit</string>
+    <string name="info_size">Grootte</string>
+    <string name="info_modified">Gewijzigd</string>
+    <string name="paper_with_size">%1$s, %2$s</string>
+    <string name="tip_write_hint">Schrijf op de pagina. Tik nog eens op de actieve pen voor de instellingen.</string>
+    <string name="pen_name">Naam van de pen</string>
+    <string name="pen_opacity">Dekking</string>
+    <string name="nb_percent">%d%%</string>
+    <string name="color_wheel">Kleurenwiel</string>
+    <string name="color_hue">Tint</string>
+    <string name="color_saturation">Verzadiging</string>
+    <string name="color_brightness">Helderheid</string>
+    <string name="color_use">Kleur gebruiken</string>
+    <string name="pages_first_page">p. %d</string>
+    <string name="paper_category">Papier</string>
+    <string name="paper_portrait">staand</string>
+    <string name="paper_landscape">liggend</string>
+    <string name="paper_summary">%1$s, %2$s %3$s</string>
+    <string name="paper_summary_no_size">%1$s, %2$s</string>
+    <plurals name="selection_strokes">
+        <item quantity="one">%d streek</item>
+        <item quantity="other">%d streken</item>
+    </plurals>
+    <plurals name="pages_count">
+        <item quantity="one">%d pagina</item>
+        <item quantity="other">%d pagina’s</item>
+    </plurals>
+    <plurals name="pages_grouped">
+        <item quantity="one">%d pagina, gegroepeerd onder je kopjes</item>
+        <item quantity="other">%d pagina’s, gegroepeerd onder je kopjes</item>
+    </plurals>
 </resources>

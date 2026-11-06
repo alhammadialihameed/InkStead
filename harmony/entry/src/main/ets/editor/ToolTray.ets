@@ -342,6 +342,13 @@ export struct PenBox {
   };
   onClose: () => void = () => {
   };
+  /** Flow 2, Pen settings A4: the trash deletes the chosen saved pen; hold one to move it. */
+  onDeletePreset: (id: string) => void = () => {
+  };
+  onMovePreset: (from: number, to: number) => void = () => {
+  };
+  onRenamePreset: (id: string, name: string) => void = () => {
+  };
 
   build() {
     // The panel above the tray (flow 2, Pen settings A2 and A4).
@@ -357,6 +364,19 @@ export struct PenBox {
           .layoutWeight(1)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Column() {
+          InkIcon({ path: IconPaths.trash, color: this.activePreset.length > 0 ? this.c().onSurface : this.c().outlineStrong,
+            iconSize: 18 })
+        }
+        .justifyContent(FlexAlign.Center)
+        .width(36)
+        .height(36)
+        .borderRadius(10)
+        .enabled(this.activePreset.length > 0)
+        .responseRegion({ x: -6, y: -6, width: 48, height: 48 })
+        .accessibilityText($r('app.string.delete_preset'))
+        .id('deletePreset')
+        .onClick(() => this.onDeletePreset(this.activePreset))
         Column() {
           InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 18 })
         }
@@ -374,9 +394,9 @@ export struct PenBox {
 
       Scroll() {
         Row({ space: Spacing.s2 }) {
-          ForEach(this.presets, (p: PenPreset) => {
-            this.presetChip(p)
-          }, (p: PenPreset) => `${p.id}-${p.style.color}-${p.style.width}-${p.style.tool}`)
+          ForEach(this.presets, (p: PenPreset, i: number) => {
+            this.presetChip(p, i)
+          }, (p: PenPreset, i: number) => `${p.id}-${i}-${p.name}-${p.style.color}-${p.style.width}-${p.style.tool}`)
           Column() {
             InkIcon({ path: IconPaths.plus, color: this.c().onSurfaceMuted, iconSize: 18 })
           }
@@ -398,12 +418,28 @@ export struct PenBox {
 
       Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center,
         space: { main: LengthMetrics.vp(6), cross: LengthMetrics.vp(Spacing.s2) } }) {
-        // The pen's name before its kinds, as in the prototype.
-        Text(toolLabel(this.tool))
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onSurface)
-          .width(110)
+        // The pen's name before its kinds, as in the prototype (flow 2, Pen settings A2): the chosen
+        // saved pen's name to edit, or the kind's name while no saved pen is chosen.
+        if (this.activePresetName().length > 0) {
+          TextInput({ text: this.activePresetName() })
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurface)
+            .width(110)
+            .height(34)
+            .maxLength(24)
+            .borderRadius(8)
+            .border({ width: 1.5, color: this.c().accent })
+            .backgroundColor(this.c().surfaceRaised)
+            .accessibilityText($r('app.string.pen_name'))
+            .id('penName')
+            .onChange((v: string) => this.onRenamePreset(this.activePreset, v))
+        } else {
+          Text(toolLabel(this.tool))
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+            .width(110)
+        }
         ForEach(this.canvasTools ? CLASSIC_PENS.concat(ART_PENS) : CLASSIC_PENS, (t: string) => {
           Text(toolLabel(t))
             .fontSize(TypeSize.footnote)
@@ -485,8 +521,31 @@ export struct PenBox {
     .id('penBox')
   }
 
+  private activePresetName(): string {
+    const p = this.presets.find((x: PenPreset) => x.id === this.activePreset);
+    return p === undefined ? '' : p.name;
+  }
+
+  /** Hold a saved pen for Move earlier and Move later (ArkUI has no drag in a row of chips here). */
   @Builder
-  presetChip(p: PenPreset) {
+  presetMenu(i: number) {
+    Menu() {
+      if (i > 0) {
+        MenuItem({ content: $r('app.string.move_earlier') })
+          .onClick(() => this.onMovePreset(i, i - 1))
+      }
+      if (i < this.presets.length - 1) {
+        MenuItem({ content: $r('app.string.move_later') })
+          .onClick(() => this.onMovePreset(i, i + 1))
+      }
+      MenuItem({ content: $r('app.string.delete_preset') })
+        .contentFontColor(this.c().danger)
+        .onClick(() => this.onDeletePreset(this.presets[i].id))
+    }
+  }
+
+  @Builder
+  presetChip(p: PenPreset, i: number) {
     Column({ space: 2 }) {
       this.wave(rgbPart(p.style.color), Math.max(1.2, Math.min(p.style.width, 9)), true)
       Text(p.name)
@@ -502,6 +561,8 @@ export struct PenBox {
     .backgroundColor(p.id === this.activePreset ? this.c().accentContainer : this.c().surface)
     .border({ width: 2, color: p.id === this.activePreset ? this.c().accent : Color.Transparent })
     .accessibilityText(p.name)
+    .bindContextMenu(this.presetMenu(i), ResponseType.LongPress)
+    .id(`preset-${i}`)
     .onClick(() => this.onPreset(p))
   }
 

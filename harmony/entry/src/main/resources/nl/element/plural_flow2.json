@@ -1,0 +1,43 @@
+{
+  "plural": [
+    {
+      "name": "selection_strokes",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d streek"
+        },
+        {
+          "quantity": "other",
+          "value": "%d streken"
+        }
+      ]
+    },
+    {
+      "name": "pages_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d pagina"
+        },
+        {
+          "quantity": "other",
+          "value": "%d pagina’s"
+        }
+      ]
+    },
+    {
+      "name": "pages_grouped",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d pagina, gegroepeerd onder je kopjes"
+        },
+        {
+          "quantity": "other",
+          "value": "%d pagina’s, gegroepeerd onder je kopjes"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "string": [
+    {
+      "name": "page_of_folder",
+      "value": "%s · Pagina %d van %d"
+    },
+    {
+      "name": "notebook_info",
+      "value": "Notitieboekinfo"
+    },
+    {
+      "name": "info_properties",
+      "value": "Eigenschappen"
+    },
+    {
+      "name": "nb_info_details",
+      "value": "Details"
+    },
+    {
+      "name": "info_folder",
+      "value": "Map"
+    },
+    {
+      "name": "info_paper",
+      "value": "Papier"
+    },
+    {
+      "name": "info_pages",
+      "value": "Pagina’s"
+    },
+    {
+      "name": "info_bookmarks",
+      "value": "Bladwijzers"
+    },
+    {
+      "name": "info_recordings",
+      "value": "Opnames"
+    },
+    {
+      "name": "info_modified",
+      "value": "Gewijzigd"
+    },
+    {
+      "name": "tip_write_hint",
+      "value": "Schrijf op de pagina. Tik nog eens op de actieve pen voor de instellingen."
+    },
+    {
+      "name": "pen_name",
+      "value": "Naam van de pen"
+    },
+    {
+      "name": "delete_preset",
+      "value": "Pen verwijderen"
+    },
+    {
+      "name": "pages_first_page",
+      "value": "p. %d"
+    },
+    {
+      "name": "paper_category",
+      "value": "Papier"
+    },
+    {
+      "name": "paper_portrait",
+      "value": "staand"
+    },
+    {
+      "name": "paper_landscape",
+      "value": "liggend"
+    },
+    {
+      "name": "paper_summary",
+      "value": "%s, %s %s"
+    },
+    {
+      "name": "paper_summary_no_size",
+      "value": "%s, %s"
+    },
+    {
+      "name": "canvas_toast_cut",
+      "value": "Geknipt. Tik op de pagina om het terug te plakken."
+    },
+    {
+      "name": "canvas_toast_duplicated",
+      "value": "Gedupliceerd naast het origineel"
+    },
+    {
+      "name": "canvas_toast_deleted",
+      "value": "Verwijderd. Ongedaan maken haalt het terug."
+    },
+    {
+      "name": "canvas_toast_straightened",
+      "value": "Lijnen rechtgetrokken"
+    },
+    {
+      "name": "canvas_toast_space_above",
+      "value": "Ruimte erboven ingevoegd"
+    },
+    {
+      "name": "canvas_toast_moved_to_layer",
+      "value": "Verplaatst naar laag %d"
+    }
+  ]
+}

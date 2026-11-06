@@ -178,7 +178,7 @@
     <string name="pen_type_fountain">Fountain</string>
     <string name="more_colors">More colors and pen settings</string>
     <string name="pen_box">Pen box</string>
-    <string name="pen_box_hint">Tap a pen to use it</string>
+    <string name="pen_box_hint">Tap to switch, hold to reorder</string>
     <string name="save_current_pen">Save current pen</string>
     <string name="delete_preset">Delete pen</string>
     <string name="no_presets">Save your favorite pen</string>
@@ -670,4 +670,51 @@
     <string name="info_words">Words</string>
     <string name="info_links_out">Links out</string>
     <string name="insert_menu">Insert</string>
+
+    <!-- Flow 2 editor recheck -->
+    <string name="editor_context_folder">%1$s · Page %2$d of %3$d</string>
+    <string name="notebook_info">Notebook info</string>
+    <string name="nb_share">Share</string>
+    <string name="find_in_notebook">Find in notebook</string>
+    <string name="find_placeholder">Find in this notebook</string>
+    <string name="find_none">No matches in this notebook</string>
+    <string name="info_properties">Properties</string>
+    <string name="nb_info_details">Details</string>
+    <string name="info_folder">Folder</string>
+    <string name="info_created">Created</string>
+    <string name="info_paper">Paper</string>
+    <string name="info_pages">Pages</string>
+    <string name="info_bookmarks">Bookmarks</string>
+    <string name="info_recordings">Recordings</string>
+    <string name="info_cards">Flashcards made here</string>
+    <string name="info_size">Size</string>
+    <string name="info_modified">Modified</string>
+    <string name="paper_with_size">%1$s, %2$s</string>
+    <string name="tip_write_hint">Write on the page. Tap the active pen again for its settings.</string>
+    <string name="pen_name">Pen name</string>
+    <string name="pen_opacity">Opacity</string>
+    <string name="nb_percent">%d%%</string>
+    <string name="color_wheel">Color wheel</string>
+    <string name="color_hue">Hue</string>
+    <string name="color_saturation">Saturation</string>
+    <string name="color_brightness">Brightness</string>
+    <string name="color_use">Use color</string>
+    <string name="pages_first_page">p. %d</string>
+    <string name="paper_category">Paper</string>
+    <string name="paper_portrait">portrait</string>
+    <string name="paper_landscape">landscape</string>
+    <string name="paper_summary">%1$s, %2$s %3$s</string>
+    <string name="paper_summary_no_size">%1$s, %2$s</string>
+    <plurals name="selection_strokes">
+        <item quantity="one">%d stroke</item>
+        <item quantity="other">%d strokes</item>
+    </plurals>
+    <plurals name="pages_count">
+        <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
+    <plurals name="pages_grouped">
+        <item quantity="one">%d page, grouped by your headings</item>
+        <item quantity="other">%d pages, grouped by your headings</item>
+    </plurals>
 </resources>

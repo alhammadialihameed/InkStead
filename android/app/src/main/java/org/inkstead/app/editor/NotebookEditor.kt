@@ -150,6 +150,9 @@ fun NotebookEditorScreen(
     }
     var penBoxOpen by remember { mutableStateOf(false) }
     var panelOpen by remember { mutableStateOf(false) }
+    // Flow 2: Notebook info and Find in notebook open beside the page, on the trailing side.
+    var infoOpen by remember { mutableStateOf(false) }
+    var findOpen by remember { mutableStateOf(false) }
     var paper by remember { mutableStateOf<PaperRequest?>(null) }
     var showsHistory by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<String?>(null) }
@@ -263,7 +266,7 @@ fun NotebookEditorScreen(
         when (tips?.showing) {
             org.inkstead.app.ui.TipId.LassoDrag -> if (state.selection != null) tips.dismiss()
             org.inkstead.app.ui.TipId.TwoFingerUndo -> if (state.canRedo) tips.dismiss()
-            null -> Unit
+            org.inkstead.app.ui.TipId.WriteHint, null -> Unit
         }
     }
     var firstHintShown by remember(controller) { mutableStateOf(false) }
@@ -271,6 +274,15 @@ fun NotebookEditorScreen(
         state.pages.size == 1 && strokeCount == 0 && (firstHintShown || controller.scene.strokes().isEmpty())
     LaunchedEffect(firstHint) { if (firstHint) firstHintShown = true }
     LaunchedEffect(strokeCount) { if (firstHintShown && strokeCount > 0) appSettings?.finishFirstNotebookHint() }
+    // Flow 2: "Write on the page. Tap the active pen again for its settings." as a tip: at most one
+    // tip each time the app opens, never again once seen, and none with Show tips off.
+    val hintStrokes = remember(controller) { strokeCount }
+    LaunchedEffect(controller) {
+        if (!firstHint && !reading) tips?.offer(org.inkstead.app.ui.TipId.WriteHint)
+    }
+    LaunchedEffect(strokeCount, penBoxOpen) {
+        if (tips?.showing == org.inkstead.app.ui.TipId.WriteHint && (penBoxOpen || strokeCount != hintStrokes)) tips.dismiss()
+    }
     val toolCentres = remember { androidx.compose.runtime.mutableStateMapOf<EditorTool, Float>() }
 
     // Save when the app goes to the background (PEN-01: never lose ink).
@@ -371,6 +383,8 @@ fun NotebookEditorScreen(
             cv?.shapePanel == true -> cv.shapePanel = false
             penBoxOpen -> penBoxOpen = false
             state.selection != null -> controller.clearSelection()
+            findOpen -> findOpen = false
+            infoOpen -> infoOpen = false
             panelOpen -> panelOpen = false
             else -> exit.close()
         }
@@ -417,7 +431,7 @@ fun NotebookEditorScreen(
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 // Typing on the page starts a text box (PAG-14).
-                if (!e.isCtrlPressed && cv != null && cv.state.editing == null && cv.state.prefs.typingStartsTextBox && !reading) {
+                if (!e.isCtrlPressed && cv != null && cv.state.editing == null && cv.state.prefs.typingStartsTextBox && !reading && !findOpen) {
                     val ch = e.utf16CodePoint
                     if (ch > 32 && !Character.isISOControl(ch)) {
                         val (x, y) = cv.viewCentre()
@@ -425,6 +439,8 @@ fun NotebookEditorScreen(
                         return@onPreviewKeyEvent true
                     }
                 }
+                // The find field types its own keys (also Ctrl+V and the rest).
+                if (findOpen) return@onPreviewKeyEvent false
                 if (!e.isCtrlPressed) return@onPreviewKeyEvent false
                 when {
                     cv != null && e.key == Key.C && state.selection != null -> { cv.canvas.copy()?.let { copyToClipboard(context, it.first) }; true }
@@ -464,6 +480,21 @@ fun NotebookEditorScreen(
                 canRecognizePage = { controller.canRecognizePage },
                 onRecognizePage = { controller.recognizePage() },
                 keyNav = keyNav,
+                folder = EditorContextLine.folderName(controller.notebookPath),
+                infoOpen = infoOpen,
+                onInfo = { infoOpen = !infoOpen; if (infoOpen) findOpen = false },
+                onShare = cv?.let { screen ->
+                    {
+                        controller.saveAll()
+                        if (!shareNotebookPdf(context, screen.canvas, screen.state.layers)) show(context.getString(R.string.toast_edit_failed))
+                    }
+                },
+                onFind = if (org.inkstead.app.math.SearchMathBridge.search != null && repository != null) {
+                    { findOpen = true; infoOpen = false }
+                } else {
+                    null
+                },
+                onExport = cv?.let { screen -> { screen.dialog = CanvasDialog.Export } },
                 canvasActions = cv?.let { screen -> { CanvasTitleActions(screen, compact) } },
                 cardsButton = cards?.let { c -> { org.inkstead.app.study.LassoPicksButton(c.picking) { pickCards(!c.picking) } } },
                 moreItems = { close ->
@@ -564,7 +595,9 @@ fun NotebookEditorScreen(
                                     org.inkstead.app.canvas.LayersPanel(screen.canvas, screen.state)
                                 }
                             },
+                            headings = cv?.state?.outline.orEmpty(),
                         )
+                        LaunchedEffect(Unit) { cv?.canvas?.refreshOutline() }
                         if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     }
                     // The page strip stands in for the closed panel on a tablet (flow 2, Writing A3).
@@ -577,7 +610,7 @@ fun NotebookEditorScreen(
                     }
                 }
                 if (!panelAtEnd) sidePanel()
-                if (!(compact && panelOpen)) {
+                if (!(compact && (panelOpen || infoOpen || findOpen))) {
                     // M9: text, lasso selections and images dragged from the other side of the workspace.
                     Box(Modifier.weight(1f).fillMaxHeight().notebookDropTarget(cv) { show(context.getString(R.string.ws_drop_failed)) }) {
                         AndroidView(
@@ -641,6 +674,12 @@ fun NotebookEditorScreen(
                         )
                         org.inkstead.app.collab.NotebookAuthorsOverlay(controller.scene.strokes(), authorColors, pageTransform)
                         org.inkstead.app.collab.NotebookPeersOverlay(peersOnPage, pageTransform)
+                        // Flow 2, Lasso A3: the count over the selection's top edge.
+                        val selected = state.selection
+                        val t = pageTransform
+                        if (cv != null && selected != null && t != null && !reading) {
+                            SelectionCountTag(selected.ids.size, selected.objects.size, selected.lockedSkipped, selected.bounds, t)
+                        }
                         CanvasExitCover(exit, ink.surfaceSunken)
                         org.inkstead.app.collab.CollabBar(collab, peersHere, peers, collabState, Modifier.align(Alignment.TopStart).padding(Spacing.s3))
                         if (cv != null) {
@@ -705,6 +744,13 @@ fun NotebookEditorScreen(
                             AnimatedVisibility(visible = toast != null && toastReady, enter = inkSlideIn(InkEdge.Bottom, Motion.toast), exit = inkSlideOut(InkEdge.Bottom, Motion.toast)) {
                                 Toast(toast.orEmpty())
                             }
+                            AnimatedVisibility(
+                                visible = tips?.showing == org.inkstead.app.ui.TipId.WriteHint && toast == null && !reading && !penBoxOpen,
+                                enter = inkSlideIn(InkEdge.Bottom, Motion.toast),
+                                exit = inkSlideOut(InkEdge.Bottom, Motion.toast),
+                            ) {
+                                WriteHintPill(onDone = { tips?.dismiss() })
+                            }
                             if (cv != null && !reading) {
                                 cv.state.restyle?.let { RestyleBar(cv.canvas, it) }
                                 cv.state.editing?.let { target -> TextBoxEditor(cv.canvas, target, onClose = { cv.canvas.stopEditing() }) }
@@ -749,7 +795,13 @@ fun NotebookEditorScreen(
                                                 pages = state.pages,
                                                 currentPage = state.currentIndex,
                                                 actions = SelectionActions(
-                                                    onDelete = { guarded { controller.deleteSelection() } },
+                                                    onDelete = {
+                                                        guarded { controller.deleteSelection() }
+                                                        show(context.getString(R.string.cv_notice_deleted))
+                                                    },
+                                                    onShareImage = {
+                                                        if (!shareSelectionImage(context, controller)) show(context.getString(R.string.toast_edit_failed))
+                                                    },
                                                     onDone = { controller.clearSelection() },
                                                     onCopy = { guarded { clip(cv.canvas.copy()) } },
                                                     onCut = { guarded { clip(cv.canvas.cut()) } },
@@ -815,6 +867,10 @@ fun NotebookEditorScreen(
                                         onEraserMode = { if (it != state.eraserMode) controller.toggleEraserMode() },
                                         onEraserSize = { controller.setEraserSize(it) },
                                         onClose = { penBoxOpen = false },
+                                        onMovePreset = { from, to -> controller.movePreset(from, to) },
+                                        onRenamePreset = { id, name -> controller.renamePreset(id, name) },
+                                        opacity = cv?.let { it.state.penOpacity[state.lastPen] ?: 1f },
+                                        onOpacity = cv?.let { screen -> { o: Float -> screen.canvas.setPenOpacity(state.lastPen, o) } },
                                     ),
                                 )
                             }
@@ -846,7 +902,7 @@ fun NotebookEditorScreen(
                             )
                         }
                         // Flow 11: a contextual tip, over the tool it is about.
-                        val tip = tips?.showing
+                        val tip = tips?.showing?.takeIf { it != org.inkstead.app.ui.TipId.WriteHint }
                         if (tip != null && !reading) {
                             val tool = if (tip == org.inkstead.app.ui.TipId.LassoDrag) EditorTool.Lasso else EditorTool.Eraser
                             TipBubble(
@@ -893,6 +949,16 @@ fun NotebookEditorScreen(
                     }
                 }
                 cards?.let { org.inkstead.app.study.OcclusionEditorDialog(it, cardScope, ::show) }
+                // Flow 2: Notebook info and Find in notebook, 340 wide beside the page (a phone: the whole width).
+                if ((infoOpen || findOpen) && !bare) {
+                    val sideModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(340.dp)
+                    if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    if (findOpen) {
+                        FindInNotebookPanel(controller, onClose = { findOpen = false }, onOpened = { surface?.refresh(); if (compact) findOpen = false }, modifier = sideModifier)
+                    } else {
+                        NotebookInfo(controller, state, audio?.recordings?.size, cards != null, onClose = { infoOpen = false }, modifier = sideModifier)
+                    }
+                }
                 if (panelAtEnd) sidePanel()
             }
             cv?.state?.zoomWindow?.let { z ->
@@ -912,6 +978,8 @@ fun NotebookEditorScreen(
                 templates = state.templates,
                 initial = page?.template ?: "lined",
                 forNewPage = req.forNewPage,
+                pageWidth = page?.width ?: org.inkstead.app.ink.PenDefaults.A4_WIDTH,
+                pageHeight = page?.height ?: org.inkstead.app.ink.PenDefaults.A4_HEIGHT,
                 onDismiss = { paper = null },
                 onConfirm = { template, position ->
                     paper = null
@@ -977,6 +1045,17 @@ private fun TitleBar(
     recordingHere: Boolean = false,
     /** The transcript button beside the microphone (flow 5); null when there is nothing to transcribe. */
     transcriptButton: (@Composable () -> Unit)? = null,
+    /** The notebook's folder for the context line ("School · Page 48 of 48"); null at the top level. */
+    folder: String? = null,
+    /** Notebook info (flow 2): the i in the bar and the first entry of More. */
+    infoOpen: Boolean = false,
+    onInfo: (() -> Unit)? = null,
+    /** Share: the notebook as a PDF to the share sheet; null without the canvas's PDF export. */
+    onShare: (() -> Unit)? = null,
+    /** Find in notebook, through the handwriting and text search of flow 5; null without it. */
+    onFind: (() -> Unit)? = null,
+    /** Export as PDF with its choices; null without the canvas. */
+    onExport: (() -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     var more by remember { mutableStateOf(false) }
@@ -996,7 +1075,11 @@ private fun TitleBar(
         BarButton(R.drawable.ic_sidebar, R.string.editor_pages_panel, pressed = panelOpen, onClick = onTogglePanel, tag = "togglePanel")
         Column(Modifier.weight(1f).padding(start = 4.dp, top = 2.dp, bottom = 2.dp)) {
             Text(
-                stringResource(R.string.editor_context, state.currentIndex + 1, state.pages.size),
+                if (folder != null) {
+                    stringResource(R.string.editor_context_folder, folder, state.currentIndex + 1, state.pages.size)
+                } else {
+                    stringResource(R.string.editor_context, state.currentIndex + 1, state.pages.size)
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = ink.onSurfaceMuted,
                 maxLines = 1,
@@ -1028,6 +1111,11 @@ private fun TitleBar(
             micButton()
             transcriptButton?.invoke()
         }
+        // Notebook info and Share, then More (flow 2, Writing).
+        if (!compact) {
+            onInfo?.let { BarButton(R.drawable.ic_info, R.string.notebook_info, pressed = infoOpen, tag = "notebookInfo", onClick = it) }
+            onShare?.let { BarButton(R.drawable.ic_share, R.string.nb_share, tag = "shareNotebook", onClick = it) }
+        }
         Box {
             BarButton(R.drawable.ic_more, R.string.more, onClick = { more = true }, tag = "more")
             InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
@@ -1038,14 +1126,48 @@ private fun TitleBar(
                         modifier = Modifier.testTag("recordFromMore"),
                     )
                 }
-                run {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.add_page)) }, onClick = { more = false; onAddPage() }, modifier = Modifier.testTag("addPage"))
+                // The prototype's order: Notebook info, Add page, the bookmark, Find in notebook, then Export as PDF.
+                onInfo?.let { info ->
                     DropdownMenuItem(
-                        text = { Text(stringResource(if (state.currentPage.bookmarked) R.string.remove_bookmark else R.string.bookmark_page)) },
-                        onClick = { more = false; onToggleBookmark() },
-                        modifier = Modifier.testTag("bookmark"),
+                        text = { Text(stringResource(R.string.notebook_info)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_info), contentDescription = null) },
+                        onClick = { more = false; info() },
+                        modifier = Modifier.testTag("moreNotebookInfo"),
                     )
                 }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.add_page)) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_plus), contentDescription = null) },
+                    onClick = { more = false; onAddPage() },
+                    modifier = Modifier.testTag("addPage"),
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (state.currentPage.bookmarked) R.string.remove_bookmark else R.string.bookmark_page)) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_bookmark), contentDescription = null) },
+                    onClick = { more = false; onToggleBookmark() },
+                    modifier = Modifier.testTag("bookmark"),
+                )
+                onFind?.let { find ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.find_in_notebook)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                        onClick = { more = false; find() },
+                        modifier = Modifier.testTag("findInNotebook"),
+                    )
+                }
+                if (onExport != null || (compact && onShare != null)) HorizontalDivider()
+                if (compact) {
+                    onShare?.let { share -> DropdownMenuItem(text = { Text(stringResource(R.string.nb_share)) }, onClick = { more = false; share() }) }
+                }
+                onExport?.let { export ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.cv_export_pdf)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
+                        onClick = { more = false; export() },
+                        modifier = Modifier.testTag("exportPdf"),
+                    )
+                }
+                HorizontalDivider()
                 DropdownMenuItem(text = { Text(stringResource(R.string.change_paper)) }, onClick = { more = false; onChangePaper() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.duplicate_page)) }, onClick = { more = false; onDuplicatePage() })
                 // UI-20 item 8: the same as the page's TalkBack action, for everyone.

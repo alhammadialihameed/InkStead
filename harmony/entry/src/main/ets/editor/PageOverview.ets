@@ -2,6 +2,9 @@
 
 import { LengthMetrics } from '@kit.ArkUI';
 import { PageSummary } from 'libinkstead_ohos.so';
+import { OutlineItem } from '../canvas/CanvasApi';
+import { plural } from '../study/StudyText';
+import { groupPages, headingOf, orderTemplates, PageGroup, paperSizeName } from './EditorFlow2';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -9,6 +12,13 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { EditorController } from './EditorController';
 import { drawTemplate, templateLabel } from './TemplateRenderer';
 import { inkContextMenu } from '../design/SheetStyle';
+
+/** A cell of the pages grid: a heading over its group, or a page. */
+interface OverviewCell {
+  key: string;
+  heading: string;
+  index: number;
+}
 
 /**
  * Page overview (PAG-08) with a Bookmarks tab (PAG-10). On tablets it is the document panel on
@@ -22,6 +32,8 @@ export struct PageOverview {
   @Prop pages: PageSummary[] = [];
   @Prop currentIndex: number = 0;
   @Prop columns: number = 1;
+  /** The notebook's outline: its top-level headings group the pages (flow 2, Pages A1). */
+  @Prop headings: OutlineItem[] = [];
   @State tab: number = 0;
   onOpen: (index: number) => void = () => {
   };
@@ -50,12 +62,42 @@ export struct PageOverview {
       .backgroundColor(this.c().surfaceSunken)
 
       if (this.tab === 0) {
+        // "48 pages, grouped by your headings", or "4 pages" without headings.
+        Text(groupPages(this.pages, this.headings).length > 0 ?
+          plural(getContext(this), $r('app.plural.pages_grouped'), this.pages.length) :
+          plural(getContext(this), $r('app.plural.pages_count'), this.pages.length))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .width('100%')
+          .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s2 })
+          .id('pagesSummary')
         Grid() {
-          ForEach(this.pages, (p: PageSummary, i: number) => {
-            GridItem() {
-              this.thumbnail(p, i)
+          ForEach(this.gridCells(), (cell: OverviewCell) => {
+            if (cell.heading.length > 0) {
+              GridItem() {
+                Row() {
+                  Text(cell.heading)
+                    .fontSize(TypeSize.headline)
+                    .fontFamily('Caveat')
+                    .fontColor(this.c().onSurface)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .layoutWeight(1)
+                  Text(getContext(this).resourceManager.getStringSync($r('app.string.pages_first_page').id, cell.index + 1))
+                    .fontSize(TypeSize.caption)
+                    .fontColor(this.c().onSurfaceMuted)
+                }
+                .width('100%')
+                .accessibilityGroup(true)
+              }
+              .columnStart(0)
+              .columnEnd(Math.max(1, this.columns) - 1)
+            } else {
+              GridItem() {
+                this.thumbnail(this.pages[cell.index], cell.index)
+              }
             }
-          }, (p: PageSummary) => `${p.id}-${p.index}-${p.template}-${p.bookmarked}-${p.modifiedMs}`)
+          }, (cell: OverviewCell) => cell.key)
         }
         .columnsTemplate(this.template())
         .columnsGap(Spacing.s3)
@@ -128,8 +170,14 @@ export struct PageOverview {
             .backgroundColor(this.c().page)
         }
         if (p.bookmarked) {
-          InkIcon({ path: IconPaths.bookmark, color: this.c().danger, iconSize: 18 })
-            .margin({ top: LengthMetrics.vp(2), end: LengthMetrics.vp(4) })
+          // The ribbon over the page's top edge (flow 2, Pages A1); bookmarks have one color.
+          Path()
+            .width(12)
+            .height(18)
+            .commands(`M0 0 L${vp2px(12)} 0 L${vp2px(12)} ${vp2px(18)} L${vp2px(6)} ${vp2px(13)} L0 ${vp2px(18)} Z`)
+            .fill(this.c().danger)
+            .margin({ end: LengthMetrics.vp(8) })
+            .accessibilityText($r('app.string.bookmarks'))
         }
       }
       .width('100%')
@@ -186,7 +234,9 @@ export struct PageOverview {
             ListItem() {
               Row({ space: Spacing.s3 }) {
                 InkIcon({ path: IconPaths.bookmark, color: this.c().danger, iconSize: 20 })
-                Text(templateLabel(p.template))
+                // By the heading the page sits under where the outline has one.
+                Text(headingOf(i, this.pages, this.headings).length > 0 ? headingOf(i, this.pages, this.headings) :
+                  templateLabel(p.template))
                   .fontSize(TypeSize.body)
                   .fontColor(i === this.currentIndex ? this.c().accent : this.c().onSurface)
                   .layoutWeight(1)
@@ -207,6 +257,28 @@ export struct PageOverview {
       .layoutWeight(1)
       .padding({ left: Spacing.s2, right: Spacing.s2 })
     }
+  }
+
+  /** The grid's cells: a heading over each group, then its pages; the plain pages without headings. */
+  private gridCells(): OverviewCell[] {
+    const groups = groupPages(this.pages, this.headings);
+    if (groups.length === 0) {
+      return this.pages.map((p: PageSummary, i: number): OverviewCell => {
+        const cell: OverviewCell = { key: `${p.id}-${i}-${p.template}-${p.bookmarked}-${p.modifiedMs}`, heading: '', index: i };
+        return cell;
+      });
+    }
+    const cells: OverviewCell[] = [];
+    groups.forEach((g: PageGroup) => {
+      if (g.title.length > 0) {
+        cells.push({ key: `h-${g.firstIndex}-${g.title}`, heading: g.title, index: g.firstIndex });
+      }
+      g.indices.forEach((i: number) => {
+        const p = this.pages[i];
+        cells.push({ key: `${p.id}-${i}-${p.template}-${p.bookmarked}-${p.modifiedMs}`, heading: '', index: i });
+      });
+    });
+    return cells;
   }
 
   private thumbUri(p: PageSummary): string {
@@ -359,6 +431,9 @@ export struct PaperSheet {
   @Prop selected: string = 'lined';
   /** True for "Add page", false for "Change paper". */
   @Prop adding: boolean = true;
+  /** The page the new one takes its size from, for the summary ("Lined, A4 portrait"). */
+  @Prop pageWidth: number = 595.28;
+  @Prop pageHeight: number = 841.89;
   @State atEnd: boolean = false;
   @State narrow: boolean = false;
   onPick: (template: string) => void = () => {
@@ -395,6 +470,21 @@ export struct PaperSheet {
       .constraintSize({ minHeight: 64 })
       .padding({ left: Spacing.s4, right: Spacing.s4 })
       Divider().color(this.c().surfaceSunken)
+      // The categories with papers: only Paper so far.
+      if (this.adding) {
+        Row() {
+          Text($r('app.string.paper_category'))
+            .fontSize(TypeSize.footnote)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().surface)
+            .padding({ left: 14, right: 14, top: 7, bottom: 7 })
+            .borderRadius(Radius.full)
+            .backgroundColor(this.c().onSurface)
+            .id('paperCategory')
+        }
+        .width('100%')
+        .padding({ left: Spacing.s6, right: Spacing.s6, top: Spacing.s4 })
+      }
 
       if (this.narrow) {
         Scroll() {
@@ -428,7 +518,7 @@ export struct PaperSheet {
 
       Divider().color(this.c().surfaceSunken)
       Row({ space: Spacing.s3 }) {
-        Text(templateLabel(this.selected))
+        Text(this.summary())
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .layoutWeight(1)
@@ -467,7 +557,7 @@ export struct PaperSheet {
   @Builder
   paperGrid(columns: string) {
     Grid() {
-      ForEach(this.templates, (t: string) => {
+      ForEach(orderTemplates(this.templates), (t: string) => {
         GridItem() {
           Column({ space: Spacing.s2 }) {
             TemplatePreview({ template: t, previewWidth: 104 })
@@ -513,6 +603,16 @@ export struct PaperSheet {
     }
     .alignItems(HorizontalAlign.Start)
     .width('100%')
+  }
+
+  /** "Lined, A4 portrait": the paper, then the size and orientation the core gives the new page. */
+  private summary(): string {
+    const rm = getContext(this).resourceManager;
+    const orientation = rm.getStringSync(this.pageHeight >= this.pageWidth ? $r('app.string.paper_portrait').id :
+      $r('app.string.paper_landscape').id);
+    const size = paperSizeName(this.pageWidth, this.pageHeight);
+    return size.length > 0 ? rm.getStringSync($r('app.string.paper_summary').id, templateLabel(this.selected), size, orientation) :
+      rm.getStringSync($r('app.string.paper_summary_no_size').id, templateLabel(this.selected), orientation);
   }
 
   @Builder

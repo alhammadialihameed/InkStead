@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { ConfigurationConstant } from '@kit.AbilityKit';
+import { plural } from '../study/StudyText';
 import { LengthMetrics } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { InkPoint, ItemReplay, Peer, PenTool, Rect, ReplaySettings, StrokeView } from 'libinkstead_ohos.so';
@@ -146,6 +147,11 @@ export struct PageCanvas {
   @Prop stampedIds: string[] = [];
 
   @State private selectionCount: number = 0;
+  /** Flow 2, Lasso A3: the count's tag over the selection's top edge, in canvas vp. */
+  @State private tagX: number = 0;
+  @State private tagY: number = 0;
+  @State private tagStrokes: number = 0;
+  @State private tagObjects: number = 0;
   /** The lasso's shape, mirrored from the settings for the selection bar. */
   @State private lassoRect: boolean = false;
   @State private pasteAt: number[] = [];
@@ -321,6 +327,7 @@ export struct PageCanvas {
       }
 
       if (this.selectionCount > 0) {
+        this.countTag()
         this.selectionBar()
       }
       if (this.pasteAt.length === 2) {
@@ -363,12 +370,6 @@ export struct PageCanvas {
   @Builder
   selectionBar() {
     Column({ space: Spacing.s2 }) {
-      Text($r('app.string.selection_count', this.selectionCount))
-        .fontSize(TypeSize.caption)
-        .fontColor(this.c().surface)
-        .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-        .borderRadius(8)
-        .backgroundColor(this.c().onSurface)
       Row({ space: 2 }) {
         // M9: hold and drag the grip to take the selection to the other side of a split view.
         Text('⠿')
@@ -390,10 +391,19 @@ export struct PageCanvas {
         .borderRadius(10)
         .backgroundColor(this.c().surfaceSunken)
         Divider().vertical(true).height(28).color(this.c().outline).margin({ left: 6, right: 6 })
-        this.barAction(IconPaths.scissors, $r('app.string.canvas_cut'), 'selectionCut', () => this.input?.cutSelection())
-        this.barAction(IconPaths.copy, $r('app.string.canvas_copy'), 'selectionCopy', () => this.input?.copySelection())
-        this.barAction(IconPaths.duplicate, $r('app.string.canvas_duplicate'), 'selectionDuplicate',
-          () => this.input?.duplicateSelection())
+        // Each action says what it did, in the prototype's words (flow 2, Lasso).
+        this.barAction(IconPaths.scissors, $r('app.string.canvas_cut'), 'selectionCut', () => {
+          this.input?.cutSelection();
+          this.onToast($r('app.string.canvas_toast_cut'));
+        })
+        this.barAction(IconPaths.copy, $r('app.string.canvas_copy'), 'selectionCopy', () => {
+          this.input?.copySelection();
+          this.onToast($r('app.string.canvas_toast_copied'));
+        })
+        this.barAction(IconPaths.duplicate, $r('app.string.canvas_duplicate'), 'selectionDuplicate', () => {
+          this.input?.duplicateSelection();
+          this.onToast($r('app.string.canvas_toast_duplicated'));
+        })
         Column({ space: 3 }) {
           InkIcon({ path: IconPaths.palette, color: this.c().onSurface, iconSize: 21 })
           Text($r('app.string.canvas_color'))
@@ -409,7 +419,10 @@ export struct PageCanvas {
         .bindMenu(this.colorMenu(), inkMenu())
         .accessibilityText($r('app.string.canvas_color'))
         .id('selectionColor')
-        this.barAction(IconPaths.trash, $r('app.string.delete'), 'selectionDelete', () => this.input?.deleteSelection(), true)
+        this.barAction(IconPaths.trash, $r('app.string.delete'), 'selectionDelete', () => {
+          this.input?.deleteSelection();
+          this.onToast($r('app.string.canvas_toast_deleted'));
+        }, true)
         Column({ space: 3 }) {
           InkIcon({ path: IconPaths.more, color: this.c().onSurface, iconSize: 21 })
           Text($r('app.string.more'))
@@ -439,6 +452,37 @@ export struct PageCanvas {
     .constraintSize({ maxWidth: '96%' })
     // The lasso menu fades in once the pen has lifted (design/motion.md).
     .transition(InkMotion.pop())
+  }
+
+  /** The count as a dark tag over the selection's top edge (flow 2, Lasso A3). */
+  @Builder
+  countTag() {
+    Text(this.tagObjects === 0 ? plural(getContext(this), $r('app.plural.selection_strokes'), this.tagStrokes) :
+      getContext(this).resourceManager.getStringSync($r('app.string.selection_count').id, this.selectionCount))
+      .fontSize(TypeSize.caption)
+      .fontWeight(FontWeights.headline)
+      .fontColor(this.c().surface)
+      .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+      .borderRadius(8)
+      .backgroundColor(this.c().onSurface)
+      .position({ x: this.tagX, y: this.tagY })
+      .markAnchor({ x: '50%', y: '100%' })
+      .hitTestBehavior(HitTestMode.None)
+      .id('selectionCount')
+  }
+
+  /** Over the selection, clear of its rotate handle; under it when the top is too near the page's top. */
+  private placeCountTag(): void {
+    const input = this.input;
+    const box = input?.box;
+    if (input === undefined || box === undefined) {
+      return;
+    }
+    this.tagStrokes = input.selection.strokes.length;
+    this.tagObjects = input.selection.objects.length;
+    this.tagX = (box.x + box.width / 2) * this.viewScale + this.ox;
+    const top = box.y * this.viewScale + this.oy - 34;
+    this.tagY = top > 30 ? top : (box.y + box.height) * this.viewScale + this.oy + 44;
   }
 
   @Builder
@@ -504,15 +548,26 @@ export struct PageCanvas {
   @Builder
   selectionMenu() {
     Menu() {
+      // The prototype's order: Straighten lines, Insert space above, Save as sticker, Add link,
+      // Move to layer; then the app's others.
       MenuItem({ content: $r('app.string.canvas_straighten_lines') })
-        .onClick(() => this.input?.straightenSelection())
+        .onClick(() => {
+          this.input?.straightenSelection();
+          this.onToast($r('app.string.canvas_toast_straightened'));
+        })
         .id('selectionStraighten')
       MenuItem({ content: $r('app.string.canvas_insert_space_above') })
-        .onClick(() => this.input?.insertSpaceAbove(48))
+        .onClick(() => {
+          // As tall as the selection, 48 to 144 pt.
+          const box = this.input?.box;
+          this.input?.insertSpaceAbove(box === undefined ? 48 : Math.max(48, Math.min(144, box.height)));
+          this.onToast($r('app.string.canvas_toast_space_above'));
+        })
       MenuItem({ content: $r('app.string.canvas_save_sticker') })
         .onClick(() => this.onSelectionAction('sticker'))
       MenuItem({ content: $r('app.string.canvas_add_link') })
         .onClick(() => this.onSelectionAction('link'))
+      MenuItem({ content: $r('app.string.canvas_move_to_layer'), builder: (): void => this.layerMenu() })
       MenuItem({ content: $r('app.string.study_make_flashcard') })
         .onClick(() => this.onSelectionAction('flashcard'))
         .id('selectionFlashcard')
@@ -525,7 +580,6 @@ export struct PageCanvas {
       }
       MenuItem({ content: $r('app.string.canvas_arrange'), builder: (): void => this.arrangeMenu() })
       MenuItem({ content: $r('app.string.canvas_align'), builder: (): void => this.alignMenu() })
-      MenuItem({ content: $r('app.string.canvas_move_to_layer'), builder: (): void => this.layerMenu() })
       MenuItemGroup() {
         MenuItem({ content: $r('app.string.canvas_group') })
           .onClick(() => this.input?.groupSelection())
@@ -589,7 +643,13 @@ export struct PageCanvas {
       ForEach(this.layerList, (l: LayerInfo) => {
         MenuItem({ content: l.name })
           .enabled(!l.locked)
-          .onClick(() => this.input?.moveSelectionToLayer(l.id))
+          .onClick(() => {
+            this.input?.moveSelectionToLayer(l.id);
+            // "Moved to layer 2": the layer's place from the bottom.
+            const n = this.layerList.slice().sort((a: LayerInfo, b: LayerInfo) => a.order < b.order ? -1 : a.order > b.order ? 1 : 0)
+              .findIndex((x: LayerInfo) => x.id === l.id) + 1;
+            this.onToast($r('app.string.canvas_toast_moved_to_layer', n));
+          })
       }, (l: LayerInfo) => l.id)
     }
   }
@@ -741,6 +801,7 @@ export struct PageCanvas {
   private selectionChanged(): void {
     const input = this.input;
     this.selectionCount = input === undefined ? 0 : input.selection.strokes.length + input.selection.objects.length;
+    this.placeCountTag();
     this.redrawWet();
     this.onStateChanged();
   }

@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkDropdownMenu
@@ -84,6 +85,8 @@ class SelectionActions(
     val onFlashcard: (() -> Unit)? = null,
     /** "Occlusion card" from the lasso (LRN-07). */
     val onOcclusion: (() -> Unit)? = null,
+    /** "Share as image" (flow 2, Lasso A2): the selected ink as a picture to the share sheet. */
+    val onShareImage: (() -> Unit)? = null,
 )
 
 /**
@@ -106,27 +109,19 @@ fun CanvasSelectionBar(
     var menu by remember { mutableStateOf<String?>(null) }
     var more by remember { mutableStateOf(false) }
     val doneLabel = stringResource(R.string.done)
+    val countText = stringResource(R.string.selection_count, count) +
+        (if (lockedSkipped > 0) ", " + stringResource(R.string.cv_locked_skipped, lockedSkipped) else "")
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-        if (more) {
-            MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })
-        } else {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(ink.onSurface)
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-            ) {
-                Text(stringResource(R.string.selection_count, count), style = MaterialTheme.typography.labelMedium, color = ink.surface)
-                if (lockedSkipped > 0) {
-                    Text(stringResource(R.string.cv_locked_skipped, lockedSkipped), style = MaterialTheme.typography.labelSmall, color = ink.surface)
-                }
-            }
-        }
+        // The count is a tag over the selection itself (the screen draws it); More opens above the bar.
+        if (more) MoreActions(canvas, state, pages, currentPage, actions, onClose = { more = false })
         CvCard(
             modifier = Modifier
                 .testTag("selectionBar")
-                .semantics { customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(doneLabel) { actions.onDone(); true }) },
+                .semantics {
+                    // TalkBack still hears the count on the bar; the tag over the selection is for the eye.
+                    stateDescription = countText
+                    customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(doneLabel) { actions.onDone(); true })
+                },
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -204,13 +199,17 @@ private fun MoreActions(
     val ink = LocalInkColors.current
     var sub by remember { mutableStateOf<String?>(null) }
     val rows = buildList<Pair<Int, () -> Unit>> {
+        // The prototype's two columns first: Straighten lines, Insert space above, Convert to
+        // shapes, Save as sticker, Add link, Move to layer, Share as image; then the app's others.
         add(R.string.cv_straighten_lines to { canvas.straighten() })
+        add(R.string.cv_insert_space_above to { canvas.insertSpaceAbove() })
         add(R.string.cv_convert_to_shapes to { canvas.convertToShapes() })
-        actions.onFlashcard?.let { add(R.string.study_make_flashcard to it) }
-        actions.onOcclusion?.let { add(R.string.study_occlusion_card to it) }
         add(R.string.cv_save_as_sticker to actions.onMakeSticker)
         add(R.string.cv_add_link to actions.onLink)
         if (state.layers.count { !it.isDeleted } > 1) add(R.string.cv_move_to_layer to { sub = "layer" })
+        actions.onShareImage?.let { add(R.string.cv_share_as_image to it) }
+        actions.onFlashcard?.let { add(R.string.study_make_flashcard to it) }
+        actions.onOcclusion?.let { add(R.string.study_occlusion_card to it) }
         if (pages.size > 1) add(R.string.cv_move_to_page to { sub = "page" })
         add(R.string.cv_arrange to { sub = "arrange" })
         actions.onEditText?.let { add(R.string.cv_edit_text to it) }
@@ -515,4 +514,9 @@ fun noticeText(context: Context, notice: CanvasNotice, count: Int): String = whe
     CanvasNotice.Scribbled -> context.getString(R.string.cv_notice_scribbled)
     CanvasNotice.ShapesConverted -> context.resources.getQuantityString(R.plurals.cv_notice_shapes_converted, count, count)
     CanvasNotice.NoShape -> context.getString(R.string.cv_notice_no_shape)
+    CanvasNotice.Cut -> context.getString(R.string.cv_notice_cut)
+    CanvasNotice.Duplicated -> context.getString(R.string.cv_notice_duplicated)
+    CanvasNotice.Straightened -> context.getString(R.string.cv_notice_straightened)
+    CanvasNotice.MovedToLayer -> context.getString(R.string.cv_notice_moved_to_layer, count)
+    CanvasNotice.SpaceAbove -> context.getString(R.string.cv_notice_space_above)
 }

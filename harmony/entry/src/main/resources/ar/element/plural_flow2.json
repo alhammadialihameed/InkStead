@@ -1,0 +1,91 @@
+{
+  "plural": [
+    {
+      "name": "selection_strokes",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا خطوط"
+        },
+        {
+          "quantity": "one",
+          "value": "خط واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "خطان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d خطوط"
+        },
+        {
+          "quantity": "many",
+          "value": "%d خطًا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d خط"
+        }
+      ]
+    },
+    {
+      "name": "pages_count",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا صفحات"
+        },
+        {
+          "quantity": "one",
+          "value": "صفحة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "صفحتان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d صفحات"
+        },
+        {
+          "quantity": "many",
+          "value": "%d صفحة"
+        },
+        {
+          "quantity": "other",
+          "value": "%d صفحة"
+        }
+      ]
+    },
+    {
+      "name": "pages_grouped",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا صفحات"
+        },
+        {
+          "quantity": "one",
+          "value": "صفحة واحدة، مجمّعة تحت عناوينك"
+        },
+        {
+          "quantity": "two",
+          "value": "صفحتان، مجمّعتان تحت عناوينك"
+        },
+        {
+          "quantity": "few",
+          "value": "%d صفحات، مجمّعة تحت عناوينك"
+        },
+        {
+          "quantity": "many",
+          "value": "%d صفحة، مجمّعة تحت عناوينك"
+        },
+        {
+          "quantity": "other",
+          "value": "%d صفحة، مجمّعة تحت عناوينك"
+        }
+      ]
+    }
+  ]
+}

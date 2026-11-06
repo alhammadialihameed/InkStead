@@ -1,0 +1,43 @@
+{
+  "plural": [
+    {
+      "name": "selection_strokes",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d stroke"
+        },
+        {
+          "quantity": "other",
+          "value": "%d strokes"
+        }
+      ]
+    },
+    {
+      "name": "pages_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d page"
+        },
+        {
+          "quantity": "other",
+          "value": "%d pages"
+        }
+      ]
+    },
+    {
+      "name": "pages_grouped",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d page, grouped by your headings"
+        },
+        {
+          "quantity": "other",
+          "value": "%d pages, grouped by your headings"
+        }
+      ]
+    }
+  ]
+}

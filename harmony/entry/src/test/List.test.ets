@@ -49,6 +49,7 @@ import sampleNotebookTest from './SampleNotebook.test';
 import settingsSearchTest from './SettingsSearch.test';
 import settingsChoicesTest from './SettingsChoices.test';
 import onboardingTest from './Onboarding.test';
+import editorFlow2Test from './EditorFlow2.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -100,4 +101,5 @@ export default function testsuite() {
   settingsSearchTest();
   settingsChoicesTest();
   onboardingTest();
+  editorFlow2Test();
 }
