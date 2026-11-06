@@ -3,6 +3,13 @@
 package org.inkstead.app.study
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,7 +59,6 @@ import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
-import org.inkstead.app.knowledge.KbChip
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -64,29 +70,20 @@ import kotlin.math.roundToInt
  */
 
 @Composable
-fun StudyStatsView(repository: InkRepository, modifier: Modifier = Modifier) {
+fun StudyStatsView(repository: InkRepository, days: Int, deck: String, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
-    var days by remember { mutableIntStateOf(30) }
-    var deck by remember { mutableStateOf("") }
     var stats by remember { mutableStateOf(StudyStatsInfo()) }
-    var decks by remember { mutableStateOf<List<DeckInfo>>(emptyList()) }
     var trained by remember { mutableStateOf<TrainedPreset?>(null) }
     // Time with the study timer (LRN-09 step 8).
     var time by remember { mutableStateOf(TimerStatsInfo()) }
-    var deckMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(days, deck, repository.revision, repository.settingsRevision) {
         val now = System.currentTimeMillis()
-        val (s, d, t) = repository.studying {
-            Triple(
-                runCatching { stats(deck, days, now) }.getOrDefault(StudyStatsInfo()),
-                runCatching { overview(now).decks }.getOrDefault(emptyList()),
-                runCatching { trainedPreset() }.getOrNull(),
-            )
+        val (s, t) = repository.studying {
+            runCatching { stats(deck, days, now) }.getOrDefault(StudyStatsInfo()) to runCatching { trainedPreset() }.getOrNull()
         }
         stats = s
-        decks = d
         trained = t
         time = repository.studying { runCatching { timerStats(days, now) }.getOrDefault(TimerStatsInfo()) }
     }
@@ -95,27 +92,6 @@ fun StudyStatsView(repository: InkRepository, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.s6).testTag("studyStats"),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            for ((value, name) in listOf(7 to R.string.study_7_days, 30 to R.string.study_30_days, 365 to R.string.study_year)) {
-                KbChip(stringResource(name), selected = days == value, tag = "studyDays$value") { days = value }
-            }
-            Box(Modifier.weight(1f))
-            Box {
-                KbChip(if (deck.isEmpty()) stringResource(R.string.study_all_decks) else StudyFormat.deckTitle(deck), icon = R.drawable.ic_sliders, tag = "studyStatsDeck") { deckMenu = true }
-                InkDropdownMenu(expanded = deckMenu, onDismissRequest = { deckMenu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.study_all_decks)) }, onClick = {
-                        deck = ""
-                        deckMenu = false
-                    })
-                    for (d in decks) {
-                        DropdownMenuItem(text = { Text(StudyFormat.deckTitle(d.deck)) }, onClick = {
-                            deck = d.deck
-                            deckMenu = false
-                        })
-                    }
-                }
-            }
-        }
         val s = stats
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val columns = if (maxWidth > 720.dp) 4 else 2
@@ -143,12 +119,13 @@ fun StudyStatsView(repository: InkRepository, modifier: Modifier = Modifier) {
                 Text(stringResource(R.string.study_study_days), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
                 HeatLegend()
             }
-            Heatmap(s.heatmap, Modifier.fillMaxWidth().height(15.dp * 7))
+            StudyDays(s.heatmap, s.heatmapStart)
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val wide = maxWidth > 600.dp
             val reviews: @Composable (Modifier) -> Unit = { m -> ReviewsChart(s, m) }
-            val forecast: @Composable (Modifier) -> Unit = { m -> ForecastChart(s.forecast, m) }
+            // The forecast follows the range: the next 7 or 30 days.
+            val forecast: @Composable (Modifier) -> Unit = { m -> ForecastChart(s.forecast.take(days), days, m) }
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s4)) {
                     reviews(Modifier.weight(1f))
@@ -183,6 +160,57 @@ fun StudyStatsView(repository: InkRepository, modifier: Modifier = Modifier) {
     }
 }
 
+
+/**
+ * The deck filter and the range, "All decks" and 7 days / 30 days: at the end of the row of the
+ * Decks and Statistics tabs, as in the prototype.
+ */
+@Composable
+fun StatsControls(days: Int, onDays: (Int) -> Unit, deck: String, decks: List<DeckInfo>, onDeck: (String) -> Unit) {
+    val ink = LocalInkColors.current
+    var deckMenu by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        Box {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(Radius.m))
+                    .clickable(role = Role.Button) { deckMenu = true }
+                    .padding(horizontal = Spacing.s2)
+                    .testTag("studyStatsDeck"),
+            ) {
+                Text(
+                    if (deck.isEmpty()) stringResource(R.string.study_all_decks) else StudyFormat.deckTitle(deck),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ink.onSurfaceMuted,
+                    maxLines = 1,
+                )
+                Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(14.dp))
+            }
+            InkDropdownMenu(expanded = deckMenu, onDismissRequest = { deckMenu = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.study_all_decks)) }, onClick = {
+                    onDeck("")
+                    deckMenu = false
+                })
+                for (d in decks) {
+                    DropdownMenuItem(text = { Text(StudyFormat.deckTitle(d.deck)) }, onClick = {
+                        onDeck(d.deck)
+                        deckMenu = false
+                    })
+                }
+            }
+        }
+        StudySegments(
+            options = listOf(stringResource(R.string.study_7_days), stringResource(R.string.study_30_days)),
+            selected = StatsMath.ranges.indexOf(days),
+            onSelect = { onDays(StatsMath.ranges[it]) },
+            tags = StatsMath.ranges.map { "studyDays$it" },
+        )
+    }
+}
+
 @Composable
 private fun Tile(title: String, value: String, note: String, modifier: Modifier) {
     val ink = LocalInkColors.current
@@ -209,21 +237,24 @@ private fun ReviewsChart(s: StudyStatsInfo, modifier: Modifier) {
             lower = s.rightPerDay,
             upperColor = ink.accent.copy(alpha = 0.35f),
             lowerColor = ink.accent,
+            // Today is marked, in the highlighter's yellow.
+            lastColor = StudyColors.today,
+            label = reviewsLabel(s),
         )
         DayAxis(listOf(-(n - 1), -(n / 2), 0))
     }
 }
 
 @Composable
-private fun ForecastChart(forecast: List<Int>, modifier: Modifier) {
+private fun ForecastChart(forecast: List<Int>, days: Int, modifier: Modifier) {
     val ink = LocalInkColors.current
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = modifier.studyCard()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.study_next_30), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
+            Text(stringResource(if (days == 7) R.string.study_next_7 else R.string.study_next_30), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
             Text(stringResource(R.string.study_cards_due), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
         }
-        Bars(forecast, null, ink.accent.copy(alpha = 0.45f), ink.accent.copy(alpha = 0.45f), firstColor = StudyColors.today)
-        DayAxis(listOf(0, 14, 29))
+        Bars(forecast, null, ink.accent.copy(alpha = 0.45f), ink.accent.copy(alpha = 0.45f), firstColor = StudyColors.today, label = forecastLabel(forecast))
+        DayAxis(listOf(0, (days - 1) / 2, days - 1))
     }
 }
 
@@ -238,7 +269,7 @@ private fun StudyTimeCard(t: TimerStatsInfo) {
         }
         // Oldest day first, as the reviews chart; today is the last bar.
         val n = t.minutesPerDay.size.coerceAtLeast(1)
-        Bars(t.minutesPerDay, null, ink.accent.copy(alpha = 0.7f), ink.accent.copy(alpha = 0.7f))
+        Bars(t.minutesPerDay, null, ink.accent.copy(alpha = 0.7f), ink.accent.copy(alpha = 0.7f), label = pluralStringResource(R.plurals.timer_minutes_blocks, t.blocks, t.minutes, t.blocks))
         DayAxis(listOf(-(n - 1), -(n / 2), 0))
         val top = t.subjects.maxOfOrNull { it.minutes }?.coerceAtLeast(1) ?: 1
         for (subject in t.subjects.sortedByDescending { it.minutes }.take(5)) {
@@ -268,12 +299,23 @@ private fun Legend(color: Color, text: String) {
     }
 }
 
-/** Bars from the start edge; [lower] is drawn over the bottom of each bar in [lowerColor]. */
+/**
+ * Bars from the start edge; [lower] is drawn over the bottom of each bar in [lowerColor]. The
+ * first or last bar can stand out ([firstColor], [lastColor]); [label] reads the chart out.
+ */
 @Composable
-private fun Bars(values: List<Int>, lower: List<Int>?, upperColor: Color, lowerColor: Color, firstColor: Color? = null) {
+private fun Bars(
+    values: List<Int>,
+    lower: List<Int>?,
+    upperColor: Color,
+    lowerColor: Color,
+    firstColor: Color? = null,
+    lastColor: Color? = null,
+    label: String = "",
+) {
     val ink = LocalInkColors.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Canvas(Modifier.fillMaxWidth().height(160.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(160.dp).clearAndSetSemantics { contentDescription = label }) {
         if (values.isEmpty()) return@Canvas
         val top = (values.maxOrNull() ?: 0).coerceAtLeast(1)
         val step = size.width / values.size
@@ -282,12 +324,60 @@ private fun Bars(values: List<Int>, lower: List<Int>?, upperColor: Color, lowerC
         values.forEachIndexed { i, v ->
             val x = (if (rtl) size.width - (i + 1) * step else i * step) + (step - bar) / 2
             val h = size.height * v / top
-            val color = if (i == 0 && firstColor != null) firstColor else upperColor
-            if (h > 0f) drawRoundRect(color, Offset(x, size.height - h), Size(bar, h), CornerRadius(2f))
+            val marked = when {
+                i == 0 && firstColor != null -> firstColor
+                i == values.lastIndex && lastColor != null -> lastColor
+                else -> null
+            }
+            if (h > 0f) drawRoundRect(marked ?: upperColor, Offset(x, size.height - h), Size(bar, h), CornerRadius(2f))
             val low = lower?.getOrNull(i) ?: 0
-            if (lower != null && low > 0) {
+            if (lower != null && low > 0 && marked == null) {
                 val lh = size.height * low / top
                 drawRoundRect(lowerColor, Offset(x, size.height - lh), Size(bar, lh), CornerRadius(2f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun reviewsLabel(s: StudyStatsInfo): String {
+    val t = StatsMath.reviewTotals(s.rightPerDay, s.againPerDay)
+    return stringResource(R.string.study_reviews_chart, s.rightPerDay.size, t.right, t.again, s.rightPerDay.lastOrNull()?.plus(s.againPerDay.lastOrNull() ?: 0) ?: 0)
+}
+
+@Composable
+private fun forecastLabel(forecast: List<Int>): String {
+    val f = StatsMath.forecastTotals(forecast)
+    return stringResource(R.string.study_forecast_chart, forecast.size, f.cards, forecast.firstOrNull() ?: 0)
+}
+
+/**
+ * The study days of the year: a square a day in columns of a week, as wide as the card, with
+ * every other month named under it (flow 6 "Stats" A1).
+ */
+@Composable
+private fun StudyDays(counts: List<Int>, start: String) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val first = remember(start, counts.size) { StatsMath.heatStart(start, counts.size, LocalDate.now()) }
+    val months = remember(first, counts.size) { StatsMath.monthStarts(first, counts.size) }
+    val format = remember { DateTimeFormatter.ofPattern("LLL", StudyFormat.locale(context)) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cols = ((counts.size + 6) / 7).coerceAtLeast(1)
+        val gap = 3.dp
+        val side = ((maxWidth - gap * (cols - 1)) / cols).coerceIn(6.dp, 18.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Heatmap(counts, Modifier.width((side + gap) * cols - gap).height(side * 7 + gap * 6))
+            Box(Modifier.fillMaxWidth().height(16.dp).clearAndSetSemantics {}) {
+                for ((col, month) in months) {
+                    Text(
+                        month.format(format),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ink.onSurfaceMuted,
+                        maxLines = 1,
+                        modifier = Modifier.offset(x = (side + gap) * col),
+                    )
+                }
             }
         }
     }

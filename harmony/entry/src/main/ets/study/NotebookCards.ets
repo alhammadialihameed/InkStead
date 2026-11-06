@@ -3,6 +3,7 @@
 import {
   InkPoint,
   InkSelection,
+  LibraryItem,
   InkSide,
   OcclusionMask,
   PageCardMark,
@@ -11,6 +12,7 @@ import {
   WrittenStroke
 } from 'libinkstead_ohos.so';
 import { errorText } from '../core/CoreBridge';
+import { LibraryApi } from '../core/LibraryApi';
 import { Study } from './StudyCore';
 
 // M7 in the notebook (flow 6 "Make" and "Tape"): a lasso becomes a flashcard (LRN-06) or an
@@ -174,6 +176,11 @@ export class NotebookCards {
   occlusion: OcclusionDraft | undefined = undefined;
   quickMade: number = 0;
   pageMarks: PageCardMark[] = [];
+  /**
+   * "Lasso picks cards" (flow 6 "Make" A1): while on, each lasso goes straight to the card panel,
+   * the question first, then the answer when the panel asks for one.
+   */
+  picking: boolean = false;
   private study: Study;
   private host: CardsHost;
 
@@ -231,6 +238,15 @@ export class NotebookCards {
     this.draft = d;
     this.host.clearSelection();
     return true;
+  }
+
+  /** A lasso just made: hands it to the panel. True when it was taken. */
+  lassoMade(): boolean {
+    if (this.draft !== undefined) {
+      this.lassoForCard();
+      return true;
+    }
+    return this.picking ? this.startFlashcard() : false;
   }
 
   /** Quick mode from the panel: every two lassos make a card. */
@@ -433,4 +449,60 @@ export class NotebookCards {
     }
     return blocks.length;
   }
+}
+
+/** "Make cards" on the Study overview: the next notebook that opens starts with the lasso picking cards. */
+export class CardPicking {
+  static pendingPath: string | undefined = undefined;
+
+  /** True once, when [path] is the notebook "Make cards" opened. */
+  static take(path: string): boolean {
+    if (CardPicking.pendingPath !== path) {
+      return false;
+    }
+    CardPicking.pendingPath = undefined;
+    return true;
+  }
+}
+
+/**
+ * The notebook "Make cards" opens: the last one opened, else the first one found in the library
+ * (folders a few levels deep), else undefined.
+ */
+export function notebookForCards(api: LibraryApi): LibraryItem | undefined {
+  try {
+    const recent = api.recent(20).find((i: LibraryItem) => i.kind === 'notebook');
+    if (recent !== undefined) {
+      return recent;
+    }
+  } catch (e) {
+    // Fall back to the folders.
+  }
+  const folders: string[] = [''];
+  const depths: number[] = [0];
+  let seen = 0;
+  while (folders.length > 0 && seen < 500) {
+    const folder = folders.shift() as string;
+    const depth = depths.shift() as number;
+    let items: LibraryItem[] = [];
+    try {
+      items = api.list(folder, { field: 'name', ascending: true, foldersFirst: true });
+    } catch (e) {
+      items = [];
+    }
+    seen += items.length;
+    const nb = items.find((i: LibraryItem) => i.kind === 'notebook');
+    if (nb !== undefined) {
+      return nb;
+    }
+    if (depth < 3) {
+      for (const i of items) {
+        if (i.kind === 'folder' && !i.name.startsWith('.')) {
+          folders.push(i.path);
+          depths.push(depth + 1);
+        }
+      }
+    }
+  }
+  return undefined;
 }

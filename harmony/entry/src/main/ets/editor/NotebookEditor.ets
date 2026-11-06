@@ -62,6 +62,7 @@ import { concerns } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
+import { KIcons } from '../knowledge/KnowledgeIcons';
 import { InkMotion, InkPen } from '../design/Motion';
 import { ReadingFont } from '../design/ReadingFont';
 import { InkBlockScratch } from '../inkblock/InkBlockScratch';
@@ -105,7 +106,7 @@ import {
 import { formatDateTime, lastSegment } from '../common/Format';
 import { Announcer } from '../common/Accessibility';
 import { FlashcardPanel } from '../study/FlashcardPanel';
-import { CardDraft, NotebookCards, OcclusionDraft } from '../study/NotebookCards';
+import { CardDraft, CardPicking, NotebookCards, OcclusionDraft } from '../study/NotebookCards';
 import { OcclusionEditor } from '../study/OcclusionEditor';
 import { Study } from '../study/StudyCore';
 import { plural } from '../study/StudyText';
@@ -190,6 +191,10 @@ export struct NotebookEditor {
   @State loaded: boolean = false;
   /** Flashcards from the lasso and occlusion cards (LRN-06, LRN-07). */
   @State cards: NotebookCards | undefined = undefined;
+  /** "Lasso picks cards" (flow 6, Make A1): each lasso goes straight to the card panel. */
+  @State cardPicking: boolean = false;
+  /** "Peel all" on the tape card: every strip on the page is peeled. */
+  @State tapePeeled: boolean = false;
   @State occlusionShown: boolean = false;
   /** Focus mode (LRN-10): the title bar and the page panel go away; the pens stay. */
   @StorageProp(FOCUS_KEY) focus: boolean = false;
@@ -321,6 +326,10 @@ export struct NotebookEditor {
     this.syncState();
     this.reloadPresets();
     this.initAudio();
+    // Flow 6: "Make cards" on the Study overview opens the notebook with the lasso picking cards.
+    if (CardPicking.take(this.notebookPath)) {
+      this.pickCards(true);
+    }
     if (jump !== undefined && jump.rec.length > 0) {
       this.toggleAudioPanel();
       this.openRecording(jump.rec, jump.atMs);
@@ -985,6 +994,12 @@ export struct NotebookEditor {
                 })
             }
 
+            // Flow 6, Tape A2: with the tape out, the page's strips and what to do with them.
+            if (this.cards !== undefined && this.tool === 'tape' && !this.readMode && !this.focus &&
+              this.breakpoint !== Breakpoints.SM && this.cards.tapeStrips() > 0) {
+              this.tapeCard(this.cards.tapeStrips())
+            }
+
             if (this.cards !== undefined && this.cards.draft !== undefined && this.breakpoint === Breakpoints.SM) {
               Column() {
                 this.flashcardPanel(this.cards as NotebookCards, this.cards.draft as CardDraft)
@@ -1185,6 +1200,113 @@ export struct NotebookEditor {
     })
   }
 
+  /** "Lasso picks cards": a pill in the title bar, tinted while the lasso picks cards. */
+  @Builder
+  lassoPicksButton() {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      Row({ space: 6 }) {
+        InkIcon({
+          path: IconPaths.lasso,
+          color: this.cardPicking ? this.c().onAccentContainer : this.c().onSurface,
+          iconSize: 18
+        })
+        Text($r('app.string.study_lasso_picks'))
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.cardPicking ? this.c().onAccentContainer : this.c().onSurface)
+          .maxLines(1)
+      }
+    }
+    .height(40)
+    .padding({ left: 12, right: 12 })
+    .borderRadius(10)
+    .backgroundColor(this.cardPicking ? this.c().accentContainer : Color.Transparent)
+    .accessibilityRole(AccessibilityRoleType.TOGGLER)
+    .accessibilityChecked(this.cardPicking)
+    .onClick(() => this.pickCards(!this.cardPicking))
+    .id('lassoPicksCards')
+  }
+
+  /**
+   * The card beside the page while the tape tool is out (flow 6 "Tape" A2): how many strips the
+   * page has, what they are for, "Make N occlusion cards" and "Peel all".
+   */
+  @Builder
+  tapeCard(strips: number) {
+    Row({ space: 14 }) {
+      Stack() {
+        InkIcon({ path: KIcons.cards, color: this.c().onSurface, iconSize: 18 })
+      }
+      .width(36)
+      .height(36)
+      .borderRadius(10)
+      .backgroundColor(this.c().warningContainer)
+
+      Column({ space: Spacing.s3 }) {
+        Column({ space: 4 }) {
+          Text(plural(getContext(this), $r('app.plural.study_tape_strips'), strips))
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+            .accessibilityRole(AccessibilityRoleType.TITLE_BAR)
+          Text($r('app.string.study_tape_line'))
+            .fontSize(TypeSize.caption)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        .alignItems(HorizontalAlign.Start)
+
+        Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s2), cross: LengthMetrics.vp(Spacing.s2) } }) {
+          Button() {
+            Row({ space: 7 }) {
+              InkIcon({ path: KIcons.cards, color: this.c().onAccent, iconSize: 16 })
+              Text(plural(getContext(this), $r('app.plural.study_make_occlusion'), strips))
+                .fontSize(TypeSize.subhead)
+                .fontWeight(FontWeights.headline)
+                .fontColor(this.c().onAccent)
+                .maxLines(1)
+            }
+          }
+          .type(ButtonType.Normal)
+          .height(40)
+          .padding({ left: 14, right: 14 })
+          .borderRadius(11)
+          .backgroundColor(this.c().accent)
+          .onClick(() => this.cardsFromTape())
+          .id('tapeMakeCards')
+
+          Button($r('app.string.study_peel_all'), { type: ButtonType.Normal })
+            .height(40)
+            .padding({ left: 14, right: 14 })
+            .borderRadius(11)
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+            .backgroundColor(this.c().surfaceRaised)
+            .border({ width: 1, color: this.c().outline, radius: 11 })
+            .onClick(() => {
+              // Peels every strip, or covers them all again once they are all peeled.
+              this.tapePeeled = !this.tapePeeled;
+              this.setAllTape(this.tapePeeled);
+            })
+            .id('tapePeelAll')
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+    }
+    .alignItems(VerticalAlign.Top)
+    .width(380)
+    .padding(Spacing.s4)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline, radius: Radius.l })
+    .shadow({ radius: 10, color: '#14000000', offsetY: 2 })
+    .position({ x: '100%', y: 0 })
+    .markAnchor({ x: '100%', y: 0 })
+    .margin({ top: Spacing.s4, right: Spacing.s4 })
+    .zIndex(2)
+    .id('tapeCard')
+  }
+
   @Builder
   occlusionCover() {
     Stack() {
@@ -1210,11 +1332,34 @@ export struct NotebookEditor {
 
   // Flashcards from the page (LRN-06, LRN-07)
 
-  /** A lasso made while the flashcard panel waits for one: the answer, or in quick mode a question. */
+  /** "Lasso picks cards" on or off; on, the lasso is picked and says so. */
+  private pickCards(on: boolean): void {
+    this.cardPicking = on;
+    if (this.cards !== undefined) {
+      this.cards.picking = on;
+    }
+    if (on) {
+      if (this.tool !== 'lasso') {
+        this.pickTool('lasso');
+      }
+      this.toast($r('app.string.study_lasso_on'));
+    }
+  }
+
+  /**
+   * A lasso made while the flashcard panel waits for one: the answer, or in quick mode a question;
+   * with "Lasso picks cards" on, a lasso without the panel is a new card's question.
+   */
   private lassoForCard(): void {
     const cards = this.cards;
     const input = this.handle.input;
-    if (cards === undefined || cards.draft === undefined || input === undefined || !input.hasSelection()) {
+    if (cards === undefined || input === undefined || !input.hasSelection()) {
+      return;
+    }
+    if (cards.draft === undefined) {
+      if (this.cardPicking && cards.startFlashcard()) {
+        this.applyCardMarks();
+      }
       return;
     }
     if (cards.lassoForCard()) {
@@ -1311,6 +1456,9 @@ export struct NotebookEditor {
       }
       if (this.plannerDate.length > 0) {
         this.barButton(IconPaths.today, $r('app.string.planner_today'), 'plannerToday', () => this.plannerToday())
+      }
+      if (this.cards !== undefined && this.breakpoint !== Breakpoints.SM && !this.readMode) {
+        this.lassoPicksButton()
       }
       this.barButton(IconPaths.undo, $r('app.string.undo'), 'undo', () => this.undo())
       this.barButton(IconPaths.redo, $r('app.string.redo'), 'redo', () => this.redo())
@@ -1528,6 +1676,12 @@ export struct NotebookEditor {
           .onClick(() => this.setAllTape(true))
         MenuItem({ content: $r('app.string.tape_hide_all') })
           .onClick(() => this.setAllTape(false))
+        // On a phone "Lasso picks cards" is here; a tablet has it in the bar.
+        if (this.cards !== undefined && this.breakpoint === Breakpoints.SM) {
+          MenuItem({ content: $r('app.string.study_lasso_picks') })
+            .selected(this.cardPicking)
+            .onClick(() => this.pickCards(!this.cardPicking))
+        }
         if (this.cards !== undefined && this.cards.pageCards() > 0) {
           MenuItem({ content: plural(getContext(this), $r('app.plural.study_page_cards'), this.cards.pageCards()) })
             .enabled(false)

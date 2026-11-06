@@ -23,10 +23,11 @@ import { StudyTimer } from './StudyTimer';
 import { emptyOverview, shelfOf, Study, waitingToday } from './StudyCore';
 import { DECK_FOLDER, deckName, deckTitle, firstLine, lastN, minutesFor, newDeckText, StudyColors, withAlpha } from './StudyFormat';
 import { CountLegend, DeckTile, GoalCard, HeatmapCard, StreakChip, WeekCard } from './StudyPieces';
-import { StudyStatsView } from './StudyStatsView';
+import { StatsControls, StudyStatsView } from './StudyStatsView';
+import { CardPicking, notebookForCards } from './NotebookCards';
 import { LeaveFocusButton, StudyTimerOverlay } from './StudyTimerViews';
 import { plural, str, strArgs, studyLocale, whenDue } from './StudyText';
-import { ComfortTintLayer, inkCover, inkSheet } from '../design/SheetStyle';
+import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
 
 class UpNext {
   card: StudyCard;
@@ -71,6 +72,9 @@ export struct StudyView {
   @State months: number[] = [];
   @State msPerCard: number = 0;
   @State tab: number = 0;
+  // The statistics' range and deck, set in the header row beside the tabs.
+  @State statsDays: number = 30;
+  @State statsDeck: string = '';
   @State naming: boolean = false;
   @State sessionShown: boolean = false;
   @State session: ReviewModel | undefined = undefined;
@@ -135,7 +139,7 @@ export struct StudyView {
       Column() {
         this.header()
         if (this.tab === 1) {
-          StudyStatsView({ reloadKey: this.statsKey }).layoutWeight(1)
+          StudyStatsView({ reloadKey: this.statsKey, days: this.statsDays, deck: this.statsDeck }).layoutWeight(1)
         } else if (!this.loaded) {
           Blank().layoutWeight(1)
         } else if (this.overview.decks.length === 0) {
@@ -229,6 +233,13 @@ export struct StudyView {
           onOpen: (path: string, line: number) => {
             this.sessionShown = false;
             this.onOpenHit(path, line);
+          },
+          onMissed: (cards: StudyCard[]) => {
+            const r = (this.session as ReviewModel).request;
+            const m = new ReviewModel(Study.of(getContext(this)), new StudyRequest(r.deck, r.title, true, cards),
+              () => Date.now());
+            m.start();
+            this.session = m;
           }
         })
       }
@@ -291,6 +302,21 @@ export struct StudyView {
       .padding(3)
       .backgroundColor(this.c().surfaceSunken)
       .borderRadius(12)
+
+      Blank()
+      if (this.tab === 1) {
+        StatsControls({
+          days: this.statsDays,
+          deck: this.statsDeck,
+          decks: this.overview.decks,
+          onDays: (d: number) => {
+            this.statsDays = d;
+          },
+          onDeck: (d: string) => {
+            this.statsDeck = d;
+          }
+        })
+      }
     }
     .width('100%')
     .padding(edges(Spacing.s6, Spacing.s6, Spacing.s4, Spacing.s2))
@@ -435,18 +461,23 @@ export struct StudyView {
       Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s3), cross: LengthMetrics.vp(Spacing.s2) } }) {
         this.startButton($r('app.string.study_start'), 'studyStart', 40)
         this.actionButton($r('app.string.timer_study_timer'), KIcons.timer, 'studyTimer', () => StudyTimer.start('focus', ''))
-        if (this.overview.decks.length > 0) {
-          this.actionButton($r('app.string.study_quiz'), KIcons.checklist, 'studyQuiz', () => {
-            this.quizSetupShown = true;
-          })
-        }
-        this.actionButton($r('app.string.study_new_deck'), IconPaths.plus, 'studyNewDeck', () => {
-          this.naming = true;
-        })
+        this.actionButton($r('app.string.study_make_cards'), IconPaths.lasso, 'studyMakeCards', () => this.makeCards())
         if (waitingToday(this.overview) === 0) {
           this.actionButton($r('app.string.study_practice_more'), KIcons.repeat, 'studyPractice',
             () => this.startSession('', str(getContext(this), $r('app.string.study_practice')), true))
         }
+        // Quiz and New deck stay a tap away, in More.
+        Button() {
+          InkIcon({ path: IconPaths.more, color: this.c().onSurface, iconSize: 16 })
+        }
+        .type(ButtonType.Normal)
+        .width(40)
+        .height(40)
+        .backgroundColor(this.c().surfaceRaised)
+        .border({ width: 1, color: this.c().outline, radius: 11 })
+        .accessibilityText($r('app.string.study_more_actions'))
+        .bindMenu(this.moreMenu(), inkMenu())
+        .id('studyMoreActions')
       }
 
       if (this.upNext.length > 0) {
@@ -506,6 +537,38 @@ export struct StudyView {
       HeatmapCard({ counts: this.months, heading: $r('app.string.study_last_3_months') })
     }
     .width('100%')
+  }
+
+  @Builder
+  moreMenu() {
+    Menu() {
+      if (this.overview.decks.length > 0) {
+        MenuItem({ content: $r('app.string.study_quiz') })
+          .onClick(() => {
+            this.quizSetupShown = true;
+          })
+          .id('studyQuiz')
+      }
+      MenuItem({ content: $r('app.string.study_new_deck') })
+        .onClick(() => {
+          this.naming = true;
+        })
+        .id('studyNewDeck')
+    }
+  }
+
+  /**
+   * "Make cards" (flow 6, Home A2): the last notebook opened, or the first one in the library,
+   * opens with the lasso picking cards; a library without a notebook gets a new deck to type in.
+   */
+  private makeCards(): void {
+    const item = notebookForCards(LibraryApi.of(getContext(this)));
+    if (item === undefined) {
+      this.naming = true;
+      return;
+    }
+    CardPicking.pendingPath = item.path;
+    this.onOpenItem(item);
   }
 
   private phaseLabel(phase: string): Resource {

@@ -4,17 +4,21 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { CardStateInfo, RatingPreview, StudyCard, StudyQueue, StudySummary } from 'libinkstead_ohos.so';
 import { errorText } from '../core/CoreBridge';
 import { emptySummary, Study } from './StudyCore';
+import { SessionTally } from './StatsMath';
 
 /** What to study in a session. */
 export class StudyRequest {
   deck: string;
   title: string;
   practice: boolean;
+  /** Practice these cards (the summary's "Review the cards you missed"), not the deck's. */
+  cards: StudyCard[] | undefined;
 
-  constructor(deck: string, title: string, practice: boolean) {
+  constructor(deck: string, title: string, practice: boolean, cards: StudyCard[] | undefined = undefined) {
     this.deck = deck;
     this.title = title;
     this.practice = practice;
+    this.cards = cards;
   }
 }
 
@@ -40,6 +44,10 @@ export class ReviewModel {
   failed: string = '';
   /** Bumped when a card's pictures were drawn again, so they load anew. */
   imageRevision: number = 0;
+  /** Ratings on each of the last 7 days, for the summary's week. */
+  week: number[] = [];
+  /** New cards learned and cards missed in this session (flow 6 "Stats" A2). */
+  readonly tally: SessionTally = new SessionTally();
   private study: Study;
   private now: () => number;
   private shownAt: number;
@@ -55,7 +63,10 @@ export class ReviewModel {
   }
 
   start(): void {
-    if (this.request.practice) {
+    if (this.request.cards !== undefined) {
+      this.practiceCards = this.request.cards.slice();
+      this.total = this.practiceCards.length;
+    } else if (this.request.practice) {
       try {
         this.practiceCards = this.study.practice(this.request.deck, 20, this.now());
       } catch (e) {
@@ -124,6 +135,12 @@ export class ReviewModel {
     } catch (e) {
       this.summary = emptySummary();
     }
+    try {
+      const w = this.study.stats('', 7, this.now());
+      this.week = w.rightPerDay.map((r: number, i: number) => r + (w.againPerDay[i] ?? 0));
+    } catch (e) {
+      this.week = [];
+    }
   }
 
   /** Before the card is turned, a rating turns it; after, it rates and shows the next. */
@@ -141,9 +158,11 @@ export class ReviewModel {
       this.next();
       return;
     }
+    const phase = this.state?.phase;
     try {
       this.study.rate(c.id, rating, this.now() - this.shownAt, this.now());
       this.done++;
+      this.tally.rated(c, phase, rating);
     } catch (e) {
       this.failed = errorText(e);
     }
@@ -157,6 +176,7 @@ export class ReviewModel {
     try {
       if (this.study.undo(this.now()) !== null) {
         this.done = Math.max(0, this.done - 1);
+        this.tally.undo();
         this.finished = false;
         this.summary = emptySummary();
       }

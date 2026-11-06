@@ -193,12 +193,17 @@ export struct OcclusionPicture {
             .width(this.boxWidth)
             .height(this.boxHeight)
         } else {
-          Column()
-            .position({ x: m.x * this.boxWidth, y: m.y * this.boxHeight })
-            .width(m.width * this.boxWidth)
-            .height(m.height * this.boxHeight)
-            .backgroundColor(this.maskColor(m))
-            .borderRadius(3)
+          // Tape A3: the covers are numbered, so "Shape 4 of 6" can be found on the picture.
+          Stack() {
+            if (m.height * this.boxHeight >= 14 && m.width * this.boxWidth >= 14) {
+              Text(`${this.numberOf(m)}`).fontSize(TypeSize.caption).fontWeight(600).fontColor(Color.White)
+            }
+          }
+          .position({ x: m.x * this.boxWidth, y: m.y * this.boxHeight })
+          .width(m.width * this.boxWidth)
+          .height(m.height * this.boxHeight)
+          .backgroundColor(this.maskColor(m))
+          .borderRadius(3)
         }
       }, (m: OcclusionMask) => `${m.id}:${this.revealed}:${this.boxWidth}`)
     }
@@ -215,6 +220,10 @@ export struct OcclusionPicture {
       const asked = m.id === this.card.asked;
       return !((this.revealed && asked) || (this.card.mode === 'hide-one-guess-one' && !asked));
     });
+  }
+
+  private numberOf(m: OcclusionMask): number {
+    return this.card.masks.map((x: OcclusionMask) => x.id).sort((a: number, b: number) => a - b).indexOf(m.id) + 1;
   }
 
   private maskColor(m: OcclusionMask): string {

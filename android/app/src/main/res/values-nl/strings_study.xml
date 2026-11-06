@@ -226,4 +226,36 @@
         <item quantity="one">%d vraag</item>
         <item quantity="other">%d vragen</item>
     </plurals>
+
+    <!-- Flow 6 recheck: statistics, the session summary, making cards, tape and the source page -->
+    <string name="study_next_7">Komende 7 dagen</string>
+    <string name="study_reviews_chart">Herhalingen per dag over %1$d dagen: %2$d goed, %3$d Opnieuw; %4$d vandaag</string>
+    <string name="study_forecast_chart">Kaarten aan de beurt in de komende %1$d dagen: %2$d, waarvan %3$d vandaag</string>
+    <string name="study_new_learned">Nieuw geleerd</string>
+    <string name="study_make_cards">Kaarten maken</string>
+    <string name="study_more_actions">Meer</string>
+    <string name="study_lasso_picks">Lasso kiest kaarten</string>
+    <string name="study_lasso_on">De lasso staat aan. Selecteer een vraag op de pagina.</string>
+    <string name="study_ink_kept">Inkt, zoals geschreven</string>
+    <string name="study_tape_line">Tik op een strook om hem los te trekken en jezelf te overhoren. Of maak kaarten van de tape, dan vraagt Inkstead je op schema.</string>
+    <string name="study_peel_all">Alles lostrekken</string>
+    <string name="study_source">Bron</string>
+    <string name="study_source_page">Bron: %1$s, pagina %2$d</string>
+    <string name="study_source_of">Bron: %s</string>
+    <string name="study_source_line">De kaart is van deze lijnen gemaakt</string>
+    <string name="study_source_page_label">De pagina van %s waar de kaart van gemaakt is</string>
+    <string name="study_shape_of">Vorm %1$d van %2$d</string>
+    <string name="study_shape_others_stay">Vorm %1$d van %2$d · de andere stroken blijven erop</string>
+    <plurals name="study_review_missed">
+        <item quantity="one">Herhaal de %d kaart die je fout had</item>
+        <item quantity="other">Herhaal de %d kaarten die je fout had</item>
+    </plurals>
+    <plurals name="study_tape_strips">
+        <item quantity="one">%d tapestrook op deze pagina</item>
+        <item quantity="other">%d tapestroken op deze pagina</item>
+    </plurals>
+    <plurals name="study_make_occlusion">
+        <item quantity="one">%d afdekkaart maken</item>
+        <item quantity="other">%d afdekkaarten maken</item>
+    </plurals>
 </resources>

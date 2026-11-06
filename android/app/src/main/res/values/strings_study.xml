@@ -226,4 +226,36 @@
         <item quantity="one">%d question</item>
         <item quantity="other">%d questions</item>
     </plurals>
+
+    <!-- Flow 6 recheck: statistics, the session summary, making cards, tape and the source page -->
+    <string name="study_next_7">Next 7 days</string>
+    <string name="study_reviews_chart">Reviews a day over %1$d days: %2$d right, %3$d Again; %4$d today</string>
+    <string name="study_forecast_chart">Cards due in the next %1$d days: %2$d, %3$d of them today</string>
+    <string name="study_new_learned">New learned</string>
+    <string name="study_make_cards">Make cards</string>
+    <string name="study_more_actions">More</string>
+    <string name="study_lasso_picks">Lasso picks cards</string>
+    <string name="study_lasso_on">The lasso is on. Lasso a question on the page.</string>
+    <string name="study_ink_kept">Ink, kept as drawn</string>
+    <string name="study_tape_line">Tap a strip to peel it and check yourself. Or turn the tape into cards, and Inkstead asks you on schedule.</string>
+    <string name="study_peel_all">Peel all</string>
+    <string name="study_source">Source</string>
+    <string name="study_source_page">Source: %1$s, page %2$d</string>
+    <string name="study_source_of">Source: %s</string>
+    <string name="study_source_line">The card was made from these strokes</string>
+    <string name="study_source_page_label">The page of %s the card was made from</string>
+    <string name="study_shape_of">Shape %1$d of %2$d</string>
+    <string name="study_shape_others_stay">Shape %1$d of %2$d · the other covers stay on</string>
+    <plurals name="study_review_missed">
+        <item quantity="one">Review the %d card you missed</item>
+        <item quantity="other">Review the %d cards you missed</item>
+    </plurals>
+    <plurals name="study_tape_strips">
+        <item quantity="one">%d tape strip on this page</item>
+        <item quantity="other">%d tape strips on this page</item>
+    </plurals>
+    <plurals name="study_make_occlusion">
+        <item quantity="one">Make %d occlusion card</item>
+        <item quantity="other">Make %d occlusion cards</item>
+    </plurals>
 </resources>

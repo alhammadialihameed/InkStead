@@ -286,4 +286,48 @@
         <item quantity="many">%d سؤالًا</item>
         <item quantity="other">%d سؤال</item>
     </plurals>
+
+    <!-- Flow 6 recheck: statistics, the session summary, making cards, tape and the source page -->
+    <string name="study_next_7">الأيام السبعة القادمة</string>
+    <string name="study_reviews_chart">المراجعات في اليوم خلال %1$d يومًا: %2$d صحيحة، و%3$d «مجددًا»؛ واليوم %4$d</string>
+    <string name="study_forecast_chart">البطاقات المستحقة في الأيام %1$d القادمة: %2$d، منها %3$d اليوم</string>
+    <string name="study_new_learned">جديدة تعلّمتها</string>
+    <string name="study_make_cards">اصنع بطاقات</string>
+    <string name="study_more_actions">المزيد</string>
+    <string name="study_lasso_picks">الحبل يختار البطاقات</string>
+    <string name="study_lasso_on">الحبل يعمل. حدّد سؤالًا على الصفحة.</string>
+    <string name="study_ink_kept">الحبر كما كُتب</string>
+    <string name="study_tape_line">انقر على شريط لتنزعه وتختبر نفسك. أو حوّل الشريط إلى بطاقات، وسيسألك Inkstead في موعدها.</string>
+    <string name="study_peel_all">انزع الكل</string>
+    <string name="study_source">المصدر</string>
+    <string name="study_source_page">المصدر: %1$s، الصفحة %2$d</string>
+    <string name="study_source_of">المصدر: %s</string>
+    <string name="study_source_line">صُنعت البطاقة من هذه الخطوط</string>
+    <string name="study_source_page_label">صفحة %s التي صُنعت منها البطاقة</string>
+    <string name="study_shape_of">الشكل %1$d من %2$d</string>
+    <string name="study_shape_others_stay">الشكل %1$d من %2$d · تبقى الأغطية الأخرى</string>
+    <plurals name="study_review_missed">
+        <item quantity="zero">راجع %d بطاقة أخطأت فيها</item>
+        <item quantity="one">راجع البطاقة التي أخطأت فيها</item>
+        <item quantity="two">راجع البطاقتين اللتين أخطأت فيهما</item>
+        <item quantity="few">راجع %d بطاقات أخطأت فيها</item>
+        <item quantity="many">راجع %d بطاقة أخطأت فيها</item>
+        <item quantity="other">راجع %d بطاقة أخطأت فيها</item>
+    </plurals>
+    <plurals name="study_tape_strips">
+        <item quantity="zero">لا أشرطة على هذه الصفحة</item>
+        <item quantity="one">شريط واحد على هذه الصفحة</item>
+        <item quantity="two">شريطان على هذه الصفحة</item>
+        <item quantity="few">%d أشرطة على هذه الصفحة</item>
+        <item quantity="many">%d شريطًا على هذه الصفحة</item>
+        <item quantity="other">%d شريط على هذه الصفحة</item>
+    </plurals>
+    <plurals name="study_make_occlusion">
+        <item quantity="zero">اصنع %d بطاقة تغطية</item>
+        <item quantity="one">اصنع بطاقة تغطية واحدة</item>
+        <item quantity="two">اصنع بطاقتي تغطية</item>
+        <item quantity="few">اصنع %d بطاقات تغطية</item>
+        <item quantity="many">اصنع %d بطاقة تغطية</item>
+        <item quantity="other">اصنع %d بطاقة تغطية</item>
+    </plurals>
 </resources>

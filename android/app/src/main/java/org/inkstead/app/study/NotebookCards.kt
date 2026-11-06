@@ -71,6 +71,22 @@ class NotebookCards(private val repository: InkRepository, private val controlle
     var pageMarks by mutableStateOf<List<PageCardMarkInfo>>(emptyList())
         private set
 
+    /**
+     * "Lasso picks cards" (flow 6 "Make" A1): while on, each lasso goes straight to the card
+     * panel, the question first, then the answer when the panel asks for one.
+     */
+    var picking by mutableStateOf(false)
+
+    /** A lasso just made: hands it to the panel. True when it was taken. */
+    suspend fun lassoMade(): Boolean = when {
+        draft != null -> {
+            lassoForCard()
+            true
+        }
+        picking -> startFlashcard()
+        else -> false
+    }
+
     /** The tape strips on the page now open. */
     val tapeStrips: Int get() = controller.scene.strokes().count { it.style.tool == PenTool.Tape }
 
@@ -216,6 +232,18 @@ class NotebookCards(private val repository: InkRepository, private val controlle
             repository.io { listFolder("Flashcards", org.inkstead.app.library.SortOrder.Default) }
         }.getOrDefault(emptyList()).map { it.path }.filter { it.endsWith(".md") }
         return (listOfNotNull(own?.takeIf { it.isNotEmpty() }) + files).distinct()
+    }
+}
+
+/** "Make cards" on the Study overview: the next notebook that opens starts with the lasso picking cards. */
+object CardPicking {
+    var pendingPath by mutableStateOf<String?>(null)
+
+    /** True once, when [path] is the notebook "Make cards" opened. */
+    fun take(path: String): Boolean {
+        if (pendingPath != path) return false
+        pendingPath = null
+        return true
     }
 }
 

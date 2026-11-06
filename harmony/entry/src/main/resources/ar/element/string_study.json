@@ -651,6 +651,78 @@
     {
       "name": "study_quiz_keep_going",
       "value": "متابعة"
+    },
+    {
+      "name": "study_next_7",
+      "value": "الأيام السبعة القادمة"
+    },
+    {
+      "name": "study_reviews_chart",
+      "value": "المراجعات في اليوم خلال %d يومًا: %d صحيحة، و%d «مجددًا»؛ واليوم %d"
+    },
+    {
+      "name": "study_forecast_chart",
+      "value": "البطاقات المستحقة في الأيام %d القادمة: %d، منها %d اليوم"
+    },
+    {
+      "name": "study_new_learned",
+      "value": "جديدة تعلّمتها"
+    },
+    {
+      "name": "study_make_cards",
+      "value": "اصنع بطاقات"
+    },
+    {
+      "name": "study_more_actions",
+      "value": "المزيد"
+    },
+    {
+      "name": "study_lasso_picks",
+      "value": "الحبل يختار البطاقات"
+    },
+    {
+      "name": "study_lasso_on",
+      "value": "الحبل يعمل. حدّد سؤالًا على الصفحة."
+    },
+    {
+      "name": "study_ink_kept",
+      "value": "الحبر كما كُتب"
+    },
+    {
+      "name": "study_tape_line",
+      "value": "انقر على شريط لتنزعه وتختبر نفسك. أو حوّل الشريط إلى بطاقات، وسيسألك Inkstead في موعدها."
+    },
+    {
+      "name": "study_peel_all",
+      "value": "انزع الكل"
+    },
+    {
+      "name": "study_source",
+      "value": "المصدر"
+    },
+    {
+      "name": "study_source_page",
+      "value": "المصدر: %s، الصفحة %d"
+    },
+    {
+      "name": "study_source_of",
+      "value": "المصدر: %s"
+    },
+    {
+      "name": "study_source_line",
+      "value": "صُنعت البطاقة من هذه الخطوط"
+    },
+    {
+      "name": "study_source_page_label",
+      "value": "صفحة %s التي صُنعت منها البطاقة"
+    },
+    {
+      "name": "study_shape_of",
+      "value": "الشكل %d من %d"
+    },
+    {
+      "name": "study_shape_others_stay",
+      "value": "الشكل %d من %d · تبقى الأغطية الأخرى"
     }
   ]
 }
