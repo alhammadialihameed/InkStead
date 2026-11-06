@@ -103,6 +103,82 @@
     {
       "name": "f3_kanban_new_in",
       "value": "Nieuwe notitie in %s"
+    },
+    {
+      "name": "f3_base_tip",
+      "value": "Tik op een cel om de eigenschap in de notitie zelf te wijzigen"
+    },
+    {
+      "name": "f3_col_group",
+      "value": "Groeperen op %s"
+    },
+    {
+      "name": "f3_col_ungroup",
+      "value": "Niet meer groeperen"
+    },
+    {
+      "name": "f3_kanban_drop",
+      "value": "Loslaten om %1$s op %2$s te zetten"
+    },
+    {
+      "name": "f3_kanban_move_to",
+      "value": "Verplaatsen naar %s"
+    },
+    {
+      "name": "f3_no_value",
+      "value": "Geen waarde"
+    },
+    {
+      "name": "f3_filter_has",
+      "value": "%s bevat"
+    },
+    {
+      "name": "f3_base_edit_cell",
+      "value": "%s wijzigen"
+    },
+    {
+      "name": "f3_base_show_column",
+      "value": "%s tonen"
+    },
+    {
+      "name": "f3_status_toast",
+      "value": "Status: %s"
+    },
+    {
+      "name": "f3_status_set",
+      "value": "%1$s: %2$s"
+    },
+    {
+      "name": "f3_status_cycle",
+      "value": "Status wijzigen"
+    },
+    {
+      "name": "f3_props_edit",
+      "value": "Eigenschappen bewerken"
+    },
+    {
+      "name": "f3_info_add_property",
+      "value": "Eigenschap toevoegen"
+    },
+    {
+      "name": "f3_info_add_tag",
+      "value": "Tag toevoegen"
+    },
+    {
+      "name": "f3_info_created",
+      "value": "Gemaakt"
+    },
+    {
+      "name": "f3_prop_name",
+      "value": "Naam"
+    },
+    {
+      "name": "f3_prop_value",
+      "value": "Waarde"
+    },
+    {
+      "name": "f3_insert_image",
+      "value": "Afbeelding"
     }
   ]
 }

@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { BaseRow } from 'libinkstead_ohos.so';
+import { BaseFilterChip, FilterOp } from './BaseFile';
 import { formatMoment, msOf } from './Dates';
 
 // Flow 3 (Markdown): what the table and kanban views of a base and the new note gallery draw on
 // top of the core. Column kinds, chip tones, the summary row, filters, the status cycle, kanban
-// order and card fields; template fields, categories, card lines and previews. The core keeps the
-// .base file as it is, so filters chosen here last while the view is open. Pure code, unit tested
-// (the same rules as Android's BaseLook and TemplateGallery).
+// order and card fields; template fields, categories, card lines and previews. A .base file keeps
+// its view's filters, sort and grouping in its own keys (BaseFile); a base block in a note keeps
+// them while the view is open, and these rules apply them. Pure code, unit tested (the same rules
+// as Android's BaseLook and TemplateGallery).
 
 export enum ColumnKind { Name, Status, Category, Person, Date, Progress, List, Number, Text }
 
@@ -102,6 +104,25 @@ export function statusIndex(value: string): number {
       return 3;
     default:
       return -1;
+  }
+}
+
+/**
+ * Main's TONE map for a status: [chip background, chip text, kanban dot], light or dark; empty for
+ * a value outside the cycle (the theme's neutral colors then).
+ */
+export function statusColors(value: string, dark: boolean): string[] {
+  switch (statusTone(value)) {
+    case StatusTone.Planned:
+      return dark ? ['#263031', '#E5EDED', '#7B8E90'] : ['#E9EEEE', '#152022', '#9AA9AB'];
+    case StatusTone.Draft:
+      return dark ? ['#3A2908', '#F3C86E', '#E0A93A'] : ['#FBEDD0', '#5C3B00', '#D99A1E'];
+    case StatusTone.Review:
+      return dark ? ['#172A47', '#ADC6F2', '#6F95DA'] : ['#DDE7F7', '#173A73', '#3F6FC4'];
+    case StatusTone.Done:
+      return dark ? ['#143220', '#9AD8AC', '#4CBB6C'] : ['#DCEFE0', '#14462A', '#2A9D4B'];
+    default:
+      return [];
   }
 }
 
@@ -303,6 +324,68 @@ export function sortByKind(rows: BaseRow[], column: number, descending: boolean,
     return descending ? -c : c;
   });
   return out;
+}
+
+/** The column that shows a property ("course" is "note.course"); -1 when none does. */
+export function columnOf(columns: string[], property: string): number {
+  return columns.findIndex((c: string) => c === property || columnKey(c) === columnKey(property));
+}
+
+/** Whether a row passes a filter chip; a filter on a column the view does not show passes. */
+export function matchesChip(row: BaseRow, columns: string[], chip: BaseFilterChip): boolean {
+  const column = columnOf(columns, chip.property);
+  if (column < 0) {
+    return true;
+  }
+  const hit = cellValues(column < row.cells.length ? row.cells[column] : '').indexOf(chip.value) >= 0;
+  return chip.op === FilterOp.NotEquals ? !hit : hit;
+}
+
+/** The rows that pass every chip and whose name holds the query. */
+export function filterByChips(rows: BaseRow[], columns: string[], chips: BaseFilterChip[], query: string): BaseRow[] {
+  const q = query.trim().toLowerCase();
+  return rows.filter((r: BaseRow) => chips.every((c: BaseFilterChip) => matchesChip(r, columns, c)) &&
+    (q.length === 0 || (r.cells.length > 0 ? r.cells[0] : '').toLowerCase().indexOf(q) >= 0));
+}
+
+/** The chip a filter on a column of a kind starts as: "has" for lists, "is" for others. */
+export function chipFor(column: string, kind: ColumnKind, value: string): BaseFilterChip {
+  return new BaseFilterChip(columnKey(column), kind === ColumnKind.List ? FilterOp.Contains : FilterOp.Equals, value);
+}
+
+/** One group of a grouped table: the value ('' for none) and its rows. */
+export class RowGroup {
+  value: string;
+  rows: BaseRow[];
+
+  constructor(value: string, rows: BaseRow[]) {
+    this.value = value;
+    this.rows = rows;
+  }
+}
+
+/**
+ * The rows of a table grouped by a column: groups in the column's order (status by status,
+ * others by name), rows without a value last. A list value groups under its first item.
+ */
+export function groupRows(rows: BaseRow[], column: number, kind: ColumnKind): RowGroup[] {
+  const groups: RowGroup[] = [];
+  const keys: string[] = [];
+  for (const r of rows) {
+    const values = cellValues(column < r.cells.length ? r.cells[column] : '');
+    const value = values.length > 0 ? values[0] : '';
+    const k = value.toLowerCase();
+    const at = keys.indexOf(k);
+    if (at >= 0) {
+      groups[at].rows.push(r);
+      continue;
+    }
+    keys.push(k);
+    const i = kind === ColumnKind.Status ? statusIndex(value) : -1;
+    groups.push(new RowGroup(i >= 0 ? STATUS_CYCLE[i] : value, [r]));
+  }
+  groups.sort((a: RowGroup, b: RowGroup) => compareCells(kind, a.value, b.value));
+  return groups;
 }
 
 /** Kanban columns in reading order: by status for a status property, no value last. */

@@ -103,6 +103,82 @@
     {
       "name": "f3_kanban_new_in",
       "value": "ملاحظة جديدة في %s"
+    },
+    {
+      "name": "f3_base_tip",
+      "value": "انقر خلية لتغيير الخاصية في الملاحظة نفسها"
+    },
+    {
+      "name": "f3_col_group",
+      "value": "جمّع حسب %s"
+    },
+    {
+      "name": "f3_col_ungroup",
+      "value": "أوقف التجميع"
+    },
+    {
+      "name": "f3_kanban_drop",
+      "value": "أفلت لتجعل %1$s %2$s"
+    },
+    {
+      "name": "f3_kanban_move_to",
+      "value": "نقل إلى %s"
+    },
+    {
+      "name": "f3_no_value",
+      "value": "بلا قيمة"
+    },
+    {
+      "name": "f3_filter_has",
+      "value": "%s يحوي"
+    },
+    {
+      "name": "f3_base_edit_cell",
+      "value": "غيّر %s"
+    },
+    {
+      "name": "f3_base_show_column",
+      "value": "أظهر %s"
+    },
+    {
+      "name": "f3_status_toast",
+      "value": "الحالة: %s"
+    },
+    {
+      "name": "f3_status_set",
+      "value": "%1$s: %2$s"
+    },
+    {
+      "name": "f3_status_cycle",
+      "value": "غيّر الحالة"
+    },
+    {
+      "name": "f3_props_edit",
+      "value": "حرّر الخصائص"
+    },
+    {
+      "name": "f3_info_add_property",
+      "value": "أضف خاصية"
+    },
+    {
+      "name": "f3_info_add_tag",
+      "value": "أضف وسمًا"
+    },
+    {
+      "name": "f3_info_created",
+      "value": "أُنشئت"
+    },
+    {
+      "name": "f3_prop_name",
+      "value": "الاسم"
+    },
+    {
+      "name": "f3_prop_value",
+      "value": "القيمة"
+    },
+    {
+      "name": "f3_insert_image",
+      "value": "صورة"
     }
   ]
 }

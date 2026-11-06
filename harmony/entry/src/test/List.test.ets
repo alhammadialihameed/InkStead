@@ -51,6 +51,8 @@ import settingsChoicesTest from './SettingsChoices.test';
 import onboardingTest from './Onboarding.test';
 import editorFlow2Test from './EditorFlow2.test';
 import flow3Test from './Flow3.test';
+import baseFileTest from './BaseFile.test';
+import propertyLineTest from './PropertyLine.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -104,4 +106,6 @@ export default function testsuite() {
   onboardingTest();
   editorFlow2Test();
   flow3Test();
+  baseFileTest();
+  propertyLineTest();
 }
