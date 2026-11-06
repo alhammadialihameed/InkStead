@@ -127,7 +127,7 @@ struct SqueezePalette: View {
             if let pen = model.tool.pen {
                 HStack(spacing: Tokens.Spacing.s1) {
                     ForEach(InkPalette.quickColors(for: pen)) { entry in
-                        ColorSwatch(entry: entry, isSelected: InkColor.normalized(model.styles[pen]?.color ?? "") == entry.hex, size: 24) {
+                        ColorSwatch(entry: entry, isSelected: InkColor.opaque(model.styles[pen]?.color ?? "") == entry.hex, size: 24) {
                             model.setColor(entry.hex)
                             model.showsSqueezePalette = false
                         }

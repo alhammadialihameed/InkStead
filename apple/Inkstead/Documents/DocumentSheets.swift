@@ -429,9 +429,15 @@ private struct ShareItem: Identifiable {
 /// The system share sheet.
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
+    /// Called when the sheet closes: true when something was shared.
+    var onDone: ((Bool) -> Void)?
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        if let onDone {
+            controller.completionWithItemsHandler = { _, completed, _, _ in onDone(completed) }
+        }
+        return controller
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}

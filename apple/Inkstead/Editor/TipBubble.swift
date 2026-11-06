@@ -35,7 +35,14 @@ private struct TipLayer: View {
         GeometryReader { proxy in
             let size = proxy.size
             let width = min(360, size.width - 32)
-            if let tip = tips.current {
+            if let tip = tips.current, tip.isStatusLine {
+                // The prototype's dark status line, centered above the tray.
+                let tray = anchors[tip.anchorID].map { proxy[$0] }
+                TipStatusLine(tip: tip)
+                    .frame(maxWidth: min(560, size.width - 32))
+                    .frame(width: size.width, height: max(0, (tray?.minY ?? size.height - 120) - 12), alignment: .bottom)
+                    .transition(.inkFade)
+            } else if let tip = tips.current {
                 let target = anchors[tip.anchorID].map { proxy[$0] }
                 let midX = target?.midX ?? size.width / 2
                 let x = min(max(midX, width / 2 + 16), size.width - width / 2 - 16)
@@ -68,6 +75,39 @@ private struct TipLayer: View {
         .inkAnimation(Tokens.Motion.popover, value: tips.current)
         .onChange(of: tips.current) { _, tip in
             if let tip { UIAccessibility.post(notification: .announcement, argument: tip.title) }
+        }
+    }
+}
+
+/// "Write on the page. Tap the active pen again for its settings." (flow 2,
+/// Writing A2): a dark pill with a dot above the tray that goes by itself
+/// after a few seconds, or when the pen box opens or the pen writes.
+private struct TipStatusLine: View {
+    let tip: InkTip
+
+    @Environment(\.inkColors) private var colors
+    @State private var tips = Tips.shared
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            Circle()
+                .fill(colors.surface.opacity(0.7))
+                .frame(width: 6, height: 6)
+                .accessibilityHidden(true)
+            Text(verbatim: tip.title)
+                .font(.footnote.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(colors.surface)
+        .padding(.horizontal, 14)
+        .padding(.vertical, Tokens.Spacing.s2)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.onSurface))
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("tip.\(tip.rawValue)")
+        .task {
+            try? await Task.sleep(for: .seconds(4.2))
+            withInkExit(Tokens.Motion.toast) { tips.dismiss(tip) }
         }
     }
 }

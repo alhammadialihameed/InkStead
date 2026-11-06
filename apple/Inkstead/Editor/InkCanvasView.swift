@@ -652,6 +652,20 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private let mirrorLayer = CAShapeLayer()
     private let lassoLayer = CAShapeLayer()
     private let selectionBoxLayer = CAShapeLayer()
+    /// The selection's count, over its top edge.
+    private lazy var selectionTag: UILabel = {
+        let label = UILabel()
+        label.textAlignment = .center
+        label.textColor = .systemBackground
+        label.backgroundColor = .label
+        label.layer.cornerRadius = 8
+        label.layer.cornerCurve = .continuous
+        label.clipsToBounds = true
+        label.isUserInteractionEnabled = false
+        label.isHidden = true
+        label.accessibilityIdentifier = "selection.count"
+        return label
+    }()
     private let cursorLayer = CAShapeLayer()
     private let laserLayer = CAShapeLayer()
     private let zoomBoxLayer = CAShapeLayer()
@@ -2367,6 +2381,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         selectionContentLayer.contents = nil
         selectionContentLayer.setAffineTransform(.identity)
         selectionBoxLayer.path = nil
+        selectionTag.isHidden = true
         CATransaction.commit()
         if had {
             setHidden(erasedPreview)
@@ -2432,10 +2447,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         defer { CATransaction.commit() }
         guard !selection.isEmpty, !selectionBounds.isNull else {
             selectionBoxLayer.path = nil
+            selectionTag.isHidden = true
             return
         }
         let path = CGMutablePath()
         let corners = selectionCorners
+        placeSelectionTag(top: CGPoint(x: (corners[0].x + corners[1].x) / 2, y: (corners[0].y + corners[1].y) / 2))
         path.addLines(between: corners + [corners[0]])
         let r = handleRadius
         let locked = selection.objects.contains { objects[$0]?.locked == true }
@@ -2450,6 +2467,32 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             path.addEllipse(in: CGRect(x: handle.x - r, y: handle.y - r, width: 2 * r, height: 2 * r))
         }
         selectionBoxLayer.path = path
+    }
+
+    /// "14 strokes" as a dark tag over the selection's top edge, above the
+    /// rotate handle (flow 2, Lasso A3); the same size at every zoom.
+    private func placeSelectionTag(top: CGPoint) {
+        let label = selectionTag
+        let count = selection.strokes.count + selection.objects.count
+        label.text = selection.objects.isEmpty
+            ? CanvasL10n.format("%lld strokes", selection.strokes.count)
+            : CanvasL10n.format("%lld items", count)
+        label.accessibilityLabel = label.text
+        let font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12, weight: .medium), maximumPointSize: 17)
+        label.font = font
+        let text = (label.text ?? "") as NSString
+        let size = text.size(withAttributes: [.font: font])
+        let tagSize = CGSize(width: ceil(size.width) + 20, height: ceil(size.height) + 10)
+        let scale = 1 / max(zoom, 0.01)
+        label.transform = .identity
+        label.bounds = CGRect(origin: .zero, size: tagSize)
+        label.transform = CGAffineTransform(scaleX: scale, y: scale)
+        // Above the rotate handle, or above the top edge for a locked selection.
+        let gap = (selectionIsLocked ? 8 : 26 + 7 + 8) * scale
+        label.center = CGPoint(x: top.x, y: top.y - gap - tagSize.height * scale / 2)
+        label.isHidden = false
+        if label.superview == nil { addSubview(label) }
+        bringSubviewToFront(label)
     }
 
     /// The corner opposite the handle under `point`, which stays put while scaling.

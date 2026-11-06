@@ -106,6 +106,10 @@ extension NotebookEditorModel {
         case .shape?:
             selectTool(.shape)
             canvasSheet = .shapes
+        case let editorTool? where editorTool.pen != nil && editorTool == tool:
+            // Tapping the active pen again opens its settings (flow 2, Writing A2).
+            Tips.shared.dismiss(.penSettings)
+            showsPenBox.toggle()
         case let editorTool?:
             selectTool(editorTool)
         }

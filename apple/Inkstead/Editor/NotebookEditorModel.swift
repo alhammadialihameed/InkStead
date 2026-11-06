@@ -366,7 +366,13 @@ final class NotebookEditorModel {
 
     func setColor(_ hex: String) {
         let pen = tool.pen ?? lastPen
-        styles[pen]?.color = InkColor.normalized(hex)
+        // The pen keeps its opacity (flow 2, Pen settings A4): only the hue changes.
+        if var color = InkColor(hex: hex), let alpha = styles[pen].flatMap({ InkColor(hex: $0.color) })?.alpha {
+            color.alpha = alpha
+            styles[pen]?.color = color.hex
+        } else {
+            styles[pen]?.color = InkColor.normalized(hex)
+        }
         if tool.pen == nil { tool = .pen(pen) }
         activePresetID = nil
     }
@@ -416,7 +422,7 @@ final class NotebookEditorModel {
         updatePresets(next)
     }
 
-    private func updatePresets(_ next: [InkPreset]) {
+    func updatePresets(_ next: [InkPreset]) {
         presets = next
         do {
             try library.setPenPresets(next)

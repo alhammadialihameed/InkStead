@@ -13,6 +13,8 @@ struct PagePanel: View {
     let onChangePaper: (String) -> Void
 
     @State private var tab: PanelTab = .pages
+    /// Pages as a list instead of the grid (flow 2, Pages A1); kept on this device.
+    @AppStorage("editor.pages.list") private var asList = false
 
     @Environment(\.inkColors) private var colors
 
@@ -38,7 +40,9 @@ struct PagePanel: View {
                 .padding(.bottom, Tokens.Spacing.s3)
 
             switch tab {
-            case .pages: pagesGrid
+            case .pages:
+                pagesLine
+                if asList { pagesList } else { pagesGrid }
             case .bookmarks: bookmarksList
             case .outline: CanvasOutlinePanel(model: model)
             case .layers: LayersPanel(model: model)
@@ -101,16 +105,134 @@ struct PagePanel: View {
         .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
+    /// The pages under the outline's headings; empty without headings.
+    private var groups: [PageGroup] { PageGrouping.groups(pages: model.pages, outline: model.outline) }
+
+    /// "48 pages, grouped by your headings" (or "48 pages"), and the grid or
+    /// list switch at its end.
+    private var pagesLine: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            Text(verbatim: groups.isEmpty
+                 ? L10n.tr("\(model.pages.count) pages")
+                 : L10n.tr("\(model.pages.count) pages, grouped by your headings"))
+                .font(.caption)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("pages.line")
+            Button {
+                withInkAnimation(Tokens.Motion.select) { asList.toggle() }
+            } label: {
+                Image(systemName: asList ? "square.grid.2x2" : "list.bullet")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .frame(width: 36, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(asList ? Text("Show as grid") : Text("Show as list"))
+            .accessibilityIdentifier("pages.layout")
+        }
+        .padding(.horizontal, Tokens.Spacing.s3 + 2)
+        .padding(.bottom, Tokens.Spacing.s2)
+    }
+
+    /// A heading in the hand's face with its first page ("p. 47").
+    private func groupHeader(_ group: PageGroup) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
+            Text(verbatim: group.heading ?? "")
+                .font(.reading(.subheadline, weight: .semibold))
+                .foregroundStyle(colors.onSurface)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Text(verbatim: L10n.tr("p. \(group.firstNumber)"))
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(colors.onSurfaceMuted)
+        }
+        .padding(.top, Tokens.Spacing.s2)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var pageColumns: [GridItem] {
+        [GridItem(.flexible(), spacing: Tokens.Spacing.s3), GridItem(.flexible(), spacing: Tokens.Spacing.s3)]
+    }
+
     private var pagesGrid: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVGrid(
-                    columns: [GridItem(.flexible(), spacing: Tokens.Spacing.s3), GridItem(.flexible(), spacing: Tokens.Spacing.s3)],
-                    spacing: Tokens.Spacing.s4
-                ) {
-                    ForEach(model.pages) { page in
-                        PageCell(model: model, page: page, onChangePaper: onChangePaper)
-                            .id(page.id)
+                if groups.isEmpty {
+                    LazyVGrid(columns: pageColumns, spacing: Tokens.Spacing.s4) {
+                        ForEach(model.pages) { page in
+                            PageCell(model: model, page: page, onChangePaper: onChangePaper)
+                                .id(page.id)
+                        }
+                    }
+                    .padding(.horizontal, Tokens.Spacing.s3 + 2)
+                    .padding(.bottom, Tokens.Spacing.s3)
+                } else {
+                    LazyVStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                        ForEach(groups) { group in
+                            if group.heading != nil { groupHeader(group) }
+                            LazyVGrid(columns: pageColumns, spacing: Tokens.Spacing.s4) {
+                                ForEach(group.pages) { page in
+                                    PageCell(model: model, page: page, onChangePaper: onChangePaper)
+                                        .id(page.id)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, Tokens.Spacing.s3 + 2)
+                    .padding(.bottom, Tokens.Spacing.s3)
+                }
+            }
+            .onAppear {
+                if let id = model.currentPage?.id { proxy.scrollTo(id, anchor: .center) }
+            }
+        }
+    }
+
+    /// The pages as rows: a small thumbnail, the page and its heading or paper.
+    private var pagesList: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    ForEach(Array(model.pages.enumerated()), id: \.element.id) { index, page in
+                        let current = model.currentPage?.id == page.id
+                        Button {
+                            model.go(toPage: page.id)
+                        } label: {
+                            HStack(spacing: Tokens.Spacing.s3) {
+                                PageThumbnail(model: model, page: page)
+                                    .frame(width: 36)
+                                    .overlay(RoundedRectangle(cornerRadius: 4)
+                                        .strokeBorder(current ? colors.accent : colors.outline, lineWidth: current ? 2 : 1))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Page \(index + 1)")
+                                        .font(.subheadline.weight(current ? .semibold : .regular))
+                                        .foregroundStyle(current ? colors.accent : colors.onSurface)
+                                    Text(verbatim: PageGrouping.heading(for: page.id, in: groups) ?? PaperTemplate.title(page.template))
+                                        .font(.caption)
+                                        .foregroundStyle(colors.onSurfaceMuted)
+                                        .lineLimit(1)
+                                }
+                                Spacer(minLength: 0)
+                                if page.bookmarked {
+                                    Image(systemName: "bookmark.fill")
+                                        .foregroundStyle(Tokens.Ink.inkRed)
+                                        .accessibilityLabel("Bookmarked")
+                                }
+                            }
+                            .padding(.horizontal, Tokens.Spacing.s2)
+                            .padding(.vertical, Tokens.Spacing.s1)
+                            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                                .fill(current ? colors.surfaceRaised : Color.clear))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(current ? .isSelected : [])
+                        .accessibilityIdentifier("pages.row.\(index + 1)")
+                        .id(page.id)
                     }
                 }
                 .padding(.horizontal, Tokens.Spacing.s3 + 2)
@@ -141,9 +263,18 @@ struct PagePanel: View {
                             HStack(spacing: Tokens.Spacing.s3) {
                                 Image(systemName: "bookmark.fill")
                                     .foregroundStyle(Tokens.Ink.inkRed)
-                                Text("Page \(page.index + 1)")
-                                    .font(.subheadline)
-                                    .foregroundStyle(colors.onSurface)
+                                // Under its heading when the outline has one (flow 2, Pages A4).
+                                VStack(alignment: .leading, spacing: 0) {
+                                    if let heading = PageGrouping.heading(for: page.id, in: groups) {
+                                        Text(verbatim: heading)
+                                            .font(.reading(.footnote, weight: .semibold))
+                                            .foregroundStyle(colors.onSurface)
+                                            .lineLimit(1)
+                                    }
+                                    Text("Page \(pageNumber(page))")
+                                        .font(.subheadline)
+                                        .foregroundStyle(colors.onSurface)
+                                }
                                 Spacer()
                                 Text(PaperTemplate.title(page.template))
                                     .font(.caption)
@@ -162,6 +293,12 @@ struct PagePanel: View {
                 .padding(.horizontal, Tokens.Spacing.s3 + 2)
             }
         }
+    }
+}
+
+extension PagePanel {
+    fileprivate func pageNumber(_ page: InkPageInfo) -> Int {
+        (model.pages.firstIndex { $0.id == page.id } ?? page.index) + 1
     }
 }
 
@@ -385,6 +522,7 @@ struct TemplatePickerSheet: View {
         VStack(spacing: 0) {
             header
             Rectangle().fill(colors.surfaceSunken).frame(height: 1)
+            categories
             if stacked {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
@@ -451,13 +589,49 @@ struct TemplatePickerSheet: View {
         .frame(minHeight: 64)
     }
 
+    /// The template categories (flow 2, Templates A1). Only Paper has
+    /// templates in the core today, so it is the one chip.
+    private var categories: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            Text("Paper")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(colors.surface)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 32)
+                .background(Capsule().fill(colors.onSurface))
+                .accessibilityAddTraits([.isHeader, .isSelected])
+                .accessibilityIdentifier("template.category.paper")
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Tokens.Spacing.s6)
+        .padding(.top, Tokens.Spacing.s3)
+    }
+
+    /// The core's papers in the prototype's order: Blank, Lined, Grid, Dotted.
+    private var papers: [String] {
+        let order = ["blank", "lined", "grid", "dotted"]
+        return model.templates.sorted { (order.firstIndex(of: $0) ?? order.count) < (order.firstIndex(of: $1) ?? order.count) }
+    }
+
+    /// "Lined, A4 portrait": the paper and the size the page will have.
+    private var summary: String {
+        switch sheet {
+        case .add:
+            return model.paperSummary(template: template, position: position)
+        case .change(let id):
+            let name = PaperTemplate.title(template)
+            guard let page = model.pages.first(where: { $0.id == id }), let size = PaperSizeName.describe(page.size) else { return name }
+            return "\(name), \(size)"
+        }
+    }
+
     private var grid: some View {
         // Five papers to a row as in the prototype; at the accessibility sizes as many as fit.
         LazyVGrid(columns: stacked
                   ? [GridItem(.adaptive(minimum: 110), spacing: Tokens.Spacing.s3)]
                   : Array(repeating: GridItem(.flexible(minimum: 110), spacing: Tokens.Spacing.s3), count: 5),
                   spacing: 20) {
-            ForEach(model.templates, id: \.self) { name in
+            ForEach(papers, id: \.self) { name in
                 let selected = template == name
                 Button {
                     template = name
@@ -531,7 +705,7 @@ struct TemplatePickerSheet: View {
 
     private var footer: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Text(verbatim: PaperTemplate.title(template))
+            Text(verbatim: summary)
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .frame(maxWidth: .infinity, alignment: .leading)

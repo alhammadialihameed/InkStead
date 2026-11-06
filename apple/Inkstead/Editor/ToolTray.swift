@@ -153,7 +153,7 @@ struct ToolTray: View {
                 .fill(colors.outline)
                 .frame(width: 36, height: 1)
             ForEach(InkPalette.quickColors(for: model.lastPen)) { entry in
-                ColorSwatch(entry: entry, isSelected: model.tool.pen != nil && InkColor.normalized(model.styles[model.lastPen]?.color ?? "") == entry.hex) {
+                ColorSwatch(entry: entry, isSelected: model.tool.pen != nil && InkColor.opaque(model.styles[model.lastPen]?.color ?? "") == entry.hex) {
                     if model.tool == .shape { model.setShapeColor(entry.hex) } else { model.setColor(entry.hex) }
                 }
             }
@@ -204,7 +204,7 @@ private struct ToolOptionsContent: View {
                 .accessibilityLabel(CanvasL10n.tr("Shapes"))
                 .accessibilityIdentifier("tool.shapePanel")
                 ForEach(InkPalette.quickColors(for: model.lastPen)) { entry in
-                    ColorSwatch(entry: entry, isSelected: InkColor.normalized(model.styles[model.lastPen]?.color ?? "") == entry.hex) {
+                    ColorSwatch(entry: entry, isSelected: InkColor.opaque(model.styles[model.lastPen]?.color ?? "") == entry.hex) {
                         model.setShapeColor(entry.hex)
                     }
                 }
@@ -222,7 +222,7 @@ private struct ToolOptionsContent: View {
         case .pen(let pen):
             HStack(spacing: Tokens.Spacing.s3) {
                 ForEach(InkPalette.quickColors(for: pen)) { entry in
-                    ColorSwatch(entry: entry, isSelected: InkColor.normalized(model.styles[pen]?.color ?? "") == entry.hex) {
+                    ColorSwatch(entry: entry, isSelected: InkColor.opaque(model.styles[pen]?.color ?? "") == entry.hex) {
                         model.setColor(entry.hex)
                     }
                 }
