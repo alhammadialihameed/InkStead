@@ -13,7 +13,8 @@ final class TipsUITests: XCTestCase {
     func testTheLassoTipShowsOnce() throws {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
-        app.launchArguments += UITestLaunch.fresh(tips: true) + ["-ui.tips.seen", "()"]
+        // The pen line of flow 2 counts as seen, so the lasso tip is this open's one.
+        app.launchArguments += UITestLaunch.fresh(tips: true) + ["-ui.tips.seen", "(pen)"]
         app.launch()
 
         let notebook = app.buttons["library.notebook"].firstMatch
@@ -34,7 +35,7 @@ final class TipsUITests: XCTestCase {
         lasso.tap()
         XCTAssertFalse(gotIt.waitForExistence(timeout: 2))
         app.terminate()
-        app.launchArguments.removeAll { $0 == "-ui.tips.seen" || $0 == "()" || $0 == "-library.reset" }
+        app.launchArguments.removeAll { $0 == "-ui.tips.seen" || $0 == "(pen)" || $0 == "-library.reset" }
         app.launch()
         // The notebook may open by itself (Open at startup: last notebook).
         if !lasso.waitForExistence(timeout: 8) {
@@ -44,5 +45,29 @@ final class TipsUITests: XCTestCase {
         }
         lasso.tap()
         XCTAssertFalse(gotIt.waitForExistence(timeout: 2), "a seen tip came back")
+    }
+
+    /// Flow 2: "Write on the page. Tap the active pen again for its settings."
+    /// over the tray on the first open; tapping the active pen opens the pen
+    /// box and puts the line away.
+    @MainActor
+    func testThePenLineShowsOverTheTray() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh(tips: true) + ["-ui.tips.seen", "()"]
+        app.launch()
+
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
+        notebook.tap()
+        let line = app.descendants(matching: .any).matching(identifier: "tip.pen").firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 5), "the pen line did not show")
+        XCTAssertTrue(line.label.contains("Tap the active pen again"), line.label)
+
+        let ballpoint = app.buttons["tool.ballpoint"].firstMatch
+        XCTAssertTrue(ballpoint.isSelected, "the ballpoint is the active pen")
+        ballpoint.tap()
+        XCTAssertTrue(app.buttons["penBox.save"].firstMatch.waitForExistence(timeout: 5), "the pen box did not open")
+        XCTAssertFalse(line.waitForExistence(timeout: 1), "the line stayed with the pen box open")
     }
 }

@@ -13,7 +13,7 @@ enum PaperTemplate {
         switch name {
         case "blank": L10n.tr("Blank")
         case "lined": L10n.tr("Lined")
-        case "dotted": L10n.tr("Dots")
+        case "dotted": L10n.tr("Dotted")
         case "grid": L10n.tr("Grid")
         default: name.prefix(1).uppercased() + name.dropFirst().replacingOccurrences(of: "-", with: " ")
         }

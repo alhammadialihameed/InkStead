@@ -19,6 +19,9 @@ struct PenBoxView: View {
         InkColor(hex: style.color)?.uiColor(scheme: scheme, colors: colors) ?? colors.onSurface
     }
     private var style: InkStyle { model.styles[pen] ?? model.activeStyleValue }
+    /// The saved pen's name while it is edited.
+    @State private var name = ""
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
         if asPanel {
@@ -66,10 +69,26 @@ struct PenBoxView: View {
             Text("Pen box")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
-            Text("Tap a pen to use it")
+            Text("Tap to switch, hold to reorder")
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
+                .lineLimit(1)
             Spacer()
+            // Deletes the chosen saved pen (flow 2, Pen settings A4).
+            if model.activePreset != nil {
+                Button {
+                    withInkAnimation(Tokens.Motion.select) { model.deleteActivePreset() }
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .frame(width: 36, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Delete this pen")
+                .accessibilityIdentifier("penBox.delete")
+            }
             Button {
                 model.showsPenBox = false
                 // The panel is part of the editor; only the popover is presented.
@@ -99,11 +118,17 @@ struct PenBoxView: View {
                     PresetButton(preset: preset, isSelected: model.activePresetID == preset.id) {
                         model.applyPreset(preset)
                     }
-                    .contextMenu {
-                        Button("Delete", systemImage: "trash", role: .destructive) {
-                            model.deletePreset(preset)
-                        }
+                    // Hold a pen and drop it on another to move it there.
+                    .draggable(preset.id) {
+                        PresetButton(preset: preset, isSelected: false) {}
                     }
+                    .dropDestination(for: String.self) { items, _ in
+                        guard let dragged = items.first, dragged != preset.id else { return false }
+                        withInkAnimation(Tokens.Motion.select) { model.movePreset(dragged, onto: preset.id) }
+                        return true
+                    }
+                    .accessibilityAction(named: Text("Move left")) { move(preset, by: -1) }
+                    .accessibilityAction(named: Text("Move right")) { move(preset, by: 1) }
                 }
                 Button(action: model.saveCurrentPreset) {
                     InkIconView(icon: .plus, size: 18)
@@ -121,13 +146,47 @@ struct PenBoxView: View {
         }
     }
 
-    private var typeRow: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
+    private func move(_ preset: InkPreset, by step: Int) {
+        guard let index = model.presets.firstIndex(of: preset), model.presets.indices.contains(index + step) else { return }
+        model.movePreset(preset.id, onto: model.presets[index + step].id)
+    }
+
+    /// The saved pen's name as a field before its kinds; without a saved
+    /// pen, the kind's name.
+    @ViewBuilder private var nameField: some View {
+        if let preset = model.activePreset {
+            TextField(text: $name, prompt: Text(verbatim: preset.name)) {
+                Text("Pen name")
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(colors.onSurface)
+            .focused($nameFocused)
+            .submitLabel(.done)
+            .padding(.horizontal, 10)
+            .frame(width: 110, height: 36)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.surface))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(nameFocused ? colors.accent : colors.outline, lineWidth: nameFocused ? 2 : 1)
+            )
+            .onSubmit { model.renamePreset(preset.id, to: name) }
+            .onChange(of: nameFocused) { _, focused in
+                if !focused { model.renamePreset(preset.id, to: name) }
+            }
+            .onChange(of: preset.id, initial: true) { _, _ in name = preset.name }
+            .accessibilityIdentifier("penBox.name")
+        } else {
             Text(pen.name)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(2)
                 .foregroundStyle(colors.onSurface)
                 .frame(width: 110, alignment: .leading)
+        }
+    }
+
+    private var typeRow: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            nameField
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Tokens.Spacing.s2) {
                     ForEach(InkTool.allCases) { tool in
@@ -177,39 +236,69 @@ struct PenBoxView: View {
                     .accessibilityLabel(L10n.tr("Width \(String(format: "%.1f", mm)) mm"))
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
-                Text(String(format: "%.2f mm", Units.toMM(Double(style.width))))
-                    .font(.footnote)
-                    .monospacedDigit()
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .padding(.leading, Tokens.Spacing.s2)
+                opacity
+                    .padding(.leading, Tokens.Spacing.s3)
             }
-            Slider(
-                value: Binding(
-                    get: { Units.toMM(Double(style.width)) },
-                    set: { model.setWidth(Units.mm(($0 / 0.05).rounded() * 0.05)) }
-                ),
-                in: Units.toMM(pen.widthRange.lowerBound)...Units.toMM(pen.widthRange.upperBound)
-            ) {
-                Text("Width")
-            } minimumValueLabel: {
-                Image(systemName: "minus").font(.caption)
-            } maximumValueLabel: {
-                Image(systemName: "plus").font(.caption)
-            }
-            .accessibilityIdentifier("penBox.width")
         }
     }
 
+    /// Opacity beside the widths (flow 2, Pen settings A4), kept in the
+    /// color's alpha, which every stroke carries.
+    private var opacity: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text("Opacity")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(colors.onSurface)
+                Spacer()
+                Text(Self.percent(model.penOpacity))
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+            Slider(value: Binding(get: { model.penOpacity }, set: { model.setOpacity($0) }), in: 0.1...1) {
+                Text("Opacity")
+            }
+            .accessibilityValue(Text(verbatim: Self.percent(model.penOpacity)))
+            .accessibilityIdentifier("penBox.opacity")
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    static func percent(_ value: Double) -> String {
+        value.formatted(.percent.precision(.fractionLength(0)).locale(AppSettings.shared.locale))
+    }
+
+    /// The colors, ending in the color wheel (flow 2, Pen settings A4).
     private var colorRow: some View {
         let palette = InkPalette.colors(for: pen)
-        let current = InkColor.normalized(style.color)
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: Tokens.Size.hitTarget), spacing: Tokens.Spacing.s1)],
-                         alignment: .leading, spacing: Tokens.Spacing.s1) {
+        let current = InkColor.opaque(style.color)
+        // One row, as on the board: the twelve inks and the wheel fit the
+        // 620 panel; at the largest text sizes they wrap.
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) { swatches(palette, current: current) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: Tokens.Size.hitTarget), spacing: Tokens.Spacing.s1)],
+                      alignment: .leading, spacing: Tokens.Spacing.s1) { swatches(palette, current: current) }
+        }
+    }
+
+    @ViewBuilder
+    private func swatches(_ palette: [InkPalette.Entry], current: String) -> some View {
+        Group {
             ForEach(palette) { entry in
                 ColorSwatch(entry: entry, isSelected: entry.hex == current) {
                     model.setColor(entry.hex)
                 }
             }
+            ColorPicker(selection: Binding(
+                get: { InkColor(hex: InkColor.opaque(style.color))?.color ?? .black },
+                set: { model.setColor(InkColor($0).hex) }
+            ), supportsOpacity: false) {
+                Text("Color wheel")
+            }
+            .labelsHidden()
+            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            .accessibilityIdentifier("penBox.wheel")
         }
     }
 }

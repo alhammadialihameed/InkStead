@@ -126,10 +126,6 @@ struct CanvasPageMenu: View {
             Button(CanvasL10n.format("Linked from (%lld)", model.linkedFrom.count), systemImage: "link") {
                 model.canvasSheet = .linkedFrom
             }
-            Button(CanvasL10n.tr("Export as PDF"), systemImage: "square.and.arrow.up") {
-                model.canvasSheet = .export
-            }
-            .accessibilityIdentifier("editor.exportPDF")
             if page.isWhiteboard {
                 Button(CanvasL10n.tr("Fit content"), systemImage: "arrow.up.left.and.arrow.down.right") { model.fitContent() }
             }

@@ -74,6 +74,9 @@ struct NotebookEditorView: View {
     @State private var showsHistory = false
     /// The toast on screen; one waits while the pen is down.
     @State private var shownToast: UUID?
+    /// Flow 2: the notebook's PDF on its way to the share sheet, and Find in notebook.
+    @State private var sharedFile: EditorShareItem?
+    @State private var showsFind = false
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -119,7 +122,9 @@ struct NotebookEditorView: View {
                     model.flushSaves()
                     showsHistory = true
                 },
-                onLockNow: lockNow
+                onLockNow: lockNow,
+                onShare: shareNotebook,
+                onFind: { showsFind = true }
             )
             }
             HStack(spacing: 0) {
@@ -143,6 +148,13 @@ struct NotebookEditorView: View {
             }
             .presentationDetents([.medium, .large])
             .inkThemed()
+        }
+        .sheet(item: $sharedFile) { file in
+            ShareSheet(items: file.items)
+        }
+        .sheet(isPresented: $showsFind) {
+            FindInNotebookSheet(model: model)
+                .inkThemed()
         }
         .sheet(item: $paperSheet) { sheet in
             TemplatePickerSheet(model: model, sheet: sheet)
@@ -275,6 +287,12 @@ struct NotebookEditorView: View {
         }
     }
 
+    /// Share in the title bar: the whole notebook as a PDF.
+    private func shareNotebook() {
+        guard let url = model.notebookPDF() else { return }
+        sharedFile = EditorShareItem(items: [url])
+    }
+
     /// Flow 11: leaving the first notebook unnamed tells where it went.
     private func leaveFirstNotebook() {
         guard isFirstNotebook, let store else { return }
@@ -391,6 +409,7 @@ struct NotebookEditorView: View {
                     PhoneToolBar(model: model)
                 } else if placement == .floating {
                     ToolTray(model: model)
+                        .tipAnchor(InkTip.penSettings.anchorID)
                 } else if placement.isVertical, model.hasRailOptions {
                     ToolOptionsBar(model: model)
                 }
@@ -410,6 +429,19 @@ struct NotebookEditorView: View {
         }
         .editorTips()
         .inkAnimation(Tokens.Motion.crossfade, value: model.hasEdits)
+        // Flow 2: the first-use line over the tray, once (Tips, flow 11).
+        .task {
+            try? await Task.sleep(for: .milliseconds(600))
+            if !model.isReadOnly, !isCompact, placement == .floating, !isFirstNotebook, !model.hasEdits {
+                Tips.shared.show(.penSettings)
+            }
+        }
+        .onChange(of: model.hasEdits) { _, edited in
+            if edited { Tips.shared.dismiss(.penSettings) }
+        }
+        .onChange(of: model.showsPenBox) { _, open in
+            if open { Tips.shared.dismiss(.penSettings) }
+        }
     }
 
     // MARK: Summaries and questions (M5)
@@ -501,6 +533,11 @@ private struct EditorTitleBar: View {
     let onHistory: () -> Void
     // M9
     let onLockNow: (() -> Void)?
+    // Flow 2: Share and Find in notebook.
+    let onShare: () -> Void
+    let onFind: () -> Void
+
+    @State private var showsInfo = false
 
     @Environment(\.inkColors) private var colors
 
@@ -513,7 +550,7 @@ private struct EditorTitleBar: View {
                 InkIconView(icon: .sidebar, size: 20)
             }
             VStack(alignment: .leading, spacing: 0) {
-                Text(pageLine)
+                Text(verbatim: model.contextLine)
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -589,6 +626,12 @@ private struct EditorTitleBar: View {
                     model.toggleTapeCard()
                 }
             }
+            infoButton
+            if model.hasCanvas, !isCompact {
+                BarButton(label: "Share", id: "editor.share", action: onShare) {
+                    Image(systemName: "square.and.arrow.up").font(.body.weight(.medium))
+                }
+            }
             moreMenu
         }
         .padding(.horizontal, Tokens.Spacing.s3)
@@ -658,9 +701,16 @@ private struct EditorTitleBar: View {
         .accessibilityIdentifier(id)
     }
 
-    private var pageLine: String {
-        guard !model.pages.isEmpty else { return "" }
-        return L10n.tr("Page \(model.currentIndex + 1) of \(model.pages.count)")
+    /// Notebook info (flow 2): what the app knows about the notebook.
+    private var infoButton: some View {
+        BarButton(label: "Notebook info", id: "editor.info", isOn: showsInfo, action: { showsInfo.toggle() }) {
+            Image(systemName: "info.circle").font(.body.weight(.medium))
+        }
+        .popover(isPresented: $showsInfo, arrowEdge: .top) {
+            NotebookInfoPanel(model: model)
+                .presentationCompactAdaptation(.popover)
+                .inkThemed()
+        }
     }
 
     private func nextPage() {
@@ -680,6 +730,25 @@ private struct EditorTitleBar: View {
 
     private var moreMenu: some View {
         Menu {
+            // The prototype's first part (flow 2, Writing): info, find and export.
+            Section {
+                Button("Notebook info", systemImage: "info.circle") { showsInfo = true }
+                    .accessibilityIdentifier("editor.more.info")
+                if model.canFindInNotebook {
+                    Button("Find in notebook", systemImage: "magnifyingglass", action: onFind)
+                        .accessibilityIdentifier("editor.find")
+                }
+                if model.hasCanvas {
+                    Button(CanvasL10n.tr("Export as PDF"), systemImage: "square.and.arrow.up") {
+                        model.canvasSheet = .export
+                    }
+                    .accessibilityIdentifier("editor.exportPDF")
+                    if isCompact {
+                        Button("Share", systemImage: "square.and.arrow.up.on.square", action: onShare)
+                            .accessibilityIdentifier("editor.share")
+                    }
+                }
+            }
             if isCompact, model.hasAudio {
                 if !recorder.isRecording(in: model.notebookID) {
                     Button(AudioL10n.tr("Record"), systemImage: "mic") { Task { await model.startRecording() } }

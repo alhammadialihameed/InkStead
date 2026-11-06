@@ -548,6 +548,7 @@ extension NotebookEditorModel {
 
     func straightenSelection() {
         selectionAction { try $0.straighten($1) }
+        if errorMessage == nil { toast = EditorToast(message: CanvasL10n.tr("Lines straightened")) }
     }
 
     /// "Convert to shape" in the lasso menu (PEN-18, rule 6): every selected
@@ -579,7 +580,7 @@ extension NotebookEditorModel {
         clearSelection()
         toast = EditorToast(message: converted == 0
             ? CanvasL10n.tr("No shape recognized")
-            : CanvasL10n.format("%lld converted to shapes", converted))
+            : CanvasL10n.tr("Converted to clean shapes"))
     }
 
     /// The points of the one stroke in a copied fragment (an `.inkj` file whose
@@ -687,6 +688,7 @@ extension NotebookEditorModel {
             UIPasteboard.general.setItems([item])
             if cut {
                 deleteSelection()
+                toast = EditorToast(message: CanvasL10n.tr("Cut. Hold on the page to paste it back."))
             } else {
                 toast = EditorToast(message: CanvasL10n.tr("Copied"))
             }
@@ -723,6 +725,7 @@ extension NotebookEditorModel {
             let change = try board.paste(fragment, x: Float(box.minX + 24), y: Float(box.minY + 24))
             applyCanvasChange(change)
             reselect(InkSelection(strokes: change.added.map(\.id), objects: change.addedObjects.map(\.id)))
+            toast = EditorToast(message: CanvasL10n.tr("Duplicated next to the original"))
         } catch {
             report(error)
         }
@@ -906,7 +909,7 @@ extension NotebookEditorModel {
         guard let libraryCanvas, let pageID = currentPage?.id, !canvasSelection.isEmpty else { return }
         do {
             _ = try libraryCanvas.stickerFromSelection(notebookID: notebookID, pageID: pageID, selection: canvasSelection, name: name, packID: packID)
-            toast = EditorToast(message: CanvasL10n.tr("Added to your stickers"))
+            toast = EditorToast(message: CanvasL10n.tr("Saved to your stickers"))
         } catch {
             report(error)
         }

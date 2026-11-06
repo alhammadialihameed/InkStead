@@ -119,6 +119,33 @@ final class DrawingUITests: XCTestCase {
         )
     }
 
+    /// Flow 2: Notebook info in the title bar, and the pen box with its
+    /// opacity, the color wheel and the trash for the chosen saved pen.
+    @MainActor
+    func testNotebookInfoAndThePenBox() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("the title bar's info is on iPad") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
+        notebook.tap()
+
+        let info = app.buttons["editor.info"].firstMatch
+        XCTAssertTrue(info.waitForExistence(timeout: 10), "no Notebook info in the title bar")
+        info.tap()
+        let panel = app.descendants(matching: .any).matching(identifier: "notebookInfo").firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 5), "the info panel did not open")
+        XCTAssertTrue(app.staticTexts["Pages, 4"].exists || app.staticTexts["Pages"].exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+
+        app.buttons["tool.penBox"].firstMatch.tap()
+        XCTAssertTrue(app.sliders["penBox.opacity"].firstMatch.waitForExistence(timeout: 5), "no opacity in the pen box")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "penBox.wheel").firstMatch.exists, "no color wheel")
+        XCTAssertTrue(app.buttons["penBox.delete"].firstMatch.exists, "no trash for the chosen pen")
+    }
+
     /// "Page 2 of 3" -> 3
     private func pageCount(_ label: String) -> Int {
         Int(label.split(separator: " ").last ?? "") ?? 0

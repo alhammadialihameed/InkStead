@@ -10,6 +10,9 @@ enum InkTip: String, CaseIterable, Identifiable {
     case twoFingerUndo = "undo"
     /// When the lasso is first picked.
     case lasso
+    /// When a notebook first opens with the pens (flow 2, Writing A2): a
+    /// status line above the tray, not a bubble.
+    case penSettings = "pen"
 
     var id: String { rawValue }
 
@@ -17,13 +20,18 @@ enum InkTip: String, CaseIterable, Identifiable {
         switch self {
         case .twoFingerUndo: L10n.tr("Tap with two fingers to undo")
         case .lasso: L10n.tr("Circle ink with the lasso, then drag it")
+        case .penSettings: L10n.tr("Write on the page. Tap the active pen again for its settings.")
         }
     }
+
+    /// Shown as the dark status line above the tray, which goes by itself.
+    var isStatusLine: Bool { self == .penSettings }
 
     var line: String {
         switch self {
         case .twoFingerUndo: L10n.tr("Works for every tool, not just the eraser. Try it now.")
         case .lasso: L10n.tr("Tap the selection for copy, color and Make flashcard.")
+        case .penSettings: ""
         }
     }
 
@@ -31,6 +39,7 @@ enum InkTip: String, CaseIterable, Identifiable {
         switch self {
         case .twoFingerUndo: "hand.tap"
         case .lasso: "lasso"
+        case .penSettings: "pencil.tip"
         }
     }
 
@@ -39,6 +48,7 @@ enum InkTip: String, CaseIterable, Identifiable {
         switch self {
         case .twoFingerUndo: "tool.eraser"
         case .lasso: "tool.lasso"
+        case .penSettings: "toolTray"
         }
     }
 }
@@ -88,6 +98,11 @@ final class Tips {
     /// "Got it", or the editor closing.
     func dismiss() {
         current = nil
+    }
+
+    /// Puts `tip` away if it is the one on screen.
+    func dismiss(_ tip: InkTip) {
+        if current == tip { current = nil }
     }
 
     /// The person did what `tip` teaches while it was up.

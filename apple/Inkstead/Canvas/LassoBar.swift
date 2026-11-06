@@ -10,6 +10,8 @@ struct LassoBar: View {
     @Bindable var model: NotebookEditorModel
     @Bindable private var settings = CanvasSettings.shared
     @State private var showsMore = false
+    /// Share as image: the picture on its way to the share sheet.
+    @State private var sharedImage: EditorShareItem?
 
     @Environment(\.inkColors) private var colors
 
@@ -23,18 +25,10 @@ struct LassoBar: View {
 
     var body: some View {
         VStack(spacing: Tokens.Spacing.s2) {
+            // The count is a tag over the selection itself, on the page (InkPageView).
             if showsMore {
-                LassoMoreMenu(model: model) { showsMore = false }
+                LassoMoreMenu(model: model, onShare: shareImage) { showsMore = false }
                     .transition(.inkPop(anchor: .bottom))
-            } else {
-                // The count, as the dark tag the prototype puts over the selection.
-                Text(verbatim: countText)
-                    .font(.caption)
-                    .foregroundStyle(colors.surface)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(colors.onSurface))
-                    .accessibilityIdentifier("selection.count")
             }
             bar
         }
@@ -43,6 +37,16 @@ struct LassoBar: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .inkAnimation(Tokens.Motion.popover, value: showsMore)
         .onChange(of: model.selection) { _, _ in showsMore = false }
+        .sheet(item: $sharedImage) { file in
+            ShareSheet(items: file.items) { done in
+                if done { model.toast = EditorToast(message: CanvasL10n.tr("Shared as an image")) }
+            }
+        }
+    }
+
+    private func shareImage() {
+        guard let image = model.selectionImage() else { return }
+        sharedImage = EditorShareItem(items: [image])
     }
 
     private var bar: some View {
@@ -59,7 +63,7 @@ struct LassoBar: View {
                     colorMenu
                 }
             }
-            barButton(L10n.tr("Delete"), symbol: "trash", id: "selection.delete", tint: colors.danger, action: model.deleteSelection)
+            barButton(L10n.tr("Delete"), symbol: "trash", id: "selection.delete", tint: colors.danger, action: model.deleteSelectionFromBar)
                 .disabled(model.selectionIsLocked)
             if model.hasCanvas, !model.selectionIsLocked {
                 barButton(CanvasL10n.tr("More"), symbol: "ellipsis", id: "selection.more", isOn: showsMore) {
@@ -179,6 +183,7 @@ struct LassoBar: View {
 /// above the bar, rows 42 high with an icon and the action's name.
 private struct LassoMoreMenu: View {
     @Bindable var model: NotebookEditorModel
+    let onShare: () -> Void
     let onClose: () -> Void
 
     @Environment(\.inkColors) private var colors
@@ -215,11 +220,20 @@ private struct LassoMoreMenu: View {
 
     @ViewBuilder
     private var rows: some View {
+        // The prototype's two columns first (flow 2, Lasso A2), read across:
+        // Straighten lines, Convert to text; Convert to shapes, Insert space
+        // above; Save as sticker, Add link; Move to layer, Share as image.
         if hasStrokes {
             row(CanvasL10n.tr("Straighten lines"), "line.diagonal") { model.straightenSelection() }
+            row(CanvasL10n.tr("Convert to text"), "character.textbox", id: "selection.toText") {
+                Task { await model.convertSelectionToText() }
+            }
             row(CanvasL10n.tr("Convert to shapes"), "square.on.circle") { model.convertSelectionToShapes() }
-            row(SL.tr("Make flashcard"), "rectangle.on.rectangle", id: "selection.flashcard") { model.startFlashcard() }
-            row(SL.tr("Occlusion card"), "rectangle.dashed", id: "selection.occlusion") { model.startOcclusion() }
+        }
+        if model.notebookCanvas != nil {
+            row(CanvasL10n.tr("Insert space above"), "arrow.up.and.down.text.horizontal", id: "selection.spaceAbove") {
+                model.insertSpaceAboveSelection()
+            }
         }
         row(CanvasL10n.tr("Save as sticker"), "face.smiling") {
             model.makeStickerFromSelection(name: CanvasL10n.tr("My sticker"), packID: "custom")
@@ -232,6 +246,11 @@ private struct LassoMoreMenu: View {
                     Button(layer.displayName) { act { model.moveSelection(toLayer: layer.id) } }
                 }
             }
+        }
+        row(CanvasL10n.tr("Share as image"), "square.and.arrow.up", id: "selection.shareImage", action: onShare)
+        if hasStrokes {
+            row(SL.tr("Make flashcard"), "rectangle.on.rectangle", id: "selection.flashcard") { model.startFlashcard() }
+            row(SL.tr("Occlusion card"), "rectangle.dashed", id: "selection.occlusion") { model.startOcclusion() }
         }
         row(CanvasL10n.tr("Move to page…"), "arrow.right.doc.on.clipboard") { model.canvasSheet = .moveToPage }
         menuRow(CanvasL10n.tr("Arrange"), "square.3.layers.3d") {
