@@ -26,6 +26,8 @@ struct MarkdownTextView: UIViewRepresentable {
     var followTop: Int? = nil
     /// The person scrolled by hand (ends following).
     var onUserScroll: () -> Void = {}
+    /// A property chip under the title was tapped (flow 3): Note info.
+    var onOpenInfo: () -> Void = {}
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
@@ -87,6 +89,9 @@ struct MarkdownTextView: UIViewRepresentable {
         context.coordinator.inlineMathHost.textView = view
         context.coordinator.inlineMathHost.onSizesChanged = { [weak coordinator = context.coordinator] in coordinator?.restyle() }
         view.inlineMathHost = context.coordinator.inlineMathHost
+        context.coordinator.propertiesHost.textView = view
+        context.coordinator.propertiesHost.onCycleStatus = { [weak coordinator = context.coordinator] in coordinator?.cycleStatus() }
+        view.propertiesHost = context.coordinator.propertiesHost
 
         // A pencil press on an empty line starts a handwriting block (MD-18).
         let pencil = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePencil(_:)))
@@ -110,6 +115,7 @@ struct MarkdownTextView: UIViewRepresentable {
         }
         coordinator.revealIfNeeded()
         coordinator.onUserScroll = onUserScroll
+        coordinator.propertiesHost.onOpenInfo = onOpenInfo
         view.showAuthorSpans(authorSpans)
         view.showRemoteCursors(remoteCursors)
         coordinator.showCards(context.coordinator.model.cardMarks)
@@ -155,6 +161,10 @@ struct MarkdownTextView: UIViewRepresentable {
         let overlayHost = BlockOverlayHost()
         /// Inline formulas drawn as pictures in live view (MD-13).
         let inlineMathHost = InlineMathHost()
+        /// The property chips under the title in live view (flow 3).
+        let propertiesHost = PropertiesOverlayHost()
+        private var frontMatterRange: NSRange?
+        private var frontMatterShown = false
         private var onOpenBase: (String) -> Void = { _ in }
         private var onOpenPath: (String) -> Void = { _ in }
         private var activeBlock: Int?
@@ -221,6 +231,7 @@ struct MarkdownTextView: UIViewRepresentable {
             let styled = MarkdownStyler.style(textView.textStorage, spans: model.spans, mode: mode, cursorLine: cursorLine,
                                               theme: theme, blocks: input, inlineMath: inlineMath)
             hiddenRanges = styled.hidden
+            foldFrontMatter()
             inlineMathHost.update(styled.inlineMath, context: overlayContext)
             overlayHost.update(blocks: input.blocks, keys: input.keys, activeIndex: input.activeIndex, mode: mode,
                                text: textView.textStorage.string as NSString, context: overlayContext,
@@ -230,6 +241,83 @@ struct MarkdownTextView: UIViewRepresentable {
                 .foregroundColor: theme.text,
                 .paragraphStyle: MarkdownStyler.paragraph(height: theme.lineHeight(mode, arabic: false)),
             ]
+        }
+
+        /// True when the cursor is in the front matter, which then shows its YAML.
+        private func cursorInFrontMatter(_ range: NSRange) -> Bool {
+            guard let textView, textView.isFirstResponder else { return false }
+            return textView.selectedRange.location < NSMaxRange(range)
+        }
+
+        /// In live view the front matter folds away and its properties show
+        /// as chips under the note's title (flow 3, Writing A1).
+        private func foldFrontMatter() {
+            guard let textView else { return }
+            let storage = textView.textStorage
+            let ns = storage.string as NSString
+            let front = TemplateMerge.frontMatter(storage.string)
+            frontMatterRange = front?.range
+            guard mode == .live, !model.properties.isEmpty, let front, NSMaxRange(front.range) <= ns.length,
+                  !cursorInFrontMatter(front.range) else {
+                frontMatterShown = front != nil
+                propertiesHost.hide()
+                return
+            }
+            frontMatterShown = false
+            var location = NSMaxRange(front.range)
+            var titleLine: NSRange?
+            while location < ns.length {
+                let line = ns.lineRange(for: NSRange(location: location, length: 0))
+                let content = ns.substring(with: line).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !content.isEmpty {
+                    if content.hasPrefix("# ") { titleLine = line }
+                    break
+                }
+                location = NSMaxRange(line)
+            }
+            let room = propertiesHost.height + 12
+            storage.beginEditing()
+            storage.addAttributes([.font: UIFont.systemFont(ofSize: 0.1), .foregroundColor: UIColor.clear], range: front.range)
+            storage.removeAttribute(.backgroundColor, range: front.range)
+            let collapsed = NSMutableParagraphStyle()
+            collapsed.minimumLineHeight = 0.1
+            collapsed.maximumLineHeight = 0.1
+            storage.addAttribute(.paragraphStyle, value: collapsed, range: front.range)
+            if let titleLine {
+                let style = (storage.attribute(.paragraphStyle, at: titleLine.location, effectiveRange: nil) as? NSParagraphStyle)?
+                    .mutableCopy() as? NSMutableParagraphStyle ?? NSMutableParagraphStyle()
+                style.paragraphSpacing += room
+                storage.addAttribute(.paragraphStyle, value: style, range: titleLine)
+            } else {
+                let first = ns.lineRange(for: NSRange(location: 0, length: 0))
+                let reserved = NSMutableParagraphStyle()
+                reserved.minimumLineHeight = room
+                reserved.maximumLineHeight = room
+                storage.addAttribute(.paragraphStyle, value: reserved, range: first)
+            }
+            storage.endEditing()
+            hiddenRanges.append(front.range)
+            let firstLine = ns.substring(with: ns.lineRange(for: NSRange(location: min(NSMaxRange(front.range), ns.length), length: 0)))
+            if propertiesHost.show(model.properties, anchor: titleLine?.location ?? 0, below: titleLine != nil, dark: theme.isDark,
+                                   rightToLeft: MarkdownStyler.startsRightToLeft(firstLine)) {
+                DispatchQueue.main.async { [weak self] in self?.restyle() }
+            }
+        }
+
+        /// The Status chip's tap: the next status, and Main's toast.
+        func cycleStatus() {
+            guard let next = model.cycleStatus() else { return }
+            syncAfterOwnEdit()
+            ToastCenter.post(KL.tr("Status: \(next)"))
+            UIAccessibility.post(notification: .announcement, argument: KL.tr("Status: \(next)"))
+        }
+
+        func textViewDidBeginEditing(_ textView: UITextView) {
+            if let range = frontMatterRange, cursorInFrontMatter(range) != frontMatterShown { restyle() }
+        }
+
+        func textViewDidEndEditing(_ textView: UITextView) {
+            if frontMatterRange != nil, frontMatterShown, mode == .live { restyle() }
         }
 
         /// Brings the text view in step with the model after an outside
@@ -346,6 +434,10 @@ struct MarkdownTextView: UIViewRepresentable {
             model.updateLinkQuery()
             model.reportCursor()
             guard mode == .live else { return }
+            if let range = frontMatterRange, cursorInFrontMatter(range) != frontMatterShown {
+                restyle()
+                return
+            }
             // Moving into or out of a block switches it between source and its rendering.
             let active = RichBlockStyler.activeIndex(model.blocks, selection: textView.selectedRange)
             if active != activeBlock {
@@ -422,7 +514,8 @@ struct MarkdownTextView: UIViewRepresentable {
         @objc func handlePencil(_ recognizer: UILongPressGestureRecognizer) {
             guard recognizer.state == .began, mode == .live, InkBlockHost.canCreate, let textView else { return }
             let point = recognizer.location(in: textView)
-            guard !overlayHost.contains(point), let position = textView.closestPosition(to: point) else { return }
+            guard !overlayHost.contains(point), !propertiesHost.contains(point),
+                  let position = textView.closestPosition(to: point) else { return }
             let offset = textView.offset(from: textView.beginningOfDocument, to: position)
             let ns = textView.text as NSString
             let line = MarkdownText.lineRange(in: ns, at: offset)
@@ -455,7 +548,7 @@ struct MarkdownTextView: UIViewRepresentable {
             guard mode == .live, let textView, recognizer.state == .ended else { return }
             let point = recognizer.location(in: textView)
             // Overlays handle their own taps.
-            guard !overlayHost.contains(point) else { return }
+            guard !overlayHost.contains(point), !propertiesHost.contains(point) else { return }
             guard let position = textView.closestPosition(to: point) else { return }
             let offset = textView.offset(from: textView.beginningOfDocument, to: position)
             let ns = textView.text as NSString
@@ -550,11 +643,13 @@ final class MarkdownUITextView: UITextView {
     /// The rich block overlays (M6), kept on their lines while scrolling.
     var overlayHost: BlockOverlayHost?
     var inlineMathHost: InlineMathHost?
+    var propertiesHost: PropertiesOverlayHost?
 
     override func layoutSubviews() {
         super.layoutSubviews()
         overlayHost?.layout()
         inlineMathHost?.layout()
+        propertiesHost?.layout()
         if let remoteCursorOverlay, remoteCursorOverlay.frame.size != contentSize {
             remoteCursorOverlay.layout(in: self)
         }

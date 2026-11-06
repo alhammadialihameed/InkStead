@@ -681,6 +681,7 @@ enum DemoContent {
 
     static func seed(_ backend: LibraryBackend) {
         seedStudy(backend)
+        defer { seedKnowledge(backend) }
         // Once per library: the School folder marks that it was seeded.
         guard (try? backend.item("School")) == nil else { return }
         do {
@@ -695,7 +696,8 @@ enum DemoContent {
                 ---
                 course: Physics 2
                 date: 2026-10-25
-                status: draft
+                status: Draft
+                partner: Sara
                 tags: [lab]
                 ---
                 # The pendulum
@@ -737,6 +739,136 @@ enum DemoContent {
 
                 #فيزياء
                 """)
+        } catch {
+            // Sample content is best effort.
+        }
+    }
+
+    /// Note templates and a database of the lab notes (flow 3), once per
+    /// library: the templates folder marks that it was seeded. It sits in
+    /// School, so the library's first screen keeps the tiles the UI tests
+    /// know (a Templates tile at the top pushed Sketchbook off a portrait
+    /// screen once something was pinned).
+    static func seedKnowledge(_ backend: LibraryBackend) {
+        guard (try? backend.item("School/Templates")) == nil, (try? backend.item("School/Lab notes")) != nil else { return }
+        do {
+            let templates = try backend.createFolder(in: "School", name: "Templates")
+            try backend.setSetting("templates.folder", value: SyncedSetting.encode(templates.path))
+            let study = try backend.createFolder(in: templates.path, name: "Study")
+            let work = try backend.createFolder(in: templates.path, name: "Work")
+            try write(backend, in: study.path, title: "Lab report", text: """
+                ---
+                course: {{prompt:Course}}
+                date: {{date}}
+                status: Draft
+                tags: [lab]
+                ---
+                # {{title}}
+
+                > [!note] Goal
+                > {{cursor}}
+
+                ## Method
+                - [ ] Set up
+                - [ ] Measure three times
+
+                ## Data
+                | Value | Run 1 | Run 2 | Run 3 |
+                | --- | --- | --- | --- |
+                |  |  |  |  |
+
+                ## Result
+                """)
+            try write(backend, in: study.path, title: "Lecture notes", text: """
+                ---
+                course: {{prompt:Course}}
+                date: {{date}}
+                ---
+                # {{title}}
+
+                ## Notes
+                {{cursor}}
+
+                ## Questions
+
+                > [!summary] Summary
+                >
+                """)
+            try write(backend, in: work.path, title: "Meeting", text: """
+                ---
+                date: {{date}}
+                ---
+                # {{title}}
+
+                ## Agenda
+                - [ ] {{cursor}}
+
+                ## Notes
+
+                ## Decisions
+                """)
+            try write(backend, in: templates.path, title: "Weekly review", text: """
+                # Week of {{date:MMM D}}
+
+                ## Wins
+                - {{cursor}}
+
+                ## Open loops
+                - [ ]
+
+                ## Next week
+                """)
+
+            let labs = "School/Lab notes"
+            try? backend.knowledge?.setNoteProperty(LibraryPath.join(labs, "Lab 3 springs.md"), key: "course", value: "Physics 2")
+            for (key, value) in [("date", "2026-10-18"), ("status", "Done"), ("partner", "Sara"), ("tags", "[\"lab\"]")] {
+                try? backend.knowledge?.setNoteProperty(LibraryPath.join(labs, "Lab 3 springs.md"), key: key, value: value)
+            }
+            let notes: [(String, String, String, String, String, Int, Int)] = [
+                ("Flame tests", "Chemistry", "2026-10-23", "Draft", "Tom", 1, 5),
+                ("Titration", "Chemistry", "2026-10-21", "In review", "Tom", 5, 5),
+                ("Enzyme speed", "Biology", "2026-10-20", "In review", "Lina", 4, 4),
+                ("Error analysis", "Physics 2", "2026-10-12", "Done", "", 3, 3),
+                ("Friction on a slope", "Physics 2", "2026-10-04", "Done", "Sara", 4, 4),
+                ("Lab 5 optics", "Physics 2", "2026-11-01", "Planned", "Sara", 0, 4),
+                ("Osmosis in potato", "Biology", "2026-10-30", "Planned", "Lina", 0, 3),
+            ]
+            for (title, course, date, status, partner, done, total) in notes {
+                var lines = ["---", "course: \(course)", "date: \(date)", "status: \(status)"]
+                if !partner.isEmpty { lines.append("partner: \(partner)") }
+                lines += ["tags: [\(course == "Physics 2" ? "lab" : course.lowercased())]", "---", "# \(title)", "", "## Method"]
+                lines += (0..<total).map { "- [\($0 < done ? "x" : " ")] Step \($0 + 1)" }
+                try write(backend, in: labs, title: title, text: lines.joined(separator: "\n") + "\n")
+            }
+            let base = try backend.knowledge?.newBase(in: labs, name: "Lab notes", scope: labs)
+            if let base {
+                let note = try backend.openNote(base.path)
+                try note.setText("""
+                    filters:
+                      and:
+                        - file.inFolder("School/Lab notes")
+                    views:
+                      - type: table
+                        name: Table
+                        order:
+                          - file.name
+                          - course
+                          - status
+                          - date
+                          - partner
+                          - tags
+                      - type: kanban
+                        name: Kanban
+                        groupBy: status
+                        order:
+                          - file.name
+                          - course
+                          - date
+                          - partner
+
+                    """)
+                try note.save()
+            }
         } catch {
             // Sample content is best effort.
         }

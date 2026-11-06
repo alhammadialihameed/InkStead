@@ -337,6 +337,13 @@ final class MarkdownEditorModel {
         }
     }
 
+    /// Moves the cursor after an edit the app made elsewhere in the text, without scrolling.
+    func keepSelection(_ range: NSRange) {
+        pendingSelection = range
+        scrollsToPendingSelection = false
+        selection = range
+    }
+
     // MARK: Tasks and checklists (LRN-01, LRN-02)
 
     /// Checks or unchecks the task on `line`; in a checklist the item moves

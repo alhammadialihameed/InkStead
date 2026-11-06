@@ -13,6 +13,9 @@ enum InkTip: String, CaseIterable, Identifiable {
     /// When a notebook first opens with the pens (flow 2, Writing A2): a
     /// status line above the tray, not a bubble.
     case penSettings = "pen"
+    /// When a database first opens as a table (flow 3, Views A1): a status
+    /// line at the foot of the table.
+    case baseCells = "baseCells"
 
     var id: String { rawValue }
 
@@ -21,17 +24,18 @@ enum InkTip: String, CaseIterable, Identifiable {
         case .twoFingerUndo: L10n.tr("Tap with two fingers to undo")
         case .lasso: L10n.tr("Circle ink with the lasso, then drag it")
         case .penSettings: L10n.tr("Write on the page. Tap the active pen again for its settings.")
+        case .baseCells: KL.tr("Tap a cell to change the property in the note itself")
         }
     }
 
     /// Shown as the dark status line above the tray, which goes by itself.
-    var isStatusLine: Bool { self == .penSettings }
+    var isStatusLine: Bool { self == .penSettings || self == .baseCells }
 
     var line: String {
         switch self {
         case .twoFingerUndo: L10n.tr("Works for every tool, not just the eraser. Try it now.")
         case .lasso: L10n.tr("Tap the selection for copy, color and Make flashcard.")
-        case .penSettings: ""
+        case .penSettings, .baseCells: ""
         }
     }
 
@@ -40,6 +44,7 @@ enum InkTip: String, CaseIterable, Identifiable {
         case .twoFingerUndo: "hand.tap"
         case .lasso: "lasso"
         case .penSettings: "pencil.tip"
+        case .baseCells: "tablecells"
         }
     }
 
@@ -49,6 +54,7 @@ enum InkTip: String, CaseIterable, Identifiable {
         case .twoFingerUndo: "tool.eraser"
         case .lasso: "tool.lasso"
         case .penSettings: "toolTray"
+        case .baseCells: "base.foot"
         }
     }
 }

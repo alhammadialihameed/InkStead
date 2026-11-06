@@ -22,7 +22,13 @@ struct NoteInfoPanel: View {
     @State private var backlinks: [Mention] = []
     @State private var unlinked: [Mention] = []
     @State private var modified: Date?
+    @State private var created: Date?
     @State private var reload = 0
+    @State private var addingProperty = false
+    @State private var addingTag = false
+    @State private var newKey = ""
+    @State private var newValue = ""
+    @State private var newTag = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -47,6 +53,29 @@ struct NoteInfoPanel: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(colors.surface)
         .task(id: "\(model.path)|\(store.revision)|\(reload)") { await load() }
+        .alert(Text("Add property"), isPresented: $addingProperty) {
+            TextField(text: $newKey) { Text("Name") }
+                .textInputAutocapitalization(.never)
+            TextField(text: $newValue) { Text("Value") }
+            Button(role: .cancel) { newKey = ""; newValue = "" } label: { Text("Cancel") }
+            Button {
+                let key = newKey.trimmingCharacters(in: .whitespaces)
+                if !key.isEmpty, !key.contains(":"), !key.contains(" ") {
+                    model.setProperty(key, yamlValue: NoteProperties.yaml(newValue.trimmingCharacters(in: .whitespaces)))
+                }
+                newKey = ""
+                newValue = ""
+            } label: { Text("Add") }
+        }
+        .alert(Text("Add tag"), isPresented: $addingTag) {
+            TextField(text: $newTag) { Text("Tag") }
+                .textInputAutocapitalization(.never)
+            Button(role: .cancel) { newTag = "" } label: { Text("Cancel") }
+            Button {
+                model.addTag(newTag)
+                newTag = ""
+            } label: { Text("Add") }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("markdown.infoPanel")
     }
@@ -118,12 +147,14 @@ struct NoteInfoPanel: View {
             (
                 (try? backend.backlinks(path)) ?? [],
                 (try? backend.unlinkedMentions(path)) ?? [],
-                (try? backend.item(path))?.modified
+                (try? backend.item(path))?.modified,
+                (try? backend.item(path)).flatMap { $0.createdMs > 0 ? $0.created : nil }
             )
         }.value
         backlinks = result.0
         unlinked = result.1
         modified = result.2
+        created = result.3
     }
 
     // MARK: Sections
@@ -213,21 +244,34 @@ struct NoteInfoPanel: View {
                     }
                 }
             }
+            addButton(Text("Add property"), id: "info.addProperty") { addingProperty = true }
         }
+    }
+
+    /// "+ Add property" and "+ Add tag" in the accent.
+    private func addButton(_ title: Text, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label { title } icon: { Image(systemName: "plus") }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(colors.accent)
+                .frame(minHeight: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
     }
 
     @ViewBuilder
     private var tagsSection: some View {
         let tags = Self.tags(in: model)
-        if !tags.isEmpty {
-            label(Text("Tags"))
-                .padding(.horizontal, 2)
-                .padding(.top, Tokens.Spacing.s1)
-            WordFlow(spacing: 6, lineSpacing: 6) {
-                ForEach(tags, id: \.self) { tag in
-                    TagChip(tag: tag)
-                }
+        label(Text("Tags"))
+            .padding(.horizontal, 2)
+            .padding(.top, Tokens.Spacing.s1)
+        WordFlow(spacing: 6, lineSpacing: 6) {
+            ForEach(tags, id: \.self) { tag in
+                TagChip(tag: tag)
             }
+            addButton(Text("Add tag"), id: "info.addTag") { addingTag = true }
         }
     }
 
@@ -301,6 +345,9 @@ struct NoteInfoPanel: View {
                 row(Text(k: "Tasks")) { Text("\(tasks.done) of \(tasks.total) done") }
             }
             row(Text("Links out")) { Text(Self.linkCount(in: model), format: .number) }
+            if let created {
+                row(Text("Created")) { Text(created, format: .dateTime.day().month().year().hour().minute()) }
+            }
             if let modified {
                 row(Text("Modified")) { Text(modified, format: .dateTime.day().month().year().hour().minute()) }
             }

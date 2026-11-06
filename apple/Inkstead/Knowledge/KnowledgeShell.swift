@@ -267,7 +267,7 @@ struct KnowledgeFileScreen: View {
                 if let backend = store.backend {
                     let name = LibraryPath.lastComponent(path).lowercased()
                     if name.hasSuffix(".base") {
-                        BaseScreen(library: backend, source: path) { note in
+                        BaseScreen(library: backend, source: path, onClose: onClose) { note in
                             onClose()
                             store.open(path: note)
                         }
@@ -417,8 +417,9 @@ private struct KnowledgeChrome: ViewModifier {
             }
             .sheet(item: Binding(get: { templateParent.map(ParentItem.init) },
                                  set: { templateParent = $0?.parent; if $0 == nil { templatePreselected = nil } })) { item in
-                NoteTemplatePickerSheet(library: store.backend ?? StubLibraryBackend.shared, title: KL.tr("Untitled"), folder: item.parent,
-                                        preselected: templatePreselected) { choice in
+                TemplateGallerySheet(library: store.backend ?? StubLibraryBackend.shared, folder: item.parent,
+                                     preselected: templatePreselected,
+                                     onBlank: { createBlank(in: item.parent) }) { choice in
                     createFromTemplate(choice, in: item.parent)
                 }
                 .environment(store)
@@ -496,6 +497,15 @@ private struct KnowledgeChrome: ViewModifier {
             }
         } catch {
             store.errorMessage = error.userMessage
+        }
+    }
+
+    /// Blank in the gallery: a plain new note.
+    private func createBlank(in parent: String) {
+        guard let entry = store.createNote(in: parent) else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            store.open(entry)
         }
     }
 
