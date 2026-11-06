@@ -33,6 +33,12 @@ final class ReviewModel {
     private var shownAt = Date()
     private var extraNew = 0
     private var practice: [FlashcardEntry] = []
+    /// New cards learned and cards missed in this session (Stats A2).
+    private(set) var tally = SessionTally()
+    /// Ratings on each of the last 7 days, for the week on the summary.
+    private(set) var week: [Int] = []
+    /// Going over the missed cards again, without rating them.
+    private(set) var reviewingMissed = false
 
     init(library: LibraryBackend, request: StudySessionRequest) {
         self.library = library
@@ -40,6 +46,9 @@ final class ReviewModel {
     }
 
     var buttons: Int { previews.count == 2 ? 2 : 4 }
+
+    /// A run that rates nothing: practice, or the missed cards again.
+    var isPractice: Bool { request.practice || reviewingMissed }
 
     func start() async {
         if request.practice {
@@ -56,7 +65,7 @@ final class ReviewModel {
         guard let study = library.study else { return }
         scratch.clear()
         flipped = false
-        if request.practice {
+        if isPractice {
             guard !practice.isEmpty else { return await finish() }
             card = practice.removeFirst()
             previews = []
@@ -93,7 +102,11 @@ final class ReviewModel {
         let deck = request.deck
         if let study = library.study {
             summary = try? study.studySummary(deck: deck, sinceMs: since)
-            streak = (try? study.studyOverview(nowMs: Date().studyMs))?.streak ?? 0
+            let now = Date().studyMs
+            streak = (try? study.studyOverview(nowMs: now))?.streak ?? 0
+            if let stats = try? study.studyStats(deck: "", days: 7, nowMs: now) {
+                week = stats.rightPerDay.indices.map { stats.rightPerDay[$0] + (stats.againPerDay.indices.contains($0) ? stats.againPerDay[$0] : 0) }
+            }
         }
     }
 
@@ -103,17 +116,18 @@ final class ReviewModel {
     }
 
     func rate(_ rating: Int) async {
-        guard let card, flipped || request.practice else {
+        guard let card, flipped || isPractice else {
             if card != nil { flip() }
             return
         }
-        if request.practice {
+        if isPractice {
             done += 1
             return await next()
         }
         let ms = Int(Date().timeIntervalSince(shownAt) * 1000)
         do {
             try library.study?.studyRate(card: card.id, rating: rating, ms: ms, nowMs: Date().studyMs)
+            tally.record(card, phase: state?.phase, rating: rating)
             done += 1
         } catch {
             message = error.localizedDescription
@@ -122,7 +136,7 @@ final class ReviewModel {
     }
 
     func undo() async {
-        guard !request.practice else { return }
+        guard !isPractice else { return }
         do {
             if try library.study?.studyUndo(nowMs: Date().studyMs) != nil {
                 done = max(0, done - 1)
@@ -136,13 +150,13 @@ final class ReviewModel {
     }
 
     func suspend() async {
-        guard let card, !request.practice else { return }
+        guard let card, !isPractice else { return }
         try? library.study?.studySuspend(card: card.id, suspend: true, nowMs: Date().studyMs)
         await next()
     }
 
     func bury() async {
-        guard let card, !request.practice else { return }
+        guard let card, !isPractice else { return }
         try? library.study?.studyBury(card: card.id, nowMs: Date().studyMs)
         await next()
     }
@@ -160,7 +174,21 @@ final class ReviewModel {
         }
     }
 
+    /// "Review the N cards you missed": the cards rated Again, once more,
+    /// as practice (they are already scheduled again).
+    func reviewMissed() async {
+        guard !tally.missed.isEmpty else { return }
+        practice = tally.missed
+        reviewingMissed = true
+        finished = false
+        summary = nil
+        done = 0
+        total = practice.count
+        await next()
+    }
+
     func studyMoreNew() async {
+        reviewingMissed = false
         extraNew += 10
         finished = false
         summary = nil
@@ -172,6 +200,8 @@ struct ReviewSessionView: View {
     let library: LibraryBackend
     let request: StudySessionRequest
     let onOpen: (String, Int) -> Void
+    /// Opens a notebook at a page: the source of a handwriting card.
+    let onOpenPage: (String, String) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
@@ -179,11 +209,17 @@ struct ReviewSessionView: View {
     @State private var model: ReviewModel?
     @AppStorage("study.showScratch") private var showScratch = true
     @AppStorage("study.showIntervals") private var showIntervals = true
+    /// The card's page beside it (Review A3).
+    @State private var showsSource = false
 
-    init(library: LibraryBackend, request: StudySessionRequest, onOpen: @escaping (String, Int) -> Void) {
+    init(
+        library: LibraryBackend, request: StudySessionRequest, onOpen: @escaping (String, Int) -> Void,
+        onOpenPage: @escaping (String, String) -> Void = { _, _ in }
+    ) {
         self.library = library
         self.request = request
         self.onOpen = onOpen
+        self.onOpenPage = onOpenPage
     }
 
     var body: some View {
@@ -232,6 +268,15 @@ struct ReviewSessionView: View {
             Text(SL.tr("\(min(model.done + 1, max(model.total, 1))) of \(max(model.total, 1))"))
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(colors.onSurfaceMuted)
+            // Source: the card's page beside it when it was made from
+            // handwriting, its note otherwise.
+            if sizeClass != .compact {
+                Button { source(model) } label: { SLabel("Source", systemImage: "arrow.up.right.square") }
+                    .font(.subheadline.weight(.medium))
+                    .disabled(model.card == nil)
+                    .accessibilityAddTraits(showsSource ? .isSelected : [])
+                    .accessibilityIdentifier("study.sourceButton")
+            }
             // Focus sits in the bar with its name, as in the prototype.
             Button { FocusMode.shared.isActive = true } label: { SLabel("Focus", systemImage: "scope") }
                 .font(.subheadline.weight(.medium))
@@ -239,7 +284,7 @@ struct ReviewSessionView: View {
             Button { Task { await model.undo() } } label: { Image(systemName: "arrow.uturn.backward") }
                 .accessibilityLabel(Text(s: "Undo"))
                 .keyboardShortcut("u", modifiers: [])
-                .disabled(model.done == 0 || request.practice)
+                .disabled(model.done == 0 || model.isPractice)
             Button {
                 if let card = model.card { onOpen(card.path, card.line) }
             } label: { Image(systemName: "pencil") }
@@ -277,7 +322,36 @@ struct ReviewSessionView: View {
         .padding(.vertical, Tokens.Spacing.s3)
     }
 
+    private func source(_ model: ReviewModel) {
+        guard let card = model.card else { return }
+        if CardSourceLink(card.source) != nil {
+            withInkAnimation(Tokens.Motion.panel) { showsSource.toggle() }
+        } else {
+            onOpen(card.path, card.line)
+        }
+    }
+
+    @ViewBuilder
     private func session(_ model: ReviewModel, card: FlashcardEntry) -> some View {
+        if showsSource, sizeClass != .compact, let link = CardSourceLink(card.source) {
+            HStack(spacing: 0) {
+                cardColumn(model, card: card)
+                    .frame(maxWidth: .infinity)
+                Rectangle().fill(colors.outline).frame(width: 1)
+                SourcePageView(
+                    card: card, link: link, library: library,
+                    onOpen: { onOpenPage(link.notebookPath, link.pageID) },
+                    onClose: { withInkAnimation(Tokens.Motion.panel) { showsSource = false } }
+                )
+                .containerRelativeFrame(.horizontal) { w, _ in w * 0.45 }
+                .transition(.inkSlide(.trailing, Tokens.Motion.panel))
+            }
+        } else {
+            cardColumn(model, card: card)
+        }
+    }
+
+    private func cardColumn(_ model: ReviewModel, card: FlashcardEntry) -> some View {
         ScrollView {
             VStack(spacing: Tokens.Spacing.s4) {
                 FlashcardView(card: card, flipped: model.flipped, state: model.state, library: library) {
@@ -342,7 +416,7 @@ struct ReviewSessionView: View {
 
     @ViewBuilder
     private func buttons(_ model: ReviewModel) -> some View {
-        if !model.flipped && !request.practice {
+        if !model.flipped && !model.isPractice {
             Button { model.flip() } label: {
                 Text(s: "Show answer")
                     .font(.headline)
@@ -356,7 +430,7 @@ struct ReviewSessionView: View {
             .keyboardShortcut(.space, modifiers: [])
             .accessibilityIdentifier("study.flip")
         } else {
-            let ratings: [Int] = request.practice ? [1, 3] : model.previews.map(\.rating)
+            let ratings: [Int] = model.isPractice ? [1, 3] : model.previews.map(\.rating)
             HStack(spacing: Tokens.Spacing.s3) {
                 ForEach(ratings, id: \.self) { rating in
                     RatingButton(
@@ -487,6 +561,7 @@ struct FlashcardView: View {
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .accessibilityHint(Text(source))
+                    .accessibilityIdentifier("study.fromHandwriting")
                 }
                 if let state, state.ratings > 0, let last = state.lastMs {
                     Text(SL.tr("Seen \(state.ratings) times · last \(Date(studyMs: last).formatted(.relative(presentation: .named).locale(AppSettings.shared.locale)))"))
@@ -542,6 +617,7 @@ struct OcclusionCardView: View {
             Text(s: "What is under the red cover?")
                 .font(.reading(.title3, weight: .semibold))
                 .foregroundStyle(colors.onSurface)
+                .accessibilityIdentifier("study.occlusionQuestion")
             if let target = card.image.map({ ($0 as NSString).lastPathComponent }),
                let image = CardImageCache.shared.image(card.image ?? target, note: "", library: library) {
                 Image(uiImage: image)
@@ -551,24 +627,57 @@ struct OcclusionCardView: View {
                         GeometryReader { geo in
                             ForEach(card.masks) { mask in
                                 let asked = mask.id == card.asked
-                                if !(revealed && asked) && (card.mode != "hide-one-guess-one" || asked) {
+                                if revealed && asked {
+                                    // The asked part, uncovered and named (Tape A3).
                                     OcclusionMaskShape(mask: mask)
-                                        .fill(asked ? Color.red.opacity(0.85) : Color.gray.opacity(0.85))
+                                        .stroke(colors.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                                        .frame(width: geo.size.width, height: geo.size.height)
+                                } else if card.mode != "hide-one-guess-one" || asked {
+                                    OcclusionMaskShape(mask: mask)
+                                        .fill(asked ? Color(hex: 0xC94A4A).opacity(0.9) : Color(hex: 0xB9C2C2))
                                         .overlay(OcclusionMaskShape(mask: mask).stroke(.white.opacity(0.6), lineWidth: 1))
                                         .frame(width: geo.size.width, height: geo.size.height)
+                                    if !asked, mask.shape == "rect" {
+                                        Text("\(number(of: mask))")
+                                            .font(.caption.weight(.bold))
+                                            .foregroundStyle(Color(hex: 0x1F2A2B))
+                                            .position(x: mask.rect.midX * geo.size.width, y: mask.rect.midY * geo.size.height)
+                                    }
                                 }
                             }
                         }
+                        .environment(\.layoutDirection, .leftToRight)
                     }
                     .background(colors.page, in: RoundedRectangle(cornerRadius: Tokens.Radius.s))
                     .frame(maxHeight: 360)
+                    .frame(maxWidth: .infinity)
             }
-            if revealed {
-                Text(card.back.isEmpty ? SL.tr("No label") : card.back)
-                    .font(.reading(.title3))
-                    .foregroundStyle(colors.onSurface)
+            HStack(spacing: Tokens.Spacing.s2) {
+                if revealed {
+                    Label(card.back.isEmpty ? SL.tr("No label") : card.back, systemImage: "checkmark")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onAccentContainer)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(colors.accentContainer, in: RoundedRectangle(cornerRadius: 8))
+                }
+                Text(shapeLine)
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
             }
         }
+    }
+
+    /// The shapes in reading order, numbered from 1.
+    private func number(of mask: OcclusionShape) -> Int {
+        (card.masks.firstIndex { $0.id == mask.id } ?? 0) + 1
+    }
+
+    /// "Shape 4 of 6 · the other covers stay on".
+    private var shapeLine: String {
+        let n = card.masks.firstIndex { $0.id == card.asked }.map { $0 + 1 } ?? card.asked
+        let line = SL.tr("Shape \(n) of \(card.masks.count)")
+        return card.mode == "hide-one-guess-one" ? line : line + " · " + SL.tr("the other covers stay on")
     }
 }
 
@@ -627,65 +736,120 @@ final class CardSpeech {
     }
 }
 
-/// After the last card (flow 6 "Stats" A2).
+/// After the last card (flow 6 "Stats" A2): a card over the session with
+/// the streak, the counts, the ratings, the week and what to do next.
 struct SessionSummaryView: View {
     let model: ReviewModel
     let onDone: () -> Void
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let s = model.summary ?? StudySummaryInfo()
-        ScrollView {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-                if model.streak > 0, AppSettings.shared.showStreak {
-                    HStack {
-                        // The day's mark lands after the last card (design/motion.md, "Study streak").
-                        StreakChip(days: model.streak).inkLands(Tokens.Motion.streak)
-                        Text(s: "One more day on your streak").font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+        ZStack {
+            Color.black.opacity(0.16).ignoresSafeArea().accessibilityHidden(true)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                    if model.streak > 0, AppSettings.shared.showStreak {
+                        HStack {
+                            // The day's mark lands after the last card (design/motion.md, "Study streak").
+                            StreakChip(days: model.streak).inkLands(Tokens.Motion.streak)
+                            Text(s: "One more day on your streak").font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                        Text(SL.tr("\(title), done for today"))
+                            .font(.reading(.title, weight: .semibold))
+                            .foregroundStyle(colors.onSurface)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                        if let next = model.nextDueMs {
+                            Text(SL.tr("The next card comes back \(SL.when(ms: next))."))
+                                .font(.subheadline)
+                                .foregroundStyle(colors.onSurfaceMuted)
+                        }
+                    }
+                    figures(s)
+                    RatingBar(counts: s.byRating)
+                    if !model.week.isEmpty {
+                        WeekDots(days: model.week)
+                            .padding(.vertical, Tokens.Spacing.s3)
+                            .background(colors.surfaceSunken.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        Button { Task { await model.studyMoreNew() } } label: {
+                            SLabel("Study 10 more new", systemImage: "plus")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(colors.onSurface)
+                                .frame(maxWidth: .infinity, minHeight: 46)
+                                .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 12))
+                                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(colors.outline))
+                                .contentShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(model.request.practice)
+                        .opacity(model.request.practice ? 0.45 : 1)
+                        Button(action: onDone) {
+                            Text(s: "Done")
+                                .font(.headline)
+                                .foregroundStyle(colors.onAccent)
+                                .frame(maxWidth: .infinity, minHeight: 46)
+                                .background(colors.accent, in: RoundedRectangle(cornerRadius: 12))
+                                .contentShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("study.done")
+                    }
+                    if !model.tally.missed.isEmpty && !model.isPractice {
+                        Button { Task { await model.reviewMissed() } } label: {
+                            Text(SL.tr("Review the \(model.tally.missed.count) cards you missed"))
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(colors.accent)
+                                .frame(maxWidth: .infinity, minHeight: 32)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("study.reviewMissed")
                     }
                 }
-                Text(SL.tr("\(model.request.title), done for today"))
-                    .font(.reading(.title, weight: .semibold))
-                    .foregroundStyle(colors.onSurface)
-                if let next = model.nextDueMs {
-                    Text(SL.tr("The next card comes back \(SL.when(ms: next))."))
-                        .font(.subheadline)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                }
-                HStack(spacing: Tokens.Spacing.s8) {
-                    figure(SL.tr("Cards"), "\(s.cards)")
-                    figure(SL.tr("Time"), SL.tr("\(max(1, Int((Double(s.ms) / 60_000).rounded()))) min"))
-                    figure(SL.tr("Right"), "\(s.rightPercent) %")
-                }
-                RatingBar(counts: s.byRating)
-                HStack(spacing: Tokens.Spacing.s3) {
-                    Button { Task { await model.studyMoreNew() } } label: {
-                        SLabel("Study 10 more new", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(model.request.practice)
-                    Button(action: onDone) {
-                        Text(s: "Done").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(colors.accent)
-                    .accessibilityIdentifier("study.done")
-                }
+                .padding(26)
+                .frame(maxWidth: 420)
+                .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 22))
+                .overlay(RoundedRectangle(cornerRadius: 22).stroke(colors.outline))
+                .shadow(color: .black.opacity(0.14), radius: 30, y: 18)
+                .padding(Tokens.Spacing.s8)
+                .frame(maxWidth: .infinity)
             }
-            .padding(Tokens.Spacing.s8)
-            .frame(maxWidth: 520)
-            .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: Tokens.Radius.xl))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.xl).stroke(colors.outline))
-            .padding(Tokens.Spacing.s8)
-            .frame(maxWidth: .infinity)
+            .scrollBounceBehavior(.basedOnSize)
+            .defaultScrollAnchor(.center)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("study.summary")
+    }
+
+    /// The deck's own name ("Oscillations"), or the session's title.
+    private var title: String {
+        model.request.deck.isEmpty ? model.request.title : (model.request.deck.components(separatedBy: "/").last ?? model.request.title)
+    }
+
+    @ViewBuilder
+    private func figures(_ s: StudySummaryInfo) -> some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s3)) : AnyLayout(HStackLayout(alignment: .top, spacing: Tokens.Spacing.s6))
+        layout {
+            figure(SL.tr("Cards"), "\(s.cards)")
+            figure(SL.tr("Time"), SL.tr("\(max(1, Int((Double(s.ms) / 60_000).rounded()))) min"))
+            figure(SL.tr("Right"), "\(s.rightPercent) %")
+            if !model.request.practice {
+                figure(SL.tr("New learned"), "+\(model.tally.newLearned)")
+            }
         }
     }
 
     private func figure(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(colors.onSurfaceMuted)
-            Text(value).font(.title.bold()).foregroundStyle(colors.onSurface)
+            Text(title).font(.caption.weight(.medium)).foregroundStyle(colors.onSurfaceMuted)
+            Text(value).font(.title2.bold()).foregroundStyle(colors.onSurface)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -719,5 +883,20 @@ struct RatingBar: View {
             .font(.caption)
             .foregroundStyle(colors.onSurfaceMuted)
         }
+    }
+}
+
+/// What a session did beyond the core's summary: the new cards learned and
+/// the cards missed, each counted once (flow 6 "Stats" A2).
+struct SessionTally: Equatable {
+    private(set) var learned: Set<String> = []
+    private(set) var missed: [FlashcardEntry] = []
+
+    var newLearned: Int { learned.count }
+
+    /// A rating saved for `card`, which was in `phase` when shown.
+    mutating func record(_ card: FlashcardEntry, phase: String?, rating: Int) {
+        if phase == "new" { learned.insert(card.id) }
+        if rating == 1, !missed.contains(where: { $0.id == card.id }) { missed.append(card) }
     }
 }

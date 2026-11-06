@@ -238,6 +238,7 @@ struct NotebookEditorView: View {
                 .accessibilityHidden(true)
         }
         .modifier(CanvasEditorSheets(model: model))
+        .modifier(LassoCardsHook(model: model, path: pane?.path ?? store?.presentedPath))
         // M7: the card panel beside the page and the occlusion editor.
         .inspector(isPresented: Binding(get: { model.cardDraft != nil }, set: { if !$0 { model.endCards() } })) {
             FlashcardPanel(model: model)
@@ -327,6 +328,13 @@ struct NotebookEditorView: View {
                     .padding(Tokens.Spacing.s4)
                     .padding(.bottom, model.isReadOnly ? 0 : 104)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            }
+            if model.showsTapeCard, !focused {
+                TapeCard(model: model)
+                    .frame(maxWidth: isCompact ? .infinity : 340)
+                    .padding(Tokens.Spacing.s4)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .transition(.inkFade)
             }
             EditorAudioOverlay(model: model, isCompact: isCompact)
             // M9: the toolbar docked at the top or on a side.
@@ -570,6 +578,17 @@ private struct EditorTitleBar: View {
                 }
                 divider
             }
+            // Flow 6: cards from this page (Make A1, Tape A2).
+            if !isCompact, model.hasCanvas, model.library.study != nil, !model.isReadOnly {
+                StudyBarPill(key: "Lasso picks cards", systemImage: "lasso", id: "editor.lassoCards", isOn: model.lassoPicksCards, tint: .accent) {
+                    model.toggleLassoCards()
+                }
+            }
+            if model.tapeStrips > 0, model.library.study != nil {
+                StudyBarPill(key: "Tape", systemImage: "bandage", id: "editor.tape", isOn: model.showsTapeCard, tint: .tape) {
+                    model.toggleTapeCard()
+                }
+            }
             moreMenu
         }
         .padding(.horizontal, Tokens.Spacing.s3)
@@ -760,6 +779,66 @@ private struct BarButton<Label: View>: View {
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Flow 6: with "Lasso picks cards" on, a lasso opens the card panel; Study's
+/// "Make cards" opens a notebook with it on.
+private struct LassoCardsHook: ViewModifier {
+    let model: NotebookEditorModel
+    let path: String?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: model.canvasSelection) { _, _ in model.lassoPickedCard() }
+            .onAppear {
+                if let pending = CardLasso.pending, pending == path {
+                    CardLasso.pending = nil
+                    model.toggleLassoCards()
+                }
+            }
+    }
+}
+
+/// A named button of the title bar for the study tools (flow 6): "Lasso
+/// picks cards" on the accent's container, "Tape" on the tape's yellow.
+private struct StudyBarPill: View {
+    enum Tint { case accent, tape }
+    let key: LocalizedStringKey
+    let systemImage: String
+    let id: String
+    let isOn: Bool
+    let tint: Tint
+    let action: () -> Void
+    @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Button(action: action) {
+            // At the accessibility sizes the bar has no room for the name:
+            // the symbol alone, read by its name.
+            Group {
+                if typeSize.isAccessibilitySize {
+                    Image(systemName: systemImage)
+                } else {
+                    Label { Text(s: key).lineLimit(1) } icon: { Image(systemName: systemImage) }
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(isOn ? (tint == .tape ? Color(hex: 0x3D2F00) : colors.onAccentContainer) : colors.onSurface)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 36)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(isOn ? (tint == .tape ? Color(hex: 0xFFE9A8) : colors.accentContainer) : Color.clear)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel(Text(s: key))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier(id)
     }
 }
 

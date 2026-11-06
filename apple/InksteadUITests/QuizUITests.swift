@@ -36,8 +36,13 @@ final class QuizUITests: XCTestCase {
         } else {
             app.tabBars.buttons.element(boundBy: 2).tap()
         }
+        // Quiz is in the Study header's More menu (flow 6: the plan's third
+        // button is Make cards).
+        let menu = app.buttons["study.menu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "Study's More menu not shown")
+        menu.tap()
         let quiz = app.buttons["study.quiz"].firstMatch
-        XCTAssertTrue(quiz.waitForExistence(timeout: 10), "Quiz button not shown")
+        XCTAssertTrue(quiz.waitForExistence(timeout: 5), "Quiz not in the More menu")
         quiz.tap()
         let start = app.buttons["quiz.start"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 5), "quiz setup not shown")

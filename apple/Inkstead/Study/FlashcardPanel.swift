@@ -42,6 +42,16 @@ struct FlashcardPanel: View {
                     }
                     section(SL.tr("Question, from your lasso")) {
                         sidePicture(draft.question, empty: SL.tr("Lasso the question on the page"))
+                            .overlay(alignment: .topTrailing) {
+                                // What becomes of the ink, as the prototype says it.
+                                if draft.question != nil, !draft.convertQuestion {
+                                    Text(s: "Ink, kept as drawn")
+                                        .font(.caption2)
+                                        .foregroundStyle(colors.onSurfaceMuted)
+                                        .padding(.horizontal, Tokens.Spacing.s2)
+                                        .padding(.top, 6)
+                                }
+                            }
                     }
                     Toggle(SL.tr("Convert question to text"), isOn: binding(\.convertQuestion))
                     if draft.convertQuestion {
@@ -51,9 +61,9 @@ struct FlashcardPanel: View {
                     }
                     section(SL.tr("Answer")) {
                         Picker(selection: binding(\.answerMode)) {
-                            Text(s: "Select on page").tag(CardDraft.AnswerMode.select)
                             Text(s: "Type").tag(CardDraft.AnswerMode.type)
                             Text(s: "Write").tag(CardDraft.AnswerMode.write)
+                            Text(s: "Select on page").tag(CardDraft.AnswerMode.select)
                         } label: { EmptyView() }
                             .pickerStyle(.segmented)
                             .onChange(of: draft.answerMode) { _, mode in
@@ -175,6 +185,7 @@ struct FlashcardPanel: View {
                     .scaledToFit()
                     .frame(maxHeight: 120)
                     .frame(maxWidth: .infinity)
+                    .padding(.top, 14)
             } else {
                 Label(empty, systemImage: "lasso")
                     .font(.subheadline)
@@ -321,5 +332,78 @@ struct OcclusionEditor: View {
         guard image.width > 0, image.height > 0 else { return box }
         let scale = min(box.width / image.width, box.height / image.height)
         return CGSize(width: image.width * scale, height: image.height * scale)
+    }
+}
+
+/// The card beside a page with tape (flow 6 "Tape" A2): how many strips
+/// the page has, peeling them to check yourself, and turning them into
+/// occlusion cards.
+struct TapeCard: View {
+    @Bindable var model: NotebookEditorModel
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
+            Image(systemName: "bandage")
+                .font(.title3)
+                .foregroundStyle(Color(hex: 0x6B5200))
+                .frame(width: 40, height: 40)
+                .background(Color(hex: 0xFFF1C2), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                if let made = model.tapeCardsMade {
+                    Text(SL.tr("\(made) cards in \(model.title)"))
+                        .font(.headline)
+                        .foregroundStyle(colors.onSurface)
+                    Text(s: "Each strip is its own card. The tape stays on the page, and the cards follow it if you move it.")
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(SL.tr("\(model.tapeStrips) tape strips on this page"))
+                        .font(.headline)
+                        .foregroundStyle(colors.onSurface)
+                    Text(s: "Tap a strip to peel it and check yourself. Or turn the tape into cards, and Inkstead asks you on schedule.")
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Tokens.Spacing.s2) { buttons }
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) { buttons }
+                    }
+                    .padding(.top, Tokens.Spacing.s1)
+                }
+            }
+            Spacer(minLength: 0)
+            Button { model.toggleTapeCard() } label: {
+                Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(colors.onSurfaceMuted)
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(s: "Close"))
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 18)
+        .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(colors.outline))
+        .shadow(color: .black.opacity(0.06), radius: 12, y: 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tape.card")
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button { model.occlusionFromTape() } label: {
+            Label(SL.tr("Make \(model.tapeStrips) occlusion cards"), systemImage: "rectangle.on.rectangle")
+                .font(.subheadline.weight(.semibold))
+        }
+        .buttonStyle(StudyActionStyle(prominent: true))
+        .fixedSize()
+        .accessibilityIdentifier("tape.make")
+        Button { model.peelAllTape() } label: {
+            Text(s: model.peeledTape >= model.tapeStrips && model.tapeStrips > 0 ? "Put all back" : "Peel all")
+        }
+        .buttonStyle(StudyActionStyle())
+        .fixedSize()
+        .accessibilityIdentifier("tape.peelAll")
     }
 }

@@ -142,6 +142,11 @@ struct CanvasPageMenu: View {
             .accessibilityIdentifier("editor.studyTimer")
             Button(SL.tr("Focus mode"), systemImage: "scope") { FocusMode.shared.isActive = true }
                 .accessibilityIdentifier("editor.focus")
+            if model.library.study != nil, !model.isReadOnly {
+                // Also in the title bar on iPad; here for the phone.
+                Button(SL.tr("Lasso picks cards"), systemImage: "lasso") { model.toggleLassoCards() }
+                    .accessibilityAddTraits(model.lassoPicksCards ? .isSelected : [])
+            }
             if model.tapeStrips > 0 {
                 Button(SL.tr("Make \(model.tapeStrips) occlusion cards from tape"), systemImage: "rectangle.dashed") {
                     model.occlusionFromTape()

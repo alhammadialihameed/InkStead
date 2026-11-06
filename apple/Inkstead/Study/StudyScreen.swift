@@ -103,6 +103,9 @@ struct StudyScreen: View {
     @State private var runningQuiz: RunningQuiz?
     @State private var naming = false
     @State private var newName = ""
+    @State private var statsModel: StudyStatsModel?
+    /// The width of the decks tab's content.
+    @State private var width: CGFloat = 0
 
     enum Tab: Hashable { case decks, statistics }
 
@@ -119,7 +122,8 @@ struct StudyScreen: View {
                     header(model)
                     switch tab {
                     case .decks: decks(model)
-                    case .statistics: StudyStatsView(library: model.library)
+                    case .statistics:
+                        if let statsModel { StudyStatsView(model: statsModel) }
                     }
                 }
             } else {
@@ -129,17 +133,23 @@ struct StudyScreen: View {
         .background(colors.surface)
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            if model == nil, let backend = store.backend { model = StudyModel(library: backend) }
+            if model == nil, let backend = store.backend {
+                model = StudyModel(library: backend)
+                statsModel = StudyStatsModel(library: backend)
+            }
             await model?.load()
         }
         .onChange(of: store.revision) { _, _ in Task { await model?.load() } }
         .onChange(of: store.studyRevision) { _, _ in Task { await model?.load() } }
         .fullScreenCover(item: $session, onDismiss: { Task { await model?.load() } }) { request in
             if let backend = store.backend {
-                ReviewSessionView(library: backend, request: request) { path, line in
+                ReviewSessionView(library: backend, request: request, onOpen: { path, line in
                     session = nil
                     store.open(path: path, line: line)
-                }
+                }, onOpenPage: { path, page in
+                    session = nil
+                    store.open(path: path, pageID: page)
+                })
                 .inkThemed()
             }
         }
@@ -166,6 +176,18 @@ struct StudyScreen: View {
         }
     }
 
+    private func makeCards() {
+        guard let model else { return }
+        let notebook = (try? model.library.recent(limit: 50))?.first { $0.kind == .notebook }
+            ?? (try? model.library.quickSwitch("", limit: 200))?.first { $0.kind == .notebook }
+        if let notebook {
+            CardLasso.pending = notebook.path
+            store.open(path: notebook.path)
+        } else {
+            naming = true
+        }
+    }
+
     private func createDeck() {
         guard let model else { return }
         do {
@@ -180,15 +202,46 @@ struct StudyScreen: View {
     // MARK: Header
 
     private func header(_ model: StudyModel) -> some View {
-        // The prototype's header is the two tabs alone: the sidebar already
-        // says Study, and starting a session is the first button of the plan.
-        HStack(spacing: Tokens.Spacing.s3) {
-            StudyTabs(tab: $tab)
-            Spacer()
+        // The prototype's header is the two tabs alone on the decks, and the
+        // deck and the range at its end on the statistics. New deck and Quiz,
+        // which the plan no longer holds, are in More.
+        let narrow = sizeClass == .compact || dynamicTypeSize.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            HStack(spacing: Tokens.Spacing.s3) {
+                StudyTabs(tab: $tab)
+                Spacer()
+                if tab == .statistics, !narrow, let statsModel {
+                    StudyStatsFilters(model: statsModel)
+                        .transition(.inkFade)
+                }
+                moreMenu(model)
+            }
+            // On a phone the deck and the range go on their own line.
+            if tab == .statistics, narrow, let statsModel {
+                StudyStatsFilters(model: statsModel)
+            }
         }
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.top, Tokens.Spacing.s4)
         .padding(.bottom, Tokens.Spacing.s2)
+    }
+
+    private func moreMenu(_ model: StudyModel) -> some View {
+        Menu {
+            Button { naming = true } label: { SLabel("New deck", systemImage: "plus") }
+                .accessibilityIdentifier("study.newDeck")
+            Button { settingUpQuiz = true } label: { SLabel("Quiz", systemImage: "questionmark.square") }
+                .disabled(model.overview.decks.isEmpty)
+                .accessibilityIdentifier("study.quiz")
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+                .frame(width: 40, height: 40)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(s: "More"))
+        .accessibilityIdentifier("study.menu")
     }
 
     // MARK: Decks tab
@@ -215,12 +268,14 @@ struct StudyScreen: View {
                         sideColumn(model)
                     } else {
                         // Beside the plan when there is room for both (landscape),
-                        // under it otherwise (portrait beside the sidebar).
-                        ViewThatFits(in: .horizontal) {
+                        // under it otherwise (portrait beside the sidebar). The
+                        // width decides, not the title's unwrapped length.
+                        if width >= 740 {
                             HStack(alignment: .top, spacing: Tokens.Spacing.s6) {
-                                today(model).frame(minWidth: 460, maxWidth: .infinity, alignment: .leading)
+                                today(model).frame(maxWidth: .infinity, alignment: .leading)
                                 sideColumn(model).frame(width: 260)
                             }
+                        } else {
                             VStack(alignment: .leading, spacing: Tokens.Spacing.s8) {
                                 today(model)
                                 sideColumn(model)
@@ -232,6 +287,7 @@ struct StudyScreen: View {
                 .padding(Tokens.Spacing.s6)
                 .frame(maxWidth: 1100)
                 .frame(maxWidth: .infinity)
+                .onGeometryChange(for: CGFloat.self) { min($0.size.width, 1100) - 2 * Tokens.Spacing.s6 } action: { width = $0 }
             }
         }
     }
@@ -285,17 +341,13 @@ struct StudyScreen: View {
         }
         .buttonStyle(StudyActionStyle())
         .accessibilityIdentifier("study.timer")
-        Button { settingUpQuiz = true } label: {
-            SLabel("Quiz", systemImage: "questionmark.square")
+        // "Make cards" opens the last notebook with the lasso picking
+        // cards, or a new deck when there is no notebook to lasso in.
+        Button { makeCards() } label: {
+            SLabel("Make cards", systemImage: "lasso")
         }
         .buttonStyle(StudyActionStyle())
-        .disabled(model.overview.decks.isEmpty)
-        .accessibilityIdentifier("study.quiz")
-        Button { naming = true } label: {
-            SLabel("New deck", systemImage: "plus")
-        }
-        .buttonStyle(StudyActionStyle())
-        .accessibilityIdentifier("study.newDeck")
+        .accessibilityIdentifier("study.makeCards")
         if model.overview.waiting == 0 && !model.overview.decks.isEmpty {
             Button {
                 session = StudySessionRequest(deck: "", title: SL.tr("Practice"), practice: true)
@@ -591,30 +643,45 @@ struct WeekCard: View {
                 Spacer()
                 Text(SL.tr("Best: \(best) days")).font(.caption).foregroundStyle(colors.onSurfaceMuted)
             }
-            HStack(spacing: 0) {
-                ForEach(Array(days.suffix(7).enumerated()), id: \.offset) { index, count in
-                    let date = Calendar.current.date(byAdding: .day, value: index - 6, to: Date()) ?? Date()
-                    let today = index == min(days.count, 7) - 1
-                    VStack(spacing: 6) {
-                        ZStack {
-                            // Today, once studied, is marked like the streak: in the highlight yellow.
-                            Circle().fill(count > 0 ? (today ? Tokens.Ink.hlYellow : colors.accent) : Color.clear)
-                            if count == 0 {
-                                Circle().strokeBorder(colors.accent, style: StrokeStyle(lineWidth: today ? 2 : 1.2, dash: [3, 2]))
-                            } else {
-                                Image(systemName: "checkmark").font(.caption2.bold())
-                                    .foregroundStyle(today ? Color(hex: 0x3D2F00) : colors.onAccent)
-                            }
+            WeekDots(days: days)
+        }
+    }
+}
+
+/// The last seven days as circles, today last: ticked when studied, today
+/// in the highlighter's yellow once studied.
+struct WeekDots: View {
+    /// Ratings on each of the last 7 days, today last.
+    let days: [Int]
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(days.suffix(7).enumerated()), id: \.offset) { index, count in
+                let shown = min(days.count, 7)
+                let date = Calendar.current.date(byAdding: .day, value: index - shown + 1, to: Date()) ?? Date()
+                let today = index == shown - 1
+                VStack(spacing: 6) {
+                    ZStack {
+                        // Today, once studied, is marked like the streak: in the highlight yellow.
+                        Circle().fill(count > 0 ? (today ? Tokens.Ink.hlYellow : colors.accent) : Color.clear)
+                        if count == 0 {
+                            Circle().strokeBorder(colors.accent, style: StrokeStyle(lineWidth: today ? 2 : 1.2, dash: [3, 2]))
+                        } else {
+                            Image(systemName: "checkmark").font(.caption2.bold())
+                                .foregroundStyle(today ? Color(hex: 0x3D2F00) : colors.onAccent)
                         }
-                        .frame(width: 30, height: 30)
-                        Text(date.formatted(Date.FormatStyle().weekday(.narrow).locale(AppSettings.shared.locale)))
-                            .font(today ? .caption.weight(.semibold) : .caption)
-                            .foregroundStyle(today ? colors.onSurface : colors.onSurfaceMuted)
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(width: 30, height: 30)
+                    Text(date.formatted(Date.FormatStyle().weekday(.narrow).locale(AppSettings.shared.locale)))
+                        .font(today ? .caption.weight(.semibold) : .caption)
+                        .foregroundStyle(today ? colors.onSurface : colors.onSurfaceMuted)
                 }
+                .frame(maxWidth: .infinity)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(SL.tr("Studied on \(days.suffix(7).filter { $0 > 0 }.count) of the last 7 days")))
     }
 }
 

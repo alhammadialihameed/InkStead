@@ -256,13 +256,62 @@ extension NotebookEditorModel {
         do {
             _ = try study.occlusionFromTape(notebook: notebookID, page: page.id, deckFile: "", png: nil)
             refreshPageCards()
-            toast = EditorToast(message: SL.tr("\(count) occlusion cards saved"))
+            if showsTapeCard {
+                // The tape card says what was made (Tape A2).
+                withInkAnimation(Tokens.Motion.select) { tapeCardsMade = count }
+            } else {
+                toast = EditorToast(message: SL.tr("\(count) occlusion cards saved"))
+            }
         } catch {
             errorMessage = error.userMessage
         }
     }
 
+    /// "Tape" in the title bar: the card beside the page.
+    func toggleTapeCard() {
+        withInkAnimation(Tokens.Motion.panel) {
+            showsTapeCard.toggle()
+            tapeCardsMade = nil
+        }
+        if showsTapeCard {
+            canvas?.pageView.onTapeChanged = { [weak self] open in self?.peeledTape = open }
+            peeledTape = canvas?.pageView.openTapeCount ?? 0
+        }
+    }
+
+    /// "Peel all", or put the strips back once they are all off.
+    func peelAllTape() {
+        let open = peeledTape < tapeStrips
+        canvas?.pageView.setAllTape(open: open)
+    }
+
+    // MARK: Lasso picks cards (Make A1)
+
+    /// The lasso tool, with each lasso opening the card panel.
+    func toggleLassoCards() {
+        if lassoPicksCards {
+            lassoPicksCards = false
+            return
+        }
+        selectTool(.lasso)
+        lassoPicksCards = true
+        toast = EditorToast(message: SL.tr("Lasso a question, then its answer"))
+    }
+
+    /// A lasso while "Lasso picks cards" is on and no card is open.
+    func lassoPickedCard() {
+        guard lassoPicksCards, cardDraft == nil, !canvasSelection.strokes.isEmpty else { return }
+        startFlashcard()
+    }
+
     // MARK: Cards on this page
+
+    /// The tape strips of the page now open, for "Tape" in the title bar.
+    func countTape() {
+        let count = (canvas?.pageView.allStrokes ?? []).filter { $0.style.tool == .tape }.count
+        if count != tapeStrips { tapeStrips = count }
+        if count == 0, showsTapeCard { showsTapeCard = false }
+    }
 
     /// The card icons and the tape count of the page now open.
     func refreshPageCards() {
@@ -270,6 +319,8 @@ extension NotebookEditorModel {
         let notebook = notebookID
         let pageID = page.id
         tapeStrips = (canvas?.pageView.allStrokes ?? []).filter { $0.style.tool == .tape }.count
+        peeledTape = canvas?.pageView.openTapeCount ?? 0
+        if tapeStrips == 0 { showsTapeCard = false }
         Task { [weak self] in
             let marks = await Task.detached { (try? study.pageCardMarks(notebook: notebook, page: pageID)) ?? [] }.value
             guard let self, self.currentPage?.id == pageID else { return }
@@ -281,6 +332,12 @@ extension NotebookEditorModel {
             }
         }
     }
+}
+
+/// A notebook to open with "Lasso picks cards" on, from Study's "Make cards".
+@MainActor
+enum CardLasso {
+    static var pending: String?
 }
 
 /// Settings of LRN-06 kept on this device.
