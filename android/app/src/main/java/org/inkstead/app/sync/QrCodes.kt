@@ -20,14 +20,14 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
  */
 object QrCodes {
 
-    /** The modules of a QR code for [text], error correction M, without the quiet zone. */
+    /** The modules of a QR code for [text], error correction H (the mark in the middle covers a few modules), without the quiet zone. */
     class Matrix(val size: Int, private val bits: BooleanArray) {
         operator fun get(x: Int, y: Int): Boolean = bits[y * size + x]
     }
 
     fun encode(text: String): Matrix {
         val hints = mapOf(
-            EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
+            EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.H,
             EncodeHintType.MARGIN to 0,
             EncodeHintType.CHARACTER_SET to "UTF-8",
         )

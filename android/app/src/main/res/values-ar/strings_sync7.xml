@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Flow 7 (sync) design round: Choose how to sync, Add a device, joining, the status popover and page. -->
+<resources>
+    <string name="sync_option_cloud_unavailable">بضع ثوانٍ · غير مُعدّ في هذا الإصدار</string>
+    <string name="sync_choose_continue_with">المتابعة مع %1$s</string>
+    <string name="sync_choose_connect_server">ربط خادم</string>
+    <string name="sync_choose_use_wifi">استخدام شبكة Wi-Fi نفسها فقط</string>
+    <string name="sync_choose_trial">ابدأ 14 يومًا مجانًا</string>
+    <string name="onb_not_now">ليس الآن</string>
+    <string name="sync_last_change">آخر مزامنة %1$s</string>
+    <string name="sync_e2e_lower">مشفّرة من طرف إلى طرف</string>
+    <string name="sync_options">الخيارات</string>
+    <string name="sync_option_stop_alert">أخبرني عندما تتوقف المزامنة</string>
+    <string name="sync_option_stop_alert_detail">بعد يوم دون اتصال مع تغييرات لم تُرسل</string>
+    <string name="sync_stop_channel">المزامنة</string>
+    <string name="sync_stop_title">توقفت المزامنة</string>
+    <string name="pair_works_once">يعمل مرة واحدة، خلال الدقائق الخمس القادمة · بانتظار المسح…</string>
+    <string name="pair_single_use">لمرة واحدة · ينتهي بعد %1$s</string>
+    <string name="pair_scan_with_new">امسحه بجهازك اللوحي الجديد</string>
+    <string name="pair_code_shown">عُرض الرمز</string>
+    <string name="pair_scanned">مسحه %1$s</string>
+    <string name="pair_waiting_confirm">بانتظار تأكيدك</string>
+    <string name="pair_request_note">لا يُشارَك شيء حتى تضغط إضافة. إن صوّر أحدٌ الرمز فسترى جهازه اللوحي هنا ويمكنك رفضه.</string>
+    <string name="pair_step3_detail">ثم تحقّق من أن الشاشتين تعرضان الأرقام الستة نفسها.</string>
+    <string name="sync_detail_connection">الاتصال</string>
+    <string name="sync_way_server">خادمك الخاص</string>
+    <string name="sync_way_cloud">سحابتك الخاصة · %1$s</string>
+    <string name="sync_connection_direct">مباشر، على شبكة Wi-Fi هذه</string>
+    <string name="sync_add_device_short">إضافة جهاز</string>
+    <string name="join_eyebrow">إعداد هذا الجهاز اللوحي</string>
+    <string name="join_point_at">وجّه الكاميرا إلى الرمز على جهازك اللوحي الآخر</string>
+    <string name="join_step3">تحقّق من الأرقام الستة</string>
+    <string name="join_step3_detail">تعرض الشاشتان الرمز نفسه. اضغط إضافة على الجهاز اللوحي الآخر.</string>
+    <string name="join_step_done">تم</string>
+    <plurals name="sync_in_step">
+        <item quantity="zero">لا أجهزة متزامنة</item>
+        <item quantity="one">جهازك متزامن</item>
+        <item quantity="two">جهازاك متزامنان</item>
+        <item quantity="few">أجهزتك الـ%d متزامنة</item>
+        <item quantity="many">أجهزتك الـ%d متزامنة</item>
+        <item quantity="other">أجهزتك الـ%d متزامنة</item>
+    </plurals>
+    <plurals name="sync_stop_text">
+        <item quantity="zero">لا تغييرات تنتظر</item>
+        <item quantity="one">تغيير واحد ينتظر منذ أكثر من يوم. افتح المزامنة والأجهزة لتعرف السبب.</item>
+        <item quantity="two">تغييران ينتظران منذ أكثر من يوم. افتح المزامنة والأجهزة لتعرف السبب.</item>
+        <item quantity="few">%d تغييرات تنتظر منذ أكثر من يوم. افتح المزامنة والأجهزة لتعرف السبب.</item>
+        <item quantity="many">%d تغييرًا تنتظر منذ أكثر من يوم. افتح المزامنة والأجهزة لتعرف السبب.</item>
+        <item quantity="other">%d تغيير ينتظر منذ أكثر من يوم. افتح المزامنة والأجهزة لتعرف السبب.</item>
+    </plurals>
+</resources>

@@ -140,7 +140,11 @@ export struct JoinView {
   @Builder
   form() {
     Column({ space: Spacing.s4 }) {
-      InkIcon({ path: IconPaths.scan, iconSize: 32, color: this.c().accent })
+      // Flow 7, the join board: "Set up this tablet", then the steps, which tick as they happen.
+      Text($r('app.string.join_eyebrow'))
+        .fontSize(TypeSize.footnote)
+        .fontWeight(FontWeights.callout)
+        .fontColor(this.c().onSurfaceMuted)
       Text($r('app.string.join_title'))
         .fontSize(TypeSize.title)
         .fontWeight(FontWeights.title)
@@ -150,8 +154,9 @@ export struct JoinView {
         .fontColor(this.c().onSurfaceMuted)
 
       Column({ space: Spacing.s3 }) {
-        this.step(1, $r('app.string.join_step1'))
-        this.step(2, $r('app.string.join_step2'))
+        this.step(1, $r('app.string.join_step1'), $r('app.string.join_step2'), true)
+        this.step(2, $r('app.string.join_step_point'), $r('app.string.join_step_point_body'), this.busy)
+        this.step(3, $r('app.string.join_step3'), $r('app.string.join_step3_body'), false)
         Button() {
           Row({ space: Spacing.s2 }) {
             InkIcon({ path: IconPaths.scan, iconSize: 20, color: this.c().onAccent })
@@ -253,23 +258,37 @@ export struct JoinView {
   }
 
   @Builder
-  step(n: number, label: Resource) {
+  step(n: number, label: Resource, detail: Resource, done: boolean) {
     Row({ space: Spacing.s3 }) {
-      Text(`${n}`)
-        .fontSize(TypeSize.footnote)
-        .fontWeight(FontWeights.callout)
-        .fontColor(this.c().onAccentContainer)
-        .textAlign(TextAlign.Center)
-        .width(24)
-        .height(24)
-        .borderRadius(12)
-        .backgroundColor(this.c().accentContainer)
-      Text(label)
-        .fontSize(TypeSize.subhead)
-        .fontColor(this.c().onSurface)
-        .layoutWeight(1)
+      Stack() {
+        if (done) {
+          InkIcon({ path: IconPaths.check, iconSize: 14, color: this.c().onAccent })
+        } else {
+          Text(`${n}`)
+            .fontSize(TypeSize.footnote)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.c().onAccentContainer)
+        }
+      }
+      .width(24)
+      .height(24)
+      .borderRadius(12)
+      .backgroundColor(done ? this.c().accent : this.c().accentContainer)
+      Column({ space: 2 }) {
+        Text(label)
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.callout)
+          .fontColor(this.c().onSurface)
+        Text(detail)
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
     }
     .width('100%')
+    .alignItems(VerticalAlign.Top)
+    .accessibilityGroup(true)
   }
 
   /** Scan Kit's own camera screen; it needs no camera permission in the app. */

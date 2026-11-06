@@ -1,0 +1,17 @@
+{
+  "plural": [
+    {
+      "name": "sync_in_step",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Je apparaat is bij"
+        },
+        {
+          "quantity": "other",
+          "value": "Je %d apparaten zijn bij"
+        }
+      ]
+    }
+  ]
+}

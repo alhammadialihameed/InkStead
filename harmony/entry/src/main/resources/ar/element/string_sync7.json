@@ -1,0 +1,104 @@
+{
+  "string": [
+    {
+      "name": "pair_works_once",
+      "value": "يعمل مرة واحدة، خلال الدقائق الخمس القادمة · بانتظار المسح…"
+    },
+    {
+      "name": "pair_code_shown",
+      "value": "عُرض الرمز"
+    },
+    {
+      "name": "pair_scanned",
+      "value": "مسحه %s"
+    },
+    {
+      "name": "pair_waiting_confirm",
+      "value": "بانتظار تأكيدك"
+    },
+    {
+      "name": "pair_request_note",
+      "value": "لا يُشارَك شيء حتى تضغط إضافة. إن صوّر أحدٌ الرمز فسترى جهازه اللوحي هنا ويمكنك رفضه."
+    },
+    {
+      "name": "choose_cloud_unavailable",
+      "value": "بضع ثوانٍ · غير مُعدّ في هذا الإصدار"
+    },
+    {
+      "name": "choose_connect_server",
+      "value": "ربط خادم"
+    },
+    {
+      "name": "onb_not_now",
+      "value": "ليس الآن"
+    },
+    {
+      "name": "sync_last_change",
+      "value": "آخر مزامنة %s"
+    },
+    {
+      "name": "sync_option_stop_alert",
+      "value": "أخبرني عندما تتوقف المزامنة"
+    },
+    {
+      "name": "sync_option_stop_alert_detail",
+      "value": "بعد يوم دون اتصال مع تغييرات لم تُرسل"
+    },
+    {
+      "name": "sync_stop_title",
+      "value": "توقفت المزامنة"
+    },
+    {
+      "name": "sync_stop_text",
+      "value": "تنتظر تغييرات منذ أكثر من يوم. افتح المزامنة والأجهزة لتعرف السبب."
+    },
+    {
+      "name": "sync_row_sync",
+      "value": "المزامنة"
+    },
+    {
+      "name": "sync_way_server",
+      "value": "خادمك الخاص"
+    },
+    {
+      "name": "sync_way_cloud",
+      "value": "سحابتك الخاصة · %s"
+    },
+    {
+      "name": "sync_connection_direct",
+      "value": "مباشر، على شبكة Wi-Fi هذه"
+    },
+    {
+      "name": "sync_add_device_short",
+      "value": "إضافة جهاز"
+    },
+    {
+      "name": "sync_settings_button",
+      "value": "إعدادات المزامنة"
+    },
+    {
+      "name": "sync_unreachable",
+      "value": "لا يمكن الوصول إليه الآن"
+    },
+    {
+      "name": "join_eyebrow",
+      "value": "إعداد هذا الجهاز اللوحي"
+    },
+    {
+      "name": "join_step_point",
+      "value": "وجّه هذه الكاميرا إلى الرمز"
+    },
+    {
+      "name": "join_step_point_body",
+      "value": "أبقِ الجهازين اللوحيين على بُعد 30 سم تقريبًا."
+    },
+    {
+      "name": "join_step3",
+      "value": "تحقّق من الأرقام الستة"
+    },
+    {
+      "name": "join_step3_body",
+      "value": "تعرض الشاشتان الرمز نفسه. اضغط إضافة على الجهاز اللوحي الآخر."
+    }
+  ]
+}

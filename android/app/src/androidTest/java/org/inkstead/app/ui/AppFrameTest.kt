@@ -125,12 +125,49 @@ class AppFrameTest {
         StubSync.pairingDelayMs = 10 * 60_000L
         compose.onNodeWithTag("syncAddDeviceRow").performScrollTo().performClick()
         waitForTag("pairingQr")
+        // Flow 7, Pair A1: the steps beside the code and the countdown under it.
+        compose.onNodeWithText("Scan this code with your other tablet").assertIsDisplayed()
+        compose.onNodeWithTag("pairCountdown", useUnmergedTree = true).assertTextContains("Works once, for the next 5 minutes", substring = true)
         compose.onNodeWithTag("pairToggle").performClick()
         waitForTag("code")
 
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithTag("pairDone").performClick()
+        // The status card and the options of the status board.
+        compose.onNodeWithTag("syncHero").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("syncDiagnostics").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("syncBack").performClick()
         compose.onNodeWithTag("syncStatus").assertTextContains("Up to date")
+
+        // Flow 7, Status A1: the popover from the sidebar card.
+        compose.onNodeWithTag("syncStatus").performClick()
+        waitForTag("syncStatusDialog")
+        compose.onNodeWithText("Own server").assertIsDisplayed()
+        compose.onNodeWithText("Connection").assertIsDisplayed()
+        compose.onNodeWithText("Waiting to send").assertIsDisplayed()
+        compose.onNodeWithTag("syncOpenSettings").performClick()
+        waitForTag("syncHero")
+    }
+
+    @Test
+    fun aDeviceThatScannedTheCodeAsksBesideIt() {
+        tablet()
+        compose.onNodeWithTag("syncStatus").performClick()
+        compose.onNodeWithTag("syncServer").performTextInput("sync.example.org")
+        compose.onNodeWithTag("syncTurnOn").performScrollTo().performClick()
+        waitForTag("recoveryCode")
+        compose.onNodeWithTag("recoverySaved").performClick()
+
+        // Pair A2: the stub's new device answers soon; the request shows beside the code.
+        StubSync.pairingDelayMs = 500L
+        compose.onNodeWithTag("syncAddDeviceRow").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("pairRequest").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Does the other tablet show this code?").assertIsDisplayed()
+        compose.onNodeWithText("Waiting for you to confirm").assertIsDisplayed()
+        compose.onNodeWithTag("pairingQr").assertIsDisplayed()
+        compose.onNodeWithTag("pairDecline").assertTextContains("Not mine")
+        compose.onNodeWithTag("pairAdd").assertTextContains("Add", substring = true)
+        compose.onNodeWithTag("pairDecline").performClick()
+        waitForTag("pairNewCode")
     }
 
     @Test
@@ -309,9 +346,39 @@ class AppFrameTest {
         compose.onNodeWithTag("handContinue").performScrollTo().performClick()
 
         compose.onNodeWithTag("onboardingStep").assertTextContains("Step 3 of 3")
+        // Flow 7 (Choose A4): the four ways inline, and "Not now" at the top.
+        compose.onNodeWithText("Choose how to sync").assertIsDisplayed()
+        compose.onNodeWithTag("onboardingSkip").assertTextContains("Not now")
         compose.onNodeWithTag("onboardingSkip").performClick()
         compose.waitForIdle()
         assertTrue(ended == FirstRunEnd.Library)
+    }
+
+    /**
+     * Flow 7: the first run's last step picks a way and its button names it. Without cloud
+     * client ids in this build the own cloud is dimmed with its reason, and so is Inkstead Sync.
+     */
+    @Test
+    fun firstRunChoosesHowToSyncAndTheButtonNamesIt() {
+        val settings = AppSettings.inMemory()
+        var picked: org.inkstead.app.library.SyncPick? = null
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings) {
+                InksteadTheme { FirstRun(folderOffered = false, onSync = { picked = it }) { } }
+            }
+        }
+        compose.onNodeWithTag("onboardingStart").performClick()
+        compose.onNodeWithTag("onboardingNext").performClick()
+        compose.onNodeWithTag("onboardingSkip").performClick()
+        compose.onNodeWithText("Under a second · Not available yet").assertIsDisplayed()
+        compose.onNodeWithText("A few seconds · Not configured in this build").assertIsDisplayed()
+        compose.onNodeWithText("Every option is end-to-end encrypted. Nobody, including us, can read your notes.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("onboardingSync").performScrollTo().assertTextContains("Connect a server")
+        compose.onNodeWithText("Same Wi-Fi only").performClick()
+        compose.onNodeWithTag("onboardingSync").performScrollTo().assertTextContains("Use same Wi-Fi only")
+        compose.onNodeWithTag("onboardingSync").performClick()
+        compose.waitForIdle()
+        assertTrue(picked == org.inkstead.app.library.SyncPick(org.inkstead.app.library.SyncMethod.Wifi))
     }
 
     @Test

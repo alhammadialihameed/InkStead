@@ -898,7 +898,7 @@
     },
     {
       "name": "diagnostics_hint",
-      "value": "Verbindingstest en een logboek zonder inhoud"
+      "value": "Verbindingstest, een log zonder inhoud exporteren"
     },
     {
       "name": "sync_options",
@@ -970,7 +970,7 @@
     },
     {
       "name": "pair_step2_body",
-      "value": "In Instellingen › Synchronisatie en apparaten."
+      "value": "Kies op het welkomstscherm Van een ander apparaat, of vind het in Instellingen › Synchronisatie en apparaten."
     },
     {
       "name": "pair_step3",
@@ -978,7 +978,7 @@
     },
     {
       "name": "pair_step3_body",
-      "value": "Geen camera? Typ dan de code hieronder."
+      "value": "Controleer dan dat beide schermen dezelfde zes cijfers tonen."
     },
     {
       "name": "pair_expires",
@@ -1170,19 +1170,19 @@
     },
     {
       "name": "pair_request_title",
-      "value": "%s toevoegen?"
+      "value": "%s wil erbij"
     },
     {
       "name": "pair_request_body",
-      "value": "Voeg hem alleen toe als %s dezelfde code toont."
+      "value": "Toont de andere tablet deze code?"
     },
     {
       "name": "pair_add",
-      "value": "Toevoegen"
+      "value": "%s toevoegen"
     },
     {
       "name": "pair_dont_add",
-      "value": "Niet toevoegen"
+      "value": "Niet van mij"
     },
     {
       "name": "pair_answer_failed",

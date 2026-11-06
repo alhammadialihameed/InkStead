@@ -898,7 +898,7 @@
     },
     {
       "name": "diagnostics_hint",
-      "value": "Connection test, and a log without content"
+      "value": "Connection test, export a log without content"
     },
     {
       "name": "sync_options",
@@ -970,15 +970,15 @@
     },
     {
       "name": "pair_step2_body",
-      "value": "In Settings › Sync and devices."
+      "value": "On its welcome screen choose From another device, or find it in Settings › Sync and devices."
     },
     {
       "name": "pair_step3",
-      "value": "Point its camera at this code"
+      "value": "Point the camera at this code"
     },
     {
       "name": "pair_step3_body",
-      "value": "No camera? Type the code below instead."
+      "value": "Then check that both screens show the same six digits."
     },
     {
       "name": "pair_expires",
@@ -1170,19 +1170,19 @@
     },
     {
       "name": "pair_request_title",
-      "value": "Add %s?"
+      "value": "%s wants to join"
     },
     {
       "name": "pair_request_body",
-      "value": "Add it only if %s shows the same code."
+      "value": "Does the other tablet show this code?"
     },
     {
       "name": "pair_add",
-      "value": "Add"
+      "value": "Add %s"
     },
     {
       "name": "pair_dont_add",
-      "value": "Don't add"
+      "value": "Not mine"
     },
     {
       "name": "pair_answer_failed",

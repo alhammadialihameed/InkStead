@@ -3,6 +3,11 @@
 package org.inkstead.app.ui.sync
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.semantics.heading
+import org.inkstead.app.library.SyncTiming
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -200,94 +205,216 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
         onDismiss()
     }
 
-    DialogCard(::close, wide = request == null) {
-        if (request != null) {
-            PairingRequestBody(
-                request = request,
-                answer = answer,
-                error = error,
-                onAnswer = { accept -> reply(request, accept) },
-                onNewCode = { attempt++ },
-            )
-            if (answer == Answer.Added || answer == Answer.TurnedAway) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = ::close) { Text(stringResource(R.string.done)) }
-                }
-            }
-            return@DialogCard
-        }
-        Text(stringResource(R.string.sync_add_device), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
-        Spacer(Modifier.height(Spacing.s4))
-        val code: @Composable (Modifier) -> Unit = { m ->
-            Column(m, horizontalAlignment = Alignment.CenterHorizontally) {
-                val o = offer
-                val secondsLeft = o?.let { SyncText.secondsLeft(it.expiresMs, now) } ?: 0
-                when {
-                    error != null -> Text(stringResource(R.string.sync_failed, error.orEmpty()), color = ink.danger)
-                    o == null -> CircularProgressIndicator(Modifier.padding(Spacing.s8))
-                    secondsLeft == 0L -> {
-                        Text(stringResource(R.string.pair_expired), color = ink.onSurface, textAlign = TextAlign.Center)
-                        Spacer(Modifier.height(Spacing.s3))
-                        Button(onClick = { attempt++ }) { Text(stringResource(R.string.pair_new_code)) }
-                    }
-                    showCode -> {
-                        CodeText(o.code)
-                        Spacer(Modifier.height(Spacing.s3))
-                        Text(
-                            stringResource(R.string.pair_type_this, "\u2066${repository.syncStatus.server.orEmpty()}\u2069"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ink.onSurfaceMuted,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                    else -> QrImage(o.qrPayload, stringResource(R.string.pair_qr_description), Modifier.fillMaxWidth().widthIn(max = 280.dp))
-                }
-                if (o != null && secondsLeft > 0) {
-                    Spacer(Modifier.height(Spacing.s2))
+    // Flow 7, Pair A1 and A2: a header with the close button, the code beside the steps (or,
+    // once a device asks, beside the request), and a footer with Can't scan and Done.
+    InkDialog(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            color = ink.surfaceRaised,
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier.padding(Spacing.s6).widthIn(max = 760.dp).testTag("addDevice"),
+        ) {
+            Column {
+                Box(Modifier.fillMaxWidth().padding(horizontal = Spacing.s2, vertical = Spacing.s1), contentAlignment = Alignment.Center) {
                     Text(
-                        stringResource(R.string.pair_expires, "\u2066${SyncText.countdown(secondsLeft)}\u2069"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ink.onSurfaceMuted,
-                        textAlign = TextAlign.Center,
+                        stringResource(R.string.sync_add_device),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = ink.onSurface,
+                        modifier = Modifier.semantics { heading() },
                     )
-                    TextButton(onClick = { showCode = !showCode }, modifier = Modifier.testTag("pairToggle")) {
-                        Text(stringResource(if (showCode) R.string.pair_show_qr else R.string.pair_cant_scan))
+                    IconButton(onClick = ::close, modifier = Modifier.align(Alignment.CenterEnd).testTag("pairClose")) {
+                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
+                    }
+                }
+                HorizontalDivider(color = ink.outline)
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(Spacing.s6)) {
+                    val o = offer
+                    val secondsLeft = o?.let { SyncText.secondsLeft(it.expiresMs, now) } ?: 0
+                    val code: @Composable (Modifier) -> Unit = { m ->
+                        Column(m, horizontalAlignment = Alignment.CenterHorizontally) {
+                            when {
+                                error != null && request == null -> Text(stringResource(R.string.sync_failed, error.orEmpty()), color = ink.danger)
+                                o == null -> CircularProgressIndicator(Modifier.padding(Spacing.s8))
+                                secondsLeft == 0L && request == null -> {
+                                    Text(stringResource(R.string.pair_expired), color = ink.onSurface, textAlign = TextAlign.Center)
+                                    Spacer(Modifier.height(Spacing.s3))
+                                    Button(onClick = { attempt++ }) { Text(stringResource(R.string.pair_new_code)) }
+                                }
+                                showCode -> {
+                                    CodeText(o.code)
+                                    Spacer(Modifier.height(Spacing.s3))
+                                    Text(
+                                        stringResource(R.string.pair_type_this, "\u2066${repository.syncStatus.server.orEmpty()}\u2069"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ink.onSurfaceMuted,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                                else -> QrCard(o.qrPayload, Modifier.fillMaxWidth().widthIn(max = 260.dp))
+                            }
+                            if (o != null && secondsLeft > 0) {
+                                if (request != null) {
+                                    Spacer(Modifier.height(Spacing.s3))
+                                    Text(stringResource(R.string.pair_scan_with_new), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+                                }
+                                Spacer(Modifier.height(Spacing.s3))
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                                    CountdownRing(secondsLeft)
+                                    Text(
+                                        if (request != null) {
+                                            stringResource(R.string.pair_single_use, "\u2066${SyncText.countdown(secondsLeft)}\u2069")
+                                        } else {
+                                            stringResource(R.string.pair_works_once)
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ink.onSurfaceMuted,
+                                        modifier = Modifier.padding(start = Spacing.s2).testTag("pairCountdown"),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    val side: @Composable (Modifier) -> Unit = { m ->
+                        Column(m) {
+                            if (request != null) {
+                                PairChecklist(request.deviceName)
+                                Spacer(Modifier.height(Spacing.s3))
+                                PairingRequestBody(
+                                    request = request,
+                                    answer = answer,
+                                    error = error,
+                                    onAnswer = { accept -> reply(request, accept) },
+                                    onNewCode = { attempt++ },
+                                )
+                            } else {
+                                Text(stringResource(R.string.pair_scan), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
+                                Spacer(Modifier.height(Spacing.s1))
+                                Text(stringResource(R.string.pair_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                                Spacer(Modifier.height(Spacing.s4))
+                                Step(1, stringResource(R.string.pair_step1), stringResource(R.string.pair_step1_detail))
+                                Step(2, stringResource(R.string.pair_step2), stringResource(R.string.pair_step2_detail))
+                                Step(3, stringResource(R.string.pair_step3), stringResource(R.string.pair_step3_detail))
+                            }
+                        }
+                    }
+                    if (LocalConfiguration.current.screenWidthDp >= 600) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6), verticalAlignment = Alignment.CenterVertically) {
+                            code(Modifier.weight(0.45f))
+                            side(Modifier.weight(0.55f))
+                        }
+                    } else {
+                        code(Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(Spacing.s4))
+                        side(Modifier.fillMaxWidth())
+                    }
+                }
+                HorizontalDivider(color = ink.outline)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                ) {
+                    if (offer != null && request == null) {
+                        TextButton(onClick = { showCode = !showCode }, modifier = Modifier.testTag("pairToggle")) {
+                            Icon(painterResource(if (showCode) R.drawable.ic_qr else R.drawable.ic_kb_keyboard), contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(Spacing.s2))
+                            Text(stringResource(if (showCode) R.string.pair_show_qr else R.string.pair_cant_scan))
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    OutlinedButton(onClick = ::close, modifier = Modifier.testTag("pairDone")) { Text(stringResource(R.string.done)) }
+                }
+            }
+        }
+    }
+}
+
+/** The QR code on a white card, the Inkstead mark in its middle (error correction H keeps it readable). */
+@Composable
+private fun QrCard(payload: String, modifier: Modifier = Modifier) {
+    Surface(
+        color = Color.White,
+        shape = MaterialTheme.shapes.large,
+        border = androidx.compose.foundation.BorderStroke(1.dp, LocalInkColors.current.outline),
+        modifier = modifier,
+    ) {
+        Box(Modifier.padding(Spacing.s2), contentAlignment = Alignment.Center) {
+            QrImage(payload, stringResource(R.string.pair_qr_description), Modifier.fillMaxWidth())
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth(0.2f)
+                    .aspectRatio(1f)
+                    .background(Color.White, MaterialTheme.shapes.small),
+            ) {
+                org.inkstead.app.ui.BrandMark(Modifier.fillMaxSize(0.7f))
+            }
+        }
+    }
+}
+
+/** The countdown ring: how much of the five minutes is left, with the time inside. */
+@Composable
+private fun CountdownRing(secondsLeft: Long) {
+    val ink = LocalInkColors.current
+    val track = ink.outline
+    val accent = ink.accent
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp)) {
+        Canvas(Modifier.fillMaxSize().padding(2.dp)) {
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawArc(track, 0f, 360f, false, style = stroke)
+            drawArc(accent, -90f, 360f * SyncTiming.ring(secondsLeft), false, style = stroke)
+        }
+        Text(
+            SyncText.countdown(secondsLeft),
+            style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
+            color = ink.onSurface,
+        )
+    }
+}
+
+/** Pair A2: what has happened so far, ticked, and what waits for the user. */
+@Composable
+private fun PairChecklist(deviceName: String) {
+    CheckLine(stringResource(R.string.pair_code_shown), done = true)
+    CheckLine(stringResource(R.string.pair_scanned, isolate(deviceName)), done = true)
+    CheckLine(stringResource(R.string.pair_waiting_confirm), done = false)
+}
+
+@Composable
+internal fun CheckLine(text: String, done: Boolean) {
+    val ink = LocalInkColors.current
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp).semantics(mergeDescendants = true) {}) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(18.dp)
+                .background(if (done) ink.successContainer else ink.accentContainer, androidx.compose.foundation.shape.CircleShape),
+        ) {
+            if (done) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = ink.success, modifier = Modifier.size(12.dp))
+        }
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = if (done) ink.onSurface else ink.accent, modifier = Modifier.padding(start = Spacing.s2))
+    }
+}
+
+/** Six digits in boxes, left to right in every language, read as one number. */
+@Composable
+internal fun DigitBoxes(code: String, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val digits = code.filter { !it.isWhitespace() }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
+            modifier = modifier
+                .semantics(mergeDescendants = true) { contentDescription = digits.toList().joinToString(" ") }
+                .testTag("confirmCode"),
+        ) {
+            digits.forEachIndexed { i, d ->
+                if (i == 3) Spacer(Modifier.width(Spacing.s2))
+                Surface(color = ink.surfaceSunken, shape = MaterialTheme.shapes.small, modifier = Modifier.size(width = 34.dp, height = 42.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(d.toString(), style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace), color = ink.onSurface)
                     }
                 }
             }
-        }
-        val steps: @Composable (Modifier) -> Unit = { m ->
-            Column(m) {
-                Text(stringResource(R.string.pair_scan), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
-                Text(stringResource(R.string.pair_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-                Spacer(Modifier.height(Spacing.s4))
-                Step(1, stringResource(R.string.pair_step1), stringResource(R.string.pair_step1_detail))
-                Step(2, stringResource(R.string.pair_step2), stringResource(R.string.pair_step2_detail))
-                Step(3, stringResource(R.string.pair_step3), null)
-                Spacer(Modifier.height(Spacing.s3))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Text(
-                        stringResource(R.string.pair_waiting),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ink.onSurfaceMuted,
-                        modifier = Modifier.padding(start = Spacing.s2),
-                    )
-                }
-            }
-        }
-        if (LocalConfiguration.current.screenWidthDp >= 600) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6)) {
-                code(Modifier.weight(1f))
-                steps(Modifier.weight(1f))
-            }
-        } else {
-            code(Modifier.fillMaxWidth())
-            Spacer(Modifier.height(Spacing.s4))
-            steps(Modifier.fillMaxWidth())
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = ::close) { Text(stringResource(R.string.done)) }
         }
     }
 }
@@ -366,66 +493,84 @@ private fun PairingRequestBody(
 ) {
     val ink = LocalInkColors.current
     val name = isolate(request.deviceName)
-    Column(Modifier.fillMaxWidth().testTag("pairRequest"), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            stringResource(R.string.pair_request_title, name),
-            style = MaterialTheme.typography.titleLarge,
-            color = ink.onSurface,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(Spacing.s4))
-        when (answer) {
-            Answer.None, Answer.Sending -> {
-                ConfirmCodeText(request.confirmCode)
-                Spacer(Modifier.height(Spacing.s3))
-                Text(
-                    stringResource(R.string.pair_request_detail, name),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink.onSurfaceMuted,
-                    textAlign = TextAlign.Center,
-                )
-                if (error != null) {
+    Surface(
+        color = ink.surfaceRaised,
+        shape = MaterialTheme.shapes.large,
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, ink.accent),
+        modifier = Modifier.fillMaxWidth().testTag("pairRequest"),
+    ) {
+        Column(Modifier.padding(Spacing.s4)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(36.dp).background(ink.surfaceSunken, MaterialTheme.shapes.small),
+                ) {
+                    Icon(painterResource(R.drawable.ic_device), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(20.dp))
+                }
+                Column(Modifier.padding(start = Spacing.s3)) {
+                    Text(
+                        stringResource(R.string.pair_request_title, name),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = ink.onSurface,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        platformName(request.platform) + " · " + stringResource(R.string.sync_just_now),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.s3))
+            when (answer) {
+                Answer.None, Answer.Sending -> {
+                    Text(stringResource(R.string.pair_request_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
                     Spacer(Modifier.height(Spacing.s2))
-                    Text(stringResource(R.string.sync_failed, error), color = ink.danger, textAlign = TextAlign.Center)
-                }
-                Spacer(Modifier.height(Spacing.s4))
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        onClick = { onAnswer(false) },
-                        enabled = answer == Answer.None,
-                        modifier = Modifier.weight(1f).testTag("pairDecline"),
-                    ) { Text(stringResource(R.string.pair_request_decline)) }
-                    Button(
-                        onClick = { onAnswer(true) },
-                        enabled = answer == Answer.None,
-                        colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                        modifier = Modifier.weight(1f).testTag("pairAdd"),
-                    ) { Text(stringResource(R.string.pair_request_add)) }
-                }
-            }
-            Answer.Added -> Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Text(
-                    stringResource(R.string.pair_adding, name),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink.onSurfaceMuted,
-                    modifier = Modifier.padding(start = Spacing.s3),
-                )
-            }
-            Answer.TurnedAway -> {
-                Text(
-                    stringResource(if (onNewCode != null) R.string.pair_declined else R.string.pair_not_added, name),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink.onSurface,
-                    textAlign = TextAlign.Center,
-                )
-                if (onNewCode != null) {
+                    DigitBoxes(request.confirmCode)
+                    if (error != null) {
+                        Spacer(Modifier.height(Spacing.s2))
+                        Text(stringResource(R.string.sync_failed, error), color = ink.danger)
+                    }
                     Spacer(Modifier.height(Spacing.s3))
-                    Button(onClick = onNewCode, modifier = Modifier.testTag("pairNewCode")) { Text(stringResource(R.string.pair_new_code)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = { onAnswer(true) },
+                            enabled = answer == Answer.None,
+                            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                            modifier = Modifier.weight(1f).testTag("pairAdd"),
+                        ) { Text(stringResource(R.string.pair_request_add, name), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                        OutlinedButton(
+                            onClick = { onAnswer(false) },
+                            enabled = answer == Answer.None,
+                            modifier = Modifier.testTag("pairDecline"),
+                        ) { Text(stringResource(R.string.pair_request_decline)) }
+                    }
+                }
+                Answer.Added -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text(
+                        stringResource(R.string.pair_adding, name),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(start = Spacing.s3),
+                    )
+                }
+                Answer.TurnedAway -> {
+                    Text(
+                        stringResource(if (onNewCode != null) R.string.pair_declined else R.string.pair_not_added, name),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ink.onSurface,
+                    )
+                    if (onNewCode != null) {
+                        Spacer(Modifier.height(Spacing.s3))
+                        Button(onClick = onNewCode, modifier = Modifier.testTag("pairNewCode")) { Text(stringResource(R.string.pair_new_code)) }
+                    }
                 }
             }
         }
     }
+    Spacer(Modifier.height(Spacing.s3))
+    Text(stringResource(R.string.pair_request_note), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
 }
 
 /** A numbered step, as in the pairing design. */
@@ -437,7 +582,7 @@ internal fun Step(number: Int, title: String, detail: String?) {
             Box(contentAlignment = Alignment.Center) { Text(number.toString(), style = MaterialTheme.typography.labelMedium) }
         }
         Column(Modifier.padding(start = Spacing.s3)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
             if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
     }

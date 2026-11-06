@@ -14,6 +14,9 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { ChooseSyncView } from './ChooseSyncView';
+import { OPEN_PAIR_KEY } from './SyncStatusCard';
+import { orderedDevices, platformsOf } from './SyncChoice';
+import { DeviceSettings } from '../common/DeviceSettings';
 import { JoinView, RecoverView } from './JoinViews';
 import { DiagnosticsPanel, ltr, PairingPanel, RecoveryCodePanel } from './SyncPanels';
 import { relativeTime, stateLabel, statusColor, statusDetail, statusIcon, statusTitleOf } from './SyncText';
@@ -41,10 +44,14 @@ export struct SyncSettingsView {
    * key steps back too.
    */
   @Link page: string;
+  /** Flow 7: the way picked on the first run, so Choose how to sync opens with it. */
+  @Prop pickMethod: string = '';
+  @Prop pickProvider: string = '';
   @State recoveryCode: string = '';
   @State recoveryOpen: boolean = false;
   @State pairOpen: boolean = false;
   @State diagOpen: boolean = false;
+  @State stopAlert: boolean = DeviceSettings.syncStopAlert();
   onBack: () => void = () => {
   };
   /** The app's library was replaced by a joined or recovered one. */
@@ -55,6 +62,13 @@ export struct SyncSettingsView {
     SyncCenter.start(getContext(this));
     SyncCenter.refreshStatus();
     this.reload();
+    // The status popover's Add device opens Add a device at once.
+    if (AppStorage.get<boolean>(OPEN_PAIR_KEY) === true) {
+      AppStorage.setOrCreate(OPEN_PAIR_KEY, false);
+      if (this.view.isOn()) {
+        this.pairOpen = true;
+      }
+    }
   }
 
   reload(): void {
@@ -174,6 +188,8 @@ export struct SyncSettingsView {
 
     this.groupTitle($r('app.string.sync_first_device'))
     ChooseSyncView({
+      initialMethod: this.pickMethod,
+      initialProvider: this.pickProvider,
       onTurnedOn: () => {
         this.reload();
         this.showRecovery();
@@ -207,29 +223,63 @@ export struct SyncSettingsView {
   @Builder
   onContent() {
     Column({ space: Spacing.s3 }) {
-      Row({ space: Spacing.s3 }) {
-        InkIcon({ path: statusIcon(this.kind()), iconSize: 28, color: statusColor(this.kind(), this.c()) })
-        Column({ space: 2 }) {
+      // Flow 7, the status board: the state chip and the last sync, "Your 4 devices are in step",
+      // and the devices diagram (a tile per platform).
+      Row({ space: Spacing.s2 }) {
+        Row({ space: Spacing.s1 }) {
+          InkIcon({ path: statusIcon(this.kind()), iconSize: 14, color: statusColor(this.kind(), this.c()) })
           Text(statusTitleOf(this.view))
-            .fontSize(TypeSize.headline)
-            .fontWeight(FontWeights.headline)
-            .fontColor(this.c().onSurface)
-          Text(statusDetail(this.view))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().onSurfaceMuted)
+            .fontSize(TypeSize.caption)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.kind() === 'upToDate' ? this.c().success : this.c().onSurface)
         }
-        .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
-        Button($r('app.string.sync_now'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget - 8)
-          .enabled(this.view.state !== 'offline')
-          .onClick(() => SyncCenter.syncNow())
-          .id('syncNow')
+        .padding(edges(Spacing.s2, Spacing.s2, 3, 3))
+        .borderRadius(Radius.full)
+        .backgroundColor(this.kind() === 'upToDate' ? this.c().successContainer : this.c().surfaceSunken)
+        Text(this.view.lastSyncedMs > 0 ? $r('app.string.sync_last_change', relativeTime(this.view.lastSyncedMs)) :
+          $r('app.string.sync_never_synced'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .layoutWeight(1)
       }
       .width('100%')
+      .accessibilityGroup(true)
+      Row({ space: Spacing.s3 }) {
+        Text(this.kind() === 'upToDate' ?
+          $r('app.plural.sync_in_step', Math.max(this.view.deviceCount, this.devices.length),
+            Math.max(this.view.deviceCount, this.devices.length)) : statusDetail(this.view))
+          .fontSize(TypeSize.title)
+          .fontWeight(FontWeights.title)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+          .id('syncHeroTitle')
+        Row({ space: Spacing.s2 }) {
+          ForEach(platformsOf(this.devices), (p: string) => {
+            Column({ space: 2 }) {
+              Stack() {
+                InkIcon({ path: IconPaths.device, iconSize: 18, color: this.c().onSurfaceMuted })
+              }
+              .width(36)
+              .height(36)
+              .borderRadius(Radius.m)
+              .backgroundColor(this.c().surfaceSunken)
+              Text(platformLabel(p))
+                .fontSize(TypeSize.caption)
+                .fontColor(this.c().onSurfaceMuted)
+            }
+          }, (p: string) => p)
+        }
+        .accessibilityGroup(true)
+      }
+      .width('100%')
+      Button($r('app.string.sync_now'))
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().accent)
+        .backgroundColor(this.c().accentContainer)
+        .height(Size.hitTarget - 8)
+        .enabled(this.view.state !== 'offline')
+        .onClick(() => SyncCenter.syncNow())
+        .id('syncNow')
       Divider().color(this.c().outline)
       if (this.view.server.length > 0) {
         this.valueRow($r('app.string.sync_server_row'), ltr(this.view.server))
@@ -271,7 +321,7 @@ export struct SyncSettingsView {
 
     this.groupTitle($r('app.string.sync_your_devices'))
     Column() {
-      ForEach(this.devices, (d: DeviceInfo, i: number) => {
+      ForEach(orderedDevices(this.devices), (d: DeviceInfo, i: number) => {
         if (i > 0) {
           Divider().color(this.c().outline)
         }
@@ -318,6 +368,30 @@ export struct SyncSettingsView {
 
     this.groupTitle($r('app.string.sync_options'))
     Column() {
+      Row({ space: Spacing.s3 }) {
+        Column({ space: 2 }) {
+          Text($r('app.string.sync_option_stop_alert'))
+            .fontSize(TypeSize.body)
+            .fontColor(this.c().onSurface)
+          Text($r('app.string.sync_option_stop_alert_detail'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        Toggle({ type: ToggleType.Switch, isOn: this.stopAlert })
+          .selectedColor(this.c().accent)
+          .onChange((on: boolean) => {
+            this.stopAlert = on;
+            DeviceSettings.setSyncStopAlert(on);
+          })
+          .id('syncStopAlert')
+      }
+      .width('100%')
+      .constraintSize({ minHeight: Size.hitTarget + 12 })
+      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+      .accessibilityGroup(true)
+      Divider().color(this.c().outline)
       this.linkRow(IconPaths.key, $r('app.string.recovery_show'), $r('app.string.recovery_show_hint'),
         'syncShowRecovery', () => this.showRecovery())
       Divider().color(this.c().outline)

@@ -13,6 +13,7 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { CloudAuthStatus, startCloudSignIn } from './TransportViews';
+import { continueAction, dimmedReason, firstPick, SyncOffer, SyncPick } from './SyncChoice';
 
 /** The first provider this build has a client id for, else the first one. */
 function defaultProvider(): string {
@@ -41,6 +42,16 @@ export struct ChooseSyncView {
   @State authBusy: boolean = false;
   @State hasLan: boolean = false;
   @State hasCloud: boolean = false;
+  /**
+   * Flow 7 (Choose A4): the first run's last step. Only the ways and one button that names the
+   * choice; [onChoose] goes on to Sync and devices with it picked.
+   */
+  @Prop firstRun: boolean = false;
+  /** The way picked on the first run, so this page opens ready to finish it. */
+  @Prop initialMethod: string = '';
+  @Prop initialProvider: string = '';
+  onChoose: (pick: SyncPick) => void = () => {
+  };
   /** Sync was turned on with a server or LAN only; the parent reloads and shows the recovery code. */
   onTurnedOn: () => void = () => {
   };
@@ -49,8 +60,17 @@ export struct ChooseSyncView {
     this.hasLan = SyncCenter.hasLan();
     this.hasCloud = SyncCenter.hasCloud();
     // Start on the free option that works without anything else to set up in this build.
-    const cloud = cloudOption(this.provider);
-    this.method = this.hasCloud && cloud !== undefined && cloud.configured() ? 'cloud' : 'server';
+    const first = firstPick(this.offer());
+    this.method = first.method;
+    if (first.provider.length > 0) {
+      this.provider = first.provider;
+    }
+    if (this.initialMethod.length > 0 && dimmedReason(this.initialMethod, this.offer()).length === 0) {
+      this.method = this.initialMethod;
+      if (this.initialProvider.length > 0) {
+        this.provider = this.initialProvider;
+      }
+    }
     this.readAuth();
   }
 
@@ -68,25 +88,27 @@ export struct ChooseSyncView {
 
       this.option('hosted', IconPaths.sparkle, $r('app.string.choose_hosted'), $r('app.string.choose_hosted_sub'),
         false)
-      this.option('cloud', IconPaths.cloud, $r('app.string.choose_cloud'), $r('app.string.choose_cloud_sub'),
-        this.hasCloud)
+      this.option('cloud', IconPaths.cloud, $r('app.string.choose_cloud'),
+        dimmedReason('cloud', this.offer()).length > 0 ? $r('app.string.choose_cloud_unavailable') :
+          $r('app.string.choose_cloud_sub'), dimmedReason('cloud', this.offer()).length === 0)
       if (this.method === 'cloud') {
         this.cloudDetails()
       }
       this.option('server', IconPaths.server, $r('app.string.choose_server'), $r('app.string.choose_server_sub'),
         true)
-      if (this.method === 'server') {
+      if (this.method === 'server' && !this.firstRun) {
         this.serverDetails()
       }
       this.option('lan', IconPaths.wifi, $r('app.string.choose_lan'), $r('app.string.choose_lan_sub'),
         this.hasLan)
-      if (this.method === 'lan') {
+      if (this.method === 'lan' && !this.firstRun) {
         Text($r('app.string.choose_lan_note'))
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurfaceMuted)
           .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s1))
       }
 
+      if (!this.firstRun) {
       Column({ space: Spacing.s1 }) {
         Text($r('app.string.sync_device_name_label'))
           .fontSize(TypeSize.footnote)
@@ -105,13 +127,14 @@ export struct ChooseSyncView {
       .width('100%')
       .alignItems(HorizontalAlign.Start)
       .padding({ top: Spacing.s2 })
+      }
 
       if (this.failure.length > 0) {
         Text($r('app.string.sync_turn_on_failed', this.failure))
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().danger)
       }
-      if (this.method === 'cloud') {
+      if (this.method === 'cloud' && !this.firstRun) {
         CloudAuthStatus({ mode: 'connect' })
       }
 
@@ -131,9 +154,15 @@ export struct ChooseSyncView {
       .width('100%')
       .height(Size.hitTarget + 4)
       .backgroundColor(this.c().accent)
-      .enabled(this.canStart())
-      .onClick(() => this.start())
-      .id('syncTurnOn')
+      .enabled(this.firstRun ? dimmedReason(this.method, this.offer()).length === 0 : this.canStart())
+      .onClick(() => {
+        if (this.firstRun) {
+          this.onChoose(new SyncPick(this.method, this.method === 'cloud' ? this.provider : ''));
+        } else {
+          this.start();
+        }
+      })
+      .id(this.firstRun ? 'onboardingSync' : 'syncTurnOn')
 
       Row({ space: Spacing.s2 }) {
         InkIcon({ path: IconPaths.key, iconSize: 16, color: this.c().onSurfaceMuted })
@@ -265,7 +294,19 @@ export struct ChooseSyncView {
     return cloudOption(this.provider);
   }
 
+  /** What this build can offer (flow 7: a way it cannot offer is dimmed with the reason). */
+  private offer(): SyncOffer {
+    const providers = cloudOptions().filter((o: CloudOption) => o.configured()).map((o: CloudOption) => `${o.provider}`);
+    return new SyncOffer(false, this.hasLan, this.hasCloud ? providers : []);
+  }
+
   private buttonLabel(): ResourceStr {
+    if (this.firstRun) {
+      const action = continueAction(new SyncPick(this.method, this.provider));
+      if (action === 'server') {
+        return $r('app.string.choose_connect_server');
+      }
+    }
     if (this.method === 'cloud') {
       const o = this.selectedCloud();
       return $r('app.string.choose_continue_cloud', o !== undefined ? o.name : '');

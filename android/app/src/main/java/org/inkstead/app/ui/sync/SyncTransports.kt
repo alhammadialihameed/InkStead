@@ -59,6 +59,9 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.CloudProvider
 import org.inkstead.app.library.LanPeer
 import org.inkstead.app.library.SYNC_PLATFORM
+import org.inkstead.app.library.SyncChoice
+import org.inkstead.app.library.SyncMethod
+import org.inkstead.app.library.SyncOffer
 import org.inkstead.app.library.SyncState
 import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.Transport
@@ -74,10 +77,11 @@ import org.inkstead.app.ui.ConfirmDialog
  * the own cloud, and the transport line on the status cards.
  */
 
-/** The ways to turn sync on, in the order of the design. */
-enum class SyncMethod { Inkstead, Cloud, Server, Wifi }
-
 private val PROVIDERS = CloudProvider.entries
+
+/** What this build can offer on "Choose how to sync". */
+fun syncOffer(): SyncOffer =
+    SyncOffer(inkstead = CloudConfig.inksteadSyncUrl != null, providers = CloudProvider.entries.filter { CloudConfig.isConfigured(it) })
 
 /**
  * "Choose how to sync": the four methods as a list to pick from. The panel for the picked one
@@ -88,18 +92,16 @@ fun ChooseHowToSync(selected: SyncMethod, onSelect: (SyncMethod) -> Unit) {
     val ink = LocalInkColors.current
     Text(stringResource(R.string.sync_choose_title), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
     Spacer(Modifier.height(Spacing.s3))
+    val offer = remember { syncOffer() }
     TransportCard {
         SyncMethod.entries.forEachIndexed { i, method ->
             if (i > 0) HorizontalDivider(color = ink.outline)
-            val available = method != SyncMethod.Inkstead || CloudConfig.inksteadSyncUrl != null
+            val dimmed = SyncChoice.dimmed(method, offer)
+            val available = dimmed == null
             MethodRow(
                 icon = methodIcon(method),
                 title = methodTitle(method),
-                detail = when {
-                    available -> methodDetail(method)
-                    method == SyncMethod.Inkstead -> stringResource(R.string.sync_option_inkstead_unavailable)
-                    else -> stringResource(R.string.sync_not_configured)
-                },
+                detail = methodLine(method, dimmed),
                 selected = method == selected,
                 enabled = available,
                 tag = "syncMethod-${method.name}",
@@ -124,6 +126,8 @@ fun SyncMethodPanel(
     repository: InkRepository,
     onEnabled: (recoveryCode: String?) -> Unit,
     onFailed: (Throwable) -> Unit,
+    /** A provider picked on the first run: its sign-in starts at once, once. */
+    signInWith: CloudProvider? = null,
 ) {
     when (method) {
         SyncMethod.Server -> Unit
@@ -137,7 +141,7 @@ fun SyncMethodPanel(
             onEnabled = onEnabled,
             onFailed = onFailed,
         )
-        SyncMethod.Cloud -> CloudPanel(repository, onEnabled, onFailed)
+        SyncMethod.Cloud -> CloudPanel(repository, onEnabled, onFailed, signInWith)
     }
 }
 
@@ -198,10 +202,17 @@ private fun TurnOnPanel(
 
 /** "Your own cloud": sign in to Google Drive, OneDrive or Dropbox on the first device. */
 @Composable
-private fun CloudPanel(repository: InkRepository, onEnabled: (String?) -> Unit, onFailed: (Throwable) -> Unit) {
+private fun CloudPanel(repository: InkRepository, onEnabled: (String?) -> Unit, onFailed: (Throwable) -> Unit, signInWith: CloudProvider?) {
     val ink = LocalInkColors.current
     // Sync was off, so this turned it on: show the new recovery code, as for a server.
     val signIn = rememberCloudSignIn(repository, onDone = onEnabled, onFailed = onFailed)
+    var started by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(signInWith) {
+        if (signInWith != null && !started && CloudConfig.isConfigured(signInWith)) {
+            started = true
+            signIn.start(signInWith, join = false)
+        }
+    }
     TransportCard {
         Column(Modifier.padding(Spacing.s4)) {
             Text(stringResource(R.string.cloud_intro), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
@@ -553,15 +564,23 @@ fun transportLabel(transport: Transport, status: SyncStatus): String = when (tra
 }
 
 @DrawableRes
-private fun methodIcon(method: SyncMethod): Int = when (method) {
+internal fun methodIcon(method: SyncMethod): Int = when (method) {
     SyncMethod.Inkstead -> R.drawable.ic_synced
     SyncMethod.Cloud -> R.drawable.ic_cloud
     SyncMethod.Server -> R.drawable.ic_server
     SyncMethod.Wifi -> R.drawable.ic_wifi
 }
 
+/** The speed and price line, or why the way is dimmed in this build. */
 @Composable
-private fun methodTitle(method: SyncMethod): String = when (method) {
+internal fun methodLine(method: SyncMethod, dimmed: SyncChoice.Dimmed?): String = when (dimmed) {
+    null -> methodDetail(method)
+    SyncChoice.Dimmed.NotAvailableYet -> stringResource(R.string.sync_option_inkstead_unavailable)
+    SyncChoice.Dimmed.NotConfigured -> stringResource(R.string.sync_option_cloud_unavailable)
+}
+
+@Composable
+internal fun methodTitle(method: SyncMethod): String = when (method) {
     SyncMethod.Inkstead -> stringResource(R.string.sync_option_inkstead)
     SyncMethod.Cloud -> stringResource(R.string.sync_option_cloud)
     SyncMethod.Server -> stringResource(R.string.sync_option_server)
@@ -569,7 +588,7 @@ private fun methodTitle(method: SyncMethod): String = when (method) {
 }
 
 @Composable
-private fun methodDetail(method: SyncMethod): String = when (method) {
+internal fun methodDetail(method: SyncMethod): String = when (method) {
     SyncMethod.Inkstead -> stringResource(R.string.sync_option_inkstead_detail)
     SyncMethod.Cloud -> stringResource(R.string.sync_option_cloud_detail)
     SyncMethod.Server -> stringResource(R.string.sync_option_server_detail)

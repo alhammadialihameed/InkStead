@@ -1,0 +1,104 @@
+{
+  "string": [
+    {
+      "name": "pair_works_once",
+      "value": "Werkt één keer, de komende 5 minuten · wacht op een scan…"
+    },
+    {
+      "name": "pair_code_shown",
+      "value": "Code getoond"
+    },
+    {
+      "name": "pair_scanned",
+      "value": "%s heeft hem gescand"
+    },
+    {
+      "name": "pair_waiting_confirm",
+      "value": "Wacht op jouw bevestiging"
+    },
+    {
+      "name": "pair_request_note",
+      "value": "Er wordt niets gedeeld tot je op Toevoegen tikt. Fotografeert iemand de code, dan zie je zijn tablet hier en kun je hem weigeren."
+    },
+    {
+      "name": "choose_cloud_unavailable",
+      "value": "Een paar seconden · Niet ingesteld in deze versie"
+    },
+    {
+      "name": "choose_connect_server",
+      "value": "Een server koppelen"
+    },
+    {
+      "name": "onb_not_now",
+      "value": "Niet nu"
+    },
+    {
+      "name": "sync_last_change",
+      "value": "Laatst gesynchroniseerd %s"
+    },
+    {
+      "name": "sync_option_stop_alert",
+      "value": "Laat het weten als synchroniseren stopt"
+    },
+    {
+      "name": "sync_option_stop_alert_detail",
+      "value": "Na een dag offline met niet-verstuurde wijzigingen"
+    },
+    {
+      "name": "sync_stop_title",
+      "value": "Synchroniseren is gestopt"
+    },
+    {
+      "name": "sync_stop_text",
+      "value": "Wijzigingen wachten al meer dan een dag. Open Synchronisatie en apparaten om te zien waarom."
+    },
+    {
+      "name": "sync_row_sync",
+      "value": "Synchronisatie"
+    },
+    {
+      "name": "sync_way_server",
+      "value": "Eigen server"
+    },
+    {
+      "name": "sync_way_cloud",
+      "value": "Eigen cloud · %s"
+    },
+    {
+      "name": "sync_connection_direct",
+      "value": "Rechtstreeks, op dit wifi"
+    },
+    {
+      "name": "sync_add_device_short",
+      "value": "Apparaat toevoegen"
+    },
+    {
+      "name": "sync_settings_button",
+      "value": "Synchronisatie-instellingen"
+    },
+    {
+      "name": "sync_unreachable",
+      "value": "Nu niet bereikbaar"
+    },
+    {
+      "name": "join_eyebrow",
+      "value": "Deze tablet instellen"
+    },
+    {
+      "name": "join_step_point",
+      "value": "Richt deze camera op de code"
+    },
+    {
+      "name": "join_step_point_body",
+      "value": "Houd de tablets ongeveer 30 cm uit elkaar."
+    },
+    {
+      "name": "join_step3",
+      "value": "Controleer de zes cijfers"
+    },
+    {
+      "name": "join_step3_body",
+      "value": "Beide schermen tonen dezelfde code. Tik op Toevoegen op de andere tablet."
+    }
+  ]
+}

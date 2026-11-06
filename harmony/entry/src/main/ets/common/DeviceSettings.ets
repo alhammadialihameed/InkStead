@@ -177,6 +177,24 @@ export class DeviceSettings {
     DeviceSettings.write('sync.lanEnabled', enabled);
   }
 
+  /** Flow 7, Options: "Tell me when sync stops" (after a day offline with unsent changes). On by default. */
+  static syncStopAlert(): boolean {
+    return DeviceSettings.readString('sync.stopAlert') !== 'off';
+  }
+
+  static setSyncStopAlert(on: boolean): void {
+    DeviceSettings.write('sync.stopAlert', on ? 'on' : 'off');
+  }
+
+  /** The last sync time a "sync stopped" notification was posted for, so each stop is told once. */
+  static syncStopNotifiedFor(): string {
+    return DeviceSettings.readString('sync.stopNotified');
+  }
+
+  static setSyncStopNotifiedFor(lastSyncedMs: number): void {
+    DeviceSettings.write('sync.stopNotified', `${lastSyncedMs}`);
+  }
+
   /** UI-15: whether the first run (welcome, library, sync) was finished or skipped on this device. */
   static onboardingCompleted(): boolean {
     return DeviceSettings.read('ui.onboarding.completed');

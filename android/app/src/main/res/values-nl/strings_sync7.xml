@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Flow 7 (sync) design round: Choose how to sync, Add a device, joining, the status popover and page. -->
+<resources>
+    <string name="sync_option_cloud_unavailable">Een paar seconden · Niet ingesteld in deze versie</string>
+    <string name="sync_choose_continue_with">Doorgaan met %1$s</string>
+    <string name="sync_choose_connect_server">Een server koppelen</string>
+    <string name="sync_choose_use_wifi">Alleen hetzelfde wifi gebruiken</string>
+    <string name="sync_choose_trial">14 dagen gratis beginnen</string>
+    <string name="onb_not_now">Niet nu</string>
+    <string name="sync_last_change">Laatst gesynchroniseerd %1$s</string>
+    <string name="sync_e2e_lower">end-to-end versleuteld</string>
+    <string name="sync_options">Opties</string>
+    <string name="sync_option_stop_alert">Laat het weten als synchroniseren stopt</string>
+    <string name="sync_option_stop_alert_detail">Na een dag offline met niet-verstuurde wijzigingen</string>
+    <string name="sync_stop_channel">Synchronisatie</string>
+    <string name="sync_stop_title">Synchroniseren is gestopt</string>
+    <string name="pair_works_once">Werkt één keer, de komende 5 minuten · wacht op een scan…</string>
+    <string name="pair_single_use">Eenmalig · verloopt over %1$s</string>
+    <string name="pair_scan_with_new">Scan met je nieuwe tablet</string>
+    <string name="pair_code_shown">Code getoond</string>
+    <string name="pair_scanned">%1$s heeft hem gescand</string>
+    <string name="pair_waiting_confirm">Wacht op jouw bevestiging</string>
+    <string name="pair_request_note">Er wordt niets gedeeld tot je op Toevoegen tikt. Fotografeert iemand de code, dan zie je zijn tablet hier en kun je hem weigeren.</string>
+    <string name="pair_step3_detail">Controleer dan dat beide schermen dezelfde zes cijfers tonen.</string>
+    <string name="sync_detail_connection">Verbinding</string>
+    <string name="sync_way_server">Eigen server</string>
+    <string name="sync_way_cloud">Eigen cloud · %1$s</string>
+    <string name="sync_connection_direct">Rechtstreeks, op dit wifi</string>
+    <string name="sync_add_device_short">Apparaat toevoegen</string>
+    <string name="join_eyebrow">Deze tablet instellen</string>
+    <string name="join_point_at">Richt op de code op je andere tablet</string>
+    <string name="join_step3">Controleer de zes cijfers</string>
+    <string name="join_step3_detail">Beide schermen tonen dezelfde code. Tik op Toevoegen op de andere tablet.</string>
+    <string name="join_step_done">Klaar</string>
+    <plurals name="sync_in_step">
+        <item quantity="one">Je apparaat is bij</item>
+        <item quantity="other">Je %d apparaten zijn bij</item>
+    </plurals>
+    <plurals name="sync_stop_text">
+        <item quantity="one">%d wijziging wacht al meer dan een dag. Open Synchronisatie en apparaten om te zien waarom.</item>
+        <item quantity="other">%d wijzigingen wachten al meer dan een dag. Open Synchronisatie en apparaten om te zien waarom.</item>
+    </plurals>
+</resources>

@@ -1,0 +1,104 @@
+{
+  "string": [
+    {
+      "name": "pair_works_once",
+      "value": "Works once, for the next 5 minutes · waiting for a scan…"
+    },
+    {
+      "name": "pair_code_shown",
+      "value": "Code shown"
+    },
+    {
+      "name": "pair_scanned",
+      "value": "%s scanned it"
+    },
+    {
+      "name": "pair_waiting_confirm",
+      "value": "Waiting for you to confirm"
+    },
+    {
+      "name": "pair_request_note",
+      "value": "Nothing is shared until you tap Add. If someone photographs the code, you will see their tablet here and can refuse it."
+    },
+    {
+      "name": "choose_cloud_unavailable",
+      "value": "A few seconds · Not configured in this build"
+    },
+    {
+      "name": "choose_connect_server",
+      "value": "Connect a server"
+    },
+    {
+      "name": "onb_not_now",
+      "value": "Not now"
+    },
+    {
+      "name": "sync_last_change",
+      "value": "Last sync %s"
+    },
+    {
+      "name": "sync_option_stop_alert",
+      "value": "Tell me when sync stops"
+    },
+    {
+      "name": "sync_option_stop_alert_detail",
+      "value": "After a day offline with unsent changes"
+    },
+    {
+      "name": "sync_stop_title",
+      "value": "Sync stopped"
+    },
+    {
+      "name": "sync_stop_text",
+      "value": "Changes have waited more than a day. Open Sync and devices to see why."
+    },
+    {
+      "name": "sync_row_sync",
+      "value": "Sync"
+    },
+    {
+      "name": "sync_way_server",
+      "value": "Own server"
+    },
+    {
+      "name": "sync_way_cloud",
+      "value": "Own cloud · %s"
+    },
+    {
+      "name": "sync_connection_direct",
+      "value": "Direct, on this Wi-Fi"
+    },
+    {
+      "name": "sync_add_device_short",
+      "value": "Add device"
+    },
+    {
+      "name": "sync_settings_button",
+      "value": "Sync settings"
+    },
+    {
+      "name": "sync_unreachable",
+      "value": "Not reachable right now"
+    },
+    {
+      "name": "join_eyebrow",
+      "value": "Set up this tablet"
+    },
+    {
+      "name": "join_step_point",
+      "value": "Point this camera at the code"
+    },
+    {
+      "name": "join_step_point_body",
+      "value": "Hold the tablets about 30 cm apart."
+    },
+    {
+      "name": "join_step3",
+      "value": "Check the six digits"
+    },
+    {
+      "name": "join_step3_body",
+      "value": "Both screens show the same code. Tap Add on the other tablet."
+    }
+  ]
+}

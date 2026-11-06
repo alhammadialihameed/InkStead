@@ -74,7 +74,12 @@ private enum class FirstRunPlace { Device, Folder, Pair }
  * without libraries in folders. The same screens as FirstRunView on the iPad and on HarmonyOS.
  */
 @Composable
-fun FirstRun(folderOffered: Boolean, onFinish: (FirstRunEnd) -> Unit) {
+fun FirstRun(
+    folderOffered: Boolean,
+    /** Flow 7: the way picked on "Choose how to sync"; by default the same as Set up sync was. */
+    onSync: ((org.inkstead.app.library.SyncPick) -> Unit)? = null,
+    onFinish: (FirstRunEnd) -> Unit,
+) {
     val ink = LocalInkColors.current
     var step by rememberSaveable { mutableStateOf(FirstRunStep.Welcome) }
     var place by rememberSaveable { mutableStateOf(FirstRunPlace.Device) }
@@ -125,7 +130,12 @@ fun FirstRun(folderOffered: Boolean, onFinish: (FirstRunEnd) -> Unit) {
                     onClick = { if (step == FirstRunStep.Hand) afterHand() else onFinish(FirstRunEnd.Library) },
                     modifier = Modifier.heightIn(min = Size.hitTarget).testTag("onboardingSkip"),
                 ) {
-                    Text(stringResource(R.string.onb_skip), style = MaterialTheme.typography.labelLarge, color = ink.accent)
+                    // Flow 7: the sync step says "Not now", as in the prototype.
+                    Text(
+                        stringResource(if (step == FirstRunStep.Sync) R.string.onb_not_now else R.string.onb_skip),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ink.accent,
+                    )
                 }
             }
         }
@@ -136,7 +146,7 @@ fun FirstRun(folderOffered: Boolean, onFinish: (FirstRunEnd) -> Unit) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(Spacing.s6),
                 modifier = Modifier
-                    .widthIn(max = if (step == FirstRunStep.Hand) 560.dp else 440.dp)
+                    .widthIn(max = if (step == FirstRunStep.Hand || step == FirstRunStep.Sync) 560.dp else 440.dp)
                     .fillMaxWidth()
                     .padding(start = Spacing.s6, end = Spacing.s6, bottom = Spacing.s8),
             ) {
@@ -186,26 +196,10 @@ fun FirstRun(folderOffered: Boolean, onFinish: (FirstRunEnd) -> Unit) {
                         PrimaryButton(R.string.onb_continue, "onboardingNext") { step = FirstRunStep.Hand }
                     }
                     FirstRunStep.Hand -> HandStep(onContinue = ::afterHand)
-                    FirstRunStep.Sync -> {
-                        Heading(R.string.onb_sync_title)
-                        Text(stringResource(R.string.onb_sync_body), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
-                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                            PrimaryButton(R.string.onb_sync_setup, "onboardingSync") { onFinish(FirstRunEnd.Sync) }
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = Size.hitTarget + 4.dp)
-                                    .clip(RoundedCornerShape(Radius.m))
-                                    .background(ink.surfaceRaised)
-                                    .border(1.dp, ink.outlineStrong, RoundedCornerShape(Radius.m))
-                                    .clickable(role = Role.Button) { onFinish(FirstRunEnd.Library) }
-                                    .testTag("onboardingLater"),
-                            ) {
-                                Text(stringResource(R.string.onb_later), style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
-                            }
-                        }
-                    }
+                    // Flow 7 (Choose A4): the ways inline and one button that names the choice.
+                    FirstRunStep.Sync -> org.inkstead.app.ui.sync.ChooseSyncStep(
+                        onContinue = { pick -> onSync?.invoke(pick) ?: onFinish(FirstRunEnd.Sync) },
+                    )
                 }
             }
         }
@@ -263,7 +257,11 @@ private fun Choice(selected: Boolean, @DrawableRes icon: Int, @StringRes title: 
 }
 
 @Composable
-internal fun PrimaryButton(@StringRes label: Int, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun PrimaryButton(@StringRes label: Int, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
+    PrimaryButtonText(stringResource(label), tag, enabled, onClick)
+
+@Composable
+internal fun PrimaryButtonText(label: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     Box(
         contentAlignment = Alignment.Center,
@@ -275,7 +273,7 @@ internal fun PrimaryButton(@StringRes label: Int, tag: String, enabled: Boolean 
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .testTag(tag),
     ) {
-        Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = if (enabled) ink.onAccent else ink.onSurfaceMuted)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = if (enabled) ink.onAccent else ink.onSurfaceMuted)
     }
 }
 
