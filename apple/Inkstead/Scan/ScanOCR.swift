@@ -29,6 +29,10 @@ protocol ScanTextBackend: AnyObject {
     /// Reads page `page` (from 0) of the PDF at `path`; returns the number of
     /// words found. Slow: call off the main thread.
     func ocrPage(path: String, page: Int, size: CGSize, image: ScanGrayImage, languages: [String]) throws -> Int
+    /// Reads the picture at `path` (`Name.ink/assets/<file>` for one in a
+    /// notebook), `size` its own size in pixels; returns the number of
+    /// words found. Slow: call off the main thread.
+    func ocrImage(path: String, size: CGSize, image: ScanGrayImage, languages: [String]) throws -> Int
     /// Pages still to read, the open one first.
     func ocrPlan(path: String, pageCount: Int, openPage: Int, textLayer: [Int]) throws -> [Int]
     func ocrProgress(path: String, pageCount: Int, textLayer: [Int]) throws -> (done: Int, total: Int)

@@ -871,6 +871,29 @@
         }
       }
     },
+    "Reading scanned pages…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ قراءة الصفحات الممسوحة…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading scanned pages…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gescande pagina's lezen…"
+          }
+        }
+      }
+    },
     "Recognized words: the notebook is locked, so its ink is not shown here." : {
       "extractionState" : "manual",
       "localizations" : {

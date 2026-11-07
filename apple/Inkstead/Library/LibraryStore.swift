@@ -961,7 +961,11 @@ extension LibraryStore {
         case .attachment(let pdf, _):
             open(pdf)
         case .notebook(let entry, _):
-            if let toast = ScanResult.notebookToast(saved, pages: pages, title: nil) { show(toast) }
+            if let toast = ScanResult.notebookToast(saved, pages: pages, title: nil) {
+                show(ScanResult.withReading(toast, job: ScanPictureOCR.shared.job(for: entry.path)))
+                // The library's toast shows over the notebook: it says the end too.
+                ScanPictureOCR.shared.announce(entry.path) { [weak self] pages in self?.show(ScanResult.readToast(pages: pages)) }
+            }
             open(entry)
         case .pages:
             break

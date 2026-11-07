@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import ImageIO
 import Observation
 import SwiftUI
 import UIKit
@@ -702,6 +703,13 @@ final class NotebookEditorModel {
         try? notebook.pageSVG(pageID: id)
     }
 
+    /// A picture on a page (a scan, a photo) for its thumbnail, by its
+    /// `src`; nil while it is still on its way by sync.
+    func thumbnailPicture(_ src: String) -> CGImage? {
+        guard let canvas = notebook as? CanvasNotebookBackend, src.hasPrefix("assets/") else { return nil }
+        return ThumbnailCache.picture(at: canvas.assetPath(src))
+    }
+
     // MARK: - Version history (ORG-12)
 
     /// True when the notebook keeps versions of its pages (the core does).
@@ -951,7 +959,7 @@ final class ThumbnailCache {
     /// Renders the thumbnail in the background and calls `done` on the main thread.
     func load(
         _ page: InkPageInfo, size: CGSize, background: UIColor, line: UIColor,
-        svg: @escaping () -> String?, done: @escaping (UIImage) -> Void
+        svg: @escaping () -> String?, pictures: ((String) -> CGImage?)? = nil, done: @escaping (UIImage) -> Void
     ) {
         let key = key(page)
         if let image = cache.object(forKey: key) {
@@ -975,12 +983,30 @@ final class ThumbnailCache {
                 PaperTemplate.draw(page.template, in: ctx, size: page.size, line: line.cgColor)
                 ctx.restoreGState()
                 if let text, let svg = SVGImage(text) {
-                    svg.draw(in: ctx, rect: CGRect(origin: .zero, size: size))
+                    // A scanned page shows its scan, not a blank page.
+                    svg.draw(in: ctx, rect: CGRect(origin: .zero, size: size), pictures: pictures)
                 }
             }
             cache.setObject(image, forKey: key)
             DispatchQueue.main.async { done(image) }
         }
+    }
+
+    private static let pictures = NSCache<NSString, CGImage>()
+
+    /// A picture file, small enough for thumbnails, kept once read.
+    static func picture(at path: String, maxPixels: Int = 480) -> CGImage? {
+        let key = "\(path)#\(maxPixels)" as NSString
+        if let cached = pictures.object(forKey: key) { return cached }
+        guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        pictures.setObject(image, forKey: key)
+        return image
     }
 }
 

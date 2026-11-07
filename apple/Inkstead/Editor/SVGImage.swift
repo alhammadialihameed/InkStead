@@ -6,8 +6,9 @@ import UIKit
 
 /// A small SVG reader for the page previews the core writes next to each page
 /// (`p-<id>.svg`): paths, lines, rects, circles, polylines and groups with
-/// fill, stroke, opacity and simple transforms. Text, gradients and filters are
-/// ignored; the previews do not use them.
+/// fill, stroke, opacity and simple transforms, and `<image>` where the
+/// caller gives the picture (a page's scan or photo). Text, gradients and
+/// filters are ignored; the previews do not use them.
 struct SVGImage {
     struct Shape {
         var path: CGPath
@@ -15,6 +16,14 @@ struct SVGImage {
         var stroke: CGColor?
         var strokeWidth: CGFloat
         var opacity: CGFloat
+        /// An `<image>`: its `href` and box, drawn with `transform`.
+        var picture: Picture?
+    }
+
+    struct Picture {
+        var href: String
+        var rect: CGRect
+        var transform: CGAffineTransform
     }
 
     var viewBox: CGRect
@@ -30,8 +39,13 @@ struct SVGImage {
         shapes = reader.shapes
     }
 
+    /// The pictures it shows, by `href`.
+    var pictureRefs: [String] { shapes.compactMap(\.picture?.href) }
+
     /// Draws the image scaled to fit `rect`, keeping its aspect ratio.
-    func draw(in ctx: CGContext, rect: CGRect) {
+    /// `pictures` gives an `<image>`'s picture by its `href`; without it,
+    /// pictures are left out.
+    func draw(in ctx: CGContext, rect: CGRect, pictures: ((String) -> CGImage?)? = nil) {
         guard viewBox.width > 0, viewBox.height > 0 else { return }
         let scale = min(rect.width / viewBox.width, rect.height / viewBox.height)
         ctx.saveGState()
@@ -42,6 +56,10 @@ struct SVGImage {
         ctx.scaleBy(x: scale, y: scale)
         ctx.translateBy(x: -viewBox.minX, y: -viewBox.minY)
         for shape in shapes {
+            if let picture = shape.picture {
+                if let image = pictures?(picture.href) { Self.draw(image, picture, opacity: shape.opacity, in: ctx) }
+                continue
+            }
             ctx.saveGState()
             ctx.setAlpha(shape.opacity)
             if let fill = shape.fill {
@@ -59,6 +77,24 @@ struct SVGImage {
             }
             ctx.restoreGState()
         }
+        ctx.restoreGState()
+    }
+
+    /// A picture fitted into its box, centred, as `xMidYMid meet` does.
+    private static func draw(_ image: CGImage, _ picture: Picture, opacity: CGFloat, in ctx: CGContext) {
+        let box = picture.rect
+        guard image.width > 0, image.height > 0, box.width > 0, box.height > 0 else { return }
+        let scale = min(box.width / CGFloat(image.width), box.height / CGFloat(image.height))
+        let size = CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
+        let fitted = CGRect(x: box.midX - size.width / 2, y: box.midY - size.height / 2, width: size.width, height: size.height)
+        ctx.saveGState()
+        ctx.setAlpha(opacity)
+        ctx.concatenate(picture.transform)
+        // Core Graphics draws pictures bottom up; the page runs top down.
+        ctx.translateBy(x: fitted.minX, y: fitted.maxY)
+        ctx.scaleBy(x: 1, y: -1)
+        ctx.interpolationQuality = .medium
+        ctx.draw(image, in: CGRect(origin: .zero, size: fitted.size))
         ctx.restoreGState()
     }
 
@@ -141,6 +177,14 @@ struct SVGImage {
                 p.addLines(between: stride(from: 0, to: pts.count - 1, by: 2).map { CGPoint(x: pts[$0], y: pts[$0 + 1]) })
                 if local == "polygon" { p.closeSubpath() }
                 add(p, style)
+            case "image":
+                if let href = attrs["href"] ?? attrs["xlink:href"], !href.isEmpty {
+                    let rect = CGRect(x: value(attrs["x"]), y: value(attrs["y"]), width: value(attrs["width"]), height: value(attrs["height"]))
+                    shapes.append(Shape(
+                        path: CGPath(rect: rect, transform: nil), fill: nil, stroke: nil, strokeWidth: 0, opacity: style.opacity,
+                        picture: Picture(href: href, rect: rect, transform: style.transform)
+                    ))
+                }
             default:
                 break
             }
@@ -159,7 +203,8 @@ struct SVGImage {
                 fill: style.fill.flatMap { $0.copy(alpha: $0.alpha * style.fillOpacity) },
                 stroke: style.stroke.flatMap { $0.copy(alpha: $0.alpha * style.strokeOpacity) },
                 strokeWidth: style.strokeWidth * sqrt(abs(t.a * t.d - t.b * t.c)),
-                opacity: style.opacity
+                opacity: style.opacity,
+                picture: nil
             ))
         }
 

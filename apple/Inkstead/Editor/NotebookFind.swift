@@ -23,6 +23,8 @@ struct NotebookFindState: Equatable {
     var index = 0
     /// Pages whose handwriting is being read before it can be found.
     var recognizing = 0
+    /// Scanned pages whose pictures are being read before they can be found.
+    var readingScans = 0
 }
 
 /// The counting and ordering behind the bar, kept apart for tests.
@@ -179,7 +181,7 @@ extension NotebookEditorModel {
             refreshSearchBoxes()
         }
         let rects = hit.boxes.map(\.rect)
-        if hit.source == .handwriting, let first = rects.first {
+        if hit.source == .handwriting || hit.source == .scan, let first = rects.first {
             canvas?.reveal(pageRect: rects.dropFirst().reduce(first) { $0.union($1) })
         }
     }
@@ -196,7 +198,10 @@ extension NotebookEditorModel {
     func readHandwritingForFind() async {
         saveNow()
         let pending = notebook.pagesToRecognize()
-        guard !pending.isEmpty else { return }
+        guard !pending.isEmpty else {
+            await readScansForFind()
+            return
+        }
         find.recognizing = pending.count
         let notebook = notebook
         let current = page
@@ -214,6 +219,38 @@ extension NotebookEditorModel {
         }
         find.recognizing = 0
         backend?.refreshSearchSources(path)
+        await readScansForFind()
+        if find.isOpen, !find.query.isEmpty { await runFind() }
+    }
+
+    /// Scans on this notebook's pages are found once their pictures are
+    /// read: the ones not read yet (saved with Recognize text off, or
+    /// synced) are read now, then the search runs again.
+    @MainActor
+    func readScansForFind() async {
+        let path = notebookPath
+        // Right after a save they are read already, and found when that ends.
+        guard !path.isEmpty, library is ScanTextBackend, !ScanPictureOCR.shared.isReading(path) else { return }
+        let libraryBox = UncheckedSendable(library)
+        let notebookBox = UncheckedSendable(notebook)
+        let waiting = await Task.detached(priority: .userInitiated) { () -> [String] in
+            let unread = NotebookPictureReader.unread(notebookPath: path, library: libraryBox.value)
+            guard !unread.isEmpty else { return [] }
+            return NotebookPictureRules.toRead(unread, on: NotebookPictureReader.pictures(in: notebookBox.value))
+        }.value
+        guard !waiting.isEmpty, find.isOpen else { return }
+        find.readingScans = waiting.count
+        let languages = ScanLanguages.stored.tags
+        for src in waiting {
+            guard find.isOpen else { break }
+            _ = await Task.detached(priority: .userInitiated) {
+                try? NotebookPictureReader.read(src: src, notebookPath: path, library: libraryBox.value, languages: languages)
+            }.value
+            HandwritingQueue.shared.pictureRead(NotebookPictureRules.itemPath(notebook: path, src: src))
+            find.readingScans = max(0, find.readingScans - 1)
+        }
+        find.readingScans = 0
+        (libraryBox.value as? SourceSearchBackend)?.refreshSearchSources(path)
         if find.isOpen, !find.query.isEmpty { await runFind() }
     }
 }
@@ -310,10 +347,10 @@ struct NotebookFindBar: View {
 
     @ViewBuilder
     private var position: some View {
-        if model.find.recognizing > 0 {
+        if model.find.recognizing > 0 || model.find.readingScans > 0 {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
-                Text(search: "Reading handwriting…")
+                Text(search: model.find.recognizing > 0 ? "Reading handwriting…" : "Reading scanned pages…")
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .lineLimit(1)

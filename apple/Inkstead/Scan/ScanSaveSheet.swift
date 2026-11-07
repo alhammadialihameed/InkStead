@@ -31,7 +31,8 @@ struct ScanSaveSheet: View {
                     case .notebook: notebookFields
                     case .attachment: attachmentFields
                     }
-                    if plan.makesPDF { recognizeCard }
+                    // Notebook pages too: the scans they carry are read for search.
+                    recognizeCard
                     if let error = session.saveError {
                         Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.circle") }
                             .font(.footnote)
@@ -266,7 +267,7 @@ struct ScanSaveSheet: View {
                         Text(scan: "Recognize text")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
-                        Text(scan: "Search and select the words. Runs on this tablet.")
+                        Text(scan: plan.makesPDF ? "Search and select the words. Runs on this tablet." : "Search finds the printed words. Runs on this tablet.")
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
                             .fixedSize(horizontal: false, vertical: true)

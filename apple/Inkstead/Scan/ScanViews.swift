@@ -644,6 +644,22 @@ enum ScanResult {
         }
     }
 
+    /// "Recognizing text on 3 pages…", where there is no progress bar.
+    static func readingToast(pages: Int) -> String {
+        ScanL10n.format("Recognizing text on %lld pages…", pages)
+    }
+
+    /// "Text recognized on 3 scanned pages. Search finds it now."
+    static func readToast(pages: Int) -> String {
+        ScanL10n.format("Text recognized on %lld scanned pages. Search finds it now.", pages)
+    }
+
+    /// A toast with the reading of the scan after it, while it runs.
+    static func withReading(_ message: String, job: ScanPictureOCR.Job?) -> String {
+        guard let job, job.done < job.total else { return message }
+        return message + ". " + readingToast(pages: job.total - job.done)
+    }
+
     /// The toast for a scan that became notebook pages.
     static func notebookToast(_ saved: ScanSaved, pages: Int, title: String?) -> String? {
         switch saved {
