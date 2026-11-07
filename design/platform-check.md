@@ -364,6 +364,19 @@ mode and tape, and HarmonyOS's gaps in flows 5 and 9.
 | Study (flow 6, Make A2, Tape A3) | Quick mode in the card panel; no way to study the tape's cards at once; no Tape pill on Android and HarmonyOS. | Quick mode as the pill over the page with the "Made here" strip and "Study them now" on the tape card, starting a session of just those cards (iPad, Android); the Tape pill in the title bar on Android and HarmonyOS. The iPad no longer crashes when quick mode is turned on in the card panel. |
 | HarmonyOS (flows 5, 9) | No find bar in a notebook; handwritten tasks as text; no bar when a reminder opened a task. | Find in this notebook with "2 of 7", Ink / Ink and audio, counts in the strip, boxed words and "Said at"; handwritten tasks as their ink with "Read as"; a reminder opens the note at the task with the "Opened at the task" bar. |
 
+## Made the same in round 19 (core gaps)
+
+Wired the core calls of #137 and #142 into Android (#143) and HarmonyOS (#144), and closed HarmonyOS's gaps in flows 4, 5 and 6. The iPad's part (the same rows below) is on `m9/core-wire-ipad` with its unit and UI tests, not merged yet.
+
+| Area | Was | Now |
+|---|---|---|
+| Study (flow 6, Review A1) | No star on a card; HarmonyOS had no quick mode, "Made here" or "Study them now". | The star beside Read aloud, amber when on, kept by the core (`study_star`), so it syncs and survives a reset, also in practice runs (all three). HarmonyOS has quick mode's pill with the "Made here" strip and the tape card's "N cards in Deck" with "Study them now". |
+| Tasks (flow 9) | Handwritten tasks took no date or reminder, so a reminder never opened a page; no Correct under "Read as". | The date and reminder picker works on notebook checkboxes (`set_task_fields`): date, reminder, repeat and priority; their reminders are scheduled like Markdown ones, Done ticks the box on its page, and a reminder opens the notebook at that page with the task's line boxed and "Opened at the task on page N". Correct beside "Read as" opens one field per word and stores the fix by the word's strokes (`correct_recognized_word`); clearing a field reads the word again and takes the fix off (all three). |
+| Settings (flow 8) | No "Add the Welcome notebook again". | The row under "Start the welcome tour again" in General, also found by settings search; the notebook shows in the library at once (`add_sample_notebook`), on all three. |
+| PDF and ePub (flow 4, Mark A1/A2) | No Your outline, Insert page after, Underline or Strikethrough; HarmonyOS had no page-edge pull. | "Your outline" under the contents: add this page (ePub: this chapter), rename, heading or subheading, remove. "Insert page after" adds a lined page that sits in reading order ("112 +1"), shows over the PDF with "Inserted after page N · the PDF file stays the same", Back and Delete page, and takes the reader's pens and eraser (`open_inserted_page`, #142). Underline and Strikethrough beside the colors in the selection menu, drawn as lines and shown underlined or struck through in the notes list; a mark's menu switches it between highlight, underline and strikethrough (`set_highlight_kind`, #142). HarmonyOS has a grip on the page's right edge to pull the margin out. |
+| Sync (flow 7, Status A2) | No "Last change from …". | "Last change from Galaxy Tab, 2 min ago" on the status card, from `last_change_device`; "Last sync" when there is none yet, the device is unknown, or the change came from this device (all three). |
+| HarmonyOS search (flow 5) | No ink in global search results. | A handwriting hit shows its line as ink with the found words marked, where the core gives word places. |
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -396,8 +409,6 @@ one can take them flow by flow.
   count or size, and the Sync group keeps its own page. Some scope tags differ where the app stores the setting differently (Double tap and
   Squeeze stay on the iPad; Increase contrast stays on the device). The pen test page was tried with a finger
   only; the simulator and emulator give no pencil pressure. HarmonyOS was built and tested with hypium only.
-- **Welcome notebook again**: Settings › General › "Add the Welcome notebook again" is not built; adding the
-  sample to a library the core already has open needs the core to import it.
 - **First run** (flow 11): tips seen before round 18 show without the day they were seen
   (it was not kept then); HarmonyOS has no pen name (no stylus detection, so no pressure or tilt line and no palm
   guess), and Android names a pen only when the system gives a name a person would know. The writing hand does not move the iPad's flashcard
@@ -406,7 +417,7 @@ one can take them flow by flow.
   (simulator and emulator touches are never palm-sized). Opening a folder of new Markdown files blocks the iPad
   for minutes while the core adopts them (seen with 30,000 notes; in the core's open, there before this round).
 - **Sync** (flow 7): "Can't scan? Use six words instead" is a typed code (the core's pairing offer has no word
-  list); Storage in the popover and "Last change from …" on the status card (the core reports neither); the
+  list); Storage in the popover (the core does not report it), and "Last change from …" shows on the status card only, not in the sidebar card or the popover; the
   options Attachments and audio Wi-Fi only / Always (no network rule for attachments in the core) and Keep
   everything offline (every notebook is already a file on the device); Your own cloud has no provider client ids
   in this build, so it stays dimmed, and the server screens of Own A1–A4 (invites, the server test) are not
@@ -443,8 +454,11 @@ one can take them flow by flow.
   read the chips in the live view, Backspace at the start of the first line deletes a chip until the next redraw,
   and none of the new HarmonyOS screens were seen on a device. On Android in Arabic the editor lays out English
   lines right to left, and the live formula block on the iPad simulator shows a KaTeX error.
-- **Tasks** (flow 9): handwritten tasks get no date or reminder (the core refuses fields on notebook
-  checkboxes), so a reminder never opens a page; "Correct" under "Read as" needs a stored correction in the core;
+- **Tasks** (flow 9): a handwritten task's reminder was checked by tests, not with a real notification on a
+  device; clearing a correction gives the word as read from its strokes alone, not the page's first reading; on
+  Android Correct needs the word's strokes, which ML Kit's whole-page reading rarely gives (it then asks to open the
+  page first), and the F-Droid build cannot read a word again, so a cleared correction stays until the page is read
+  again; the iPad's date picker shows no "written to the file as" line for a handwritten task;
   the iPad has no ink or "This evening" / "Pick a date" in the notification (a Notification Content extension) and
   no lock-screen missed summary; Android has no Done per line in the missed summary and no ring around the opened
   task; saved views stay on the device that made them; HarmonyOS keeps the system's Dismiss and 10-minute Later
@@ -452,9 +466,8 @@ one can take them flow by flow.
 - **Language button** on the welcome: the language is in Settings › General on all three.
 - **Settings icon**: a gear on the iPad, the sliders icon on Android and HarmonyOS (`design/icons` has no
   gear yet).
-- **Study** (flow 6): the card's star is in the core since #137 but not in the apps yet; quick mode's pill,
-  "Made here" and tape's "Study them now" are on the iPad and Android, not on HarmonyOS, and the quick-mode header
-  does not say "· Quick mode"; the scheduler note gives no review
+- **Study** (flow 6): there is no filter for starred cards (only Home A4, which was not chosen, shows one);
+  the quick-mode header does not say "· Quick mode"; the scheduler note gives no review
   count (the preset does not keep one); the source page shows the page's
   saved preview, so typed text boxes may be missing, and pages of locked notebooks are not drawn there ("This page
   can't be shown here."). HarmonyOS was built and tested with hypium only; no Arabic or largest-text screens of
@@ -464,16 +477,18 @@ one can take them flow by flow.
   "Said at" with passages and the transcript flags are checked by unit tests only; global search finds handwriting
   once the background queue has read the page (see the queue below); Android boxes a word only when the core can give it its own strokes, which ML
   Kit's whole-page reading rarely allows; Android shows the "waiting for a speech model" card beside a finished
-  transcript while a job is queued; HarmonyOS has a find bar in a notebook but no ink hits in global search, and
-  none of its new player, panel, dialog or find bar was seen on a device.
-- **PDF and ePub** (flow 4): Underline and Strikethrough in the selection menu need a highlight style in the core;
-  the fifth highlight color is still orange where the boards show purple (each highlight stores its color and the
-  core writes "orange" into the notes file, so purple would change stored data); "Your outline" and "Insert page
-  after" need the core; the extra margin keeps one right-hand lined margin (Side Left or Both, the paper and
+  transcript while a job is queued; HarmonyOS shows a handwriting hit as ink only where the core gave word places,
+  and none of its new player, panel, dialog or find bar was seen on a device.
+- **PDF and ePub** (flow 4): the fifth highlight color is still orange where the boards show purple (each highlight stores its color and the
+  core writes "orange" into the notes file, so purple would change stored data); an inserted page takes the pens and eraser only (no lasso or excerpt pen;
+  HarmonyOS has no undo there and Android's undo acts on the PDF page), shows over the PDF instead of inline and
+  can't be zoomed, and its tiles show its paper, not its ink; HarmonyOS has no page strip, so Insert page after is
+  in the page grid only; Android and HarmonyOS switch a mark's kind in the PDF reader only, not in the ePub reader;
+  the extra margin keeps one right-hand lined margin (Side Left or Both, the paper and
   "Selected pages" need the core); the Ruler is not in the PDF tray (PDF ink is saved without the ruler, which
   lives in the notebook canvas); the excerpt pen cuts the box around the loop and can't name what it caught
-  ("Figure 4.3"); ink notes beside ePub text (ePub A4) need the core; HarmonyOS has no page-edge pull (its pages
-  share one canvas) and none of its new reader screens were seen on a device; the iPad ePub outer margin is
+  ("Figure 4.3"); ink notes beside ePub text (ePub A4) need the core; HarmonyOS's page-edge pull sets the margin on every page (its pages share one
+  canvas) and does not ask before removing a margin that has ink in it, and none of its new reader screens were seen on a device; the iPad ePub outer margin is
   narrower than the board's, because Readium uses one gutter for the margin and the column gap.
 - **Scan** (flow 10): the cameras themselves were not seen (the simulator has no document camera, the emulator's
   ML Kit module would not download, and there is no HarmonyOS device), so capture was checked with sample photos fed
