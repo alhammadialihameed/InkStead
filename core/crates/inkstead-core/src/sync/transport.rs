@@ -227,5 +227,7 @@ pub(crate) fn status_off() -> SyncStatus {
         message: None,
         transports: Vec::new(),
         lan_peers: 0,
+        last_change_device: None,
+        last_change_ms: 0,
     }
 }

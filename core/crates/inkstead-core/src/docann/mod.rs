@@ -14,6 +14,8 @@
 //!   (from 0), `quads` (JSON), `cfi`, `chapter`, `locator`, `text`,
 //!   `before`, `after`, `note` (Y.Text), `created`, `modified`.
 //! - `bookmarks` (map): id to `{page, href, title, created}`.
+//! - `outline` (map): the reader's own outline ("Your outline", DOC-04),
+//!   id to `{title, level, page, href, created}`.
 //! - `reader` (map): device id to `{page, href, cfi, progression, at}`.
 //! - `form` (map): fully qualified field name to its value (DOC-15).
 //! - `excerpts` (map): id to `{page, target, created}` (DOC-10).
@@ -136,6 +138,18 @@ pub struct Bookmark {
     pub created_ms: i64,
 }
 
+/// An entry of the reader's own outline.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OwnOutlineEntry {
+    pub id: String,
+    pub title: String,
+    /// 1 for a top heading, up to 6.
+    pub level: u8,
+    pub page: Option<u32>,
+    pub href: Option<String>,
+    pub created_ms: i64,
+}
+
 /// A reading position.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReaderPos {
@@ -163,6 +177,7 @@ pub struct AnnDoc {
     meta: MapRef,
     annotations: MapRef,
     bookmarks: MapRef,
+    outline: MapRef,
     reader: MapRef,
     form: MapRef,
     excerpts: MapRef,
@@ -225,6 +240,7 @@ impl AnnDoc {
                 doc.get_or_insert_map("meta"),
                 doc.get_or_insert_map("annotations"),
                 doc.get_or_insert_map("bookmarks"),
+                doc.get_or_insert_map("outline"),
                 doc.get_or_insert_map("reader"),
                 doc.get_or_insert_map("form"),
                 doc.get_or_insert_map("excerpts"),
@@ -232,7 +248,7 @@ impl AnnDoc {
                 doc.get_or_insert_text("free_text"),
             ));
         })?;
-        let Some((meta, annotations, bookmarks, reader, form, excerpts, sections, free_text)) =
+        let Some((meta, annotations, bookmarks, outline, reader, form, excerpts, sections, free_text)) =
             roots
         else {
             unreachable!("roots are created by DocState::load");
@@ -242,6 +258,7 @@ impl AnnDoc {
             meta,
             annotations,
             bookmarks,
+            outline,
             reader,
             form,
             excerpts,
@@ -267,6 +284,7 @@ impl AnnDoc {
         let txn = self.state.doc.transact();
         self.annotations.len(&txn) == 0
             && self.bookmarks.len(&txn) == 0
+            && self.outline.len(&txn) == 0
             && self.form.len(&txn) == 0
             && self.excerpts.len(&txn) == 0
             && self.free_text.len(&txn) == 0
@@ -483,6 +501,54 @@ impl AnnDoc {
     pub(crate) fn remove_bookmark(&self, id: &str) -> bool {
         let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
         self.bookmarks.remove(&mut txn, id).is_some()
+    }
+
+    /// The reader's own outline, in page order.
+    pub fn own_outline(&self) -> Vec<OwnOutlineEntry> {
+        let txn = self.state.doc.transact();
+        let mut out: Vec<OwnOutlineEntry> = self
+            .outline
+            .iter(&txn)
+            .filter_map(|(id, v)| match v {
+                Out::YMap(m) => Some(OwnOutlineEntry {
+                    id: id.to_owned(),
+                    title: get_str(&m, &txn, "title").unwrap_or_default(),
+                    level: get_i64(&m, &txn, "level").map_or(1, |l| l.clamp(1, 6) as u8),
+                    page: get_i64(&m, &txn, "page").and_then(|p| u32::try_from(p).ok()),
+                    href: get_str(&m, &txn, "href"),
+                    created_ms: get_i64(&m, &txn, "created").unwrap_or(0),
+                }),
+                _ => None,
+            })
+            .collect();
+        out.sort_by(|a, b| {
+            a.page
+                .cmp(&b.page)
+                .then_with(|| a.created_ms.cmp(&b.created_ms))
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        out
+    }
+
+    pub(crate) fn set_outline_entry(&self, e: &OwnOutlineEntry) {
+        let mut fields = vec![
+            ("title", any_string(&e.title)),
+            ("level", Any::from(i64::from(e.level.clamp(1, 6)))),
+            ("created", Any::from(e.created_ms)),
+        ];
+        if let Some(p) = e.page {
+            fields.push(("page", Any::from(i64::from(p))));
+        }
+        if let Some(h) = &e.href {
+            fields.push(("href", any_string(h)));
+        }
+        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+        self.outline.insert(&mut txn, e.id.as_str(), nested(fields));
+    }
+
+    pub(crate) fn remove_outline_entry(&self, id: &str) -> bool {
+        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+        self.outline.remove(&mut txn, id).is_some()
     }
 
     /// Every device's position, newest first.

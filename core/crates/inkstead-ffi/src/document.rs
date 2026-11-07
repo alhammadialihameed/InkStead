@@ -149,6 +149,27 @@ pub struct DocBookmark {
     pub created_ms: i64,
 }
 
+/// A heading of the reader's own outline ("Your outline", DOC-04).
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct OwnOutlineEntry {
+    pub id: String,
+    pub title: String,
+    /// 1 to 6.
+    pub level: u8,
+    pub page: Option<u32>,
+    pub href: Option<String>,
+    pub created_ms: i64,
+}
+
+/// A page in reading order: a PDF page, or a page inserted after one.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ReadingPage {
+    /// The PDF page, from 0; `None` for an inserted page.
+    pub pdf_page: Option<u32>,
+    /// Its ink page id, when it has one.
+    pub ink_page: Option<String>,
+}
+
 fn kind_of(name: &str) -> core::docann::AnnKind {
     core::docann::AnnKind::parse(name)
 }
@@ -481,6 +502,66 @@ impl InkDocument {
 
     pub fn remove_bookmark(&self, id: String) -> Result<(), InksteadError> {
         Ok(self.inner.remove_bookmark(&id)?)
+    }
+
+    /// "Your outline": the reader's own headings, in page order.
+    pub fn own_outline(&self) -> Vec<OwnOutlineEntry> {
+        self.inner
+            .own_outline()
+            .into_iter()
+            .map(|e| OwnOutlineEntry {
+                id: e.id,
+                title: e.title,
+                level: e.level,
+                page: e.page,
+                href: e.href,
+                created_ms: e.created_ms,
+            })
+            .collect()
+    }
+
+    /// Adds a heading of your own (`id` `None`) or changes one. Returns
+    /// its id.
+    pub fn set_own_outline_entry(
+        &self,
+        id: Option<String>,
+        title: String,
+        level: u8,
+        page: Option<u32>,
+        href: Option<String>,
+    ) -> Result<String, InksteadError> {
+        Ok(self
+            .inner
+            .set_own_outline_entry(id.as_deref(), &title, level, page, href)?)
+    }
+
+    pub fn remove_own_outline_entry(&self, id: String) -> Result<(), InksteadError> {
+        Ok(self.inner.remove_own_outline_entry(&id)?)
+    }
+
+    /// "Insert page after": a page of your own after PDF page `page`, with a
+    /// built-in paper (`blank`, `lined`, `dotted`, `grid`). Returns its ink
+    /// page id.
+    pub fn insert_page_after(&self, page: u32, paper: String) -> Result<String, InksteadError> {
+        Ok(self.inner.insert_page_after(page, &paper)?.as_str().to_owned())
+    }
+
+    /// PDF pages and inserted pages in reading order.
+    pub fn reading_order(&self) -> Vec<ReadingPage> {
+        self.inner
+            .reading_order()
+            .into_iter()
+            .map(|r| ReadingPage {
+                pdf_page: r.pdf_page,
+                ink_page: r.ink_page.map(|p| p.as_str().to_owned()),
+            })
+            .collect()
+    }
+
+    pub fn delete_inserted_page(&self, ink_page: String) -> Result<(), InksteadError> {
+        let id = core::PageId::parse(&ink_page)
+            .map_err(|e| InksteadError::InvalidArgument { detail: e.to_string() })?;
+        Ok(self.inner.delete_inserted_page(&id)?)
     }
 
     pub fn epub_position(&self) -> Option<EpubLocation> {

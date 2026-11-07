@@ -67,6 +67,8 @@ export class InkLibrary {
   moveItem(path: string, newParent: string): LibraryItem;
   /** Copies a file into the library; .md, .markdown and .txt become notes. */
   importFile(sourcePath: string, parent: string): LibraryItem;
+  /** "Add the Welcome notebook again": the bundled `inkstead-sample` JSON becomes a notebook in `parent`. */
+  addSampleNotebook(parent: string, sampleJson: string): LibraryItem;
   trashItem(path: string): TrashEntry;
   listTrash(): TrashEntry[];
   /** Back to the original folder, or to the root when that folder is gone. */
@@ -208,6 +210,10 @@ export interface SyncStatus {
   transports: Transport[];
   /** Devices connected over the local network. */
   lanPeers: number;
+  /** The device whose change arrived last, as in `DeviceInfo.id`. */
+  lastChangeDevice: string | null;
+  /** When that change arrived, Unix ms; 0 when never. */
+  lastChangeMs: number;
 }
 
 export interface DeviceInfo {
@@ -385,6 +391,8 @@ export class InkPage {
   prepareForSearch(input: RecognizerInput, settings: RecognizeSettings): TextRecognition | null;
   /** The stored result ("Show recognized text"), or null. */
   recognizedText(ignoreMarks: boolean): RecognizedText | null;
+  /** "Correct" under "Read as": `text` for the word written with `strokes`; empty takes it off. Null when no such word. */
+  correctRecognizedWord(strokes: string[], text: string): RecognizedText | null;
 }
 
 /** Outline of the stroke being drawn, from the points so far. */
@@ -675,6 +683,16 @@ export class InkDocument {
   bookmarks(): DocBookmark[];
   addBookmark(page: number | null, href: string | null, title: string): string;
   removeBookmark(id: string): void;
+  /** "Your outline": the reader's own headings, in page order. */
+  ownOutline(): OwnOutlineEntry[];
+  /** Adds a heading of your own (`id` null) or changes one; returns its id. */
+  setOwnOutlineEntry(id: string | null, title: string, level: number, page: number | null, href: string | null): string;
+  removeOwnOutlineEntry(id: string): void;
+  /** "Insert page after": a page of your own after PDF page `page` (from 0); `paper` is `blank`, `lined`, `dotted` or `grid`. Returns its ink page id. */
+  insertPageAfter(page: number, paper: string): string;
+  /** PDF pages and inserted pages in reading order. */
+  readingOrder(): ReadingPage[];
+  deleteInsertedPage(inkPage: string): void;
   epubPosition(): EpubLocation | null;
   setEpubPosition(loc: EpubLocation): void;
   readingPage(): number | null;
@@ -2856,6 +2874,22 @@ export interface RatingPreview {
 }
 
 /** Where a card stands. */
+export interface OwnOutlineEntry {
+  id: string;
+  title: string;
+  /** 1 to 6. */
+  level: number;
+  page: number | null;
+  href: string | null;
+  createdMs: number;
+}
+
+export interface ReadingPage {
+  /** The PDF page, from 0; null for an inserted page. */
+  pdfPage: number | null;
+  inkPage: string | null;
+}
+
 export interface CardStateInfo {
   /** 'new', 'learning', 'review' or 'relearning'. */
   phase: string;
@@ -2867,6 +2901,8 @@ export interface CardStateInfo {
   ratings: number;
   lapses: number;
   suspended: boolean;
+  /** Marked with the star in review. */
+  starred: boolean;
   buriedUntilMs: number | null;
 }
 
@@ -2958,6 +2994,8 @@ export interface InkLibrary {
   /** Takes back this device's last rating; returns its card. */
   studyUndo(nowMs: number): string | null;
   studySuspend(card: string, suspend: boolean, nowMs: number): void;
+  /** Marks a card with the star (or takes it off); the schedule is not touched. */
+  studyStar(card: string, starred: boolean, nowMs: number): void;
   /** Hides the card until the next study day. */
   studyBury(card: string, nowMs: number): void;
   studyReset(card: string, nowMs: number): void;
