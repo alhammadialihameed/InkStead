@@ -383,7 +383,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 ### PLT-08 Desktop later
 
 **Goal:** a plan for computers that doesn't delay 1.0. The library is already a folder, so desktop users can use Obsidian or a text editor for the markdown parts in the meantime.
-**Milestone:** after 1.0, with one exception (the iPad app on Mac, step 2)
+**Milestone:** M11, after 1.0, with one exception (the iPad app on Mac, step 2)
 
 **Behavior**
 1. Out of scope for 1.0: a full app for macOS, Windows and Linux.
