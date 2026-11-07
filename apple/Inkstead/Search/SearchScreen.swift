@@ -152,6 +152,7 @@ struct SearchScreen: View {
     @State private var searchedQuery = ""
     @State private var isSearching = false
     @State private var recent = RecentSearches.load()
+    private let queue = HandwritingQueue.shared
     @FocusState private var fieldFocused: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -170,7 +171,8 @@ struct SearchScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         // The page shows "Search" itself, large, with the count beside it.
         .toolbar(removing: .title)
-        .task(id: "\(query)|\(kind.rawValue)|\(store.revision)|\(store.indexState.ready)") {
+        // Pages the background queue reads (HandwritingQueue.swift) fill in as they finish.
+        .task(id: "\(query)|\(kind.rawValue)|\(store.revision)|\(store.indexState.ready)|\(queue.finished)") {
             await runSearch()
         }
         .onAppear { fieldFocused = true }
@@ -242,6 +244,9 @@ struct SearchScreen: View {
             if results.pendingPages > 0, !trimmed.isEmpty {
                 pendingBanner
             }
+            if queue.closedNotebooks > 0, !trimmed.isEmpty {
+                lockedNote
+            }
         }
         .padding(.horizontal, 28)
         .padding(.top, Tokens.Spacing.s4)
@@ -282,7 +287,8 @@ struct SearchScreen: View {
         HStack(spacing: 10) {
             Image(systemName: "text.viewfinder")
                 .font(.subheadline)
-            Text(verbatim: SearchL10n.format("%lld pages are still being recognized. Results fill in as they finish.", results.pendingPages))
+            Text(verbatim: SearchL10n.format("%lld pages are still being recognized. Results fill in as they finish.", results.pendingPages)
+                + (pausedReason.map { " " + $0 } ?? ""))
                 .font(.footnote)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -292,6 +298,33 @@ struct SearchScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 12).fill(colors.warningContainer))
         .accessibilityIdentifier("search.pending")
+    }
+
+    /// Why the count stands still, when the reason lasts.
+    private var pausedReason: String? {
+        switch queue.pause {
+        case .recording: SearchL10n.tr("Paused while you record.")
+        case .lowPower: SearchL10n.tr("Paused while Low Power Mode is on.")
+        case .hot: SearchL10n.tr("Paused while the iPad cools down.")
+        case .writing, .background, nil: nil
+        }
+    }
+
+    /// Locked and encrypted notebooks are not read for search.
+    private var lockedNote: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "lock")
+                .font(.subheadline)
+                .accessibilityHidden(true)
+            Text(search: "Handwriting in locked notebooks can’t be found while they are locked.")
+                .font(.footnote)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(colors.onSurfaceMuted)
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("search.locked")
     }
 
     @ViewBuilder

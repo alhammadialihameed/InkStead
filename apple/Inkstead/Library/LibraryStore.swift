@@ -274,6 +274,12 @@ final class LibraryStore {
             }
             guard let backend else { return }
             try? backend.purgeTrash(retentionDays: 30)
+            #if DEBUG
+            // The UI test of the background handwriting queue (flow 5).
+            if ProcessInfo.processInfo.arguments.contains("-demo.handwriting") {
+                DemoContent.seedHandwriting(backend)
+            }
+            #endif
             if ProcessInfo.processInfo.arguments.contains("-demo.seed") {
                 DemoContent.seed(backend)
             } else if let sample,
@@ -296,6 +302,7 @@ final class LibraryStore {
     /// Closes the library before its folder is replaced (joining another
     /// device's library). Screens show nothing until `adopt(_:)`.
     func closeLibrary() {
+        HandwritingQueue.shared.stop()
         stopCloudFolder()
         stopSync()
         presented = nil

@@ -265,6 +265,7 @@ final class NotebookEditorModel {
         let remembered = AppSettings.shared.resume ? UserDefaults.standard.string(forKey: lastPageKey) : nil
         let start = pages.firstIndex { $0.id == remembered } ?? 0
         try open(index: start)
+        HandwritingQueue.shared.register(self)
         // M9: the same notebook drawn in in another window.
         windowObserver = WindowSync.observe(WindowSync.pageChanged, for: self) { [weak self] info in
             guard let self, info[WindowSync.notebookKey] == self.notebookID else { return }
@@ -661,6 +662,8 @@ final class NotebookEditorModel {
     /// Writes the page 500 ms after the last edit (PEN-01), off the main thread.
     private func scheduleSave() {
         NotificationCenter.default.post(name: RecentActivity.editedNotification, object: nil)
+        // The page's handwriting is read for search again once writing stops.
+        HandwritingQueue.shared.edited(notebookID: notebookID, path: notebookPath)
         saveWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.saveNow() }
         saveWork = work
