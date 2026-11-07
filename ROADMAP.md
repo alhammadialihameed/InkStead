@@ -269,6 +269,16 @@ panel is read-only.
 - [ ] Inkstead Sync generally available
 - [ ] Release on the App Store, Google Play, F-Droid and Huawei AppGallery (outside mainland China)
 
+## M10: Fill, finger modifiers and live math
+
+Order as in every milestone: design first (a flow canvas with the chosen variants), then the core, then iPad, Android and HarmonyOS.
+
+- [ ] Design: flow 12 "Ink tools and live math" canvas (finger chip, fill, live math answers, settings), chosen variants noted
+- [ ] Finger modifiers while writing (PEN-31): hold one finger and the pen switches to a second behavior per tool
+- [ ] Fill within lines (PEN-32): the highlighter with a held finger paints inside the lines, stored as a fill object under the ink
+- [ ] Live math on the page (AUD-21): variables, formulas that use them, answers that update when a value changes.
+  Depends on AUD-18's math model for stacked fractions; simple lines work with the platform text recognizer
+
 ## Before release
 
 Code:
