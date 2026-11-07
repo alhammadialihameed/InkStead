@@ -366,7 +366,9 @@ mode and tape, and HarmonyOS's gaps in flows 5 and 9.
 
 ## Made the same in round 19 (core gaps)
 
-Wired the core calls of #137 and #142 into Android (#143) and HarmonyOS (#144), and closed HarmonyOS's gaps in flows 4, 5 and 6. The iPad's part (the same rows below) is on `m9/core-wire-ipad` with its unit and UI tests, not merged yet.
+Wired the core calls of #137 and #142 into the iPad (#146), Android (#143) and HarmonyOS (#144), and closed
+HarmonyOS's gaps in flows 4, 5 and 6. #142 added the two calls this round found missing: writing on an inserted
+page, and a mark's kind.
 
 | Area | Was | Now |
 |---|---|---|
