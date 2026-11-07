@@ -345,6 +345,12 @@ reads handwriting for search.
 | Camera access off (flow 10, Result A4) | — | A screen with Open Settings and "Import a photo or PDF instead" (iPad and Android; HarmonyOS's system scanner asks for the camera itself). |
 | Handwriting search (flow 5) | Handwriting was found only on pages read when their notebook was open. | A queue reads every notebook's unread pages in the background, open notebooks first, one page at a time; it pauses while writing or recording, in Low Power Mode / Battery Saver and when the device is hot, and skips locked notebooks. Search's "N pages are still being recognized" counts down with the reason when paused, and results fill in. Android's Play build and HarmonyOS; iPad. |
 
+## Made the same in round 17 (scanned pages)
+
+| Area | Was | Now |
+|---|---|---|
+| Scanned notebook pages (flow 10) | Read only when Recognize text was on at save (Android, HarmonyOS) or never (iPad); a hit opened the notebook at no page; thumbnails blank. | Read at save with Recognize text (now offered for Notebook pages on the iPad too) with a toast in the editor, and otherwise by the background queue, which counts them in "N pages are still being recognized"; global search shows "Scan, p. N" and opens the page with the words boxed, and the find bar finds and boxes them (iPad, Android); the page strip and pages panel draw the scan; a notebook made from a scan has it as its cover on the iPad; Android's "N pages added" shows over the editor. |
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -468,8 +474,10 @@ one can take them flow by flow.
   into Review; HarmonyOS has not run at all. Android's F-Droid build has no edge finding (manual corners) and no
   text recognition, so it offers no Recognize text; ML Kit reads Latin script only, so Arabic is not recognized on
   Android; HarmonyOS's Core Vision Kit takes no language choice. Recognized words cannot be corrected (the core has
-  no call to store a correction); scanned notebook pages are not read for search (no queue for notebook pictures),
-  and their thumbnails stay blank; the iPad has no "Add to a notebook" picker from the library; HarmonyOS's note
+  no call to store a correction); the core's Scan hit for a notebook picture names only the picture, so the
+  apps find its page themselves, and boxes are left out for a rotated picture (iPad); HarmonyOS does not find a
+  synced scan whose page has no preview yet and was not seen running; the iPad's Recent strip shows the cover
+  color, not the scan; the iPad has no "Add to a notebook" picker from the library; HarmonyOS's note
   attachment always goes at the end of the note.
 - **Background handwriting queue**: the core's count of pages to read includes locked notebooks, so with one the
   search note never fully goes away; ink on PDF pages (`File.pdf.ink`) is not read, because the core has no list of
