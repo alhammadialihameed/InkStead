@@ -55,6 +55,8 @@ import { ComfortTintLayer, inkDialog, inkSheet } from '../design/SheetStyle';
 import { CrashCenter } from '../crash/CrashCenter';
 import { CRASH_PROMPT_KEY, SafeMode } from '../crash/CrashModel';
 import { CrashPromptPanel } from '../crash/CrashViews';
+import { HandwritingQueue } from '../search/HandwritingQueue';
+import { openNotebookPaths } from '../search/HandwritingQueueRules';
 
 /** How long after start or return to the app the index is brought up to date. */
 const REINDEX_DELAY_MS = 600;
@@ -994,12 +996,18 @@ struct Index {
   /** M9: every change is saved through the core, and the app keeps what the core returns. */
   private changeWorkspace(next: Workspace): void {
     this.workspace = saveWorkspace(appLibrary(getContext(this)), next);
+    HandwritingQueue.shared().setOpen(this.openNotebooks());
     if (this.workspace.tabs.length === 0) {
       this.showWorkspace = false;
     }
     // M9: the task view shows nothing while a locked notebook is open.
     const locked = AppLockCenter.lockedPaths();
     AppLockCenter.setLockedNotebookOpen(this.workspace.tabs.some((t: WorkspaceTab) => locked.indexOf(t.path) >= 0));
+  }
+
+  /** The open tabs that are notebooks, the front tab first, for the handwriting queue of search. */
+  private openNotebooks(): string[] {
+    return openNotebookPaths(this.workspace.tabs.map((t: WorkspaceTab) => t.path), this.workspace.active);
   }
 
   private editorShown(): boolean {
@@ -1203,6 +1211,10 @@ struct Index {
       const status = refreshIndex(appLibrary(getContext(this)));
       hilog.info(0x0000, 'Inkstead', 'index: %{public}d of %{public}d', status.indexed, status.total);
       bumpLibrary();
+      // Flow 5: handwriting is read for search in the background once the library is indexed,
+      // the notebooks open in tabs first.
+      HandwritingQueue.shared().setOpen(this.openNotebooks());
+      HandwritingQueue.shared().start(appLibrary(getContext(this)));
     }, REINDEX_DELAY_MS);
   }
 

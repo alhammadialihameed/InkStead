@@ -584,7 +584,7 @@ class EditorController(
 
     fun goToPage(index: Int) {
         if (index !in state.pages.indices || index == state.currentIndex) return
-        scheduleSave(state.currentPage.id, now = true)
+        scheduleSave(state.currentPage.id, now = true, edited = false)
         loadPage(index)
     }
 
@@ -772,8 +772,10 @@ class EditorController(
 
     // Saving
 
-    private fun scheduleSave(pageId: String, now: Boolean = false) {
+    private fun scheduleSave(pageId: String, now: Boolean = false, edited: Boolean = true) {
         val handle = openPages[pageId] ?: return
+        // The page's handwriting is read for search again once writing stops (flow 5).
+        if (edited) org.inkstead.app.search.HandwritingQueueEdits.edited(notebook.id, notebookPath)
         saver.schedule(pageId, if (now) 0 else saveDelayMs) {
             val ok = runCatching { handle.save() }.isSuccess
             callbackExecutor.execute {
@@ -798,9 +800,12 @@ class EditorController(
         if (pageId != null && pageId != state.currentPage.id) goToPageId(pageId)
     }
 
+    /** The open handle of page [pageId], for the background queue of search: it reads what is on screen. */
+    fun openPageHandle(pageId: String): InkPageHandle? = openPages[pageId]
+
     /** Writes every open page now, for example when the app goes to the background. */
     fun saveAll() {
-        openPages.keys.forEach { scheduleSave(it, now = true) }
+        openPages.keys.forEach { scheduleSave(it, now = true, edited = false) }
         saver.flush()
     }
 

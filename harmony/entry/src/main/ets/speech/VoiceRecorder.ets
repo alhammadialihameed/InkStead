@@ -6,6 +6,7 @@ import { media } from '@kit.MediaKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { InkLibrary, LiveTranscript, VoiceMessage, VoiceNoteStart } from 'libinkstead_ohos.so';
 import { peakOf } from '../audio/AudioModel';
+import { LiveRecordings } from '../common/LiveRecordings';
 import { lowPower } from './SpeechCenter';
 import { downsample48to16, pcmNameOf } from './SpeechModel';
 
@@ -83,6 +84,7 @@ export class VoiceRecorder {
     try {
       const start = this.library.startVoiceNote(conversation);
       this.start = start;
+      LiveRecordings.started(this);
       this.chunkFd = fs.openSync(start.chunkPath, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC).fd;
       const recorder = await media.createAVRecorder();
       const profile: media.AVRecorderProfile = {
@@ -230,6 +232,7 @@ export class VoiceRecorder {
 
   private reset(): void {
     this.start = undefined;
+    LiveRecordings.ended(this);
     this.conversation = '';
     this.locked = false;
     this.level = 0;

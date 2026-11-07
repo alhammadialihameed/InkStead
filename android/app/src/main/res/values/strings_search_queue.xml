@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The background queue that reads handwriting for search (flow 5, Search A1). -->
+<resources>
+    <string name="search_queue_paused_recording">Paused while you record.</string>
+    <string name="search_queue_paused_battery_saver">Paused while Battery Saver is on.</string>
+    <string name="search_queue_paused_hot">Paused while the device cools down.</string>
+    <string name="search_queue_paused_metered">Paused until Wi-Fi: the handwriting model still has to download.</string>
+    <string name="search_queue_locked_note">Handwriting in locked notebooks can’t be found while they are locked.</string>
+</resources>

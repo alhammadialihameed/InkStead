@@ -5,6 +5,7 @@ package org.inkstead.app.core
 import org.inkstead.app.recognize.HandwritingReader
 import org.inkstead.app.recognize.HandwritingReaders
 import org.inkstead.app.recognize.TracePoint
+import org.inkstead.core.InkNotebook
 import org.inkstead.core.InkPage
 import org.inkstead.core.RecognizeSettings
 import org.inkstead.core.RecognizerInfo
@@ -17,6 +18,9 @@ import org.inkstead.core.TextRecognizerAdapter
 /** The page's recognized handwriting (AUD-12) for TalkBack, while it still matches the ink (UI-20). */
 internal fun InkPage.recognizedPageText(): String? =
     recognizedText(ignoreMarks = true)?.takeIf { it.current }?.text
+
+/** The pages of the notebook whose recognized text is missing or stale, as [recognizeSettings] reads them. */
+internal fun InkNotebook.pagesToRecognizeForSearch(): List<String> = pagesToRecognize(ignoreMarks = true)
 
 /** True when the app has a handwriting recognizer for [recognizePageText]. */
 internal val canRecognizePages: Boolean get() = HandwritingReaders.platform != null

@@ -375,6 +375,8 @@ internal class NativeNotebook(internal val nb: InkNotebook) : InkNotebookHandle 
     override fun openPage(pageId: String): InkPageHandle = NativePage(nb.openPage(pageId))
 
     override fun pageSvg(pageId: String): String = nb.pageSvg(pageId)
+
+    override fun pagesToRecognize(): List<String> = nb.pagesToRecognizeForSearch()
 }
 
 internal class NativePage(internal val page: InkPage) : InkPageHandle {

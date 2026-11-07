@@ -50,6 +50,10 @@ class MainActivity : AppCompatActivity() {
             supportFragmentManager.beginTransaction().remove(old).commitNowAllowingStateLoss()
         }
         if (savedInstanceState == null) PendingShare.take(intent)
+        // Debug builds: a notebook of handwriting for checking the background queue of search.
+        if (BuildConfig.DEBUG && intent?.getBooleanExtra("demo.handwriting", false) == true) {
+            org.inkstead.app.search.HandwritingDemo.requested = true
+        }
         enableEdgeToEdge()
         // M9: e-ink mode and "Remove animations" stop animations through the recomposer's motion scale.
         setContent(parent = einkAwareRecomposer()) {

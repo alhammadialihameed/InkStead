@@ -66,6 +66,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
@@ -166,9 +167,14 @@ fun SearchScreen(
         if (field.text != query) field = TextFieldValue(query, TextRange(query.length))
     }
 
-    LaunchedEffect(query, repository.revision) {
+    // Pages the background queue reads (HandwritingQueue) fill in as they finish, and the
+    // "still being recognized" count goes down.
+    val queue = org.inkstead.app.search.HandwritingQueue
+    var searched by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(query, repository.revision, queue.finished) {
         if (query.isBlank()) {
             results = null
+            searched = null
             recent = runCatching { repository.io { recent(20) } }.getOrDefault(emptyList())
             return@LaunchedEffect
         }
@@ -179,7 +185,9 @@ fun SearchScreen(
                     ?: SourceResults.fromTextHits(search(query, SEARCH_LIMIT))
             }
         }.getOrDefault(SourceResults.Empty)
-        state.expanded = emptySet()
+        // A refresh for pages that finished keeps the items opened with "N more".
+        if (searched != query) state.expanded = emptySet()
+        searched = query
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
@@ -222,9 +230,10 @@ fun SearchScreen(
                 modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s1),
             )
         }
-        // Android doesn't recognize pages in the background yet (only "Recognize this page"), so
-        // pages it counts as not recognized stay that way here: no "still being recognized" banner.
-        if (RECOGNIZES_HANDWRITING && found != null && found.pendingPages > 0) PendingBanner(found.pendingPages)
+        // The background queue reads waiting pages (Play build); without a recognizer (F-Droid)
+        // they stay unread, so there is no "still being recognized" banner.
+        if (queue.recognizes && found != null && found.pendingPages > 0) PendingBanner(found.pendingPages, queue.pause)
+        if (queue.recognizes && found != null && queue.closedNotebooks > 0) LockedNote()
         HorizontalDivider(color = ink.outline)
         val all = found?.hits.orEmpty()
         val shown = state.tab.filter(all)
@@ -333,11 +342,8 @@ private fun tabLabel(tab: SearchTab): Int = when (tab) {
     SearchTab.Scans -> R.string.search_tab_scans
 }
 
-/** Set when Android reads handwriting itself and writes the pages' recognized text. */
-private const val RECOGNIZES_HANDWRITING = false
-
 @Composable
-private fun PendingBanner(pages: Int) {
+private fun PendingBanner(pages: Int, pause: org.inkstead.app.search.QueuePause?) {
     val ink = LocalInkColors.current
     Surface(
         color = ink.warningContainer,
@@ -348,11 +354,44 @@ private fun PendingBanner(pages: Int) {
             .padding(bottom = Spacing.s2)
             .testTag("pendingBanner"),
     ) {
+        val reason = pausedReason(pause)
         Text(
-            pluralStringResource(R.plurals.search_pending_pages, pages, pages),
+            pluralStringResource(R.plurals.search_pending_pages, pages, pages) + (reason?.let { " " + stringResource(it) } ?: ""),
             style = MaterialTheme.typography.bodySmall,
             color = ink.onSurface,
             modifier = Modifier.padding(horizontal = Spacing.s3, vertical = 10.dp),
+        )
+    }
+}
+
+/** Why the count stands still, when the reason lasts. */
+private fun pausedReason(pause: org.inkstead.app.search.QueuePause?): Int? = when (pause) {
+    org.inkstead.app.search.QueuePause.Recording -> R.string.search_queue_paused_recording
+    org.inkstead.app.search.QueuePause.BatterySaver -> R.string.search_queue_paused_battery_saver
+    org.inkstead.app.search.QueuePause.Hot -> R.string.search_queue_paused_hot
+    org.inkstead.app.search.QueuePause.Metered -> R.string.search_queue_paused_metered
+    org.inkstead.app.search.QueuePause.Writing, org.inkstead.app.search.QueuePause.Background, null -> null
+}
+
+/** Locked and encrypted notebooks are not read for search, so their handwriting is not found. */
+@Composable
+private fun LockedNote() {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.s4 + Spacing.s3)
+            .padding(bottom = Spacing.s2)
+            .semantics(mergeDescendants = true) {}
+            .testTag("searchLocked"),
+    ) {
+        Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
+        Text(
+            stringResource(R.string.search_queue_locked_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.onSurfaceMuted,
         )
     }
 }

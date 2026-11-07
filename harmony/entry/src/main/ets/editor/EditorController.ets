@@ -18,6 +18,7 @@ import { NotebookVersionSource, VersionSource } from '../history/HistoryLogic';
 import { InkHost } from '../canvas/CanvasInput';
 import { CanvasSession } from '../canvas/CanvasSession';
 import { WindowSync } from '../common/WindowSync';
+import { HandwritingEdits, QueueEditor } from '../common/HandwritingEdits';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
@@ -34,7 +35,7 @@ function describe(e: Error): string {
  * Every core call is caught, logged and reported through onError, so a failing call never takes
  * the editor down.
  */
-export class EditorController implements InkHost {
+export class EditorController implements InkHost, QueueEditor {
   notebook: InkNotebook | undefined = undefined;
   pages: PageSummary[] = [];
   pageIndex: number = 0;
@@ -93,6 +94,7 @@ export class EditorController implements InkHost {
         this.pages = this.notebook.pages();
       }
       this.openPageAt(pageId === undefined ? 0 : this.indexOfPage(pageId, 0));
+      HandwritingEdits.editors.add(this);
       return true;
     } catch (e) {
       this.fail('open notebook', e as Error);
@@ -412,6 +414,7 @@ export class EditorController implements InkHost {
   }
 
   close(): void {
+    HandwritingEdits.editors.delete(this);
     this.saveNow();
     this.checkpointVersions();
     this.page = undefined;
@@ -583,6 +586,8 @@ export class EditorController implements InkHost {
 
   private edited(): void {
     WindowSync.post(windowKey(this.notebookId), this.token);
+    // The page's handwriting is read for search again once writing stops (flow 5).
+    HandwritingEdits.edited(this.notebookId);
     this.dirty = true;
     if (this.saveTimer >= 0) {
       clearTimeout(this.saveTimer);

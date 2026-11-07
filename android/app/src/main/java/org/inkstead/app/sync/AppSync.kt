@@ -64,6 +64,10 @@ object AppSync {
     fun prepareOnce(repository: InkRepository, context: Context? = null) {
         if (!prepared.add(repository)) return
         scope.launch {
+            // Debug builds: the notebook the background queue of search is checked with.
+            if (org.inkstead.app.search.HandwritingDemo.requested) {
+                runCatching { repository.io { org.inkstead.app.search.HandwritingDemo.seed(this) } }
+            }
             repository.prepare(firstTime = true)
             // Recordings a crash or a killed app cut off are finished now, once per process (AUD-01).
             runCatching {

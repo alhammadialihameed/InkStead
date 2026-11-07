@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="search_queue_paused_recording">Gepauzeerd terwijl je opneemt.</string>
+    <string name="search_queue_paused_battery_saver">Gepauzeerd zolang Batterijbesparing aan staat.</string>
+    <string name="search_queue_paused_hot">Gepauzeerd tot het apparaat is afgekoeld.</string>
+    <string name="search_queue_paused_metered">Gepauzeerd tot er wifi is: het handschriftmodel moet nog worden gedownload.</string>
+    <string name="search_queue_locked_note">Handschrift in vergrendelde schriften is niet te vinden zolang ze vergrendeld zijn.</string>
+</resources>

@@ -27,3 +27,29 @@ export async function recognizeWholePage(page: InkPage): Promise<string | undefi
   const done: RecognizedText = input.finish(ENGINE, words);
   return done.text.trim().length > 0 ? done.text : undefined;
 }
+
+/**
+ * Background recognition for search (HandwritingQueue): stores the page's recognized text next to
+ * it unless the stored one is current. True when the page is done, false when the kit could not
+ * read it.
+ */
+export async function readPageForSearch(page: InkPage): Promise<boolean> {
+  const tag = AppSettings.languageTag();
+  const langs: string[] = tag.startsWith('en') ? [tag] : [tag, 'en'];
+  const settings: RecognizeSettings = { langs: langs, ignoreMarks: true };
+  const input: TextRecognition | null = page.prepareForSearch('image', settings);
+  if (input === null) {
+    return true;
+  }
+  if (input.isEmpty) {
+    // Nothing to read: an empty result keeps the page from waiting.
+    input.finish(ENGINE, []);
+    return true;
+  }
+  const words = await readImageLines(input);
+  if (words === undefined) {
+    return false;
+  }
+  input.finish(ENGINE, words);
+  return true;
+}

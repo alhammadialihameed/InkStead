@@ -23,6 +23,12 @@ interface HandwritingReader {
 
     /** Reads [traces] in the first of [langs] it knows. Throws when it can't (no model, engine error). */
     fun read(traces: List<List<TracePoint>>, langs: List<String>, context: String?): List<ReadWord>
+
+    /**
+     * True when [read] can start without downloading a language model first. The background
+     * queue of search waits for an unmetered network otherwise. May block briefly.
+     */
+    fun hasModel(langs: List<String>): Boolean = true
 }
 
 /**

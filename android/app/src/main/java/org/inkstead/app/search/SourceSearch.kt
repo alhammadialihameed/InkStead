@@ -58,6 +58,9 @@ interface SourceSearch {
 
     /** Reads the item [path] belongs to into the index again (after a `.text.json` or `.vtt`). */
     fun refreshSearchSources(path: String)
+
+    /** Notebook pages with handwriting still waiting for recognition (0 without an index). */
+    fun pendingPages(): Int = 0
 }
 
 /** What the native core offers for search; [SearchMathBridge] loads it. */

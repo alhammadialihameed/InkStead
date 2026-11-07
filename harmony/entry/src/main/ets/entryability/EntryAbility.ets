@@ -20,6 +20,7 @@ import { ReminderScheduler } from '../tasks/ReminderScheduler';
 import { WindowCenter } from '../workspace/WindowCenter';
 import { CrashCenter } from '../crash/CrashCenter';
 import { InkMotion } from '../design/Motion';
+import { HandwritingQueue } from '../search/HandwritingQueue';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
@@ -67,6 +68,8 @@ export default class EntryAbility extends UIAbility {
     EncryptionCenter.onBackground();
     // M9: the app lock counts the time away (UI-26).
     AppLockCenter.onBackground();
+    // Flow 5: handwriting is not read for search in the background.
+    HandwritingQueue.shared().setBackground(true);
   }
 
   /**
@@ -84,6 +87,7 @@ export default class EntryAbility extends UIAbility {
     // M8: a library in a cloud folder reads what the provider brought, now and every 30 s.
     LibraryLocation.onForeground(this.context);
     AppStorage.setOrCreate<number>(AppKeys.FOREGROUND_AT, Date.now());
+    HandwritingQueue.shared().setBackground(false);
     // M6: tasks may have changed on another device; keep the next 25 reminders in step.
     ReminderScheduler.sync(this.context);
   }

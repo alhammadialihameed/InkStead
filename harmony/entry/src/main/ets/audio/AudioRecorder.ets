@@ -12,6 +12,7 @@ import {
   RecordingStart,
   RecordingStatus
 } from 'libinkstead_ohos.so';
+import { LiveRecordings } from '../common/LiveRecordings';
 import { peakOf } from './AudioModel';
 
 // The recording side of AUD-01 and AUD-04. The core owns the clock, the chunk file names and the
@@ -115,6 +116,7 @@ export class AudioRecorder {
       const recorder = await this.prepareRecorder(fd, bitrate);
       await recorder.start();
       this.recorder = recorder;
+      LiveRecordings.started(this);
       this.active = {
         start: start,
         notebookId: notebookId,
@@ -132,6 +134,7 @@ export class AudioRecorder {
       this.onState();
       return true;
     } catch (e) {
+      LiveRecordings.ended(this);
       this.teardownDevices();
       try {
         this.library.cancelRecording();
@@ -197,6 +200,7 @@ export class AudioRecorder {
       return;
     }
     this.active = undefined;
+    LiveRecordings.ended(this);
     this.stopTimers();
     this.stopBackground();
     await this.teardownDevices();
@@ -215,6 +219,7 @@ export class AudioRecorder {
       return;
     }
     this.active = undefined;
+    LiveRecordings.ended(this);
     this.stopTimers();
     this.stopBackground();
     await this.teardownDevices();

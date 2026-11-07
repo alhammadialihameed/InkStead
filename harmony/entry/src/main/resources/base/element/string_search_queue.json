@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "search_queue_paused_recording",
+      "value": "Paused while you record."
+    },
+    {
+      "name": "search_queue_paused_power_save",
+      "value": "Paused while power saving mode is on."
+    },
+    {
+      "name": "search_queue_paused_hot",
+      "value": "Paused while the tablet cools down."
+    },
+    {
+      "name": "search_queue_locked_note",
+      "value": "Handwriting in locked notebooks can’t be found while they are locked."
+    }
+  ]
+}
