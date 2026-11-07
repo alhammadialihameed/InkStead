@@ -180,10 +180,12 @@ enum Recurrence {
 
     /// The rule in the app's language, for the date picker and the task row.
     static func display(_ rule: String) -> String {
-        switch rule.lowercased() {
+        // todo.txt's `rec:1w` reads as "every week" (flow 9).
+        switch TaskRepeat.normalized(rule) {
         case "every day": KL.tr("Every day")
         case "every weekday": KL.tr("Every weekday")
         case "every week": KL.tr("Every week")
+        case "every 2 weeks": KL.tr("Every 2 weeks")
         case "every month": KL.tr("Every month")
         case "every year": KL.tr("Every year")
         default: rule

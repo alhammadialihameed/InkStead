@@ -42,7 +42,7 @@ struct KnowledgePlaceScreen: View {
                 default:
                     let view = place.hasPrefix("view:")
                         ? KnowledgeSettings.shared.savedTaskViews.first { "view:" + $0.id == place } : nil
-                    TasksScreen(library: backend, savedView: view) { path, line in open(path, line: line) }
+                    TasksScreen(library: backend, savedView: view) { task in open(task) }
                         .id(place)
                 }
             } else {
@@ -56,8 +56,52 @@ struct KnowledgePlaceScreen: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func open(_ path: String, line: Int) {
-        store.open(path: path, line: path.lowercased().hasSuffix(".md") ? line : nil)
+    /// A note at the task's line, a notebook at the task's page.
+    private func open(_ task: TaskEntry) {
+        switch task.source {
+        case .notebook: store.open(path: task.path, pageID: task.pageID)
+        default: store.open(path: task.path, line: task.path.lowercased().hasSuffix(".md") ? task.line : nil)
+        }
+    }
+}
+
+/// Flow 9: the saved task views right under Tasks in the iPad sidebar, each
+/// with its open tasks ("Errands 2").
+struct SavedTaskViewRows: View {
+    let selection: SidebarSelection
+    let counts: [String: Int]
+    let onSelect: (SidebarSelection) -> Void
+
+    @Environment(\.inkColors) private var colors
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 20
+
+    var body: some View {
+        ForEach(KnowledgeSettings.shared.savedTaskViews.filter(\.showInSidebar)) { view in
+            let place = KnowledgePlace.savedView(view.id)
+            let isSelected = selection == .knowledge(place)
+            Button { onSelect(.knowledge(place)) } label: {
+                HStack(spacing: Tokens.Spacing.s2) {
+                    Image(systemName: view.icon).font(.footnote).frame(width: iconWidth)
+                    Text(verbatim: view.name).font(.footnote.weight(.medium)).lineLimit(wrappingAtLargeSizes: 1)
+                    Spacer(minLength: 0)
+                    if let count = counts[view.id] {
+                        Text(count, format: .number.locale(AppSettings.shared.locale))
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                }
+                .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
+                .padding(.leading, Tokens.Spacing.s3 + Tokens.Spacing.s6)
+                .padding(.trailing, Tokens.Spacing.s3)
+                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                    .fill(isSelected ? colors.surfaceRaised : Color.clear))
+                .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityIdentifier("sidebar.knowledge.\(place)")
+        }
     }
 }
 
@@ -71,10 +115,7 @@ struct KnowledgeSidebarBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             row(KnowledgePlace.today, title: KL.tr("Today"), icon: "sun.max")
-            // All tasks is the Tasks row above it.
-            ForEach(KnowledgeSettings.shared.savedTaskViews.filter(\.showInSidebar)) { view in
-                row(KnowledgePlace.savedView(view.id), title: view.name, icon: view.icon, indent: true)
-            }
+            // Saved task views sit under Tasks (SavedTaskViewRows).
             row(KnowledgePlace.todo, title: KL.tr("todo.txt"), icon: "text.badge.checkmark")
             row(KnowledgePlace.calendar, title: KL.tr("calendar.txt"), icon: "calendar")
         }
@@ -83,7 +124,7 @@ struct KnowledgeSidebarBlock: View {
     /// The icon's slot grows with the text, so a large icon never covers the name.
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
 
-    private func row(_ place: String, title: String, icon: String, indent: Bool = false) -> some View {
+    private func row(_ place: String, title: String, icon: String) -> some View {
         let isSelected = selection == .knowledge(place)
         return Button { onSelect(.knowledge(place)) } label: {
             HStack(spacing: Tokens.Spacing.s3) {
@@ -93,7 +134,6 @@ struct KnowledgeSidebarBlock: View {
             }
             .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
             .padding(.horizontal, Tokens.Spacing.s3)
-            .padding(.leading, indent ? Tokens.Spacing.s4 : 0)
             .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                 .fill(isSelected ? colors.surfaceRaised : Color.clear))
@@ -413,6 +453,11 @@ private struct KnowledgeChrome: ViewModifier {
             .onChange(of: reminders.openRequest) { _, request in
                 guard let request else { return }
                 reminders.openRequest = nil
+                // Flow 9, Notify A4: the note opens at the task with the reminder's bar.
+                if let taskID = request.taskID, let ms = request.fireAtMs, request.path.lowercased().hasSuffix(".md") {
+                    ReminderArrival.shared.current = .init(path: request.path, line: request.line, taskID: taskID,
+                                                           fireAt: Date(timeIntervalSince1970: Double(ms) / 1000))
+                }
                 store.open(path: request.path, line: request.path.lowercased().hasSuffix(".md") ? request.line : nil)
             }
             .sheet(item: Binding(get: { templateParent.map(ParentItem.init) },
@@ -434,11 +479,22 @@ private struct KnowledgeChrome: ViewModifier {
             } message: {
                 Text(k: "Shows the notes in this folder as a table. Change the filters and views in the file.")
             }
-            .sheet(isPresented: Binding(get: { !reminders.missed.isEmpty }, set: { if !$0 { reminders.missed = [] } })) {
+            // Over the library: while a note is open over it, the reminders wait
+            // for it to close instead of being lost.
+            .sheet(isPresented: Binding(get: { !reminders.missed.isEmpty && store.presented == nil },
+                                        set: { if !$0, store.presented == nil { reminders.missed = [] } })) {
                 MissedRemindersSheet(reminders: reminders.missed) { reminder in
                     reminders.missed = []
+                    if reminder.path.lowercased().hasSuffix(".md") {
+                        ReminderArrival.shared.current = .init(path: reminder.path, line: reminder.line, taskID: reminder.taskID,
+                                                               fireAt: reminder.fireAt)
+                    }
                     store.open(path: reminder.path, line: reminder.path.lowercased().hasSuffix(".md") ? reminder.line : nil)
+                } onTasks: {
+                    reminders.missed = []
+                    actions.tasksRevision += 1
                 }
+                .environment(store)
                 .inkThemed()
             }
     }
@@ -549,34 +605,6 @@ extension View {
     /// The M6 wiring around a shell; next to `libraryChrome`.
     func knowledgeChrome(_ store: LibraryStore) -> some View {
         modifier(KnowledgeChrome(store: store))
-    }
-}
-
-/// Reminders that rang while the app was closed and are still open.
-private struct MissedRemindersSheet: View {
-    let reminders: [ReminderEntry]
-    let onOpen: (ReminderEntry) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List(reminders) { reminder in
-                Button { onOpen(reminder) } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: reminder.title)
-                        Text(verbatim: reminder.fireAt.formatted(date: .abbreviated, time: .shortened) + " · " + reminder.body)
-                            .font(.caption).foregroundStyle(.inkMuted)
-                    }
-                }
-            }
-            .navigationTitle(Text(k: "Missed reminders"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button { dismiss() } label: { Text(k: "Done") } }
-            }
-        }
-        .presentationDetents([.medium])
     }
 }
 

@@ -30,6 +30,8 @@ struct AppSidebar: View {
     /// Flow 1: the counts beside Pinned and All notes, from what the
     /// library lists anyway (the pinned items, the items of All notes).
     @State private var counts: [LibrarySection: Int] = [:]
+    /// Open tasks of each saved task view (flow 9).
+    @State private var viewCounts: [String: Int] = [:]
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -41,7 +43,11 @@ struct AppSidebar: View {
                     foldersGroup
                     tagsGroup
                     SidebarCollabBlock()
-                    group(LibrarySection.toolGroup)
+                    VStack(spacing: 2) {
+                        group(LibrarySection.toolGroup)
+                        // Flow 9: the saved task views under Tasks, with their open tasks.
+                        SavedTaskViewRows(selection: selection, counts: viewCounts, onSelect: onSelect)
+                    }
                     KnowledgeSidebarBlock(selection: selection, onSelect: onSelect)
                     group([.trash])
                     if typeSize.isAccessibilitySize { syncCard }
@@ -65,15 +71,28 @@ struct AppSidebar: View {
         }
         .toolbarBackground(colors.surfaceSunken, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: store.revision) {
+        // A saved task view added or removed counts its tasks too.
+        .task(id: "\(store.revision)|" + KnowledgeSettings.shared.savedTaskViews.map(\.id).joined(separator: ",")) {
             guard let backend = store.backend else { return }
             let box = UncheckedSendable(backend)
-            counts = await Task.detached(priority: .utility) { () -> [LibrarySection: Int] in
-                [
+            let views = KnowledgeSettings.shared.savedTaskViews.filter(\.showInSidebar)
+            let found = await Task.detached(priority: .utility) { () -> ([LibrarySection: Int], [String: Int]) in
+                // Flow 9: Tasks and its saved views count their open tasks.
+                let open = ((try? box.value.knowledge?.tasks(TaskQuery())) ?? []).filter { !$0.done }
+                var counts: [LibrarySection: Int] = [
                     .pinned: (try? box.value.pinnedItems().count) ?? 0,
                     .allNotes: (try? box.value.listFolder("", sort: SortSpec()).count) ?? 0,
                 ]
+                if box.value.knowledge != nil { counts[.tasks] = open.count }
+                var perView: [String: Int] = [:]
+                for view in views {
+                    let filters = TaskFilters(view: view)
+                    perView[view.id] = open.filter(filters.matches).count
+                }
+                return (counts, perView)
             }.value
+            counts = found.0
+            viewCounts = found.1
         }
     }
 
@@ -96,6 +115,7 @@ struct AppSidebar: View {
     private func count(_ section: LibrarySection) -> Int? {
         switch section {
         case .allNotes: counts[.allNotes]
+        case .tasks: counts[.tasks].flatMap { $0 > 0 ? $0 : nil }
         case .pinned: counts[.pinned].flatMap { $0 > 0 ? $0 : nil }
         default: nil
         }
