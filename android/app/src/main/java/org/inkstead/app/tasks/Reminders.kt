@@ -381,12 +381,20 @@ object Reminders {
         }
     }
 
-    /** Checks a task off in its file (Done, here or in the notification). */
-    suspend fun done(context: Context, task: String) {
+    /**
+     * Checks a task off (Done, here or in the notification): in its file, or a handwritten task's
+     * box on its page. Returns whether it was done.
+     */
+    suspend fun done(context: Context, task: String): Boolean {
         val repository = InkRepository.sharedOrNull() ?: InkRepository.shared(context)
-        runCatching { KnowledgeBridge.library(repository.library).setTaskDone(task, true) }
+        val ok = runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                NotebookTasks.complete(repository.library, KnowledgeBridge.library(repository.library), task)
+            }
+        }.isSuccess
         repository.changed()
         scheduleNow(context)
+        return ok
     }
 
     /** Writes the new reminder time into the task's file (Later). */

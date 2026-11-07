@@ -479,7 +479,30 @@ private fun AppFrameBody(
         }
         scope.launch {
             runCatching { repository.io { item(path) } }
-                .onSuccess { open(it, line) }
+                .onSuccess { item ->
+                    // Flow 9, Notify A4: a handwritten task's reminder opens its notebook at the
+                    // task's page, with its line boxed and the reminder's bar.
+                    val arrival = org.inkstead.app.tasks.ArrivedReminder.current
+                    if (item.notebookId != null && !item.encrypted && arrival != null && arrival.path == path) {
+                        val place = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching {
+                                val knowledge = org.inkstead.app.knowledge.KnowledgeBridge.library(repository.library)
+                                val task = knowledge.tasks(org.inkstead.app.knowledge.TaskFilter(includeDone = true)).firstOrNull { it.id == arrival.task }
+                                task?.let { org.inkstead.app.tasks.NotebookTasks.place(repository.library, it) }
+                            }.getOrNull()
+                        }
+                        if (place != null) {
+                            org.inkstead.app.search.SearchMarks.clear()
+                            place.line?.let { org.inkstead.app.search.SearchMarks.set(place.pageId, listOf(it), current = it) }
+                            if (org.inkstead.app.tasks.ArrivedReminder.current == arrival) {
+                                org.inkstead.app.tasks.ArrivedReminder.current = arrival.copy(page = place.pageNumber)
+                            }
+                            openNotebook(item, place.pageId)
+                            return@onSuccess
+                        }
+                    }
+                    open(item, line)
+                }
                 .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
         }
     }

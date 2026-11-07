@@ -55,7 +55,14 @@ import java.time.ZoneId
  * is tapped; the bar goes when one of them is used or it is closed.
  */
 object ArrivedReminder {
-    data class Arrival(val task: String, val title: String, val path: String, val line: Int?, val atMs: Long)
+    /**
+     * [page] is set for a handwritten task once its notebook opened at the task's page: "Opened at
+     * the task on page 3".
+     */
+    data class Arrival(val task: String, val title: String, val path: String, val line: Int?, val atMs: Long, val page: Int? = null) {
+        /** A handwritten task: its reminder opens a notebook page, not a line. */
+        val inNotebook: Boolean get() = NotebookTasks.isNotebook(path)
+    }
 
     var current by mutableStateOf<Arrival?>(null)
 
@@ -88,7 +95,12 @@ fun ArrivedReminderBar(onTasks: () -> Unit, modifier: Modifier = Modifier) {
         at.toLocalDate() == LocalDate.now() -> stringResource(R.string.kb_reminder_today, clock)
         else -> stringResource(R.string.kb_reminder_at, TaskDisplay.weekday(at.toLocalDate()) + " " + clock)
     }
-    val where = arrival.line?.let { stringResource(R.string.kb_opened_at_line, it + 1) } ?: stringResource(R.string.kb_opened_at_task)
+    val where = when {
+        arrival.inNotebook -> arrival.page?.let { stringResource(R.string.kb_opened_at_page, it) } ?: stringResource(R.string.kb_opened_at_task)
+        else -> arrival.line?.let { stringResource(R.string.kb_opened_at_line, it + 1) } ?: stringResource(R.string.kb_opened_at_task)
+    }
+    // After Done a handwritten task's box is ticked on its page, which every device shows.
+    val doneWhere = if (arrival.inNotebook) stringResource(R.string.kb_ticked_on_page) else arrival.title
     val shape = RoundedCornerShape(InkTokens.Radius.l)
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -107,14 +119,14 @@ fun ArrivedReminderBar(onTasks: () -> Unit, modifier: Modifier = Modifier) {
         }
         Column(Modifier.widthIn(min = 120.dp).padding(end = Spacing.s2)) {
             Text(state ?: title, style = MaterialTheme.typography.labelLarge, color = ink.onSurface, maxLines = 2)
-            Text(if (state == null) where else arrival.title, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
+            Text(if (state == null) where else doneWhere, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
         }
         val doneText = stringResource(R.string.kb_task_done)
         if (state == null) {
             BarAction(doneText, R.drawable.ic_check, filled = true, tag = "arrivedDone") {
                 scope.launch {
-                    Reminders.done(context, arrival.task)
-                    state = context.getString(R.string.kb_checked_off)
+                    val ok = Reminders.done(context, arrival.task)
+                    state = context.getString(if (ok) R.string.kb_checked_off else R.string.kb_action_failed)
                 }
             }
             Box {

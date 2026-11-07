@@ -87,8 +87,8 @@ import java.util.Locale
  * on one side and on the other the quick days (Today, Tomorrow, the day after, Next week), Remind
  * me (None, 9:00, 13:00, 18:00, Other in steps of 15 minutes), Repeat (Never, Daily, Weekly,
  * Monthly, Custom) and Priority (None, High, Medium, Low); under them the task line as it will be
- * written, Clear and Done. A notebook task keeps only its date: the page stores no reminder,
- * repeat or priority. [anchor] is the line's bounds in the window; null centres it. On a narrow
+ * written, Clear and Done. A notebook task keeps them with its checkbox on the page, which the
+ * note under them says. [anchor] is the line's bounds in the window; null centres it. On a narrow
  * window the two sides stack.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -206,11 +206,10 @@ private fun PickerCard(
                         model = model.pickDay(d)
                         month = YearMonth.from(d)
                     }
-                    if (kind != TaskPickerModel.Kind.Notebook) {
-                        RemindRow(model, today, otherTime) { model = it }
-                        RepeatRow(model, today) { model = it }
-                        PriorityRow(model) { model = it }
-                    }
+                    // A handwritten task keeps them too, in its checkbox's task map on the page.
+                    RemindRow(model, today, otherTime) { model = it }
+                    RepeatRow(model, today) { model = it }
+                    PriorityRow(model) { model = it }
                 }
             }
             if (wide) {

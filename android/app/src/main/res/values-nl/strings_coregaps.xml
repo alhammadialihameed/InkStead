@@ -16,4 +16,7 @@
     <string name="settings_welcome_notebook_added">‘%1$s’ staat in je bibliotheek</string>
     <string name="settings_welcome_notebook_failed">Het welkomstnotitieboek kon niet worden toegevoegd</string>
     <string name="syn_welcome_notebook">voorbeeld, begin, welkom, notitieboek, start</string>
+    <!-- Flow 9: handwritten tasks' reminders. -->
+    <string name="kb_opened_at_page">Geopend bij de taak op pagina %1$d</string>
+    <string name="kb_ticked_on_page">Op de pagina, op al je apparaten</string>
 </resources>

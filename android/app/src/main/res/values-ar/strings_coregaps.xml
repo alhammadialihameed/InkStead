@@ -16,4 +16,7 @@
     <string name="settings_welcome_notebook_added">«%1$s» الآن في مكتبتك</string>
     <string name="settings_welcome_notebook_failed">تعذّرت إضافة دفتر الترحيب</string>
     <string name="syn_welcome_notebook">عينة، مثال، بداية، ترحيب، دفتر</string>
+    <!-- Flow 9: handwritten tasks' reminders. -->
+    <string name="kb_opened_at_page">فُتح عند المهمة في الصفحة %1$d</string>
+    <string name="kb_ticked_on_page">على الصفحة، في كل أجهزتك</string>
 </resources>

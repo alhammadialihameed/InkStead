@@ -16,4 +16,7 @@
     <string name="settings_welcome_notebook_added">“%1$s” is in your library</string>
     <string name="settings_welcome_notebook_failed">The Welcome notebook could not be added</string>
     <string name="syn_welcome_notebook">sample, example, starter, welcome, notebook</string>
+    <!-- Flow 9: handwritten tasks' reminders. -->
+    <string name="kb_opened_at_page">Opened at the task on page %1$d</string>
+    <string name="kb_ticked_on_page">On the page, on all your devices</string>
 </resources>

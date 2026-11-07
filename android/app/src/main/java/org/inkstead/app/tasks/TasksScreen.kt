@@ -976,7 +976,7 @@ private object BellRing {
 
 /**
  * The picker for a task in the list: what kind of line it is, the line as it will be written
- * (read from the file), and for a notebook only its date.
+ * (read from the file), and for a notebook where the fields are kept.
  */
 @Composable
 private fun TaskPickerFor(
