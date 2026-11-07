@@ -8,6 +8,8 @@ import { errorText } from '../core/CoreBridge';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { laterTimes } from '../tasks/TaskLine';
 import { ReminderScheduler } from '../tasks/ReminderScheduler';
+import { ARRIVED_KEY, arrive } from '../tasks/ArrivedTask';
+import { LibraryApi } from '../core/LibraryApi';
 import { KnowledgeDefaults, KnowledgeKeys, settingString } from '../knowledge/KnowledgeSettings';
 import { captureFromParams, CaptureRequest } from './CaptureLogic';
 import { looksLikeInvite } from '../collab/CollabModel';
@@ -105,6 +107,8 @@ export class IntentOutcome {
   place: string = '';
   /** M8: an invite link to open in "Join with a link". */
   joinLink: string = '';
+  /** Flow 9: the line of the task a reminder opened, in [item]. */
+  line: number = -1;
 }
 
 /** Carries out an intent (creates the capture, marks a task done) and says what to show. */
@@ -144,8 +148,17 @@ export function runIntent(context: common.UIAbilityContext, raw: string): Intent
           k.snoozeTask(intent.value, laterTimes(Date.now(), morning)[0]);
           bumpLibrary();
         } else {
-          // Tapping the notification opens the Tasks screen.
-          out.place = 'tasks';
+          // Tapping the notification opens the task's note at its line, with the bar over it
+          // (flow 9, Notify A4); a task that can't be opened there opens the Tasks screen.
+          const arrival = arrive(context, intent.value);
+          const item = arrival === undefined ? undefined : LibraryApi.of(context).find(arrival.path);
+          if (arrival !== undefined && item !== undefined) {
+            out.item = item;
+            out.line = arrival.line;
+          } else {
+            AppStorage.setOrCreate<string>(ARRIVED_KEY, '');
+            out.place = 'tasks';
+          }
         }
         ReminderScheduler.sync(context);
         break;

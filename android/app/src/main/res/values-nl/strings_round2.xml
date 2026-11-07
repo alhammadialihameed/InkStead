@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="r2_quick_line">Lasso een vraag, dan het antwoord</string>
+    <string name="r2_made_here">Hier gemaakt</string>
+    <string name="r2_made_here_from">%s, met de hand</string>
+    <string name="r2_card_question">Vraag</string>
+    <string name="r2_card_answer">Antwoord</string>
+    <plurals name="r2_cards">
+        <item quantity="one">%d kaart</item>
+        <item quantity="other">%d kaarten</item>
+    </plurals>
+    <plurals name="r2_tape_made">
+        <item quantity="one">%1$d kaart in %2$s</item>
+        <item quantity="other">%1$d kaarten in %2$s</item>
+    </plurals>
+    <string name="r2_tape_made_line">Elke strook is een eigen kaart. De tape blijft op de pagina en de kaarten gaan mee als je hem verplaatst.</string>
+    <string name="r2_study_them_now">Nu leren</string>
+    <string name="r2_not_now">Niet nu</string>
+    <string name="r2_tape_pill">Tape</string>
+    <string name="r2_tape_pill_on">Tape is gepakt. Tik om hem weg te leggen</string>
+    <string name="r2_tape_pill_off">Tape pakken</string>
+</resources>

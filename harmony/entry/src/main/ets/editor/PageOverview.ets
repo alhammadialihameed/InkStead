@@ -308,6 +308,8 @@ export struct PageStrip {
   controller: EditorController | undefined = undefined;
   @Prop pages: PageSummary[] = [];
   @Prop @Watch('scrollToCurrent') currentIndex: number = 0;
+  /** Flow 5: how many find matches each page has, in page order; empty when find is closed. */
+  @Prop hitCounts: number[] = [];
   private scroller: Scroller = new Scroller();
   onOpen: (index: number) => void = () => {
   };
@@ -340,6 +342,7 @@ export struct PageStrip {
             .clip(true)
             .border({ width: i === this.currentIndex ? 2.5 : 1, color: i === this.currentIndex ? this.c().accent : this.c().outline })
             .shadow({ radius: 6, color: '#0F102022', offsetY: 2 })
+            .overlay(this.hitBadge(i), { align: Alignment.TopEnd, offset: { x: -4, y: 4 } })
 
             Text(`${i + 1}`)
               .fontSize(TypeSize.caption)
@@ -348,7 +351,9 @@ export struct PageStrip {
           }
           .width('100%')
           .onClick(() => this.onOpen(i))
-          .accessibilityText(`${i + 1}`)
+          .accessibilityText((this.hitCounts[i] ?? 0) > 0 ?
+            getContext(this).resourceManager.getStringSync($r('app.string.r2_find_page_hits').id, i + 1, this.hitCounts[i]) :
+            `${i + 1}`)
           .id(`stripPage-${i}`)
         }
       }, (p: PageSummary) => `${p.id}-${p.index}-${p.modifiedMs}`)
@@ -374,6 +379,23 @@ export struct PageStrip {
     .height('100%')
     .backgroundColor(this.c().surface)
     .id('pageStrip')
+  }
+
+  @Builder
+  hitBadge(i: number) {
+    if ((this.hitCounts[i] ?? 0) > 0) {
+      Text(`${this.hitCounts[i]}`)
+        .fontSize(TypeSize.caption)
+        .fontWeight(FontWeights.headline)
+        .fontColor('#3D2F00')
+        .height(20)
+        .constraintSize({ minWidth: 20 })
+        .textAlign(TextAlign.Center)
+        .padding({ left: 6, right: 6 })
+        .borderRadius(10)
+        .backgroundColor('#FFE14D')
+        .id(`stripHits-${i}`)
+    }
   }
 
   aboutToAppear(): void {

@@ -241,7 +241,7 @@ struct SearchScreen: View {
                 }
             }
             IndexBanner()
-            if results.pendingPages > 0, !trimmed.isEmpty {
+            if pendingPages > 0, !trimmed.isEmpty {
                 pendingBanner
             }
             if queue.closedNotebooks > 0, !trimmed.isEmpty {
@@ -287,7 +287,7 @@ struct SearchScreen: View {
         HStack(spacing: 10) {
             Image(systemName: "text.viewfinder")
                 .font(.subheadline)
-            Text(verbatim: SearchL10n.format("%lld pages are still being recognized. Results fill in as they finish.", results.pendingPages)
+            Text(verbatim: SearchL10n.format("%lld pages are still being recognized. Results fill in as they finish.", pendingPages)
                 + (pausedReason.map { " " + $0 } ?? ""))
                 .font(.footnote)
                 .fixedSize(horizontal: false, vertical: true)
@@ -298,6 +298,12 @@ struct SearchScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 12).fill(colors.warningContainer))
         .accessibilityIdentifier("search.pending")
+    }
+
+    /// Pages with handwriting the core still reads, and pictures on
+    /// notebook pages the app still reads (the core counts only the first).
+    private var pendingPages: Int {
+        HandwritingQueueRules.pending(core: results.pendingPages, pictures: queue.unreadPictures)
     }
 
     /// Why the count stands still, when the reason lasts.
@@ -441,6 +447,9 @@ struct SearchScreen: View {
             } else {
                 store.open(path: hit.path, from: origin, pageID: hit.page.map { String($0) })
             }
+        case .scan where hit.kind == .notebook:
+            // A scan on a notebook page: that page, the words boxed.
+            store.open(path: hit.path, from: origin, pageID: hit.pageID, searchBoxes: hit.boxes.map(\.rect))
         case .pdf, .scan:
             store.open(path: hit.path, from: origin, pageID: hit.page.map { String($0) })
         case .text, .title:
@@ -462,7 +471,10 @@ struct SearchScreen: View {
         let coreQuery = kind.apply(to: text)
         let found = await Task.detached(priority: .userInitiated) { () -> InkSearchResults in
             if let sources = backend as? SourceSearchBackend {
-                return (try? sources.searchAll(coreQuery, limit: 200)) ?? .empty
+                var found = (try? sources.searchAll(coreQuery, limit: 200)) ?? .empty
+                // Words on a notebook's scans: on the page that carries them.
+                found.hits = NotebookPictureReader.place(found.hits, library: backend)
+                return found
             }
             return InkSearchResults(textHits: (try? backend.search(coreQuery, limit: 200)) ?? [])
         }.value

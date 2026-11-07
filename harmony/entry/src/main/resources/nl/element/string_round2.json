@@ -1,0 +1,92 @@
+{
+  "string": [
+    {
+      "name": "r2_tape_pill",
+      "value": "Tape"
+    },
+    {
+      "name": "r2_tape_pill_on",
+      "value": "Tape is gepakt. Tik om hem weg te leggen"
+    },
+    {
+      "name": "r2_tape_pill_off",
+      "value": "Tape pakken"
+    },
+    {
+      "name": "r2_find",
+      "value": "Zoeken in dit notitieboek"
+    },
+    {
+      "name": "r2_find_position",
+      "value": "%d van %d"
+    },
+    {
+      "name": "r2_find_none",
+      "value": "Niets gevonden"
+    },
+    {
+      "name": "r2_find_previous",
+      "value": "Vorige"
+    },
+    {
+      "name": "r2_find_next",
+      "value": "Volgende"
+    },
+    {
+      "name": "r2_find_ink",
+      "value": "Inkt"
+    },
+    {
+      "name": "r2_find_audio",
+      "value": "Inkt en audio"
+    },
+    {
+      "name": "r2_find_done",
+      "value": "Klaar"
+    },
+    {
+      "name": "r2_find_unplaced",
+      "value": "Gevonden op deze pagina. Waar het woord staat is niet bekend, dus het krijgt geen kader."
+    },
+    {
+      "name": "r2_find_said",
+      "value": "Gezegd op %s"
+    },
+    {
+      "name": "r2_find_page_hits",
+      "value": "Pagina %d, %d treffers"
+    },
+    {
+      "name": "r2_read_as",
+      "value": "Gelezen als “%s”"
+    },
+    {
+      "name": "r2_opened_at",
+      "value": "Geopend bij de taak"
+    },
+    {
+      "name": "r2_opened_done",
+      "value": "Klaar"
+    },
+    {
+      "name": "r2_opened_later",
+      "value": "Later"
+    },
+    {
+      "name": "r2_opened_tasks",
+      "value": "Taken"
+    },
+    {
+      "name": "r2_opened_later_toast",
+      "value": "Herinnering verzet naar over een uur"
+    },
+    {
+      "name": "r2_opened_done_toast",
+      "value": "Taak klaar"
+    },
+    {
+      "name": "r2_close",
+      "value": "Sluiten"
+    }
+  ]
+}

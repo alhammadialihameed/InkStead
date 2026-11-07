@@ -19,6 +19,16 @@ extension CoreLibraryBackend: ScanTextBackend {
         return text.words.count
     }
 
+    func ocrImage(path: String, size: CGSize, image: ScanGrayImage, languages: [String]) throws -> Int {
+        let settings = RecognizeSettings(langs: languages, ignoreMarks: true, coreOnly: false, context: nil)
+        let text = try library.ocrPage(
+            path: path, page: 0, unit: "px", width: Double(size.width), height: Double(size.height),
+            imageWidth: UInt32(image.width), imageHeight: UInt32(image.height), pixels: image.pixels,
+            platform: VisionTextReader(), settings: settings
+        )
+        return text.words.count
+    }
+
     func ocrPlan(path: String, pageCount: Int, openPage: Int, textLayer: [Int]) throws -> [Int] {
         try library.ocrPlan(
             path: path, pageCount: UInt32(max(0, pageCount)), openPage: UInt32(max(0, openPage)),

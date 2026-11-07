@@ -529,6 +529,7 @@ struct PageThumbnail: View {
         model.thumbnails.load(
             page, size: size, background: UIColor(colors.page), line: UIColor(colors.templateLine),
             svg: { [model] in model.pageSVG(id) },
+            pictures: { [model] in model.thumbnailPicture($0) },
             done: { image = $0 }
         )
     }

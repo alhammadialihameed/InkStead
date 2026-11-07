@@ -261,14 +261,29 @@ final class ScanSession {
         let pages = pages, plan = plan
         let box = UncheckedSendable(library)
         do {
-            let saved = try await Task.detached(priority: .userInitiated) {
-                try ScanSaver.save(pages, plan: plan, library: box.value)
+            let (saved, pictures) = try await Task.detached(priority: .userInitiated) {
+                try ScanSaver.saveWithPictures(pages, plan: plan, library: box.value)
             }.value
             ScanLanguages.stored = languages
+            // Notebook pages: their scans are read now, as a saved PDF is.
+            if recognize, let path = ScanSession.notebookPath(saved, origin: origin) {
+                ScanPictureOCR.shared.start(notebookPath: path, srcs: pictures, languages: languages.tags, library: library)
+            }
             return saved
         } catch {
             saveError = error.userMessage
             return nil
+        }
+    }
+
+    /// The notebook a save put pages in, by its library path.
+    nonisolated static func notebookPath(_ saved: ScanSaved, origin: ScanOrigin) -> String? {
+        switch saved {
+        case .notebook(let entry, _): return entry.path
+        case .pages(let id, _):
+            if case .notebook(let originID, _, let path, _) = origin, originID == id { return path }
+            return nil
+        case .pdf, .attachment: return nil
         }
     }
 

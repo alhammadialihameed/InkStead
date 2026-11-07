@@ -170,6 +170,114 @@ final class ScanUITests: XCTestCase {
         try capture("notebook-page", app)
     }
 
+    /// Notebook pages with Recognize text on: the scans are read right after
+    /// the save, their pages show the scans, and a printed word is found by
+    /// the find bar and by search, which opens the page that carries it.
+    @MainActor
+    func testScannedNotebookPagesAreReadAndFound() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += ["-scan.samples"]
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
+        app.buttons["library.new"].firstMatch.tap()
+        app.buttons["new.scan"].firstMatch.tap()
+        let save = app.buttons["scan.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
+        save.tap()
+        app.buttons["scan.save.notebook"].firstMatch.tap()
+        let recognize = app.switches["scan.save.recognize"].firstMatch
+        XCTAssertTrue(recognize.waitForExistence(timeout: 5), "Recognize text not offered for notebook pages")
+        XCTAssertEqual(recognize.value as? String, "1")
+        try capture("save-notebook-recognize", app)
+        app.buttons["scan.save.go"].firstMatch.tap()
+
+        // The notebook opens and says its text is being recognized, then done.
+        XCTAssertTrue(app.staticTexts["editor.pageNumber"].firstMatch.waitForExistence(timeout: 20), "notebook not opened")
+        let reading = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Recognizing text on 3 pages")).firstMatch
+        if reading.waitForExistence(timeout: 10) { try capture("notebook-recognizing", app) }
+        let done = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Text recognized on 3 scanned pages")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 120), "scanned pages not recognized")
+        try capture("notebook-recognized", app)
+
+        // The pages panel shows the scans.
+        app.buttons["editor.pages"].firstMatch.tap()
+        let firstPage = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["pages.row.1", "pages.page.1"])).firstMatch
+        XCTAssertTrue(firstPage.waitForExistence(timeout: 5), "pages panel not shown")
+        sleep(1)
+        try capture("pages-panel", app)
+        app.buttons["editor.pages"].firstMatch.tap()
+
+        // The find bar finds a printed word.
+        app.buttons["editor.findBar"].firstMatch.tap()
+        let field = app.textFields["find.field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the find bar did not open")
+        field.tap()
+        field.typeText("pendulum")
+        let position = app.staticTexts["find.position"].firstMatch
+        XCTAssertTrue(position.waitForExistence(timeout: 30), "no match count")
+        XCTAssertTrue(position.label.hasPrefix("1 of"), position.label)
+        sleep(1)
+        try capture("find-bar", app)
+        app.buttons["find.done"].firstMatch.tap()
+
+        // Search finds it as a scan, and opens its page.
+        app.buttons["editor.back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["sidebar.search"].firstMatch.waitForExistence(timeout: 10), "library not shown")
+        sleep(1)
+        try capture("library-tile", app)
+        app.buttons["sidebar.search"].firstMatch.tap()
+        let query = app.textFields["search.field"].firstMatch
+        XCTAssertTrue(query.waitForExistence(timeout: 5), "search field not found")
+        query.tap()
+        query.typeText("pendulum")
+        let hit = app.buttons["search.hit.scan"].firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 30), "the scanned word is not found from search")
+        XCTAssertTrue(hit.label.contains("Scan, p."), hit.label)
+        try capture("search-hit", app)
+        hit.tap()
+        XCTAssertTrue(app.staticTexts["editor.pageNumber"].firstMatch.waitForExistence(timeout: 15), "the hit did not open the notebook")
+        sleep(1)
+        try capture("search-opened", app)
+    }
+
+    /// Notebook pages with Recognize text off: the background queue reads
+    /// them later, search counts them meanwhile, and then finds the word.
+    @MainActor
+    func testPagesScannedWithoutRecognitionAreReadInTheBackground() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += ["-scan.samples"]
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
+        app.buttons["library.new"].firstMatch.tap()
+        app.buttons["new.scan"].firstMatch.tap()
+        let save = app.buttons["scan.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
+        save.tap()
+        app.buttons["scan.save.notebook"].firstMatch.tap()
+        let recognize = app.switches["scan.save.recognize"].firstMatch
+        XCTAssertTrue(recognize.waitForExistence(timeout: 5))
+        recognize.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
+        XCTAssertEqual(recognize.value as? String, "0")
+        app.buttons["scan.save.go"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["editor.pageNumber"].firstMatch.waitForExistence(timeout: 20), "notebook not opened")
+        app.buttons["editor.back"].firstMatch.tap()
+
+        app.buttons["sidebar.search"].firstMatch.tap()
+        let query = app.textFields["search.field"].firstMatch
+        XCTAssertTrue(query.waitForExistence(timeout: 5), "search field not found")
+        query.tap()
+        query.typeText("pendulum")
+        let pending = app.descendants(matching: .any)["search.pending"].firstMatch
+        if pending.waitForExistence(timeout: 20) { try capture("search-pending-scans", app) }
+        let hit = app.buttons["search.hit.scan"].firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 150), "the queue did not read the scanned pages")
+        try capture("search-hit-background", app)
+    }
+
     /// Right to left: Review scan and the save sheet in Arabic.
     @MainActor
     func testReviewAndSaveInArabic() throws {

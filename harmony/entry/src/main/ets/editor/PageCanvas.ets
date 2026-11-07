@@ -1317,6 +1317,7 @@ export struct PageCanvas {
     }
     this.drawLaser(ctx, input);
     this.drawCardMarks(ctx, hair);
+    this.drawFindMarks(ctx, hair);
     this.drawSelectionBox(ctx, input, colors, hair);
     this.drawRuler(ctx, colors, hair);
   }
@@ -1456,6 +1457,27 @@ export struct PageCanvas {
   }
 
   /** A small card at the top right corner of the strokes of each flashcard made from this page. */
+  /** Flow 5: the words find matched, boxed; the current match in the accent, the others quieter. */
+  private drawFindMarks(ctx: CanvasRenderingContext2D, hair: number): void {
+    const boxes = this.handle.findBoxes;
+    if (boxes.length === 0) {
+      return;
+    }
+    const colors = this.c();
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      const current = i < this.handle.findCurrent;
+      const pad = 3 * hair;
+      ctx.beginPath();
+      ctx.rect(b.x - pad, b.y - pad, b.width + 2 * pad, b.height + 2 * pad);
+      ctx.fillStyle = current ? '#40FFE14D' : '#26FFE14D';
+      ctx.fill();
+      ctx.lineWidth = (current ? 2 : 1.2) * hair;
+      ctx.strokeStyle = current ? colors.accent : '#B38600';
+      ctx.stroke();
+    }
+  }
+
   private drawCardMarks(ctx: CanvasRenderingContext2D, hair: number): void {
     const marks = this.handle.cardMarks;
     if (marks.length === 0) {

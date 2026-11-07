@@ -288,7 +288,10 @@ struct NotebookEditorView: View {
             model.reloadRecordings()
             model.refreshAudioMarks()
             model.playPendingLink()
+            model.sayScanReading()
         }
+        // A scan saved into this notebook was read for search (flow 10).
+        .onReceive(NotificationCenter.default.publisher(for: ScanPictureOCR.finished)) { model.scanRead($0) }
         .onChange(of: model.openRequest) { _, request in
             guard let request else { return }
             model.openRequest = nil

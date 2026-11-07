@@ -18,6 +18,7 @@ import { SettingsView } from '../components/SettingsView';
 import { TabletFrame } from '../components/TabletFrame';
 import { appLibrary, errorText, libraryFolderUnreachable, refreshIndex, repairRecordings } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
+import { ArrivedTaskBar } from '../tasks/ArrivedTask';
 import { SyncCenter } from '../core/SyncCenter';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { Spacing, Motion, Radius } from '../design/Tokens';
@@ -275,7 +276,7 @@ struct Index {
     }
     this.closeEditors();
     if (out.item !== undefined) {
-      this.openItem(out.item, -1);
+      this.openItem(out.item, out.line);
     } else {
       this.place = out.place;
     }
@@ -374,6 +375,21 @@ struct Index {
       } else {
         this.content()
       }
+
+      // Flow 9, Notify A4: the bar over the task a reminder opened.
+      Column() {
+        ArrivedTaskBar({
+          onTasks: () => {
+            this.closeEditors();
+            this.place = 'tasks';
+          }
+        })
+      }
+      .width('100%')
+      .padding({ left: Spacing.s3, right: Spacing.s3, top: 72 })
+      .alignItems(HorizontalAlign.Center)
+      .hitTestBehavior(HitTestMode.Transparent)
+      .position({ x: 0, y: 0 })
 
       if (!this.editorShown()) {
         Column() {

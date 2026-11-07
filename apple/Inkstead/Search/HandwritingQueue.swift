@@ -20,6 +20,15 @@ import UIKit
 // notebooks are left alone: reading them would write their words next to
 // them unencrypted, so their handwriting stays out of search while they are
 // locked, and search says so.
+//
+// It also reads the pictures on notebook pages that have no recognized text
+// yet (NotebookPictures.swift): scans saved as pages with Recognize text
+// off or before the app read them, and pictures that came by sync. They
+// come after the notebook's handwriting, in the same order and with the
+// same pauses. The core does not count them among the pages waiting, so
+// the queue counts them for search's note: one per picture file in a
+// readable notebook's `assets` folder without its `.ocr.json`, less the
+// ones it found on no page.
 
 /// A notebook the queue may read.
 struct QueueNotebook: Equatable, Hashable {
@@ -28,6 +37,8 @@ struct QueueNotebook: Equatable, Hashable {
     var modifiedMs: Int64
     /// Locked (PAG-25) or encrypted (SYN-23): never read.
     var isClosed = false
+    /// Pictures on its pages whose text is not read yet, as `assets/<file>`.
+    var unreadPictures: [String] = []
 }
 
 /// Why the queue waits.
@@ -90,6 +101,21 @@ enum HandwritingQueueRules {
     static func closed(_ notebooks: [QueueNotebook]) -> [QueueNotebook] {
         notebooks.filter(\.isClosed)
     }
+
+    /// The unread pictures to count and read, by item path
+    /// (`Name.ink/assets/<file>`): those of readable notebooks, less the
+    /// ones found on no page or that could not be read.
+    static func unreadPictures(_ notebooks: [QueueNotebook], skipped: Set<String>) -> Set<String> {
+        Set(notebooks.filter { !$0.isClosed }.flatMap { book in
+            book.unreadPictures.map { NotebookPictureRules.itemPath(notebook: book.path, src: $0) }
+        }).subtracting(skipped)
+    }
+
+    /// Search's "N pages are still being recognized": the core's pages
+    /// with handwriting waiting, and the pictures the app still reads.
+    static func pending(core: Int, pictures: Int) -> Int {
+        max(0, core) + max(0, pictures)
+    }
 }
 
 /// The queue. One for the app; it reads the library open in its windows.
@@ -105,6 +131,9 @@ final class HandwritingQueue {
     private(set) var pause: QueuePause?
     /// Locked or encrypted notebooks it leaves alone, for search's note.
     private(set) var closedNotebooks = 0
+    /// Pictures on notebook pages still to read, for search's note; the
+    /// core's count of waiting pages leaves them out.
+    private(set) var unreadPictures = 0
 
     @ObservationIgnored private var backend: LibraryBackend?
     @ObservationIgnored private var runner: Task<Void, Never>?
@@ -116,6 +145,10 @@ final class HandwritingQueue {
     @ObservationIgnored private var editors = NSHashTable<NotebookEditorModel>.weakObjects()
     @ObservationIgnored private var lastEdit: Date?
     @ObservationIgnored private var edits: [String: Int] = [:]
+    /// Unread pictures by item path, and the ones not to read: found on no
+    /// page, or not readable.
+    @ObservationIgnored private var unread = Set<String>()
+    @ObservationIgnored private var skipped = Set<String>()
     /// Rescans after a change at most this often.
     private static let scanInterval: TimeInterval = 20
 
@@ -144,6 +177,16 @@ final class HandwritingQueue {
         backend = nil
         queue = []
         pause = nil
+        unread = []
+        skipped = []
+        if unreadPictures != 0 { unreadPictures = 0 }
+    }
+
+    /// A picture was read elsewhere (right after a scan was saved).
+    func pictureRead(_ itemPath: String) {
+        guard unread.remove(itemPath) != nil else { return }
+        unreadPictures = unread.count
+        finished += 1
     }
 
     /// The notebooks open in a window's tabs, front tab first.
@@ -221,14 +264,23 @@ final class HandwritingQueue {
         let found = await Task.detached(priority: .utility) { () -> [QueueNotebook]? in
             let pending = (box.value as? SourceSearchBackend)?.pendingPages() ?? 1
             let info = box.value.encryptionInfo()
-            let all = Self.notebooks(in: box.value, encrypted: Set(info.encryptedNotebooks + info.lockedNotebooks))
+            var all = Self.notebooks(in: box.value, encrypted: Set(info.encryptedNotebooks + info.lockedNotebooks))
+            // Pictures only where there is a recognizer for them.
+            if box.value is ScanTextBackend {
+                for index in all.indices where !all[index].isClosed {
+                    all[index].unreadPictures = NotebookPictureReader.unread(notebookPath: all[index].path, library: box.value)
+                }
+            }
             // Nothing waiting: only the locked ones count, for search's note.
-            return pending == 0 ? all.filter(\.isClosed) : all
+            let pictures = all.contains { !$0.isClosed && !$0.unreadPictures.isEmpty }
+            return pending == 0 && !pictures ? all.filter(\.isClosed) : all
         }.value
         guard let found, self.backend === backend else { return }
         let closed = HandwritingQueueRules.closed(found)
         closedPaths = Set(closed.map(\.path))
         if closedNotebooks != closed.count { closedNotebooks = closed.count }
+        unread = HandwritingQueueRules.unreadPictures(found, skipped: skipped)
+        if unreadPictures != unread.count { unreadPictures = unread.count }
         queue = HandwritingQueueRules.order(found, open: openPaths)
     }
 
@@ -289,7 +341,50 @@ final class HandwritingQueue {
             }.value
             finished += 1
         }
+        guard await readPictures(of: book, notebook: notebook, in: backend) else { return }
         if (edits[book.notebookID] ?? 0) == editsBefore { drop(book) }
+    }
+
+    /// Reads the pictures of one notebook whose text is missing, in page
+    /// order, one at a time. False when it stopped for a pause.
+    @MainActor
+    private func readPictures(of book: QueueNotebook, notebook: UncheckedSendable<NotebookBackend>, in backend: LibraryBackend) async -> Bool {
+        let prefix = book.path + "/"
+        let waiting = unread.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }
+        // Right after a save they are read there; the next pass sees what is left.
+        guard !waiting.isEmpty, !ScanPictureOCR.shared.isReading(book.path) else { return true }
+        let box = UncheckedSendable(backend)
+        let onPages = await Task.detached(priority: .utility) {
+            NotebookPictureReader.pictures(in: notebook.value)
+        }.value
+        let order = NotebookPictureRules.toRead(waiting, on: onPages)
+        for src in Set(waiting).subtracting(order) { skip(prefix + src) }
+        let languages = ScanLanguages.stored.tags
+        for src in order {
+            guard !Task.isCancelled, self.backend === backend, HandwritingQueueRules.pause(conditions) == nil,
+                  queue.first?.path == book.path else { return false }
+            let read = await Task.detached(priority: .utility) { () -> Bool in
+                (try? NotebookPictureReader.read(src: src, notebookPath: book.path, library: box.value, languages: languages)) != nil
+            }.value
+            if read {
+                await Task.detached(priority: .utility) {
+                    (box.value as? SourceSearchBackend)?.refreshSearchSources(book.path)
+                }.value
+                unread.remove(prefix + src)
+                unreadPictures = unread.count
+                finished += 1
+            } else {
+                skip(prefix + src)
+            }
+        }
+        return true
+    }
+
+    /// A picture not to read: on no page, or not readable.
+    private func skip(_ itemPath: String) {
+        skipped.insert(itemPath)
+        unread.remove(itemPath)
+        if unreadPictures != unread.count { unreadPictures = unread.count }
     }
 
     private func drop(_ book: QueueNotebook) {

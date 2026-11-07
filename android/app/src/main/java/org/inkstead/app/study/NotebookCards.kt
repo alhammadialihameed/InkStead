@@ -71,6 +71,13 @@ class NotebookCards(private val repository: InkRepository, private val controlle
     var pageMarks by mutableStateOf<List<PageCardMarkInfo>>(emptyList())
         private set
 
+    /** The cards quick mode saved since it started, newest first (Make A2's "Made here"). */
+    var madeHere by mutableStateOf<List<MadeHere>>(emptyList())
+        private set
+
+    /** What the tape last turned into, until the card is closed (Tape A3). */
+    var tapeMade by mutableStateOf<MadeCards?>(null)
+
     /**
      * "Lasso picks cards" (flow 6 "Make" A1): while on, each lasso goes straight to the card
      * panel, the question first, then the answer when the panel asks for one.
@@ -148,6 +155,7 @@ class NotebookCards(private val repository: InkRepository, private val controlle
         return runCatching { repository.studying { makeInkCard(card) } }.fold(
             onSuccess = {
                 quickMade++
+                if (d.quick) madeHere = QuickSteps.add(madeHere, MadeHere(question.image, d.answer?.image))
                 draft = if (d.quick) CardDraft(answerMode = CardDraft.AnswerMode.Select, deckFile = d.deckFile, bothWays = d.bothWays, quick = true) else null
                 refreshMarks()
                 null
@@ -164,6 +172,7 @@ class NotebookCards(private val repository: InkRepository, private val controlle
         val made = if (draft?.quick == true) quickMade else 0
         draft = null
         quickMade = 0
+        madeHere = emptyList()
         return made
     }
 
@@ -209,6 +218,7 @@ class NotebookCards(private val repository: InkRepository, private val controlle
         val page = controller.state.currentPage.id
         return runCatching { repository.studying { occlusionFromTape(controller.notebookId, page, "") } }
             .map {
+                tapeMade = MadeCards(it.deckFile, it.block, count)
                 refreshMarks()
                 count
             }

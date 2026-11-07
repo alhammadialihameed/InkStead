@@ -133,6 +133,8 @@ data class StudySessionRequest(
     val practice: Boolean = false,
     /** Practice these cards (the summary's "Review the cards you missed"), not the deck's. */
     val cards: List<Flashcard>? = null,
+    /** Only the cards one call just made, rated as usual (tape's "Study them now"). */
+    val only: MadeCards? = null,
 )
 
 /** The state of one session; [load] and the actions run the core off the main thread. */
@@ -165,7 +167,7 @@ class ReviewModel(private val repository: InkRepository, val request: StudySessi
     val scratch = ScratchModel()
     val startMs = System.currentTimeMillis()
     private var shownAt = startMs
-    private var extraNew = 0
+    private var extraNew = if (request.only != null) OnlyMade.EXTRA_NEW else 0
     private var practice = ArrayDeque<Flashcard>()
 
     suspend fun start() {
@@ -193,6 +195,7 @@ class ReviewModel(private val repository: InkRepository, val request: StudySessi
         val now = System.currentTimeMillis()
         val (queue, preview, cardState) = repository.studying {
             val q = runCatching { queue(request.deck, extraNew, now) }.getOrDefault(StudyQueueInfo())
+                .let { all -> request.only?.let { all.copy(cards = OnlyMade.filter(all.cards, it)) } ?: all }
             val first = q.cards.firstOrNull()
             Triple(
                 q,
