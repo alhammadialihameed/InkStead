@@ -131,6 +131,8 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
     var everything by remember { mutableStateOf<List<TaskItem>?>(null) }
     var revision by remember { mutableIntStateOf(0) }
     var picking by remember { mutableStateOf<Pair<TaskItem, IntRect?>?>(null) }
+    // Flow 9, Main: "Correct" under "Read as" for a handwritten task.
+    var correcting by remember { mutableStateOf<TaskItem?>(null) }
     var adding by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -284,6 +286,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                                 onToggle = { setDone(task, !task.done) },
                                 onOpen = { onOpenPath(task.path, task.line) },
                                 onDate = { anchor -> picking = task to anchor },
+                                onCorrect = { correcting = task },
                             )
                         }
                     }
@@ -293,6 +296,15 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
+    correcting?.let { task ->
+        TaskCorrectDialog(repository, task) { saved ->
+            correcting = null
+            if (saved) {
+                repository.changed()
+                revision++
+            }
+        }
+    }
     picking?.let { (task, anchor) ->
         TaskPickerFor(
             repository = repository,
@@ -777,6 +789,8 @@ fun TaskRow(
     /** Opens the picker at the date; null where the date only shows. */
     onDate: ((IntRect?) -> Unit)?,
     modifier: Modifier = Modifier,
+    /** "Correct" beside "Read as" for a handwritten task; null where it is not offered. */
+    onCorrect: (() -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
@@ -872,7 +886,22 @@ fun TaskRow(
                     color = ink.onSurfaceMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                // Flow 9, Main: the words typed again; the ink stays as written.
+                if (onCorrect != null && ink2 != null && task.text.isNotEmpty() && task.objectId != null) {
+                    Text(
+                        stringResource(R.string.kb_correct),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = ink.accent,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(InkTokens.Radius.s))
+                            .clickable(role = Role.Button, onClick = onCorrect)
+                            .padding(horizontal = Spacing.s1, vertical = 2.dp)
+                            .testTag("taskCorrect"),
+                    )
+                }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {

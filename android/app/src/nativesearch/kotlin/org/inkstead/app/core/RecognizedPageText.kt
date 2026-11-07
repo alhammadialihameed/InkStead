@@ -19,6 +19,27 @@ import org.inkstead.core.TextRecognizerAdapter
 internal fun InkPage.recognizedPageText(): String? =
     recognizedText(ignoreMarks = true)?.takeIf { it.current }?.text
 
+/** The words of the page's last recognition, with their strokes, for "Correct" (flow 9). */
+internal fun InkPage.recognizedWordList(): List<org.inkstead.app.ink.RecognizedWordInfo> =
+    recognizedText(ignoreMarks = true)?.words.orEmpty().map {
+        org.inkstead.app.ink.RecognizedWordInfo(
+            text = it.text,
+            rect = org.inkstead.app.ink.InkRect(it.rect.x, it.rect.y, it.rect.width, it.rect.height),
+            line = it.line.toInt(),
+            strokes = it.strokes,
+        )
+    }
+
+/** "Correct" under "Read as": [text] for the word written with [strokes]; empty takes it off. */
+internal fun InkPage.correctWord(strokes: List<String>, text: String): Boolean =
+    correctRecognizedWord(strokes, text) != null
+
+/** Reads the strokes [ids] on their own, as a selection is read; nothing is stored. */
+internal fun InkPage.readStrokeText(ids: List<String>): String? {
+    val reader = HandwritingReaders.platform ?: return null
+    return recognizeSelection(ids, ReaderAdapter(reader), recognizeSettings()).text.trim()
+}
+
 /** The pages of the notebook whose recognized text is missing or stale, as [recognizeSettings] reads them. */
 internal fun InkNotebook.pagesToRecognizeForSearch(): List<String> = pagesToRecognize(ignoreMarks = true)
 

@@ -16,7 +16,14 @@
     <string name="settings_welcome_notebook_added">“%1$s” is in your library</string>
     <string name="settings_welcome_notebook_failed">The Welcome notebook could not be added</string>
     <string name="syn_welcome_notebook">sample, example, starter, welcome, notebook</string>
-    <!-- Flow 9: handwritten tasks' reminders. -->
+    <!-- Flow 9: handwritten tasks' reminders and Correct under Read as. -->
     <string name="kb_opened_at_page">Opened at the task on page %1$d</string>
     <string name="kb_ticked_on_page">On the page, on all your devices</string>
+    <string name="kb_correct">Correct</string>
+    <string name="kb_correct_hint">Type the right text. The ink on the page stays as you wrote it.</string>
+    <string name="kb_correct_unknown">The words of this task are not known yet. Open the page so it can be read first.</string>
+    <string name="kb_correct_read_as">Read as</string>
+    <string name="kb_correct_word">Word %1$d</string>
+    <string name="kb_correct_empty">Leave a word empty to take your correction off.</string>
+    <string name="kb_correct_save">Save</string>
 </resources>

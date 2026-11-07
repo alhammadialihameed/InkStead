@@ -419,6 +419,12 @@ internal class NativePage(internal val page: InkPage) : InkPageHandle {
     override val canRecognize: Boolean get() = canRecognizePages
 
     override fun recognizePage(): String? = page.recognizePageText()
+
+    override fun recognizedWords(): List<org.inkstead.app.ink.RecognizedWordInfo> = page.recognizedWordList()
+
+    override fun correctRecognizedWord(strokes: List<String>, text: String): Boolean = page.correctWord(strokes, text)
+
+    override fun readStrokes(ids: List<String>): String? = page.readStrokeText(ids)
 }
 
 // By name, so this compiles against bindings with and without the M4 tools (CALLIGRAPHY,

@@ -16,7 +16,14 @@
     <string name="settings_welcome_notebook_added">‘%1$s’ staat in je bibliotheek</string>
     <string name="settings_welcome_notebook_failed">Het welkomstnotitieboek kon niet worden toegevoegd</string>
     <string name="syn_welcome_notebook">voorbeeld, begin, welkom, notitieboek, start</string>
-    <!-- Flow 9: handwritten tasks' reminders. -->
+    <!-- Flow 9: handwritten tasks' reminders and Correct under Read as. -->
     <string name="kb_opened_at_page">Geopend bij de taak op pagina %1$d</string>
     <string name="kb_ticked_on_page">Op de pagina, op al je apparaten</string>
+    <string name="kb_correct">Verbeteren</string>
+    <string name="kb_correct_hint">Typ de juiste tekst. De inkt op de pagina blijft zoals je hem schreef.</string>
+    <string name="kb_correct_unknown">De woorden van deze taak zijn nog niet bekend. Open de pagina zodat hij eerst gelezen kan worden.</string>
+    <string name="kb_correct_read_as">Gelezen als</string>
+    <string name="kb_correct_word">Woord %1$d</string>
+    <string name="kb_correct_empty">Laat een woord leeg om je verbetering weg te halen.</string>
+    <string name="kb_correct_save">Bewaren</string>
 </resources>

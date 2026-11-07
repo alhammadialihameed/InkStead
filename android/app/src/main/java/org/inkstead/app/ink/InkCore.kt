@@ -288,6 +288,22 @@ interface InkPageHandle {
     fun recognizedText(): String? = null
 
     /**
+     * The words of the page's last recognition with their strokes (AUD-12), current or not, for
+     * "Correct" under "Read as" (flow 9). Empty when the page was never read or the core cannot.
+     */
+    fun recognizedWords(): List<RecognizedWordInfo> = emptyList()
+
+    /**
+     * Stores [text] for the word written with [strokes], so search, Tasks and every device read it
+     * and a new recognition keeps it while that ink is unchanged; an empty [text] takes the
+     * correction off. False when the page was never read or no word has those strokes.
+     */
+    fun correctRecognizedWord(strokes: List<String>, text: String): Boolean = false
+
+    /** Reads the strokes [ids] on their own; nothing is stored. Null without a recognizer. Slow. */
+    fun readStrokes(ids: List<String>): String? = null
+
+    /**
      * True when [recognizePage] has a text recognizer to use: ML Kit Digital Ink in the Play build.
      * The F-Droid build has none until the core engine comes (AUD-12).
      */
@@ -300,3 +316,6 @@ interface InkPageHandle {
      */
     fun recognizePage(): String? = null
 }
+
+/** A word the core recognized on a page (AUD-12): [rect] in page points, the strokes it was written with. */
+data class RecognizedWordInfo(val text: String, val rect: InkRect, val line: Int, val strokes: List<String>)

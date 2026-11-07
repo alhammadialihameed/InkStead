@@ -16,7 +16,14 @@
     <string name="settings_welcome_notebook_added">«%1$s» الآن في مكتبتك</string>
     <string name="settings_welcome_notebook_failed">تعذّرت إضافة دفتر الترحيب</string>
     <string name="syn_welcome_notebook">عينة، مثال، بداية، ترحيب، دفتر</string>
-    <!-- Flow 9: handwritten tasks' reminders. -->
+    <!-- Flow 9: handwritten tasks' reminders and Correct under Read as. -->
     <string name="kb_opened_at_page">فُتح عند المهمة في الصفحة %1$d</string>
     <string name="kb_ticked_on_page">على الصفحة، في كل أجهزتك</string>
+    <string name="kb_correct">تصحيح</string>
+    <string name="kb_correct_hint">اكتب النص الصحيح. يبقى الحبر على الصفحة كما كتبته.</string>
+    <string name="kb_correct_unknown">كلمات هذه المهمة غير معروفة بعد. افتح الصفحة لتُقرأ أولًا.</string>
+    <string name="kb_correct_read_as">قُرئت</string>
+    <string name="kb_correct_word">الكلمة %1$d</string>
+    <string name="kb_correct_empty">اترك الكلمة فارغة لإزالة تصحيحك.</string>
+    <string name="kb_correct_save">حفظ</string>
 </resources>
