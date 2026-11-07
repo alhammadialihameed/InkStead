@@ -73,4 +73,37 @@
     <string name="reader_two_columns">Twee kolommen liggend</string>
     <string name="reader_scroll">Scrollen in plaats van bladeren</string>
     <string name="reader_theme">Thema</string>
+    <!-- Flow 4 recheck: the page edge pull, the excerpt loop and collection, flashcards and the running head. -->
+    <string name="reader_margin_pull">Trek om een marge toe te voegen</string>
+    <string name="reader_margin_percent">Marge %1$d %%</string>
+    <string name="reader_margin_release">Loslaten om toe te voegen</string>
+    <string name="reader_margin_further">Trek verder</string>
+    <string name="reader_margin_pull_hint">Trek aan een paginarand om ruimte voor notities te maken. Duw hem terug om de marge weg te halen.</string>
+    <string name="reader_margin_added">Marge op elke pagina toegevoegd</string>
+    <string name="reader_margin_removed">Marge weggehaald</string>
+    <string name="reader_excerpt_loop">Lus</string>
+    <string name="reader_excerpt_rectangle">Rechthoek</string>
+    <string name="reader_excerpt_pen_hint">Fragmentpen: trek een lus om een formule, figuur of zin</string>
+    <string name="reader_collection">Verzameling</string>
+    <string name="reader_collection_empty">Knip formules en citaten uit het boek met de fragmentpen of het selectiemenu. Ze komen hier terecht met een link terug naar de pagina.</string>
+    <plurals name="reader_excerpts">
+        <item quantity="one">%d fragment</item>
+        <item quantity="other">%d fragmenten</item>
+    </plurals>
+    <plurals name="reader_sources">
+        <item quantity="one">%d bron</item>
+        <item quantity="other">%d bronnen</item>
+    </plurals>
+    <string name="reader_grid">Raster</string>
+    <string name="reader_list">Lijst</string>
+    <string name="reader_source_go">%1$s, naar de pagina</string>
+    <string name="reader_make_flashcard">Een flashcard maken</string>
+    <string name="reader_card_front">Voorkant</string>
+    <string name="reader_card_back">Achterkant</string>
+    <string name="reader_card_question">Vraag</string>
+    <string name="reader_card_linked">Gekoppeld aan %1$s</string>
+    <string name="reader_add_card">Kaart toevoegen</string>
+    <string name="reader_card_added">Kaart toegevoegd aan %1$s</string>
+    <string name="reader_controls_hint">Tik in het midden van de pagina voor de knoppen</string>
+    <string name="reader_show_controls">Knoppen tonen</string>
 </resources>

@@ -41,6 +41,8 @@ export class PdfViewController {
   hits: DocHit[] = [];
   activeHit: number = -1;
   flash: FlashArea | undefined = undefined;
+  /** Margin A3: the excerpt pen draws a loop (true) or drags a rectangle. */
+  excerptLoop: boolean = true;
   /** Set by the canvas. */
   redraw: () => void = () => {
   };

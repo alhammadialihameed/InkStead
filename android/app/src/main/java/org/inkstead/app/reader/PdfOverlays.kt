@@ -110,6 +110,8 @@ internal fun SelectionOverlay(
     onEditHighlight: (Highlight) -> Unit,
     onClip: (DocRect) -> Unit,
     onSearchFor: (String) -> Unit = {},
+    /** Mark A1: make a flashcard whose back is the selected text. */
+    onFlashcard: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val ink = LocalInkColors.current
@@ -223,6 +225,10 @@ internal fun SelectionOverlay(
                     DocRect.unionOf(rects)?.let(onClip)
                     clear()
                 },
+                onFlashcard = {
+                    onFlashcard(quote)
+                    clear()
+                },
                 onSearch = {
                     onSearchFor(quote)
                     clear()
@@ -238,7 +244,7 @@ internal fun SelectionOverlay(
 
 /**
  * The selection menu (Mark A1): the five highlight colors on top, then Copy, Add note, Look up,
- * Clip to note and More, each an icon over its name.
+ * Clip to note, Flashcard and More, each an icon over its name.
  */
 @Composable
 private fun SelectionMenu(
@@ -249,6 +255,7 @@ private fun SelectionMenu(
     onCopy: () -> Unit,
     onLookUp: () -> Unit,
     onClip: () -> Unit,
+    onFlashcard: () -> Unit,
     onSearch: () -> Unit,
     onShare: () -> Unit,
 ) {
@@ -274,6 +281,7 @@ private fun SelectionMenu(
                 MenuAction(R.drawable.ic_note, R.string.doc_add_note, "selNote", onNote)
                 MenuAction(R.drawable.ic_globe, R.string.reader_look_up, "selLookUp", onLookUp)
                 MenuAction(R.drawable.ic_scissors, R.string.doc_clip_to_note, "clipToNote", onClip)
+                MenuAction(R.drawable.ic_kb_cards, R.string.study_flashcard, "selFlashcard", onFlashcard)
                 Box {
                     MenuAction(R.drawable.ic_more, R.string.more, "selMore") { more = true }
                     org.inkstead.app.design.InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
@@ -337,8 +345,9 @@ internal fun shareText(context: Context, text: String) {
 }
 
 /**
- * The Excerpt Pen (DOC-10): drag a rectangle on the page; the dashed box stays until the menu
- * sends it somewhere or it is cancelled.
+ * The Excerpt Pen (DOC-10, Margin A3): draw a loop around a formula, figure or sentence, or drag a
+ * rectangle over it. The dashed outline stays until the menu sends it somewhere or it is
+ * cancelled; the core cuts the box around it.
  */
 @Composable
 internal fun ExcerptOverlay(
@@ -349,23 +358,31 @@ internal fun ExcerptOverlay(
     onCopy: (DocRect) -> Unit,
     /** "Mechanics, p. 112": where the excerpt keeps a link back to. */
     source: String = "",
+    shape: ExcerptShape = ExcerptShape.Loop,
+    onShape: (ExcerptShape) -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     var start by remember(page) { mutableStateOf<Offset?>(null) }
     var end by remember(page) { mutableStateOf<Offset?>(null) }
+    var loop by remember(page) { mutableStateOf<List<PagePoint>>(emptyList()) }
     var dragging by remember { mutableStateOf(false) }
     var downAt by remember { mutableStateOf(Offset.Unspecified) }
     var boxSize by remember { mutableStateOf(IntOffset.Zero) }
     var menuSize by remember { mutableStateOf(IntOffset.Zero) }
-    val area = if (start != null && end != null) {
+    val rectArea = if (start != null && end != null) {
         DocRect.spanning(transform.toPageX(start!!.x), transform.toPageY(start!!.y), transform.toPageX(end!!.x), transform.toPageY(end!!.y))
     } else {
         null
     }
+    // A loop that was drawn keeps its box when the menu switches to Rectangle, and the other way.
+    val loopArea = ExcerptLoop.area(loop, minSize = 0f)
+    val area = loopArea ?: rectArea
     fun reset() {
         start = null
         end = null
+        loop = emptyList()
     }
+    fun pagePoint(o: Offset) = PagePoint(transform.toPageX(o.x), transform.toPageY(o.y))
     Box(
         contentAlignment = AbsoluteAlignment.TopLeft,
         modifier = Modifier
@@ -373,33 +390,50 @@ internal fun ExcerptOverlay(
             .testTag("excerptOverlay")
             .onSizeChanged { boxSize = IntOffset(it.width, it.height) }
             .onTouchDown { downAt = it }
-            .pointerInput(page, transform) {
+            .pointerInput(page, transform, shape) {
                 detectDragGestures(
                     onDragStart = { slop ->
-                        start = if (downAt.isSpecified) downAt else slop
-                        end = slop
+                        reset()
+                        val from = if (downAt.isSpecified) downAt else slop
+                        if (shape == ExcerptShape.Loop) {
+                            loop = ExcerptLoop.add(listOf(pagePoint(from)), pagePoint(slop))
+                        } else {
+                            start = from
+                            end = slop
+                        }
                         dragging = true
                     },
                     onDrag = { change, _ ->
                         change.consume()
-                        end = change.position
+                        if (shape == ExcerptShape.Loop) loop = ExcerptLoop.add(loop, pagePoint(change.position)) else end = change.position
                     },
-                    onDragEnd = { dragging = false },
+                    onDragEnd = {
+                        dragging = false
+                        // A loop too small to clip is dropped, as a tap would be.
+                        if (shape == ExcerptShape.Loop && ExcerptLoop.area(loop) == null) loop = emptyList()
+                    },
                     onDragCancel = { dragging = false; reset() },
                 )
             }
             .pointerInput(page) { detectTapGestures(onTap = { reset() }) },
     ) {
         Canvas(Modifier.fillMaxSize()) {
+            val dash = PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 6.dp.toPx()))
+            val outline = Stroke(width = 2.dp.toPx(), pathEffect = dash)
+            if (loop.size > 1 && (shape == ExcerptShape.Loop || dragging)) {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(transform.toScreenX(loop[0].x), transform.toScreenY(loop[0].y))
+                    for (i in 1 until loop.size) lineTo(transform.toScreenX(loop[i].x), transform.toScreenY(loop[i].y))
+                    if (!dragging) close()
+                }
+                if (!dragging) drawPath(path, ink.accent.copy(alpha = 0.08f))
+                drawPath(path, ink.accent, style = outline)
+                return@Canvas
+            }
             val a = area ?: return@Canvas
             val (o, s) = transform.toView(a)
             drawRect(ink.accent.copy(alpha = 0.08f), o, s)
-            drawRect(
-                ink.accent,
-                o,
-                s,
-                style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 6.dp.toPx()))),
-            )
+            drawRect(ink.accent, o, s, style = outline)
         }
         val a = area
         if (a != null && !dragging && a.width > MIN_EXCERPT && a.height > MIN_EXCERPT) {
@@ -420,24 +454,34 @@ internal fun ExcerptOverlay(
                     .onSizeChanged { menuSize = IntOffset(it.width, it.height) }
                     .testTag("excerptMenu"),
             ) {
-                // Margin A3: Copy, Send to… and Add to collection, and the link the excerpt keeps.
-                Column(Modifier.padding(8.dp)) {
+                // Margin A3: Copy, Send to… and Add to collection, the link the excerpt keeps, and
+                // whether the pen draws a loop or a rectangle.
+                Column(Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).padding(8.dp)) {
                     Row {
                         MenuAction(R.drawable.ic_copy, R.string.doc_copy, "excerptCopy") { onCopy(a); reset() }
                         MenuAction(R.drawable.ic_note, R.string.reader_send_to, "excerptSend") { onSendToNote(a); reset() }
                         MenuAction(R.drawable.ic_grid, R.string.doc_add_to_collection, "excerptCollect") { onCollection(a); reset() }
                         MenuAction(R.drawable.ic_close, R.string.cancel, "excerptCancel") { reset() }
                     }
-                    if (source.isNotEmpty()) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp)) {
-                            androidx.compose.material3.Icon(painterResource(R.drawable.ic_link), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(14.dp))
+                    androidx.compose.material3.HorizontalDivider(color = ink.outline, modifier = Modifier.padding(top = 6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp, end = 2.dp, top = 6.dp, bottom = 2.dp)) {
+                        if (source.isNotEmpty()) {
+                            androidx.compose.material3.Icon(painterResource(R.drawable.ic_link), contentDescription = null, tint = ink.accent, modifier = Modifier.size(14.dp))
                             Text(
                                 stringResource(R.string.reader_excerpt_link, source),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = ink.onSurfaceMuted,
-                                modifier = Modifier.padding(start = 6.dp),
+                                modifier = Modifier.padding(start = 6.dp, end = 8.dp).weight(1f),
                             )
+                        } else {
+                            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                         }
+                        SegmentedTrack(
+                            options = listOf(stringResource(R.string.reader_excerpt_loop), stringResource(R.string.reader_excerpt_rectangle)),
+                            selected = if (shape == ExcerptShape.Loop) 0 else 1,
+                            onSelect = { onShape(if (it == 0) ExcerptShape.Loop else ExcerptShape.Rectangle) },
+                            modifier = Modifier.width(200.dp).testTag("excerptShape"),
+                        )
                     }
                 }
             }

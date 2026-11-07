@@ -42,6 +42,20 @@ import { PdfSession, selectionRects } from './PdfSession';
 import { TextSelection } from './PdfText';
 import { PdfViewController } from './PdfViewController';
 import { inkDialog, inkMenu, inkSheet } from '../design/SheetStyle';
+import { panelAtEnd, WritingHand } from '../common/Onboarding';
+import { cardImageUri } from '../study/CardSide';
+import { i18n } from '@kit.LocalizationKit';
+import {
+  ExcerptEntry,
+  excerptIsFrom,
+  excerptSources,
+  FLASHCARD_FOLDER,
+  flashcardAddition,
+  flashcardDeckName,
+  flashcardDeckPath,
+  flashcardSource,
+  parseExcerptCollection
+} from './ReaderFlow4b';
 
 const SIDEBAR_WIDTH = 300;
 const SEARCH_LIMIT = 500;
@@ -65,6 +79,7 @@ export struct PdfReader {
   @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
+  @StorageProp('inkstead.writingHand') hand: WritingHand = DeviceSettings.writingHand();
   @Prop docPath: string = '';
   /** Page to open at (0-based), -1 for the first page or the handoff position. */
   @Prop initialPage: number = -1;
@@ -121,6 +136,16 @@ export struct PdfReader {
   @State bookmarks: DocBookmark[] = [];
   /** Search scope (Nav A3): 0 whole book, 1 this chapter, 2 my notes. */
   @State searchScope: number = 0;
+  // Margin A3 and A4: how the excerpt pen catches, and the collection of excerpts.
+  @State excerptLoop: boolean = true;
+  @State collectionSheet: boolean = false;
+  @State collection: ExcerptEntry[] = [];
+  @State collectionGrid: boolean = true;
+  // Mark A1: a flashcard from the selection.
+  @State cardSheet: boolean = false;
+  @State cardFront: string = '';
+  @State cardBack: string = '';
+  private cardPage: number = 0;
 
   private session: PdfSession | undefined = undefined;
   private view: PdfViewController = new PdfViewController();
@@ -195,7 +220,8 @@ export struct PdfReader {
         this.formBar()
       }
       Row() {
-        if (this.usesPanel() && this.sidebarOpen && this.loaded) {
+        // Flow 11: the sidebar on the side away from the writing hand.
+        if (this.usesPanel() && this.sidebarOpen && this.loaded && !this.panelAtEnd()) {
           Column() {
             this.sidebar()
           }
@@ -257,12 +283,21 @@ export struct PdfReader {
             }
             .width('100%')
             .height('100%')
-            .alignItems(HorizontalAlign.End)
+            .alignItems(this.panelAtEnd() ? HorizontalAlign.Start : HorizontalAlign.End)
             .hitTestBehavior(HitTestMode.Transparent)
           }
         }
         .layoutWeight(1)
         .height('100%')
+        if (this.usesPanel() && this.sidebarOpen && this.loaded && this.panelAtEnd()) {
+          Divider().vertical(true).color(this.c().outline)
+          Column() {
+            this.sidebar()
+          }
+          .width(SIDEBAR_WIDTH)
+          .height('100%')
+          .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
+        }
       }
       .layoutWeight(1)
       .width('100%')
@@ -301,6 +336,20 @@ export struct PdfReader {
       dragBar: true,
       onDisappear: () => {
         this.exportSheet = false;
+      }
+    }))
+    .bindSheet($$this.collectionSheet, this.collectionSheetContent(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      onDisappear: () => {
+        this.collectionSheet = false;
+      }
+    }))
+    .bindSheet($$this.cardSheet, this.cardSheetContent(), inkSheet({
+      height: SheetSize.MEDIUM,
+      dragBar: true,
+      onDisappear: () => {
+        this.cardSheet = false;
       }
     }))
     .bindSheet($$this.historySheet, this.historySheetContent(), inkSheet({
@@ -474,6 +523,9 @@ export struct PdfReader {
         .id('versionHistory')
       MenuItem({ content: $r('app.string.doc_extra_margin') })
         .onClick(() => this.openMargin())
+      MenuItem({ content: $r('app.string.reader_collection') })
+        .onClick(() => this.openCollection())
+        .id('docCollection')
       MenuItem({ content: $r('app.string.reader_share') })
         .onClick(() => {
           this.exportSheet = true;
@@ -685,6 +737,7 @@ export struct PdfReader {
           this.menuButton($r('app.string.doc_copy'), 'selCopy', () => this.copySelection())
           this.menuButton($r('app.string.doc_add_note'), 'selNote', () => this.highlightWithNote())
           this.menuButton($r('app.string.doc_clip_to_note'), 'selClip', () => this.clipSelection())
+          this.menuButton($r('app.string.reader_flashcard'), 'selFlashcard', () => this.openFlashcard())
           this.menuButton($r('app.string.cancel'), 'selCancel', () => this.dismissPopup(true))
         }
       } else if (this.popup === Popup.Excerpt) {
@@ -694,9 +747,22 @@ export struct PdfReader {
           this.menuButton($r('app.string.doc_add_to_collection'), 'exCollect', () => this.saveExcerpt())
           this.menuButton($r('app.string.cancel'), 'exCancel', () => this.dismissPopup(true))
         }
-        Text($r('app.string.reader_excerpt_link', `${this.title}, p. ${this.excerptPage + 1}`))
-          .fontSize(TypeSize.caption)
-          .fontColor(this.c().onSurfaceMuted)
+        Divider().color(this.c().outline)
+        Row({ space: Spacing.s2 }) {
+          Text($r('app.string.reader_excerpt_link', `${this.title}, p. ${this.excerptPage + 1}`))
+            .fontSize(TypeSize.caption)
+            .fontColor(this.c().onSurfaceMuted)
+            .layoutWeight(1)
+          // Margin A3: whether the pen draws a loop or drags a rectangle.
+          Row({ space: 2 }) {
+            this.shapeChoice($r('app.string.reader_excerpt_loop'), true)
+            this.shapeChoice($r('app.string.reader_excerpt_rectangle'), false)
+          }
+          .padding(3)
+          .borderRadius(Radius.m)
+          .backgroundColor(this.c().surfaceSunken)
+        }
+        .width(360)
       } else if (this.popup === Popup.Highlight) {
         this.colorRow((color: string) => {
           this.editColor = color;
@@ -723,6 +789,206 @@ export struct PdfReader {
     .shadow({ radius: 12, color: '#33000000', offsetY: 4 })
     .position({ x: Math.max(Spacing.s2, this.popupX - 150), y: Math.max(Spacing.s2, this.popupY - 120) })
     .direction(this.layoutRtl ? Direction.Rtl : Direction.Ltr)
+  }
+
+  @Builder
+  shapeChoice(label: Resource, loop: boolean) {
+    Button(label)
+      .fontSize(TypeSize.footnote)
+      .fontColor(this.excerptLoop === loop ? this.c().accent : this.c().onSurface)
+      .backgroundColor(this.excerptLoop === loop ? this.c().surfaceRaised : Color.Transparent)
+      .borderRadius(Radius.s)
+      .height(Size.hitTarget)
+      .accessibilitySelected(this.excerptLoop === loop)
+      .id(loop ? 'exLoop' : 'exRectangle')
+      .onClick(() => {
+        this.excerptLoop = loop;
+        this.view.excerptLoop = loop;
+        this.view.redraw();
+      })
+  }
+
+  // Margin A4: the excerpts "Add to collection" keeps, each with its page.
+
+  @Builder
+  collectionSheetContent() {
+    Column({ space: Spacing.s3 }) {
+      Text($r('app.string.reader_collection'))
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurfaceMuted)
+      Text(excerptNoteTitle(this.docPath))
+        .fontSize(TypeSize.title)
+        .fontWeight(FontWeights.headline)
+        .fontFamily('Inkstead Text')
+        .fontColor(this.c().onSurface)
+        .accessibilityLevel('yes')
+      Row({ space: Spacing.s2 }) {
+        Text($r('app.plural.reader_excerpts', this.collection.length, this.collection.length))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurface)
+          .padding({ left: Spacing.s2, right: Spacing.s2, top: 4, bottom: 4 })
+          .borderRadius(Radius.s)
+          .backgroundColor(this.c().surfaceSunken)
+        Text($r('app.plural.reader_sources', excerptSources(this.collection), excerptSources(this.collection)))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurface)
+          .padding({ left: Spacing.s2, right: Spacing.s2, top: 4, bottom: 4 })
+          .borderRadius(Radius.s)
+          .backgroundColor(this.c().surfaceSunken)
+        Blank()
+        Row({ space: 2 }) {
+          this.viewChoice($r('app.string.reader_grid'), true)
+          this.viewChoice($r('app.string.reader_list'), false)
+        }
+        .padding(3)
+        .borderRadius(Radius.m)
+        .backgroundColor(this.c().surfaceSunken)
+      }
+      .width('100%')
+      if (this.collection.length === 0) {
+        Text($r('app.string.reader_collection_empty'))
+          .fontSize(TypeSize.body)
+          .fontFamily('Inkstead Text')
+          .fontColor(this.c().onSurface)
+      } else {
+        Grid() {
+          ForEach(this.collection, (e: ExcerptEntry, i: number) => {
+            GridItem() {
+              this.excerptCard(e)
+            }
+          }, (e: ExcerptEntry, i: number) => `${i}-${e.image}-${e.page}`)
+        }
+        .columnsTemplate(this.collectionGrid ? '1fr 1fr' : '1fr')
+        .columnsGap(Spacing.s3)
+        .rowsGap(Spacing.s3)
+        .layoutWeight(1)
+      }
+    }
+    .alignItems(HorizontalAlign.Start)
+    .padding(Spacing.s4)
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  viewChoice(label: Resource, grid: boolean) {
+    Button(label)
+      .fontSize(TypeSize.footnote)
+      .fontColor(this.collectionGrid === grid ? this.c().accent : this.c().onSurface)
+      .backgroundColor(this.collectionGrid === grid ? this.c().surfaceRaised : Color.Transparent)
+      .borderRadius(Radius.s)
+      .height(Size.hitTarget)
+      .accessibilitySelected(this.collectionGrid === grid)
+      .onClick(() => {
+        this.collectionGrid = grid;
+      })
+  }
+
+  @Builder
+  excerptCard(e: ExcerptEntry) {
+    Column() {
+      Stack() {
+        if (e.image.length > 0) {
+          Image(cardImageUri(e.image, ''))
+            .objectFit(ImageFit.Contain)
+            .width('100%')
+            .height('100%')
+        } else if (e.quote.length > 0) {
+          Text(`“${e.quote}”`)
+            .fontSize(TypeSize.body)
+            .fontStyle(FontStyle.Italic)
+            .fontFamily('Inkstead Text')
+            .fontColor('#1D1D1D')
+            .maxLines(4)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .padding(Spacing.s3)
+        }
+      }
+      .width('100%')
+      .height(this.collectionGrid ? 120 : 76)
+      .backgroundColor('#FFFFFF')
+      Divider().color(this.c().outline)
+      Column({ space: 4 }) {
+        if (e.quote.length > 0 && e.image.length > 0) {
+          Text(e.quote)
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        Text(e.label)
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .maxLines(1)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .width('100%')
+      .padding(Spacing.s3)
+    }
+    .borderRadius(Radius.l)
+    .border({ width: 1, color: this.c().outline })
+    .backgroundColor(this.c().surfaceRaised)
+    .clip(true)
+    .accessibilityGroup(true)
+    .accessibilityText($r('app.string.reader_source_go', e.label))
+    .enabled(excerptIsFrom(e, this.docPath))
+    .onClick(() => {
+      this.collectionSheet = false;
+      this.view.goToPage(Math.max(0, e.page - 1), 0);
+    })
+  }
+
+  // Mark A1: "Make a flashcard" from the selection, written as the iPad and Android write it.
+
+  @Builder
+  cardSheetContent() {
+    Column({ space: Spacing.s3 }) {
+      Text($r('app.string.reader_make_flashcard'))
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+      Text($r('app.string.reader_card_front'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+      TextArea({ text: this.cardFront, placeholder: $r('app.string.reader_card_question') })
+        .height(72)
+        .onChange((value: string) => {
+          this.cardFront = value;
+        })
+        .id('cardFront')
+      Text($r('app.string.reader_card_back'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+      TextArea({ text: this.cardBack, placeholder: $r('app.string.reader_card_answer') })
+        .height(96)
+        .onChange((value: string) => {
+          this.cardBack = value;
+        })
+        .id('cardBack')
+      Text($r('app.string.reader_card_linked', `${this.title}, p. ${this.cardPage + 1}`))
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+      Row({ space: Spacing.s2 }) {
+        Blank()
+        Button($r('app.string.cancel'))
+          .fontColor(this.c().onSurface)
+          .backgroundColor(Color.Transparent)
+          .onClick(() => {
+            this.cardSheet = false;
+          })
+        Button($r('app.string.reader_add_card'))
+          .enabled(this.cardFront.trim().length > 0 && this.cardBack.trim().length > 0)
+          .backgroundColor(this.c().accent)
+          .fontColor(this.c().onAccent)
+          .id('cardAdd')
+          .onClick(() => this.addFlashcard())
+      }
+      .width('100%')
+    }
+    .alignItems(HorizontalAlign.Start)
+    .padding(Spacing.s4)
+    .width('100%')
   }
 
   @Builder
@@ -1077,6 +1343,77 @@ export struct PdfReader {
     this.penBoxOpen = false;
     this.eraserOpen = false;
     this.dismissPopup(true);
+    if (t === 'excerpt' && this.excerptLoop) {
+      this.toast($r('app.string.reader_excerpt_pen_hint'));
+    }
+  }
+
+  /** Flow 11 (UI-06): the sidebar sits on the side away from the writing hand. */
+  private panelAtEnd(): boolean {
+    let rtl = false;
+    try {
+      rtl = i18n.isRTL(i18n.System.getAppPreferredLanguage());
+    } catch (e) {
+      rtl = false;
+    }
+    return panelAtEnd(this.hand, rtl);
+  }
+
+  /** Margin A4: reads the collection note next to the PDF and shows its excerpts. */
+  private openCollection(): void {
+    const path = joinPath(parentOf(this.docPath), `${excerptNoteTitle(this.docPath)}.md`);
+    let entries: ExcerptEntry[] = [];
+    try {
+      if (LibraryApi.of(getContext(this)).find(path) !== undefined) {
+        entries = parseExcerptCollection(appLibrary(getContext(this)).openNote(path).text(), path);
+      }
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'collection: %{public}s', errorText(e));
+    }
+    this.collection = entries;
+    this.collectionSheet = true;
+  }
+
+  private openFlashcard(): void {
+    const sel = this.selection;
+    if (sel === undefined) {
+      return;
+    }
+    this.cardFront = '';
+    this.cardBack = sel.quote;
+    this.cardPage = this.selectionPage;
+    this.dismissPopup(true);
+    this.cardSheet = true;
+  }
+
+  /** Adds `front::back` and the page link to `Flashcards/<document>.md`. */
+  private addFlashcard(): void {
+    const ctx = getContext(this);
+    try {
+      const api = LibraryApi.of(ctx);
+      if (api.find(FLASHCARD_FOLDER) === undefined) {
+        api.createFolder('', FLASHCARD_FOLDER);
+      }
+      const deck = flashcardDeckName(this.docPath);
+      const file = flashcardDeckPath(this.docPath);
+      const exists = api.find(file) !== undefined;
+      const path = exists ? file : api.createNote(FLASHCARD_FOLDER, deck).path;
+      const note = appLibrary(ctx).openNote(path);
+      const text = exists ? note.text() : '';
+      const add = flashcardAddition(text, deck, this.cardFront, this.cardBack, flashcardSource(this.docPath, this.cardPage));
+      if (text.length === 0) {
+        note.setText(add);
+      } else {
+        note.replace(text.length, 0, add);
+      }
+      note.save();
+      bumpLibrary();
+      this.cardSheet = false;
+      this.toast($r('app.string.reader_card_added', deck));
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'flashcard: %{public}s', errorText(e));
+      this.toast($r('app.string.toast_failed'));
+    }
   }
 
   private setColor(color: string): void {

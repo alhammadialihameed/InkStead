@@ -354,11 +354,12 @@ class PdfSession(
         run({ doc.setFormValue(field.id, value) })
     }
 
-    fun setMargin(pages: Iterable<Int>, fraction: Float) {
+    fun setMargin(pages: Iterable<Int>, fraction: Float, done: () -> Unit = {}) {
         val list = pages.toList()
         run({ notebook.setMargin(list, fraction) }) {
             controller.remoteChanged()
             changed()
+            done()
         }
     }
 

@@ -53,6 +53,7 @@ import editorFlow2Test from './EditorFlow2.test';
 import flow3Test from './Flow3.test';
 import baseFileTest from './BaseFile.test';
 import propertyLineTest from './PropertyLine.test';
+import flow4bTest from './Flow4b.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -108,4 +109,5 @@ export default function testsuite() {
   flow3Test();
   baseFileTest();
   propertyLineTest();
+  flow4bTest();
 }

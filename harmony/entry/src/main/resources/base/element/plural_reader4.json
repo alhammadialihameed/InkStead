@@ -1,0 +1,30 @@
+{
+  "plural": [
+    {
+      "name": "reader_excerpts",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d excerpt"
+        },
+        {
+          "quantity": "other",
+          "value": "%d excerpts"
+        }
+      ]
+    },
+    {
+      "name": "reader_sources",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d source"
+        },
+        {
+          "quantity": "other",
+          "value": "%d sources"
+        }
+      ]
+    }
+  ]
+}

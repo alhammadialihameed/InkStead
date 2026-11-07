@@ -202,6 +202,8 @@ export struct EpubReader {
   @State noteText: string = '';
   @State editColor: string = HIGHLIGHT_COLORS[0];
   @State barsVisible: boolean = true;
+  /** ePub A2: "Tap the middle of the page for controls", for a moment after the bars hide. */
+  @State controlsHint: boolean = false;
   @State bookmarks: DocBookmark[] = [];
   @State landscape: boolean = false;
 
@@ -278,6 +280,8 @@ export struct EpubReader {
       if (this.barsVisible) {
         this.titleBar()
         Divider().color(this.c().outline)
+      } else if (this.loaded) {
+        this.runningHead()
       }
       Row() {
         if (this.usesPanel() && this.sidebarOpen && this.loaded) {
@@ -341,6 +345,23 @@ export struct EpubReader {
           if (this.popup !== Popup.None) {
             this.popupMenu()
           }
+          if (this.controlsHint && !this.barsVisible) {
+            Column() {
+              Blank()
+              Text($r('app.string.reader_controls_hint'))
+                .fontSize(TypeSize.footnote)
+                .fontColor(this.c().onSurface)
+                .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
+                .borderRadius(Radius.full)
+                .backgroundColor(this.c().surface)
+                .border({ width: 1, color: this.c().outline })
+                .margin({ bottom: Spacing.s3 })
+                .id('epubControlsHint')
+            }
+            .width('100%')
+            .height('100%')
+            .hitTestBehavior(HitTestMode.Transparent)
+          }
         }
         .layoutWeight(1)
         .height('100%')
@@ -364,6 +385,37 @@ export struct EpubReader {
     .backgroundColor(this.barsVisible ? this.c().surface : readerThemeColors(this.pageTheme()).background)
     .keyboardShortcut('f', [ModifierKey.CTRL], () => {
       this.searchOpen = true;
+    })
+  }
+
+  /** ePub A2: the book on the leading side and the chapter on the trailing side while the bars are hidden. */
+  @Builder
+  runningHead() {
+    Row({ space: Spacing.s4 }) {
+      Text(this.title)
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+      Text(this.chapterLine())
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .textAlign(TextAlign.End)
+        .layoutWeight(1)
+    }
+    .width('100%')
+    .height(Size.toolbarHeight)
+    .padding({ left: Spacing.s8, right: Spacing.s8 })
+    .backgroundColor(readerThemeColors(this.pageTheme()).background)
+    .accessibilityGroup(true)
+    .accessibilityDescription($r('app.string.reader_show_controls'))
+    .id('epubRunningHead')
+    .onClick(() => {
+      this.barsVisible = true;
+      this.controlsHint = false;
     })
   }
 
@@ -906,6 +958,12 @@ export struct EpubReader {
       this.barsVisible = !this.barsVisible;
       this.textPanel = false;
       this.searchOpen = false;
+      this.controlsHint = !this.barsVisible;
+      if (this.controlsHint) {
+        setTimeout(() => {
+          this.controlsHint = false;
+        }, 3000);
+      }
     };
     this.host.link = (json: string) => {
       const m = JSON.parse(json) as LinkMsg;
