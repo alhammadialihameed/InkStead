@@ -24,6 +24,8 @@ final class EpubReaderModel: EpubNavigatorEvents {
     private(set) var highlights: [DocHighlight] = []
     /// Bookmarked chapters (DOC-08), by href, kept in `Book.epub.md` by the core.
     private(set) var bookmarks: [DocumentBookmark] = []
+    /// "Your outline" (flow 4, Nav A1), by chapter href.
+    var ownOutline: [DocOwnOutlineEntry] = []
     private(set) var failure: String?
     var activeHighlight: DocHighlight?
     var searchQuery = ""
@@ -213,6 +215,7 @@ final class EpubReaderModel: EpubNavigatorEvents {
         self.toc = toc.isEmpty ? ((try? backend.epubTOC()) ?? []) : toc
         self.positionCount = positionCount
         isRightToLeft = rightToLeft
+        reloadOwnOutline()
         navigator?.show(highlights)
     }
 
@@ -385,6 +388,7 @@ final class EpubReaderModel: EpubNavigatorEvents {
 
     func pullRemoteChanges() {
         bookmarks = backend.bookmarks().filter { $0.href != nil }
+        reloadOwnOutline()
         reloadHighlights()
     }
 }
@@ -1045,14 +1049,14 @@ struct EpubContentsPanel: View {
                 ForEach(model.toc) { item in
                     chapterRow(item, number: numbers[item.index], isCurrent: item.index == current)
                 }
+                if model.toc.isEmpty {
+                    ContentUnavailableView("No contents", systemImage: "list.bullet.indent")
+                }
+                // Nav A1: your own outline, by chapter.
+                OwnOutlineSection(model: model, onPicked: onClose)
             }
             .padding(.horizontal, Tokens.Spacing.s3)
             .padding(.bottom, Tokens.Spacing.s4)
-        }
-        .overlay {
-            if model.toc.isEmpty {
-                ContentUnavailableView("No contents", systemImage: "list.bullet.indent")
-            }
         }
     }
 

@@ -164,8 +164,46 @@ final class CoreDocumentBackend: DocumentBackend {
         ))
     }
 
+    func addAnnotation(kind: DocMarkKind, page: Int?, rects: [CGRect], cfi: String?, quote: String, color: String,
+                       note: String) throws -> DocHighlight {
+        var mark = try DocHighlight(document.addAnnotation(
+            kind: kind.rawValue, page: page.map { u32($0) }, rects: rects.map(\.docRect), cfi: cfi, quote: quote,
+            color: color, note: note
+        ))
+        mark.kind = kind
+        return mark
+    }
+
     func updateHighlight(id: String, color: String, note: String) throws {
         try document.updateHighlight(id: id, color: color, note: note)
+    }
+
+    func ownOutline() -> [DocOwnOutlineEntry] {
+        document.ownOutline().map {
+            DocOwnOutlineEntry(id: $0.id, title: $0.title, level: Int($0.level), page: $0.page.map { Int($0) }, href: $0.href,
+                               createdMs: $0.createdMs)
+        }
+    }
+
+    func setOwnOutlineEntry(id: String?, title: String, level: Int, page: Int?, href: String?) throws -> String {
+        try document.setOwnOutlineEntry(id: id, title: title, level: UInt8(clamping: min(max(level, 1), 6)),
+                                        page: page.map { u32($0) }, href: href)
+    }
+
+    func removeOwnOutlineEntry(id: String) throws {
+        try document.removeOwnOutlineEntry(id: id)
+    }
+
+    func insertPageAfter(_ page: Int, paper: String) throws -> String {
+        try document.insertPageAfter(page: u32(page), paper: paper)
+    }
+
+    func readingOrder() -> [DocReadingPage] {
+        document.readingOrder().map { DocReadingPage(pdfPage: $0.pdfPage.map { Int($0) }, inkPage: $0.inkPage) }
+    }
+
+    func deleteInsertedPage(_ inkPage: String) throws {
+        try document.deleteInsertedPage(inkPage: inkPage)
     }
 
     func deleteHighlight(id: String) throws {

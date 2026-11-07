@@ -42,6 +42,12 @@ struct DocOutlineItem: Identifiable, Hashable {
     var id: Int { index }
 }
 
+/// How a marked passage is drawn (flow 4, Mark A1): the core's annotation
+/// kinds.
+enum DocMarkKind: String, Hashable, CaseIterable {
+    case highlight, underline, strikethrough, note
+}
+
 /// A text highlight on a PDF page (rects) or in an EPUB (cfi).
 struct DocHighlight: Identifiable, Hashable {
     var id: String
@@ -53,6 +59,9 @@ struct DocHighlight: Identifiable, Hashable {
     var color: String
     var note: String
     var createdMs: Int64
+    /// Highlight, underline or strikethrough. The core's records do not
+    /// carry it; the reader reads it from the anchors in `File.pdf.md`.
+    var kind: DocMarkKind = .highlight
 
     /// The area to hit test and scroll to.
     var bounds: CGRect { InkGeometry.union(rects) }
@@ -67,6 +76,32 @@ struct DocumentBookmark: Identifiable, Hashable {
     var href: String?
     var title: String
     var createdMs: Int64
+}
+
+/// A heading of the reader's own outline ("Your outline", flow 4 Nav A1),
+/// beside the book's contents; it syncs with the file.
+struct DocOwnOutlineEntry: Identifiable, Hashable {
+    var id: String
+    var title: String
+    /// 1 for a top heading, up to 6.
+    var level: Int
+    /// PDF: the page, from 0.
+    var page: Int?
+    /// EPUB: the chapter href.
+    var href: String?
+    var createdMs: Int64
+}
+
+/// A page in reading order: a PDF page, or a page inserted after one
+/// ("Insert page after", flow 4 Nav A2). An inserted page lives only in the
+/// companion notebook; the PDF file stays the same.
+struct DocReadingPage: Hashable {
+    /// The PDF page, from 0; nil for an inserted page.
+    var pdfPage: Int?
+    /// Its ink page id, when it has one (always for an inserted page).
+    var inkPage: String?
+
+    var isInserted: Bool { pdfPage == nil }
 }
 
 /// One line of text in reading order, with a rectangle per character run.
@@ -234,8 +269,24 @@ protocol DocumentBackend: AnyObject {
     func setMargin(_ page: Int, width: CGFloat) throws
     func highlights() throws -> [DocHighlight]
     func addHighlight(page: Int?, rects: [CGRect], cfi: String?, quote: String, color: String, note: String) throws -> DocHighlight
+    /// Like `addHighlight` with a kind (Underline and Strikethrough, Mark A1).
+    func addAnnotation(kind: DocMarkKind, page: Int?, rects: [CGRect], cfi: String?, quote: String, color: String,
+                       note: String) throws -> DocHighlight
     func updateHighlight(id: String, color: String, note: String) throws
     func deleteHighlight(id: String) throws
+    /// "Your outline": the reader's own headings, in page order.
+    func ownOutline() -> [DocOwnOutlineEntry]
+    /// Adds a heading (`id` nil) or renames and moves one; returns its id.
+    @discardableResult
+    func setOwnOutlineEntry(id: String?, title: String, level: Int, page: Int?, href: String?) throws -> String
+    func removeOwnOutlineEntry(id: String) throws
+    /// "Insert page after": a page of your own after PDF page `page`, with a
+    /// built-in paper (`blank`, `lined`, `dotted`, `grid`). Returns its ink page id.
+    func insertPageAfter(_ page: Int, paper: String) throws -> String
+    /// PDF pages and inserted pages in reading order.
+    func readingOrder() -> [DocReadingPage]
+    /// Removes an inserted page; PDF pages cannot be removed.
+    func deleteInsertedPage(_ inkPage: String) throws
     func bookmarks() -> [DocumentBookmark]
     /// Returns the new bookmark's id.
     @discardableResult func addBookmark(page: Int?, href: String?, title: String) throws -> String

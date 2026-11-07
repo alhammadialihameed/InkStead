@@ -236,6 +236,11 @@ struct PDFReaderView: View {
             PDFReaderRepresentable(model: model, startPage: startPage)
                 .ignoresSafeArea(edges: .bottom)
                 .accessibilityIdentifier("pdf.pages")
+            // Main: a page inserted after a PDF page, over the PDF.
+            if let id = model.insertedPageShown {
+                InsertedPageView(model: model, id: id)
+                    .transition(.inkFade)
+            }
             if model.textSelection != nil {
                 GeometryReader { proxy in
                     SelectionMenu(
@@ -281,7 +286,7 @@ struct PDFReaderView: View {
                     // Margin A2: what pulling the edge does.
                     HintBar(text: Text("Pull any page edge to make room for notes. Pull it back to remove the margin."), symbol: "hand.raised")
                         .transition(.inkFade)
-                } else if model.textSelection == nil, model.tool != .select {
+                } else if model.textSelection == nil, model.tool != .select, model.insertedPageShown == nil {
                     if model.tool == .excerpt, model.excerptArea == nil {
                         HintBar(text: Text("Draw a loop around a formula, figure or sentence"))
                     } else if model.tool == .lasso, model.lassoSelection == nil {
