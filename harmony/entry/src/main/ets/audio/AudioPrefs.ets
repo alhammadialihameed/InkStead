@@ -66,4 +66,9 @@ export class AudioPrefs {
   static speed(): number {
     return AudioPrefs.read('audio.speed', 1);
   }
+
+  /** Skip silence in the player's options (flow 5), off until turned on. */
+  static skipSilence(): boolean {
+    return AudioPrefs.read('audio.skipSilence', 0) === 1;
+  }
 }

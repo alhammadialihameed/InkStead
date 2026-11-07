@@ -87,13 +87,15 @@ import {
 import { DisplaySettings } from '../common/DisplaySettings';
 import { EraserPanel, PenBox, ToolTray } from './ToolTray';
 import { AudioRecorder } from '../audio/AudioRecorder';
-import { convertToAac, hasAudioDecoder } from '../audio/AudioDecoder';
-import { convertedPath, keptAsIs } from '../audio/AudioDecodeModel';
+import { convertToAac, hasAudioDecoder, peaksLoader } from '../audio/AudioDecoder';
+import { convertedPath, keptAsIs, placeholderBars } from '../audio/AudioDecodeModel';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from '../speech/SpeechCenter';
 import { recordingAudioPath } from '../speech/SpeechModel';
 import { AudioPlayer } from '../audio/AudioPlayer';
 import { RecordingCapsule } from '../audio/RecordingCapsule';
 import { AudioPanel } from '../audio/AudioPanel';
+import { PlayerCapsule } from '../audio/PlayerCapsule';
+import { TranscriptView } from '../speech/TranscriptView';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import {
   audioTimeLink,
@@ -101,7 +103,13 @@ import {
   DEFAULT_LEAD_IN_S,
   defaultReplay,
   followPage,
-  leadInMs
+  leadInMs,
+  markTimes,
+  mmss,
+  shrinkBars,
+  silentSpans,
+  skipSilenceTarget,
+  TimeSpan
 } from '../audio/AudioModel';
 import { formatDateTime, lastSegment } from '../common/Format';
 import { cleanPresetName, folderOf, movePreset, paperSizeName } from './EditorFlow2';
@@ -126,6 +134,11 @@ const CHECKBOX_SIZE_PT = 18;
 const MY_STICKERS = 'my-stickers';
 /** The audio panel's width in vp, on the right side of the editor. */
 const AUDIO_PANEL_WIDTH = 360;
+/** The transcript beside the page (flow 5). */
+const TRANSCRIPT_PANEL_WIDTH = 420;
+/** Bars on the capsule's waveform, and the finer levels Skip silence reads. */
+const WAVE_BARS = 48;
+const SILENCE_BARS = 400;
 /** The flashcard panel beside the page on a tablet. */
 const CARD_PANEL_WIDTH = 340;
 
@@ -286,6 +299,16 @@ export struct NotebookEditor {
   @State leadInS: number = DEFAULT_LEAD_IN_S;
   /** Bumped when the recorder or player refreshes, to re-render the audio UI. */
   @State audioRev: number = 0;
+  /** Flow 5: the audio capsule under the title bar, or its pill when hidden. */
+  @State playerShown: boolean = true;
+  /** Flow 5: the transcript beside the page. */
+  @State transcriptOpen: boolean = false;
+  /** Skip silence in the player's options (flow 5, Main). */
+  @State skipSilence: boolean = false;
+  /** The selected recording's waveform: its real levels once read, placeholders until then. */
+  @State waveBars: number[] = [];
+  private waveRec: string = '';
+  private silences: TimeSpan[] = [];
 
   private paperPageId: string = '';
   private templates: string[] = builtinTemplates();
@@ -437,6 +460,7 @@ export struct NotebookEditor {
     player.onState = () => this.onPlayerState();
     player.onError = (message: string) => this.toast(message);
     player.setSpeed(AudioPrefs.speed());
+    this.skipSilence = AudioPrefs.skipSilence();
     this.player = player;
 
     this.reloadRecordings();
@@ -468,6 +492,7 @@ export struct NotebookEditor {
     if (this.selectedRec.length === 0 && this.recordings.length > 0) {
       this.selectedRec = this.recordings[0].id;
     }
+    this.loadWave();
   }
 
   private onPlayerState(): void {
@@ -479,6 +504,13 @@ export struct NotebookEditor {
     this.audioPositionMs = p.positionMs;
     this.audioDurationMs = p.durationMs;
     this.audioSpeed = p.speed;
+    // Skip silence: past a silent stretch the waveform's levels show (flow 5).
+    if (p.playing && this.skipSilence && this.silences.length > 0) {
+      const to = skipSilenceTarget(this.silences, p.positionMs);
+      if (to >= 0) {
+        p.seek(to);
+      }
+    }
     // The dry layer follows the position while a recording plays (AUD-03).
     if (p.playing && p.currentRec.length > 0 && this.replay.mode !== 'off') {
       this.canvasRev++;
@@ -587,7 +619,7 @@ export struct NotebookEditor {
 
   /** A finger tap with the panel open: find a stamped stroke and play from its moment (AUD-02). */
   private onAudioTap(x: number, y: number): void {
-    if (!this.audioPanelOpen || this.controller === undefined) {
+    if (!this.audioActive() || this.controller === undefined) {
       return;
     }
     const hit = this.audioHitAt(x, y);
@@ -598,7 +630,7 @@ export struct NotebookEditor {
 
   /** A finger long press: show the "Play from here / Copy time link" menu. */
   private onAudioLongPress(x: number, y: number): void {
-    if (!this.audioPanelOpen || this.controller === undefined) {
+    if (!this.audioActive() || this.controller === undefined) {
       return;
     }
     const hit = this.audioHitAt(x, y);
@@ -656,6 +688,7 @@ export struct NotebookEditor {
     try {
       const path = book.audioPath(rec);
       this.selectedRec = rec;
+      this.loadWave();
       this.moments = book.recordingMoments(rec);
       this.player.open(path, rec, info.title, context).then(() => {
         this.player?.seek(atMs);
@@ -872,6 +905,7 @@ export struct NotebookEditor {
     try {
       const path = book.audioPath(rec);
       this.selectedRec = rec;
+      this.loadWave();
       this.moments = book.recordingMoments(rec);
       this.player.open(path, rec, info.title, context).then(() => {
         const saved = this.lastPosition(rec);
@@ -889,10 +923,179 @@ export struct NotebookEditor {
     if (this.audioPanelOpen) {
       this.reloadRecordings();
       this.refreshStamped();
-    } else {
+    } else if (!this.audioActive()) {
       this.stampedIds = [];
       this.closeAudioMenu();
     }
+  }
+
+  /** Taps on recorded ink play it while the recordings panel or the capsule is out (flow 5). */
+  private audioActive(): boolean {
+    return this.audioPanelOpen || (this.playerShown && this.recordings.length > 0 && !this.recording);
+  }
+
+  /** Reads the selected recording's levels once, for the waveform and Skip silence. */
+  private loadWave(): void {
+    const rec = this.recordings.find((r: RecordingInfo) => r.id === this.selectedRec);
+    if (rec === undefined || this.waveRec === rec.id) {
+      return;
+    }
+    this.waveRec = rec.id;
+    this.waveBars = placeholderBars(rec.id, WAVE_BARS);
+    this.silences = [];
+    const loader = peaksLoader();
+    if (loader === null || this.notebookPath.length === 0) {
+      return;
+    }
+    const id = rec.id;
+    const duration = rec.durationMs;
+    let path = '';
+    try {
+      path = this.controller?.notebook?.audioPath(id) ?? '';
+    } catch (e) {
+      path = '';
+    }
+    if (path.length === 0) {
+      return;
+    }
+    loader(path, SILENCE_BARS).then((levels: number[]) => {
+      if (this.waveRec !== id || levels.length === 0) {
+        return;
+      }
+      this.waveBars = shrinkBars(levels, WAVE_BARS);
+      this.silences = silentSpans(levels, duration);
+    }).catch(() => {
+      // The placeholders stay; Skip silence has nothing to skip.
+    });
+  }
+
+  private setSkipSilence(on: boolean): void {
+    this.skipSilence = on;
+    AudioPrefs.set('audio.skipSilence', on ? 1 : 0);
+  }
+
+  /** The audio capsule under the title bar, or the pill that shows it again (flow 5). */
+  @Builder
+  playerOverlay() {
+    if (this.playerShown) {
+      PlayerCapsule({
+        title: this.selectedTitle(),
+        playing: this.audioPlaying,
+        positionMs: this.audioPositionMs,
+        durationMs: this.audioDurationMs > 0 ? this.audioDurationMs : this.selectedDuration(),
+        speed: this.audioSpeed,
+        skipMs: AudioPrefs.skipMs(),
+        bars: this.waveBars,
+        marks: this.selectedMarks(),
+        replay: this.replay,
+        skipSilence: this.skipSilence,
+        onTogglePlay: () => this.capsulePlay(),
+        onSkip: (deltaMs: number) => this.skip(deltaMs),
+        onSeek: (ms: number) => this.capsuleSeek(ms),
+        onSpeed: (speed: number) => this.setSpeed(speed),
+        onTitle: () => this.toggleAudioPanel(),
+        onHide: () => {
+          this.playerShown = false;
+          this.stampedIds = this.audioPanelOpen ? this.stampedIds : [];
+        },
+        onReplayMode: (mode: ReplayMode) => this.setReplayMode(mode),
+        onFollowPage: (on: boolean) => this.setFollowPage(on),
+        onSkipSilence: (on: boolean) => this.setSkipSilence(on)
+      })
+    } else {
+      Row({ space: 8 }) {
+        Stack() {
+          InkIcon({ path: this.audioPlaying ? IconPaths.pause : IconPaths.play, color: this.c().accent, iconSize: 14 })
+        }
+        .width(26)
+        .height(26)
+        .borderRadius(13)
+        .backgroundColor(this.c().accentContainer)
+        Text(`${this.selectedTitle()} · ${mmss(this.audioPositionMs)} / ${mmss(this.selectedDuration())}`)
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.title)
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .constraintSize({ maxWidth: 360 })
+      }
+      .height(36)
+      .padding({ left: 6, right: 14 })
+      .borderRadius(18)
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: 1, color: this.c().outline })
+      .accessibilityText($r('app.string.audio_show_player'))
+      .id('showPlayer')
+      .onClick(() => {
+        this.playerShown = true;
+        this.refreshStamped();
+      })
+    }
+  }
+
+  /** Play or pause; the first press loads the selected recording where it left off. */
+  private capsulePlay(): void {
+    if (this.player !== undefined && this.player.isLoaded()) {
+      this.togglePlay();
+      return;
+    }
+    const rec = this.selectedRec;
+    if (rec.length > 0) {
+      const saved = this.lastPosition(rec);
+      this.openRecording(rec, saved !== null && saved > 0 ? saved : 0);
+    }
+  }
+
+  private capsuleSeek(ms: number): void {
+    if (this.player !== undefined && this.player.isLoaded()) {
+      this.seek(ms);
+    } else if (this.selectedRec.length > 0) {
+      this.openRecording(this.selectedRec, ms);
+    }
+  }
+
+  private selectedInfo(): RecordingInfo | undefined {
+    return this.recordings.find((r: RecordingInfo) => r.id === this.selectedRec);
+  }
+
+  private selectedTitle(): string {
+    const r = this.selectedInfo();
+    return r === undefined ? '' : r.title;
+  }
+
+  private selectedDuration(): number {
+    const r = this.selectedInfo();
+    return r === undefined ? 0 : r.durationMs;
+  }
+
+  private selectedMarks(): number[] {
+    const r = this.selectedInfo();
+    return r === undefined ? [] : markTimes(r.events);
+  }
+
+  /** The transcript beside the page (flow 5, Transcript A1): header, speakers, passages. */
+  @Builder
+  transcriptPanel() {
+    Scroll() {
+      TranscriptView({
+        audioPath: this.selectedInfo() === undefined || this.notebookPath.length === 0 ? '' :
+          recordingAudioPath(this.notebookPath, (this.selectedInfo() as RecordingInfo).file),
+        positionMs: this.audioPositionMs,
+        playing: this.audioPlaying,
+        panel: true,
+        marks: this.selectedMarks(),
+        onSeek: (ms: number) => this.capsuleSeek(ms),
+        onClose: () => {
+          this.transcriptOpen = false;
+        }
+      })
+        .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s4 })
+    }
+    .width(TRANSCRIPT_PANEL_WIDTH)
+    .height('100%')
+    .align(Alignment.Top)
+    .backgroundColor(this.c().surface)
+    .id('transcriptPanel')
   }
 
   private refreshStamped(): void {
@@ -968,7 +1171,7 @@ export struct NotebookEditor {
                 replayRec: this.selectedRec,
                 replayMs: this.audioPositionMs,
                 replaySettings: this.replay,
-                stampedIds: this.audioPanelOpen ? this.stampedIds : []
+                stampedIds: this.audioActive() ? this.stampedIds : []
               })
             } else {
               Text($r('app.string.notebook_open_failed'))
@@ -1014,6 +1217,18 @@ export struct NotebookEditor {
                   this.backIndex = -1;
                   this.controller?.openPageAt(i);
                 })
+            }
+
+            // Flow 5: the audio capsule under the title bar, at the top of the page.
+            if (this.hasAudio() && this.recordings.length > 0 && !this.recording && !this.focus && !this.readMode) {
+              Column() {
+                this.playerOverlay()
+              }
+              .width('100%')
+              .alignItems(HorizontalAlign.Center)
+              .padding({ left: Spacing.s4, right: Spacing.s4, top: 8 })
+              .position({ x: 0, y: 0 })
+              .zIndex(3)
             }
 
             // Flow 6, Tape A2: with the tape out, the page's strips and what to do with them.
@@ -1074,6 +1289,11 @@ export struct NotebookEditor {
           .onAreaChange((oldArea: Area, newArea: Area) => {
             this.viewW = newArea.width as number;
           })
+
+          if (this.transcriptOpen && this.recordings.length > 0 && this.breakpoint !== Breakpoints.SM) {
+            Divider().vertical(true).color(this.c().outline)
+            this.transcriptPanel()
+          }
 
           if (this.audioPanelOpen) {
             Divider().vertical(true).color(this.c().outline)
@@ -1520,6 +1740,12 @@ export struct NotebookEditor {
         .backgroundColor(this.c().surfaceSunken)
         if (this.hasAudio()) {
           this.barButton(IconPaths.waveform, $r('app.string.audio_panel_title'), 'audioPanel', () => this.toggleAudioPanel())
+        }
+        // Flow 5: the transcript opens beside the page from the title bar, as on Android.
+        if (this.hasAudio() && this.recordings.length > 0 && this.breakpoint !== Breakpoints.SM) {
+          this.barButton(IconPaths.transcript, $r('app.string.transcript_title'), 'transcriptButton', () => {
+            this.transcriptOpen = !this.transcriptOpen;
+          })
         }
         Divider().vertical(true).height(24).color(this.c().outline).margin({ left: Spacing.s1, right: Spacing.s1 })
       }
@@ -2945,6 +3171,9 @@ export struct NotebookEditor {
     if (id === 'audioPanel') {
       return this.audioPanelOpen;
     }
+    if (id === 'transcriptButton') {
+      return this.transcriptOpen;
+    }
     return id === 'bookmark' && this.isBookmarked();
   }
 
@@ -3204,7 +3433,7 @@ export struct NotebookEditor {
       // M8: other people in a shared library see who is on which page.
       CollabCenter.view(this.notebookPath, page.id);
       this.reportPageTurn();
-      if (this.audioPanelOpen) {
+      if (this.audioActive()) {
         this.refreshStamped();
       }
       if (this.backIndex === this.pageIndex) {

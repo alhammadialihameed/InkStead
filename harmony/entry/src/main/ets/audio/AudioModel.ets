@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import inkstead, { PageMoment, ReplayMode, ReplaySettings, TimeLink } from 'libinkstead_ohos.so';
+import inkstead, { PageMoment, RecordingEvent, ReplayMode, ReplaySettings, TimeLink } from 'libinkstead_ohos.so';
 
 // Pure helpers and the small bridge over the core's free audio functions (AUD-01 to AUD-06).
 // Everything here is arithmetic or string work so the whole file runs in the local unit tests,
@@ -151,4 +151,95 @@ export function peakOf(samples: Int16Array): number {
     }
   }
   return peak / 32768;
+}
+
+/** A stretch of a recording, in milliseconds. */
+export class TimeSpan {
+  fromMs: number;
+  toMs: number;
+
+  constructor(fromMs: number, toMs: number) {
+    this.fromMs = fromMs;
+    this.toMs = toMs;
+  }
+}
+
+/** Below this share of the loudest bar a stretch counts as silent (Skip silence, flow 5). */
+export const SILENCE_LEVEL = 0.06;
+/** Silence shorter than this is a pause in speech and is kept. */
+export const SILENCE_MIN_MS = 1200;
+/** A little of each silence is kept so words are not clipped. */
+export const SILENCE_KEEP_MS = 250;
+
+/**
+ * The silent stretches of a recording from its waveform bars (the levels the app reads for the
+ * waveform): runs of bars under SILENCE_LEVEL of the loudest one that last SILENCE_MIN_MS or more,
+ * each shortened by SILENCE_KEEP_MS at both ends.
+ */
+export function silentSpans(bars: number[], durationMs: number): TimeSpan[] {
+  const out: TimeSpan[] = [];
+  if (bars.length === 0 || durationMs <= 0) {
+    return out;
+  }
+  const loudest = Math.max(...bars);
+  if (loudest <= 0) {
+    return out;
+  }
+  const step = durationMs / bars.length;
+  let start = -1;
+  for (let i = 0; i <= bars.length; i++) {
+    const quiet = i < bars.length && bars[i] / loudest < SILENCE_LEVEL;
+    if (quiet && start < 0) {
+      start = i;
+    } else if (!quiet && start >= 0) {
+      const from = start * step + SILENCE_KEEP_MS;
+      const to = Math.min(durationMs, i * step) - SILENCE_KEEP_MS;
+      if (to - from >= SILENCE_MIN_MS - 2 * SILENCE_KEEP_MS) {
+        out.push(new TimeSpan(Math.round(from), Math.round(to)));
+      }
+      start = -1;
+    }
+  }
+  return out;
+}
+
+/** Where to jump when playback at `positionMs` is inside a silent stretch, or -1. */
+export function skipSilenceTarget(spans: TimeSpan[], positionMs: number): number {
+  for (const s of spans) {
+    if (positionMs >= s.fromMs && positionMs < s.toMs - 100) {
+      return s.toMs;
+    }
+  }
+  return -1;
+}
+
+/** `count` bars from `bars`, each the loudest of its share, for a narrower waveform. */
+export function shrinkBars(bars: number[], count: number): number[] {
+  if (bars.length <= count) {
+    return bars;
+  }
+  const out: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const a = Math.floor(i * bars.length / count);
+    const b = Math.max(a + 1, Math.floor((i + 1) * bars.length / count));
+    out.push(Math.max(...bars.slice(a, b)));
+  }
+  return out;
+}
+
+/** The marked moments' times in order; the first is "Marked moment 1" (flow 5, Main). */
+export function markTimes(events: RecordingEvent[]): number[] {
+  return events.filter((e: RecordingEvent) => e.kind === 'marker').map((e: RecordingEvent) => e.atMs)
+    .sort((a: number, b: number) => a - b);
+}
+
+/** The numbers (from 1) of the marks in `fromMs` until `toMs`, for one transcript passage. */
+export function markNumbersBetween(times: number[], fromMs: number, toMs: number): number[] {
+  const out: number[] = [];
+  times.forEach((t: number, i: number) => {
+    if (t >= fromMs && t < toMs) {
+      out.push(i + 1);
+    }
+  });
+  return out;
 }

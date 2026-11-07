@@ -1,0 +1,92 @@
+{
+  "string": [
+    {
+      "name": "audio_options",
+      "value": "خيارات التشغيل"
+    },
+    {
+      "name": "audio_hide_player",
+      "value": "إخفاء المشغّل"
+    },
+    {
+      "name": "audio_show_player",
+      "value": "إظهار المشغّل"
+    },
+    {
+      "name": "audio_show_ink",
+      "value": "عرض الحبر أثناء التشغيل"
+    },
+    {
+      "name": "audio_hint_follow",
+      "value": "تضيء الخطوط المكتوبة في آخر 3 ثوانٍ."
+    },
+    {
+      "name": "audio_hint_dim",
+      "value": "الحبر الذي لم تكن قد كتبته بعد باهت."
+    },
+    {
+      "name": "audio_hint_build",
+      "value": "يظهر فقط الحبر المكتوب حتى الآن، وتمتلئ الصفحة تدريجيًا."
+    },
+    {
+      "name": "audio_hint_off",
+      "value": "صوت فقط، وتبقى الصفحة كما هي."
+    },
+    {
+      "name": "audio_skip_silence",
+      "value": "تخطي الصمت"
+    },
+    {
+      "name": "audio_position",
+      "value": "الموضع"
+    },
+    {
+      "name": "audio_mark_at",
+      "value": "لحظة معلَّمة %d عند %s"
+    },
+    {
+      "name": "transcript_close",
+      "value": "إغلاق النص المفرّغ"
+    },
+    {
+      "name": "transcript_made",
+      "value": "على هذا الجهاز · %s · %s"
+    },
+    {
+      "name": "transcript_still",
+      "value": "ما زال التفريغ جاريًا، جاهز %s"
+    },
+    {
+      "name": "transcript_speakers",
+      "value": "المتحدثون"
+    },
+    {
+      "name": "transcript_tap_to_name",
+      "value": "انقر للتسمية"
+    },
+    {
+      "name": "transcript_name_speaker",
+      "value": "سمِّ هذا المتحدث"
+    },
+    {
+      "name": "transcript_speaker_name",
+      "value": "اسم المتحدث"
+    },
+    {
+      "name": "transcript_suggest_teacher",
+      "value": "المعلّم"
+    },
+    {
+      "name": "transcript_suggest_me",
+      "value": "أنا"
+    },
+    {
+      "name": "transcript_suggest_guest",
+      "value": "ضيف"
+    },
+    {
+      "name": "transcript_speaker_talks",
+      "value": "يتحدث %s في %s من هذا التسجيل."
+    }
+  ]
+}

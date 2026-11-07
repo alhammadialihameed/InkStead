@@ -1,0 +1,30 @@
+{
+  "plural": [
+    {
+      "name": "transcript_parts",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d deel"
+        },
+        {
+          "quantity": "other",
+          "value": "%d delen"
+        }
+      ]
+    },
+    {
+      "name": "transcript_rename_all",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Alle %d hernoemen"
+        },
+        {
+          "quantity": "other",
+          "value": "Alle %d hernoemen"
+        }
+      ]
+    }
+  ]
+}
