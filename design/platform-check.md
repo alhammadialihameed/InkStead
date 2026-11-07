@@ -300,6 +300,21 @@ built what round 5 left that the apps can do without the core.
 | Flashcard (flow 4, Mark A1) | iPad only. | Android and HarmonyOS too: "Make a flashcard" with Front, Back and "Linked to …" writes `front::back` with a link to the page into `Flashcards/<file>.md`. |
 | ePub running head (flow 4, ePub A2) | iPad only. | Android and HarmonyOS too: a tap in the middle hides the bars and leaves the book and chapter with "Tap the middle of the page for controls". |
 
+## Made the same in round 14 (flow 5)
+
+Laid all of flow 5 next to its prototype again, with search inside a notebook and the handwriting hits of the
+search boards for the first time, and closed what round 5 left that the apps can do without the core.
+
+| Area | Was | Now |
+|---|---|---|
+| Handwriting search (iPad) | The iPad never ran the core's handwriting recognition for search, so handwriting was never found and search said pages were still being recognized. | Opening the find bar reads the notebook's unread pages on the device ("Reading handwriting…") and searches again. |
+| Search inside a notebook (flow 5, Main, Search A3) | A sheet (iPad) or a side list (Android). | The bar under the title bar: the field, "2 of 7" with previous and next, Ink / Ink and audio (when the notebook has recordings) and Done, opened from a magnifier beside Transcript; a yellow match count on each page in the strip (and the iPad's Pages panel); placed words on the highlighter yellow, the current one ringed in the accent; with Ink and audio the passages that said the words as yellow marks on the waveform, or "Said N times · Tap a mark to hear it" when the player is hidden. iPad and Android. |
+| Handwriting hits (flow 5, Search A1) | Recognized words as text. | A strip of the ink with the word on yellow and ringed, beside "Handwriting, p. N", where the word's place is known; otherwise the words with why they are text. Android no longer boxes the whole page for a word without a place. iPad and Android. |
+| Player (flow 5, Main) | No Skip silence; HarmonyOS had no waveform player. | Skip silence in the player's options on all three (iPad and HarmonyOS from the recording's levels, Android with the player's own silence skipping). HarmonyOS has the capsule player with a waveform from real levels, speed, options and Hide. |
+| Marked moments (flow 5) | Unnumbered on the waveform. | Numbered on the recording card, the waveform (with spoken labels) and as red flags on transcript passages. |
+| Lassoed ink (flow 5, Main) | "Written at" only on Android; iPad had no Select strokes or Make flashcard. | "Said at 0:12, 0:37" from the passages said while the ink was written, else "Written at", with Play this part (iPad and Android); the iPad stroke menu has Select strokes and Make flashcard. |
+| Transcript (flow 5, Transcript A1, A4) | HarmonyOS had no side panel or speaker dialog; Android squeezed the second speaker chip; the iPad title bar overflowed with the transcript open. | HarmonyOS has the 420 vp panel with speaker chips and "Name this speaker" with Rename all; Android's chips fit; the iPad's narrow title bar keeps Back, the title and More. |
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -401,11 +416,14 @@ one can take them flow by flow.
   saved preview, so typed text boxes may be missing, and pages of locked notebooks are not drawn there ("This page
   can't be shown here."). HarmonyOS was built and tested with hypium only; no Arabic or largest-text screens of
   this round on Android, and only the light theme on the iPad.
-- **Recording and search** (flow 5): handwriting hits show the recognized words, not a picture of the ink with
-  the word boxed; the transcript with real words is unseen until the signed model list is published (the
-  `speech-models` release returns 404, so no model can be downloaded); Skip silence, the "Said at" chip and
-  numbered marked moments are not built; on the iPad Select strokes and Make flashcard are not in the stroke
-  menu; HarmonyOS has no waveform player, transcript side panel or speaker dialog.
+- **Recording and search** (flow 5): the transcript with real words is unseen until the signed model list is
+  published (the `speech-models` release returns 404, so no model can be downloaded), so the spoken search marks,
+  "Said at" with passages and the transcript flags are checked by unit tests only; global search finds handwriting
+  only on pages that were read (the iPad reads a notebook's pages when its find bar opens; a background queue for
+  the whole library is not built); Android boxes a word only when the core can give it its own strokes, which ML
+  Kit's whole-page reading rarely allows; Android shows the "waiting for a speech model" card beside a finished
+  transcript while a job is queued; HarmonyOS has no find bar, ink hits or "Said at", and none of its new player,
+  panel or dialog was seen on a device.
 - **PDF and ePub** (flow 4): Underline and Strikethrough in the selection menu need a highlight style in the core;
   the fifth highlight color is still orange where the boards show purple (each highlight stores its color and the
   core writes "orange" into the notes file, so purple would change stored data); "Your outline" and "Insert page
