@@ -244,6 +244,28 @@
         }
       }
     },
+    "Ink strokes: %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ink strokes: %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inktstreken: %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ضربات الحبر: %lld"
+          }
+        }
+      }
+    },
     "Insert a page after this one" : {
       "localizations" : {
         "en" : {

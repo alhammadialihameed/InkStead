@@ -287,6 +287,8 @@ protocol DocumentBackend: AnyObject {
     func readingOrder() -> [DocReadingPage]
     /// Removes an inserted page; PDF pages cannot be removed.
     func deleteInsertedPage(_ inkPage: String) throws
+    /// The ink of an inserted page, like `openInkPage` for a PDF page.
+    func openInsertedPage(_ inkPage: String) throws -> PageBackend
     func bookmarks() -> [DocumentBookmark]
     /// Returns the new bookmark's id.
     @discardableResult func addBookmark(page: Int?, href: String?, title: String) throws -> String

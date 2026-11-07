@@ -286,7 +286,7 @@ struct PDFReaderView: View {
                     // Margin A2: what pulling the edge does.
                     HintBar(text: Text("Pull any page edge to make room for notes. Pull it back to remove the margin."), symbol: "hand.raised")
                         .transition(.inkFade)
-                } else if model.textSelection == nil, model.tool != .select, model.insertedPageShown == nil {
+                } else if model.textSelection == nil, model.tool != .select {
                     if model.tool == .excerpt, model.excerptArea == nil {
                         HintBar(text: Text("Draw a loop around a formula, figure or sentence"))
                     } else if model.tool == .lasso, model.lassoSelection == nil {

@@ -206,6 +206,10 @@ final class CoreDocumentBackend: DocumentBackend {
         try document.deleteInsertedPage(inkPage: inkPage)
     }
 
+    func openInsertedPage(_ inkPage: String) throws -> PageBackend {
+        try CorePageBackend(document.openInsertedPage(inkPage: inkPage))
+    }
+
     func deleteHighlight(id: String) throws {
         try document.deleteHighlight(id: id)
     }

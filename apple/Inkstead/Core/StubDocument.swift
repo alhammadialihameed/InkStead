@@ -214,10 +214,28 @@ final class StubDocumentBackend: DocumentBackend {
 
     func insertPageAfter(_ page: Int, paper: String) throws -> String {
         guard page >= 0, page < pageCount() else { throw StubError.invalid("no page \(page)") }
-        let id = newID("p")
-        // After the pages already inserted there, as in the core.
+        // A page of the ink notebook, with the paper; after the pages
+        // already inserted there, as in the core.
+        let id = try locked { try state.ink.addPage(at: Int.max, template: paper).id }
         locked { state.inserted.append((page, id)) }
         return id
+    }
+
+    func openInsertedPage(_ inkPage: String) throws -> PageBackend {
+        try locked {
+            guard state.inserted.contains(where: { $0.id == inkPage }) else {
+                throw StubError.invalid("\(inkPage) is not an inserted page")
+            }
+            return try state.ink.openPage(id: inkPage)
+        }
+    }
+
+    func setHighlightKind(id: String, kind: DocMarkKind) throws {
+        try locked {
+            guard let index = state.highlights.firstIndex(where: { $0.id == id }) else { throw StubError.notFound(id) }
+            guard state.highlights[index].kind != .note, kind != .note else { return }
+            state.highlights[index].kind = kind
+        }
     }
 
     func readingOrder() -> [DocReadingPage] {
@@ -232,6 +250,7 @@ final class StubDocumentBackend: DocumentBackend {
         try locked {
             guard state.inserted.contains(where: { $0.id == inkPage }) else { throw StubError.invalid("\(inkPage) is not an inserted page") }
             state.inserted.removeAll { $0.id == inkPage }
+            try? state.ink.deletePage(id: inkPage)
         }
     }
 

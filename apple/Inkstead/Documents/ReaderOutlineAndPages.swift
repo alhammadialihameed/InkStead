@@ -233,6 +233,7 @@ extension PDFReaderModel {
         let after = insertedAfterPage(id)
         do {
             try backend.deleteInsertedPage(id)
+            forgetInsertedInk(id)
             readingOrder = backend.readingOrder()
             if insertedPageShown == id { insertedPageShown = nil }
             if let after { go(toPage: after) }
@@ -242,12 +243,22 @@ extension PDFReaderModel {
         }
     }
 
-    /// Shows an inserted page over the PDF.
+    /// Shows an inserted page over the PDF; the pen in hand writes on it.
     func showInsertedPage(_ id: String) {
         textSelection = nil
         display?.clearTextSelection()
-        if tool != .select { tool = .select }
+        if tool == .lasso || tool == .excerpt { tool = .select }
         insertedPageShown = id
+    }
+
+    /// An inserted page's paper and size, as its ink page has them; lined
+    /// at the PDF page's size until it can be read.
+    func insertedPaper(_ id: String) -> (paper: String, size: CGSize) {
+        let after = insertedAfterPage(id) ?? currentPage
+        let fallback = (ReaderPages.paper, backend.pageSize(after))
+        guard let info = try? inkPage(inkKey(inserted: id))?.summary() else { return fallback }
+        let size = info.width > 0 && info.height > 0 ? info.size : fallback.1
+        return (info.template.isEmpty ? ReaderPages.paper : info.template, size)
     }
 
     /// Back to the PDF, at the page the inserted one follows.
@@ -282,9 +293,10 @@ enum ReaderPages {
     }
 }
 
-/// The lined paper of an inserted page, at the size of the PDF page before it.
+/// The paper of an inserted page (lined unless its ink page says otherwise).
 struct InsertedPaper: View {
     let size: CGSize
+    var paper = ReaderPages.paper
 
     @Environment(\.inkColors) private var colors
 
@@ -295,7 +307,7 @@ struct InsertedPaper: View {
                 ctx.setFillColor(UIColor(colors.page).cgColor)
                 ctx.fill(CGRect(origin: .zero, size: canvasSize))
                 ctx.scaleBy(x: scale, y: scale)
-                PaperTemplate.draw(ReaderPages.paper, in: ctx, size: size, line: UIColor(colors.templateLine).cgColor)
+                PaperTemplate.draw(paper, in: ctx, size: size, line: UIColor(colors.templateLine).cgColor)
             }
         }
         .aspectRatio(size.height > 0 ? size.width / size.height : 0.71, contentMode: .fit)
@@ -340,13 +352,15 @@ struct InsertedPageView: View {
                     Text(verbatim: CG.tr("The PDF file stays the same."))
                 }
             }
-            InsertedPaper(size: model.backend.pageSize(after))
+            // Its own ink page: the reader's pens and eraser write on it.
+            let page = model.insertedPaper(id)
+            InsertedInkPage(model: model, id: id, paper: page.paper, size: page.size,
+                            paperColor: UIColor(colors.page), lineColor: UIColor(colors.templateLine),
+                            revision: model.insertedInkRevision)
+                .aspectRatio(page.size.height > 0 ? page.size.width / page.size.height : 0.71, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 2))
                 .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityElement()
-                .accessibilityLabel(Text(verbatim: CG.tr("Inserted page \(model.insertedLabel(id))")))
-                .accessibilityIdentifier("pdf.inserted.page")
             Text(verbatim: CG.tr("Inserted after page \(model.pageLabel(after)) · the PDF file stays the same"))
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
@@ -371,7 +385,8 @@ struct InsertedPageTile: View {
         let current = model.insertedPageShown == id
         Button { model.showInsertedPage(id) } label: {
             VStack(spacing: Tokens.Spacing.s1) {
-                InsertedPaper(size: model.backend.pageSize(after))
+                let page = model.insertedPaper(id)
+                InsertedPaper(size: page.size, paper: page.paper)
                     .frame(width: width)
                     .clipShape(RoundedRectangle(cornerRadius: 3))
                     .overlay(
@@ -608,5 +623,287 @@ extension EpubReaderModel: OwnOutlineHost {
     /// The headings with an href: the ePub's part of your outline.
     func reloadOwnOutline() {
         ownOutline = backend.ownOutline().filter { $0.href != nil }
+    }
+}
+
+// MARK: - Writing on an inserted page
+
+/// An inserted page's paper and ink, written on with the reader's pens and
+/// eraser like a PDF page (its ink is a page of the companion notebook).
+struct InsertedInkPage: UIViewRepresentable {
+    let model: PDFReaderModel
+    let id: String
+    let paper: String
+    let size: CGSize
+    let paperColor: UIColor
+    let lineColor: UIColor
+    /// Undo, redo and other devices' changes: the ink is read again.
+    let revision: Int
+
+    func makeUIView(context: Context) -> InsertedInkCanvas {
+        InsertedInkCanvas(model: model, key: model.inkKey(inserted: id))
+    }
+
+    func updateUIView(_ canvas: InsertedInkCanvas, context: Context) {
+        canvas.key = model.inkKey(inserted: id)
+        canvas.paper = paper
+        canvas.pageSize = size
+        canvas.paperColor = paperColor
+        canvas.lineColor = lineColor
+        canvas.accessibilityLabel = CG.tr("Inserted page \(model.insertedLabel(id))")
+        canvas.reload()
+    }
+}
+
+/// The canvas of an inserted page: the paper, the strokes, and the pen or
+/// eraser in hand (Apple Pencil, or a finger with "Draw with finger").
+final class InsertedInkCanvas: UIView {
+    private let model: PDFReaderModel
+    var key: Int
+    var paper = ReaderPages.paper { didSet { if paper != oldValue { setNeedsDisplay() } } }
+    var pageSize = Units.a4 { didSet { if pageSize != oldValue { setNeedsLayout(); setNeedsDisplay() } } }
+    var paperColor = UIColor.white { didSet { if paperColor != oldValue { setNeedsDisplay() } } }
+    var lineColor = UIColor.systemGray4 { didSet { if lineColor != oldValue { setNeedsDisplay() } } }
+
+    private let content = CALayer()
+    private let inkLayer = CALayer()
+    private let wetLayer = CAShapeLayer()
+    private let trailLayer = CAShapeLayer()
+    private var strokeLayers: [String: CAShapeLayer] = [:]
+    private var activeTouch: UITouch? {
+        didSet { if InkPen.shared.isDown != (activeTouch != nil) { InkPen.shared.isDown = activeTouch != nil } }
+    }
+    private var startTime: TimeInterval = 0
+    private var samples: [InkSample] = []
+    private var style = InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 1.4)
+
+    init(model: PDFReaderModel, key: Int) {
+        self.model = model
+        self.key = key
+        super.init(frame: .zero)
+        isOpaque = true
+        contentMode = .redraw
+        isMultipleTouchEnabled = true
+        content.anchorPoint = .zero
+        layer.addSublayer(content)
+        for sublayer in [inkLayer, wetLayer, trailLayer] as [CALayer] {
+            sublayer.anchorPoint = .zero
+            sublayer.actions = ["contents": NSNull(), "path": NSNull(), "sublayers": NSNull()]
+            content.addSublayer(sublayer)
+        }
+        wetLayer.fillRule = .nonZero
+        trailLayer.fillColor = nil
+        trailLayer.strokeColor = UIColor.systemGray.withAlphaComponent(0.35).cgColor
+        trailLayer.lineCap = .round
+        trailLayer.lineJoin = .round
+        isAccessibilityElement = true
+        accessibilityIdentifier = "pdf.inserted.page"
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
+
+    /// Page points per view point.
+    private var scale: CGFloat { bounds.width / max(pageSize.width, 1) }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        content.bounds = CGRect(origin: .zero, size: pageSize)
+        content.position = .zero
+        content.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
+        let contentsScale = max(traitCollection.displayScale, 1) * max(scale, 0.1)
+        for layer in [wetLayer, trailLayer] as [CALayer] { layer.contentsScale = contentsScale }
+        for layer in strokeLayers.values { layer.contentsScale = contentsScale }
+        CATransaction.commit()
+    }
+
+    override func draw(_ rect: CGRect) {
+        guard let ctx = UIGraphicsGetCurrentContext() else { return }
+        ctx.setFillColor(paperColor.cgColor)
+        ctx.fill(bounds)
+        ctx.saveGState()
+        ctx.scaleBy(x: scale, y: scale)
+        PaperTemplate.draw(paper, in: ctx, size: pageSize, line: lineColor.cgColor)
+        ctx.restoreGState()
+    }
+
+    /// Reads the page's strokes again.
+    func reload() {
+        let strokes = model.strokes(onPage: key)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        inkLayer.sublayers?.forEach { $0.removeFromSuperlayer() }
+        strokeLayers = [:]
+        add(strokes)
+        CATransaction.commit()
+        accessibilityValue = strokes.isEmpty ? nil : CG.tr("Ink strokes: \(strokes.count)")
+    }
+
+    private func add(_ strokes: [InkStroke]) {
+        for stroke in strokes where stroke.outline.count >= 6 {
+            let shape = CAShapeLayer()
+            shape.path = InkGeometry.path(outline: stroke.outline)
+            shape.fillRule = .nonZero
+            shape.fillColor = fill(stroke.style, opacity: stroke.opacity)
+            shape.contentsScale = wetLayer.contentsScale
+            if stroke.style.tool == .highlighter {
+                shape.compositingFilter = "multiplyBlendMode"
+                inkLayer.insertSublayer(shape, at: 0)
+            } else {
+                inkLayer.addSublayer(shape)
+            }
+            strokeLayers[stroke.id] = shape
+        }
+    }
+
+    private func apply(_ change: InkPageChange) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for id in change.removed {
+            strokeLayers[id]?.removeFromSuperlayer()
+            strokeLayers[id] = nil
+        }
+        add(change.added)
+        CATransaction.commit()
+        accessibilityValue = strokeLayers.isEmpty ? nil : CG.tr("Ink strokes: \(strokeLayers.count)")
+    }
+
+    private func fill(_ style: InkStyle, opacity: Float) -> CGColor {
+        let color = InkColor(hex: style.color) ?? InkColor(red: 0, green: 0, blue: 0)
+        return CGColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: color.alpha * Double(opacity))
+    }
+
+    // MARK: Input
+
+    private func accepts(_ touch: UITouch) -> Bool {
+        switch model.tool {
+        case .pen, .eraser: touch.type == .pencil || (touch.type == .direct && model.fingerDraws)
+        default: false
+        }
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard activeTouch == nil, let touch = touches.first(where: accepts) else {
+            super.touchesBegan(touches, with: event)
+            return
+        }
+        activeTouch = touch
+        startTime = touch.timestamp
+        samples = []
+        append(touch, event: event)
+        if case .pen = model.tool {
+            style = model.activeStyle
+            wetLayer.fillColor = fill(style, opacity: StubGeometry.opacity(for: style.tool))
+            wetLayer.compositingFilter = style.tool == .highlighter ? "multiplyBlendMode" : nil
+            updateWet(predicted: [])
+        } else {
+            trailLayer.lineWidth = CGFloat(model.eraserRadius) * 2
+            updateTrail()
+        }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let touch = activeTouch, touches.contains(touch) else {
+            super.touchesMoved(touches, with: event)
+            return
+        }
+        append(touch, event: event)
+        if case .pen = model.tool {
+            updateWet(predicted: (event?.predictedTouches(for: touch) ?? []).map(sample))
+        } else {
+            updateTrail()
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let touch = activeTouch, touches.contains(touch) else {
+            super.touchesEnded(touches, with: event)
+            return
+        }
+        append(touch, event: event)
+        activeTouch = nil
+        let points = samples
+        samples = []
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if case .pen = model.tool {
+            if let stroke = model.commitStroke(page: key, style: style, points: points) {
+                apply(InkPageChange(added: [stroke], removed: []))
+            }
+        } else {
+            apply(model.erase(page: key, path: points))
+        }
+        wetLayer.path = nil
+        trailLayer.path = nil
+        CATransaction.commit()
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let touch = activeTouch, touches.contains(touch) else {
+            super.touchesCancelled(touches, with: event)
+            return
+        }
+        activeTouch = nil
+        samples = []
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        wetLayer.path = nil
+        trailLayer.path = nil
+        CATransaction.commit()
+    }
+
+    private func sample(_ touch: UITouch) -> InkSample {
+        let location = touch.preciseLocation(in: self)
+        let p = CGPoint(x: location.x / max(scale, 0.001), y: location.y / max(scale, 0.001))
+        let isPencil = touch.type == .pencil
+        let pressure: Float
+        if isPencil, touch.maximumPossibleForce > 0 {
+            pressure = Float(min(1, pow(touch.force / touch.maximumPossibleForce, 0.7)))
+        } else if touch.force > 0, touch.maximumPossibleForce > 0 {
+            pressure = Float(min(1, touch.force / touch.maximumPossibleForce))
+        } else {
+            pressure = -1
+        }
+        let elapsed = max(0, touch.timestamp - startTime)
+        return InkSample(
+            x: Float(p.x), y: Float(p.y), pressure: pressure,
+            altitude: isPencil ? Float(touch.altitudeAngle) : -1,
+            azimuth: isPencil ? Float(touch.azimuthAngle(in: self)) : .nan,
+            tMs: UInt32(min(elapsed * 1000, Double(UInt32.max)))
+        )
+    }
+
+    /// Every coalesced sample, not just the last one (PEN-01).
+    private func append(_ touch: UITouch, event: UIEvent?) {
+        let coalesced = event?.coalescedTouches(for: touch) ?? []
+        for t in coalesced.isEmpty ? [touch] : coalesced {
+            let s = sample(t)
+            if let last = samples.last, last.x == s.x, last.y == s.y, last.tMs == s.tMs { continue }
+            samples.append(s)
+        }
+    }
+
+    private func updateWet(predicted: [InkSample]) {
+        let outline = model.outline(style: style, points: samples + predicted)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        wetLayer.path = outline.count >= 6 ? InkGeometry.path(outline: outline) : nil
+        CATransaction.commit()
+    }
+
+    private func updateTrail() {
+        let path = CGMutablePath()
+        if let first = samples.first {
+            path.move(to: first.point)
+            for s in samples.dropFirst() { path.addLine(to: s.point) }
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        trailLayer.path = path
+        CATransaction.commit()
     }
 }
