@@ -10,6 +10,7 @@ import {
   AudioHit,
   InkLibrary,
   LinkRef,
+  MadeCard,
   MathCandidate,
   MathRecognition,
   PageMoment,
@@ -120,7 +121,11 @@ import { cleanPresetName, folderOf, movePreset, paperSizeName } from './EditorFl
 import { templateLabel } from './TemplateRenderer';
 import { Announcer } from '../common/Accessibility';
 import { FlashcardPanel } from '../study/FlashcardPanel';
-import { CardDraft, CardPicking, NotebookCards, OcclusionDraft } from '../study/NotebookCards';
+import {
+  CardDraft, CardPicking, deckNameOf, MadeHereCard, NotebookCards, OcclusionDraft, TapeMade
+} from '../study/NotebookCards';
+import { ReviewModel, StudyRequest } from '../study/ReviewModel';
+import { ReviewSession } from '../study/ReviewSession';
 import { OcclusionEditor } from '../study/OcclusionEditor';
 import { Study } from '../study/StudyCore';
 import { plural } from '../study/StudyText';
@@ -226,6 +231,11 @@ export struct NotebookEditor {
   /** The tool the Tape pill goes back to when the tape is put away (flow 6, Main). */
   private beforeTape: string = 'ballpoint';
   @State occlusionShown: boolean = false;
+  /** Flow 6, Tape A3: "Study them now", a session of just the cards the tape made. */
+  @State tapeSessionShown: boolean = false;
+  @State tapeSession: ReviewModel | undefined = undefined;
+  /** The pictures of the "Made here" cards, written once each to the cache. */
+  private madeHereUris: Map<string, string> = new Map<string, string>();
   /** Focus mode (LRN-10): the title bar and the page panel go away; the pens stay. */
   @StorageProp(FOCUS_KEY) focus: boolean = false;
   @State canvasTools: boolean = false;
@@ -1263,13 +1273,25 @@ export struct NotebookEditor {
               .zIndex(3)
             }
 
-            // Flow 6, Tape A2: with the tape out, the page's strips and what to do with them.
+            // Flow 6, Tape A2: with the tape out, the page's strips and what to do with them; Tape
+            // A3 once they are cards, with "Study them now".
             if (this.cards !== undefined && this.tool === 'tape' && !this.readMode && !this.focus &&
-              this.breakpoint !== Breakpoints.SM && this.cards.tapeStrips() > 0) {
-              this.tapeCard(this.cards.tapeStrips())
+              this.breakpoint !== Breakpoints.SM && (this.cards.tapeStrips() > 0 || this.cards.tapeMade !== undefined)) {
+              if (this.cards.tapeMade !== undefined) {
+                this.tapeMadeCard(this.cards.tapeMade as TapeMade)
+              } else {
+                this.tapeCard(this.cards.tapeStrips())
+              }
             }
 
-            if (this.cards !== undefined && this.cards.draft !== undefined && this.breakpoint === Breakpoints.SM) {
+            // Flow 6, Make A2: quick mode is a pill over the page with the cards made here.
+            if (this.cards !== undefined && this.cards.draft !== undefined && (this.cards.draft as CardDraft).quick &&
+              !this.readMode) {
+              this.quickModeBar(this.cards as NotebookCards, this.cards.draft as CardDraft)
+            }
+
+            if (this.cards !== undefined && this.cards.draft !== undefined && !(this.cards.draft as CardDraft).quick &&
+              this.breakpoint === Breakpoints.SM) {
               Column() {
                 this.flashcardPanel(this.cards as NotebookCards, this.cards.draft as CardDraft)
               }
@@ -1358,7 +1380,8 @@ export struct NotebookEditor {
             .transition(InkMotion.slide(TransitionEdge.END, Motion.panel))
           }
 
-          if (this.cards !== undefined && this.cards.draft !== undefined && this.breakpoint !== Breakpoints.SM) {
+          if (this.cards !== undefined && this.cards.draft !== undefined && !(this.cards.draft as CardDraft).quick &&
+            this.breakpoint !== Breakpoints.SM) {
             Column() {
               this.flashcardPanel(this.cards as NotebookCards, this.cards.draft as CardDraft)
             }
@@ -1459,6 +1482,14 @@ export struct NotebookEditor {
       onDisappear: () => {
         this.sheetOpen = false;
         this.sheet = '';
+      }
+    }))
+    .bindContentCover($$this.tapeSessionShown, this.tapeSessionCover(), inkCover({
+      modalTransition: ModalTransition.DEFAULT,
+      onDisappear: () => {
+        this.tapeSessionShown = false;
+        this.tapeSession = undefined;
+        this.refreshCardMarks();
       }
     }))
     .bindContentCover($$this.occlusionShown, this.occlusionCover(), inkCover({
@@ -1824,6 +1855,244 @@ export struct NotebookEditor {
     .margin({ top: Spacing.s4, right: Spacing.s4 })
     .zIndex(2)
     .id('tapeCard')
+  }
+
+  /** Tape A3 after the cards are made: how many, where, and "Study them now". */
+  @Builder
+  tapeMadeCard(made: TapeMade) {
+    Row({ space: 14 }) {
+      Stack() {
+        InkIcon({ path: IconPaths.check, color: this.c().onAccentContainer, iconSize: 18 })
+      }
+      .width(36)
+      .height(36)
+      .borderRadius(10)
+      .backgroundColor(this.c().accentContainer)
+
+      Column({ space: Spacing.s3 }) {
+        Column({ space: 4 }) {
+          Text(getContext(this).resourceManager.getStringByNameSync('cg_in_deck',
+            plural(getContext(this), $r('app.plural.cg_cards'), made.count),
+            deckNameOf(made.deckFile).length > 0 ? deckNameOf(made.deckFile) : this.title))
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+            .accessibilityRole(AccessibilityRoleType.TITLE_BAR)
+          Text($r('app.string.cg_tape_made_line'))
+            .fontSize(TypeSize.caption)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        .alignItems(HorizontalAlign.Start)
+
+        Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s2), cross: LengthMetrics.vp(Spacing.s2) } }) {
+          Button() {
+            Row({ space: 7 }) {
+              InkIcon({ path: IconPaths.play, color: this.c().onAccent, iconSize: 16 })
+              Text($r('app.string.cg_study_them_now'))
+                .fontSize(TypeSize.subhead)
+                .fontWeight(FontWeights.headline)
+                .fontColor(this.c().onAccent)
+                .maxLines(1)
+            }
+          }
+          .type(ButtonType.Normal)
+          .height(Size.hitTarget)
+          .padding({ left: 14, right: 14 })
+          .borderRadius(11)
+          .backgroundColor(this.c().accent)
+          .onClick(() => this.studyTapeCards(made))
+          .id('tapeStudyNow')
+
+          Button($r('app.string.cg_not_now'), { type: ButtonType.Normal })
+            .height(Size.hitTarget)
+            .padding({ left: 14, right: 14 })
+            .borderRadius(11)
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+            .backgroundColor(this.c().surfaceRaised)
+            .border({ width: 1, color: this.c().outline, radius: 11 })
+            .onClick(() => {
+              if (this.cards !== undefined) {
+                this.cards.tapeMade = undefined;
+              }
+            })
+            .id('tapeNotNow')
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+    }
+    .alignItems(VerticalAlign.Top)
+    .width(380)
+    .padding(Spacing.s4)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline, radius: Radius.l })
+    .shadow({ radius: 10, color: '#14000000', offsetY: 2 })
+    .position({ x: '100%', y: 0 })
+    .markAnchor({ x: '100%', y: 0 })
+    .margin({ top: Spacing.s4, right: Spacing.s4 })
+    .zIndex(2)
+    .id('tapeMade')
+  }
+
+  /** A session of only the cards the tape made, rated as usual. */
+  private studyTapeCards(made: TapeMade): void {
+    if (this.cards !== undefined) {
+      this.cards.tapeMade = undefined;
+    }
+    const deck = deckNameOf(made.deckFile);
+    const only: MadeCard = { deckFile: made.deckFile, block: made.block, line: 0 };
+    const m = new ReviewModel(Study.of(getContext(this)), new StudyRequest('', deck.length > 0 ? deck : this.title, false,
+      undefined, only), () => Date.now());
+    m.start();
+    this.tapeSession = m;
+    this.tapeSessionShown = true;
+  }
+
+  @Builder
+  tapeSessionCover() {
+    Stack() {
+      if (this.tapeSession !== undefined) {
+        ReviewSession({
+          model: this.tapeSession as ReviewModel,
+          onClose: () => {
+            this.tapeSessionShown = false;
+          },
+          onOpen: (path: string, line: number) => {
+            this.tapeSessionShown = false;
+          }
+        })
+      }
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  /**
+   * Quick mode over the page (flow 6, Make A2): the cards made here in a strip, then the pill with
+   * what to lasso next, the count and Done. The side panel stays closed in quick mode.
+   */
+  @Builder
+  quickModeBar(cards: NotebookCards, draft: CardDraft) {
+    Column({ space: Spacing.s3 }) {
+      if (cards.madeHere.length > 0) {
+        Scroll() {
+          Row({ space: Spacing.s3 }) {
+            Column() {
+              Text($r('app.string.cg_made_here'))
+                .fontSize(TypeSize.subhead)
+                .fontWeight(FontWeights.headline)
+                .fontColor(this.c().onSurface)
+                .accessibilityRole(AccessibilityRoleType.TITLE_BAR)
+              Text($r('app.string.cg_made_here_from', this.title))
+                .fontSize(TypeSize.caption)
+                .fontColor(this.c().onSurfaceMuted)
+                .maxLines(2)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .constraintSize({ maxWidth: 140 })
+            ForEach(cards.madeHere, (card: MadeHereCard, i: number) => {
+              Column() {
+                if (card.question.length > 0) {
+                  Image(this.madeHereUri(card.question))
+                    .width('100%')
+                    .height(40)
+                    .objectFit(ImageFit.Contain)
+                }
+                Divider().color(this.c().outline).margin({ top: 8, bottom: 8 })
+                if (card.answer.length > 0) {
+                  Image(this.madeHereUri(card.answer))
+                    .width('100%')
+                    .height(28)
+                    .objectFit(ImageFit.Contain)
+                }
+              }
+              .width(196)
+              .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+              .backgroundColor('#FFFFFF')
+              .border({ width: 1, color: this.c().outline, radius: 14 })
+              .shadow({ radius: 2, color: '#14000000', offsetY: 1 })
+              .accessibilityGroup(true)
+              .accessibilityText(getContext(this).resourceManager.getStringByNameSync('cg_card_both'))
+            }, (card: MadeHereCard, i: number) => `${cards.madeHere.length - i}`)
+          }
+          .padding({ left: Spacing.s4, right: Spacing.s4 })
+        }
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .width('100%')
+        .id('madeHere')
+      }
+      Row({ space: Spacing.s3 }) {
+        InkIcon({ path: IconPaths.lasso, color: this.c().accent, iconSize: 20 })
+        Text($r('app.string.study_quick_mode'))
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+        Text(draft.question === undefined ? $r('app.string.cg_quick_line') : $r('app.string.study_now_answer'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .maxLines(2)
+          .flexShrink(1)
+        Text(plural(getContext(this), $r('app.plural.cg_cards'), cards.quickMade))
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onAccentContainer)
+          .backgroundColor(this.c().accentContainer)
+          .borderRadius(16)
+          .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+          .id('quickCount')
+        Button($r('app.string.study_done'), { type: ButtonType.Normal })
+          .height(Size.hitTarget)
+          .borderRadius(18)
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onAccent)
+          .backgroundColor(this.c().accent)
+          .onClick(() => {
+            const made = cards.end();
+            if (made > 0) {
+              this.toast(plural(getContext(this), $r('app.plural.study_cards_made'), made));
+            }
+            this.applyCardMarks();
+          })
+          .id('quickDone')
+      }
+      .padding({ left: 18, right: 8, top: 6, bottom: 6 })
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: 1, color: this.c().outline, radius: 24 })
+      .shadow({ radius: 10, color: '#1F000000', offsetY: 2 })
+      .id('quickPill')
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Center)
+    .position({ x: 0, y: '100%' })
+    .markAnchor({ x: 0, y: '100%' })
+    .padding({ bottom: 120 })
+    .hitTestBehavior(HitTestMode.Transparent)
+    .zIndex(3)
+    .id('quickModeBar')
+  }
+
+  /** A "Made here" picture as a file in the cache, written once. */
+  private madeHereUri(svg: string): string {
+    const known = this.madeHereUris.get(svg);
+    if (known !== undefined) {
+      return known;
+    }
+    const path = `${getContext(this).cacheDir}/made-here-${this.madeHereUris.size % 64}.svg`;
+    try {
+      const f = fs.openSync(path, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
+      fs.writeSync(f.fd, svg);
+      fs.closeSync(f);
+    } catch (e) {
+      return '';
+    }
+    const uri = `file://${path}?v=${this.madeHereUris.size}`;
+    this.madeHereUris.set(svg, uri);
+    return uri;
   }
 
   @Builder

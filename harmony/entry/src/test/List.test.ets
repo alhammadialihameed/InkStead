@@ -60,6 +60,7 @@ import scanTest from './Scan.test';
 import scanReadTest from './ScanRead.test';
 import appOnlyTest from './AppOnly.test';
 import round2Test from './Round2.test';
+import coreGapsTest from './CoreGaps.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -122,4 +123,5 @@ export default function testsuite() {
   scanReadTest();
   appOnlyTest();
   round2Test();
+  coreGapsTest();
 }

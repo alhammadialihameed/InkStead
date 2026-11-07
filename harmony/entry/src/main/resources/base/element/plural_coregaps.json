@@ -1,0 +1,17 @@
+{
+  "plural": [
+    {
+      "name": "cg_cards",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d card"
+        },
+        {
+          "quantity": "other",
+          "value": "%d cards"
+        }
+      ]
+    }
+  ]
+}

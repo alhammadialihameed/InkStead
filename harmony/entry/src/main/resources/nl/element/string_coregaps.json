@@ -177,6 +177,46 @@
       "value": "Doorhalen"
     },
     {
+      "name": "cg_quick_line",
+      "value": "Lasso een vraag, dan het antwoord"
+    },
+    {
+      "name": "cg_made_here",
+      "value": "Hier gemaakt"
+    },
+    {
+      "name": "cg_made_here_from",
+      "value": "%s, met de hand"
+    },
+    {
+      "name": "cg_card_question",
+      "value": "Vraag"
+    },
+    {
+      "name": "cg_card_answer",
+      "value": "Antwoord"
+    },
+    {
+      "name": "cg_card_both",
+      "value": "Vraag, Antwoord"
+    },
+    {
+      "name": "cg_in_deck",
+      "value": "%1$s in %2$s"
+    },
+    {
+      "name": "cg_tape_made_line",
+      "value": "Elke strook is een eigen kaart. De tape blijft op de pagina en de kaarten gaan mee als je hem verplaatst."
+    },
+    {
+      "name": "cg_study_them_now",
+      "value": "Nu leren"
+    },
+    {
+      "name": "cg_not_now",
+      "value": "Niet nu"
+    },
+    {
       "name": "cg_margin_pull",
       "value": "Trek om een marge toe te voegen"
     },

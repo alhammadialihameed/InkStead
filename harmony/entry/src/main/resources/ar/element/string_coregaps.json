@@ -177,6 +177,46 @@
       "value": "شطب"
     },
     {
+      "name": "cg_quick_line",
+      "value": "حدّد سؤالًا بالحبل، ثم جوابه"
+    },
+    {
+      "name": "cg_made_here",
+      "value": "صُنعت هنا"
+    },
+    {
+      "name": "cg_made_here_from",
+      "value": "%s، بخط اليد"
+    },
+    {
+      "name": "cg_card_question",
+      "value": "السؤال"
+    },
+    {
+      "name": "cg_card_answer",
+      "value": "الجواب"
+    },
+    {
+      "name": "cg_card_both",
+      "value": "السؤال، الجواب"
+    },
+    {
+      "name": "cg_in_deck",
+      "value": "%1$s في %2$s"
+    },
+    {
+      "name": "cg_tape_made_line",
+      "value": "كل شريط بطاقة مستقلة. يبقى الشريط على الصفحة، وتتبعه البطاقات إذا حرّكته."
+    },
+    {
+      "name": "cg_study_them_now",
+      "value": "ادرسها الآن"
+    },
+    {
+      "name": "cg_not_now",
+      "value": "ليس الآن"
+    },
+    {
       "name": "cg_margin_pull",
       "value": "اسحب لإضافة هامش"
     },

@@ -177,6 +177,46 @@
       "value": "Strikethrough"
     },
     {
+      "name": "cg_quick_line",
+      "value": "Lasso a question, then its answer"
+    },
+    {
+      "name": "cg_made_here",
+      "value": "Made here"
+    },
+    {
+      "name": "cg_made_here_from",
+      "value": "%s, handwritten"
+    },
+    {
+      "name": "cg_card_question",
+      "value": "Question"
+    },
+    {
+      "name": "cg_card_answer",
+      "value": "Answer"
+    },
+    {
+      "name": "cg_card_both",
+      "value": "Question, Answer"
+    },
+    {
+      "name": "cg_in_deck",
+      "value": "%1$s in %2$s"
+    },
+    {
+      "name": "cg_tape_made_line",
+      "value": "Each strip is its own card. The tape stays on the page, and the cards follow it if you move it."
+    },
+    {
+      "name": "cg_study_them_now",
+      "value": "Study them now"
+    },
+    {
+      "name": "cg_not_now",
+      "value": "Not now"
+    },
+    {
       "name": "cg_margin_pull",
       "value": "Pull to add a margin"
     },

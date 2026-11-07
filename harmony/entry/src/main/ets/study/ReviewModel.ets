@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { CardStateInfo, RatingPreview, StudyCard, StudyQueue, StudySummary } from 'libinkstead_ohos.so';
+import { CardStateInfo, MadeCard, RatingPreview, StudyCard, StudyQueue, StudySummary } from 'libinkstead_ohos.so';
 import { errorText } from '../core/CoreBridge';
 import { emptySummary, Study } from './StudyCore';
 import { SessionTally } from './StatsMath';
@@ -13,12 +13,26 @@ export class StudyRequest {
   practice: boolean;
   /** Practice these cards (the summary's "Review the cards you missed"), not the deck's. */
   cards: StudyCard[] | undefined;
-  constructor(deck: string, title: string, practice: boolean, cards: StudyCard[] | undefined = undefined) {
+  /** Only the cards one call made (flow 6, Tape A3 "Study them now"), rated as usual. */
+  only: MadeCard | undefined;
+
+  constructor(deck: string, title: string, practice: boolean, cards: StudyCard[] | undefined = undefined,
+    only: MadeCard | undefined = undefined) {
     this.deck = deck;
     this.title = title;
     this.practice = practice;
     this.cards = cards;
+    this.only = only;
   }
+}
+
+/** As many new cards as a session of only the made cards needs past the day's limit. */
+export const ONLY_MADE_EXTRA_NEW = 500;
+
+/** The cards of the queue that belong to [made]'s block (and its file, when the card says). Pure. */
+export function onlyMade(cards: StudyCard[], made: MadeCard): StudyCard[] {
+  return cards.filter((c: StudyCard) => c.block === made.block &&
+    (made.deckFile.length === 0 || c.path.length === 0 || c.path === made.deckFile));
 }
 
 /**
@@ -54,6 +68,7 @@ export class ReviewModel {
   private practiceCards: StudyCard[] = [];
 
   constructor(study: Study, request: StudyRequest, now: () => number) {
+    this.extraNew = request.only !== undefined ? ONLY_MADE_EXTRA_NEW : 0;
     this.study = study;
     this.request = request;
     this.now = now;
@@ -110,6 +125,11 @@ export class ReviewModel {
     let queue: StudyQueue = { cards: [], new: 0, learning: 0, due: 0, nextDueMs: null };
     try {
       queue = this.study.queue(this.request.deck, this.extraNew, now);
+      const only = this.request.only;
+      if (only !== undefined) {
+        const cards = onlyMade(queue.cards, only);
+        queue = { cards: cards, new: queue.new, learning: queue.learning, due: queue.due, nextDueMs: queue.nextDueMs };
+      }
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'study queue failed: %{public}s', errorText(e));
     }

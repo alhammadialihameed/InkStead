@@ -3,7 +3,8 @@
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { LibraryItem, SearchResults, SourceHit } from 'libinkstead_ohos.so';
 import { edges, isolate, SnippetRun, snippetRuns } from '../common/Format';
-import { errorText, libraryRootPath } from '../core/CoreBridge';
+import { appLibrary, errorText, libraryRootPath } from '../core/CoreBridge';
+import { clearHitInk, hitInkOf, HitInkShape, HitInkView } from '../search/HitInk';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -395,6 +396,14 @@ export struct SearchView {
           .fontColor(this.c().onSurfaceMuted)
           .maxLines(1)
       }
+      // Search A1: a handwriting hit shows its ink, where the core gave the words a place.
+      if (this.inkOf(line.hit) !== undefined) {
+        HitInkView({
+          shape: this.inkOf(line.hit) as HitInkShape,
+          label: line.hit.snippet.split('\u0002').join('').split('\u0003').join(''),
+          ring: this.c().onSurface
+        })
+      }
       if (line.runs.length > 0) {
         Text() {
           ForEach(line.runs, (run: SnippetRun, i: number) => {
@@ -424,6 +433,17 @@ export struct SearchView {
     .borderRadius(Radius.m)
     .backgroundColor(this.c().surface)
     .onClick(() => this.open(line.hit))
+  }
+
+  private inkOf(hit: SourceHit): HitInkShape | undefined {
+    if (hit.source !== 'handwriting') {
+      return undefined;
+    }
+    try {
+      return hitInkOf(appLibrary(getContext(this)), hit);
+    } catch (e) {
+      return undefined;
+    }
   }
 
   private tabText(id: string): string {
@@ -468,6 +488,8 @@ export struct SearchView {
 
   /** Pages finished in the background: the same search again, keeping the items opened with "N more". */
   refreshSearch(): void {
+    // Pages read again may have new word places.
+    clearHitInk();
     if (this.query.trim().length === 0) {
       return;
     }
