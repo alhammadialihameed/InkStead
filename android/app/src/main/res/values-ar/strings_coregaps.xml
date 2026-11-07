@@ -10,4 +10,10 @@
     <string name="study_starred">عليها نجمة</string>
     <string name="study_star_on">أُضيفت نجمة إلى البطاقة</string>
     <string name="study_star_off">أُزيلت النجمة</string>
+    <!-- Flow 8, General: the Welcome notebook again. -->
+    <string name="settings_welcome_notebook">أضف دفتر الترحيب مرة أخرى</string>
+    <string name="settings_welcome_notebook_detail">نسخة جديدة بجانب دفاترك. يبقى الدفتر الذي لديك كما هو.</string>
+    <string name="settings_welcome_notebook_added">«%1$s» الآن في مكتبتك</string>
+    <string name="settings_welcome_notebook_failed">تعذّرت إضافة دفتر الترحيب</string>
+    <string name="syn_welcome_notebook">عينة، مثال، بداية، ترحيب، دفتر</string>
 </resources>

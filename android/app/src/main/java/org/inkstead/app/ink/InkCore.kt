@@ -159,6 +159,14 @@ interface InkLibraryHandle : LibrarySync, LibraryTransports {
     /** Copies a file from outside the library into [parent], with a unique name. */
     fun importFile(sourcePath: String, parent: String): LibraryItem
 
+    /**
+     * "Add the Welcome notebook again" (flow 8): the bundled `inkstead-sample` JSON becomes a
+     * notebook in [parent], with fresh ids and a free name ("Welcome to Inkstead (2)"). Only the
+     * core can; elsewhere it fails.
+     */
+    fun addSampleNotebook(parent: String, sampleJson: String): LibraryItem =
+        throw UnsupportedOperationException("The Welcome notebook needs the core")
+
     // Trash (ORG-05)
 
     fun trashItem(path: String): TrashEntry

@@ -10,4 +10,10 @@
     <string name="study_starred">Starred</string>
     <string name="study_star_on">Card starred</string>
     <string name="study_star_off">Star taken off</string>
+    <!-- Flow 8, General: the Welcome notebook again. -->
+    <string name="settings_welcome_notebook">Add the Welcome notebook again</string>
+    <string name="settings_welcome_notebook_detail">A new copy next to your notebooks. The one you have stays as it is.</string>
+    <string name="settings_welcome_notebook_added">“%1$s” is in your library</string>
+    <string name="settings_welcome_notebook_failed">The Welcome notebook could not be added</string>
+    <string name="syn_welcome_notebook">sample, example, starter, welcome, notebook</string>
 </resources>

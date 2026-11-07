@@ -10,4 +10,10 @@
     <string name="study_starred">Met ster</string>
     <string name="study_star_on">Kaart heeft een ster</string>
     <string name="study_star_off">Ster weggehaald</string>
+    <!-- Flow 8, General: the Welcome notebook again. -->
+    <string name="settings_welcome_notebook">Welkomstnotitieboek opnieuw toevoegen</string>
+    <string name="settings_welcome_notebook_detail">Een nieuwe kopie naast je notitieboeken. Het boek dat je al hebt blijft zoals het is.</string>
+    <string name="settings_welcome_notebook_added">‘%1$s’ staat in je bibliotheek</string>
+    <string name="settings_welcome_notebook_failed">Het welkomstnotitieboek kon niet worden toegevoegd</string>
+    <string name="syn_welcome_notebook">voorbeeld, begin, welkom, notitieboek, start</string>
 </resources>

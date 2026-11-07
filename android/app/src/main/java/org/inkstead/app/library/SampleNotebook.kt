@@ -28,7 +28,7 @@ object SampleNotebook {
      */
     fun install(root: File, language: String, read: (String) -> String?): String? {
         if (!isNewLibrary(root)) return null
-        val lang = language.takeIf { it in LANGUAGES } ?: "en"
+        val lang = languageFor(language)
         val sample = runCatching { JSONObject(read(lang) ?: return null) }.getOrNull() ?: return null
         if (sample.optString("format") != "inkstead-sample") return null
         val id = freshId()
@@ -44,6 +44,20 @@ object SampleNotebook {
             folder.deleteRecursively()
             null
         }
+    }
+
+    /** The bundle's language for [language]: its own when the app has one, else English. */
+    fun languageFor(language: String): String = language.takeIf { it in LANGUAGES } ?: "en"
+
+    /**
+     * The bundled sample in [language] from [read], as the `inkstead-sample` JSON the core's
+     * `add_sample_notebook` takes ("Add the Welcome notebook again", flow 8). Null when it is
+     * missing or not a sample.
+     */
+    fun json(language: String, read: (String) -> String?): String? {
+        val text = read(languageFor(language)) ?: return null
+        val ok = runCatching { JSONObject(text).optString("format") == "inkstead-sample" }.getOrDefault(false)
+        return text.takeIf { ok }
     }
 
     /** Sixteen characters of Crockford base 32, as in the ids the core makes. */

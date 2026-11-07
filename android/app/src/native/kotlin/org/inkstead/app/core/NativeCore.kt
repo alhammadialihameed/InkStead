@@ -207,6 +207,9 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
 
     override fun importFile(sourcePath: String, parent: String): LibraryItem = lib.importFile(sourcePath, parent).toApp()
 
+    override fun addSampleNotebook(parent: String, sampleJson: String): LibraryItem =
+        lib.addSampleNotebook(parent, sampleJson).toApp()
+
     override fun trashItem(path: String): TrashEntry = lib.trashItem(path).toApp()
 
     override fun listTrash(): List<TrashEntry> = lib.listTrash().map { it.toApp() }
