@@ -11,7 +11,8 @@ struct FolderViewOptions: Codable, Equatable {
     }
 
     var layout: Layout = .grid
-    var sort = SortSpec()
+    /// Flow 1: "Last edited", newest first, until a folder gets its own order.
+    var sort = SortSpec(key: .modified, ascending: false, foldersFirst: true)
 
     private static func key(_ path: String) -> String { "library.view." + path }
 
@@ -296,7 +297,12 @@ struct FolderScreen: View {
                             GetStarted.markWrote()
                             KnowledgeActions.shared.request = .capture(kind: KnowledgeSettings.shared.captureKind, via: "app")
                         },
-                        onRecord: { store.sectionRequest = .voiceNotes },
+                        onRecord: {
+                            // Flow 1: a recording starts in a new voice note.
+                            VoiceNotesRequest.recordOnOpen = true
+                            store.sectionRequest = .voiceNotes
+                        },
+                        onScan: { store.startScan(in: path) },
                         onImport: { store.openImport(into: path) },
                         onSync: { FirstRun.shared.requestedPage = .sync }
                     )

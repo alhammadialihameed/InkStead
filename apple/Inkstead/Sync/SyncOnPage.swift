@@ -15,6 +15,8 @@ struct SyncOnPage: View {
     let onAddDevice: () -> Void
     let onRevoke: (SyncDevice) -> Void
     let onTurnOff: () -> Void
+    /// After Restore defaults, so the switches read their values again.
+    var onRestored: () -> Void = {}
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
@@ -53,6 +55,7 @@ struct SyncOnPage: View {
                     devicesGroup
                     optionsGroup
                 }
+                RestoreDefaultsButton(group: .sync, onRestored: onRestored)
             }
             .padding(.horizontal, Tokens.Spacing.s6)
             .padding(.bottom, Tokens.Spacing.s8)

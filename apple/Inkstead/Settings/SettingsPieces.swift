@@ -14,12 +14,41 @@ import UIKit
 /// itself and the library's place stay as they are.
 enum SettingsRestore {
     /// The groups whose page has a restore link.
-    static let groups: Set<SettingsGroup> = [.general, .appearance, .pen, .gestures, .documents, .study, .privacy, .accessibility]
+    static let groups: Set<SettingsGroup> = [
+        .general, .appearance, .pen, .toolbar, .gestures, .markdown, .documents, .audio, .study, .sync, .backup, .privacy, .accessibility,
+    ]
+
+    /// The Markdown settings and their defaults, as Settings › Markdown shows them.
+    static let markdownDefaults: [(String, Any)] = [
+        ("markdown.renderMath", true), ("markdown.renderDiagrams", true), ("markdown.codeLineNumbers", false),
+        ("markdown.codeWrap", false), ("markdown.tabWidth", 4), ("markdown.stackColumns", true),
+    ]
 
     @MainActor
     static func restore(_ group: SettingsGroup, defaults: UserDefaults = .standard) {
         let settings = AppSettings.shared
         switch group {
+        case .toolbar:
+            DisplaySettings.shared.resetToolbar()
+        case .markdown:
+            // The blocks of a note; folders, templates and task files keep
+            // where they are.
+            let knowledge = KnowledgeSettings.shared
+            for (key, value) in markdownDefaults {
+                if let on = value as? Bool { knowledge.set(key, on) } else if let n = value as? Int { knowledge.set(key, n) }
+            }
+        case .audio:
+            // Recording, playback and transcription; the speech model that is
+            // chosen stays chosen, and the AI keeps its provider.
+            AudioSettings.shared.restoreDefaults()
+            SpeechSettings.shared.restoreDefaults()
+        case .sync:
+            // This device's ways and alerts; sync itself stays on or off.
+            LanPreference.isEnabled = true
+            SyncStopAlert.isEnabled = false
+        case .backup:
+            // Done by the backup page, which holds the core's backup settings.
+            break
         case .general:
             settings.setStartup(.lastNotebook)
             settings.setFlag(SyncedSetting.resume, true)
@@ -27,6 +56,7 @@ enum SettingsRestore {
             settings.setTheme(.system)
             settings.setDarkPages(false)
             settings.setEyeComfort(EyeComfortValue())
+            settings.setTextScale(TextScale.default)
             DisplaySettings.shared.setEink(false)
         case .pen:
             PenInputSettings.fingerDrawing = "automatic"
@@ -38,6 +68,7 @@ enum SettingsRestore {
         case .gestures:
             settings.setFlag(SyncedSetting.twoFingerTap, true)
             settings.setFlag(SyncedSetting.threeFingerTap, true)
+            settings.setTapTimeout(.normal)
         case .documents:
             defaults.removeObject(forKey: "epub.themeChoice")
             defaults.removeObject(forKey: "epub.scroll")
@@ -45,6 +76,8 @@ enum SettingsRestore {
             defaults.removeObject(forKey: "study.showScratch")
             defaults.removeObject(forKey: "study.showIntervals")
             settings.setFlag(SyncedSetting.showStreak, true)
+            settings.setStudyReminder(nil)
+            Task { await StudyReminder.apply(nil) }
         case .privacy:
             let lock = AppLockController.shared
             lock.setAfter(.immediately)
@@ -52,21 +85,26 @@ enum SettingsRestore {
         case .accessibility:
             DisplaySettings.shared.setIncreaseContrast(false)
             settings.setFlag(SyncedSetting.reduceMotion, false)
+            settings.setTextScale(TextScale.default)
+            settings.setTapTimeout(.normal)
         default:
             break
         }
     }
 }
 
-/// The link at the foot of a group: "Restore General defaults".
+/// The link at the foot of a group: "Restore General defaults", after a
+/// confirmation that says only this group's settings go back.
 struct RestoreDefaultsButton: View {
     let group: SettingsGroup
+    /// What the page does besides: settings it holds itself.
+    var onRestored: () -> Void = {}
     @Environment(\.inkColors) private var colors
+    @State private var asking = false
 
     var body: some View {
         Button {
-            withInkAnimation(Tokens.Motion.crossfade) { SettingsRestore.restore(group) }
-            UIAccessibility.post(notification: .announcement, argument: L10n.tr("Defaults restored"))
+            asking = true
         } label: {
             Label {
                 Text(verbatim: L10n.tr("Restore \(group.title) defaults"))
@@ -80,6 +118,23 @@ struct RestoreDefaultsButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("settings.restore.\(group.rawValue)")
+        .confirmationDialog(
+            Text(verbatim: AO.tr("Restore \(group.title) defaults?")),
+            isPresented: $asking,
+            titleVisibility: .visible
+        ) {
+            Button(AO.tr("Restore")) {
+                withInkAnimation(Tokens.Motion.crossfade) { SettingsRestore.restore(group) }
+                onRestored()
+                let done = AO.tr("Defaults restored for \(group.title)")
+                SettingsNotice.shared.show(done)
+                UIAccessibility.post(notification: .announcement, argument: done)
+            }
+            .accessibilityIdentifier("settings.restore.confirm")
+            Button(L10n.tr("Cancel"), role: .cancel) {}
+        } message: {
+            Text(verbatim: AO.tr("Only the settings in \(group.title) go back to how they came. Your notes stay as they are."))
+        }
     }
 }
 
@@ -663,6 +718,19 @@ struct LicensesView: View {
                 }
             } footer: {
                 Text(verbatim: L10n.tr("Inkstead itself is free software under the GNU General Public License, version 3 or later."))
+            }
+            // The core's Rust crates, from core/Cargo.lock (tools/licenses).
+            if !CoreCrates.all.isEmpty {
+                Section {
+                    ForEach(CoreCrates.all) { crate in
+                        row(LicenseList.Entry(name: "\(crate.name) \(crate.version)", license: crate.license, file: nil))
+                    }
+                } header: {
+                    Text(verbatim: AO.tr("Inkstead core, in Rust") + " · " + L10n.number(CoreCrates.all.count))
+                } footer: {
+                    Text(verbatim: AO.tr("From core/Cargo.lock. Each crate keeps its own license."))
+                }
+                .accessibilityIdentifier("licenses.core")
             }
         }
         .navigationTitle(Text(verbatim: L10n.tr("Licenses")))

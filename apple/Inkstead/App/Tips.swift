@@ -48,6 +48,16 @@ enum InkTip: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Its short name in "Tips you have seen".
+    var seenTitle: String {
+        switch self {
+        case .twoFingerUndo: AO.tr("Two-finger tap to undo")
+        case .lasso: AO.tr("Lasso, then drag")
+        case .penSettings: AO.tr("Tap the pen again for its settings")
+        case .baseCells: AO.tr("Tap a cell to change a note")
+        }
+    }
+
     /// The tool button the bubble points at.
     var anchorID: String {
         switch self {
@@ -69,6 +79,8 @@ final class Tips {
 
     static let enabledKey = "ui.tips"
     static let seenKey = "ui.tips.seen"
+    /// When each tip was seen (seconds since 1970), for "Tips you have seen".
+    static let seenAtKey = "ui.tips.seenAt"
 
     @ObservationIgnored private let defaults: UserDefaults
     private(set) var isEnabled: Bool
@@ -92,12 +104,15 @@ final class Tips {
     /// Shows `tip` when the rules allow it; true when it shows. Seen as
     /// soon as it shows, so it never comes back.
     @discardableResult
-    func show(_ tip: InkTip) -> Bool {
+    func show(_ tip: InkTip, at date: Date = Date()) -> Bool {
         guard isEnabled, !seen.contains(tip), !shownThisOpen, current == nil else { return false }
         current = tip
         shownThisOpen = true
         seen.insert(tip)
         saveSeen()
+        var times = defaults.dictionary(forKey: Self.seenAtKey) as? [String: Double] ?? [:]
+        times[tip.rawValue] = date.timeIntervalSince1970
+        defaults.set(times, forKey: Self.seenAtKey)
         return true
     }
 
@@ -138,6 +153,37 @@ final class Tips {
         shownThisOpen = false
         current = nil
         saveSeen()
+        defaults.removeObject(forKey: Self.seenAtKey)
+    }
+
+    /// One row of "Tips you have seen" (flow 11, Settings › General).
+    struct SeenRow: Identifiable, Equatable {
+        let tip: InkTip
+        let title: String
+        /// "Today", "Yesterday" or the date; empty for a tip seen before
+        /// the app kept the day.
+        let when: String
+        var id: String { tip.rawValue }
+    }
+
+    /// The tips seen, newest first.
+    func seenList(now: Date = Date(), calendar: Calendar = .current) -> [SeenRow] {
+        let times = defaults.dictionary(forKey: Self.seenAtKey) as? [String: Double] ?? [:]
+        let dated = InkTip.allCases.filter(seen.contains).map { tip in
+            (tip, times[tip.rawValue].map { Date(timeIntervalSince1970: $0) })
+        }
+        let sorted = dated.sorted { ($0.1 ?? .distantPast) > ($1.1 ?? .distantPast) }
+        return sorted.map { tip, date in
+            SeenRow(tip: tip, title: tip.seenTitle, when: date.map { Self.day($0, now: now, calendar: calendar) } ?? "")
+        }
+    }
+
+    private static func day(_ date: Date, now: Date, calendar: Calendar) -> String {
+        if calendar.isDate(date, inSameDayAs: now) { return AO.tr("Today") }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
+            return AO.tr("Yesterday")
+        }
+        return date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(AppSettings.shared.locale))
     }
 
     /// A new app open (and the unit tests).

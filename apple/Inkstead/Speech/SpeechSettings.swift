@@ -112,6 +112,21 @@ final class SpeechSettings {
         wifiOnly = bool("speech.wifiOnly", true)
     }
 
+    /// Settings › Audio and AI › Restore defaults (flow 8). The model that
+    /// is chosen stays chosen: it is a download on this device.
+    func restoreDefaults() {
+        recordMode = .hold
+        when = .now
+        language = "auto"
+        translate = false
+        vocabulary = true
+        speakers = false
+        liveTranscript = false
+        showsTimes = false
+        pauseSeconds = 2
+        wifiOnly = true
+    }
+
     var recordMode: VoiceRecordMode { didSet { defaults.set(recordMode.rawValue, forKey: "speech.recordMode") } }
     var when: TranscribeWhen { didSet { defaults.set(when.rawValue, forKey: "speech.when") } }
     /// `auto` or a Whisper language code.

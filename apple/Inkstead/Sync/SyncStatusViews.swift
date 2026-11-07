@@ -114,6 +114,12 @@ struct SidebarSyncCard: View {
         store.isIndexing && store.indexIsSlow && !store.indexState.ready
     }
 
+    /// An import running, also with its sheet closed (flow 1).
+    private var importing: ImportRun? {
+        guard let run = store.importRun, !run.isFinished else { return nil }
+        return run
+    }
+
     var body: some View {
         let info = store.syncInfo
         HStack(spacing: Tokens.Spacing.s2) {
@@ -132,7 +138,21 @@ struct SidebarSyncCard: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .allowsTightening(true)
-                        if indexing {
+                        if let run = importing {
+                            // Flow 1: "Importing, 62%" while an import runs.
+                            Text(verbatim: ImportRun.sidebarLabel(percent: run.percent))
+                                .font(.caption)
+                                .foregroundStyle(colors.onSurfaceMuted)
+                                .lineLimit(1)
+                                .contentTransition(.numericText())
+                                .accessibilityIdentifier("sidebar.importing")
+                            ProgressView(value: Double(run.percent) / 100)
+                                .progressViewStyle(.linear)
+                                .tint(colors.accent)
+                                .scaleEffect(y: 0.6)
+                                .padding(.top, 2)
+                                .accessibilityHidden(true)
+                        } else if indexing {
                             // Flow 11, Library A3: indexing shows here, with no popover.
                             Text(verbatim: IndexingHint.label(store.indexState))
                                 .font(.caption)

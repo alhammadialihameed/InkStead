@@ -128,6 +128,12 @@ final class AppSettings {
     private(set) var threeFingerTap: Bool
     /// Flow 8: the study streak shows in Study and after a review.
     private(set) var showStreak: Bool
+    /// Flow 8: interface and Markdown text, in percent on top of the device's size.
+    private(set) var textScale: Int
+    /// Flow 8: how long a two- or three-finger tap on the page may take.
+    private(set) var tapTimeout: TapTimeout
+    /// Flow 8: the time of the daily study notification, or nil for none.
+    private(set) var studyReminder: StudyReminderTime?
 
     /// The open library's synced settings, while one is attached.
     @ObservationIgnored private weak var synced: SyncBackend?
@@ -147,6 +153,42 @@ final class AppSettings {
         twoFingerTap = flag(SyncedSetting.twoFingerTap, true)
         threeFingerTap = flag(SyncedSetting.threeFingerTap, true)
         showStreak = flag(SyncedSetting.showStreak, true)
+        textScale = TextScale.clean(defaults.object(forKey: SyncedSetting.textScale) as? Int)
+        tapTimeout = TapTimeout.from(ms: defaults.object(forKey: SyncedSetting.tapTimeout) as? Int)
+        studyReminder = StudyReminderTime.decode(defaults.string(forKey: SyncedSetting.studyReminder))
+    }
+
+    // MARK: Text size, tap timeout and the study reminder (app-only round)
+
+    func setTextScale(_ percent: Int) {
+        applyTextScale(percent)
+        push(SyncedSetting.textScale, String(textScale))
+    }
+
+    private func applyTextScale(_ percent: Int) {
+        textScale = TextScale.clean(percent)
+        defaults.set(textScale, forKey: SyncedSetting.textScale)
+    }
+
+    func setTapTimeout(_ choice: TapTimeout) {
+        applyTapTimeout(choice)
+        push(SyncedSetting.tapTimeout, String(choice.ms))
+    }
+
+    private func applyTapTimeout(_ choice: TapTimeout) {
+        tapTimeout = choice
+        defaults.set(choice.ms, forKey: SyncedSetting.tapTimeout)
+    }
+
+    /// Sets the reminder time and plans the notification on this device.
+    func setStudyReminder(_ time: StudyReminderTime?) {
+        applyStudyReminder(time)
+        push(SyncedSetting.studyReminder, SyncedSetting.encode(StudyReminderTime.encode(time)))
+    }
+
+    private func applyStudyReminder(_ time: StudyReminderTime?) {
+        studyReminder = time
+        defaults.set(StudyReminderTime.encode(time), forKey: SyncedSetting.studyReminder)
     }
 
     // MARK: Flow 8 settings that follow you
@@ -256,6 +298,15 @@ final class AppSettings {
         for (key, fallback) in Self.flagDefaults where backend.setting(key) == nil && flag(key) != fallback {
             push(key, SyncedSetting.encode(flag(key)))
         }
+        if backend.setting(SyncedSetting.textScale) == nil, textScale != TextScale.default {
+            push(SyncedSetting.textScale, String(textScale))
+        }
+        if backend.setting(SyncedSetting.tapTimeout) == nil, tapTimeout != .normal {
+            push(SyncedSetting.tapTimeout, String(tapTimeout.ms))
+        }
+        if backend.setting(SyncedSetting.studyReminder) == nil, studyReminder != nil {
+            push(SyncedSetting.studyReminder, SyncedSetting.encode(StudyReminderTime.encode(studyReminder)))
+        }
     }
 
     func detach() {
@@ -286,6 +337,20 @@ final class AppSettings {
         }
         for key in Self.flagDefaults.keys {
             if let value = SyncedSetting.bool(synced.setting(key)), value != flag(key) { applyFlag(key, value) }
+        }
+        if let value = SyncedSetting.int(synced.setting(SyncedSetting.textScale)), TextScale.clean(value) != textScale {
+            applyTextScale(value)
+        }
+        if let value = SyncedSetting.int(synced.setting(SyncedSetting.tapTimeout)), TapTimeout.from(ms: value) != tapTimeout {
+            applyTapTimeout(TapTimeout.from(ms: value))
+        }
+        if let json = synced.setting(SyncedSetting.studyReminder) {
+            let time = StudyReminderTime.decode(SyncedSetting.string(json))
+            if time != studyReminder {
+                applyStudyReminder(time)
+                // Another device changed it: plan it here without asking.
+                Task { await StudyReminder.apply(time) }
+            }
         }
     }
 

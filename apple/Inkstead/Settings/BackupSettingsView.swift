@@ -45,6 +45,12 @@ struct BackupSettingsView: View {
                 encryptSection
                 restoreSection
                 disconnectSection
+                // Flow 8: the core's default is a backup every day; encryption
+                // stays as it is, so no backup becomes readable by accident.
+                Section {
+                } footer: {
+                    RestoreDefaultsButton(group: .backup) { setFrequency(.daily) }
+                }
             } else {
                 introSection
                 formSection

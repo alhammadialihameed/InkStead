@@ -235,7 +235,7 @@ struct AboutView: View {
                     HStack {
                         Text("Licenses")
                         Spacer()
-                        Text(verbatim: L10n.tr("\(LicenseList.entries.count) libraries"))
+                        Text(verbatim: L10n.tr("\(LicenseList.entries.count + CoreCrates.all.count) libraries"))
                             .foregroundStyle(.inkMuted)
                     }
                 }

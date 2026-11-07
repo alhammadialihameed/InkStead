@@ -127,7 +127,7 @@ final class SettingsFlow8Tests: XCTestCase {
 
     func testEveryGroupWithARestoreLinkHasSettings() {
         XCTAssertFalse(SettingsRestore.groups.contains(.about))
-        XCTAssertFalse(SettingsRestore.groups.contains(.sync))
+        XCTAssertTrue(SettingsRestore.groups.contains(.sync), "Sync and Backup restore their own options (app-only round)")
         XCTAssertTrue(SettingsRestore.groups.isSuperset(of: [.general, .appearance, .pen, .privacy, .accessibility]))
     }
 

@@ -96,14 +96,21 @@ struct ToolbarCustomizeView: View {
                 }
             }
             Section {
-                Button(role: .destructive) {
-                    display.resetToolbar()
-                } label: {
-                    Text(display: "Back to the default toolbar")
+                // In Settings the foot of the page restores the toolbar, as
+                // on the other groups (flow 8).
+                if !inSettings {
+                    Button(role: .destructive) {
+                        display.resetToolbar()
+                    } label: {
+                        Text(display: "Back to the default toolbar")
+                    }
+                    .accessibilityIdentifier("toolbar.reset")
                 }
-                .accessibilityIdentifier("toolbar.reset")
             } footer: {
-                Text(display: "The toolbar is kept on this device only.")
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    Text(display: "The toolbar is kept on this device only.")
+                    if inSettings { RestoreDefaultsButton(group: .toolbar) }
+                }
             }
         }
         .environment(\.editMode, $editMode)

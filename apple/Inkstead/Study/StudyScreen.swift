@@ -88,7 +88,9 @@ struct StudySessionRequest: Identifiable, Hashable {
     var deck: String
     var title: String
     var practice = false
-    var id: String { deck + (practice ? "#practice" : "") }
+    /// Only the cards one call just made, rated as usual (tape's "Study them now").
+    var only: MadeCardInfo?
+    var id: String { deck + (practice ? "#practice" : "") + (only.map { "#only:" + $0.deckFile + "#" + $0.block } ?? "") }
 }
 
 struct StudyScreen: View {

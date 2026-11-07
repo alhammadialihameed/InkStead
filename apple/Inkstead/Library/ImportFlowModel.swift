@@ -401,6 +401,11 @@ final class ImportRun {
 
     var progressText: String { Self.progressText(app: app, done: done, total: total, finished: isFinished) }
 
+    /// The sidebar's line while an import runs (flow 1): "Importing, 62%".
+    static func sidebarLabel(percent: Int) -> String {
+        AO.tr("Importing, \(AO.percent(percent))")
+    }
+
     nonisolated static func percent(done: Int, total: Int, finished: Bool) -> Int {
         if finished { return 100 }
         guard total > 0 else { return 0 }
