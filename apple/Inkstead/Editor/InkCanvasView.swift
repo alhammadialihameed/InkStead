@@ -210,11 +210,12 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         scrollView.addSubview(pageView)
         scrollView.contentSize = pageSize
 
-        let undoTap = UITapGestureRecognizer(target: self, action: #selector(twoFingerTap))
+        // Settings › Gestures and keyboard › Tap timeout (flow 8).
+        let undoTap = TimedTapGestureRecognizer(target: self, action: #selector(twoFingerTap))
         undoTap.numberOfTouchesRequired = 2
         undoTap.allowedTouchTypes = directOnly
         scrollView.addGestureRecognizer(undoTap)
-        let redoTap = UITapGestureRecognizer(target: self, action: #selector(threeFingerTap))
+        let redoTap = TimedTapGestureRecognizer(target: self, action: #selector(threeFingerTap))
         redoTap.numberOfTouchesRequired = 3
         redoTap.allowedTouchTypes = directOnly
         scrollView.addGestureRecognizer(redoTap)

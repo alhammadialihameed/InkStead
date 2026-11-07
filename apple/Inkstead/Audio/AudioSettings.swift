@@ -109,6 +109,21 @@ final class AudioSettings {
         skipSilence = bool("audio.skipSilence", false)
     }
 
+    /// Settings › Audio and AI › Restore defaults (flow 8). Whether the
+    /// recording notice was seen stays.
+    func restoreDefaults() {
+        quality = .standard
+        afterStop = .ask
+        showsNotice = true
+        autoResume = true
+        askAfterHours = 4
+        leadInSeconds = 2
+        defaultSpeed = 1
+        skipSeconds = 15
+        keepPlaying = true
+        skipSilence = false
+    }
+
     var quality: AudioQuality { didSet { defaults.set(quality.rawValue, forKey: "audio.quality") } }
     var afterStop: AfterStopChoice { didSet { defaults.set(afterStop.rawValue, forKey: "audio.afterStop") } }
     /// "Let others know you are recording", once per install.

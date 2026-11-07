@@ -68,6 +68,8 @@ private struct InkThemed: ViewModifier {
             .foregroundStyle(.primary, colors.onSurfaceMuted, colors.onSurfaceMuted)
             .preferredColorScheme(eink ? .light : settings.theme.colorScheme)
             .controlSize(eink ? .large : .regular)
+            // Settings › Appearance › Text size (flow 8).
+            .modifier(InkTextScale())
             // Every change shows at once: each animation frame is a refresh
             // on an e-ink panel.
             .transaction { transaction in

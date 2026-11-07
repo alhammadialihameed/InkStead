@@ -49,6 +49,13 @@ final class VoiceNotesModel {
         }
     }
 
+    /// The inbox conversation, where a recording from the library goes.
+    func selectInbox() async {
+        let library = library
+        let inbox = await Task.detached { (try? library.voiceInbox()) ?? "Voice notes/Inbox.md" }.value
+        await select(inbox)
+    }
+
     func select(_ path: String) async {
         guard path != current else { return }
         current = path

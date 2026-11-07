@@ -692,6 +692,13 @@ private struct VoiceLiveCard: View {
 
 // MARK: - Composer
 
+/// What the library asked Voice notes to do when it opens (flow 1: Record
+/// starts a recording in a new voice note).
+@MainActor
+enum VoiceNotesRequest {
+    static var recordOnOpen = false
+}
+
 private struct VoiceComposer: View {
     let model: VoiceNotesModel
 
@@ -746,6 +753,14 @@ private struct VoiceComposer: View {
             if isRecordingHere { Rectangle().fill(colors.outline.opacity(0.7)).frame(height: 1) }
         }
         .inkAnimation(Tokens.Motion.crossfade, value: isRecordingHere)
+        // Flow 1: the library's Record starts a hands-free recording in the inbox.
+        .task(id: model.isLoaded) {
+            guard model.isLoaded, VoiceNotesRequest.recordOnOpen else { return }
+            VoiceNotesRequest.recordOnOpen = false
+            guard !recorder.isRecording else { return }
+            await model.selectInbox()
+            await start(locked: true)
+        }
         .alert(Text(audio: "Microphone access is off"), isPresented: $showsPermissionAlert) {
             Button(AudioL10n.tr("Open Settings")) {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }

@@ -43,6 +43,7 @@ final class ReviewModel {
     init(library: LibraryBackend, request: StudySessionRequest) {
         self.library = library
         self.request = request
+        if request.only != nil { extraNew = OnlyMade.extraNew }
     }
 
     var buttons: Int { previews.count == 2 ? 2 : 4 }
@@ -74,9 +75,12 @@ final class ReviewModel {
         }
         let deck = request.deck
         let extra = extraNew
+        let only = request.only
         let now = Date().studyMs
         let loaded = await Task.detached { () -> (StudyQueueInfo, [RatingPreviewInfo], CardStateEntry?) in
-            let q = (try? study.studyQueue(deck: deck, extraNew: extra, nowMs: now)) ?? StudyQueueInfo()
+            var q = (try? study.studyQueue(deck: deck, extraNew: extra, nowMs: now)) ?? StudyQueueInfo()
+            // Tape A3: only the cards the tape just made.
+            if let only { q.cards = OnlyMade.filter(q.cards, only) }
             guard let first = q.cards.first else { return (q, [], nil) }
             let p = (try? study.studyPreview(card: first.id, nowMs: now)) ?? []
             let s = try? study.studyCardState(card: first.id, nowMs: now)

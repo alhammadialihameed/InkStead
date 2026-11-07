@@ -170,6 +170,12 @@ final class NotebookEditorModel {
     var cardDraft: CardDraft?
     var occlusionDraft: OcclusionDraft?
     var quickCards = 0
+    /// The cards quick mode made since it started, newest first (Make A2).
+    var madeHere: [MadeHereCard] = []
+    /// What the page's tape last became, for "Study them now" (Tape A3).
+    var tapeMade: MadeCardInfo?
+    /// A session of just the cards the tape made.
+    var tapeSession: StudySessionRequest?
     var pageCardMarks: [PageCardMarkEntry] = []
     var tapeStrips = 0
     /// "Lasso picks cards" (flow 6, Make A1): each lasso opens the card panel.

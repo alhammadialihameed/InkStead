@@ -271,9 +271,19 @@ struct NotebookEditorView: View {
         .modifier(CanvasEditorSheets(model: model))
         .modifier(LassoCardsHook(model: model, path: pane?.path ?? store?.presentedPath))
         // M7: the card panel beside the page and the occlusion editor.
-        .inspector(isPresented: Binding(get: { model.cardDraft != nil }, set: { if !$0 { model.endCards() } })) {
+        // Quick mode runs over the page (flow 6, Make A2), not in the panel.
+        .inspector(isPresented: Binding(get: { model.cardDraft != nil && model.cardDraft?.quick != true }, set: { if !$0, model.cardDraft?.quick != true { model.endCards() } })) {
             FlashcardPanel(model: model)
                 .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+        }
+        // Tape A3: "Study them now" runs a session of just the tape's cards.
+        .fullScreenCover(item: $model.tapeSession) { request in
+            ReviewSessionView(library: model.library, request: request, onOpen: { _, _ in
+                model.tapeSession = nil
+            }, onOpenPage: { _, _ in
+                model.tapeSession = nil
+            })
+            .inkThemed()
         }
         .sheet(isPresented: Binding(get: { model.occlusionDraft != nil }, set: { if !$0 { model.occlusionDraft = nil } })) {
             OcclusionEditor(model: model)
@@ -409,6 +419,10 @@ struct NotebookEditorView: View {
                         model.toast = nil
                     }
                     .transition(.inkSlide(.bottom, Tokens.Motion.toast))
+                }
+                if model.cardDraft?.quick == true, !model.isReadOnly, !focused {
+                    QuickModeBar(model: model)
+                        .transition(.inkPop(anchor: .bottom))
                 }
                 if !model.selection.isEmpty, !model.isReadOnly {
                     LassoBar(model: model)

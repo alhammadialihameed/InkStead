@@ -67,7 +67,10 @@ struct FlashcardPanel: View {
                         } label: { EmptyView() }
                             .pickerStyle(.segmented)
                             .onChange(of: draft.answerMode) { _, mode in
-                                model.cardDraft?.waitingForAnswer = mode == .select && model.cardDraft?.answer == nil
+                                // One read, then one write: reading the draft inside its own
+                                // write is an overlapping access and stops the app.
+                                let waiting = mode == .select && model.cardDraft?.answer == nil
+                                model.cardDraft?.waitingForAnswer = waiting
                             }
                         switch draft.answerMode {
                         case .select:
@@ -116,8 +119,15 @@ struct FlashcardPanel: View {
                     Toggle(isOn: Binding(
                         get: { model.cardDraft?.quick ?? false },
                         set: { on in
-                            model.cardDraft?.quick = on
-                            if on { model.cardDraft?.answerMode = .select; model.cardDraft?.waitingForAnswer = model.cardDraft?.answer == nil }
+                            // Changed as a copy: reading the draft inside its own write
+                            // stopped the app when quick mode was turned on.
+                            guard var draft = model.cardDraft else { return }
+                            draft.quick = on
+                            if on {
+                                draft.answerMode = .select
+                                draft.waitingForAnswer = draft.answer == nil
+                            }
+                            model.cardDraft = draft
                         }
                     )) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -359,6 +369,17 @@ struct TapeCard: View {
                         .font(.subheadline)
                         .foregroundStyle(colors.onSurfaceMuted)
                         .fixedSize(horizontal: false, vertical: true)
+                    // Tape A3: a session of just these cards.
+                    if model.tapeMade != nil {
+                        Button { model.studyTapeCards() } label: {
+                            Label(AO.tr("Study them now"), systemImage: "play.fill")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .buttonStyle(StudyActionStyle(prominent: true))
+                        .fixedSize()
+                        .padding(.top, Tokens.Spacing.s1)
+                        .accessibilityIdentifier("tape.studyNow")
+                    }
                 } else {
                     Text(SL.tr("\(model.tapeStrips) tape strips on this page"))
                         .font(.headline)

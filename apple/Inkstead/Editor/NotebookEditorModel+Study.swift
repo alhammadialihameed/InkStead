@@ -142,6 +142,8 @@ extension NotebookEditorModel {
         }
     }
 
+    /// On the main thread: what it changes is drawn (the count and "Made here").
+    @MainActor
     func saveFlashcard(written: [WrittenStroke]) async {
         guard var draft = cardDraft, let question = draft.question, let study = library.study else { return }
         draft.saving = true
@@ -172,6 +174,7 @@ extension NotebookEditorModel {
             quickCards += 1
             refreshPageCards()
             if draft.quick {
+                madeHere = QuickSteps.add(madeHere, MadeHereCard(question: question.image, answer: draft.answer?.image))
                 // The next lasso is a question again.
                 cardDraft = CardDraft(answerMode: .select, deckFile: draft.deckFile, bothWays: draft.bothWays, quick: true)
             } else {
@@ -191,6 +194,7 @@ extension NotebookEditorModel {
         }
         cardDraft = nil
         quickCards = 0
+        madeHere = []
     }
 
     // MARK: Occlusion cards (LRN-07)
@@ -254,7 +258,7 @@ extension NotebookEditorModel {
         guard let page = currentPage, let study = library.study else { return }
         let count = tapeStrips
         do {
-            _ = try study.occlusionFromTape(notebook: notebookID, page: page.id, deckFile: "", png: nil)
+            tapeMade = try study.occlusionFromTape(notebook: notebookID, page: page.id, deckFile: "", png: nil)
             refreshPageCards()
             if showsTapeCard {
                 // The tape card says what was made (Tape A2).
@@ -276,6 +280,18 @@ extension NotebookEditorModel {
         if showsTapeCard {
             canvas?.pageView.onTapeChanged = { [weak self] open in self?.peeledTape = open }
             peeledTape = canvas?.pageView.openTapeCount ?? 0
+        }
+    }
+
+    /// "Study them now" (Tape A3): a session of just the cards the tape made.
+    func studyTapeCards() {
+        guard let made = tapeMade else { return }
+        let deck = OnlyMade.deckName(made.deckFile)
+        let name = deck.isEmpty ? title : deck
+        tapeSession = StudySessionRequest(deck: "", title: AO.tr("\(name), tape cards"), only: made)
+        withInkAnimation(Tokens.Motion.panel) {
+            showsTapeCard = false
+            tapeCardsMade = nil
         }
     }
 

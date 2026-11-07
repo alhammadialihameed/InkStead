@@ -5,7 +5,8 @@ import UIKit
 
 // Flow 1, Empty library A1: the quick actions, the "Get started" checklist
 // and the empty shelf, in place of the one-line empty state on the library
-// home. Scan is left out: no app can scan yet (flow 10).
+// home. Scan is among the quick actions: every iPad that runs Inkstead has
+// the document camera (flow 10); Record starts a recording in Voice notes.
 
 /// The "Get started" steps and which are done. Step 1 is always done (the
 /// library exists, so its place was chosen); step 4 is done when sync or a
@@ -38,6 +39,8 @@ struct LibraryStart: View {
     let onNotebook: () -> Void
     let onQuickNote: () -> Void
     let onRecord: () -> Void
+    /// Flow 10: scanning paper into a page; nil where the device can't scan.
+    var onScan: (() -> Void)?
     let onImport: () -> Void
     let onSync: () -> Void
 
@@ -81,7 +84,7 @@ struct LibraryStart: View {
 
     private var quickActions: some View {
         let columns = wide
-            ? Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 4)
+            ? Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: onScan == nil ? 4 : 5)
             : [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 150), spacing: 12, alignment: .top)]
         return LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
             QuickActionCard(
@@ -99,6 +102,13 @@ struct LibraryStart: View {
                 tint: colors.dangerContainer, ink: colors.danger, identifier: "start.record",
                 action: onRecord
             )
+            if let onScan {
+                QuickActionCard(
+                    title: Text(scan: "Scan"), meta: Text(verbatim: AO.tr("Paper to a page")), systemImage: "doc.viewfinder",
+                    tint: colors.successContainer, ink: colors.success, identifier: "start.scan",
+                    action: onScan
+                )
+            }
             QuickActionCard(
                 title: "Import", meta: "From another app", systemImage: "square.and.arrow.down",
                 tint: colors.surfaceSunken, ink: colors.onSurface, identifier: "start.import",
@@ -201,8 +211,8 @@ struct LibraryStart: View {
 /// One card of the row of quick actions: the icon on its tinted square, the
 /// label and a one-line meta.
 private struct QuickActionCard: View {
-    let title: LocalizedStringKey
-    let meta: LocalizedStringKey
+    let title: Text
+    let meta: Text
     let systemImage: String
     let tint: Color
     let ink: Color
@@ -210,6 +220,21 @@ private struct QuickActionCard: View {
     let action: () -> Void
 
     @Environment(\.inkColors) private var colors
+
+    init(title: LocalizedStringKey, meta: LocalizedStringKey, systemImage: String, tint: Color, ink: Color, identifier: String,
+         action: @escaping () -> Void) {
+        self.init(title: Text(title), meta: Text(meta), systemImage: systemImage, tint: tint, ink: ink, identifier: identifier, action: action)
+    }
+
+    init(title: Text, meta: Text, systemImage: String, tint: Color, ink: Color, identifier: String, action: @escaping () -> Void) {
+        self.title = title
+        self.meta = meta
+        self.systemImage = systemImage
+        self.tint = tint
+        self.ink = ink
+        self.identifier = identifier
+        self.action = action
+    }
 
     var body: some View {
         Button(action: action) {
@@ -221,10 +246,10 @@ private struct QuickActionCard: View {
                     .background(tint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
+                    title
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
-                    Text(meta)
+                    meta
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
                         .fixedSize(horizontal: false, vertical: true)

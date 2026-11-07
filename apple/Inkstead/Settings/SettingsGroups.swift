@@ -533,7 +533,7 @@ private struct GroupSections: View {
             .accessibilityIdentifier("settings.tips")
             .settingsRow("settings.tips")
             HStack {
-                SettingLabel(Text("Reset tips"), detail: Text(verbatim: tips.seenLine))
+                SettingLabel(Text(verbatim: AO.tr("Show tips again")), detail: Text(verbatim: tips.seenLine))
                 Spacer(minLength: Tokens.Spacing.s3)
                 Button {
                     tips.reset()
@@ -578,6 +578,36 @@ private struct GroupSections: View {
         } header: {
             SettingsSectionHeader("Tips")
         }
+        // Flow 11: the tips seen so far, newest first.
+        Section {
+            let seen = tips.seenList()
+            if seen.isEmpty {
+                Text(verbatim: AO.tr("No tips seen yet. They show up one at a time as you use the app."))
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityIdentifier("settings.tipsSeen.none")
+            } else {
+                ForEach(seen) { row in
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        Image(systemName: row.tip.systemImage)
+                            .foregroundStyle(colors.accent)
+                            .frame(width: 28)
+                            .accessibilityHidden(true)
+                        Text(verbatim: row.title)
+                            .foregroundStyle(colors.onSurface)
+                        Spacer(minLength: Tokens.Spacing.s2)
+                        Text(verbatim: row.when)
+                            .font(.subheadline)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("settings.tipsSeen.\(row.tip.rawValue)")
+                }
+            }
+        } header: {
+            SettingsSectionHeader(Text(verbatim: AO.tr("Tips you have seen")))
+        }
+        .settingsRow("settings.tipsSeen")
     }
 
     /// "On this iPad · plain files".
@@ -624,6 +654,7 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.eink")
             .settingsRow("settings.eink")
+            TextSizeRow(identifier: "settings.appTextSize")
         } header: {
             SettingsSectionHeader("Text and display")
         }
@@ -696,6 +727,7 @@ private struct GroupSections: View {
         Section {
             gestureRow("Two-finger tap", key: SyncedSetting.twoFingerTap, action: L10n.tr("Undo"), identifier: "settings.twoFingerTap")
             gestureRow("Three-finger tap", key: SyncedSetting.threeFingerTap, action: L10n.tr("Redo"), identifier: "settings.threeFingerTap")
+            tapTimeoutRow(identifier: "settings.tapTimeout")
             Button {
                 select(.pen)
             } label: {
@@ -730,6 +762,26 @@ private struct GroupSections: View {
         } header: {
             SettingsSectionHeader("Keyboard")
         }
+    }
+
+    /// Settings › Gestures and keyboard › Tap timeout: Short, Normal or Long.
+    private func tapTimeoutRow(identifier: String) -> some View {
+        HStack {
+            SettingLabel(Text(verbatim: AO.tr("Tap timeout")), detail: Text(verbatim: AO.tr("How long a two- or three-finger tap may take")),
+                         scope: .followsYou)
+            Spacer(minLength: Tokens.Spacing.s3)
+            Menu {
+                Picker(selection: Binding(get: { settings.tapTimeout }, set: { settings.setTapTimeout($0) })) {
+                    ForEach(TapTimeout.allCases) { Text(verbatim: $0.title).tag($0) }
+                } label: { EmptyView() }
+            } label: {
+                menuValue(settings.tapTimeout.title)
+            }
+            .accessibilityLabel(Text(verbatim: AO.tr("Tap timeout")))
+            .accessibilityValue(Text(verbatim: settings.tapTimeout.title))
+            .accessibilityIdentifier(identifier)
+        }
+        .settingsRow(identifier)
     }
 
     private func gestureRow(_ title: LocalizedStringKey, key: String, action: String, identifier: String) -> some View {
@@ -822,6 +874,7 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.streak")
             .settingsRow("settings.streak")
+            StudyReminderRow()
         } header: {
             SettingsSectionHeader("Daily study")
         }
@@ -965,7 +1018,7 @@ private struct GroupSections: View {
 
     @ViewBuilder private var accessibility: some View {
         Section {
-            systemRow("Text size", identifier: "settings.textSize")
+            TextSizeRow(identifier: "settings.textSize")
             Toggle(isOn: Binding(get: { display.increaseContrast }, set: { display.setIncreaseContrast($0) })) {
                 SettingLabel("Increase contrast", detail: "Darker text and lines in every theme", scope: .thisDevice)
             }
@@ -987,26 +1040,12 @@ private struct GroupSections: View {
                 .accessibilityIdentifier("settings.reduceMotion")
             }
             .settingsRow("settings.reduceMotion")
+            tapTimeoutRow(identifier: "settings.a11yTapTimeout")
         } header: {
             SettingsSectionHeader("Seeing and moving")
         } footer: {
-            Text("Text size follows Settings › Accessibility on this device. With Reduce motion on, nothing slides or zooms. E-ink mode is under Appearance.")
+            Text(verbatim: AO.tr("Text size works on top of the size set in iPadOS Settings › Accessibility. With Reduce motion on, nothing slides or zooms. E-ink mode is under Appearance."))
         }
-    }
-
-    private func systemRow(_ title: LocalizedStringKey, identifier: String) -> some View {
-        Button(action: openSystemSettings) {
-            HStack {
-                SettingLabel(title)
-                Spacer()
-                Text("Follows the system")
-                    .foregroundStyle(colors.onSurfaceMuted)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(identifier)
-        .settingsRow(identifier)
     }
 }
 

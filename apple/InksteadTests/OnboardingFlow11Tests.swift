@@ -135,7 +135,7 @@ final class OnboardingFlow11Tests: XCTestCase {
         // In whatever language the test host runs.
         XCTAssertEqual(SettingsSearch.hits(L10n.tr("Writing hand")).first?.entry.target, .row("settings.hand"))
         XCTAssertEqual(SettingsSearch.hits(L10n.tr("Show tips")).first?.entry.target, .row("settings.tips"))
-        XCTAssertEqual(SettingsSearch.hits(L10n.tr("Reset tips")).first?.entry.target, .row("settings.resetTips"))
+        XCTAssertEqual(SettingsSearch.hits(AO.tr("Show tips again")).first?.entry.target, .row("settings.resetTips"))
         XCTAssertTrue(SettingsSearch.index.contains { $0.target == .row("settings.hand") && $0.group == .pen })
     }
 }

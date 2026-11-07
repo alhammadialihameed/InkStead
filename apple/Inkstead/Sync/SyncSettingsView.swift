@@ -18,6 +18,8 @@ struct SyncSettingsView: View {
     @State private var revoking: SyncDevice?
     @State private var confirmsTurnOff = false
     @State private var isWorking = false
+    /// Bumped by Restore defaults, so the switches read their values again.
+    @State private var restored = 0
 
     var body: some View {
         let info = store.syncInfo
@@ -27,8 +29,10 @@ struct SyncSettingsView: View {
                     info: info, devices: devices, isWorking: isWorking,
                     onAddDevice: { showsAddDevice = true },
                     onRevoke: { revoking = $0 },
-                    onTurnOff: { confirmsTurnOff = true }
+                    onTurnOff: { confirmsTurnOff = true },
+                    onRestored: { restored += 1 }
                 )
+                .id(restored)
             } else {
                 List { offSections }
             }

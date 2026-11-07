@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+import XCTest
+
+/// The app-only gaps of flows 1, 6, 8 and 11 on iPad: Scan among the empty
+/// library's quick actions, the settings that follow you (text size, tap
+/// timeout, the study reminder, Restore defaults), the tips seen, the core's
+/// crates under Licenses, quick mode over the page and tape's "Study them
+/// now". With SCREENSHOT_DIR it saves the screens.
+final class AppOnlyScreensUITests: XCTestCase {
+    private var outputDir: URL?
+    /// SCREENSHOT_LANGUAGE (en, nl or ar); the words checked are English.
+    private var language = "en"
+    private var english: Bool { language == "en" }
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        language = ProcessInfo.processInfo.environment["SCREENSHOT_LANGUAGE"] ?? "en"
+        if let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty {
+            outputDir = URL(fileURLWithPath: dir, isDirectory: true)
+            try FileManager.default.createDirectory(at: outputDir!, withIntermediateDirectories: true)
+        }
+    }
+
+    /// Flow 1: the empty library's quick actions, with Scan.
+    @MainActor
+    func testEmptyLibraryQuickActions() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the library start is checked on iPad")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh(language: language)
+        app.launch()
+
+        // The sample goes to the trash, so the library is empty.
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
+        if english {
+            XCTAssertTrue(app.buttons["Last edited"].firstMatch.exists || app.staticTexts["Last edited"].firstMatch.exists,
+                          "the library is not in the order Last edited")
+        }
+        notebook.press(forDuration: 1.2)
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "no Delete in the menu")
+        delete.tap()
+        let record = app.buttons["start.record"].firstMatch
+        XCTAssertTrue(record.waitForExistence(timeout: 10), "the empty library did not show")
+        XCTAssertTrue(app.buttons["start.scan"].firstMatch.exists, "Scan is not among the quick actions")
+        sleep(1)
+        shot("library-empty", app)
+
+        // Record starts a recording in Voice notes, after the microphone is allowed.
+        addUIInterruptionMonitor(withDescription: "Microphone") { alert in
+            let allow = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "OK"])).firstMatch
+            guard allow.exists else { return false }
+            allow.tap()
+            return true
+        }
+        record.tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "OK"])).firstMatch
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        let cancel = app.buttons["voice.cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10), "Record did not start a recording")
+        sleep(2)
+        shot("voice-recording", app)
+        cancel.tap()
+    }
+
+    /// Flow 8 and 11: the settings pages this round changes.
+    @MainActor
+    func testSettingsPages() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the settings are checked on iPad")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh(language: language) + ["-ui.tips.seen", "(undo, lasso)"]
+        app.launch()
+
+        let settings = app.buttons["settings.open"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 15), "app did not start")
+        shot("library", app)
+        settings.tap()
+
+        func open(_ id: String) {
+            let group = app.buttons[id].firstMatch
+            XCTAssertTrue(group.waitForExistence(timeout: 5), "\(id) missing")
+            group.tap()
+            sleep(1)
+        }
+        func scrollDown(_ times: Int = 3) {
+            for _ in 0..<times { app.swipeUp() }
+            sleep(1)
+        }
+
+        open("settings.group.general")
+        scrollDown()
+        if english { XCTAssertTrue(app.staticTexts["Tips you have seen"].firstMatch.exists, "no Tips you have seen") }
+        shot("settings-general-tips", app)
+        open("settings.group.appearance")
+        scrollDown()
+        XCTAssertTrue(app.sliders["settings.appTextSize"].firstMatch.exists, "no Text size in Appearance")
+        shot("settings-appearance", app)
+        open("settings.group.gestures")
+        XCTAssertTrue(app.buttons["settings.tapTimeout"].firstMatch.exists, "no Tap timeout")
+        shot("settings-gestures", app)
+        open("settings.group.markdown")
+        let restore = app.buttons["settings.restore.markdown"].firstMatch
+        XCTAssertTrue(restore.waitForExistence(timeout: 5), "no Restore Markdown defaults")
+        shot("settings-markdown", app)
+        restore.tap()
+        let confirm = app.buttons["settings.restore.confirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Restore asks first")
+        shot("settings-markdown-restore", app)
+        confirm.tap()
+        open("settings.group.audio")
+        scrollDown(4)
+        XCTAssertTrue(app.buttons["settings.restore.audio"].firstMatch.exists, "no Restore Audio and AI defaults")
+        shot("settings-audio", app)
+        open("settings.group.study")
+        let reminder = app.switches["settings.studyReminder"].firstMatch
+        XCTAssertTrue(reminder.waitForExistence(timeout: 5), "no Daily reminder")
+        shot("settings-study", app)
+        open("settings.group.accessibility")
+        shot("settings-accessibility", app)
+        open("settings.about")
+        let licenses = app.buttons["about.licenses"].firstMatch
+        XCTAssertTrue(licenses.waitForExistence(timeout: 5), "Licenses missing")
+        shot("settings-about", app)
+        licenses.tap()
+        sleep(1)
+        scrollDown(2)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "adler2 ")).firstMatch.waitForExistence(timeout: 5),
+                      "the core's crates are not listed")
+        shot("settings-licenses", app)
+    }
+
+    /// Flow 6: quick mode over the page and tape's Study them now.
+    @MainActor
+    func testQuickModeAndTape() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the card makers are checked on iPad")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += ["-pen.fingerDrawing", "always"]
+        app.launchArguments += UITestLaunch.fresh(language: language)
+        app.launch()
+
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
+        notebook.tap()
+        let canvas = app.otherElements["editor.canvas"].firstMatch
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10), "canvas not shown")
+
+        func drag(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) {
+            canvas.coordinate(withNormalizedOffset: CGVector(dx: x0, dy: y0))
+                .press(forDuration: 0.1, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: x1, dy: y1)))
+        }
+        // A question and an answer in "handwriting".
+        drag(0.3, 0.2, 0.55, 0.22)
+        drag(0.3, 0.32, 0.5, 0.34)
+        sleep(1)
+
+        // The card panel, then quick mode: the panel gives way to the pill.
+        let lassoCards = app.buttons["editor.lassoCards"].firstMatch
+        XCTAssertTrue(lassoCards.waitForExistence(timeout: 5), "Lasso picks cards not in the title bar")
+        lassoCards.tap()
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.21)).tap()
+        let quick = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Quick mode")).firstMatch
+        XCTAssertTrue(quick.waitForExistence(timeout: 5), "no Quick mode switch in the card panel")
+        if !quick.isHittable { app.swipeUp() }
+        quick.tap()
+        let quickDone = app.buttons["quick.done"].firstMatch
+        XCTAssertTrue(quickDone.waitForExistence(timeout: 5), "quick mode is not over the page")
+        XCTAssertEqual(app.staticTexts["quick.line"].firstMatch.label, "Now lasso its answer")
+        // The answer: a card is made at once and shows under Made here.
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.40, dy: 0.33)).tap()
+        let made = app.staticTexts["Made here"].firstMatch
+        XCTAssertTrue(made.waitForExistence(timeout: 8), "the card did not show under Made here")
+        XCTAssertEqual(app.staticTexts["quick.count"].firstMatch.label, "1 card")
+        sleep(1)
+        shot("quick-mode", app)
+        quickDone.tap()
+        sleep(1)
+
+        // Tape: two strips, the tape card, then cards and Study them now.
+        app.buttons["tool.more"].firstMatch.tap()
+        let tape = app.buttons["tool.tape"].firstMatch
+        XCTAssertTrue(tape.waitForExistence(timeout: 5), "tape not in More tools")
+        tape.tap()
+        drag(0.3, 0.5, 0.55, 0.5)
+        drag(0.3, 0.62, 0.5, 0.62)
+        sleep(1)
+        let tapeButton = app.buttons["editor.tape"].firstMatch
+        XCTAssertTrue(tapeButton.waitForExistence(timeout: 5), "Tape not in the title bar")
+        tapeButton.tap()
+        let make = app.buttons["tape.make"].firstMatch
+        XCTAssertTrue(make.waitForExistence(timeout: 5), "tape card not shown")
+        make.tap()
+        let studyNow = app.buttons["tape.studyNow"].firstMatch
+        XCTAssertTrue(studyNow.waitForExistence(timeout: 5), "no Study them now")
+        sleep(1)
+        shot("tape-made", app)
+        studyNow.tap()
+        let flip = app.buttons["study.flip"].firstMatch
+        XCTAssertTrue(flip.waitForExistence(timeout: 10), "the session of the tape's cards did not start")
+        sleep(1)
+        shot("tape-session", app)
+        // Only tape cards are in it (siblings may wait for another day), not
+        // the card quick mode made.
+        var rated = 0
+        let done = app.buttons["study.done"].firstMatch
+        for _ in 0..<6 where !done.exists {
+            guard flip.waitForExistence(timeout: 5) else { continue }
+            XCTAssertTrue(app.staticTexts["study.occlusionQuestion"].firstMatch.exists, "a card that is not the tape's")
+            flip.tap()
+            let easy = app.buttons["study.rate.4"].firstMatch
+            if easy.waitForExistence(timeout: 3) {
+                easy.tap()
+                rated += 1
+            }
+        }
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "summary not shown")
+        XCTAssertTrue((1...2).contains(rated), "the session held \(rated) cards for 2 strips")
+    }
+
+    @MainActor
+    private func shot(_ name: String, _ app: XCUIApplication) {
+        let shot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        guard let outputDir else { return }
+        let file = english ? name : "\(language)-\(name)"
+        try? shot.pngRepresentation.write(to: outputDir.appendingPathComponent("\(file).png"))
+    }
+}
