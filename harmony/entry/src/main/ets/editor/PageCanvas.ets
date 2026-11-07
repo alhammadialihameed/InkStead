@@ -52,6 +52,7 @@ import { AppSettings } from '../common/AppSettings';
 import { jStr, parseJson } from '../canvas/CanvasObjects';
 import { recognizeWholePage } from './PageRecognizer';
 import { inkMenu } from '../design/SheetStyle';
+import { HandwritingQueue } from '../search/HandwritingQueue';
 
 interface ScreenPoint {
   x: number;
@@ -716,6 +717,8 @@ export struct PageCanvas {
     const rm = getContext(this).resourceManager;
     Announcer.say(rm.getStringSync($r('app.string.a11y_recognizing_page').id));
     recognizeWholePage(page).then((text: string | undefined) => {
+      // Search takes the page in now, not after a restart.
+      HandwritingQueue.shared().pageRead(c.notebookId);
       if (this.controller?.page === page) {
         this.recognized = text;
       }

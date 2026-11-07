@@ -59,6 +59,8 @@ private class NativeLibrarySearch(private val lib: InkLibrary) : SourceSearch {
         lib.searchIn(path, query, limit.coerceAtLeast(1).toUInt()).toApp()
 
     override fun refreshSearchSources(path: String) = lib.refreshSearchSources(path)
+
+    override fun pendingPages(): Int = lib.searchPendingPages().toInt()
 }
 
 private fun FfiSearchResults.toApp() = SourceResults(

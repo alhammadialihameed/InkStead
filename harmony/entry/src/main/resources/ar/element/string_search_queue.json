@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "search_queue_paused_recording",
+      "value": "متوقف مؤقتًا أثناء التسجيل."
+    },
+    {
+      "name": "search_queue_paused_power_save",
+      "value": "متوقف مؤقتًا ما دام وضع توفير الطاقة مفعّلًا."
+    },
+    {
+      "name": "search_queue_paused_hot",
+      "value": "متوقف مؤقتًا حتى يبرد الجهاز اللوحي."
+    },
+    {
+      "name": "search_queue_locked_note",
+      "value": "لا يمكن العثور على خط اليد في الدفاتر المقفلة ما دامت مقفلة."
+    }
+  ]
+}

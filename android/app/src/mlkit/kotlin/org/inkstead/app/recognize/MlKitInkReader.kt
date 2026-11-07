@@ -54,6 +54,14 @@ object MlKitInkReader : HandwritingReader {
         }
     }
 
+    override fun hasModel(langs: List<String>): Boolean {
+        val identifier = langs.firstNotNullOfOrNull(::identifier) ?: return true
+        val model = DigitalInkRecognitionModel.builder(identifier).build()
+        return runCatching {
+            Tasks.await(RemoteModelManager.getInstance().isModelDownloaded(model), WAIT_S, TimeUnit.SECONDS)
+        }.getOrDefault(false)
+    }
+
     /** The model for a tag, or for its language alone ("nl-NL" → "nl"). */
     private fun identifier(tag: String): DigitalInkRecognitionModelIdentifier? =
         sequenceOf(tag, tag.substringBefore('-')).firstNotNullOfOrNull { t ->

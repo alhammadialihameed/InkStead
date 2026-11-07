@@ -233,6 +233,12 @@ interface InkNotebookHandle {
 
     /** The saved SVG preview of a page, for thumbnails. Empty when there is none yet. */
     fun pageSvg(pageId: String): String
+
+    /**
+     * The pages whose recognized handwriting is missing or out of date (AUD-12), for the
+     * background queue of search; empty when the core cannot say. Off the main thread.
+     */
+    fun pagesToRecognize(): List<String> = emptyList()
 }
 
 /** One open page. Each edit is one undo step; the history lives as long as this handle. */

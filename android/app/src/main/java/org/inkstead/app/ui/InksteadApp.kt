@@ -342,6 +342,18 @@ private fun AppFrameBody(
     // folder, in front (SYN-02); AppSync does that for the whole app, so a language, theme or
     // rotation change (a new activity) leaves sync running.
     LaunchedEffect(repository) { org.inkstead.app.sync.AppSync.prepareOnce(repository, context.applicationContext) }
+    // Flow 5: handwriting is read for search in the background once the library shows and is
+    // indexed, the notebooks open in tabs first (HandwritingQueue).
+    val indexed = repository.indexStatus?.ready == true
+    LaunchedEffect(repository, repository.librarySwitches, indexed) {
+        if (indexed) org.inkstead.app.search.HandwritingQueue.start(context, repository, repository.librarySwitches)
+    }
+    LaunchedEffect(repository.revision) { org.inkstead.app.search.HandwritingQueue.libraryChanged() }
+    val openNotebooks = workspace.workspace.let { w ->
+        val front = listOfNotNull(w.activeTab, w.splitTab, w.pipTab)
+        (front + w.tabs).map { it.path }.distinct().filter { it.endsWith(".ink") }
+    }
+    LaunchedEffect(openNotebooks) { org.inkstead.app.search.HandwritingQueue.setOpen(openNotebooks) }
     // Flow 11: the first time a long reindex shows in the sidebar, say the library can be used.
     val indexing = repository.indexProgress != null
     LaunchedEffect(indexing) {
@@ -1129,9 +1141,11 @@ private fun NotebookHost(
                 repository.setPosition(doc.path, controller.state.currentPage.id)
             }
             repository.addDocumentListener(listener)
+            org.inkstead.app.search.HandwritingQueue.register(controller)
         }
         onDispose {
             repository.removeDocumentListener(listener)
+            controller?.let { org.inkstead.app.search.HandwritingQueue.unregister(it) }
             controller?.close()
             controller?.let { org.inkstead.app.history.PageHistoryBridge.checkpointLater(it.notebookHandle) }
             repository.changed()

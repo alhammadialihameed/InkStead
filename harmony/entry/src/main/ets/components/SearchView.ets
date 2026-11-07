@@ -140,6 +140,10 @@ function sourceIcon(hit: SourceHit): string {
 export struct SearchView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.libraryVersion') @Watch('runSearch') libraryVersion: number = 0;
+  /** Flow 5: pages the background queue read; the results fill in and the count goes down. */
+  @StorageProp('inkstead.handwritingFinished') @Watch('refreshSearch') handwritingFinished: number = 0;
+  @StorageProp('inkstead.handwritingPause') handwritingPause: string = '';
+  @StorageProp('inkstead.handwritingClosed') handwritingClosed: number = 0;
   @State query: string = '';
   @State kind: string = 'all';
   @State tab: string = 'all';
@@ -236,7 +240,13 @@ export struct SearchView {
       .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
 
       if (this.pendingPages > 0) {
-        Text($r('app.plural.search_pending_pages', this.pendingPages, this.pendingPages))
+        Text() {
+          Span($r('app.plural.search_pending_pages', this.pendingPages, this.pendingPages))
+          if (this.pausedReason() !== undefined) {
+            Span(' ')
+            Span(this.pausedReason() as Resource)
+          }
+        }
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurface)
           .width('100%')
@@ -245,6 +255,22 @@ export struct SearchView {
           .borderRadius(12)
           .backgroundColor(this.c().warningContainer)
           .id('searchPending')
+      }
+
+      // Locked and encrypted notebooks are not read for search.
+      if (this.handwritingClosed > 0 && this.query.trim().length > 0) {
+        Row({ space: 10 }) {
+          InkIcon({ path: IconPaths.lock, color: this.c().onSurfaceMuted, iconSize: 16 })
+            .accessibilityLevel('no')
+          Text($r('app.string.search_queue_locked_note'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .layoutWeight(1)
+        }
+        .width('100%')
+        .padding(edges(Spacing.s4 + Spacing.s3, Spacing.s4, 0, Spacing.s2))
+        .accessibilityGroup(true)
+        .id('searchLocked')
       }
 
       if (this.query.trim().length === 0) {
@@ -421,6 +447,31 @@ export struct SearchView {
     const tab = tabById(this.tab);
     this.rows = groupHits(tab.filter(this.hits)).map((g: SearchGroup) =>
       new GroupRow(g, this.expanded.indexOf(g.path) >= 0));
+  }
+
+  /** Why the count stands still, when the reason lasts. */
+  private pausedReason(): Resource | undefined {
+    if (this.handwritingPause === 'recording') {
+      return $r('app.string.search_queue_paused_recording');
+    }
+    if (this.handwritingPause === 'powerSave') {
+      return $r('app.string.search_queue_paused_power_save');
+    }
+    if (this.handwritingPause === 'hot') {
+      return $r('app.string.search_queue_paused_hot');
+    }
+    return undefined;
+  }
+
+  /** Pages finished in the background: the same search again, keeping the items opened with "N more". */
+  refreshSearch(): void {
+    if (this.query.trim().length === 0) {
+      return;
+    }
+    const expanded = this.expanded;
+    this.runSearch();
+    this.expanded = expanded;
+    this.regroup();
   }
 
   runSearch(): void {

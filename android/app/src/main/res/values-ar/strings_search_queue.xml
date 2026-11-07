@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="search_queue_paused_recording">متوقف مؤقتًا أثناء التسجيل.</string>
+    <string name="search_queue_paused_battery_saver">متوقف مؤقتًا ما دام موفّر البطارية مفعّلًا.</string>
+    <string name="search_queue_paused_hot">متوقف مؤقتًا حتى يبرد الجهاز.</string>
+    <string name="search_queue_paused_metered">متوقف مؤقتًا حتى الاتصال بشبكة Wi-Fi: لا يزال نموذج خط اليد بحاجة إلى التنزيل.</string>
+    <string name="search_queue_locked_note">لا يمكن العثور على خط اليد في الدفاتر المقفلة ما دامت مقفلة.</string>
+</resources>
