@@ -1,0 +1,92 @@
+{
+  "string": [
+    {
+      "name": "r2_tape_pill",
+      "value": "الشريط"
+    },
+    {
+      "name": "r2_tape_pill_on",
+      "value": "الشريط في يدك. انقر لإعادته"
+    },
+    {
+      "name": "r2_tape_pill_off",
+      "value": "أخرج الشريط"
+    },
+    {
+      "name": "r2_find",
+      "value": "ابحث في هذا الدفتر"
+    },
+    {
+      "name": "r2_find_position",
+      "value": "%d من %d"
+    },
+    {
+      "name": "r2_find_none",
+      "value": "لا نتائج"
+    },
+    {
+      "name": "r2_find_previous",
+      "value": "النتيجة السابقة"
+    },
+    {
+      "name": "r2_find_next",
+      "value": "النتيجة التالية"
+    },
+    {
+      "name": "r2_find_ink",
+      "value": "الحبر"
+    },
+    {
+      "name": "r2_find_audio",
+      "value": "الحبر والصوت"
+    },
+    {
+      "name": "r2_find_done",
+      "value": "تم"
+    },
+    {
+      "name": "r2_find_unplaced",
+      "value": "وُجدت في هذه الصفحة. مكان الكلمة فيها غير معروف، لذلك لا يُحاط بإطار."
+    },
+    {
+      "name": "r2_find_said",
+      "value": "قيلت عند %s"
+    },
+    {
+      "name": "r2_find_page_hits",
+      "value": "الصفحة %d، %d نتيجة"
+    },
+    {
+      "name": "r2_read_as",
+      "value": "قُرئت: “%s”"
+    },
+    {
+      "name": "r2_opened_at",
+      "value": "فُتحت عند المهمة"
+    },
+    {
+      "name": "r2_opened_done",
+      "value": "تمت"
+    },
+    {
+      "name": "r2_opened_later",
+      "value": "لاحقًا"
+    },
+    {
+      "name": "r2_opened_tasks",
+      "value": "المهام"
+    },
+    {
+      "name": "r2_opened_later_toast",
+      "value": "نُقل التذكير إلى بعد ساعة"
+    },
+    {
+      "name": "r2_opened_done_toast",
+      "value": "تمت المهمة"
+    },
+    {
+      "name": "r2_close",
+      "value": "إغلاق"
+    }
+  ]
+}
