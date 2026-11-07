@@ -83,21 +83,17 @@ final class CoreGapsTests: XCTestCase {
 
     // MARK: PDF (flow 4)
 
-    func testTheKindOfEachMarkIsReadFromTheNotesFile() {
-        let markdown = """
-        ---
-        inkstead-type: pdf-annotations
-        ---
-        <!-- inkstead:anchor {"id":"h1","kind":"highlight","color":"#FFD60080","page":1} -->
-        > [!quote|yellow] [[Book.pdf#page=1|p. 1]]
-        > A sentence
-
-        <!-- inkstead:anchor {"id":"u2","kind":"underline","color":"#3B7DD8FF","page":2} -->
-        <!-- inkstead:anchor {"id":"s3","kind":"strikethrough","color":"#C2412DFF","page":2,"before":"a -\\u002d b"} -->
-        <!-- inkstead:anchor {not json} -->
-        """
-        let kinds = DocMarkKinds.parse(markdown)
-        XCTAssertEqual(kinds, ["h1": .highlight, "u2": .underline, "s3": .strikethrough])
+    func testAMarkTakesTheColorsOfItsKind() {
+        let blue = HighlightPalette.all.first { $0.name == "Blue" }!.hex
+        let yellow = HighlightPalette.defaultHex
+        // A strikethrough is always red; an underline is its highlighter's deeper ink.
+        XCTAssertEqual(DocMarkStyle.stroke(for: yellow, kind: .strikethrough), DocMarkStyle.stroke(for: DocMarkStyle.strikethroughHex, kind: .underline))
+        XCTAssertEqual(DocMarkStyle.stroke(for: blue, kind: .underline), DocMarkStyle.stroke(for: DocMarkStyle.underlineHex, kind: .underline))
+        // Becoming a highlight needs a highlighter color; others keep theirs.
+        XCTAssertEqual(DocMarkStyle.color(DocMarkStyle.underlineHex, becoming: .highlight), blue)
+        XCTAssertEqual(DocMarkStyle.color(DocMarkStyle.strikethroughHex, becoming: .highlight), yellow)
+        XCTAssertNil(DocMarkStyle.color(yellow, becoming: .highlight))
+        XCTAssertNil(DocMarkStyle.color(yellow, becoming: .underline))
     }
 
     func testUnderlineSitsUnderTheWordsAndStrikethroughThroughThem() {
@@ -148,13 +144,37 @@ final class CoreGapsTests: XCTestCase {
         XCTAssertEqual(model.pageEntries, [.pdf(0), .inserted(id: inserted, after: 0, number: 1), .pdf(1), .pdf(2)])
         XCTAssertEqual(model.insertedAfterPage(inserted), 0)
         XCTAssertTrue(model.insertedLabel(inserted).hasSuffix("+1"))
+
+        // Writing on it: its own ink page, undone like any other.
+        XCTAssertEqual(model.insertedPaper(inserted).paper, ReaderPages.paper)
+        let key = model.inkKey(inserted: inserted)
+        XCTAssertLessThan(key, 0)
+        let points = (0..<8).map { InkSample(x: 80 + Float($0) * 10, y: 120, pressure: 0.5, altitude: -1, azimuth: .nan, tMs: UInt32($0 * 16)) }
+        XCTAssertNotNil(model.commitStroke(page: key, style: model.style(for: .ballpoint), points: points))
+        XCTAssertEqual(model.strokes(onPage: key).count, 1)
+        XCTAssertEqual(try backend.openInsertedPage(inserted).strokes().count, 1, "kept on the inserted page")
+        XCTAssertTrue(model.strokes(onPage: 0).isEmpty, "not on the PDF page")
+        XCTAssertFalse(model.inkedPages.contains { $0 < 0 })
+        model.undo()
+        XCTAssertTrue(model.strokes(onPage: key).isEmpty)
+        model.redo()
+        XCTAssertEqual(model.strokes(onPage: key).count, 1)
+        XCTAssertThrowsError(try backend.openInsertedPage("p-not-inserted"))
         model.deleteInsertedPage(inserted)
+        XCTAssertFalse(model.canRedo)
         XCTAssertNil(model.insertedPageShown)
         XCTAssertEqual(model.pageEntries, [.pdf(0), .pdf(1), .pdf(2)])
 
         let mark = try backend.addAnnotation(kind: .strikethrough, page: 1, rects: [CGRect(x: 10, y: 10, width: 90, height: 12)],
                                              cfi: nil, quote: "", color: DocMarkStyle.strikethroughHex, note: "")
         XCTAssertEqual(mark.kind, .strikethrough)
+
+        // Mark A2: it becomes a highlight, with a highlighter color.
+        model.setKind(mark, .highlight)
+        let switched = try XCTUnwrap(try backend.highlights().first { $0.id == mark.id })
+        XCTAssertEqual(switched.kind, .highlight)
+        XCTAssertEqual(switched.color, HighlightPalette.defaultHex)
+        XCTAssertEqual(model.highlights.first { $0.id == mark.id }?.kind, .highlight)
     }
 
     // MARK: With the core
@@ -297,14 +317,30 @@ final class CoreGapsTests: XCTestCase {
         let inserted = try document.insertPageAfter(0, paper: ReaderPages.paper)
         let entries = ReaderPages.entries(document.readingOrder(), pageCount: document.pageCount())
         XCTAssertEqual(Array(entries.prefix(3)), [.pdf(0), .inserted(id: inserted, after: 0, number: 1), .pdf(1)])
+        // Writing on the inserted page: its own ink, kept after reopening.
+        let ink = try document.openInsertedPage(inserted)
+        XCTAssertEqual(try ink.summary().template, ReaderPages.paper)
+        let points = (0..<8).map { InkSample(x: 80 + Float($0) * 10, y: 120, pressure: 0.5, altitude: -1, azimuth: .nan, tMs: UInt32($0 * 16)) }
+        _ = try ink.addStroke(style: InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 1.4), points: points)
+        try ink.save()
+        try document.save()
+        XCTAssertThrowsError(try document.openInsertedPage("p-doc-not-inserted"))
+        let reopened = try documents.openDocument(entry.path)
+        XCTAssertEqual(try reopened.openInsertedPage(inserted).strokes().count, 1)
+        XCTAssertTrue(try reopened.openInkPage(0).strokes().isEmpty, "not on the PDF page")
         try document.deleteInsertedPage(inserted)
         XCTAssertFalse(document.readingOrder().contains { $0.inkPage == inserted })
 
+        // The kind comes with the mark, and switches (Mark A2).
         let mark = try document.addAnnotation(kind: .underline, page: 0, rects: [CGRect(x: 72, y: 72, width: 200, height: 14)],
                                               cfi: nil, quote: "", color: DocMarkStyle.underlineHex, note: "")
-        try document.save()
-        XCTAssertEqual(DocMarkKinds.read(library: library, documentPath: entry.path)[mark.id], .underline,
-                       "the notes file names the kind")
+        XCTAssertEqual(try document.highlights().first { $0.id == mark.id }?.kind, .underline)
+        try document.setHighlightKind(id: mark.id, kind: .strikethrough)
+        XCTAssertEqual(try document.highlights().first { $0.id == mark.id }?.kind, .strikethrough)
+        let note = try document.addAnnotation(kind: .note, page: 1, rects: [CGRect(x: 72, y: 72, width: 20, height: 20)],
+                                              cfi: nil, quote: "", color: HighlightPalette.defaultHex, note: "A note")
+        try? document.setHighlightKind(id: note.id, kind: .underline)
+        XCTAssertEqual(try document.highlights().first { $0.id == note.id }?.kind, .note, "a note keeps its kind")
 
         try document.removeOwnOutlineEntry(id: id)
         XCTAssertTrue(document.ownOutline().isEmpty)

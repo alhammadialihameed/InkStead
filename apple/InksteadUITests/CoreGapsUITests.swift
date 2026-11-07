@@ -127,7 +127,8 @@ final class CoreGapsUITests: XCTestCase {
         shot("tasks-corrected", app)
     }
 
-    /// Flow 4: your own outline, an inserted page, and an underline.
+    /// Flow 4: your own outline, an inserted page written on, and an
+    /// underline switched to a strikethrough.
     @MainActor
     func testOutlineInsertedPageAndUnderlineInAPDF() throws {
         let app = launch(["-demo.coreGaps"])
@@ -148,6 +149,17 @@ final class CoreGapsUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["pdf.selectionBar"].firstMatch.waitForExistence(timeout: 2))
         shot("pdf-underlined", app)
 
+        // Mark A2: the underline becomes a strikethrough in its menu.
+        pages.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.2)).tap()
+        let kind = app.segmentedControls["pdf.highlight.kind"].firstMatch
+        XCTAssertTrue(kind.waitForExistence(timeout: 5), "no Highlight, Underline, Strike in the mark's menu")
+        XCTAssertTrue(kind.buttons["Underline"].isSelected, "the mark is not an underline")
+        kind.buttons["Strike"].tap()
+        XCTAssertTrue(kind.buttons["Strike"].waitForSelection(true), "the mark did not become a strikethrough")
+        shot("pdf-mark-kind", app)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertFalse(kind.waitForExistence(timeout: 2))
+
         // Insert page after: from the strip, then delete it.
         let insert = app.buttons["pdf.insertPage"].firstMatch
         if !insert.waitForExistence(timeout: 3) { app.buttons["pdf.sidebar"].firstMatch.tap() }
@@ -157,6 +169,24 @@ final class CoreGapsUITests: XCTestCase {
         XCTAssertTrue(caption.waitForExistence(timeout: 5), "the inserted page is not shown")
         XCTAssertTrue(app.buttons["pdf.inserted.tile"].firstMatch.exists, "the strip does not list it")
         shot("pdf-inserted-page", app)
+
+        // Writing on it with the reader's pen (a finger, as on the simulator).
+        app.buttons["pdf.more"].firstMatch.tap()
+        let finger = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Draw with finger")).firstMatch
+        XCTAssertTrue(finger.waitForExistence(timeout: 5), "no Draw with finger")
+        finger.tap()
+        app.buttons["pdf.annotate"].firstMatch.tap()
+        let paper = app.descendants(matching: .any)["pdf.inserted.page"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 5))
+        paper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
+            .press(forDuration: 0.1, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.35)))
+        XCTAssertEqual(paper.value as? String, "Ink strokes: 1", "the stroke is not on the inserted page")
+        shot("pdf-inserted-page-ink", app)
+        app.buttons["pdf.undo"].firstMatch.tap()
+        XCTAssertNotEqual(paper.value as? String, "Ink strokes: 1", "undo did not take the stroke off")
+        app.buttons["pdf.redo"].firstMatch.tap()
+        XCTAssertEqual(paper.value as? String, "Ink strokes: 1", "redo did not bring the stroke back")
+        app.buttons["pdf.annotate"].firstMatch.tap()
         app.buttons["pdf.inserted.delete"].firstMatch.tap()
         let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Delete page")).element(boundBy: 0)
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
