@@ -64,6 +64,19 @@
           "value": "%d pages are ready to search. Keep reading or writing."
         }
       ]
+    },
+    {
+      "name": "sc_recognizing_pages",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Recognizing text on %d page"
+        },
+        {
+          "quantity": "other",
+          "value": "Recognizing text on %d pages"
+        }
+      ]
     }
   ]
 }

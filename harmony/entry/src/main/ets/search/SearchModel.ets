@@ -153,7 +153,9 @@ export function targetOf(hit: SourceHit): HitTarget {
       t.jump = j;
     } else if (pageId !== undefined && pageId !== null && pageId.length > 0) {
       j.pageId = pageId;
-      j.boxes = hit.source === 'handwriting' ? hit.boxes : [];
+      // A scan hit has a page once its picture was found on one (NotebookPictures.placeHits),
+      // its boxes then on the page.
+      j.boxes = hit.source === 'handwriting' || hit.source === 'scan' ? hit.boxes : [];
       t.jump = j;
     }
     return t;

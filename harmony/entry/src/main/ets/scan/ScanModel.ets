@@ -369,6 +369,15 @@ export type ScanInsert = 'before' | 'after' | 'end';
 
 export const SCAN_INSERTS: ScanInsert[] = ['before', 'after', 'end'];
 
+/**
+ * How many saved pages are read right after saving: every notebook page when Recognize text is on
+ * and the device can read pictures, else none (the background queue reads them later where it
+ * can). PDFs are read by the reader's own bar, so they count none here.
+ */
+export function picturesReadAtSave(dest: ScanDestination, recognize: boolean, readerAvailable: boolean, pages: number): number {
+  return dest === 'notebook' && recognize && readerAvailable ? pages : 0;
+}
+
 /** The index (from 0) the first scanned page gets, for a notebook of [count] pages open at [current]. */
 export function insertIndex(at: ScanInsert, current: number, count: number): number {
   const open = Math.max(0, Math.min(current, count - 1));

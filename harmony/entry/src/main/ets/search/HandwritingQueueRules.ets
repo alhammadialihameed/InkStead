@@ -132,6 +132,15 @@ export function queuePages(pending: string[], shown: string[]): string[] {
   return pending.filter((id: string) => shown.indexOf(id) < 0).concat(pending.filter((id: string) => shown.indexOf(id) >= 0));
 }
 
+/**
+ * The notebooks worth a visit: all of them while the core says handwriting waits somewhere, else
+ * only those with pictures not read yet. Locked and encrypted ones stay in the list for search's
+ * note; queueOrder leaves them out.
+ */
+export function queueWaiting(notebooks: QueueNotebook[], handwritingWaits: boolean, withPictures: string[]): QueueNotebook[] {
+  return notebooks.filter((b: QueueNotebook) => b.isClosed || handwritingWaits || withPictures.indexOf(b.path) >= 0);
+}
+
 /** The notebooks left out because they are locked or encrypted. */
 export function queueClosed(notebooks: QueueNotebook[]): QueueNotebook[] {
   return notebooks.filter((b: QueueNotebook) => b.isClosed);

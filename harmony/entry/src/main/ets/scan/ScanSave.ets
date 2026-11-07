@@ -3,14 +3,17 @@
 import { common } from '@kit.AbilityKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { image } from '@kit.ImageKit';
-import { InkLibrary, InkNotebook, LibraryItem, OcrInput, PageSummary } from 'libinkstead_ohos.so';
+import { InkLibrary, InkNotebook, LibraryItem, PageSummary } from 'libinkstead_ohos.so';
 import { isolate, lastSegment } from '../common/Format';
 import { appLibrary } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
-import { grayPixels, jpegOf, renderPage, SAVE_MAX } from './ScanImages';
-import { OCR_ENGINE, PreparedSource, readWords, recognitionLanguages, ScanOcr } from './ScanOcr';
+import { HandwritingQueue } from '../search/HandwritingQueue';
+import { doneReading, readPixels, startReading } from './PictureReader';
+import { jpegOf, renderPage, SAVE_MAX } from './ScanImages';
+import { canRecognize, PreparedSource, ScanOcr } from './ScanOcr';
 import {
-  cleanScanName, embedAtEnd, folderOfPath, insertIndex, PdfScanPage, ScanDestination, ScanInsert, ScanPage, scanPdf
+  cleanScanName, embedAtEnd, folderOfPath, insertIndex, PdfScanPage, picturesReadAtSave, ScanDestination, ScanInsert,
+  ScanPage, scanPdf
 } from './ScanModel';
 
 /** True on devices with the system document scanner (Vision Kit's DocumentScanner). */
@@ -127,8 +130,9 @@ export async function saveScan(context: common.Context, pages: ScanPage[], form:
       path = item.path;
     }
     const added = addScanPages(book, prepared, at, target === undefined);
-    const recognized = form.recognize ? recognizeAssets(lib, prepared, added.srcs, path) : release(prepared);
-    const saved = new SavedScan(target !== undefined ? 'pages' : 'notebook', item, form.recognize ? recognized : undefined);
+    const reads = picturesReadAtSave(form.dest, form.recognize, canRecognize(), prepared.length) > 0;
+    const recognized = reads ? recognizeAssets(lib, prepared, added.srcs, path) : release(prepared);
+    const saved = new SavedScan(target !== undefined ? 'pages' : 'notebook', item, reads ? recognized : undefined);
     saved.added = prepared.length;
     saved.firstPageId = added.first;
     return saved;
@@ -225,24 +229,30 @@ async function release(prepared: Prepared[]): Promise<number> {
   return 0;
 }
 
-/** Reads the pictures on notebook pages with Core Vision Kit; the core keeps the words with each picture. */
+/**
+ * Reads the pictures on notebook pages with Core Vision Kit; the core keeps the words with each
+ * picture. Search takes each page in as it is done; the background queue reads any it misses.
+ */
 async function recognizeAssets(lib: InkLibrary, prepared: Prepared[], srcs: string[], notebookPath: string): Promise<number> {
-  const langs = recognitionLanguages();
   let done = 0;
   for (let i = 0; i < prepared.length; i++) {
     const p = prepared[i];
+    if (!startReading(notebookPath, srcs[i])) {
+      p.pixels.release();
+      continue;
+    }
     try {
-      const words = await readWords(p.pixels);
-      const input: OcrInput = {
-        path: notebookPath + '/' + srcs[i], page: 0, unit: 'px', width: p.width, height: p.height, imageWidth: p.width, imageHeight: p.height
-      };
-      lib.finishOcrPage(input, grayPixels(p.pixels), OCR_ENGINE, words, langs);
+      await readPixels(lib, notebookPath, srcs[i], p.pixels, p.width, p.height);
+      lib.refreshSearchSources(notebookPath);
+      HandwritingQueue.shared().pictureRead();
       done++;
+    } catch (e) {
+      // Left for the background queue.
     } finally {
+      doneReading(notebookPath, srcs[i]);
       p.pixels.release();
     }
   }
-  lib.refreshSearchSources(notebookPath);
   return done;
 }
 
@@ -256,16 +266,25 @@ export function savedMessage(context: common.Context, saved: SavedScan, folder: 
       case 'pdf':
         return rm.getStringSync($r('app.string.sc_saved_pdf').id, where, isolate(lastSegment(item?.path ?? '')));
       case 'notebook':
-        return rm.getStringSync($r('app.string.sc_notebook_created').id, isolate(item?.name ?? ''), where);
+        return withReading(context, saved,
+          rm.getStringSync($r('app.string.sc_notebook_created').id, isolate(item?.name ?? ''), where));
       case 'pages':
-        return rm.getStringSync($r('app.string.sc_pages_added').id,
-          rm.getPluralStringValueSync($r('app.plural.sc_pages').id, saved.added), isolate(item?.name ?? ''));
+        return withReading(context, saved, rm.getStringSync($r('app.string.sc_pages_added').id,
+          rm.getPluralStringValueSync($r('app.plural.sc_pages').id, saved.added), isolate(item?.name ?? '')));
       default:
         return rm.getStringSync($r('app.string.sc_attached').id, isolate(saved.note?.name ?? ''));
     }
   } catch (e) {
     return '';
   }
+}
+
+/** "2 pages added to Physics lab. Recognizing text on 2 pages": the notebook editor has no progress bar. */
+function withReading(context: common.Context, saved: SavedScan, text: string): string {
+  if (saved.recognized === undefined || saved.added <= 0) {
+    return text;
+  }
+  return `${text}. ${context.resourceManager.getPluralStringValueSync($r('app.plural.sc_recognizing_pages').id, saved.added)}`;
 }
 
 /** "Text recognized on 4 pages. Search and selection work now." */
