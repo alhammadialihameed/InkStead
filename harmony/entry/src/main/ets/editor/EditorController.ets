@@ -19,6 +19,7 @@ import { InkHost } from '../canvas/CanvasInput';
 import { CanvasSession } from '../canvas/CanvasSession';
 import { WindowSync } from '../common/WindowSync';
 import { HandwritingEdits, QueueEditor } from '../common/HandwritingEdits';
+import { inlinePictures } from '../search/NotebookPictures';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
@@ -504,7 +505,8 @@ export class EditorController implements InkHost, QueueEditor {
         if (!fileIo.accessSync(this.thumbDir)) {
           fileIo.mkdirSync(this.thumbDir, true);
         }
-        const svg = book.pageSvg(pageId);
+        // The preview names its pictures relative to the notebook; the copy here carries them along.
+        const svg = inlinePictures(book.pageSvg(pageId), (src: string) => book.assetPath(src));
         if (svg.length === 0) {
           return '';
         }

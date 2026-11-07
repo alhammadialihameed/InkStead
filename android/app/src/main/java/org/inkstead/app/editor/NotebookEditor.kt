@@ -186,6 +186,11 @@ fun NotebookEditorScreen(
         toast = text
         toastSerial++
     }
+    // Messages for this notebook from elsewhere, such as the pages a scan added (flow 10, Result A1).
+    val notice = EditorNotices.pending.value
+    LaunchedEffect(notice, controller.notebookPath) {
+        EditorNotices.takeFor(controller.notebookPath)?.let { show(it) }
+    }
     // M7: cards from handwriting, occlusion cards and their marks (LRN-06, LRN-07).
     val repository = LocalInkRepository.current
     val cards = remember(controller, repository) { repository?.let { org.inkstead.app.study.NotebookCards(it, controller) } }
@@ -433,6 +438,10 @@ fun NotebookEditorScreen(
         onChangePaper = { i -> paper = PaperRequest(forNewPage = false, pageIndex = i) },
         onAddPage = { paper = PaperRequest(forNewPage = true, pageIndex = state.currentIndex) },
         loadSvg = { id -> controller.pageSvg(id) },
+        assetFile = { src ->
+            runCatching { org.inkstead.app.canvas.CanvasBridge.support.notebook(controller.notebookHandle)?.assetPath(src) }
+                .getOrNull()?.let { java.io.File(it) }
+        },
     )
 
     BoxWithConstraints(
@@ -1114,7 +1123,7 @@ private fun TitleBar(
             .padding(horizontal = if (compact) Spacing.s1 else Spacing.s3)
             .guardActivationKeys(keyNav),
     ) {
-        BarButton(R.drawable.ic_back, R.string.editor_back, onClick = onBack)
+        BarButton(R.drawable.ic_back, R.string.editor_back, onClick = onBack, tag = "notebookBack")
         BarButton(R.drawable.ic_sidebar, R.string.editor_pages_panel, pressed = panelOpen, onClick = onTogglePanel, tag = "togglePanel")
         Column(Modifier.weight(1f).padding(start = 4.dp, top = 2.dp, bottom = 2.dp)) {
             Text(

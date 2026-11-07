@@ -64,6 +64,19 @@
           "value": "%d pagina's klaar om te doorzoeken. Lees of schrijf gerust verder."
         }
       ]
+    },
+    {
+      "name": "sc_recognizing_pages",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Tekst herkennen op %d pagina"
+        },
+        {
+          "quantity": "other",
+          "value": "Tekst herkennen op %d pagina's"
+        }
+      ]
     }
   ]
 }

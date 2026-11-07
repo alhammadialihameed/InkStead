@@ -169,6 +169,61 @@ class ScanFlowTest {
         compose.onNodeWithTag("pageContext").assertTextContains("Page 1 of 2")
     }
 
+    /** The pictures of the notebook [name] whose text was read (`assets/<file>.ocr.json`). */
+    private fun readPictures(name: String): Int =
+        File(repository.libraryRoot, "$name.ink/assets").listFiles().orEmpty().count { it.name.endsWith(".ocr.json") }
+
+    private fun searchFromTheLibrary(word: String) {
+        compose.onNodeWithTag("notebookBack").performClick()
+        waitForTag("sidebarSearch")
+        compose.onNodeWithTag("sidebarSearch").performClick()
+        waitForTag("searchField")
+        compose.onNodeWithTag("searchField").performTextInput(word)
+    }
+
+    @Test
+    fun aWordPrintedOnScannedNotebookPagesIsFoundAndOpensItsPage() {
+        assumeTrue("needs text recognition", OcrBridge.available)
+        start()
+        waitForTag("scanReview")
+        compose.onNodeWithTag("scanSaveOpen").performClick()
+        compose.onNodeWithTag("scanDest-NotebookPages").performClick()
+        compose.onNodeWithTag("scanName").performTextReplacement("Pendulum lab")
+        compose.onNodeWithTag("scanSaveGo").performClick()
+        waitForTag("notebookEditor", 20_000)
+        // Said over the notebook, not on the library's snackbar.
+        waitForText("Recognizing text on 2 pages")
+        compose.waitUntil(90_000) { readPictures("Pendulum lab") == 2 }
+
+        // Global search finds the printed word as a scan on page 2, and opens that page.
+        searchFromTheLibrary("swings")
+        waitForTag("hit-Pendulum lab", 20_000)
+        waitForText("Scan, p. 2")
+        compose.onNodeWithTag("hit-Pendulum lab").performClick()
+        waitForTag("notebookEditor", 20_000)
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Page 2 of 2", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun pagesScannedWithoutRecognitionAreReadInTheBackground() {
+        assumeTrue("needs text recognition", OcrBridge.available)
+        start()
+        waitForTag("scanReview")
+        compose.onNodeWithTag("scanSaveOpen").performClick()
+        compose.onNodeWithTag("scanDest-NotebookPages").performClick()
+        compose.onNodeWithTag("scanRecognize").performClick()
+        compose.onNodeWithTag("scanName").performTextReplacement("Unread lab")
+        compose.onNodeWithTag("scanSaveGo").performClick()
+        waitForTag("notebookEditor", 20_000)
+        // Nothing read at save; the background queue reads both pictures.
+        compose.waitUntil(120_000) { readPictures("Unread lab") == 2 }
+        searchFromTheLibrary("pendulum")
+        waitForTag("hit-Unread lab", 20_000)
+        waitForText("Scan, p. 1")
+    }
+
     @Test
     fun closingAsksBeforeThrowingThePagesAway() {
         start()

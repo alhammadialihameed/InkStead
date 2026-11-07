@@ -57,6 +57,7 @@ import propertyLineTest from './PropertyLine.test';
 import flow4bTest from './Flow4b.test';
 import flow9bTest from './Flow9b.test';
 import scanTest from './Scan.test';
+import scanReadTest from './ScanRead.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -116,4 +117,5 @@ export default function testsuite() {
   flow4bTest();
   flow9bTest();
   scanTest();
+  scanReadTest();
 }

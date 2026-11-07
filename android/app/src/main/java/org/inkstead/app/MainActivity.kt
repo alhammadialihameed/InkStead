@@ -109,17 +109,25 @@ class MainActivity : AppCompatActivity() {
     /**
      * Debug builds only, for the emulator, which has no paper to scan (flow 10):
      * `--ez inkstead.scanSamples true` starts a scan in Review with the pictures pushed to
-     * Android/data/org.inkstead.app/files/scan-samples, and `--ez inkstead.scanOwnCamera true`
+     * Android/data/org.inkstead.app/files/scan-samples, `--ez inkstead.scanSamplesNext true` gives
+     * them to the next scan started in the app (Insert, Scan in a notebook), and `--ez inkstead.scanOwnCamera true`
      * uses Inkstead's own camera even where the system scanner is there.
      */
     private fun scanDebugHooks(intent: Intent) {
         if (intent.getBooleanExtra("inkstead.scanOwnCamera", false)) org.inkstead.app.scan.ScanSamples.ownCamera = true
-        if (intent.getBooleanExtra("inkstead.scanSamples", false)) {
-            val files = getExternalFilesDir("scan-samples")?.listFiles()
+        val samples = {
+            getExternalFilesDir("scan-samples")?.listFiles()
                 ?.filter { it.extension.lowercase() in setOf("jpg", "jpeg", "png") }
                 ?.sortedBy { it.name }
                 .orEmpty()
+        }
+        if (intent.getBooleanExtra("inkstead.scanSamples", false)) {
+            val files = samples()
             if (files.isNotEmpty()) org.inkstead.app.scan.ScanSamples.pending = files
+        }
+        if (intent.getBooleanExtra("inkstead.scanSamplesNext", false)) {
+            val files = samples()
+            if (files.isNotEmpty()) org.inkstead.app.scan.ScanSamples.next = files
         }
     }
 

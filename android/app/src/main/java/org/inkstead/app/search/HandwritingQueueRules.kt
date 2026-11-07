@@ -108,6 +108,14 @@ object HandwritingQueueRules {
     fun pages(pending: List<String>, shown: Set<String>): List<String> =
         pending.filter { it !in shown } + pending.filter { it in shown }
 
+    /**
+     * The notebooks worth a visit: all of them while the core says handwriting waits somewhere
+     * ([handwritingWaits]), else only those with pictures not read yet ([withPictures]). Locked and
+     * encrypted ones stay in the list for search's note; [order] leaves them out.
+     */
+    fun waiting(notebooks: List<QueueNotebook>, handwritingWaits: Boolean, withPictures: Set<String>): List<QueueNotebook> =
+        notebooks.filter { it.isClosed || handwritingWaits || it.path in withPictures }
+
     /** The notebooks left out because they are locked or encrypted. */
     fun closed(notebooks: List<QueueNotebook>): List<QueueNotebook> = notebooks.filter { it.isClosed }
 

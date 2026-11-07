@@ -184,4 +184,12 @@
     <string name="scan_ocr_context">جارٍ التعرّف</string>
     <string name="scan_scanner_fallback">تعذّر تشغيل الماسح الضوئي للنظام، لذا تتولّى كاميرا Inkstead المهمة</string>
     <string name="scan_scanner_waiting">جارٍ تجهيز الماسح الضوئي…</string>
+    <plurals name="scan_recognizing_pages">
+        <item quantity="zero">لا صفحات للتعرّف على نصها</item>
+        <item quantity="one">جارٍ التعرّف على النص في صفحة واحدة</item>
+        <item quantity="two">جارٍ التعرّف على النص في صفحتين</item>
+        <item quantity="few">جارٍ التعرّف على النص في %1$d صفحات</item>
+        <item quantity="many">جارٍ التعرّف على النص في %1$d صفحة</item>
+        <item quantity="other">جارٍ التعرّف على النص في %1$d صفحة</item>
+    </plurals>
 </resources>

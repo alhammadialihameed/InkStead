@@ -132,8 +132,11 @@ sealed interface SearchTarget {
     /** A note at a line, a file, or a PDF at `#page=N`. */
     data class Path(val path: String, val line: Int? = null) : SearchTarget
 
-    /** A notebook page, with the matched words marked. */
-    data class NotebookPage(val path: String, val pageId: String, val boxes: List<InkRect>) : SearchTarget
+    /**
+     * A notebook page, with the matched words marked. [placed] is true when every box is where a
+     * word sits (words read from a picture); handwriting boxes are checked against the page's words.
+     */
+    data class NotebookPage(val path: String, val pageId: String, val boxes: List<InkRect>, val placed: Boolean = false) : SearchTarget
 
     /** A recording in a notebook, from [atMs]. */
     data class Recording(val notebook: String, val rec: String, val atMs: Long) : SearchTarget
@@ -149,7 +152,9 @@ sealed interface SearchTarget {
                 Path(hit.path)
             }
             HitSource.Handwriting, HitSource.Scan -> if (hit.kind == ItemKind.Notebook && hit.pageId != null) {
-                NotebookPage(hit.path, hit.pageId, if (hit.source == HitSource.Handwriting) hit.boxes else emptyList())
+                // A scan hit has a page once its picture was found on one (NotebookPictures.place),
+                // and its boxes are then on the page.
+                NotebookPage(hit.path, hit.pageId, hit.boxes, placed = hit.source == HitSource.Scan)
             } else {
                 pdfOrPath(hit)
             }

@@ -209,7 +209,16 @@ fun ScanHost(
                 recognize = OcrBridge.available,
             )
             flow = f
-            capture(f, 0)
+            val samples = ScanSamples.takeNext()
+            if (samples != null) {
+                // Debug builds and UI tests: the sample pictures stand in for the camera.
+                scope.launch {
+                    f.add(withContext(Dispatchers.IO) { f.importPhotos(context, samples.map { Uri.fromFile(it) }) })
+                    f.screen = ScanScreen.Review
+                }
+            } else {
+                capture(f, 0)
+            }
         }
     }
 
@@ -222,6 +231,19 @@ fun ScanHost(
         f.add(pages)
         f.screen = ScanScreen.Review
         flow = f
+    }
+
+    /** "2 pages added to Physics lab. Recognizing text on 2 pages": the notebook editor has no progress bar. */
+    fun withReading(text: String, reading: Boolean, pages: Int): String =
+        if (reading && pages > 0) text + ". " + context.resources.getQuantityString(R.plurals.scan_recognizing_pages, pages, pages) else text
+
+    /** Shows [text] over the notebook's editor; on the snackbar when no editor shows it soon. */
+    fun toEditor(notebookPath: String, text: String) {
+        val notice = org.inkstead.app.editor.EditorNotices.post(notebookPath, text)
+        scope.launch {
+            kotlinx.coroutines.delay(EDITOR_NOTICE_WAIT_MS)
+            org.inkstead.app.editor.EditorNotices.take(notice)?.let(message)
+        }
     }
 
     fun saved(f: ScanFlow, result: ScanSaved) {
@@ -238,11 +260,13 @@ fun ScanHost(
             }
             is ScanSaved.NewNotebook -> {
                 openItem(result.item)
-                message(context.getString(R.string.scan_notebook_created, isolate(result.item.name), isolate(folderLabel(context, result.folder))))
+                val created = context.getString(R.string.scan_notebook_created, isolate(result.item.name), isolate(folderLabel(context, result.folder)))
+                toEditor(result.item.path, withReading(created, result.recognize, result.count))
             }
             is ScanSaved.Pages -> {
                 f.notebook?.let { ScanSaver.showInserted(it, result.firstPageId) }
-                message(context.resources.getQuantityString(R.plurals.scan_pages_added, result.count, result.count, isolate(result.notebookTitle)))
+                val added = context.resources.getQuantityString(R.plurals.scan_pages_added, result.count, result.count, isolate(result.notebookTitle))
+                toEditor(result.notebookPath, withReading(added, result.recognize, result.count))
             }
             is ScanSaved.Attached -> {
                 openNote(result.notePath)
@@ -391,6 +415,9 @@ fun ScanHost(
         }
     }
 }
+
+/** How long a message waits for the notebook's editor to show it before it goes to the snackbar. */
+private const val EDITOR_NOTICE_WAIT_MS = 3_000L
 
 /** The scan under way and its save form, kept across activity restarts in the same process. */
 private object ActiveScan {

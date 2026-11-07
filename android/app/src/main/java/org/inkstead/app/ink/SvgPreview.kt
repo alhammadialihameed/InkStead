@@ -4,7 +4,8 @@ package org.inkstead.app.ink
 
 /**
  * Reads the SVG previews the core writes for each page (PEN-16): a viewBox in pt and plain
- * `path`, `line`, `circle` and `rect` elements. This is not a general SVG parser. Groups, CSS and
+ * `path`, `line`, `circle` and `rect` elements, and `image` elements for pictures in the notebook
+ * (`assets/…`, a scan saved as pages). This is not a general SVG parser. Groups, CSS and
  * transforms are ignored, which is enough for thumbnails.
  */
 object SvgPreview {
@@ -12,15 +13,29 @@ object SvgPreview {
     /** One shape as SVG path data with its paint. Colors are ARGB with the opacity applied. */
     data class Shape(val pathData: String, val fill: Int?, val stroke: Int?, val strokeWidth: Float)
 
-    data class Image(val viewX: Float, val viewY: Float, val viewWidth: Float, val viewHeight: Float, val shapes: List<Shape>)
+    /**
+     * A picture drawn in [x], [y], [width], [height] (pt), scaled to fit and centred; [href] is
+     * `assets/<file>`. It comes after the first [after] shapes (the paper is under it, the ink over it).
+     */
+    data class Picture(val href: String, val x: Float, val y: Float, val width: Float, val height: Float, val after: Int = 0)
 
-    private val elementRegex = Regex("""<(path|line|circle|rect|svg|g)\b([^>]*)>""", RegexOption.IGNORE_CASE)
+    data class Image(
+        val viewX: Float,
+        val viewY: Float,
+        val viewWidth: Float,
+        val viewHeight: Float,
+        val shapes: List<Shape>,
+        val pictures: List<Picture> = emptyList(),
+    )
+
+    private val elementRegex = Regex("""<(path|line|circle|rect|svg|g|image)\b([^>]*)>""", RegexOption.IGNORE_CASE)
     private val attrRegex = Regex("""([a-zA-Z:-]+)\s*=\s*("([^"]*)"|'([^']*)')""")
 
     fun parse(svg: String): Image? {
         if (svg.isBlank()) return null
         var view: FloatArray? = null
         val shapes = ArrayList<Shape>()
+        val pictures = ArrayList<Picture>()
         var groupAttrs: Map<String, String> = emptyMap()
         for (m in elementRegex.findAll(svg)) {
             val tag = m.groupValues[1].lowercase()
@@ -30,11 +45,20 @@ object SvgPreview {
                 // Only the paint of the innermost open group is inherited. Good enough for the
                 // flat files the core writes.
                 "g" -> groupAttrs = attrs
+                "image" -> pictureOf(attrs, shapes.size)?.let { pictures += it }
                 else -> shapeOf(tag, groupAttrs + attrs)?.let { shapes += it }
             }
         }
         val v = view ?: return null
-        return Image(v[0], v[1], v[2], v[3], shapes)
+        return Image(v[0], v[1], v[2], v[3], shapes, pictures)
+    }
+
+    private fun pictureOf(a: Map<String, String>, after: Int): Picture? {
+        val href = (a["href"] ?: a["xlink:href"])?.replace("&amp;", "&")?.takeIf { it.startsWith("assets/") } ?: return null
+        val w = a["width"]?.let(::number) ?: return null
+        val h = a["height"]?.let(::number) ?: return null
+        if (w <= 0f || h <= 0f) return null
+        return Picture(href, a["x"]?.let(::number) ?: 0f, a["y"]?.let(::number) ?: 0f, w, h, after)
     }
 
     private fun attributes(text: String): Map<String, String> =

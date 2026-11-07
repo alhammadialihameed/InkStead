@@ -3,7 +3,7 @@
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { LibraryItem, SearchResults, SourceHit } from 'libinkstead_ohos.so';
 import { edges, isolate, SnippetRun, snippetRuns } from '../common/Format';
-import { errorText } from '../core/CoreBridge';
+import { errorText, libraryRootPath } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -22,6 +22,7 @@ import {
   tabById,
   targetOf
 } from '../search/SearchModel';
+import { notebookPlaces, NotebookPlaces, placeHits } from '../search/NotebookPictures';
 import { InkIcon } from './InkIcon';
 import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
@@ -144,6 +145,8 @@ export struct SearchView {
   @StorageProp('inkstead.handwritingFinished') @Watch('refreshSearch') handwritingFinished: number = 0;
   @StorageProp('inkstead.handwritingPause') handwritingPause: string = '';
   @StorageProp('inkstead.handwritingClosed') handwritingClosed: number = 0;
+  /** Pages with pictures the queue still has to read; the core's count has only handwriting. */
+  @StorageProp('inkstead.picturePagesWaiting') picturePages: number = 0;
   @State query: string = '';
   @State kind: string = 'all';
   @State tab: string = 'all';
@@ -239,9 +242,9 @@ export struct SearchView {
       .width('100%')
       .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
 
-      if (this.pendingPages > 0) {
+      if (this.waitingPages() > 0) {
         Text() {
-          Span($r('app.plural.search_pending_pages', this.pendingPages, this.pendingPages))
+          Span($r('app.plural.search_pending_pages', this.waitingPages(), this.waitingPages()))
           if (this.pausedReason() !== undefined) {
             Span(' ')
             Span(this.pausedReason() as Resource)
@@ -487,7 +490,10 @@ export struct SearchView {
     const full = chip !== undefined && chip.filter.length > 0 ? `${q} ${chip.filter}` : q;
     try {
       const r: SearchResults = LibraryApi.of(getContext(this)).searchAll(full, SEARCH_LIMIT);
-      this.hits = r.hits;
+      // A word on a scanned notebook page opens that page, marked.
+      const root = libraryRootPath();
+      this.hits = root.length === 0 ? r.hits :
+        placeHits(r.hits, (path: string): NotebookPlaces => notebookPlaces(`${root}/${path}`));
       this.pendingPages = r.pendingPages;
     } catch (e) {
       // Invalid syntax falls back to plain words in the core; anything else shows as no results.
@@ -498,6 +504,11 @@ export struct SearchView {
     this.expanded = [];
     this.regroup();
     this.searched = true;
+  }
+
+  /** Pages still to read: handwriting (the core's count) and pictures (the queue's). */
+  private waitingPages(): number {
+    return this.pendingPages + this.picturePages;
   }
 
   private c(): ThemeColors {

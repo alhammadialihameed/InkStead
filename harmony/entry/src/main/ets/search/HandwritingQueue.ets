@@ -5,7 +5,9 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { InkLibrary, InkNotebook, InkPage, LibraryItem, SortOrder } from 'libinkstead_ohos.so';
 import { AppKeys } from '../common/Breakpoints';
 import { LiveRecordings } from '../common/LiveRecordings';
-import { isNativeLibrary } from '../core/CoreBridge';
+import { isNativeLibrary, libraryRootPath } from '../core/CoreBridge';
+import { canRecognize } from '../scan/ScanOcr';
+import { readNotebookPicture } from '../scan/PictureReader';
 import { HandwritingEdits, QueueEditor } from '../common/HandwritingEdits';
 import { readPageForSearch } from '../editor/PageRecognizer';
 import {
@@ -20,8 +22,10 @@ import {
   queuePages,
   queuePause,
   queueRequeue,
+  queueWaiting,
   WRITING_PAUSE_MS
 } from './HandwritingQueueRules';
+import { notebookToRead, PagePicture, PicturesToRead } from './NotebookPictures';
 
 /** Pages read since launch; search runs again when it changes, so its count goes down. */
 export const QUEUE_FINISHED_KEY = 'inkstead.handwritingFinished';
@@ -29,6 +33,11 @@ export const QUEUE_FINISHED_KEY = 'inkstead.handwritingFinished';
 export const QUEUE_PAUSE_KEY = 'inkstead.handwritingPause';
 /** Locked or encrypted notebooks it leaves alone, for search's note. */
 export const QUEUE_CLOSED_KEY = 'inkstead.handwritingClosed';
+/**
+ * Pages with a picture whose text was not read yet (NotebookPictures), as of the last look at the
+ * library, less those read since. The core counts only handwriting; search adds these.
+ */
+export const QUEUE_PICTURE_PAGES_KEY = 'inkstead.picturePagesWaiting';
 
 const TAG = 'HandwritingQueue';
 const START_DELAY_MS = 2000;
@@ -52,6 +61,10 @@ const SORT: SortOrder = { field: 'name', ascending: true, foldersFirst: true };
  * follows each page. It waits while the app is in the background, while the person writes or
  * records, in power saving mode and while the tablet is hot. An edited page sends its notebook
  * back to the front once writing stops. Locked and encrypted notebooks are left alone.
+ *
+ * It also reads the printed text of pictures on notebook pages that have none yet (pages scanned
+ * with Recognize text off or before it read them, pictures that came through sync), in the same
+ * order and with the same pauses, where the device has Core Vision Kit's text recognition.
  */
 export class HandwritingQueue {
   private static instance: HandwritingQueue | undefined = undefined;
@@ -80,6 +93,8 @@ export class HandwritingQueue {
   private inBackground: boolean = false;
   private wakeUp: (() => void) | undefined = undefined;
   private pause: QueuePause = '';
+  /** Per notebook path: its pictures still to read, as of the last look. */
+  private pictures: Map<string, PicturesToRead> = new Map();
 
   /** Starts reading `lib` once the library is shown and indexed; the same library again does nothing. */
   start(lib: InkLibrary): void {
@@ -108,8 +123,30 @@ export class HandwritingQueue {
     this.lib = undefined;
     this.queue = [];
     this.failed.clear();
+    this.pictures.clear();
+    this.setPicturePages(0);
     this.showPause('');
     this.wake();
+  }
+
+  /** A picture was read outside the queue (right after a scan was saved): search runs again. */
+  pictureRead(): void {
+    this.setPicturePages(Math.max(0, (AppStorage.get<number>(QUEUE_PICTURE_PAGES_KEY) ?? 0) - 1));
+    this.finished();
+  }
+
+  private setPicturePages(n: number): void {
+    if ((AppStorage.get<number>(QUEUE_PICTURE_PAGES_KEY) ?? -1) !== n) {
+      AppStorage.setOrCreate<number>(QUEUE_PICTURE_PAGES_KEY, n);
+    }
+  }
+
+  private picturesWaiting(): number {
+    let n = 0;
+    this.pictures.forEach((t: PicturesToRead) => {
+      n += t.pages();
+    });
+    return n;
   }
 
   /** The app went to the background or came back; nothing runs in the background. */
@@ -281,8 +318,22 @@ export class HandwritingQueue {
         this.known.set(b.notebookId, b);
       }
     }
+    // Pictures not read yet, in readable notebooks only: a listing of assets/ each.
+    this.pictures.clear();
+    const root = libraryRootPath();
+    if (canRecognize() && root.length > 0) {
+      for (const b of all) {
+        if (!b.isClosed) {
+          const todo = notebookToRead(`${root}/${b.path}`);
+          if (todo.pictures.length > 0) {
+            this.pictures.set(b.path, todo);
+          }
+        }
+      }
+    }
+    this.setPicturePages(this.picturesWaiting());
     // Nothing waiting: only the locked ones count, for search's note.
-    const found = pending === 0 ? all.filter((b: QueueNotebook) => b.isClosed) : all;
+    const found = queueWaiting(all, pending > 0, Array.from(this.pictures.keys()));
     const closed = queueClosed(found);
     this.closedPaths = closed.map((b: QueueNotebook) => b.path);
     if ((AppStorage.get<number>(QUEUE_CLOSED_KEY) ?? -1) !== closed.length) {
@@ -347,9 +398,50 @@ export class HandwritingQueue {
       }
       await this.wait(PAGE_REST_MS);
     }
+    if (!(await this.readPictures(book, run, lib))) {
+      return;
+    }
     if ((this.edits.get(book.notebookId) ?? 0) === editsBefore) {
       this.drop(book);
     }
+  }
+
+  /** Reads the notebook's pictures that have no text yet, one at a time; false when the queue must stop here. */
+  private async readPictures(book: QueueNotebook, run: number, lib: InkLibrary): Promise<boolean> {
+    const root = libraryRootPath();
+    if (!canRecognize() || root.length === 0) {
+      return true;
+    }
+    const dir = `${root}/${book.path}`;
+    // Looked at again: the save may have read some, sync may have brought more.
+    let left = notebookToRead(dir);
+    this.pictures.set(book.path, left);
+    this.setPicturePages(this.picturesWaiting());
+    for (const picture of left.pictures.slice()) {
+      if (!this.alive(run, lib) || queuePause(this.conditions()) !== '' || this.queue.length === 0 ||
+        this.queue[0].path !== book.path) {
+        return false;
+      }
+      const key = `${book.notebookId}/${picture.src}`;
+      if (this.failed.has(key)) {
+        continue;
+      }
+      const done = await readNotebookPicture(lib, book.path, picture.src, `${dir}/${picture.src}`);
+      if (!this.alive(run, lib)) {
+        return false;
+      }
+      if (!done) {
+        // Skipped until its notebook is edited again (or being read by the save just now).
+        this.failed.add(key);
+        continue;
+      }
+      left = new PicturesToRead(left.pictures.filter((p: PagePicture) => p.src !== picture.src));
+      this.pictures.set(book.path, left);
+      this.setPicturePages(this.picturesWaiting());
+      this.finished();
+      await this.wait(PAGE_REST_MS);
+    }
+    return true;
   }
 
   private drop(book: QueueNotebook): void {

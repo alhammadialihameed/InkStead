@@ -20,11 +20,17 @@ sealed interface ScanSaved {
     /** A new PDF in [folder]; the reader opens it. */
     data class Pdf(val item: LibraryItem, val folder: String, override val recognize: Boolean) : ScanSaved
 
-    /** A new notebook with the scans as its pages. */
-    data class NewNotebook(val item: LibraryItem, val folder: String, override val recognize: Boolean) : ScanSaved
+    /** A new notebook with the scans as its pages ([count] of them). */
+    data class NewNotebook(val item: LibraryItem, val folder: String, override val recognize: Boolean, val count: Int = 0) : ScanSaved
 
     /** Pages added to the open notebook; [firstPageId] is the first of them. */
-    data class Pages(val count: Int, val notebookTitle: String, val firstPageId: String?, override val recognize: Boolean) : ScanSaved
+    data class Pages(
+        val count: Int,
+        val notebookTitle: String,
+        val firstPageId: String?,
+        override val recognize: Boolean,
+        val notebookPath: String = "",
+    ) : ScanSaved
 
     /** A PDF next to the note, embedded at its end. */
     data class Attached(val pdf: LibraryItem, val notePath: String, override val recognize: Boolean) : ScanSaved
@@ -35,8 +41,8 @@ sealed interface ScanSaved {
  * with the scan as a locked picture to write on, or a PDF embedded in a note. Off the main thread.
  */
 object ScanSaver {
-    /** A page ready to save: the JPEG and its pixel size. */
-    class Prepared(val jpeg: ByteArray, val width: Int, val height: Int, val gray: () -> Pair<Bitmap, ByteArray>?)
+    /** A page ready to save: the JPEG, its pixel size, and the JPEG decoded again for text recognition. */
+    class Prepared(val jpeg: ByteArray, val width: Int, val height: Int, val decode: () -> Bitmap?)
 
     fun prepare(pages: List<ScanPage>): List<Prepared> = pages.map { page ->
         val bitmap = ScanImages.render(page, ScanImages.SAVE_MAX) ?: error("page ${page.id} could not be read")
@@ -44,9 +50,7 @@ object ScanSaver {
         val w = bitmap.width
         val h = bitmap.height
         bitmap.recycle()
-        Prepared(jpeg, w, h) {
-            android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)?.let { it to ScanImages.grayPixels(it) }
-        }
+        Prepared(jpeg, w, h) { android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) }
     }
 
     fun save(context: Context, library: InkLibraryHandle, flow: ScanFlow, form: SaveForm): ScanSaved {
@@ -72,18 +76,23 @@ object ScanSaver {
                     val at = ScanSave.insertIndex(open.state.pages.size, form.insertAt)
                     val (first, srcs) = addPages(open.notebookHandle, prepared, at, reuseFirst = false)
                     val path = origin?.path?.ifEmpty { null } ?: open.notebookPath
-                    if (form.recognize && path.isNotEmpty()) recognizeAssets(library, path, srcs, prepared)
-                    ScanSaved.Pages(prepared.size, origin?.title ?: open.state.notebookTitle, first, form.recognize)
+                    val reading = if (path.isEmpty()) 0 else readsAtSave(form, prepared.size)
+                    if (reading > 0) recognizeAssets(library, path, srcs, prepared)
+                    ScanSaved.Pages(prepared.size, origin?.title ?: open.state.notebookTitle, first, reading > 0, path)
                 } else {
                     val item = library.createNotebookIn(form.folder, stem ?: error("no name"))
                     val notebook = library.openNotebook(item.notebookId ?: error("no notebook was made"))
                     val (_, srcs) = addPages(notebook, prepared, 0, reuseFirst = true)
-                    if (form.recognize) recognizeAssets(library, item.path, srcs, prepared)
-                    ScanSaved.NewNotebook(item, form.folder, form.recognize)
+                    val reading = readsAtSave(form, prepared.size)
+                    if (reading > 0) recognizeAssets(library, item.path, srcs, prepared)
+                    ScanSaved.NewNotebook(item, form.folder, reading > 0, prepared.size)
                 }
             }
         }
     }
+
+    private fun readsAtSave(form: SaveForm, count: Int): Int =
+        ScanSave.picturesReadAtSave(form.destination, form.recognize, org.inkstead.app.search.NotebookPictureReader.available, count)
 
     /** Writes the PDF in the cache and imports it into [folder] (the core keeps the name free). */
     private fun importPdf(context: Context, library: InkLibraryHandle, prepared: List<Prepared>, stem: String, folder: String): LibraryItem {
@@ -143,19 +152,21 @@ object ScanSaver {
         return first to srcs
     }
 
-    /** OCR of the pictures in a notebook (`Name.ink/assets/…`), so search finds their words. */
+    /**
+     * Reads the pictures just added to a notebook (`Name.ink/assets/…`), so search and the find bar
+     * find their words, on a thread of its own; the background queue reads any it misses later.
+     * Search counts down as each page is done.
+     */
     private fun recognizeAssets(library: InkLibraryHandle, notebookPath: String, srcs: List<String>, prepared: List<Prepared>) {
-        val api = OcrBridge.of(library) ?: return
-        val langs = OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages())
+        if (!org.inkstead.app.search.NotebookPictureReader.available) return
+        val langs = org.inkstead.app.search.NotebookPictureReader.languages()
         Thread({
             srcs.zip(prepared).forEach { (src, p) ->
-                val (bitmap, gray) = p.gray() ?: return@forEach
-                runCatching {
-                    api.ocrPage(LibraryPaths.join(notebookPath, src), 0, "px", bitmap.width.toDouble(), bitmap.height.toDouble(), bitmap.width, bitmap.height, gray, langs)
+                if (org.inkstead.app.search.NotebookPictureReader.readSaved(library, notebookPath, src, langs, p.decode)) {
+                    runCatching { org.inkstead.app.math.SearchMathBridge.search?.search(library)?.refreshSearchSources(notebookPath) }
+                    org.inkstead.app.search.HandwritingQueue.pictureRead()
                 }
-                bitmap.recycle()
             }
-            runCatching { org.inkstead.app.math.SearchMathBridge.search?.search(library)?.refreshSearchSources(notebookPath) }
         }, "inkstead-ocr-pages").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }.start()
     }
 

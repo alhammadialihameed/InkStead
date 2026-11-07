@@ -67,6 +67,7 @@ import org.inkstead.app.search.PageWords
 import org.inkstead.app.search.RecognizedWords
 import org.inkstead.app.search.SearchMarks
 import org.inkstead.app.search.SpokenMatch
+import org.inkstead.app.search.placedOnPages
 
 /**
  * Find in this notebook (flow 5, Main and Search A3): what the bar has found and where it is.
@@ -142,7 +143,10 @@ fun NotebookFindEffect(find: NotebookFind, controller: EditorController, refresh
         val pageIds = controller.state.pages.map { it.id }
         val (matches, spoken) = withContext(Dispatchers.IO) {
             val hits = runCatching {
-                repository?.io { org.inkstead.app.math.SearchMathBridge.search?.search(this)?.searchIn(controller.notebookPath, q, 200) }
+                repository?.io {
+                    org.inkstead.app.math.SearchMathBridge.search?.search(this)?.searchIn(controller.notebookPath, q, 200)
+                        ?.placedOnPages(repository::fileOf)
+                }
             }.getOrNull()?.hits.orEmpty()
             val words = HashMap<String, List<org.inkstead.app.search.RecognizedWord>>()
             fun placed(pageId: String, box: InkRect): Boolean {
