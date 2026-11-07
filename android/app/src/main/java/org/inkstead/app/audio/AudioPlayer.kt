@@ -110,6 +110,7 @@ object AudioPlayer {
                 .build()
             p.setMediaItem(item, startMs ?: 0)
             p.playbackParameters = PlaybackParameters(speed)
+            p.skipSilenceEnabled = skipSilence
             p.prepare()
             if (startMs == null) {
                 // Where playback stopped last, on any device (AUD-05).
@@ -149,6 +150,17 @@ object AudioPlayer {
         val p = player ?: return
         seekTo(AudioTimeline.skip(p.currentPosition, stepMs, duration()))
     }
+
+    /**
+     * Skip silence (flow 5): the player finds the silent stretches in the sound it decodes and
+     * leaves them out, so a lecture's pauses go by quickly. Positions stay those of the file.
+     */
+    fun setSkipSilence(on: Boolean) {
+        skipSilence = on
+        player?.skipSilenceEnabled = on
+    }
+
+    private var skipSilence = false
 
     fun setSpeed(speed: Float) {
         val p = player ?: return

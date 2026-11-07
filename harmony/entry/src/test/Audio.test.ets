@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
+import { RecordingEvent } from 'libinkstead_ohos.so';
 import {
   defaultReplay,
   leadInMs,
+  markNumbersBetween,
+  markTimes,
   mmss,
   normalizeReplayMode,
   peakOf,
+  shrinkBars,
+  silentSpans,
+  skipSilenceTarget,
   speedLabel,
-  timeLinkLabel
+  timeLinkLabel,
+  TimeSpan
 } from '../main/ets/audio/AudioModel';
 
 export default function audioTest() {
@@ -22,6 +29,38 @@ export default function audioTest() {
       expect(mmss(3600000)).assertEqual('1:00:00');
       expect(mmss(3723000)).assertEqual('1:02:03');
       expect(mmss(-500)).assertEqual('0:00');
+    });
+
+    it('findsSilentStretchesInTheWaveform', 0, () => {
+      // 20 bars over 20 s: loud, 4 s quiet, loud, 0.5 s quiet (kept), loud.
+      const bars: number[] = [0.8, 0.9, 0.01, 0.02, 0.01, 0.0, 0.7, 0.6, 0.02, 0.9, 0.5, 0.6, 0.7, 0.8, 0.9, 0.5, 0.6, 0.7,
+        0.8, 0.9];
+      const spans: TimeSpan[] = silentSpans(bars, 20000);
+      expect(spans.length).assertEqual(1);
+      expect(spans[0].fromMs).assertEqual(2250);
+      expect(spans[0].toMs).assertEqual(5750);
+      expect(skipSilenceTarget(spans, 3000)).assertEqual(5750);
+      expect(skipSilenceTarget(spans, 1000)).assertEqual(-1);
+      expect(skipSilenceTarget(spans, 5700)).assertEqual(-1);
+      expect(silentSpans([], 1000).length).assertEqual(0);
+      expect(silentSpans([0, 0, 0], 3000).length).assertEqual(0);
+    });
+
+    it('shrinksWaveformsToTheLoudestOfEachShare', 0, () => {
+      expect(shrinkBars([0.1, 0.5, 0.2, 0.9], 2).join(',')).assertEqual('0.5,0.9');
+      expect(shrinkBars([0.1, 0.5], 4).join(',')).assertEqual('0.1,0.5');
+    });
+
+    it('numbersMarksInTheOrderTheyHappened', 0, () => {
+      const late: RecordingEvent = { atMs: 40000, kind: 'marker', detail: 'Exam' };
+      const page: RecordingEvent = { atMs: 20000, kind: 'page', detail: 'p-1' };
+      const early: RecordingEvent = { atMs: 10000, kind: 'marker', detail: '' };
+      const events: RecordingEvent[] = [late, page, early];
+      const times = markTimes(events);
+      expect(times.join(',')).assertEqual('10000,40000');
+      expect(markNumbersBetween(times, 0, 20000).join(',')).assertEqual('1');
+      expect(markNumbersBetween(times, 20000, 99999999).join(',')).assertEqual('2');
+      expect(markNumbersBetween(times, 41000, 50000).length).assertEqual(0);
     });
 
     it('formatsSpeedSteps', 0, () => {

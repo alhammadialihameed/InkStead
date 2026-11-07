@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
@@ -52,6 +53,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -393,6 +395,8 @@ fun PlayerCapsule(
     /** M5: opens the transcript (AUD-11); null hides the button. */
     onTranscript: (() -> Unit)? = null,
     transcriptOpen: Boolean = false,
+    /** Find with Ink and audio (flow 5): where the words were said, as yellow marks on the waveform. */
+    hits: List<Long> = emptyList(),
 ) {
     val ink = LocalInkColors.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -433,7 +437,7 @@ fun PlayerCapsule(
                 if (!compact) Text(rec.title, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${time(position)} / ${time(duration)}", style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
             }
-            if (!compact) Timeline(rec, position, duration, rtl, onSeek, Modifier.weight(1f))
+            if (!compact) Timeline(rec, position, duration, rtl, onSeek, Modifier.weight(1f), time, hits)
             Surface(onClick = onSpeed, shape = RoundedCornerShape(9.dp), color = ink.surfaceSunken, modifier = Modifier.height(32.dp).widthIn(min = 48.dp).testTag("speed")) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
                     Text(PlaybackSpeeds.label(speed), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface)
@@ -461,7 +465,7 @@ fun PlayerCapsule(
                 Icon(painterResource(R.drawable.ic_chevron_up), contentDescription = stringResource(R.string.audio_hide_player), tint = ink.onSurfaceMuted)
             }
         }
-        if (compact) Timeline(rec, position, duration, rtl, onSeek, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+        if (compact) Timeline(rec, position, duration, rtl, onSeek, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), time, hits)
       }
     }
 }
@@ -482,16 +486,29 @@ private fun SkipButton(back: Boolean, seconds: Int, onClick: () -> Unit) {
 
 /**
  * The position as a waveform (flow 5): bars in the accent up to the playhead and muted after it,
- * a red flag above each mark, a short tick under each page turn and a thin dark playhead. The
- * bar heights come from the recording's id, not the audio: the core keeps no levels. Tap or
- * drag to seek.
+ * a red flag with its number above each mark, a short tick under each page turn, yellow marks
+ * where a find heard the words, and a thin dark playhead. The bar heights come from the
+ * recording's id, not the audio: the core keeps no levels. Tap or drag to seek.
  */
 @Composable
-private fun Timeline(rec: Recording, positionMs: Long, durationMs: Long, rtl: Boolean, onSeek: (Float) -> Unit, modifier: Modifier) {
+private fun Timeline(
+    rec: Recording,
+    positionMs: Long,
+    durationMs: Long,
+    rtl: Boolean,
+    onSeek: (Float) -> Unit,
+    modifier: Modifier,
+    time: (Long) -> String = { AudioTime.format(it) },
+    hits: List<Long> = emptyList(),
+) {
     val ink = LocalInkColors.current
     val markers = remember(rec, durationMs) { AudioTimeline.markers(rec, durationMs) }
     val bars = remember(rec.id) { waveform(rec.id.hashCode(), 48) }
-    val label = stringResource(R.string.audio_position)
+    val numbers = androidx.compose.ui.text.rememberTextMeasurer()
+    val numberStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, color = ink.danger)
+    // The marks are read out after "Position": "Marked moment 1 at 0:34".
+    val marksSpoken = markers.filter { it.event.isMark }.map { stringResource(R.string.audio_mark_at, it.number, time(it.event.atMs)) }
+    val label = (listOf(stringResource(R.string.audio_position)) + marksSpoken).joinToString(". ")
     val played = AudioTimeline.fraction(positionMs, durationMs)
     fun frac(x: Float, w: Int) = (x / w.coerceAtLeast(1)).coerceIn(0f, 1f).let { if (rtl) 1f - it else it }
     Canvas(
@@ -528,19 +545,95 @@ private fun Timeline(rec: Recording, positionMs: Long, durationMs: Long, rtl: Bo
                     close()
                 }
                 drawPath(flag, ink.danger)
+                // Its number beside the flag, as the recording card counts them.
+                val n = numbers.measure(m.number.toString(), numberStyle)
+                val nx = if (rtl) mx - 7.dp.toPx() - n.size.width else mx + 7.dp.toPx()
+                drawText(n, topLeft = Offset(nx, top - 2.dp.toPx()))
             } else {
                 drawLine(ink.onSurfaceMuted, Offset(mx, cy + maxH / 2 + 1.dp.toPx()), Offset(mx, cy + maxH / 2 + 4.dp.toPx()), strokeWidth = 1.5.dp.toPx())
             }
+        }
+        for (h in hits) {
+            val hx = x(AudioTimeline.fraction(h, durationMs))
+            drawRoundRect(FIND_MARK, Offset(hx - 3.dp.toPx(), cy - maxH / 2 - 3.dp.toPx()), Size(6.dp.toPx(), maxH + 6.dp.toPx()), CornerRadius(3.dp.toPx()))
         }
         val px = x(played)
         drawRoundRect(ink.onSurface, Offset(px - 1.dp.toPx(), cy - maxH / 2 - 3.dp.toPx()), Size(2.dp.toPx(), maxH + 6.dp.toPx()), CornerRadius(1.dp.toPx()))
     }
 }
 
+/** The yellow of a find's marks on a waveform (Main), the highlighter's in every theme. */
+internal val FIND_MARK = Color(0xD9F0B414)
+
 /** [n] bar heights between 0.2 and 1 from [seed]; the same recording always gets the same shape. */
 internal fun waveform(seed: Int, n: Int): List<Float> {
     val r = java.util.Random(seed.toLong())
     return List(n) { 0.2f + r.nextFloat() * 0.8f }
+}
+
+/**
+ * Where the find's words were said (flow 5, Main): with the player hidden, "Said 5 times" and
+ * "Tap a mark to hear it" beside the recording's waveform, a yellow mark at each passage. A mark
+ * plays from a little before it.
+ */
+@Composable
+fun SaidStrip(rec: Recording, hits: List<Long>, time: (Long) -> String, onPlay: (Long) -> Unit, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val bars = remember(rec.id) { waveform(rec.id.hashCode(), 48) }
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = ink.surfaceRaised,
+        border = popoverBorder(),
+        shadowElevation = 8.dp,
+        modifier = modifier.widthIn(max = 680.dp).fillMaxWidth().heightIn(min = 52.dp).testTag("saidStrip"),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)) {
+            Box(Modifier.size(36.dp).clip(CircleShape).background(ink.accentContainer), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_waveform), contentDescription = null, tint = ink.onAccentContainer, modifier = Modifier.size(18.dp))
+            }
+            Column(Modifier.widthIn(max = 220.dp)) {
+                Text(
+                    androidx.compose.ui.res.pluralStringResource(R.plurals.find_said_times, hits.size, hits.size),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = ink.onSurface,
+                    maxLines = 1,
+                )
+                Text(stringResource(R.string.find_tap_mark), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 2)
+            }
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).height(40.dp)) {
+                val w = maxWidth
+                Canvas(Modifier.matchParentSize()) {
+                    val gap = 2.dp.toPx()
+                    val bw = ((size.width - gap * (bars.size - 1)) / bars.size).coerceAtLeast(1f)
+                    val maxH = 20.dp.toPx()
+                    val cy = size.height / 2
+                    bars.forEachIndexed { i, b ->
+                        val h = (maxH * b).coerceAtLeast(3.dp.toPx())
+                        val left = if (rtl) size.width - (i + 1) * bw - i * gap else i * (bw + gap)
+                        drawRoundRect(ink.outlineStrong.copy(alpha = 0.45f), Offset(left, cy - h / 2), Size(bw, h), CornerRadius(bw / 2))
+                    }
+                }
+                for (h in hits) {
+                    val f = AudioTimeline.fraction(h, rec.durationMs)
+                    val x = w * (if (rtl) 1f - f else f) - 12.dp
+                    val label = stringResource(R.string.find_play_match, time(h))
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .padding(start = x.coerceAtLeast(0.dp))
+                            .size(24.dp, 40.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .clickable(role = Role.Button) { onPlay(h) }
+                            .semantics { contentDescription = label }
+                            .testTag("saidMark"),
+                    ) {
+                        Box(Modifier.width(6.dp).height(32.dp).clip(RoundedCornerShape(3.dp)).background(FIND_MARK))
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** The small pill when the player is hidden: title and time; tap to show the player. */
@@ -582,6 +675,9 @@ fun PlaybackOptions(
     onFollowPage: (Boolean) -> Unit,
     onLeadIn: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** Skip silence (flow 5, Main), right under the hint; null leaves the switch out. */
+    skipSilence: Boolean = false,
+    onSkipSilence: ((Boolean) -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     Surface(shape = popoverShape, color = ink.surfaceRaised, border = popoverBorder(), shadowElevation = 12.dp, modifier = modifier.width(360.dp).testTag("playbackOptionsPanel")) {
@@ -593,13 +689,8 @@ fun PlaybackOptions(
                 onPick = onMode,
             )
             Text(modeHint(settings.mode), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 8.dp, bottom = 8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().clickable(role = Role.Switch) { onFollowPage(!settings.followPage) }.padding(vertical = 6.dp, horizontal = 2.dp).testTag("followPage"),
-            ) {
-                Text(stringResource(R.string.audio_follow_page), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
-                Switch(checked = settings.followPage, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent))
-            }
+            onSkipSilence?.let { set -> OptionSwitch(stringResource(R.string.audio_skip_silence), skipSilence, "skipSilence") { set(!skipSilence) } }
+            OptionSwitch(stringResource(R.string.audio_follow_page), settings.followPage, "followPage") { onFollowPage(!settings.followPage) }
             Text(stringResource(R.string.audio_lead_in), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.padding(start = 2.dp, top = 8.dp, bottom = 6.dp))
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -619,6 +710,23 @@ fun PlaybackOptions(
                 }
             }
         }
+    }
+}
+
+/** A row with a label and a switch, the whole row toggles it. */
+@Composable
+private fun OptionSwitch(label: String, checked: Boolean, tag: String, onToggle: () -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = { onToggle() })
+            .padding(vertical = 6.dp, horizontal = 2.dp)
+            .testTag(tag),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent))
     }
 }
 
@@ -859,11 +967,19 @@ private fun MenuRow(icon: Int, label: String, trailing: String?, onClick: () -> 
 }
 
 /**
- * Over lassoed ink that has a recording (flow 5): "Written at 0:37" on the accent container, then
- * Play this part, Show in transcript and Clear selection.
+ * Over lassoed ink that has a recording (flow 5, Main): "Said at 0:12, 0:37" when the transcript
+ * has passages from while it was written, else "Written at 0:37", on the accent container; then
+ * Play this part, Show in transcript, Make flashcard and Clear selection.
  */
 @Composable
-fun SelectionAudioBar(label: String, onPlay: () -> Unit, onTranscript: (() -> Unit)?, transcriptOpen: Boolean, onClear: () -> Unit) {
+fun SelectionAudioBar(
+    label: String,
+    onPlay: () -> Unit,
+    onTranscript: (() -> Unit)?,
+    transcriptOpen: Boolean,
+    onClear: () -> Unit,
+    onMakeCard: (() -> Unit)? = null,
+) {
     val ink = LocalInkColors.current
     Surface(shape = RoundedCornerShape(14.dp), color = ink.surfaceRaised, border = popoverBorder(), shadowElevation = 10.dp, modifier = Modifier.testTag("selectionAudio")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(5.dp)) {
@@ -878,7 +994,7 @@ fun SelectionAudioBar(label: String, onPlay: () -> Unit, onTranscript: (() -> Un
                     .padding(horizontal = 10.dp),
             ) {
                 Icon(painterResource(R.drawable.ic_waveform), contentDescription = null, tint = ink.onAccentContainer, modifier = Modifier.size(15.dp))
-                Text(label, style = MaterialTheme.typography.labelLarge, color = ink.onAccentContainer, maxLines = 1)
+                Text(label, style = MaterialTheme.typography.labelLarge, color = ink.onAccentContainer, maxLines = 2, modifier = Modifier.widthIn(max = 280.dp).testTag("selectionSaid"))
             }
             IconButton(onClick = onPlay, modifier = Modifier.testTag("selectionPlay")) {
                 Icon(painterResource(R.drawable.ic_play), contentDescription = stringResource(R.string.audio_play_part), tint = ink.onSurface)
@@ -890,6 +1006,11 @@ fun SelectionAudioBar(label: String, onPlay: () -> Unit, onTranscript: (() -> Un
                     modifier = Modifier.testTag("selectionTranscript"),
                 ) {
                     Icon(painterResource(R.drawable.ic_transcript), contentDescription = stringResource(R.string.audio_show_in_transcript))
+                }
+            }
+            if (onMakeCard != null) {
+                IconButton(onClick = onMakeCard, modifier = Modifier.testTag("selectionCard")) {
+                    Icon(painterResource(R.drawable.ic_kb_cards), contentDescription = stringResource(R.string.audio_make_flashcard), tint = ink.onSurface)
                 }
             }
             IconButton(onClick = onClear) {

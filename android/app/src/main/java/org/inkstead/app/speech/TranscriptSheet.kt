@@ -8,6 +8,8 @@ import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -67,6 +69,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +85,7 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.audio.AudioPlayer
 import org.inkstead.app.audio.AudioTime
+import org.inkstead.app.audio.AudioTimeline
 import org.inkstead.app.audio.Recording
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkBottomSheet
@@ -337,7 +341,9 @@ private fun ColumnScope.TranscriptBody(
             modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 6.dp),
         ) {
             Text(stringResource(R.string.transcript_speakers), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurfaceMuted)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f, fill = false)) {
+            // Every chip at its full width; with many speakers the row scrolls (it used to share
+            // the room with a spacer and squeeze the second chip to nothing).
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
                 t.speakers.forEachIndexed { i, sp ->
                     val color = speakerColor(i)
                     Surface(
@@ -354,7 +360,6 @@ private fun ColumnScope.TranscriptBody(
                     }
                 }
             }
-            Spacer(Modifier.weight(1f))
             Text(stringResource(R.string.transcript_tap_to_name), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
         }
     }
@@ -370,7 +375,7 @@ private fun ColumnScope.TranscriptBody(
         val position = player?.positionMs?.takeIf { playing }
         val nowCue = position?.let { SpeechLogic.position(t.cues, it)?.first }
         val nowPara = nowCue?.let { c -> paragraphs.indexOfFirst { c in it } }?.takeIf { it >= 0 }
-        val selected = range?.let { r -> paragraphs.indices.filter { p -> paragraphs[p].any { c -> t.cues[c].endMs >= r.first && t.cues[c].startMs <= r.last } } }.orEmpty()
+        val selected = range?.let { r -> SpeechLogic.passagesIn(t.cues, paragraphs, r) }.orEmpty()
         val list = rememberLazyListState()
         val focus = selected.firstOrNull() ?: nowPara
         LaunchedEffect(focus) { focus?.let { list.animateScrollToItem((it - 1).coerceAtLeast(0)) } }
@@ -393,6 +398,11 @@ private fun ColumnScope.TranscriptBody(
                     onSeek = onPlayFrom,
                     onCueMenu = { cueMenu = it },
                     menuCue = cueMenu?.takeIf { it.index in r },
+                    marks = AudioTimeline.marksBetween(
+                        recording,
+                        if (p == 0) 0 else first.startMs,
+                        paragraphs.getOrNull(p + 1)?.let { t.cues[it.first].startMs } ?: Long.MAX_VALUE,
+                    ).map { (n, e) -> n to e.atMs },
                     menu = {
                         val cue = cueMenu
                         if (cue != null) InkDropdownMenu(expanded = true, onDismissRequest = { cueMenu = null }) {
@@ -474,6 +484,8 @@ private fun Paragraph(
     onCueMenu: (TranscriptCue) -> Unit,
     menuCue: TranscriptCue?,
     menu: @Composable () -> Unit,
+    /** The marked moments said in this paragraph, numbered as on the waveform (flow 5). */
+    marks: List<Pair<Int, Long>> = emptyList(),
 ) {
     val ink = LocalInkColors.current
     val rtlUi = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -514,6 +526,23 @@ private fun Paragraph(
                 Text(speaker, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = speakerColor, maxLines = 1)
             }
             if (otherLang != null) Text(languageName(otherLang), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            for ((n, at) in marks) {
+                val spoken = stringResource(R.string.audio_mark_at, n, AudioTime.format(at))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(ink.dangerContainer)
+                        .clickable(role = Role.Button) { onSeek(at) }
+                        .semantics(mergeDescendants = true) { contentDescription = spoken }
+                        .padding(start = 4.dp, end = 6.dp, top = 1.dp, bottom = 1.dp)
+                        .testTag("transcriptMark-$n"),
+                ) {
+                    Icon(painterResource(R.drawable.ic_flag), contentDescription = null, tint = ink.danger, modifier = Modifier.size(12.dp))
+                    Text(n.toString(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = ink.danger)
+                }
+            }
             Spacer(Modifier.weight(1f))
             Text(time, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
         }

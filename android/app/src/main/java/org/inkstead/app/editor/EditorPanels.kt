@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,8 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -58,8 +53,6 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.ViewTransform
-import org.inkstead.app.search.SourceHit
-import org.inkstead.app.search.SourceResults
 import org.inkstead.app.study.studying
 
 /** Notebook info (flow 2, Writing): what the app knows about the notebook, beside the page. */
@@ -120,93 +113,6 @@ private fun InfoRow(label: Int, value: String) {
     ) {
         Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s3))
-    }
-}
-
-/**
- * Find in notebook (flow 2, Writing More): the flow 5 search of typed text and recognized
- * handwriting, in this notebook only. A hit opens its page and marks the words found there.
- */
-@Composable
-fun FindInNotebookPanel(controller: EditorController, onClose: () -> Unit, onOpened: () -> Unit, modifier: Modifier = Modifier) {
-    val ink = LocalInkColors.current
-    val repository = LocalInkRepository.current
-    var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<SourceResults?>(null) }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(query) {
-        if (query.isBlank()) {
-            results = null
-            return@LaunchedEffect
-        }
-        delay(120)
-        results = runCatching {
-            repository?.io {
-                org.inkstead.app.math.SearchMathBridge.search?.search(this)?.searchIn(controller.notebookPath, query, 100)
-            }
-        }.getOrNull() ?: SourceResults.Empty
-    }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    Surface(color = ink.surface, modifier = modifier.fillMaxHeight().testTag("findInNotebookPanel")) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.find_in_notebook),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = ink.onSurface,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                IconButton(onClick = onClose) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                }
-            }
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                placeholder = { Text(stringResource(R.string.find_placeholder)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("findField"),
-            )
-            val hits = results?.hits?.filter { it.pageId != null || it.page != null }
-            when {
-                results == null -> Unit
-                hits.isNullOrEmpty() -> Text(
-                    stringResource(R.string.find_none),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink.onSurfaceMuted,
-                    modifier = Modifier.padding(Spacing.s2).semantics { liveRegion = LiveRegionMode.Polite },
-                )
-                else -> LazyColumn {
-                    items(hits) { hit -> FindRow(hit, controller, onOpened) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FindRow(hit: SourceHit, controller: EditorController, onOpened: () -> Unit) {
-    val ink = LocalInkColors.current
-    val index = hit.pageId?.let { id -> controller.state.pages.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: hit.page
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .clickable {
-                val id = hit.pageId ?: index?.let { controller.state.pages.getOrNull(it)?.id }
-                if (id != null) {
-                    if (hit.boxes.isNotEmpty()) org.inkstead.app.search.SearchMarks.set(id, hit.boxes)
-                    controller.goToPageId(id)
-                    onOpened()
-                }
-            }
-            .padding(horizontal = Spacing.s2, vertical = Spacing.s2),
-    ) {
-        index?.let {
-            Text(stringResource(R.string.page_number, it + 1), style = MaterialTheme.typography.labelMedium, color = ink.accent)
-        }
-        Text(org.inkstead.app.ui.snippetText(hit.snippet), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, maxLines = 3)
     }
 }
 

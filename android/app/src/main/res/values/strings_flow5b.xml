@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Flow 5 recheck: find in this notebook, handwriting hits as ink, skip silence, "Said at" and numbered marks. -->
+<resources>
+    <string name="find_this_notebook">Find in this notebook</string>
+    <string name="find_position">%1$d of %2$d</string>
+    <string name="find_no_matches">No matches</string>
+    <string name="find_previous">Previous match</string>
+    <string name="find_next">Next match</string>
+    <string name="find_scope">What to search</string>
+    <string name="find_scope_ink">Ink</string>
+    <string name="find_scope_audio">Ink and audio</string>
+    <string name="find_done">Done</string>
+    <plurals name="find_page_matches">
+        <item quantity="one">Page %1$d, %2$d match</item>
+        <item quantity="other">Page %1$d, %2$d matches</item>
+    </plurals>
+    <plurals name="find_said_times">
+        <item quantity="one">Said %1$d time</item>
+        <item quantity="other">Said %1$d times</item>
+    </plurals>
+    <string name="find_tap_mark">Tap a mark to hear it</string>
+    <string name="find_play_match">Play this match, %1$s</string>
+    <string name="find_unplaced">Found on this page. Where the word sits on it isn’t known, so it isn’t boxed.</string>
+    <string name="search_hand_unplaced">The page was read as a whole, so the words are shown as text.</string>
+    <string name="search_hand_ink">Handwriting: %1$s</string>
+    <string name="audio_skip_silence">Skip silence</string>
+    <string name="audio_said_at_chip">Said at %1$s</string>
+    <string name="audio_mark_at">Marked moment %1$d at %2$s</string>
+</resources>

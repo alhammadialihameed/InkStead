@@ -1,0 +1,62 @@
+{
+  "plural": [
+    {
+      "name": "transcript_parts",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا أجزاء"
+        },
+        {
+          "quantity": "one",
+          "value": "جزء واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "جزأين"
+        },
+        {
+          "quantity": "few",
+          "value": "%d أجزاء"
+        },
+        {
+          "quantity": "many",
+          "value": "%d جزءًا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d جزء"
+        }
+      ]
+    },
+    {
+      "name": "transcript_rename_all",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "إعادة التسمية"
+        },
+        {
+          "quantity": "one",
+          "value": "إعادة تسمية الجزء"
+        },
+        {
+          "quantity": "two",
+          "value": "إعادة تسمية الجزأين"
+        },
+        {
+          "quantity": "few",
+          "value": "إعادة تسمية الأجزاء الـ%d"
+        },
+        {
+          "quantity": "many",
+          "value": "إعادة تسمية الأجزاء الـ%d"
+        },
+        {
+          "quantity": "other",
+          "value": "إعادة تسمية الأجزاء الـ%d"
+        }
+      ]
+    }
+  ]
+}

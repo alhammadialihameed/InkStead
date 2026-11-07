@@ -1,0 +1,30 @@
+{
+  "plural": [
+    {
+      "name": "transcript_parts",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d part"
+        },
+        {
+          "quantity": "other",
+          "value": "%d parts"
+        }
+      ]
+    },
+    {
+      "name": "transcript_rename_all",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Rename all %d"
+        },
+        {
+          "quantity": "other",
+          "value": "Rename all %d"
+        }
+      ]
+    }
+  ]
+}

@@ -47,6 +47,19 @@ object SpeechLogic {
         return out
     }
 
+    /** The paragraphs (indexes into [paragraphs]) spoken while the lassoed ink was written: any cue in [range]. */
+    fun passagesIn(cues: List<TranscriptCue>, paragraphs: List<IntRange>, range: LongRange): List<Int> =
+        paragraphs.indices.filter { p -> paragraphs[p].any { c -> cues[c].endMs >= range.first && cues[c].startMs <= range.last } }
+
+    /**
+     * When the passages spoken near lassoed ink start (flow 5, Main's "Said at 0:12, 0:37"), in
+     * order; empty when nothing was said then, and the chip says "Written at" instead.
+     */
+    fun saidAt(cues: List<TranscriptCue>, range: LongRange): List<Long> {
+        val paragraphs = paragraphs(cues)
+        return passagesIn(cues, paragraphs, range).map { cues[paragraphs[it].first].startMs }
+    }
+
     /**
      * True when [text] reads right to left: the direction of its first strong character, so
      * Dutch and Arabic messages in one conversation both show the right way (AUD-07).

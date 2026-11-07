@@ -152,6 +152,8 @@ fun BoxScope.AudioOverlays(
     compact: Boolean,
     /** The editor's selection, read from its state so the bar follows the lasso. */
     selection: org.inkstead.app.ink.Selection? = null,
+    /** Where the find bar's words were said (flow 5, Ink and audio); empty when find is closed. */
+    findHits: List<org.inkstead.app.search.SpokenMatch> = emptyList(),
 ) {
     val context = LocalContext.current
     val ink = LocalInkColors.current
@@ -290,6 +292,7 @@ fun BoxScope.AudioOverlays(
                     onHide = { audio.panelOpen = false; audio.optionsOpen = false; audio.listOpen = false },
                     onTranscript = if (audio.speech != null) ({ audio.transcriptOpen = !audio.transcriptOpen }) else null,
                     transcriptOpen = audio.transcriptOpen,
+                    hits = findHits.filter { it.rec == rec.id }.map { it.atMs },
                 )
                 val speech = audio.speech
                 // On a tablet the transcript is a panel beside the page (TranscriptPanel in the editor).
@@ -310,6 +313,8 @@ fun BoxScope.AudioOverlays(
                         onMode = { audio.setMode(it) },
                         onFollowPage = { audio.setReplay(audio.replaySettings.copy(followPage = it)) },
                         onLeadIn = { audio.setLeadIn(it) },
+                        skipSilence = audio.settings.skipSilence,
+                        onSkipSilence = { audio.setSkipSilence(it) },
                         modifier = Modifier.align(if (compact) Alignment.CenterHorizontally else Alignment.End).padding(end = if (compact) 0.dp else 40.dp),
                     )
                 }
@@ -330,21 +335,44 @@ fun BoxScope.AudioOverlays(
                     )
                 }
             } else {
-                MiniPlayerPill(rec, audio.ownPlayer(player), audio::time) { audio.panelOpen = true }
+                // With the player hidden, a find's spoken hits stand in for the pill (Main).
+                val saidRec = findHits.firstOrNull()?.let { audio.recordingOf(it.rec) }
+                val said = findHits.filter { it.rec == saidRec?.id }
+                if (saidRec != null) {
+                    SaidStrip(saidRec, said.map { it.atMs }, audio::time, onPlay = { at ->
+                        audio.panelOpen = true
+                        audio.load(saidRec, AudioTimeline.playFrom(at, org.inkstead.app.search.SearchTarget.LEAD_MS), play = true)
+                    })
+                } else {
+                    MiniPlayerPill(rec, audio.ownPlayer(player), audio::time) { audio.panelOpen = true }
+                }
             }
         }
-        // Lassoed ink that was written while recording (flow 5): when, Play this part and the transcript.
+        // Lassoed ink that was written while recording (flow 5): when it was said or written, Play
+        // this part, the transcript and a card.
         val sel = selection
         val moment = if (l == null && sel != null) audio.selectionMoment(sel.ids + sel.objects) else null
         if (moment != null) {
             val recOf = audio.recordingOf(moment.rec)
             if (recOf != null) {
+                val ids = sel?.let { it.ids + it.objects }.orEmpty()
+                val said by androidx.compose.runtime.produceState(emptyList<Long>(), ids, recOf.id, audio.transcriptOpen) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { audio.saidAt(ids, recOf) }
+                }
                 SelectionAudioBar(
-                    label = stringResource(R.string.audio_written_chip, audio.time(moment.atMs)),
-                    onPlay = { audio.panelOpen = true; audio.load(recOf, (moment.atMs - audio.settings.leadInS * 1000L).coerceAtLeast(0), play = true) },
+                    label = if (said.isEmpty()) {
+                        stringResource(R.string.audio_written_chip, audio.time(moment.atMs))
+                    } else {
+                        stringResource(R.string.audio_said_at_chip, said.joinToString(", ") { audio.time(it) })
+                    },
+                    onPlay = {
+                        audio.panelOpen = true
+                        audio.load(recOf, said.firstOrNull() ?: (moment.atMs - audio.settings.leadInS * 1000L).coerceAtLeast(0), play = true)
+                    },
                     onTranscript = if (audio.speech != null) ({ audio.panelOpen = true; audio.selectedId = recOf.id; audio.transcriptOpen = true }) else null,
                     transcriptOpen = audio.transcriptOpen,
                     onClear = { audio.controller.clearSelection() },
+                    onMakeCard = audio.makeCard,
                 )
             }
         }

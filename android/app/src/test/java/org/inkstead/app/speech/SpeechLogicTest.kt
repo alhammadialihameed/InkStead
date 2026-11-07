@@ -40,6 +40,17 @@ class SpeechLogicTest {
     }
 
     @Test
+    fun saidAtListsThePassagesSpokenWhileTheInkWasWritten() {
+        // Ink written from 1.0 to 1.8 s: the first passage (0:00) was being said.
+        assertEquals(listOf(0L), SpeechLogic.saidAt(cues, 1_000L..1_800L))
+        // From 2.0 to 3.2 s: both passages.
+        assertEquals(listOf(0L, 3_000L), SpeechLogic.saidAt(cues, 2_000L..3_200L))
+        // Nothing said then: the chip says "Written at" instead.
+        assertTrue(SpeechLogic.saidAt(cues, 6_000L..7_000L).isEmpty())
+        assertEquals(listOf(1), SpeechLogic.passagesIn(cues, SpeechLogic.paragraphs(cues), 4_000L..4_500L))
+    }
+
+    @Test
     fun paragraphsSplitOnNewParagraphCues() {
         assertEquals(listOf(0..1, 2..2), SpeechLogic.paragraphs(cues))
         assertTrue(SpeechLogic.paragraphs(emptyList()).isEmpty())

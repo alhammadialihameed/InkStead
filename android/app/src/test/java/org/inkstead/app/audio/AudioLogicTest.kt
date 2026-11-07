@@ -110,6 +110,22 @@ class AudioLogicTest {
     }
 
     @Test
+    fun marksAreNumberedInTheOrderTheyHappened() {
+        val late = RecordingEvent(40_000, RecordingEvent.KIND_MARKER, "Exam")
+        val early = RecordingEvent(10_000, RecordingEvent.KIND_MARKER, "")
+        val rec = Recording(
+            id = "r_1", title = "Lecture", file = "r_1.m4a", started = "2026-10-25T09:00:00.000Z", durationMs = 60_000,
+            // Out of order in the file: the numbers still follow the time.
+            events = listOf(late, RecordingEvent(20_000, RecordingEvent.KIND_PAGE, "p-1"), early),
+        )
+        assertEquals(mapOf(early to 1, late to 2), AudioTimeline.markNumbers(rec.events))
+        assertEquals(listOf(1, 2), AudioTimeline.markers(rec).filter { it.event.isMark }.sortedBy { it.fraction }.map { it.number })
+        assertEquals(listOf(1 to early), AudioTimeline.marksBetween(rec, 0, 20_000))
+        assertEquals(listOf(2 to late), AudioTimeline.marksBetween(rec, 20_000, Long.MAX_VALUE))
+        assertTrue(AudioTimeline.marksBetween(rec, 41_000, 50_000).isEmpty())
+    }
+
+    @Test
     fun followPagePicksTheLastMomentAtOrBefore() {
         val moments = listOf(PageMoment(0, "p-1"), PageMoment(5_000, "p-2"), PageMoment(9_000, "p-1"))
         assertEquals("p-1", AudioTimeline.followPage(moments, 0))

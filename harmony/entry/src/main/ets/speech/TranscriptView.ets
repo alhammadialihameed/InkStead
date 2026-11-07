@@ -2,7 +2,8 @@
 
 import { InkLibrary, SpeechJob, TranscriptCue, TranscriptInfo, TranscriptMatch, TranscriptSpeaker } from 'libinkstead_ohos.so';
 import { hasAudioDecoder } from '../audio/AudioDecoder';
-import { mmss } from '../audio/AudioModel';
+import { markNumbersBetween, mmss } from '../audio/AudioModel';
+import { plural, strArgs } from '../study/StudyText';
 import { edges } from '../common/Format';
 import { appLibrary } from '../core/CoreBridge';
 import { ReadingFont } from '../design/ReadingFont';
@@ -47,7 +48,15 @@ export struct TranscriptView {
   @State query: string = '';
   @State hits: number[] = [];
   @State job: SpeechJob | null = null;
+  /** Flow 5: the panel beside the page, with its own header, the speaker chips and naming. */
+  @Prop panel: boolean = false;
+  /** The recording's marked moments in time order, numbered on the passages they fall in. */
+  @Prop marks: number[] = [];
+  @State naming: TranscriptSpeaker | null = null;
+  @State nameValue: string = '';
   onSeek: (ms: number) => void = () => {
+  };
+  onClose: () => void = () => {
   };
   private lib: InkLibrary | undefined = undefined;
 
@@ -80,10 +89,14 @@ export struct TranscriptView {
 
   build() {
     Column({ space: Spacing.s2 }) {
-      Text($r('app.string.transcript_title'))
-        .fontSize(TypeSize.footnote)
-        .fontWeight(FontWeights.caption)
-        .fontColor(this.c().onSurfaceMuted)
+      if (this.panel) {
+        this.panelHeader()
+      } else {
+        Text($r('app.string.transcript_title'))
+          .fontSize(TypeSize.footnote)
+          .fontWeight(FontWeights.caption)
+          .fontColor(this.c().onSurfaceMuted)
+      }
       if (this.lib === undefined) {
         Text($r('app.string.voice_unavailable'))
           .fontSize(TypeSize.footnote)
@@ -98,6 +111,12 @@ export struct TranscriptView {
           .borderRadius(Radius.m)
           .onChange((v: string) => this.search(v))
           .id('transcriptSearch')
+        if (this.panel && this.speakers().length > 0) {
+          this.speakerRow()
+        }
+        if (this.naming !== null) {
+          this.nameDialog(this.naming as TranscriptSpeaker)
+        }
         ForEach(this.cues(), (cue: TranscriptCue) => {
           Column({ space: 2 }) {
             if (cue.newParagraph) {
@@ -110,6 +129,22 @@ export struct TranscriptView {
                     .fontWeight(FontWeights.title)
                     .fontColor(this.speakerColor(cue.speaker))
                 }
+                // Flow 5: the marked moments said in this passage, numbered as on the waveform.
+                ForEach(this.marksOf(cue), (n: number) => {
+                  Row({ space: 2 }) {
+                    InkIcon({ path: IconPaths.flag, color: this.c().danger, iconSize: 12 })
+                    Text(`${n}`)
+                      .fontSize(TypeSize.caption)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor(this.c().danger)
+                  }
+                  .padding({ left: 4, right: 6, top: 1, bottom: 1 })
+                  .borderRadius(7)
+                  .backgroundColor(this.c().dangerContainer)
+                  .accessibilityGroup(true)
+                  .accessibilityText(strArgs(getContext(this), $r('app.string.audio_mark_at'), [n, mmss(this.marks[n - 1])]))
+                  .onClick(() => this.onSeek(this.marks[n - 1]))
+                }, (n: number) => `${cue.index}:m${n}`)
                 Blank().layoutWeight(1)
                 Text(mmss(cue.startMs))
                   .fontSize(TypeSize.caption)
@@ -145,6 +180,154 @@ export struct TranscriptView {
     .width('100%')
     .alignItems(HorizontalAlign.Start)
     .padding({ top: Spacing.s4 })
+  }
+
+  /** "Transcript", how and where it was made (or how far it is), and Close (flow 5, Transcript A1). */
+  @Builder
+  panelHeader() {
+    Row({ space: Spacing.s2 }) {
+      Column({ space: 2 }) {
+        Text($r('app.string.transcript_title'))
+          .fontSize(TypeSize.body)
+          .fontWeight(FontWeights.title)
+          .fontColor(this.c().onSurface)
+        if (this.subtitle().length > 0) {
+          Text(this.subtitle())
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      Button({ type: ButtonType.Circle, stateEffect: true }) {
+        InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 20 })
+      }
+      .width(Size.hitTarget)
+      .height(Size.hitTarget)
+      .backgroundColor(Color.Transparent)
+      .accessibilityText($r('app.string.transcript_close'))
+      .id('transcriptClose')
+      .onClick(() => this.onClose())
+    }
+    .width('100%')
+  }
+
+  /** A chip per speaker with its dot; a tap names it (flow 5, Main). */
+  @Builder
+  speakerRow() {
+    Row({ space: 6 }) {
+      Text($r('app.string.transcript_speakers'))
+        .fontSize(TypeSize.caption)
+        .fontWeight(FontWeights.title)
+        .fontColor(this.c().onSurfaceMuted)
+      Scroll() {
+        Row({ space: 6 }) {
+          ForEach(this.speakers(), (sp: TranscriptSpeaker) => {
+            Row({ space: 6 }) {
+              Circle().width(8).height(8).fill(this.speakerColor(sp.key))
+              Text(sp.name)
+                .fontSize(TypeSize.subhead)
+                .fontWeight(FontWeights.title)
+                .fontColor(this.speakerColor(sp.key))
+                .maxLines(1)
+            }
+            .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+            .borderRadius(14)
+            .backgroundColor(this.c().surfaceRaised)
+            .border({ width: 1, color: this.naming !== null && this.naming.key === sp.key ? this.c().accent : this.c().outline })
+            .accessibilityGroup(true)
+            .id(`speakerChip-${sp.key}`)
+            .onClick(() => {
+              this.naming = sp;
+              this.nameValue = sp.name.startsWith('Speaker') ? '' : sp.name;
+            })
+          }, (sp: TranscriptSpeaker) => `${sp.key}:${sp.name}`)
+        }
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .layoutWeight(1)
+      Text($r('app.string.transcript_tap_to_name'))
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+        .maxLines(1)
+    }
+    .width('100%')
+  }
+
+  /** "Name this speaker": the field, Teacher, Me and Guest, Cancel and "Rename all N" (Main). */
+  @Builder
+  nameDialog(sp: TranscriptSpeaker) {
+    Column({ space: Spacing.s2 }) {
+      Text($r('app.string.transcript_name_speaker'))
+        .fontSize(TypeSize.body)
+        .fontWeight(FontWeights.title)
+        .fontColor(this.c().onSurface)
+      Text(strArgs(getContext(this), $r('app.string.transcript_speaker_talks'),
+        [sp.name, plural(getContext(this), $r('app.plural.transcript_parts'), this.partsOf(sp.key))]))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+      TextInput({ text: this.nameValue, placeholder: $r('app.string.transcript_speaker_name') })
+        .height(Size.hitTarget)
+        .fontSize(TypeSize.subhead)
+        .backgroundColor(this.c().surface)
+        .border({ width: 1.5, color: this.c().accent })
+        .borderRadius(11)
+        .accessibilityText($r('app.string.transcript_speaker_name'))
+        .id('speakerNameField')
+        .onChange((v: string) => {
+          this.nameValue = v;
+        })
+        .onSubmit(() => this.rename(sp))
+      Row({ space: 6 }) {
+        this.suggestion($r('app.string.transcript_suggest_teacher'))
+        this.suggestion($r('app.string.transcript_suggest_me'))
+        this.suggestion($r('app.string.transcript_suggest_guest'))
+      }
+      Row({ space: Spacing.s2 }) {
+        Blank().layoutWeight(1)
+        Button($r('app.string.cancel'))
+          .fontSize(TypeSize.callout)
+          .fontColor(this.c().onSurface)
+          .backgroundColor(this.c().surfaceSunken)
+          .height(Size.hitTarget - 4)
+          .id('speakerCancel')
+          .onClick(() => {
+            this.naming = null;
+          })
+        Button(plural(getContext(this), $r('app.plural.transcript_rename_all'), this.partsOf(sp.key)))
+          .fontSize(TypeSize.callout)
+          .fontWeight(FontWeights.callout)
+          .fontColor(this.c().onAccent)
+          .backgroundColor(this.c().accent)
+          .height(Size.hitTarget - 4)
+          .id('speakerRename')
+          .onClick(() => this.rename(sp))
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(16)
+    .borderRadius(16)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline })
+    .shadow({ radius: 24, color: '#29102022', offsetY: 8 })
+    .id('nameSpeaker')
+  }
+
+  @Builder
+  suggestion(label: Resource) {
+    Button(label)
+      .fontSize(TypeSize.footnote)
+      .fontColor(this.c().onSurface)
+      .backgroundColor(this.c().surfaceSunken)
+      .height(32)
+      .onClick(() => {
+        this.nameValue = strArgs(getContext(this), label, []);
+      })
   }
 
   @Builder
@@ -199,6 +382,60 @@ export struct TranscriptView {
       Text($r('app.string.transcript_elsewhere'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
+    }
+  }
+
+  /** "On this device · model · language", or how far a running transcription is. */
+  private subtitle(): string {
+    const t = this.transcript;
+    const ctx = getContext(this);
+    if (this.jobState() === 'running' || this.jobState() === 'queued' || this.jobState() === 'paused') {
+      return strArgs(ctx, $r('app.string.transcript_still'), [`${this.percent()}%`]);
+    }
+    if (t === null) {
+      return '';
+    }
+    return strArgs(ctx, $r('app.string.transcript_made'), [t.model, t.lang]);
+  }
+
+  private speakers(): TranscriptSpeaker[] {
+    const t = this.transcript;
+    return t === null ? [] : t.speakers;
+  }
+
+  /** The passages of a speaker: cues that start a paragraph with their key. */
+  private partsOf(key: string): number {
+    return this.cues().filter((c: TranscriptCue) => c.newParagraph && c.speaker === key).length;
+  }
+
+  /** The numbers of the marks said from this paragraph's start until the next one's. */
+  private marksOf(cue: TranscriptCue): number[] {
+    if (!cue.newParagraph || this.marks.length === 0) {
+      return [];
+    }
+    const cues = this.cues();
+    const i = cues.indexOf(cue);
+    let next = Number.MAX_SAFE_INTEGER;
+    for (let k = i + 1; k < cues.length; k++) {
+      if (cues[k].newParagraph) {
+        next = cues[k].startMs;
+        break;
+      }
+    }
+    return markNumbersBetween(this.marks, i === 0 ? 0 : cue.startMs, next);
+  }
+
+  private rename(sp: TranscriptSpeaker): void {
+    const lib = this.lib;
+    const name = this.nameValue.trim();
+    this.naming = null;
+    if (lib === undefined || name.length === 0) {
+      return;
+    }
+    try {
+      this.transcript = lib.renameTranscriptSpeaker(this.audioPath, sp.key, name, SpeechPrefs.load(getContext(this)).pauseMs());
+    } catch (e) {
+      // The names stay as they were.
     }
   }
 

@@ -37,6 +37,8 @@ data class AudioSettings(
     val tapMarks: TapMarks = TapMarks.Dotted,
     val skipS: Int = 15,
     val defaultSpeed: Float = 1f,
+    /** Skip silence in the player's options (flow 5, Main): the player leaves out silent stretches. */
+    val skipSilence: Boolean = false,
 )
 
 /** Keeps [AudioSettings] in the app's shared preferences, next to the other device settings. */
@@ -53,6 +55,7 @@ class AudioPrefs(context: Context) {
         tapMarks = TapMarks.of(prefs.getString(KEY_TAP_MARKS, null)),
         skipS = prefs.getInt(KEY_SKIP, 15).takeIf { it in AudioChoices.skipSteps } ?: 15,
         defaultSpeed = PlaybackSpeeds.nearest(prefs.getFloat(KEY_SPEED, 1f)),
+        skipSilence = prefs.getBoolean(KEY_SKIP_SILENCE, false),
     )
 
     fun save(s: AudioSettings) {
@@ -66,6 +69,7 @@ class AudioPrefs(context: Context) {
             .putString(KEY_TAP_MARKS, s.tapMarks.key)
             .putInt(KEY_SKIP, s.skipS)
             .putFloat(KEY_SPEED, s.defaultSpeed)
+            .putBoolean(KEY_SKIP_SILENCE, s.skipSilence)
             .apply()
         listeners.forEach { it(s) }
     }
@@ -96,6 +100,7 @@ class AudioPrefs(context: Context) {
         private const val KEY_TAP_MARKS = "audio.tapMarks"
         private const val KEY_SKIP = "audio.skip"
         private const val KEY_SPEED = "audio.speed"
+        private const val KEY_SKIP_SILENCE = "audio.skipSilence"
         private const val KEY_MIC_ASKED = "audio.micAsked"
         private const val KEY_TAP_TIP = "audio.tapTip"
 

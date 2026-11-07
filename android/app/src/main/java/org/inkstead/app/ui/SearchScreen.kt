@@ -457,9 +457,29 @@ private fun HitLine(hit: SourceHit, onClick: () -> Unit) {
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = Spacing.s2),
     ) {
+        // Handwriting whose words have a place on the page shows as its ink, the words boxed
+        // (flow 5, Search A1); a page read as a whole keeps the recognized words and says why.
+        val handwriting = hit.source == HitSource.Handwriting && hit.kind == org.inkstead.app.library.ItemKind.Notebook
+        val inkHit = if (handwriting) rememberHitInk(hit, org.inkstead.app.editor.LocalInkRepository.current) else null
+        if (inkHit != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                HitInkStrip(inkHit, stringResource(R.string.search_hand_ink, snippetText(hit.snippet).text), Modifier.weight(1f, fill = false))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                    Icon(painterResource(sourceIcon(hit)), contentDescription = null, tint = ink.accent, modifier = Modifier.size(14.dp))
+                    Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
+                }
+            }
+            if (hit.likely) {
+                Text(stringResource(R.string.search_likely_reading), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
+            }
+            return@Column
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
             Icon(painterResource(sourceIcon(hit)), contentDescription = null, tint = ink.accent, modifier = Modifier.size(14.dp))
             Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
+        }
+        if (handwriting && hit.boxes.isNotEmpty()) {
+            Text(stringResource(R.string.search_hand_unplaced), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted, modifier = Modifier.testTag("hitUnplaced"))
         }
         if (hit.snippet.isNotBlank()) {
             Text(
