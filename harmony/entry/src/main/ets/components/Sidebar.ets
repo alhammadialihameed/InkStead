@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { LibraryFolder, LibraryItem } from 'libinkstead_ohos.so';
+import { LibraryFolder, LibraryItem, TaskItem } from 'libinkstead_ohos.so';
 import { NavItem, SIDEBAR_AFTER_TAGS, SIDEBAR_END, SIDEBAR_KNOWLEDGE, SIDEBAR_TOP } from '../common/Destinations';
 import { edges, isolate } from '../common/Format';
 import { TagNode, tagTree } from '../common/TextUtil';
@@ -17,6 +17,10 @@ import { InkIcon } from './InkIcon';
 import { ItemGlyph } from '../looks/LooksViews';
 import { libraryHasLooks } from '../looks/LooksBridge';
 import { withoutDocSiblings } from '../document/DocModel';
+import { DeviceStore } from '../knowledge/DeviceStore';
+import { Knowledge } from '../knowledge/KnowledgeCore';
+import { emptyTaskFilter } from '../knowledge/KnowledgeTypes';
+import { decodeViews, matchesView, TaskView, VIEWS_KEY } from '../tasks/TaskLine';
 
 const SIDEBAR_TAGS_MAX = 12;
 
@@ -30,6 +34,18 @@ class FolderRow {
     this.item = item;
     this.depth = depth;
     this.expanded = expanded;
+  }
+}
+
+
+/** A saved task view as the sidebar lists it. */
+class SidebarView {
+  name: string;
+  count: number;
+
+  constructor(name: string, count: number) {
+    this.name = name;
+    this.count = count;
   }
 }
 
@@ -56,6 +72,10 @@ export struct Sidebar {
   /** Flow 1: counts beside All notes (what its grid shows) and Pinned. */
   @State allCount: number = -1;
   @State pinnedCount: number = 0;
+  /** Flow 9: the saved task views under Tasks, with their open counts, and Tasks' own count. */
+  @State taskViews: SidebarView[] = [];
+  @State openTasks: number = -1;
+  @StorageLink('inkstead.taskView') taskView: string = '';
   onSelect: (id: string) => void = () => {
   };
   onSelectFolder: (path: string) => void = () => {
@@ -96,6 +116,27 @@ export struct Sidebar {
       this.tagRows = [];
     }
     this.readOpenLibrary();
+    this.readTaskViews();
+  }
+
+  private readTaskViews(): void {
+    try {
+      const context = getContext(this);
+      const views = decodeViews(DeviceStore.get(context, VIEWS_KEY, ''));
+      const open = Knowledge.of(context).tasks(emptyTaskFilter()).filter((t: TaskItem) => !t.done);
+      this.openTasks = open.length;
+      this.taskViews = views.map((v: TaskView): SidebarView => {
+        const plain = new TaskView();
+        plain.sources = v.sources;
+        plain.folders = v.folders;
+        plain.tags = v.tags;
+        plain.priorities = v.priorities;
+        return new SidebarView(v.name, open.filter((t: TaskItem) => matchesView(t, plain)).length);
+      });
+    } catch (e) {
+      this.taskViews = [];
+      this.openTasks = -1;
+    }
   }
 
   private readOpenLibrary(): void {
@@ -147,7 +188,12 @@ export struct Sidebar {
 
           ForEach(SIDEBAR_AFTER_TAGS, (item: NavItem) => {
             this.navRow(item)
-          }, (item: NavItem) => item.id)
+            if (item.id === 'tasks') {
+              ForEach(this.taskViews, (v: SidebarView) => {
+                this.viewRow(v)
+              }, (v: SidebarView) => `${v.name}|${v.count}|${this.taskView === v.name}`)
+            }
+          }, (item: NavItem) => `${item.id}|${this.taskViews.length}`)
           ForEach(SIDEBAR_KNOWLEDGE, (item: NavItem) => {
             this.navRow(item)
           }, (item: NavItem) => item.id)
@@ -253,8 +299,48 @@ export struct Sidebar {
     .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
     .borderRadius(Radius.m)
     .backgroundColor(this.isSelected(item.id) ? this.c().accentContainer : Color.Transparent)
-    .onClick(() => this.onSelect(item.id))
+    .onClick(() => {
+      if (item.id === 'tasks') {
+        this.taskView = '';
+      }
+      this.onSelect(item.id);
+    })
     .id(`nav-${item.id}`)
+  }
+
+  /** A saved task view under Tasks (flow 9), with its open count. */
+  @Builder
+  viewRow(v: SidebarView) {
+    Row({ space: Spacing.s3 }) {
+      InkIcon({
+        path: IconPaths.bookmark,
+        color: this.viewOpen(v.name) ? this.c().onAccentContainer : this.c().onSurfaceMuted,
+        iconSize: 20
+      })
+      Text(v.name)
+        .fontSize(TypeSize.body)
+        .fontColor(this.viewOpen(v.name) ? this.c().onAccentContainer : this.c().onSurface)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+      Text(`${v.count}`)
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.viewOpen(v.name) ? this.c().onAccentContainer : this.c().onSurfaceMuted)
+    }
+    .width('100%')
+    .height(Size.hitTarget)
+    .padding(edges(Spacing.s8, Spacing.s3, 0, 0))
+    .borderRadius(Radius.m)
+    .backgroundColor(this.viewOpen(v.name) ? this.c().accentContainer : Color.Transparent)
+    .onClick(() => {
+      this.taskView = v.name;
+      this.onSelect('tasks');
+    })
+    .id(`savedView-${v.name}`)
+  }
+
+  private viewOpen(name: string): boolean {
+    return this.selected === 'tasks' && this.taskView === name;
   }
 
   @Builder
@@ -303,6 +389,9 @@ export struct Sidebar {
   private countOf(id: string): string {
     if (id === 'allNotes' && this.allCount >= 0) {
       return `${this.allCount}`;
+    }
+    if (id === 'tasks' && this.openTasks > 0) {
+      return `${this.openTasks}`;
     }
     return id === 'pinned' && this.pinnedCount > 0 ? `${this.pinnedCount}` : '';
   }
@@ -375,7 +464,8 @@ export struct Sidebar {
   }
 
   private isSelected(id: string): boolean {
-    return this.selected === id && !(id === 'allNotes' && this.folderPath.length > 0);
+    return this.selected === id && !(id === 'allNotes' && this.folderPath.length > 0) &&
+      !(id === 'tasks' && this.taskView.length > 0);
   }
 
   private isFolderSelected(path: string): boolean {
