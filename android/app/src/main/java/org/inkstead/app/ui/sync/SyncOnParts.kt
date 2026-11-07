@@ -96,11 +96,18 @@ internal fun SyncStatusHero(status: SyncStatus, devices: List<DeviceInfo>, now: 
                             )
                         }
                     }
+                    // Status A2: "Last change from Galaxy Tab, 2 min ago" once another device's
+                    // change arrived, else when this device last synced.
+                    val from = SyncWays.lastChangeFrom(status, devices)
                     Text(
-                        stringResource(R.string.sync_last_change, relativeTime(status.lastSyncedMs, now)),
+                        if (from != null) {
+                            stringResource(R.string.sync_last_change_from, from.name.trim(), relativeTime(status.lastChangeMs, now))
+                        } else {
+                            stringResource(R.string.sync_last_change, relativeTime(status.lastSyncedMs, now))
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = ink.onSurfaceMuted,
-                        modifier = Modifier.padding(start = Spacing.s2),
+                        modifier = Modifier.padding(start = Spacing.s2).then(if (from != null) Modifier.testTag("syncLastChangeFrom") else Modifier),
                     )
                 }
                 Spacer(Modifier.height(Spacing.s2))

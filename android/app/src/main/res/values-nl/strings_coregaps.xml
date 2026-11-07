@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The parts the core added in PR #137: the flashcard star, a handwritten task's date and Correct,
+     the Welcome notebook again, your own outline, inserted pages, underline and strikethrough, and
+     the last change on the sync card. -->
+<resources>
+    <string name="sync_last_change_from">Laatste wijziging van %1$s, %2$s</string>
+</resources>

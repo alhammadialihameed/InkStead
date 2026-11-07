@@ -24,6 +24,13 @@ data class SyncStatus(
     val transports: List<Transport> = emptyList(),
     /** Devices of this library found on the local network (SYN-09). */
     val lanPeers: Int = 0,
+    /**
+     * The device whose change arrived last ("Last change from …", flow 7 Status A2): its id, as in
+     * [DeviceInfo.id]; null until one arrived.
+     */
+    val lastChangeDevice: String? = null,
+    /** When that change arrived, Unix ms; 0 when never. */
+    val lastChangeMs: Long = 0,
 ) {
     val isOn: Boolean get() = state != SyncState.Off
 

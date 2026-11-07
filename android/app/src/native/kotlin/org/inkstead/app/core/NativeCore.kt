@@ -573,6 +573,8 @@ private fun FfiSyncStatus.toApp() = SyncStatus(
     message = message,
     transports = transports.mapNotNull { it.toApp() },
     lanPeers = lanPeers.toInt(),
+    lastChangeDevice = lastChangeDevice,
+    lastChangeMs = lastChangeMs,
 )
 
 // By name, so this compiles against bindings with and without the M8 ONE_DRIVE. A transport

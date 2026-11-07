@@ -98,6 +98,18 @@ object SyncWays {
     fun platforms(devices: List<DeviceInfo>): List<String> =
         devices.sortedByDescending { it.thisDevice }.map { it.platform.lowercase() }.distinct()
 
+    /**
+     * "Last change from Galaxy Tab, 2 min ago" (flow 7, Status A2): the other device whose change
+     * arrived last, found in the device list by its id. Null with sync off, until a change arrived,
+     * for this device, for a device the list does not know (a removed one) and for one without a
+     * name; the card then keeps "Last sync".
+     */
+    fun lastChangeFrom(status: SyncStatus, devices: List<DeviceInfo>): DeviceInfo? {
+        if (!status.isOn || status.lastChangeMs <= 0) return null
+        val id = status.lastChangeDevice ?: return null
+        return devices.firstOrNull { it.id == id && !it.thisDevice && it.name.isNotBlank() }
+    }
+
     /** Devices to list: this device first, then the others, most recently seen first. */
     fun ordered(devices: List<DeviceInfo>): List<DeviceInfo> =
         devices.sortedWith(compareByDescending<DeviceInfo> { it.thisDevice }.thenByDescending { it.lastSeenMs })
