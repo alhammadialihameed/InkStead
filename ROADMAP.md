@@ -279,6 +279,24 @@ Order as in every milestone: design first (a flow canvas with the chosen variant
 - [ ] Live math on the page (AUD-21): variables, formulas that use them, answers that update when a value changes.
   Depends on AUD-18's math model for stacked fractions; simple lines work with the platform text recognizer
 
+## M11: Desktop apps for Mac, Windows and Linux (after 1.0)
+
+How, as decided in PLT-08 and Q-PLT-7: no new UI from scratch. The Mac gets the iPad app (Mac Catalyst); Windows and
+Linux get the Android UI through Compose Multiplatform. All three use the same Rust core, library and sync.
+
+- [ ] Prototype both ways for two weeks each (Mac Catalyst, Compose Multiplatform desktop) and write down the choice
+- [ ] Mac: a Mac Catalyst target in the Xcode project (Mac menus, windows, keyboard shortcuts, drawing with mouse,
+  trackpad or a drawing tablet), on the Mac App Store; native SwiftUI screens only where Catalyst falls short
+- [ ] Shared Kotlin UI: move the Android screens into a Kotlin Multiplatform module, with Android-only parts
+  (camera, ML Kit, audio, notifications) behind interfaces that the desktop fills in or leaves out
+- [ ] Windows and Linux: a Compose Multiplatform desktop app on that module, calling the core through the same UniFFI
+  Kotlin bindings (JNA) the Android app uses; the core built for Windows and Linux on x86_64 and arm64
+- [ ] Pen on desktop: a thin native layer for pressure and tilt (Windows Pointer Input `WM_POINTER`, Linux libinput
+  and the Wayland tablet protocol); no release on a platform until pressure works there
+- [ ] Handwriting recognition on desktop: Windows' own ink recognizer; Linux waits for our own model (after 1.0)
+- [ ] Packages: Windows MSIX (Microsoft Store, winget), Linux Flatpak (Flathub) and AppImage, Mac App Store, built
+  in CI
+
 ## Before release
 
 Code:
@@ -395,7 +413,6 @@ Steps:
 ## After 1.0
 
 - Full vault graph
-- Windows and Linux apps
 - HarmonyOS NEXT in mainland China, and Simplified Chinese
 - Our own handwriting recognition model, Arabic first
 - BOOX pen SDK, Excalidraw drawings (read-only), federation between sync servers
