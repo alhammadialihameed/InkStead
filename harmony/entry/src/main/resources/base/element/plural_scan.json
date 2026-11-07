@@ -1,0 +1,56 @@
+{
+  "plural": [
+    {
+      "name": "sc_pages",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d page"
+        },
+        {
+          "quantity": "other",
+          "value": "%d pages"
+        }
+      ]
+    },
+    {
+      "name": "sc_save_pages",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Save %d page"
+        },
+        {
+          "quantity": "other",
+          "value": "Save %d pages"
+        }
+      ]
+    },
+    {
+      "name": "sc_discard_title",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Discard %d scanned page?"
+        },
+        {
+          "quantity": "other",
+          "value": "Discard %d scanned pages?"
+        }
+      ]
+    },
+    {
+      "name": "sc_ocr_done",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Text recognized on %d page. Search finds it now."
+        },
+        {
+          "quantity": "other",
+          "value": "Text recognized on %d pages. Search finds them now."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "plural": [
+    {
+      "name": "sc_pages",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا صفحات"
+        },
+        {
+          "quantity": "one",
+          "value": "صفحة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "صفحتان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d صفحات"
+        },
+        {
+          "quantity": "many",
+          "value": "%d صفحة"
+        },
+        {
+          "quantity": "other",
+          "value": "%d صفحة"
+        }
+      ]
+    },
+    {
+      "name": "sc_save_pages",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "حفظ"
+        },
+        {
+          "quantity": "one",
+          "value": "حفظ صفحة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "حفظ صفحتين"
+        },
+        {
+          "quantity": "few",
+          "value": "حفظ %d صفحات"
+        },
+        {
+          "quantity": "many",
+          "value": "حفظ %d صفحة"
+        },
+        {
+          "quantity": "other",
+          "value": "حفظ %d صفحة"
+        }
+      ]
+    },
+    {
+      "name": "sc_discard_title",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "تجاهل المسح؟"
+        },
+        {
+          "quantity": "one",
+          "value": "تجاهل صفحة ممسوحة واحدة؟"
+        },
+        {
+          "quantity": "two",
+          "value": "تجاهل صفحتين ممسوحتين؟"
+        },
+        {
+          "quantity": "few",
+          "value": "تجاهل %d صفحات ممسوحة؟"
+        },
+        {
+          "quantity": "many",
+          "value": "تجاهل %d صفحة ممسوحة؟"
+        },
+        {
+          "quantity": "other",
+          "value": "تجاهل %d صفحة ممسوحة؟"
+        }
+      ]
+    },
+    {
+      "name": "sc_ocr_done",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لم يُتعرّف على نص."
+        },
+        {
+          "quantity": "one",
+          "value": "تم التعرّف على النص في صفحة واحدة. يجده البحث الآن."
+        },
+        {
+          "quantity": "two",
+          "value": "تم التعرّف على النص في صفحتين. يجده البحث الآن."
+        },
+        {
+          "quantity": "few",
+          "value": "تم التعرّف على النص في %d صفحات. يجده البحث الآن."
+        },
+        {
+          "quantity": "many",
+          "value": "تم التعرّف على النص في %d صفحة. يجده البحث الآن."
+        },
+        {
+          "quantity": "other",
+          "value": "تم التعرّف على النص في %d صفحة. يجده البحث الآن."
+        }
+      ]
+    }
+  ]
+}
