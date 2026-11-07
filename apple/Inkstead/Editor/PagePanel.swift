@@ -371,6 +371,9 @@ private struct StripCell: View {
                     )
                     .padding(isCurrent ? 0 : 1.5)
                     .shadow(color: .black.opacity(0.06), radius: 3, y: 2)
+                    .overlay(alignment: .topTrailing) {
+                        FindCountBadge(count: matches).offset(x: 8, y: -8)
+                    }
                 Text(verbatim: "\(number)")
                     .font(.caption.weight(isCurrent ? .semibold : .regular))
                     .monospacedDigit()
@@ -381,8 +384,34 @@ private struct StripCell: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Page \(number)")
+        .accessibilityValue(matches > 0 ? Text(verbatim: SearchL10n.format("%lld matches", matches)) : Text(verbatim: ""))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .accessibilityIdentifier("strip.page.\(number)")
+    }
+
+    /// Find in notebook's matches on this page (flow 5).
+    private var matches: Int { model.findCounts[page.id] ?? 0 }
+}
+
+/// The number of matches on a page while searching the notebook (flow 5,
+/// Search A3): dark ink on the highlighter's yellow, in every theme.
+struct FindCountBadge: View {
+    let count: Int
+
+    var body: some View {
+        if count > 0 {
+            Text(verbatim: "\(count)")
+                .font(.caption2.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(Tokens.Ink.inkBlack)
+                .padding(.horizontal, 5)
+                .frame(minWidth: 20, minHeight: 20)
+                .background(Capsule().fill(Tokens.Ink.hlYellow))
+                .overlay(Capsule().strokeBorder(Color.black.opacity(0.08)))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityHidden(true)
+                .transition(.inkPop())
+        }
     }
 }
 
@@ -408,6 +437,9 @@ private struct PageCell: View {
                         RoundedRectangle(cornerRadius: 4)
                             .strokeBorder(isCurrent || isTargeted ? colors.accent : colors.outline, lineWidth: isCurrent || isTargeted ? 2.5 : 1)
                     )
+                    .overlay(alignment: .topLeading) {
+                        FindCountBadge(count: model.findCounts[page.id] ?? 0).offset(x: -6, y: -6)
+                    }
                     .overlay(alignment: .topTrailing) {
                         if page.bookmarked {
                             Image(systemName: "bookmark.fill")
@@ -426,6 +458,8 @@ private struct PageCell: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Page \(number)")
+        .accessibilityValue((model.findCounts[page.id] ?? 0) > 0
+            ? Text(verbatim: SearchL10n.format("%lld matches", model.findCounts[page.id] ?? 0)) : Text(verbatim: ""))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .accessibilityIdentifier("pages.page.\(number)")
         .contextMenu {

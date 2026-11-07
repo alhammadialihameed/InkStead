@@ -50,6 +50,15 @@ struct RecordingCapsule: View {
     }
 }
 
+/// A marked moment's name: its own, or "Marked moment 2" by its place in
+/// the recording (flow 5, as the prototype numbers them).
+enum MarkLabel {
+    static func text(index: Int, label: String) -> String {
+        let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? AudioL10n.format("Marked moment %lld", index + 1) : trimmed
+    }
+}
+
 /// A dot that pulses while recording.
 struct PulsingDot: View {
     let color: Color
@@ -203,13 +212,13 @@ struct RecordingCard: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .padding(.vertical, 4)
                 timelineRow(time: 0, label: AudioL10n.tr("Recording started"), weight: .regular, color: colors.onSurface)
-                ForEach(recorder.marks) { mark in
+                ForEach(Array(recorder.marks.enumerated()), id: \.element.id) { index, mark in
                     Button {
                         name = mark.label
                         naming = mark
                     } label: {
                         timelineRow(
-                            time: mark.atMs, label: mark.label.isEmpty ? AudioL10n.tr("Marked moment") : mark.label,
+                            time: mark.atMs, label: MarkLabel.text(index: index, label: mark.label),
                             weight: .semibold, color: colors.danger
                         )
                     }

@@ -202,6 +202,13 @@ protocol NotebookBackend: AnyObject {
     func openPage(id: String) throws -> PageBackend
     /// The saved SVG preview of a page.
     func pageSVG(pageID: String) throws -> String
+    /// Pages whose recognized handwriting is missing or out of date, for
+    /// search (flow 5, Find in notebook).
+    func pagesToRecognize() -> [String]
+}
+
+extension NotebookBackend {
+    func pagesToRecognize() -> [String] { [] }
 }
 
 protocol PageBackend: AnyObject {

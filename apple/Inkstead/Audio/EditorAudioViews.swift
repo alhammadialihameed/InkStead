@@ -19,23 +19,37 @@ struct EditorAudioOverlay: View {
                     Color.black.opacity(0.001)
                         .ignoresSafeArea()
                         .onTapGesture { model.audio.menu = nil }
+                    let height = StrokeAudioMenu.height(
+                        transcript: model.speechLibrary != nil, select: model.hasCanvas, card: model.canMakeCardFromMenu
+                    )
                     StrokeAudioMenu(
                         menu: menu, onPlay: model.playFromMenu, onCopyLink: model.copyTimeLink,
-                        onShowTranscript: model.speechLibrary == nil ? nil : model.showMenuInTranscript
+                        onShowTranscript: model.speechLibrary == nil ? nil : model.showMenuInTranscript,
+                        onSelect: model.hasCanvas ? model.selectStrokesFromMenu : nil,
+                        onMakeCard: model.canMakeCardFromMenu ? model.makeCardFromMenu : nil
                     )
-                        .position(
-                            x: min(max(menu.point.x, 150), max(150, geo.size.width - 150)),
-                            y: min(menu.point.y + 70, max(80, geo.size.height - 120))
-                        )
-                        .transition(.inkPop(anchor: .top))
+                    .position(
+                        x: min(max(menu.point.x, 150), max(150, geo.size.width - 150)),
+                        y: StrokeAudioMenu.centerY(at: menu.point.y, height: height, in: geo.size.height)
+                    )
+                    .transition(.inkPop(anchor: .top))
                 }
-                VStack(spacing: 0) {
+                VStack(spacing: Tokens.Spacing.s2) {
                     if model.audio.panelOpen {
                         AudioPlayerBar(model: model, player: player, compact: isCompact)
+                            .transition(.inkSlide(.top))
+                    } else if let spoken = model.findSpoken, !spoken.hits.isEmpty {
+                        // Find in notebook with Ink and audio: where the words were said (flow 5).
+                        SpokenMatchesStrip(model: model, recording: spoken.recording, hits: spoken.hits)
                             .transition(.inkSlide(.top))
                     } else if model.playerRecording != nil, !model.isRecordingHere {
                         AudioMiniPill(player: player) { model.openAudioPanel() }
                             .transition(.inkSlide(.top))
+                    }
+                    // Lassoed ink written while recording: when, and what was said then (flow 5).
+                    if let moment = model.selectionMoment {
+                        SelectionAudioBar(model: model, moment: moment)
+                            .transition(.inkPop(anchor: .top))
                     }
                 }
                 .padding(.top, 10)
@@ -46,6 +60,7 @@ struct EditorAudioOverlay: View {
         }
         .inkAnimation(Tokens.Motion.bar, value: model.audio.panelOpen)
         .inkAnimation(Tokens.Motion.popover, value: model.audio.menu)
+        .inkAnimation(Tokens.Motion.popover, value: model.selectionMoment)
     }
 }
 

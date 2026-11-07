@@ -124,7 +124,10 @@ struct AudioPlayerBar: View {
     }
 
     private var timeline: some View {
-        AudioTimeline(recording: recording, player: player, path: recording.flatMap { try? model.audioNotebook?.audioPath(rec: $0.id) })
+        AudioTimeline(
+            recording: recording, player: player, path: recording.flatMap { try? model.audioNotebook?.audioPath(rec: $0.id) },
+            hits: recording.map { model.findMarks(on: $0) } ?? []
+        )
             .frame(height: 26)
             .frame(minWidth: 60)
     }
@@ -196,6 +199,8 @@ struct AudioTimeline: View {
     let recording: InkRecording?
     let player: AudioPlayer
     let path: String?
+    /// Find in notebook with Ink and audio (flow 5): where the words were said, 0 to 1.
+    var hits: [Double] = []
 
     @Environment(\.inkColors) private var colors
     @Environment(\.layoutDirection) private var direction
@@ -216,6 +221,13 @@ struct AudioTimeline: View {
                     }
                 }
                 .frame(height: geo.size.height)
+                ForEach(Array(hits.enumerated()), id: \.offset) { _, hit in
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Tokens.Ink.hlYellow)
+                        .frame(width: 6, height: geo.size.height + 6)
+                        .offset(x: width * CGFloat(hit) - 3)
+                        .accessibilityHidden(true)
+                }
                 ForEach(marks, id: \.self) { event in
                     Image(systemName: event.isMarker ? "flag.fill" : "doc")
                         .font(.system(size: event.isMarker ? 9 : 7, weight: .semibold))
@@ -246,6 +258,20 @@ struct AudioTimeline: View {
             case .increment: player.skip(by: AudioSettings.shared.skipSeconds)
             case .decrement: player.skip(by: -AudioSettings.shared.skipSeconds)
             @unknown default: break
+            }
+        }
+        // The marked moments, numbered in order (flow 5), and the spoken
+        // matches: each one moves the player there.
+        .accessibilityActions {
+            ForEach(Array((recording?.markers ?? []).enumerated()), id: \.offset) { index, marker in
+                Button(AudioL10n.format("%@, %@", MarkLabel.text(index: index, label: marker.detail), AudioTime.clock(marker.atMs))) {
+                    player.seek(to: marker.atMs)
+                }
+            }
+            ForEach(Array(hits.enumerated()), id: \.offset) { index, hit in
+                Button(SearchL10n.format("Said here, %lld of %lld", index + 1, hits.count)) {
+                    if let recording { player.seek(to: UInt64(hit * Double(recording.durationMs))) }
+                }
             }
         }
         .accessibilityIdentifier("audio.timeline")
@@ -350,6 +376,17 @@ struct PlaybackOptions: View {
                 .padding(.horizontal, 2)
                 .padding(.top, 8)
                 .padding(.bottom, 12)
+            // Flow 5: jumps over the quiet stretches the recording's level shows.
+            Toggle(isOn: Binding(get: { settings.skipSilence }, set: { on in
+                settings.skipSilence = on
+                AudioPlayer.shared.prepareSkipSilence()
+            })) {
+                Text(audio: "Skip silence")
+                    .font(.subheadline)
+            }
+            .tint(colors.accent)
+            .padding(.vertical, 4)
+            .accessibilityIdentifier("audio.skipSilence")
             Toggle(isOn: Binding(get: { model.audio.replay.followPage }, set: { model.setFollowPage($0) })) {
                 Text(audio: "Follow page")
                     .font(.subheadline)
@@ -564,16 +601,38 @@ struct RecordingsList: View {
     }
 }
 
-/// The menu a long press on stamped ink opens (AUD-02 point 7). "Show in
-/// transcript" and "Make flashcard" come with transcripts and study cards.
+/// The menu a long press on stamped ink opens (AUD-02 point 7, flow 5):
+/// when it was written, Play from here, Copy time link, Show in transcript,
+/// Select strokes and Make flashcard. The last three are left out where the
+/// notebook has no transcripts, canvas or study cards.
 struct StrokeAudioMenu: View {
     let menu: AudioStrokeMenu
     let onPlay: () -> Void
     let onCopyLink: () -> Void
     /// "Show in transcript", where transcripts are made.
     var onShowTranscript: (() -> Void)?
+    /// "Select strokes": the ink becomes the lasso selection.
+    var onSelect: (() -> Void)?
+    /// "Make flashcard": a card from the ink.
+    var onMakeCard: (() -> Void)?
 
     @Environment(\.inkColors) private var colors
+
+    static let rowHeight: CGFloat = 42
+
+    /// The menu's height with the rows it shows.
+    static func height(transcript: Bool, select: Bool, card: Bool) -> CGFloat {
+        let rows = 2 + [transcript, select, card].filter { $0 }.count
+        return 12 + 30 + CGFloat(rows) * rowHeight
+    }
+
+    /// Under the ink, or above it when the tool tray would cover it.
+    static func centerY(at y: CGFloat, height: CGFloat, in total: CGFloat, reserved: CGFloat = 120) -> CGFloat {
+        let below = y + 22 + height / 2
+        if below + height / 2 <= total - reserved { return below }
+        let above = y - 22 - height / 2
+        return max(height / 2 + 8, above)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -589,12 +648,20 @@ struct StrokeAudioMenu: View {
             if let onShowTranscript {
                 item(SpeechL10n.tr("Show in transcript"), icon: "text.quote", trailing: nil, id: "audio.menu.transcript", action: onShowTranscript)
             }
+            if let onSelect {
+                item(AudioL10n.tr("Select strokes"), icon: "lasso", trailing: nil, id: "audio.menu.select", action: onSelect)
+            }
+            if let onMakeCard {
+                item(SL.tr("Make flashcard"), icon: "rectangle.on.rectangle", trailing: nil, id: "audio.menu.card", action: onMakeCard)
+            }
         }
         .padding(6)
         .frame(width: 280)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(colors.surfaceRaised))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(colors.outline))
         .shadow(color: .black.opacity(0.16), radius: 22, y: 18)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("audio.menu")
     }
 
     private func item(_ title: String, icon: String, trailing: String?, id: String, action: @escaping () -> Void) -> some View {
@@ -612,7 +679,7 @@ struct StrokeAudioMenu: View {
                 }
             }
             .padding(.horizontal, 10)
-            .frame(height: 42)
+            .frame(height: Self.rowHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

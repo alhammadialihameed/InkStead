@@ -106,6 +106,7 @@ final class AudioSettings {
         defaultSpeed = Self.speeds.contains(speed) ? speed : 1
         skipSeconds = int("audio.skipStep", 15)
         keepPlaying = bool("audio.keepPlaying", true)
+        skipSilence = bool("audio.skipSilence", false)
     }
 
     var quality: AudioQuality { didSet { defaults.set(quality.rawValue, forKey: "audio.quality") } }
@@ -121,6 +122,8 @@ final class AudioSettings {
     var defaultSpeed: Float { didSet { defaults.set(defaultSpeed, forKey: "audio.defaultSpeed") } }
     var skipSeconds: Int { didSet { defaults.set(skipSeconds, forKey: "audio.skipStep") } }
     var keepPlaying: Bool { didSet { defaults.set(keepPlaying, forKey: "audio.keepPlaying") } }
+    /// "Skip silence" in the player's options (flow 5): playback jumps over quiet stretches.
+    var skipSilence: Bool { didSet { defaults.set(skipSilence, forKey: "audio.skipSilence") } }
 
     /// Recordings stop on their own after 8 hours (AUD-04).
     static let maximumMs: UInt64 = 8 * 3_600_000

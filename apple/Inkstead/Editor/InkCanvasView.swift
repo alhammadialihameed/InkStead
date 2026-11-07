@@ -395,6 +395,17 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         pageView.viewportDidChange()
     }
 
+    /// Scrolls a page rect into view when it is not, clear of the bars over
+    /// the page's top (Find in notebook, flow 5).
+    func reveal(pageRect rect: CGRect, topClearance: CGFloat = 140) {
+        let visible = visiblePageRect
+        guard rect.width > 0, rect.height > 0, visible.height > topClearance + rect.height else { return }
+        let clear = CGRect(x: visible.minX, y: visible.minY + topClearance / max(scrollView.zoomScale, 0.01),
+                           width: visible.width, height: visible.height - (topClearance + 140) / max(scrollView.zoomScale, 0.01))
+        guard !clear.contains(rect) else { return }
+        show(pageRect: rect.offsetBy(dx: 0, dy: -topClearance / max(scrollView.zoomScale, 0.01)), animated: true)
+    }
+
     /// Fits a page rect into the view: "Fit content" on a whiteboard, outline jumps.
     func show(pageRect rect: CGRect, animated: Bool) {
         guard rect.width > 0, rect.height > 0 else { return }
@@ -638,6 +649,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private let audioMarksLayer = CAShapeLayer()
     /// M5: boxes around the words a search hit found (AUD-14).
     private let searchLayer = CAShapeLayer()
+    /// Flow 5: the match Find in notebook is on, ringed in the accent.
+    private let currentSearchLayer = CAShapeLayer()
     /// Small card icons at strokes that became flashcards (LRN-06).
     private let cardMarksLayer = CAShapeLayer()
     private let eventsLayer = CALayer()
@@ -789,7 +802,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         contentLayer.position = .zero
         contentLayer.actions = quiet
         layer.addSublayer(contentLayer)
-        for sublayer in [dryLayer, audioLayer, audioMarksLayer, searchLayer, cardMarksLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer,
+        for sublayer in [dryLayer, audioLayer, audioMarksLayer, searchLayer, currentSearchLayer, cardMarksLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer,
                          previewLayer, rulerLayer, rulerTicksLayer, mirrorLayer, lassoLayer, selectionBoxLayer,
                          cursorLayer, laserLayer, zoomBoxLayer, peersLayer] {
             sublayer.anchorPoint = .zero
@@ -806,6 +819,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         searchLayer.fillColor = UIColor(red: 1, green: 0.882, blue: 0.302, alpha: 0.35).cgColor
         searchLayer.strokeColor = UIColor(red: 0.85, green: 0.69, blue: 0, alpha: 0.9).cgColor
         searchLayer.lineWidth = 1.5
+        currentSearchLayer.fillColor = UIColor(red: 1, green: 0.847, blue: 0.302, alpha: 0.4).cgColor
+        currentSearchLayer.lineWidth = 2
         cardMarksLayer.fillColor = UIColor.systemBackground.withAlphaComponent(0.9).cgColor
         cardMarksLayer.strokeColor = UIColor.systemTeal.cgColor
         cardMarksLayer.lineWidth = 1.2
@@ -2652,16 +2667,20 @@ extension InkPageView {
     /// (AUD-02). Items on one line share one underline.
     /// Boxes around the words a search hit found on this page, in page
     /// points; empty clears them (AUD-14).
-    func setSearchBoxes(_ boxes: [CGRect]) {
-        guard !boxes.isEmpty else {
-            searchLayer.path = nil
-            return
+    /// `current` is the match Find in notebook is on (flow 5): yellow with
+    /// an accent ring, as the prototype draws it.
+    func setSearchBoxes(_ boxes: [CGRect], current: [CGRect] = []) {
+        func path(_ rects: [CGRect], radius: CGFloat) -> CGPath? {
+            guard !rects.isEmpty else { return nil }
+            let path = CGMutablePath()
+            for box in rects {
+                path.addRoundedRect(in: box.insetBy(dx: -3, dy: -2), cornerWidth: radius, cornerHeight: radius)
+            }
+            return path
         }
-        let path = CGMutablePath()
-        for box in boxes {
-            path.addRoundedRect(in: box.insetBy(dx: -3, dy: -2), cornerWidth: 3, cornerHeight: 3)
-        }
-        searchLayer.path = path
+        searchLayer.path = path(boxes.filter { box in !current.contains(box) }, radius: 3)
+        currentSearchLayer.strokeColor = audioAccent.cgColor
+        currentSearchLayer.path = path(current, radius: 5)
     }
 
     /// Draws a small pair of cards at the top trailing corner of each box.

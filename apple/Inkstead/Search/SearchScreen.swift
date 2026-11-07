@@ -551,11 +551,15 @@ private struct SearchGroupView: View {
     }
 }
 
-/// A hit's place and snippet.
+/// A hit's place and snippet; handwriting in a notebook as a strip of its
+/// ink with the word ringed (flow 5).
 private struct SourceHitRow: View {
     let hit: InkSourceHit
 
     @Environment(\.inkColors) private var colors
+    @Environment(LibraryStore.self) private var store
+
+    private var showsInk: Bool { hit.source == .handwriting && hit.kind == .notebook && store.backend != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
@@ -574,8 +578,12 @@ private struct SourceHitRow: View {
                         .lineLimit(wrappingAtLargeSizes: 1)
                 }
             }
-            HighlightedSnippet(snippet: hit.snippet)
-                .italic(hit.source == .handwriting)
+            if showsInk, let library = store.backend {
+                InkHitCrop(hit: hit, library: library)
+            } else {
+                HighlightedSnippet(snippet: hit.snippet)
+                    .italic(hit.source == .handwriting)
+            }
             if hit.likely {
                 Text(search: "Matched a likely reading")
                     .font(.caption2)

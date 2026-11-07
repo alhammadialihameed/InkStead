@@ -226,6 +226,10 @@ final class CoreNotebookBackend: NotebookBackend {
     func pageSVG(pageID: String) throws -> String {
         try notebook.pageSvg(pageId: pageID)
     }
+
+    func pagesToRecognize() -> [String] {
+        (try? notebook.pagesToRecognize(ignoreMarks: true)) ?? []
+    }
 }
 
 final class CorePageBackend: PageBackend {

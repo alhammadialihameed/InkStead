@@ -70,7 +70,7 @@ final class AudioUITests: XCTestCase {
         let mark = app.buttons["audio.mark"].firstMatch
         XCTAssertTrue(mark.waitForExistence(timeout: 5), "recording card not shown")
         mark.tap()
-        XCTAssertTrue(app.staticTexts["Marked moment"].waitForExistence(timeout: 3), "the mark is not in the timeline")
+        XCTAssertTrue(app.staticTexts["Marked moment 1"].waitForExistence(timeout: 3), "the mark is not numbered in the timeline")
         app.buttons["audio.stop"].firstMatch.tap()
 
         let show = app.buttons["audio.showPlayer"].firstMatch
@@ -90,5 +90,37 @@ final class AudioUITests: XCTestCase {
         XCTAssertTrue(dim.waitForExistence(timeout: 5), "playback options not shown")
         dim.tap()
         XCTAssertTrue(dim.isSelected)
+        // Flow 5: Skip silence is in the options.
+        XCTAssertTrue(app.descendants(matching: .any)["audio.skipSilence"].firstMatch.exists, "Skip silence is not in the playback options")
+    }
+
+    /// Flow 5: search inside the notebook opens as a bar under the title bar
+    /// with the field, the count and Done.
+    @MainActor
+    func testFindInNotebookBarOpensCountsAndCloses() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("The find button is in the iPad title bar; phones reach it through More.")
+        }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in the library")
+        notebook.tap()
+        let find = app.buttons["editor.findBar"].firstMatch
+        XCTAssertTrue(find.waitForExistence(timeout: 10), "no Find in this notebook in the title bar")
+        find.tap()
+        let field = app.textFields["find.field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the find bar did not open")
+        field.tap()
+        field.typeText("zzzz")
+        // The sample's pages are read first, then the count shows.
+        let position = app.staticTexts["find.position"].firstMatch
+        XCTAssertTrue(position.waitForExistence(timeout: 60), "no match count")
+        XCTAssertEqual(position.label, "No matches")
+        app.buttons["find.done"].firstMatch.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "Done did not close the bar")
     }
 }

@@ -221,6 +221,10 @@ final class NotebookEditorModel {
     @ObservationIgnored var lastReplayKey: String?
     /// M5 search: the words to box on one page (NotebookEditorModel+Search.swift).
     @ObservationIgnored var searchBoxes: (pageID: String, boxes: [CGRect])?
+    /// Flow 5: search inside this notebook, the bar under the title bar (NotebookFind.swift).
+    var find = NotebookFindState()
+    /// Flow 5: the recording moment of the lasso, worked out once per selection (SelectionAudio.swift).
+    @ObservationIgnored var selectionMomentCache: (selection: InkSelection, recordings: [String], moment: SelectionMoment?)?
 
     @ObservationIgnored let library: LibraryBackend
     @ObservationIgnored let notebook: NotebookBackend
