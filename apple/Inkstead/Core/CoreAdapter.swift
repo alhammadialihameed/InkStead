@@ -120,7 +120,7 @@ extension NotebookItem {
 
 // MARK: - Backends
 
-final class CoreLibraryBackend: LibraryBackend {
+final class CoreLibraryBackend: LibraryBackend, SampleNotebookBackend {
     let library: InkLibrary
     /// The library folder, for reading tile previews and opening files.
     private let root: URL
@@ -436,6 +436,10 @@ extension CoreLibraryBackend {
 
     func createNotebook(in parent: String, title: String) throws -> LibraryEntry {
         try LibraryEntry(library.createNotebookIn(parent: parent, title: title))
+    }
+
+    func addSampleNotebook(parent: String, sampleJSON: String) throws -> LibraryEntry {
+        try LibraryEntry(library.addSampleNotebook(parent: parent, sampleJson: sampleJSON))
     }
 
     func rename(_ path: String, to newName: String) throws -> LibraryEntry {

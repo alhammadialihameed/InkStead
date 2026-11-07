@@ -2,6 +2,50 @@
   "sourceLanguage" : "en",
   "version" : "1.0",
   "strings" : {
+    "A new copy next to your notebooks. The one you have stays as it is." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A new copy next to your notebooks. The one you have stays as it is."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een nieuwe kopie naast je notitieboeken. Het boek dat je al hebt blijft zoals het is."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نسخة جديدة بجانب دفاترك. يبقى الدفتر الذي لديك كما هو."
+          }
+        }
+      }
+    },
+    "Add the Welcome notebook again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add the Welcome notebook again"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welkomstnotitieboek opnieuw toevoegen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أضف دفتر الترحيب مرة أخرى"
+          }
+        }
+      }
+    },
     "Card starred" : {
       "localizations" : {
         "en" : {
@@ -108,6 +152,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "عليها نجمة"
+          }
+        }
+      }
+    },
+    "sample, example, starter, welcome, notebook" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sample, example, starter, welcome, notebook"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "voorbeeld, begin, welkom, notitieboek, start"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عينة، مثال، بداية، ترحيب، دفتر"
+          }
+        }
+      }
+    },
+    "“%@” is in your library" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is in your library"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ staat in je bibliotheek"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» الآن في مكتبتك"
           }
         }
       }
