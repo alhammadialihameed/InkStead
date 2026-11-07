@@ -50,6 +50,7 @@ class MainActivity : AppCompatActivity() {
             supportFragmentManager.beginTransaction().remove(old).commitNowAllowingStateLoss()
         }
         if (savedInstanceState == null) PendingShare.take(intent)
+        if (savedInstanceState == null && BuildConfig.DEBUG) scanDebugHooks(intent)
         enableEdgeToEdge()
         // M9: e-ink mode and "Remove animations" stop animations through the recomposer's motion scale.
         setContent(parent = einkAwareRecomposer()) {
@@ -99,6 +100,23 @@ class MainActivity : AppCompatActivity() {
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (TouchGate.offer(ev)) return true
         return super.dispatchTouchEvent(ev)
+    }
+
+    /**
+     * Debug builds only, for the emulator, which has no paper to scan (flow 10):
+     * `--ez inkstead.scanSamples true` starts a scan in Review with the pictures pushed to
+     * Android/data/org.inkstead.app/files/scan-samples, and `--ez inkstead.scanOwnCamera true`
+     * uses Inkstead's own camera even where the system scanner is there.
+     */
+    private fun scanDebugHooks(intent: Intent) {
+        if (intent.getBooleanExtra("inkstead.scanOwnCamera", false)) org.inkstead.app.scan.ScanSamples.ownCamera = true
+        if (intent.getBooleanExtra("inkstead.scanSamples", false)) {
+            val files = getExternalFilesDir("scan-samples")?.listFiles()
+                ?.filter { it.extension.lowercase() in setOf("jpg", "jpeg", "png") }
+                ?.sortedBy { it.name }
+                .orEmpty()
+            if (files.isNotEmpty()) org.inkstead.app.scan.ScanSamples.pending = files
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

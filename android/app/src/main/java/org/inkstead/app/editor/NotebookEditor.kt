@@ -489,6 +489,15 @@ fun NotebookEditorScreen(
                 onRedo = { guarded { controller.redo() } },
                 onToggleBookmark = { guarded { controller.toggleBookmark() } },
                 onAddPage = { paper = PaperRequest(forNewPage = true, pageIndex = state.currentIndex) },
+                onScan = org.inkstead.app.scan.LocalScan.current?.let { scan ->
+                    {
+                        controller.saveAll()
+                        scan.start(
+                            org.inkstead.app.scan.ScanOrigin.Notebook(controller.notebookId, controller.notebookPath, state.notebookTitle, state.pages.size),
+                            controller,
+                        )
+                    }
+                },
                 onChangePaper = { paper = PaperRequest(forNewPage = false, pageIndex = state.currentIndex) },
                 onDuplicatePage = { guarded { controller.duplicatePage(state.currentIndex) } },
                 onDeletePage = { guarded { controller.deletePage(state.currentIndex) } },
@@ -1050,6 +1059,8 @@ private fun TitleBar(
     onRedo: () -> Unit,
     onToggleBookmark: () -> Unit,
     onAddPage: () -> Unit,
+    /** Flow 10: Scan pages into this notebook; null where scanning is not available. */
+    onScan: (() -> Unit)? = null,
     onChangePaper: () -> Unit,
     onDuplicatePage: () -> Unit,
     onDeletePage: () -> Unit,
@@ -1180,6 +1191,14 @@ private fun TitleBar(
                     onClick = { more = false; onAddPage() },
                     modifier = Modifier.testTag("addPage"),
                 )
+                onScan?.let { scan ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.scan_in_notebook)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_scan), contentDescription = null) },
+                        onClick = { more = false; scan() },
+                        modifier = Modifier.testTag("scanPages"),
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text(stringResource(if (state.currentPage.bookmarked) R.string.remove_bookmark else R.string.bookmark_page)) },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_bookmark), contentDescription = null) },

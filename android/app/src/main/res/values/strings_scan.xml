@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Scanning paper (flow 10, DOC-01 and DOC-13): capture, review, save and recognize text. -->
+<resources>
+    <!-- Where it starts -->
+    <string name="scan_new">Scan</string>
+    <string name="scan_in_notebook">Scan pages</string>
+
+    <!-- Inkstead's own camera (Capture A4) -->
+    <string name="scan_cancel_scan">Cancel scan</string>
+    <string name="scan_manual">Manual capture</string>
+    <string name="scan_retaking">Retaking page %1$d</string>
+    <string name="scan_flash">Flash</string>
+    <string name="scan_flash_auto">Auto</string>
+    <string name="scan_flash_on">On</string>
+    <string name="scan_flash_off">Off</string>
+    <string name="scan_flash_state">Flash: %1$s</string>
+    <string name="scan_filter_new">Filter for new pages: %1$s</string>
+    <string name="scan_grid">Grid</string>
+    <string name="scan_capture">Capture page</string>
+    <string name="scan_page">Page %1$d</string>
+    <string name="scan_no_pages">No pages yet</string>
+    <string name="scan_review_count">Review %1$d</string>
+    <plurals name="scan_review_a11y">
+        <item quantity="one">%1$d page scanned, review</item>
+        <item quantity="other">%1$d pages scanned, review</item>
+    </plurals>
+    <string name="scan_back">Back</string>
+    <string name="scan_hint">Fit the whole page in view, or capture and crop by hand.</string>
+    <string name="scan_own_camera">This tablet has no system scanner, so Inkstead uses its own.</string>
+    <string name="scan_no_camera">This device has no camera. Import a photo or PDF instead.</string>
+    <string name="scan_capture_failed">The photo could not be taken. Try again.</string>
+
+    <!-- Camera access is off (Result A4) -->
+    <string name="scan_denied_title">Camera access is off</string>
+    <string name="scan_denied_body">To scan pages, Inkstead needs the camera. Turn it on in Settings › Apps › Inkstead › Permissions, then come back.</string>
+    <string name="scan_denied_note">The camera is only on while you scan. Pages stay on this tablet until you sync them.</string>
+    <string name="scan_open_settings">Open Settings</string>
+    <string name="scan_import_instead">Import a photo or PDF instead</string>
+    <string name="scan_not_now">Not now</string>
+
+    <!-- Review (Review A1) -->
+    <string name="scan_review_title">Review scan</string>
+    <plurals name="scan_pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <string name="scan_sub_pdf">%1$s · New PDF in %2$s</string>
+    <string name="scan_sub_notebook">%1$s · Pages for %2$s</string>
+    <string name="scan_add_pages">Add pages</string>
+    <plurals name="scan_save_pages">
+        <item quantity="one">Save %1$d page</item>
+        <item quantity="other">Save %1$d pages</item>
+    </plurals>
+    <string name="scan_pages_strip">Scanned pages</string>
+    <string name="scan_drag_to_reorder">Drag to reorder</string>
+    <string name="scan_move_up">Move up</string>
+    <string name="scan_move_down">Move down</string>
+    <string name="scan_page_pill">Page %1$d of %2$d · %3$s</string>
+    <string name="scan_crop_whole_state">Whole photo</string>
+    <string name="scan_crop_hand_state">Crop set by hand</string>
+    <string name="scan_crop_hint">Page %1$d of %2$d · Drag a corner to fix the crop</string>
+    <string name="scan_page_tools">Page tools</string>
+    <string name="scan_crop">Crop</string>
+    <string name="scan_rotate">Rotate</string>
+    <string name="scan_filter">Filter</string>
+    <string name="scan_filter_original">Original</string>
+    <string name="scan_filter_grey">Greyscale</string>
+    <string name="scan_filter_bw">Black and white</string>
+    <string name="scan_use_for_all">Use for all pages</string>
+    <string name="scan_filter_all_done">%1$s on every page</string>
+    <string name="scan_retake">Retake</string>
+    <string name="scan_delete">Delete</string>
+    <string name="scan_page_deleted">Page %1$d deleted</string>
+    <string name="scan_page_retaken">Page %1$d retaken</string>
+    <string name="scan_whole_photo">Whole photo</string>
+    <string name="scan_crop_done">Done</string>
+    <string name="scan_crop_cancel">Cancel</string>
+    <string name="scan_crop_saved">Crop saved for page %1$d</string>
+    <string name="scan_crop_unusable">Those corners cross. Move one back, or use the whole photo.</string>
+    <string name="scan_corner_top_start">Top left corner</string>
+    <string name="scan_corner_top_end">Top right corner</string>
+    <string name="scan_corner_bottom_end">Bottom right corner</string>
+    <string name="scan_corner_bottom_start">Bottom left corner</string>
+    <string name="scan_scanned_page">Scanned page %1$d</string>
+    <string name="scan_discard_a11y">Discard scan</string>
+    <plurals name="scan_discard_title">
+        <item quantity="one">Discard %1$d scanned page?</item>
+        <item quantity="other">Discard %1$d scanned pages?</item>
+    </plurals>
+    <string name="scan_discard_body">They are not saved anywhere yet.</string>
+    <string name="scan_keep">Keep scanning</string>
+    <string name="scan_discard">Discard</string>
+
+    <!-- Save (Save A1 to A3) -->
+    <string name="scan_save_title">Save scan</string>
+    <string name="scan_save_sub">%1$s, %2$s</string>
+    <string name="scan_save_as">Save as</string>
+    <string name="scan_dest_pdf">New PDF</string>
+    <string name="scan_dest_pdf_sub">A file in a folder</string>
+    <string name="scan_dest_notebook">Notebook pages</string>
+    <string name="scan_dest_notebook_sub">Write on the scan</string>
+    <string name="scan_dest_note">Note attachment</string>
+    <string name="scan_dest_note_sub">Linked in a note</string>
+    <string name="scan_name">Name</string>
+    <string name="scan_file_name">File name</string>
+    <string name="scan_folder">Folder</string>
+    <string name="scan_note">Note</string>
+    <string name="scan_pick_note">Choose a note</string>
+    <string name="scan_saved_in">Saved in %1$s</string>
+    <string name="scan_note_end">At the end of the note</string>
+    <string name="scan_insert">Insert</string>
+    <string name="scan_at_end">At the end</string>
+    <string name="scan_at_start">At the start</string>
+    <string name="scan_insert_hint">Pages %1$d to %2$d</string>
+    <string name="scan_new_notebook_hint">A new notebook, with the scan as the paper</string>
+    <string name="scan_recognize">Recognize text</string>
+    <string name="scan_recognize_sub">Search and select the words. Runs on this tablet.</string>
+    <string name="scan_languages">Languages</string>
+    <string name="scan_about_seconds">About %1$d s</string>
+    <string name="scan_save_pdf">Save PDF</string>
+    <string name="scan_create_notebook">Create notebook</string>
+    <plurals name="scan_add_to">
+        <item quantity="one">Add %1$d page to %2$s</item>
+        <item quantity="other">Add %1$d pages to %2$s</item>
+    </plurals>
+    <string name="scan_attach">Attach to note</string>
+    <string name="scan_need_name">Give the scan a name first</string>
+    <string name="scan_need_note">Choose a note first</string>
+    <string name="scan_save_failed">The scan could not be saved</string>
+    <string name="scan_default_name">Scan %1$s</string>
+
+    <!-- Result (Result A1 to A3) -->
+    <string name="scan_saved_pdf">Saved to %1$s as %2$s</string>
+    <string name="scan_notebook_created">Notebook %1$s created in %2$s</string>
+    <plurals name="scan_pages_added">
+        <item quantity="one">%1$d page added to %2$s</item>
+        <item quantity="other">%1$d pages added to %2$s</item>
+    </plurals>
+    <string name="scan_attached">Attached to %1$s</string>
+    <string name="scan_bar_title">This looks like a scan. Recognize text?</string>
+    <string name="scan_bar_sub">Then you can search it and select words.</string>
+    <string name="scan_bar_recognize">Recognize</string>
+    <string name="scan_later">You can recognize the text later from More</string>
+    <string name="scan_ocr_title">Recognizing text · page %1$d of %2$d</string>
+    <string name="scan_ocr_paused">Paused · %1$d of %2$d pages ready</string>
+    <string name="scan_ocr_first">Keep reading or writing. Pages are ready one by one.</string>
+    <plurals name="scan_ocr_ready">
+        <item quantity="one">%1$d page ready to search. Keep reading or writing.</item>
+        <item quantity="other">%1$d pages ready to search. Keep reading or writing.</item>
+    </plurals>
+    <string name="scan_pause">Pause</string>
+    <string name="scan_resume">Resume</string>
+    <plurals name="scan_ocr_done">
+        <item quantity="one">Text recognized on %1$d page. Search and selection work now.</item>
+        <item quantity="other">Text recognized on %1$d pages. Search and selection work now.</item>
+    </plurals>
+    <string name="scan_ocr_failed">Text recognition stopped. Try again from More.</string>
+    <string name="scan_ocr_context">Recognizing</string>
+</resources>

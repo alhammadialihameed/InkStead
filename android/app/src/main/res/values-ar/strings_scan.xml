@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="scan_new">مسح ضوئي</string>
+    <string name="scan_in_notebook">مسح صفحات ضوئيًا</string>
+
+    <string name="scan_cancel_scan">إلغاء المسح</string>
+    <string name="scan_manual">التقاط يدوي</string>
+    <string name="scan_retaking">إعادة التقاط الصفحة %1$d</string>
+    <string name="scan_flash">الفلاش</string>
+    <string name="scan_flash_auto">تلقائي</string>
+    <string name="scan_flash_on">تشغيل</string>
+    <string name="scan_flash_off">إيقاف</string>
+    <string name="scan_flash_state">الفلاش: %1$s</string>
+    <string name="scan_filter_new">مرشّح الصفحات الجديدة: %1$s</string>
+    <string name="scan_grid">الشبكة</string>
+    <string name="scan_capture">التقاط الصفحة</string>
+    <string name="scan_page">الصفحة %1$d</string>
+    <string name="scan_no_pages">لا صفحات بعد</string>
+    <string name="scan_review_count">مراجعة %1$d</string>
+    <plurals name="scan_review_a11y">
+        <item quantity="zero">لا صفحات ممسوحة</item>
+        <item quantity="one">صفحة واحدة ممسوحة، راجعها</item>
+        <item quantity="two">صفحتان ممسوحتان، راجعهما</item>
+        <item quantity="few">%1$d صفحات ممسوحة، راجعها</item>
+        <item quantity="many">%1$d صفحة ممسوحة، راجعها</item>
+        <item quantity="other">%1$d صفحة ممسوحة، راجعها</item>
+    </plurals>
+    <string name="scan_back">رجوع</string>
+    <string name="scan_hint">اجعل الصفحة كلها في الإطار، أو التقطها واقصصها بيدك.</string>
+    <string name="scan_own_camera">لا يوجد في هذا الجهاز اللوحي ماسح للنظام، لذا يستخدم Inkstead ماسحه الخاص.</string>
+    <string name="scan_no_camera">لا توجد كاميرا في هذا الجهاز. استورد صورة أو ملف PDF بدلًا من ذلك.</string>
+    <string name="scan_capture_failed">تعذّر التقاط الصورة. حاول مرة أخرى.</string>
+
+    <string name="scan_denied_title">الوصول إلى الكاميرا متوقف</string>
+    <string name="scan_denied_body">لمسح الصفحات يحتاج Inkstead إلى الكاميرا. شغّلها من الإعدادات › التطبيقات › Inkstead › الأذونات، ثم عُد.</string>
+    <string name="scan_denied_note">لا تعمل الكاميرا إلا أثناء المسح. تبقى الصفحات على هذا الجهاز اللوحي حتى تزامنها.</string>
+    <string name="scan_open_settings">فتح الإعدادات</string>
+    <string name="scan_import_instead">استيراد صورة أو ملف PDF بدلًا من ذلك</string>
+    <string name="scan_not_now">ليس الآن</string>
+
+    <string name="scan_review_title">مراجعة المسح</string>
+    <plurals name="scan_pages">
+        <item quantity="zero">لا صفحات</item>
+        <item quantity="one">صفحة واحدة</item>
+        <item quantity="two">صفحتان</item>
+        <item quantity="few">%1$d صفحات</item>
+        <item quantity="many">%1$d صفحة</item>
+        <item quantity="other">%1$d صفحة</item>
+    </plurals>
+    <string name="scan_sub_pdf">%1$s · ملف PDF جديد في %2$s</string>
+    <string name="scan_sub_notebook">%1$s · صفحات لـ %2$s</string>
+    <string name="scan_add_pages">إضافة صفحات</string>
+    <plurals name="scan_save_pages">
+        <item quantity="zero">حفظ</item>
+        <item quantity="one">حفظ صفحة واحدة</item>
+        <item quantity="two">حفظ صفحتين</item>
+        <item quantity="few">حفظ %1$d صفحات</item>
+        <item quantity="many">حفظ %1$d صفحة</item>
+        <item quantity="other">حفظ %1$d صفحة</item>
+    </plurals>
+    <string name="scan_pages_strip">الصفحات الممسوحة</string>
+    <string name="scan_drag_to_reorder">اسحب لإعادة الترتيب</string>
+    <string name="scan_move_up">نقل لأعلى</string>
+    <string name="scan_move_down">نقل لأسفل</string>
+    <string name="scan_page_pill">الصفحة %1$d من %2$d · %3$s</string>
+    <string name="scan_crop_whole_state">الصورة كاملة</string>
+    <string name="scan_crop_hand_state">قصّ يدوي</string>
+    <string name="scan_crop_hint">الصفحة %1$d من %2$d · اسحب زاوية لتصحيح القص</string>
+    <string name="scan_page_tools">أدوات الصفحة</string>
+    <string name="scan_crop">قص</string>
+    <string name="scan_rotate">تدوير</string>
+    <string name="scan_filter">المرشّح</string>
+    <string name="scan_filter_original">الأصل</string>
+    <string name="scan_filter_grey">تدرّج رمادي</string>
+    <string name="scan_filter_bw">أبيض وأسود</string>
+    <string name="scan_use_for_all">لكل الصفحات</string>
+    <string name="scan_filter_all_done">%1$s على كل صفحة</string>
+    <string name="scan_retake">إعادة الالتقاط</string>
+    <string name="scan_delete">حذف</string>
+    <string name="scan_page_deleted">حُذفت الصفحة %1$d</string>
+    <string name="scan_page_retaken">أُعيد التقاط الصفحة %1$d</string>
+    <string name="scan_whole_photo">الصورة كاملة</string>
+    <string name="scan_crop_done">تم</string>
+    <string name="scan_crop_cancel">إلغاء</string>
+    <string name="scan_crop_saved">حُفظ القص للصفحة %1$d</string>
+    <string name="scan_crop_unusable">هذه الزوايا متقاطعة. أعد إحداها، أو استخدم الصورة كاملة.</string>
+    <string name="scan_corner_top_start">الزاوية العلوية اليسرى</string>
+    <string name="scan_corner_top_end">الزاوية العلوية اليمنى</string>
+    <string name="scan_corner_bottom_end">الزاوية السفلية اليمنى</string>
+    <string name="scan_corner_bottom_start">الزاوية السفلية اليسرى</string>
+    <string name="scan_scanned_page">الصفحة الممسوحة %1$d</string>
+    <string name="scan_discard_a11y">تجاهل المسح</string>
+    <plurals name="scan_discard_title">
+        <item quantity="zero">تجاهل المسح؟</item>
+        <item quantity="one">تجاهل صفحة ممسوحة واحدة؟</item>
+        <item quantity="two">تجاهل صفحتين ممسوحتين؟</item>
+        <item quantity="few">تجاهل %1$d صفحات ممسوحة؟</item>
+        <item quantity="many">تجاهل %1$d صفحة ممسوحة؟</item>
+        <item quantity="other">تجاهل %1$d صفحة ممسوحة؟</item>
+    </plurals>
+    <string name="scan_discard_body">لم تُحفظ في أي مكان بعد.</string>
+    <string name="scan_keep">متابعة المسح</string>
+    <string name="scan_discard">تجاهل</string>
+
+    <string name="scan_save_title">حفظ المسح</string>
+    <string name="scan_save_sub">%1$s، %2$s</string>
+    <string name="scan_save_as">حفظ باسم</string>
+    <string name="scan_dest_pdf">ملف PDF جديد</string>
+    <string name="scan_dest_pdf_sub">ملف في مجلد</string>
+    <string name="scan_dest_notebook">صفحات دفتر</string>
+    <string name="scan_dest_notebook_sub">اكتب على المسح</string>
+    <string name="scan_dest_note">مرفق ملاحظة</string>
+    <string name="scan_dest_note_sub">مرتبط في ملاحظة</string>
+    <string name="scan_name">الاسم</string>
+    <string name="scan_file_name">اسم الملف</string>
+    <string name="scan_folder">المجلد</string>
+    <string name="scan_note">الملاحظة</string>
+    <string name="scan_pick_note">اختر ملاحظة</string>
+    <string name="scan_saved_in">يُحفظ في %1$s</string>
+    <string name="scan_note_end">في نهاية الملاحظة</string>
+    <string name="scan_insert">إدراج</string>
+    <string name="scan_at_end">في النهاية</string>
+    <string name="scan_at_start">في البداية</string>
+    <string name="scan_insert_hint">الصفحات %1$d إلى %2$d</string>
+    <string name="scan_new_notebook_hint">دفتر جديد، والمسح هو الورق</string>
+    <string name="scan_recognize">التعرّف على النص</string>
+    <string name="scan_recognize_sub">ابحث في الكلمات وحدّدها. يعمل على هذا الجهاز اللوحي.</string>
+    <string name="scan_languages">اللغات</string>
+    <string name="scan_about_seconds">نحو %1$d ث</string>
+    <string name="scan_save_pdf">حفظ PDF</string>
+    <string name="scan_create_notebook">إنشاء دفتر</string>
+    <plurals name="scan_add_to">
+        <item quantity="zero">إضافة إلى %2$s</item>
+        <item quantity="one">إضافة صفحة واحدة إلى %2$s</item>
+        <item quantity="two">إضافة صفحتين إلى %2$s</item>
+        <item quantity="few">إضافة %1$d صفحات إلى %2$s</item>
+        <item quantity="many">إضافة %1$d صفحة إلى %2$s</item>
+        <item quantity="other">إضافة %1$d صفحة إلى %2$s</item>
+    </plurals>
+    <string name="scan_attach">إرفاق بالملاحظة</string>
+    <string name="scan_need_name">أعطِ المسح اسمًا أولًا</string>
+    <string name="scan_need_note">اختر ملاحظة أولًا</string>
+    <string name="scan_save_failed">تعذّر حفظ المسح</string>
+    <string name="scan_default_name">مسح %1$s</string>
+
+    <string name="scan_saved_pdf">حُفظ في %1$s باسم %2$s</string>
+    <string name="scan_notebook_created">أُنشئ الدفتر %1$s في %2$s</string>
+    <plurals name="scan_pages_added">
+        <item quantity="zero">لم تُضف صفحات إلى %2$s</item>
+        <item quantity="one">أُضيفت صفحة واحدة إلى %2$s</item>
+        <item quantity="two">أُضيفت صفحتان إلى %2$s</item>
+        <item quantity="few">أُضيفت %1$d صفحات إلى %2$s</item>
+        <item quantity="many">أُضيفت %1$d صفحة إلى %2$s</item>
+        <item quantity="other">أُضيفت %1$d صفحة إلى %2$s</item>
+    </plurals>
+    <string name="scan_attached">أُرفق بـ %1$s</string>
+    <string name="scan_bar_title">يبدو هذا مسحًا ضوئيًا. هل تريد التعرّف على النص؟</string>
+    <string name="scan_bar_sub">عندها يمكنك البحث فيه وتحديد الكلمات.</string>
+    <string name="scan_bar_recognize">تعرّف</string>
+    <string name="scan_later">يمكنك التعرّف على النص لاحقًا من المزيد</string>
+    <string name="scan_ocr_title">التعرّف على النص · الصفحة %1$d من %2$d</string>
+    <string name="scan_ocr_paused">متوقف مؤقتًا · %1$d من %2$d صفحات جاهزة</string>
+    <string name="scan_ocr_first">تابع القراءة أو الكتابة. تجهز الصفحات واحدة تلو الأخرى.</string>
+    <plurals name="scan_ocr_ready">
+        <item quantity="zero">لا صفحات جاهزة للبحث بعد. تابع القراءة أو الكتابة.</item>
+        <item quantity="one">صفحة واحدة جاهزة للبحث. تابع القراءة أو الكتابة.</item>
+        <item quantity="two">صفحتان جاهزتان للبحث. تابع القراءة أو الكتابة.</item>
+        <item quantity="few">%1$d صفحات جاهزة للبحث. تابع القراءة أو الكتابة.</item>
+        <item quantity="many">%1$d صفحة جاهزة للبحث. تابع القراءة أو الكتابة.</item>
+        <item quantity="other">%1$d صفحة جاهزة للبحث. تابع القراءة أو الكتابة.</item>
+    </plurals>
+    <string name="scan_pause">إيقاف مؤقت</string>
+    <string name="scan_resume">استئناف</string>
+    <plurals name="scan_ocr_done">
+        <item quantity="zero">لم يُتعرّف على نص.</item>
+        <item quantity="one">تم التعرّف على النص في صفحة واحدة. البحث والتحديد يعملان الآن.</item>
+        <item quantity="two">تم التعرّف على النص في صفحتين. البحث والتحديد يعملان الآن.</item>
+        <item quantity="few">تم التعرّف على النص في %1$d صفحات. البحث والتحديد يعملان الآن.</item>
+        <item quantity="many">تم التعرّف على النص في %1$d صفحة. البحث والتحديد يعملان الآن.</item>
+        <item quantity="other">تم التعرّف على النص في %1$d صفحة. البحث والتحديد يعملان الآن.</item>
+    </plurals>
+    <string name="scan_ocr_failed">توقّف التعرّف على النص. حاول مرة أخرى من المزيد.</string>
+    <string name="scan_ocr_context">جارٍ التعرّف</string>
+</resources>

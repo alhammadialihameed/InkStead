@@ -532,6 +532,18 @@ private fun FolderToolbar(
                             modifier = Modifier.testTag("new-${kind.name}"),
                         )
                     }
+                    // Flow 10: scan paper into this folder.
+                    org.inkstead.app.scan.LocalScan.current?.let { scan ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.scan_new)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_scan), contentDescription = null) },
+                            onClick = {
+                                newMenu = false
+                                scan.start(org.inkstead.app.scan.ScanOrigin.Library(folder), null)
+                            },
+                            modifier = Modifier.testTag("new-Scan"),
+                        )
+                    }
                     // M6: checklist, note from a template, database view.
                     org.inkstead.app.knowledge.KnowledgeNewMenuEntries(folder) { newMenu = false }
                     org.inkstead.app.canvas.NewCanvasMenuItems { kind ->
