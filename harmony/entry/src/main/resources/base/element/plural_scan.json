@@ -44,11 +44,24 @@
       "value": [
         {
           "quantity": "one",
-          "value": "Text recognized on %d page. Search finds it now."
+          "value": "Text recognized on %d page. Search and selection work now."
         },
         {
           "quantity": "other",
-          "value": "Text recognized on %d pages. Search finds them now."
+          "value": "Text recognized on %d pages. Search and selection work now."
+        }
+      ]
+    },
+    {
+      "name": "sc_ocr_ready",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d page is ready to search. Keep reading or writing."
+        },
+        {
+          "quantity": "other",
+          "value": "%d pages are ready to search. Keep reading or writing."
         }
       ]
     }

@@ -361,3 +361,249 @@ export function pdfText(s: string): string {
   }
   return hex + '>';
 }
+
+// --- Scanning from a notebook (Capture A3, Save A2) ---
+
+/** Where scanned pages go in the open notebook: before or after the open page, or at the end. */
+export type ScanInsert = 'before' | 'after' | 'end';
+
+export const SCAN_INSERTS: ScanInsert[] = ['before', 'after', 'end'];
+
+/** The index (from 0) the first scanned page gets, for a notebook of [count] pages open at [current]. */
+export function insertIndex(at: ScanInsert, current: number, count: number): number {
+  const open = Math.max(0, Math.min(current, count - 1));
+  if (at === 'before') {
+    return count === 0 ? 0 : open;
+  }
+  if (at === 'after') {
+    return count === 0 ? 0 : open + 1;
+  }
+  return Math.max(0, count);
+}
+
+/** "They become pages 49 to 52": the first and last page number (from 1) of [pages] scanned pages. */
+export function insertedRange(at: ScanInsert, current: number, count: number, pages: number): number[] {
+  const first = insertIndex(at, current, count) + 1;
+  return [first, first + Math.max(1, pages) - 1];
+}
+
+// --- Note attachment (Save A3) ---
+
+/** A note the scan can be attached to, as the picker lists it. */
+export class NoteChoice {
+  path: string;
+  name: string;
+  folder: string;
+
+  constructor(path: string, name: string, folder: string) {
+    this.path = path;
+    this.name = name;
+    this.folder = folder;
+  }
+}
+
+/** The folder part of a library path ('' at the top). */
+export function folderOfPath(path: string): string {
+  const slash = path.lastIndexOf('/');
+  return slash < 0 ? '' : path.substring(0, slash);
+}
+
+/**
+ * The notes the picker shows: markdown notes only (no encrypted ones, whose folder would get a
+ * plain PDF), each once, in the order given, those whose name holds [query] (any case).
+ */
+export function noteChoices(paths: string[], names: string[], kinds: string[], encrypted: boolean[], query: string,
+  limit: number): NoteChoice[] {
+  const q = query.trim().toLowerCase();
+  const seen = new Set<string>();
+  const out: NoteChoice[] = [];
+  for (let i = 0; i < paths.length && out.length < limit; i++) {
+    const path = paths[i];
+    if (kinds[i] !== 'note' || encrypted[i] || !path.endsWith('.md') || seen.has(path)) {
+      continue;
+    }
+    if (q.length > 0 && names[i].toLowerCase().indexOf(q) < 0) {
+      continue;
+    }
+    seen.add(path);
+    out.push(new NoteChoice(path, names[i], folderOfPath(path)));
+  }
+  return out;
+}
+
+/** Why Save cannot go ahead yet, or '' when it can. */
+export function saveProblem(dest: ScanDestination, name: string, notePath: string): string {
+  if (cleanScanName(name).length === 0) {
+    return 'name';
+  }
+  if (dest === 'note' && notePath.length === 0) {
+    return 'note';
+  }
+  return '';
+}
+
+// --- Text recognition in the reader (Result A1 to A3, DOC-13) ---
+
+/** How many pages from the start are checked for text of their own before offering recognition. */
+export const SCAN_BAR_SAMPLE = 3;
+
+/**
+ * Result A1: offer "This looks like a scan. Recognize text?" for a PDF whose first pages have no
+ * text of their own and that has no recognized page yet, unless the person said Not now.
+ */
+export function scanBarAsks(sampledPages: number, pagesWithText: number, ocrDone: number, dismissed: boolean): boolean {
+  return !dismissed && sampledPages > 0 && pagesWithText === 0 && ocrDone === 0;
+}
+
+/** How far recognition of one file is (Result A2). */
+export class OcrState {
+  done: number;
+  total: number;
+  running: boolean;
+  paused: boolean;
+
+  constructor(done: number, total: number, running: boolean, paused: boolean) {
+    this.done = done;
+    this.total = total;
+    this.running = running;
+    this.paused = paused;
+  }
+
+  finished(): boolean {
+    return this.total > 0 && this.done >= this.total;
+  }
+
+  /** The page under way, counted from 1 ("Recognizing text · page 2 of 4"). */
+  current(): number {
+    return ocrCurrent(this.done, this.total);
+  }
+
+  /** From 0 to 1, with half a page for the one under way. */
+  fraction(): number {
+    if (this.total <= 0) {
+      return 0;
+    }
+    const extra = this.running && !this.paused && !this.finished() ? 0.5 : 0;
+    return Math.min(1, Math.max(0, (this.done + extra) / this.total));
+  }
+}
+
+/** Pages are rendered about this long for the recognizer (about 250 dpi on a letter page). */
+export const OCR_RENDER_LONG_SIDE = 2800;
+
+/** Pixels per point to render a page of [widthPt] by [heightPt] at for recognition. */
+export function ocrRenderScale(widthPt: number, heightPt: number): number {
+  const long = Math.max(1, widthPt, heightPt);
+  return Math.min(4, Math.max(1, OCR_RENDER_LONG_SIDE / long));
+}
+
+/** A box on the page in points, top left origin. */
+export class OcrBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+
+  constructor(x: number, y: number, width: number, height: number) {
+    this.x = x;
+    this.y = y;
+    this.width = width;
+    this.height = height;
+  }
+}
+
+/** A recognized word as the core keeps it: its text, its box and its line. */
+export class OcrWordBox {
+  text: string;
+  box: OcrBox;
+  line: number;
+
+  constructor(text: string, box: OcrBox, line: number) {
+    this.text = text;
+    this.box = box;
+    this.line = line;
+  }
+}
+
+/** One line of recognized text with a box per UTF-16 unit, like a PDF's own text run. */
+export class OcrLine {
+  text: string;
+  boxes: OcrBox[];
+
+  constructor(text: string, boxes: OcrBox[]) {
+    this.text = text;
+    this.boxes = boxes;
+  }
+}
+
+/**
+ * The recognized words as lines the reader selects and searches like a text layer: the words of
+ * a line in order, joined by spaces, each word's box split evenly over its characters and the gap
+ * between two words as the box of the space. Lines keep the core's order.
+ */
+export function ocrLines(words: OcrWordBox[]): OcrLine[] {
+  const order: number[] = [];
+  const byLine = new Map<number, OcrWordBox[]>();
+  for (const w of words) {
+    if (w.text.trim().length === 0) {
+      continue;
+    }
+    const list = byLine.get(w.line);
+    if (list === undefined) {
+      byLine.set(w.line, [w]);
+      order.push(w.line);
+    } else {
+      list.push(w);
+    }
+  }
+  const out: OcrLine[] = [];
+  for (const key of order) {
+    const line = byLine.get(key) ?? [];
+    let text = '';
+    const boxes: OcrBox[] = [];
+    line.forEach((w: OcrWordBox, i: number) => {
+      if (i > 0) {
+        // The space between two words: the gap between their boxes, whichever way the line runs.
+        const prev = line[i - 1].box;
+        const forward = w.box.x >= prev.x;
+        const from = forward ? prev.x + prev.width : w.box.x + w.box.width;
+        const to = forward ? w.box.x : prev.x;
+        const top = Math.min(prev.y, w.box.y);
+        const bottom = Math.max(prev.y + prev.height, w.box.y + w.box.height);
+        text += ' ';
+        boxes.push(new OcrBox(Math.min(from, to), top, Math.max(0, to - from), bottom - top));
+      }
+      const word = w.text.trim();
+      const n = Math.max(1, word.length);
+      const cw = w.box.width / n;
+      const rtl = isRtlWord(word);
+      for (let c = 0; c < word.length; c++) {
+        const x = rtl ? w.box.x + w.box.width - (c + 1) * cw : w.box.x + c * cw;
+        boxes.push(new OcrBox(x, w.box.y, cw, w.box.height));
+      }
+      text += word;
+    });
+    out.push(new OcrLine(text, boxes));
+  }
+  return out;
+}
+
+/** The languages recognition reports: the app's language, then English. */
+export function ocrLanguages(appTag: string): string[] {
+  const tag = appTag.length > 0 ? appTag : 'en';
+  return tag.toLowerCase().startsWith('en') ? [tag] : [tag, 'en'];
+}
+
+/** True when the first letter with a direction is Arabic or Hebrew. */
+export function isRtlWord(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if ((c >= 0x0590 && c <= 0x08FF) || (c >= 0xFB1D && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF)) {
+      return true;
+    }
+    if ((c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) || (c >= 0xC0 && c <= 0x024F)) {
+      return false;
+    }
+  }
+  return false;
+}

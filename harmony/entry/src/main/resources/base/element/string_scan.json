@@ -195,6 +195,142 @@
     {
       "name": "sc_all_notes",
       "value": "All notes"
+    },
+    {
+      "name": "sc_scan_pages",
+      "value": "Scan pages"
+    },
+    {
+      "name": "sc_sub_notebook",
+      "value": "%s · Pages for %s"
+    },
+    {
+      "name": "sc_dest_note",
+      "value": "Note attachment"
+    },
+    {
+      "name": "sc_dest_note_sub",
+      "value": "Linked in a note"
+    },
+    {
+      "name": "sc_note",
+      "value": "Note"
+    },
+    {
+      "name": "sc_pick_note",
+      "value": "Choose a note"
+    },
+    {
+      "name": "sc_find_note",
+      "value": "Find a note"
+    },
+    {
+      "name": "sc_no_notes",
+      "value": "No notes with that name"
+    },
+    {
+      "name": "sc_note_end",
+      "value": "At the end of the note"
+    },
+    {
+      "name": "sc_file_name",
+      "value": "File name"
+    },
+    {
+      "name": "sc_saved_in",
+      "value": "Saved in %s"
+    },
+    {
+      "name": "sc_attach",
+      "value": "Attach to note"
+    },
+    {
+      "name": "sc_need_note",
+      "value": "Choose a note first"
+    },
+    {
+      "name": "sc_attached",
+      "value": "Attached to %s"
+    },
+    {
+      "name": "sc_insert",
+      "value": "Insert"
+    },
+    {
+      "name": "sc_before_page",
+      "value": "Before page %d"
+    },
+    {
+      "name": "sc_after_page",
+      "value": "After page %d"
+    },
+    {
+      "name": "sc_at_end",
+      "value": "At the end"
+    },
+    {
+      "name": "sc_insert_hint",
+      "value": "They become pages %d to %d of %s, with the scan as the paper."
+    },
+    {
+      "name": "sc_insert_hint_one",
+      "value": "It becomes page %d of %s, with the scan as the paper."
+    },
+    {
+      "name": "sc_add_to",
+      "value": "Add %s to %s"
+    },
+    {
+      "name": "sc_pages_added",
+      "value": "%s added to %s"
+    },
+    {
+      "name": "sc_bar_title",
+      "value": "This looks like a scan. Recognize text?"
+    },
+    {
+      "name": "sc_bar_sub",
+      "value": "Then you can search it and select words."
+    },
+    {
+      "name": "sc_bar_recognize",
+      "value": "Recognize"
+    },
+    {
+      "name": "sc_not_now",
+      "value": "Not now"
+    },
+    {
+      "name": "sc_later",
+      "value": "You can recognize the text later from More"
+    },
+    {
+      "name": "sc_ocr_title",
+      "value": "Recognizing text · page %d of %d"
+    },
+    {
+      "name": "sc_ocr_paused",
+      "value": "Paused · %d of %d pages ready"
+    },
+    {
+      "name": "sc_ocr_first",
+      "value": "Keep reading or writing. Pages are ready one by one."
+    },
+    {
+      "name": "sc_pause",
+      "value": "Pause"
+    },
+    {
+      "name": "sc_resume",
+      "value": "Resume"
+    },
+    {
+      "name": "sc_ocr_failed",
+      "value": "Text recognition stopped. Try again from More."
+    },
+    {
+      "name": "sc_languages",
+      "value": "Languages: %s"
     }
   ]
 }

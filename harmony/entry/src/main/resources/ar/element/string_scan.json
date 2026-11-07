@@ -195,6 +195,142 @@
     {
       "name": "sc_all_notes",
       "value": "كل الملاحظات"
+    },
+    {
+      "name": "sc_scan_pages",
+      "value": "مسح صفحات ضوئيًا"
+    },
+    {
+      "name": "sc_sub_notebook",
+      "value": "%s · صفحات لـ %s"
+    },
+    {
+      "name": "sc_dest_note",
+      "value": "مرفق ملاحظة"
+    },
+    {
+      "name": "sc_dest_note_sub",
+      "value": "مرتبط في ملاحظة"
+    },
+    {
+      "name": "sc_note",
+      "value": "الملاحظة"
+    },
+    {
+      "name": "sc_pick_note",
+      "value": "اختر ملاحظة"
+    },
+    {
+      "name": "sc_find_note",
+      "value": "ابحث عن ملاحظة"
+    },
+    {
+      "name": "sc_no_notes",
+      "value": "لا توجد ملاحظات بهذا الاسم"
+    },
+    {
+      "name": "sc_note_end",
+      "value": "في نهاية الملاحظة"
+    },
+    {
+      "name": "sc_file_name",
+      "value": "اسم الملف"
+    },
+    {
+      "name": "sc_saved_in",
+      "value": "يُحفظ في %s"
+    },
+    {
+      "name": "sc_attach",
+      "value": "إرفاق بالملاحظة"
+    },
+    {
+      "name": "sc_need_note",
+      "value": "اختر ملاحظة أولًا"
+    },
+    {
+      "name": "sc_attached",
+      "value": "أُرفق بـ %s"
+    },
+    {
+      "name": "sc_insert",
+      "value": "إدراج"
+    },
+    {
+      "name": "sc_before_page",
+      "value": "قبل الصفحة %d"
+    },
+    {
+      "name": "sc_after_page",
+      "value": "بعد الصفحة %d"
+    },
+    {
+      "name": "sc_at_end",
+      "value": "في النهاية"
+    },
+    {
+      "name": "sc_insert_hint",
+      "value": "تصبح الصفحات %d إلى %d من %s، والمسح هو الورق."
+    },
+    {
+      "name": "sc_insert_hint_one",
+      "value": "تصبح الصفحة %d من %s، والمسح هو الورق."
+    },
+    {
+      "name": "sc_add_to",
+      "value": "أضف %s إلى %s"
+    },
+    {
+      "name": "sc_pages_added",
+      "value": "أُضيفت %s إلى %s"
+    },
+    {
+      "name": "sc_bar_title",
+      "value": "يبدو هذا مسحًا ضوئيًا. هل تريد التعرّف على النص؟"
+    },
+    {
+      "name": "sc_bar_sub",
+      "value": "عندها يمكنك البحث فيه وتحديد الكلمات."
+    },
+    {
+      "name": "sc_bar_recognize",
+      "value": "تعرّف"
+    },
+    {
+      "name": "sc_not_now",
+      "value": "ليس الآن"
+    },
+    {
+      "name": "sc_later",
+      "value": "يمكنك التعرّف على النص لاحقًا من المزيد"
+    },
+    {
+      "name": "sc_ocr_title",
+      "value": "التعرّف على النص · الصفحة %d من %d"
+    },
+    {
+      "name": "sc_ocr_paused",
+      "value": "متوقف مؤقتًا · %d من %d صفحات جاهزة"
+    },
+    {
+      "name": "sc_ocr_first",
+      "value": "تابع القراءة أو الكتابة. تجهز الصفحات واحدة تلو الأخرى."
+    },
+    {
+      "name": "sc_pause",
+      "value": "إيقاف مؤقت"
+    },
+    {
+      "name": "sc_resume",
+      "value": "استئناف"
+    },
+    {
+      "name": "sc_ocr_failed",
+      "value": "توقّف التعرّف على النص. حاول مرة أخرى من المزيد."
+    },
+    {
+      "name": "sc_languages",
+      "value": "اللغات: %s"
     }
   ]
 }

@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -99,24 +100,6 @@ fun ScanHost(
     val failedText = stringResource(R.string.scan_save_failed)
     val defaultName = stringResource(R.string.scan_default_name, DateFormat.getDateInstance(DateFormat.LONG).format(Date()))
 
-    // The system scanner's result: its pages join the scan (or replace the page being retaken).
-    val scanner = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        val f = flow ?: return@rememberLauncherForActivityResult
-        val uris = if (result.resultCode == Activity.RESULT_OK) SystemScanners.platform?.pages(result.data).orEmpty() else emptyList()
-        if (uris.isEmpty()) {
-            f.retake = -1
-            if (f.pages.isEmpty()) end() else f.screen = ScanScreen.Review
-            return@rememberLauncherForActivityResult
-        }
-        scope.launch {
-            val pages = withContext(Dispatchers.IO) { f.importPhotos(context, uris) }
-            val retaken = f.retake
-            f.add(pages)
-            f.screen = ScanScreen.Review
-            if (retaken >= 0 && pages.isNotEmpty()) show(context.getString(R.string.scan_page_retaken, retaken + 1))
-        }
-    }
-
     fun openCamera(f: ScanFlow, askPermission: () -> Unit) {
         when {
             !hasCamera(context) -> f.screen = ScanScreen.Denied
@@ -130,6 +113,45 @@ fun ScanHost(
         f.screen = if (granted) ScanScreen.Camera else ScanScreen.Denied
     }
 
+    /** The system scanner failed: Inkstead's own camera from now on in this scan, and a word why. */
+    fun ownCamera(f: ScanFlow) {
+        if (flow !== f) return
+        val first = f.system
+        f.system = false
+        if (first) show(context.getString(R.string.scan_scanner_fallback))
+        openCamera(f) { permission.launch(Manifest.permission.CAMERA) }
+    }
+
+    // The system scanner's result: its pages join the scan (or replace the page being retaken). A
+    // cancel with nothing scanned is the person's, unless the scanner's module is still missing.
+    val scanner = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        val f = flow ?: return@rememberLauncherForActivityResult
+        val uris = if (result.resultCode == Activity.RESULT_OK) runCatching { SystemScanners.platform?.pages(result.data) }.getOrNull().orEmpty() else emptyList()
+        fun next(step: ScannerFallback.Next) {
+            when (step) {
+                ScannerFallback.Next.UsePages -> scope.launch {
+                    val pages = withContext(Dispatchers.IO) { f.importPhotos(context, uris) }
+                    val retaken = f.retake
+                    f.add(pages)
+                    f.screen = ScanScreen.Review
+                    if (retaken >= 0 && pages.isNotEmpty()) show(context.getString(R.string.scan_page_retaken, retaken + 1))
+                }
+                ScannerFallback.Next.Cancelled -> {
+                    f.retake = -1
+                    if (f.pages.isEmpty()) end() else f.screen = ScanScreen.Review
+                }
+                ScannerFallback.Next.OwnCamera -> ownCamera(f)
+            }
+        }
+        val system = SystemScanners.platform
+        val activity = context.findActivity()
+        if (result.resultCode == Activity.RESULT_CANCELED && uris.isEmpty() && system != null && activity != null) {
+            system.moduleReady(activity) { ready -> next(ScannerFallback.afterResult(result.resultCode, 0, ready)) }
+        } else {
+            next(ScannerFallback.afterResult(result.resultCode, uris.size, null))
+        }
+    }
+
     /** Pages from the system scanner, or Inkstead's camera where there is none or it can't start. */
     fun capture(f: ScanFlow, pageLimit: Int) {
         val system = SystemScanners.platform
@@ -137,13 +159,9 @@ fun ScanHost(
         if (f.system && system != null && activity != null) {
             f.screen = ScanScreen.Scanner
             system.prepare(activity, pageLimit, ready = { sender ->
-                runCatching { scanner.launch(IntentSenderRequest.Builder(sender).build()) }.onFailure {
-                    f.system = false
-                    openCamera(f) { permission.launch(Manifest.permission.CAMERA) }
-                }
+                runCatching { scanner.launch(IntentSenderRequest.Builder(sender).build()) }.onFailure { ownCamera(f) }
             }, unavailable = {
-                f.system = false
-                openCamera(f) { permission.launch(Manifest.permission.CAMERA) }
+                if (ScannerFallback.afterStartFailure() == ScannerFallback.Next.OwnCamera) ownCamera(f)
             })
         } else {
             f.system = false
@@ -262,7 +280,14 @@ fun ScanHost(
             }
             when (f.screen) {
                 ScanScreen.Scanner -> Box(Modifier.fillMaxSize().background(LocalInkColors.current.scrim).testTag("scanWaiting"), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator()
+                        Text(
+                            stringResource(R.string.scan_scanner_waiting),
+                            color = androidx.compose.ui.graphics.Color.White,
+                            modifier = Modifier.padding(top = org.inkstead.app.design.InkTokens.Spacing.s4),
+                        )
+                    }
                 }
                 ScanScreen.Camera -> ScanCameraScreen(
                     flow = f,

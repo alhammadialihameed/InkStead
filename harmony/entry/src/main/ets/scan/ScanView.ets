@@ -4,18 +4,22 @@ import { DocType, DocumentScanner, DocumentScannerConfig, FilterId, SaveOption, 
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { image } from '@kit.ImageKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { promptAction } from '@kit.ArkUI';
+import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { LibraryItem } from 'libinkstead_ohos.so';
 import { isolate } from '../common/Format';
+import { LibraryApi } from '../core/LibraryApi';
 import { pictureSize, PREVIEW_MAX, renderPage } from './ScanImages';
 import {
-  cleanScanName, deletePage, isWhole, moveCorner, movePage, ocrSeconds, rotatedLeft, ScanDestination, ScanFilter,
+  cleanScanName, deletePage, folderOfPath, insertedRange, isWhole, moveCorner, movePage, NoteChoice, noteChoices,
+  ocrSeconds, rotatedLeft, saveProblem, ScanDestination, ScanFilter, ScanInsert, SCAN_INSERTS,
   scanPathLine, ScanPage, ScanPoint, SCAN_FILTERS, selectionAfterDelete, usableQuad, wholeQuad
 } from './ScanModel';
-import { saveScan, SavedScan } from './ScanSave';
+import { canRecognize } from './ScanOcr';
+import { SaveForm, saveScan, SavedScan, ScanNotebookTarget } from './ScanSave';
 
 /** The dark desk the pages lie on, in light and dark theme alike (the prototype's). */
 const DESK = '#262B2C';
@@ -30,7 +34,9 @@ const STRIP_W = 132;
 export struct ScanView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop folder: string = '';
-  onSaved: (saved: SavedScan, dest: ScanDestination, folder: string) => void = () => {
+  /** A scan started in a notebook: the pages can go into it (Capture A3). */
+  target: ScanNotebookTarget | undefined = undefined;
+  onSaved: (saved: SavedScan, folder: string) => void = () => {
   };
   onClose: () => void = () => {
   };
@@ -49,12 +55,31 @@ export struct ScanView {
   @State name: string = '';
   @State recognize: boolean = true;
   @State saving: boolean = false;
+  // Note attachment (Save A3): the note, and the picker that finds it.
+  @State notePath: string = '';
+  @State noteName: string = '';
+  @State pickerOpen: boolean = false;
+  @State noteQuery: string = '';
+  @State notes: NoteChoice[] = [];
+  // Notebook pages into the open notebook (Save A2): where they go.
+  @State insertAt: ScanInsert = 'after';
   private nextId: number = 1;
   private dragStart: ScanPoint = new ScanPoint(0, 0);
   private renderRun: number = 0;
 
   aboutToAppear(): void {
     this.name = this.text($r('app.string.sc_default_name'), new Date().toLocaleDateString());
+    // Without Core Vision Kit or the Inkstead core there is nothing to recognize with.
+    this.recognize = canRecognize();
+    if (this.target !== undefined) {
+      this.dest = 'notebook';
+      this.insertAt = this.target.current >= this.target.pageCount - 1 ? 'end' : 'after';
+    }
+  }
+
+  /** The folder a new PDF or notebook goes into: the library's, or the notebook's for a scan from one. */
+  private saveFolder(): string {
+    return this.target !== undefined ? folderOfPath(this.target.path) : this.folder;
   }
 
   aboutToDisappear(): void {
@@ -184,17 +209,33 @@ export struct ScanView {
     }
   }
 
+  private intoNotebook(): boolean {
+    return this.dest === 'notebook' && this.target !== undefined;
+  }
+
+  private problem(): string {
+    return this.intoNotebook() ? '' : saveProblem(this.dest, this.name, this.notePath);
+  }
+
   private async save(): Promise<void> {
-    if (cleanScanName(this.name).length === 0) {
-      this.toast($r('app.string.sc_need_name'));
+    const problem = this.problem();
+    if (problem.length > 0) {
+      this.toast(problem === 'note' ? $r('app.string.sc_need_note') : $r('app.string.sc_need_name'));
       return;
     }
+    const form = new SaveForm();
+    form.dest = this.dest;
+    form.name = this.name;
+    form.folder = this.saveFolder();
+    form.recognize = this.recognize;
+    form.notePath = this.notePath;
+    form.insertAt = this.insertAt;
     this.saving = true;
     try {
-      const saved = await saveScan(getContext(this), this.pages, this.dest, this.name, this.folder, this.recognize);
+      const saved = await saveScan(getContext(this), this.pages, form, this.intoNotebook() ? this.target : undefined);
       this.saving = false;
       this.saveOpen = false;
-      this.onSaved(saved, this.dest, this.folder);
+      this.onSaved(saved, this.dest === 'note' ? folderOfPath(this.notePath) : form.folder);
     } catch (e) {
       this.saving = false;
       this.toast($r('app.string.sc_save_failed'));
@@ -217,6 +258,9 @@ export struct ScanView {
       }
       if (this.saveOpen) {
         this.saveSheet()
+      }
+      if (this.pickerOpen) {
+        this.notePicker()
       }
       if (this.discardOpen) {
         this.discardDialog()
@@ -313,6 +357,13 @@ export struct ScanView {
 
   private subtitle(): string {
     const pages = this.plural($r('app.plural.sc_pages'), this.pages.length);
+    if (this.target !== undefined) {
+      try {
+        return getContext(this).resourceManager.getStringSync($r('app.string.sc_sub_notebook').id, pages, isolate(this.target.title));
+      } catch (e) {
+        return pages;
+      }
+    }
     const folder = this.folder.length > 0 ? this.folder : this.text($r('app.string.sc_all_notes'), 'All notes');
     try {
       return getContext(this).resourceManager.getStringSync($r('app.string.sc_sub_pdf').id, pages, isolate(folder));
@@ -664,7 +715,8 @@ export struct ScanView {
       Text(title).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onSurface)
       Text(sub).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
     }
-    .layoutWeight(1)
+    .flexGrow(1)
+    .flexBasis(150)
     .alignItems(HorizontalAlign.Start)
     .padding(Spacing.s3)
     .borderRadius(16)
@@ -678,86 +730,80 @@ export struct ScanView {
     .id('scanDest-' + value)
   }
 
-  /** Save scan (Save A1): New PDF or Notebook pages, the name, Recognize text; the button names the choice. */
+  /**
+   * Save scan (Save A1 to A3): New PDF, Notebook pages or Note attachment; the name, the notebook
+   * place or the note; Recognize text. The button names the choice.
+   */
   @Builder
   saveSheet() {
     Column() {
-      Column({ space: Spacing.s4 }) {
-        Row() {
-          Column() {
-            Text($r('app.string.sc_save_title')).fontSize(TypeSize.title).fontWeight(FontWeights.headline).fontColor(this.c().onSurface)
-            Text(this.plural($r('app.plural.sc_pages'), this.pages.length)).fontSize(TypeSize.subhead).fontColor(this.c().onSurfaceMuted)
-          }
-          .alignItems(HorizontalAlign.Start)
-          .layoutWeight(1)
-        }
-        .width('100%')
-        Row({ space: Spacing.s3 }) {
-          this.destination('pdf', IconPaths.importFile, $r('app.string.sc_dest_pdf'), $r('app.string.sc_dest_pdf_sub'))
-          this.destination('notebook', IconPaths.notebook, $r('app.string.sc_dest_notebook'), $r('app.string.sc_dest_notebook_sub'))
-        }
-        .width('100%')
-        TextInput({ text: this.name, placeholder: $r('app.string.sc_name') })
-          .onChange((v: string) => {
-            this.name = v;
-          })
-          .accessibilityText($r('app.string.sc_name'))
-          .id('scanName')
-        Text(this.dest === 'pdf' ? scanPathLine(this.folder, this.name) : this.text($r('app.string.sc_new_notebook_hint'), ''))
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurfaceMuted)
-          .id('scanPathLine')
-        Row() {
-          Column() {
-            Text($r('app.string.sc_recognize')).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onSurface)
-            Text($r('app.string.sc_recognize_sub')).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
-            if (this.recognize) {
-              Text(this.fmt($r('app.string.sc_about_seconds'), ocrSeconds(this.pages.length), 0))
-                .fontSize(TypeSize.footnote)
-                .fontColor(this.c().onSurfaceMuted)
+      Scroll() {
+        Column({ space: Spacing.s4 }) {
+          Row() {
+            Column() {
+              Text($r('app.string.sc_save_title')).fontSize(TypeSize.title).fontWeight(FontWeights.headline).fontColor(this.c().onSurface)
+              Text(this.plural($r('app.plural.sc_pages'), this.pages.length)).fontSize(TypeSize.subhead).fontColor(this.c().onSurfaceMuted)
             }
-          }
-          .alignItems(HorizontalAlign.Start)
-          .layoutWeight(1)
-          Toggle({ type: ToggleType.Switch, isOn: this.recognize })
-            .selectedColor(this.c().accent)
-            .accessibilityText($r('app.string.sc_recognize'))
-            .onChange((on: boolean) => {
-              this.recognize = on;
-            })
-            .id('scanRecognize')
-        }
-        .width('100%')
-        .padding(Spacing.s4)
-        .border({ width: 1, color: this.c().outline, radius: 16 })
-        Row({ space: Spacing.s3 }) {
-          Button($r('app.string.sc_cancel'))
+            .alignItems(HorizontalAlign.Start)
             .layoutWeight(1)
-            .height(48)
-            .fontColor(this.c().onSurface)
-            .backgroundColor(this.c().surfaceRaised)
-            .border({ width: 1, color: this.c().outline, radius: 12 })
-            .enabled(!this.saving)
-            .onClick(() => {
-              this.saveOpen = false;
-            })
-          Button(this.dest === 'pdf' ? $r('app.string.sc_save_pdf') : $r('app.string.sc_create_notebook'))
-            .layoutWeight(2)
-            .height(48)
-            .fontColor(this.c().onAccent)
-            .backgroundColor(this.c().accent)
-            .borderRadius(12)
-            .enabled(!this.saving && cleanScanName(this.name).length > 0)
-            .onClick(() => {
-              this.save();
-            })
-            .id('scanSaveGo')
+          }
+          .width('100%')
+          Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s3), cross: LengthMetrics.vp(Spacing.s3) } }) {
+            this.destination('pdf', IconPaths.importFile, $r('app.string.sc_dest_pdf'), $r('app.string.sc_dest_pdf_sub'))
+            this.destination('notebook', IconPaths.notebook, $r('app.string.sc_dest_notebook'), $r('app.string.sc_dest_notebook_sub'))
+            this.destination('note', IconPaths.link, $r('app.string.sc_dest_note'), $r('app.string.sc_dest_note_sub'))
+          }
+          .width('100%')
+          if (this.intoNotebook()) {
+            this.insertChoices()
+          } else if (this.dest === 'note') {
+            this.noteChoice()
+          } else {
+            TextInput({ text: this.name, placeholder: $r('app.string.sc_name') })
+              .onChange((v: string) => {
+                this.name = v;
+              })
+              .accessibilityText($r('app.string.sc_name'))
+              .id('scanName')
+            Text(this.dest === 'pdf' ? scanPathLine(this.saveFolder(), this.name) : this.text($r('app.string.sc_new_notebook_hint'), ''))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+              .id('scanPathLine')
+          }
+          if (canRecognize()) {
+            this.recognizeRow()
+          }
+          Row({ space: Spacing.s3 }) {
+            Button($r('app.string.sc_cancel'))
+              .layoutWeight(1)
+              .height(48)
+              .fontColor(this.c().onSurface)
+              .backgroundColor(this.c().surfaceRaised)
+              .border({ width: 1, color: this.c().outline, radius: 12 })
+              .enabled(!this.saving)
+              .onClick(() => {
+                this.saveOpen = false;
+              })
+            Button(this.saveLabel())
+              .layoutWeight(2)
+              .height(48)
+              .fontColor(this.c().onAccent)
+              .backgroundColor(this.c().accent)
+              .borderRadius(12)
+              .enabled(!this.saving && this.problem().length === 0)
+              .onClick(() => {
+                this.save();
+              })
+              .id('scanSaveGo')
+          }
+          .width('100%')
         }
         .width('100%')
+        .padding(Spacing.s6)
       }
       .width('100%')
-      .constraintSize({ maxWidth: 600 })
-      .padding(Spacing.s6)
+      .constraintSize({ maxWidth: 640, maxHeight: '100%' })
+      .scrollBar(BarState.Auto)
       .backgroundColor(this.c().surfaceRaised)
       .borderRadius(24)
     }
@@ -767,6 +813,284 @@ export struct ScanView {
     .padding(Spacing.s6)
     .backgroundColor(this.c().scrim)
     .id('scanSaveSheet')
+  }
+
+  @Builder
+  recognizeRow() {
+    Row() {
+      Column() {
+        Text($r('app.string.sc_recognize')).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onSurface)
+        Text($r('app.string.sc_recognize_sub')).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
+        if (this.recognize) {
+          Text(this.fmt($r('app.string.sc_about_seconds'), ocrSeconds(this.pages.length), 0))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      Toggle({ type: ToggleType.Switch, isOn: this.recognize })
+        .selectedColor(this.c().accent)
+        .accessibilityText($r('app.string.sc_recognize'))
+        .onChange((on: boolean) => {
+          this.recognize = on;
+        })
+        .id('scanRecognize')
+    }
+    .width('100%')
+    .padding(Spacing.s4)
+    .border({ width: 1, color: this.c().outline, radius: 16 })
+  }
+
+  /** "Save PDF", "Create notebook", "Add 4 pages to Physics lab" or "Attach to note". */
+  private saveLabel(): string {
+    if (this.dest === 'pdf') {
+      return this.text($r('app.string.sc_save_pdf'), '');
+    }
+    if (this.dest === 'note') {
+      return this.text($r('app.string.sc_attach'), '');
+    }
+    const t = this.target;
+    if (t === undefined) {
+      return this.text($r('app.string.sc_create_notebook'), '');
+    }
+    try {
+      return getContext(this).resourceManager.getStringSync($r('app.string.sc_add_to').id,
+        this.plural($r('app.plural.sc_pages'), this.pages.length), isolate(t.title));
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /** Save A2: before or after the open page, or at the end, and which page numbers they get. */
+  @Builder
+  insertChoices() {
+    Column({ space: Spacing.s2 }) {
+      Text($r('app.string.sc_insert')).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onSurface)
+      Row({ space: Spacing.s2 }) {
+        ForEach(SCAN_INSERTS, (at: ScanInsert) => {
+          Text(this.insertLabel(at))
+            .fontSize(TypeSize.subhead)
+            .fontWeight(this.insertAt === at ? FontWeights.headline : FontWeight.Medium)
+            .fontColor(this.insertAt === at ? this.c().accent : this.c().onSurface)
+            .backgroundColor(this.insertAt === at ? this.c().accentContainer : this.c().surfaceSunken)
+            .borderRadius(10)
+            .padding({ left: Spacing.s3, right: Spacing.s3, top: 10, bottom: 10 })
+            .constraintSize({ minHeight: 44 })
+            .accessibilityRole(AccessibilityRoleType.RADIO)
+            .accessibilityChecked(this.insertAt === at)
+            .onClick(() => {
+              this.insertAt = at;
+            })
+            .id('scanInsert-' + at)
+        }, (at: ScanInsert) => at)
+      }
+      .width('100%')
+      Text(this.insertHint())
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .id('scanInsertHint')
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  private insertLabel(at: ScanInsert): string {
+    const page = (this.target?.current ?? 0) + 1;
+    if (at === 'before') {
+      return this.fmt($r('app.string.sc_before_page'), page, 0);
+    }
+    if (at === 'after') {
+      return this.fmt($r('app.string.sc_after_page'), page, 0);
+    }
+    return this.text($r('app.string.sc_at_end'), '');
+  }
+
+  /** "They become pages 49 to 52 of Physics lab, with the scan as the paper." */
+  private insertHint(): string {
+    const t = this.target;
+    if (t === undefined) {
+      return '';
+    }
+    const r = insertedRange(this.insertAt, t.current, t.pageCount, this.pages.length);
+    try {
+      const rm = getContext(this).resourceManager;
+      return r[0] === r[1] ? rm.getStringSync($r('app.string.sc_insert_hint_one').id, r[0], isolate(t.title)) :
+        rm.getStringSync($r('app.string.sc_insert_hint').id, r[0], r[1], isolate(t.title));
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /** Save A3: the note (picked from the library), the file name and where the PDF is kept. */
+  @Builder
+  noteChoice() {
+    Column({ space: Spacing.s2 }) {
+      Text($r('app.string.sc_note')).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onSurface)
+      Row({ space: Spacing.s3 }) {
+        InkIcon({ path: IconPaths.note, color: this.c().onSurface, iconSize: 18 })
+        Column() {
+          Text(this.notePath.length > 0 ? isolate(this.noteName) : this.text($r('app.string.sc_pick_note'), ''))
+            .fontSize(TypeSize.body)
+            .fontColor(this.notePath.length > 0 ? this.c().onSurface : this.c().accent)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          if (this.notePath.length > 0) {
+            Text(this.folderLabel(folderOfPath(this.notePath)))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+              .maxLines(1)
+          }
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        InkIcon({ path: IconPaths.chevronRight, color: this.c().onSurfaceMuted, iconSize: 16 })
+      }
+      .width('100%')
+      .constraintSize({ minHeight: 48 })
+      .padding({ left: Spacing.s3, right: Spacing.s3 })
+      .borderRadius(12)
+      .border({ width: 1, color: this.c().outline, radius: 12 })
+      .accessibilityGroup(true)
+      .accessibilityText(this.notePath.length > 0 ? this.noteName : this.text($r('app.string.sc_pick_note'), ''))
+      .onClick(() => this.openPicker())
+      .id('scanPickNote')
+      Text($r('app.string.sc_note_end')).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
+      Text($r('app.string.sc_file_name')).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onSurface)
+        .margin({ top: Spacing.s2 })
+      TextInput({ text: this.name, placeholder: $r('app.string.sc_file_name') })
+        .onChange((v: string) => {
+          this.name = v;
+        })
+        .accessibilityText($r('app.string.sc_file_name'))
+        .id('scanFileName')
+      if (this.notePath.length > 0) {
+        Text(this.text($r('app.string.sc_saved_in'), isolate(this.folderLabel(folderOfPath(this.notePath)))))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .id('scanSavedIn')
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  private folderLabel(folder: string): string {
+    return folder.length > 0 ? folder : this.text($r('app.string.sc_all_notes'), 'All notes');
+  }
+
+  private openPicker(): void {
+    this.noteQuery = '';
+    this.refreshNotes();
+    this.pickerOpen = true;
+  }
+
+  /** The library's notes: by name for a query, else the recently opened ones and those in this folder. */
+  private refreshNotes(): void {
+    const items: LibraryItem[] = [];
+    try {
+      const api = LibraryApi.of(getContext(this));
+      api.quickSwitch(this.noteQuery.trim(), 60).forEach((i: LibraryItem) => items.push(i));
+      if (this.noteQuery.trim().length === 0) {
+        api.list(this.saveFolder(), { field: 'modified', ascending: false, foldersFirst: false })
+          .forEach((i: LibraryItem) => items.push(i));
+      }
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'scan: notes could not be listed');
+    }
+    this.notes = noteChoices(items.map((i: LibraryItem) => i.path), items.map((i: LibraryItem) => i.name),
+      items.map((i: LibraryItem) => `${i.kind}`.toLowerCase()), items.map((i: LibraryItem) => i.encrypted === true),
+      this.noteQuery, 40);
+  }
+
+  /** "Choose a note": a search field and the notes, as a dialog over the save sheet. */
+  @Builder
+  notePicker() {
+    Column() {
+      Column({ space: Spacing.s3 }) {
+        Row({ space: Spacing.s2 }) {
+          Text($r('app.string.sc_pick_note'))
+            .fontSize(TypeSize.headline)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+            .layoutWeight(1)
+          Button({ type: ButtonType.Circle, stateEffect: true }) {
+            InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 20 })
+          }
+          .width(Size.hitTarget)
+          .height(Size.hitTarget)
+          .backgroundColor(Color.Transparent)
+          .accessibilityText($r('app.string.sc_cancel'))
+          .onClick(() => {
+            this.pickerOpen = false;
+          })
+        }
+        .width('100%')
+        TextInput({ text: this.noteQuery, placeholder: $r('app.string.sc_find_note') })
+          .onChange((v: string) => {
+            this.noteQuery = v;
+            this.refreshNotes();
+          })
+          .accessibilityText($r('app.string.sc_find_note'))
+          .id('scanNoteQuery')
+        if (this.notes.length === 0) {
+          Text($r('app.string.sc_no_notes'))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurfaceMuted)
+            .padding(Spacing.s4)
+        }
+        List({ space: 2 }) {
+          ForEach(this.notes, (n: NoteChoice) => {
+            ListItem() {
+              Row({ space: Spacing.s3 }) {
+                InkIcon({ path: IconPaths.note, color: this.c().onSurfaceMuted, iconSize: 18 })
+                Column() {
+                  Text(n.name)
+                    .fontSize(TypeSize.body)
+                    .fontColor(this.c().onSurface)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  Text(this.folderLabel(n.folder))
+                    .fontSize(TypeSize.footnote)
+                    .fontColor(this.c().onSurfaceMuted)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                }
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1)
+              }
+              .width('100%')
+              .constraintSize({ minHeight: 52 })
+              .padding({ left: Spacing.s3, right: Spacing.s3 })
+              .borderRadius(12)
+              .backgroundColor(n.path === this.notePath ? this.c().accentContainer : Color.Transparent)
+              .accessibilityGroup(true)
+              .accessibilityText(n.name)
+              .onClick(() => {
+                this.notePath = n.path;
+                this.noteName = n.name;
+                this.pickerOpen = false;
+              })
+            }
+          }, (n: NoteChoice) => n.path)
+        }
+        .layoutWeight(1)
+        .width('100%')
+        .id('scanNoteList')
+      }
+      .width('100%')
+      .height('80%')
+      .constraintSize({ maxWidth: 520 })
+      .padding(Spacing.s6)
+      .backgroundColor(this.c().surfaceRaised)
+      .borderRadius(24)
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .padding(Spacing.s6)
+    .backgroundColor(this.c().scrim)
+    .id('scanNotePicker')
   }
 
   @Builder

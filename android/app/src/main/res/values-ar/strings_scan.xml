@@ -182,4 +182,6 @@
     </plurals>
     <string name="scan_ocr_failed">توقّف التعرّف على النص. حاول مرة أخرى من المزيد.</string>
     <string name="scan_ocr_context">جارٍ التعرّف</string>
+    <string name="scan_scanner_fallback">تعذّر تشغيل الماسح الضوئي للنظام، لذا تتولّى كاميرا Inkstead المهمة</string>
+    <string name="scan_scanner_waiting">جارٍ تجهيز الماسح الضوئي…</string>
 </resources>

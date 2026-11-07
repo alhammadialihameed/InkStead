@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { common } from '@kit.AbilityKit';
-import { textRecognition } from '@kit.CoreVisionKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { image } from '@kit.ImageKit';
-import { InkLibrary, LibraryItem, OcrInput, Rect, RecognizerInfo, RecognizerWord } from 'libinkstead_ohos.so';
-import { AppSettings } from '../common/AppSettings';
+import { InkLibrary, InkNotebook, LibraryItem, OcrInput, PageSummary } from 'libinkstead_ohos.so';
+import { isolate, lastSegment } from '../common/Format';
 import { appLibrary } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { grayPixels, jpegOf, renderPage, SAVE_MAX } from './ScanImages';
-import { cleanScanName, PdfScanPage, ScanDestination, ScanPage, scanPdf } from './ScanModel';
+import { OCR_ENGINE, PreparedSource, readWords, recognitionLanguages, ScanOcr } from './ScanOcr';
+import {
+  cleanScanName, embedAtEnd, folderOfPath, insertIndex, PdfScanPage, ScanDestination, ScanInsert, ScanPage, scanPdf
+} from './ScanModel';
 
-const ENGINE: RecognizerInfo = { id: 'harmony-vision', version: '1' };
+/** True on devices with the system document scanner (Vision Kit's DocumentScanner). */
+export function canScan(): boolean {
+  return canIUse('SystemCapability.AI.Component.DocScan');
+}
 
 /** A page ready to save: its JPEG, its size, and the picture for text recognition. */
 class Prepared {
@@ -28,27 +33,74 @@ class Prepared {
   }
 }
 
-/** What a scan became: the new PDF or notebook, and the text recognition still to come. */
+/**
+ * The open notebook a scan started in (Capture A3): the pages go into it, before or after the
+ * open page or at the end. [onInserted] runs on the main thread with the first new page.
+ */
+export class ScanNotebookTarget {
+  book: InkNotebook;
+  path: string;
+  title: string;
+  pageCount: number;
+  current: number;
+  onInserted: (firstPageId: string) => void;
+
+  constructor(book: InkNotebook, path: string, title: string, pageCount: number, current: number,
+    onInserted: (firstPageId: string) => void) {
+    this.book = book;
+    this.path = path;
+    this.title = title;
+    this.pageCount = pageCount;
+    this.current = current;
+    this.onInserted = onInserted;
+  }
+}
+
+/** What the scan became. */
+export type SavedKind = 'pdf' | 'notebook' | 'pages' | 'note';
+
+/** What a scan became: the new PDF, notebook or pages, the note it went into, and the recognition still to come. */
 export class SavedScan {
-  item: LibraryItem;
+  kind: SavedKind;
+  /** The new PDF or notebook; for pages, the notebook they went into. */
+  item: LibraryItem | undefined;
+  /** Note attachment: the note the PDF is embedded in. */
+  note: LibraryItem | undefined = undefined;
+  /** Pages: how many went in, and the first of them. */
+  added: number = 0;
+  firstPageId: string = '';
   /** Resolves with the pages recognized; undefined without recognition. */
   recognized: Promise<number> | undefined;
 
-  constructor(item: LibraryItem, recognized: Promise<number> | undefined) {
+  constructor(kind: SavedKind, item: LibraryItem | undefined, recognized: Promise<number> | undefined) {
+    this.kind = kind;
     this.item = item;
     this.recognized = recognized;
   }
 }
 
+/** What the save sheet holds (Save A1 to A3). */
+export class SaveForm {
+  dest: ScanDestination = 'pdf';
+  name: string = '';
+  folder: string = '';
+  recognize: boolean = true;
+  /** Note attachment: the note's library path. */
+  notePath: string = '';
+  /** Notebook pages into the open notebook: where they go. */
+  insertAt: ScanInsert = 'after';
+}
+
 /**
- * Saves the scan (Save A1): a PDF through the core's import, or a new notebook whose pages carry
- * the scans as pictures to write on. With [recognize], Core Vision Kit reads each page afterwards
- * and the core keeps the words next to the file (DOC-13), so library search finds them.
+ * Saves the scan (Save A1 to A3): a PDF through the core's import; a new notebook, or pages in the
+ * open one, with the scans as pictures to write on; or a PDF next to a note, embedded at its end.
+ * With Recognize text, Core Vision Kit reads each page afterwards and the core keeps the words
+ * next to the file (DOC-13), so library search finds them and the reader selects them.
  */
-export async function saveScan(context: common.Context, pages: ScanPage[], dest: ScanDestination, name: string, folder: string,
-  recognize: boolean): Promise<SavedScan> {
-  const stem = cleanScanName(name);
-  if (stem.length === 0) {
+export async function saveScan(context: common.Context, pages: ScanPage[], form: SaveForm,
+  target: ScanNotebookTarget | undefined): Promise<SavedScan> {
+  const stem = cleanScanName(form.name);
+  if (stem.length === 0 && !(form.dest === 'notebook' && target !== undefined)) {
     throw new Error('no name');
   }
   const prepared: Prepared[] = [];
@@ -58,32 +110,55 @@ export async function saveScan(context: common.Context, pages: ScanPage[], dest:
     prepared.push(new Prepared(await jpegOf(pixels), info.size.width, info.size.height, pixels));
   }
   const lib = appLibrary(context);
-  if (dest === 'notebook') {
-    const item = LibraryApi.of(context).createNotebook(folder, stem);
-    const book = lib.openNotebook(item.notebookId ?? '');
-    const srcs: string[] = [];
-    prepared.forEach((p: Prepared, i: number) => {
-      const existing = book.pages();
-      const summary = i === 0 && existing.length > 0 ? existing[0] : book.addPage(i, 'blank');
-      if (i === 0) {
-        book.setTemplate(summary.id, 'blank');
-      }
-      const page = book.openPage(summary.id);
-      const src = book.addAsset(p.jpeg, 'jpg');
-      srcs.push(src);
-      const k = Math.min(summary.width / p.width, summary.height / p.height);
-      const w = p.width * k;
-      const h = p.height * k;
-      page.addObject(scanImage(src, (summary.width - w) / 2, (summary.height - h) / 2, w, h));
-      page.save();
-    });
-    const recognized = recognize ? recognizeAll(lib, prepared, (i: number, p: Prepared): OcrInput => {
-      const input: OcrInput = { path: item.path + '/' + srcs[i], page: 0, unit: 'px', width: p.width, height: p.height, imageWidth: p.width, imageHeight: p.height };
-      return input;
-    }, item.path) : release(prepared);
-    return new SavedScan(item, recognize ? recognized : undefined);
+  const api = LibraryApi.of(context);
+  if (form.dest === 'notebook') {
+    let book: InkNotebook;
+    let path: string;
+    let item: LibraryItem | undefined;
+    let at = 0;
+    if (target !== undefined) {
+      book = target.book;
+      path = target.path;
+      item = api.find(target.path);
+      at = insertIndex(form.insertAt, target.current, target.pageCount);
+    } else {
+      item = api.createNotebook(form.folder, stem);
+      book = lib.openNotebook(item.notebookId ?? '');
+      path = item.path;
+    }
+    const added = addScanPages(book, prepared, at, target === undefined);
+    const recognized = form.recognize ? recognizeAssets(lib, prepared, added.srcs, path) : release(prepared);
+    const saved = new SavedScan(target !== undefined ? 'pages' : 'notebook', item, form.recognize ? recognized : undefined);
+    saved.added = prepared.length;
+    saved.firstPageId = added.first;
+    return saved;
   }
+  const folder = form.dest === 'note' ? folderOfPath(form.notePath) : form.folder;
   const pdfPages = prepared.map((p: Prepared) => new PdfScanPage(p.jpeg, p.width, p.height));
+  const item = importPdf(context, api, pdfPages, stem, folder);
+  let note: LibraryItem | undefined = undefined;
+  if (form.dest === 'note') {
+    // The editor's embed: the PDF next to the note, on a line of its own at the end.
+    const handle = lib.openNote(form.notePath);
+    handle.setText(embedAtEnd(handle.text(), item.path.substring(item.path.lastIndexOf('/') + 1)));
+    handle.save();
+    note = api.find(form.notePath);
+  }
+  let recognized: Promise<number> | undefined = undefined;
+  if (form.recognize) {
+    const source = new PreparedSource(prepared.map((p: Prepared) => p.pixels),
+      pdfPages.map((p: PdfScanPage) => [p.widthPt, p.heightPt]));
+    recognized = ScanOcr.startPrepared(lib, item.path, source);
+  } else {
+    release(prepared);
+  }
+  const saved = new SavedScan(form.dest === 'note' ? 'note' : 'pdf', item, recognized);
+  saved.note = note;
+  return saved;
+}
+
+/** Writes the PDF in the cache and imports it into [folder] (the core keeps the name free). */
+function importPdf(context: common.Context, api: LibraryApi, pages: PdfScanPage[], stem: string, folder: string): LibraryItem {
   const dir = `${context.cacheDir}/scan-out`;
   if (!fs.accessSync(dir)) {
     fs.mkdirSync(dir);
@@ -91,20 +166,52 @@ export async function saveScan(context: common.Context, pages: ScanPage[], dest:
   const path = `${dir}/${stem}.pdf`;
   const file = fs.openSync(path, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
   try {
-    const bytes = scanPdf(pdfPages, stem);
+    const bytes = scanPdf(pages, stem);
     fs.writeSync(file.fd, bytes.buffer);
   } finally {
     fs.closeSync(file);
   }
-  const item = LibraryApi.of(context).importFile(path, folder);
-  fs.unlinkSync(path);
-  const recognized = recognize ? recognizeAll(lib, prepared, (i: number, p: Prepared): OcrInput => {
-    const input: OcrInput = {
-      path: item.path, page: i, unit: 'pt', width: pdfPages[i].widthPt, height: pdfPages[i].heightPt, imageWidth: p.width, imageHeight: p.height
-    };
-    return input;
-  }, item.path) : release(prepared);
-  return new SavedScan(item, recognize ? recognized : undefined);
+  try {
+    return api.importFile(path, folder);
+  } finally {
+    fs.unlinkSync(path);
+  }
+}
+
+class AddedPages {
+  first: string = '';
+  srcs: string[] = [];
+}
+
+/**
+ * One page per scan from [at], each with the scan as a locked picture filling the page, so the
+ * pen writes on it (Capture A3: "You can write on it like any page"). A new notebook's first
+ * page takes the first scan ([reuseFirst]).
+ */
+function addScanPages(book: InkNotebook, prepared: Prepared[], at: number, reuseFirst: boolean): AddedPages {
+  const out = new AddedPages();
+  prepared.forEach((p: Prepared, i: number) => {
+    const existing = book.pages();
+    let summary: PageSummary;
+    if (i === 0 && reuseFirst && existing.length > 0) {
+      summary = existing[0];
+      book.setTemplate(summary.id, 'blank');
+    } else {
+      summary = book.addPage(reuseFirst ? i : at + i, 'blank');
+    }
+    if (i === 0) {
+      out.first = summary.id;
+    }
+    const page = book.openPage(summary.id);
+    const src = book.addAsset(p.jpeg, 'jpg');
+    out.srcs.push(src);
+    const k = Math.min(summary.width / p.width, summary.height / p.height);
+    const w = p.width * k;
+    const h = p.height * k;
+    page.addObject(scanImage(src, (summary.width - w) / 2, (summary.height - h) / 2, w, h));
+    page.save();
+  });
+  return out;
 }
 
 /** A locked picture filling the page: the pen writes on the scan, it does not move it. */
@@ -118,57 +225,54 @@ async function release(prepared: Prepared[]): Promise<number> {
   return 0;
 }
 
-/** Reads every page with Core Vision Kit and stores the words with the core. */
-async function recognizeAll(lib: InkLibrary, prepared: Prepared[], inputOf: (i: number, p: Prepared) => OcrInput,
-  searchPath: string): Promise<number> {
-  const tag = AppSettings.languageTag();
-  const langs: string[] = tag.startsWith('en') ? [tag] : [tag, 'en'];
+/** Reads the pictures on notebook pages with Core Vision Kit; the core keeps the words with each picture. */
+async function recognizeAssets(lib: InkLibrary, prepared: Prepared[], srcs: string[], notebookPath: string): Promise<number> {
+  const langs = recognitionLanguages();
   let done = 0;
   for (let i = 0; i < prepared.length; i++) {
     const p = prepared[i];
     try {
       const words = await readWords(p.pixels);
-      lib.finishOcrPage(inputOf(i, p), grayPixels(p.pixels), ENGINE, words, langs);
+      const input: OcrInput = {
+        path: notebookPath + '/' + srcs[i], page: 0, unit: 'px', width: p.width, height: p.height, imageWidth: p.width, imageHeight: p.height
+      };
+      lib.finishOcrPage(input, grayPixels(p.pixels), OCR_ENGINE, words, langs);
       done++;
     } finally {
       p.pixels.release();
     }
   }
-  lib.refreshSearchSources(searchPath);
+  lib.refreshSearchSources(notebookPath);
   return done;
 }
 
-/** The words of a page, one entry per word of each line, with boxes in picture pixels. */
-async function readWords(pixels: image.PixelMap): Promise<RecognizerWord[]> {
-  const info: textRecognition.VisionInfo = { pixelMap: pixels };
-  const config: textRecognition.TextRecognitionConfiguration = { isDirectionDetectionSupported: false };
-  const result: textRecognition.TextRecognitionResult = await textRecognition.recognizeText(info, config);
-  const out: RecognizerWord[] = [];
-  let line = 0;
-  for (const block of result.blocks) {
-    for (const l of block.lines) {
-      const words = l.words;
-      if (words.length === 0 && l.value.trim().length > 0) {
-        out.push({ text: l.value, alt: [], conf: 0.8, rect: boxOf(l.cornerPoints), line: line });
-      }
-      for (const w of words) {
-        if (w.value.trim().length > 0) {
-          out.push({ text: w.value, alt: [], conf: 0.8, rect: boxOf(w.cornerPoints), line: line });
-        }
-      }
-      line++;
+/** What the toast says after saving (Result A1): "Saved to School as Lab 4 worksheet.pdf" and the like. */
+export function savedMessage(context: common.Context, saved: SavedScan, folder: string): string {
+  const rm = context.resourceManager;
+  try {
+    const where = isolate(folder.length > 0 ? folder : rm.getStringSync($r('app.string.sc_all_notes').id));
+    const item = saved.item;
+    switch (saved.kind) {
+      case 'pdf':
+        return rm.getStringSync($r('app.string.sc_saved_pdf').id, where, isolate(lastSegment(item?.path ?? '')));
+      case 'notebook':
+        return rm.getStringSync($r('app.string.sc_notebook_created').id, isolate(item?.name ?? ''), where);
+      case 'pages':
+        return rm.getStringSync($r('app.string.sc_pages_added').id,
+          rm.getPluralStringValueSync($r('app.plural.sc_pages').id, saved.added), isolate(item?.name ?? ''));
+      default:
+        return rm.getStringSync($r('app.string.sc_attached').id, isolate(saved.note?.name ?? ''));
     }
+  } catch (e) {
+    return '';
   }
-  return out;
 }
 
-function boxOf(points: textRecognition.PixelPoint[]): Rect | undefined {
-  if (points.length === 0) {
-    return undefined;
+/** "Text recognized on 4 pages. Search and selection work now." */
+export function recognizedMessage(context: common.Context, pages: number): string {
+  try {
+    return context.resourceManager.getPluralStringValueSync($r('app.plural.sc_ocr_done').id, pages);
+  } catch (e) {
+    return '';
   }
-  const xs = points.map((p: textRecognition.PixelPoint) => p.x);
-  const ys = points.map((p: textRecognition.PixelPoint) => p.y);
-  const x = Math.min(...xs);
-  const y = Math.min(...ys);
-  return { x: x, y: y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
