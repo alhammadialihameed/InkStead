@@ -378,7 +378,7 @@ Steps:
   again", the hand and pen step (after UI-06), the empty library's quick actions and checklist and the import
   sheet (flow 1), the editor's page headings, notebook info and paper options (flow 2), the Markdown template
   gallery and table and kanban views (flow 3), the task picker, filters and reminders (flow 9), the PDF and ePub
-  reader (flow 4), the recording screens (flow 5), scanning (flow 10, no feature yet), and the HarmonyOS screens
+  reader (flow 4), the recording screens (flow 5), scanning (flow 10, the cameras themselves), and the HarmonyOS screens
   on a device (see "Still open" in the [platform check](design/platform-check.md))
 - [ ] Release
 
