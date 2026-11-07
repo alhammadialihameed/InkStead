@@ -52,5 +52,9 @@ extension CoreLibraryBackend: SourceSearchBackend {
     func refreshSearchSources(_ path: String) {
         library.refreshSearchSources(path: path)
     }
+
+    func pendingPages() -> Int {
+        Int(library.searchPendingPages())
+    }
 }
 #endif

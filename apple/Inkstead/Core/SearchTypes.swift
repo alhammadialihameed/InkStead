@@ -75,6 +75,12 @@ protocol SourceSearchBackend: AnyObject {
     func searchIn(_ path: String, query: String, limit: Int) throws -> InkSearchResults
     /// Call after writing a `.text.json`, `.ocr.json` or `.vtt`.
     func refreshSearchSources(_ path: String)
+    /// Notebook pages with handwriting still waiting for recognition.
+    func pendingPages() -> Int
+}
+
+extension SourceSearchBackend {
+    func pendingPages() -> Int { 0 }
 }
 
 extension InkSearchResults {

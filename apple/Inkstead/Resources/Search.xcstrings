@@ -480,6 +480,29 @@
         }
       }
     },
+    "Handwriting in locked notebooks can’t be found while they are locked." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن العثور على خط اليد في الدفاتر المقفلة ما دامت مقفلة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handwriting in locked notebooks can’t be found while they are locked."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handschrift in vergrendelde schriften is niet te vinden zolang ze vergrendeld zijn."
+          }
+        }
+      }
+    },
     "Handwriting, p. %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -729,6 +752,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PDF, p. %lld"
+          }
+        }
+      }
+    },
+    "Paused while Low Power Mode is on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متوقف مؤقتًا ما دام وضع الطاقة المنخفضة مفعّلًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused while Low Power Mode is on."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gepauzeerd zolang de energiebesparingsmodus aan staat."
+          }
+        }
+      }
+    },
+    "Paused while the iPad cools down." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متوقف مؤقتًا حتى يبرد الـiPad."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused while the iPad cools down."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gepauzeerd tot de iPad is afgekoeld."
+          }
+        }
+      }
+    },
+    "Paused while you record." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متوقف مؤقتًا أثناء التسجيل."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused while you record."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gepauzeerd terwijl je opneemt."
           }
         }
       }
