@@ -240,4 +240,125 @@
         <item quantity="one">%d checked item</item>
         <item quantity="other">%d checked items</item>
     </plurals>
+    <!-- Flow 9 recheck: picker, filter menus, saved views, arriving reminders. -->
+    <string name="kb_in_10_minutes">In 10 minutes</string>
+    <string name="kb_in_1_hour">In 1 hour</string>
+    <string name="kb_tomorrow_9">Tomorrow, 9:00</string>
+    <string name="kb_tomorrow_9_lower">tomorrow, 9:00</string>
+    <string name="kb_missed_body">Your tablet was off when these were due.</string>
+    <string name="kb_open_tasks">Open Tasks</string>
+    <string name="kb_all_later_hour">All later, 1 hour</string>
+    <string name="kb_reminder">Reminder</string>
+    <string name="kb_reminder_today">Reminder, today %1$s</string>
+    <string name="kb_reminder_at">Reminder, %1$s</string>
+    <string name="kb_opened_at_line">Opened at the task on line %1$d</string>
+    <string name="kb_opened_at_task">Opened at the task</string>
+    <string name="kb_reminder_moved">Reminder moved to %1$s</string>
+    <string name="kb_written_to_file">Written to the file as</string>
+    <string name="kb_written_to_todo">Written to todo.txt as</string>
+    <string name="kb_other">Other</string>
+    <string name="kb_never">Never</string>
+    <string name="kb_daily_short">Daily</string>
+    <string name="kb_weekly_short">Weekly</string>
+    <string name="kb_monthly_short">Monthly</string>
+    <string name="kb_custom">Custom</string>
+    <string name="kb_fewer">Fewer</string>
+    <string name="kb_more">More</string>
+    <string name="kb_saved_views">Saved views</string>
+    <string name="kb_all_tasks">All tasks</string>
+    <string name="kb_view_options">View options</string>
+    <string name="kb_rename_view">Rename view</string>
+    <string name="kb_delete_view">Delete view</string>
+    <string name="kb_view_name">Name</string>
+    <string name="kb_view_saved_sidebar">Saved. “%1$s” is now under Tasks in the sidebar</string>
+    <string name="kb_view_saved_menu">Saved. Find “%1$s” under Saved views</string>
+    <string name="kb_notifications_off">Notifications are off for Inkstead</string>
+    <string name="kb_notifications_off_body">Your tasks and dates still work. Reminders will not ring until you allow notifications.</string>
+    <string name="kb_open_settings">Open Settings</string>
+    <string name="kb_source_markdown">Markdown</string>
+    <string name="kb_from_source">From %1$s</string>
+    <string name="kb_show_tasks_from">Show tasks from</string>
+    <string name="kb_tags_and_projects">Tags and projects</string>
+    <string name="kb_priority_named">%1$s priority</string>
+    <string name="kb_n_of_m">%1$d of %2$d</string>
+    <string name="kb_change_sort">Change sort order</string>
+    <string name="kb_remove_filter">Remove filter</string>
+    <string name="kb_nothing_here">Nothing here yet</string>
+    <string name="kb_ticked">Ticked</string>
+    <string name="kb_not_ticked">Not ticked</string>
+    <string name="kb_handwritten_read_as">Handwritten, read as %1$s</string>
+    <string name="kb_handwritten">Handwritten</string>
+    <string name="kb_read_as">Read as “%1$s”</string>
+    <string name="kb_change_date">Change date</string>
+    <string name="kb_file_page">%1$s, p. %2$d</string>
+    <string name="kb_saved_with_page">Saved with page %1$d of %2$s. The ink stays exactly as you wrote it.</string>
+    <string name="kb_saved_with_notebook">Saved with %1$s. The ink stays exactly as you wrote it.</string>
+    <string name="kb_date_reminder_at">%1$s, reminder at %2$s</string>
+    <string name="kb_saved_in">%1$s. Saved in %2$s</string>
+    <string name="kb_what_needs_doing">What needs doing?</string>
+    <string name="kb_icon">Icon</string>
+    <string name="kb_icon_bookmark">Bookmark</string>
+    <string name="kb_icon_flag">Flag</string>
+    <string name="kb_icon_pen">Pen</string>
+    <string name="kb_icon_home">Home</string>
+    <string name="kb_icon_book">Book</string>
+    <string name="kb_shows">Shows</string>
+    <string name="kb_open_only">Open only</string>
+    <string name="kb_with_done">With done tasks</string>
+    <plurals name="kb_missed_reminders">
+        <item quantity="one">%d missed reminder</item>
+        <item quantity="other">%d missed reminders</item>
+    </plurals>
+    <plurals name="kb_moved_to_today">
+        <item quantity="one">Moved %d task to today</item>
+        <item quantity="other">Moved %d tasks to today</item>
+    </plurals>
+    <plurals name="kb_n_sources">
+        <item quantity="one">%d source</item>
+        <item quantity="other">%d sources</item>
+    </plurals>
+    <plurals name="kb_n_folders">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d folders</item>
+    </plurals>
+    <plurals name="kb_n_tags">
+        <item quantity="one">%d tag</item>
+        <item quantity="other">%d tags</item>
+    </plurals>
+    <plurals name="kb_n_priorities">
+        <item quantity="one">%d priority</item>
+        <item quantity="other">%d priorities</item>
+    </plurals>
+    <plurals name="kb_every_days">
+        <item quantity="one">Every day</item>
+        <item quantity="other">Every %d days</item>
+    </plurals>
+    <plurals name="kb_every_weeks">
+        <item quantity="one">Every week</item>
+        <item quantity="other">Every %d weeks</item>
+    </plurals>
+    <plurals name="kb_every_months">
+        <item quantity="one">Every month</item>
+        <item quantity="other">Every %d months</item>
+    </plurals>
+    <plurals name="kb_every_years">
+        <item quantity="one">Every year</item>
+        <item quantity="other">Every %d years</item>
+    </plurals>
+    <plurals name="kb_unit_days">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <plurals name="kb_unit_weeks">
+        <item quantity="one">week</item>
+        <item quantity="other">weeks</item>
+    </plurals>
+    <plurals name="kb_unit_months">
+        <item quantity="one">month</item>
+        <item quantity="other">months</item>
+    </plurals>
+    <plurals name="kb_unit_years">
+        <item quantity="one">year</item>
+        <item quantity="other">years</item>
+    </plurals>
 </resources>

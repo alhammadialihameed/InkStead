@@ -139,6 +139,116 @@ object TaskLine {
         return out.toString()
     }
 
+    private enum class Key { Priority, Recurrence, Start, Scheduled, Due, Reminder }
+
+    private val emojiOf = mapOf(Key.Recurrence to "🔁", Key.Start to "🛫", Key.Scheduled to "⏳", Key.Due to "📅")
+    private val dataviewKeyOf = mapOf(Key.Priority to "priority", Key.Recurrence to "repeat", Key.Start to "start", Key.Scheduled to "scheduled", Key.Due to "due")
+
+    /** Where one field sits in the text after the box, and whether it is written as Dataview. */
+    private class Found(val range: IntRange, val dataview: Boolean)
+
+    private fun find(body: String, key: Key): Found? {
+        if (key == Key.Reminder) return reminderField.find(body)?.let { Found(it.range, false) }
+        dataviewField.findAll(body).firstOrNull { it.groupValues[1] == dataviewKeyOf[key] }?.let { return Found(it.range, true) }
+        return when (key) {
+            Key.Priority -> priorityField.find(body)?.let { Found(it.range, false) }
+            Key.Recurrence -> recurrenceField.find(body)?.let { m ->
+                // The rule runs up to the next field; the spaces before it are not part of it.
+                var end = m.range.last
+                while (end > m.range.first && body[end] == ' ') end--
+                Found(m.range.first..end, false)
+            }
+            else -> dateField.findAll(body).firstOrNull { it.groupValues[1] == emojiOf[key] }?.let { Found(it.range, false) }
+        }
+    }
+
+    private fun render(key: Key, value: String, dataview: Boolean): String = when {
+        key == Key.Reminder -> "(@$value)"
+        dataview -> "[${dataviewKeyOf[key]}:: " + (if (key == Key.Priority) priorityNames[value.toInt() - 1] else value) + "]"
+        key == Key.Priority -> priorities[value.toInt() - 1]
+        else -> "${emojiOf[key]} $value"
+    }
+
+    /**
+     * [line] with [fields] set the way the core's `set_task_fields` does it: a field already there
+     * is rewritten in place and in its own style, a removed one goes with the space before it, a new
+     * one is added at the end (before a block id) in the plugin's order, as Dataview when the line
+     * already has Dataview fields or [dataview] is set. This is the line the picker shows before
+     * the core writes it.
+     */
+    fun setFields(line: String, fields: TaskFields, dataview: Boolean = false): String {
+        val m = taskPrefix.find(line) ?: return line
+        val head = line.substring(0, m.range.last + 1)
+        var body = line.substring(m.range.last + 1)
+        val lineDataview = dataview || dataviewField.containsMatchIn(body)
+        val changes = listOf(
+            Key.Priority to fields.priority.takeIf { it in 1..5 }?.toString(),
+            Key.Recurrence to fields.recurrence?.trim()?.ifEmpty { null },
+            Key.Start to fields.start?.trim()?.ifEmpty { null },
+            Key.Scheduled to fields.scheduled?.trim()?.ifEmpty { null },
+            Key.Due to fields.due?.trim()?.ifEmpty { null },
+            Key.Reminder to fields.reminder?.trim()?.ifEmpty { null },
+        )
+        val edits = ArrayList<Pair<IntRange, String>>()
+        val appended = ArrayList<String>()
+        for ((key, value) in changes) {
+            val found = find(body, key)
+            when {
+                found != null && value != null -> {
+                    val text = render(key, value, found.dataview)
+                    if (body.substring(found.range) != text) edits += found.range to text
+                }
+                found != null -> {
+                    var start = found.range.first
+                    while (start > 0 && body[start - 1] == ' ') start--
+                    var end = found.range.last
+                    if (start == 0) while (end + 1 < body.length && body[end + 1] == ' ') end++
+                    edits += (start..end) to ""
+                }
+                value != null -> appended += render(key, value, lineDataview)
+            }
+        }
+        for ((range, text) in edits.sortedByDescending { it.first.first }) body = body.replaceRange(range, text)
+        if (appended.isNotEmpty()) {
+            val trimmed = body.trimEnd()
+            val block = Regex(" \\^[A-Za-z0-9-]+$").find(trimmed)
+            val (front, tail) = if (block != null) trimmed.substring(0, block.range.first) to body.substring(block.range.first) else trimmed to body.substring(trimmed.length)
+            val sb = StringBuilder(front)
+            for (t in appended) {
+                if (sb.isNotEmpty() && !sb.endsWith(" ")) sb.append(' ')
+                sb.append(t)
+            }
+            body = sb.append(tail).toString()
+        }
+        return head + body
+    }
+
+    /**
+     * A todo.txt line with [fields] set as the core writes it: `due:`, `t:`, `rec:` and `rem:` at
+     * the end, the priority as `(A)` in front.
+     */
+    fun setTodoFields(line: String, fields: TaskFields): String {
+        val t = TodoTxt.parseLine(line, 0)
+        val words = t.body.split(' ').filter { w -> !(w.contains(':') && w.substringBefore(':') in setOf("due", "t", "rec", "rem")) }.toMutableList()
+        while (words.lastOrNull()?.isEmpty() == true) words.removeAt(words.size - 1)
+        fields.due?.trim()?.ifEmpty { null }?.let { words += "due:$it" }
+        (fields.start ?: fields.scheduled)?.trim()?.ifEmpty { null }?.let { words += "t:$it" }
+        fields.recurrence?.trim()?.ifEmpty { null }?.let { words += "rec:" + it.replace(" ", "") }
+        fields.reminder?.trim()?.ifEmpty { null }?.let { r ->
+            val parts = r.split(' ').filter { it.isNotEmpty() }
+            words += if (parts.size > 1) "rem:${parts[0]}T${parts[1]}" else "rem:${parts[0]}"
+        }
+        val out = StringBuilder()
+        if (t.done) {
+            out.append("x ")
+            t.completionDate?.let { out.append(it).append(' ') }
+        } else if (fields.priority in 1..5) {
+            out.append('(').append('A' + fields.priority - 1).append(") ")
+        }
+        t.creationDate?.let { out.append(it).append(' ') }
+        return out.append(words.joinToString(" ")).toString()
+    }
+
     /** Checks or unchecks; checking adds `✅ today`, unchecking removes the done date. */
     fun setDone(line: String, done: Boolean, today: String, dataview: Boolean = false): String {
         val p = parse(line) ?: return line

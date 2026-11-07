@@ -240,4 +240,125 @@
         <item quantity="one">%d afgevinkt item</item>
         <item quantity="other">%d afgevinkte items</item>
     </plurals>
+    <!-- Flow 9 recheck: picker, filter menus, saved views, arriving reminders. -->
+    <string name="kb_in_10_minutes">Over 10 minuten</string>
+    <string name="kb_in_1_hour">Over 1 uur</string>
+    <string name="kb_tomorrow_9">Morgen, 9:00</string>
+    <string name="kb_tomorrow_9_lower">morgen, 9:00</string>
+    <string name="kb_missed_body">Je tablet stond uit toen deze aan de beurt waren.</string>
+    <string name="kb_open_tasks">Taken openen</string>
+    <string name="kb_all_later_hour">Alle later, 1 uur</string>
+    <string name="kb_reminder">Herinnering</string>
+    <string name="kb_reminder_today">Herinnering, vandaag %1$s</string>
+    <string name="kb_reminder_at">Herinnering, %1$s</string>
+    <string name="kb_opened_at_line">Geopend bij de taak op regel %1$d</string>
+    <string name="kb_opened_at_task">Geopend bij de taak</string>
+    <string name="kb_reminder_moved">Herinnering verzet naar %1$s</string>
+    <string name="kb_written_to_file">Zo komt het in het bestand</string>
+    <string name="kb_written_to_todo">Zo komt het in todo.txt</string>
+    <string name="kb_other">Anders</string>
+    <string name="kb_never">Nooit</string>
+    <string name="kb_daily_short">Dagelijks</string>
+    <string name="kb_weekly_short">Wekelijks</string>
+    <string name="kb_monthly_short">Maandelijks</string>
+    <string name="kb_custom">Aangepast</string>
+    <string name="kb_fewer">Minder</string>
+    <string name="kb_more">Meer</string>
+    <string name="kb_saved_views">Bewaarde weergaven</string>
+    <string name="kb_all_tasks">Alle taken</string>
+    <string name="kb_view_options">Weergaveopties</string>
+    <string name="kb_rename_view">Weergave hernoemen</string>
+    <string name="kb_delete_view">Weergave verwijderen</string>
+    <string name="kb_view_name">Naam</string>
+    <string name="kb_view_saved_sidebar">Bewaard. „%1$s” staat nu onder Taken in de zijbalk</string>
+    <string name="kb_view_saved_menu">Bewaard. „%1$s” staat onder Bewaarde weergaven</string>
+    <string name="kb_notifications_off">Meldingen staan uit voor Inkstead</string>
+    <string name="kb_notifications_off_body">Je taken en datums werken nog. Herinneringen gaan pas af als je meldingen toestaat.</string>
+    <string name="kb_open_settings">Instellingen openen</string>
+    <string name="kb_source_markdown">Markdown</string>
+    <string name="kb_from_source">Uit %1$s</string>
+    <string name="kb_show_tasks_from">Taken tonen uit</string>
+    <string name="kb_tags_and_projects">Tags en projecten</string>
+    <string name="kb_priority_named">Prioriteit %1$s</string>
+    <string name="kb_n_of_m">%1$d van %2$d</string>
+    <string name="kb_change_sort">Sortering wijzigen</string>
+    <string name="kb_remove_filter">Filter verwijderen</string>
+    <string name="kb_nothing_here">Nog niets</string>
+    <string name="kb_ticked">Aangevinkt</string>
+    <string name="kb_not_ticked">Niet aangevinkt</string>
+    <string name="kb_handwritten_read_as">Handgeschreven, gelezen als %1$s</string>
+    <string name="kb_handwritten">Handgeschreven</string>
+    <string name="kb_read_as">Gelezen als „%1$s”</string>
+    <string name="kb_change_date">Datum wijzigen</string>
+    <string name="kb_file_page">%1$s, p. %2$d</string>
+    <string name="kb_saved_with_page">Bewaard bij pagina %1$d van %2$s. De inkt blijft precies zoals je hem schreef.</string>
+    <string name="kb_saved_with_notebook">Bewaard bij %1$s. De inkt blijft precies zoals je hem schreef.</string>
+    <string name="kb_date_reminder_at">%1$s, herinnering om %2$s</string>
+    <string name="kb_saved_in">%1$s. Bewaard in %2$s</string>
+    <string name="kb_what_needs_doing">Wat moet er gebeuren?</string>
+    <string name="kb_icon">Pictogram</string>
+    <string name="kb_icon_bookmark">Bladwijzer</string>
+    <string name="kb_icon_flag">Vlag</string>
+    <string name="kb_icon_pen">Pen</string>
+    <string name="kb_icon_home">Huis</string>
+    <string name="kb_icon_book">Boek</string>
+    <string name="kb_shows">Toont</string>
+    <string name="kb_open_only">Alleen open</string>
+    <string name="kb_with_done">Met afgevinkte taken</string>
+    <plurals name="kb_missed_reminders">
+        <item quantity="one">%d gemiste herinnering</item>
+        <item quantity="other">%d gemiste herinneringen</item>
+    </plurals>
+    <plurals name="kb_moved_to_today">
+        <item quantity="one">%d taak naar vandaag</item>
+        <item quantity="other">%d taken naar vandaag</item>
+    </plurals>
+    <plurals name="kb_n_sources">
+        <item quantity="one">%d bron</item>
+        <item quantity="other">%d bronnen</item>
+    </plurals>
+    <plurals name="kb_n_folders">
+        <item quantity="one">%d map</item>
+        <item quantity="other">%d mappen</item>
+    </plurals>
+    <plurals name="kb_n_tags">
+        <item quantity="one">%d tag</item>
+        <item quantity="other">%d tags</item>
+    </plurals>
+    <plurals name="kb_n_priorities">
+        <item quantity="one">%d prioriteit</item>
+        <item quantity="other">%d prioriteiten</item>
+    </plurals>
+    <plurals name="kb_every_days">
+        <item quantity="one">Elke dag</item>
+        <item quantity="other">Elke %d dagen</item>
+    </plurals>
+    <plurals name="kb_every_weeks">
+        <item quantity="one">Elke week</item>
+        <item quantity="other">Elke %d weken</item>
+    </plurals>
+    <plurals name="kb_every_months">
+        <item quantity="one">Elke maand</item>
+        <item quantity="other">Elke %d maanden</item>
+    </plurals>
+    <plurals name="kb_every_years">
+        <item quantity="one">Elk jaar</item>
+        <item quantity="other">Elke %d jaar</item>
+    </plurals>
+    <plurals name="kb_unit_days">
+        <item quantity="one">dag</item>
+        <item quantity="other">dagen</item>
+    </plurals>
+    <plurals name="kb_unit_weeks">
+        <item quantity="one">week</item>
+        <item quantity="other">weken</item>
+    </plurals>
+    <plurals name="kb_unit_months">
+        <item quantity="one">maand</item>
+        <item quantity="other">maanden</item>
+    </plurals>
+    <plurals name="kb_unit_years">
+        <item quantity="one">jaar</item>
+        <item quantity="other">jaar</item>
+    </plurals>
 </resources>

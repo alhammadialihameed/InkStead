@@ -58,7 +58,11 @@ import java.util.concurrent.TimeUnit
  * at a time. A daily job and the receiver (boot, clock and time zone changes) schedule again.
  * What is scheduled is kept in app-private storage, so old alarms can be cancelled.
  *
- * The notification has Done and Later. Later moves the reminder an hour on.
+ * The notification has Done and Later (flow 9, Notify A1): Done checks the task off in its file;
+ * Later turns the notification into its three choices (in 10 minutes, in 1 hour, tomorrow at
+ * 9:00), and the one picked is written into the file. Reminders that never rang, because the
+ * tablet was off, come as one "N missed reminders" summary (Notify A2). Tapping a reminder opens
+ * the task, with the reminder's bar over it (Notify A4, [ArrivedReminder]).
  */
 object Reminders {
     const val CHANNEL = "inkstead.reminders"
@@ -67,16 +71,23 @@ object Reminders {
     private const val STATE = "reminders-state.json"
     private const val WINDOW_MS = 10 * 60 * 1000L
     const val LATER_MS = 60 * 60 * 1000L
+    private const val SUMMARY_ID = 0x3FFFFFFF + 1
 
     const val ACTION_FIRE = "org.inkstead.app.reminder.FIRE"
     const val ACTION_DONE = "org.inkstead.app.reminder.DONE"
     const val ACTION_LATER = "org.inkstead.app.reminder.LATER"
+    const val ACTION_SNOOZE = "org.inkstead.app.reminder.SNOOZE"
+    const val ACTION_ALL_LATER = "org.inkstead.app.reminder.ALL_LATER"
     const val EXTRA_ID = "id"
     const val EXTRA_TASK = "task"
     const val EXTRA_TITLE = "title"
     const val EXTRA_BODY = "body"
     const val EXTRA_PATH = "path"
     const val EXTRA_LINE = "line"
+    const val EXTRA_AT = "at"
+    const val EXTRA_LATER = "later"
+    const val EXTRA_TASKS = "tasks"
+    const val EXTRA_IDS = "ids"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
@@ -106,22 +117,30 @@ object Reminders {
         manager.createNotificationChannel(channel)
     }
 
-    /** Cancels the old alarms and sets one for each coming reminder. */
+    /** True when reminders can ring: the app may post notifications (flow 9, Notify A3). */
+    fun notificationsOn(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+    /**
+     * Shows the reminders that were due while nothing could ring them, cancels the old alarms and
+     * sets one for each coming reminder.
+     */
     suspend fun scheduleNow(context: Context) = lock.withLock {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return@withLock
         val stateFile = File(context.filesDir, STATE)
         val old = readState(stateFile)
-        for (code in old) alarms.cancel(firePending(context, code, null))
+        for (code in old.codes) alarms.cancel(firePending(context, code, null))
         val settings = KnowledgeSettings.forApp(context)
+        val now = System.currentTimeMillis()
         if (!settings.bool(KnowledgeSettings.REMIND_HERE)) {
-            writeState(stateFile, emptyList())
+            writeState(stateFile, State(emptyList(), now, emptySet()))
             return@withLock
         }
         val repository = InkRepository.sharedOrNull() ?: InkRepository.shared(context)
-        val now = System.currentTimeMillis()
-        val due = runCatching { KnowledgeBridge.library(repository.library).reminders(now, MAX_SCHEDULED) }.getOrDefault(emptyList())
-            .filter { it.fireAtMs > now - 60_000 }
-            .take(MAX_SCHEDULED)
+        val library = KnowledgeBridge.library(repository.library)
+        val since = if (old.lastRunMs > 0) minOf(old.lastRunMs, now) else now
+        val listed = runCatching { library.reminders(since, MAX_SCHEDULED) }.getOrDefault(emptyList())
+        val missed = MissedReminders.pick(listed, old.lastRunMs, now, old.shown + shownSince(context))
+        val due = listed.filter { it.fireAtMs > now - MissedReminders.GRACE_MS }.take(MAX_SCHEDULED)
         val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
         val codes = ArrayList<Int>()
         for (r in due) {
@@ -135,7 +154,14 @@ object Reminders {
             }
             codes += code
         }
-        writeState(stateFile, codes)
+        // Reminders shown from now on count against the next run.
+        writeState(stateFile, State(codes, now, emptySet()))
+        clearShown(context)
+        when (MissedReminders.kind(missed)) {
+            MissedReminders.Kind.One -> show(context, intentOf(context, missed[0]))
+            MissedReminders.Kind.Summary -> showMissed(context, missed)
+            MissedReminders.Kind.None -> Unit
+        }
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             WORK,
             ExistingPeriodicWorkPolicy.KEEP,
@@ -146,74 +172,180 @@ object Reminders {
     /** A stable request code per reminder id. */
     internal fun requestCode(id: String): Int = id.hashCode() and 0x3FFFFFFF
 
+    private fun intentOf(context: Context, r: Reminder): Intent =
+        Intent(context, ReminderReceiver::class.java).setAction(ACTION_FIRE)
+            .putExtra(EXTRA_ID, r.id)
+            .putExtra(EXTRA_TASK, r.taskId)
+            .putExtra(EXTRA_TITLE, r.title)
+            .putExtra(EXTRA_BODY, r.body)
+            .putExtra(EXTRA_PATH, r.path)
+            .putExtra(EXTRA_LINE, r.line)
+            .putExtra(EXTRA_AT, r.fireAtMs)
+
     private fun firePending(context: Context, code: Int, r: Reminder?): PendingIntent {
-        val intent = Intent(context, ReminderReceiver::class.java).setAction(ACTION_FIRE)
-        if (r != null) {
-            intent.putExtra(EXTRA_ID, r.id)
-                .putExtra(EXTRA_TASK, r.taskId)
-                .putExtra(EXTRA_TITLE, r.title)
-                .putExtra(EXTRA_BODY, r.body)
-                .putExtra(EXTRA_PATH, r.path)
-                .putExtra(EXTRA_LINE, r.line)
-        }
+        val intent = if (r != null) intentOf(context, r) else Intent(context, ReminderReceiver::class.java).setAction(ACTION_FIRE)
         return PendingIntent.getBroadcast(context, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    private fun readState(file: File): List<Int> = runCatching {
-        val a = JSONObject(file.readText()).getJSONArray("codes")
-        (0 until a.length()).map { a.getInt(it) }
-    }.getOrDefault(emptyList())
+    private class State(val codes: List<Int>, val lastRunMs: Long, val shown: Set<String>)
 
-    private fun writeState(file: File, codes: List<Int>) {
+    private fun readState(file: File): State = runCatching {
+        val o = JSONObject(file.readText())
+        val a = o.getJSONArray("codes")
+        State((0 until a.length()).map { a.getInt(it) }, o.optLong("lastRun"), emptySet())
+    }.getOrDefault(State(emptyList(), 0L, emptySet()))
+
+    private fun writeState(file: File, state: State) {
         runCatching {
             val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(JSONObject().put("codes", JSONArray(codes)).toString())
+            tmp.writeText(JSONObject().put("codes", JSONArray(state.codes)).put("lastRun", state.lastRunMs).toString())
             tmp.renameTo(file)
         }
     }
 
+    private const val SHOWN = "reminders-shown.json"
+
+    /** The reminders shown since the last scheduling run, so they don't count as missed. */
+    @Synchronized
+    private fun markShown(context: Context, id: String) {
+        val file = File(context.filesDir, SHOWN)
+        val a = runCatching { JSONArray(file.readText()) }.getOrDefault(JSONArray())
+        a.put(id)
+        runCatching { file.writeText(a.toString()) }
+    }
+
+    @Synchronized
+    private fun shownSince(context: Context): Set<String> = runCatching {
+        val a = JSONArray(File(context.filesDir, SHOWN).readText())
+        (0 until a.length()).map { a.getString(it) }.toSet()
+    }.getOrDefault(emptySet())
+
+    @Synchronized
+    private fun clearShown(context: Context) {
+        File(context.filesDir, SHOWN).delete()
+    }
+
+    private fun canNotify(context: Context): Boolean =
+        !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+
+    /** Opens the task: its note or file at the line, with the reminder's bar (Notify A4). */
+    private fun openPending(context: Context, code: Int, intent: Intent): PendingIntent {
+        val path = intent.getStringExtra(EXTRA_PATH).orEmpty()
+        val line = intent.getIntExtra(EXTRA_LINE, -1).takeIf { it >= 0 }
+        val open = Intent(context, KnowledgeLinkActivity::class.java)
+            .setAction(Intent.ACTION_VIEW)
+            .setData(Uri.parse(KnowledgeRoutes.openLink(path, line)))
+            .putExtra(EXTRA_ID, intent.getStringExtra(EXTRA_ID))
+            .putExtra(EXTRA_TASK, intent.getStringExtra(EXTRA_TASK))
+            .putExtra(EXTRA_TITLE, intent.getStringExtra(EXTRA_TITLE))
+            .putExtra(EXTRA_PATH, path)
+            .putExtra(EXTRA_LINE, line ?: -1)
+            .putExtra(EXTRA_AT, intent.getLongExtra(EXTRA_AT, 0L))
+        return PendingIntent.getActivity(context, code, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    private fun actionPending(context: Context, code: Int, action: String, intent: Intent, later: TaskDates.Later? = null): PendingIntent {
+        val i = Intent(context, ReminderReceiver::class.java).setAction(action).putExtras(intent)
+        if (later != null) i.putExtra(EXTRA_LATER, later.name)
+        // One request code per button, so the three Later choices keep their own extras.
+        val sub = when (action) {
+            ACTION_DONE -> 1
+            ACTION_LATER -> 2
+            else -> 3 + (later?.ordinal ?: 0)
+        }
+        return PendingIntent.getBroadcast(context, code * 8 + sub, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
     /** Shows the notification for a reminder that fired; in focus mode it waits (LRN-10). */
     fun show(context: Context, intent: Intent) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
+        if (!canNotify(context)) return
         if (org.inkstead.app.study.FocusMode.holding(context)) {
             hold(context, intent)
             return
         }
         ensureChannel(context)
         val id = intent.getStringExtra(EXTRA_ID) ?: return
+        markShown(context, id)
         val code = requestCode(id)
-        val path = intent.getStringExtra(EXTRA_PATH).orEmpty()
-        val line = intent.getIntExtra(EXTRA_LINE, -1).takeIf { it >= 0 }
-        val open = PendingIntent.getActivity(
-            context,
-            code,
-            Intent(context, KnowledgeLinkActivity::class.java)
-                .setAction(Intent.ACTION_VIEW)
-                .setData(Uri.parse(KnowledgeRoutes.openLink(path, line))),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        fun action(action: String) = PendingIntent.getBroadcast(
-            context,
-            code,
-            Intent(context, ReminderReceiver::class.java).setAction(action).putExtras(intent),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val notification = NotificationCompat.Builder(context, CHANNEL)
+        val notification = base(context, code, intent)
+            .addAction(R.drawable.ic_check, context.getString(R.string.kb_task_done), actionPending(context, code, ACTION_DONE, intent))
+            .addAction(R.drawable.ic_kb_clock, context.getString(R.string.kb_later), actionPending(context, code, ACTION_LATER, intent))
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(code, notification) }
+    }
+
+    private fun base(context: Context, code: Int, intent: Intent): NotificationCompat.Builder =
+        NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_kb_bell)
             .setContentTitle(intent.getStringExtra(EXTRA_TITLE))
             .setContentText(intent.getStringExtra(EXTRA_BODY))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
-            .setContentIntent(open)
-            .addAction(R.drawable.ic_check, context.getString(R.string.kb_task_done), action(ACTION_DONE))
-            .addAction(R.drawable.ic_kb_clock, context.getString(R.string.kb_later), action(ACTION_LATER))
+            .setContentIntent(openPending(context, code, intent))
+
+    /** Later (Notify A1): the same notification, now with its three choices, without ringing again. */
+    private fun showLater(context: Context, intent: Intent) {
+        if (!canNotify(context)) return
+        val id = intent.getStringExtra(EXTRA_ID) ?: return
+        val code = requestCode(id)
+        val notification = base(context, code, intent)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .addAction(R.drawable.ic_kb_clock, context.getString(R.string.kb_in_10_minutes), actionPending(context, code, ACTION_SNOOZE, intent, TaskDates.Later.Minutes10))
+            .addAction(R.drawable.ic_kb_clock, context.getString(R.string.kb_in_1_hour), actionPending(context, code, ACTION_SNOOZE, intent, TaskDates.Later.Hour1))
+            .addAction(R.drawable.ic_kb_clock, context.getString(R.string.kb_tomorrow_9), actionPending(context, code, ACTION_SNOOZE, intent, TaskDates.Later.Tomorrow9))
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(code, notification) }
+    }
+
+    /**
+     * Several reminders that never rang (Notify A2): one notification, "3 missed reminders",
+     * a line for each with its time, Open Tasks and "All later, 1 hour". Android shows no buttons
+     * per line, so each is checked off from Tasks; one notification per reminder would bury the
+     * summary (a group's summary is not shown once its members are).
+     */
+    private fun showMissed(context: Context, missed: List<Reminder>) {
+        if (!canNotify(context)) return
+        ensureChannel(context)
+        val manager = NotificationManagerCompat.from(context)
+        missed.forEach { markShown(context, it.id) }
+        val title = context.resources.getQuantityString(R.plurals.kb_missed_reminders, missed.size, missed.size)
+        val body = context.getString(R.string.kb_missed_body)
+        val style = NotificationCompat.InboxStyle().setBigContentTitle(title).setSummaryText(body)
+        val zone = java.time.ZoneId.systemDefault()
+        missed.take(6).forEach { r ->
+            val at = java.time.Instant.ofEpochMilli(r.fireAtMs).atZone(zone).toLocalTime()
+            style.addLine(r.title + " · " + TaskDates.clock(at))
+        }
+        val tasks = PendingIntent.getActivity(
+            context,
+            SUMMARY_ID,
+            Intent(context, KnowledgeLinkActivity::class.java).setAction(Intent.ACTION_VIEW).setData(Uri.parse("inkstead://tasks")),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val allLater = PendingIntent.getBroadcast(
+            context,
+            SUMMARY_ID,
+            Intent(context, ReminderReceiver::class.java).setAction(ACTION_ALL_LATER)
+                .putExtra(EXTRA_TASKS, missed.map { it.taskId }.toTypedArray())
+                .putExtra(EXTRA_IDS, missed.map { it.id }.toTypedArray()),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val summary = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_kb_bell)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(style)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(tasks)
+            .addAction(R.drawable.ic_tasks, context.getString(R.string.kb_open_tasks), tasks)
+            .addAction(R.drawable.ic_kb_clock, context.getString(R.string.kb_all_later_hour), allLater)
+            .build()
+        runCatching { manager.notify(SUMMARY_ID, summary) }
     }
 
     private const val HELD = "held-reminders.json"
@@ -227,6 +359,7 @@ object Reminders {
         val item = JSONObject()
         for (key in heldKeys) item.put(key, intent.getStringExtra(key).orEmpty())
         item.put(EXTRA_LINE, intent.getIntExtra(EXTRA_LINE, -1))
+        item.put(EXTRA_AT, intent.getLongExtra(EXTRA_AT, 0L))
         held.put(item)
         runCatching { file.writeText(held.toString()) }
     }
@@ -243,25 +376,55 @@ object Reminders {
             val intent = Intent(context, ReminderReceiver::class.java).setAction(ACTION_FIRE)
             for (key in heldKeys) intent.putExtra(key, item.optString(key))
             intent.putExtra(EXTRA_LINE, item.optInt(EXTRA_LINE, -1))
+            intent.putExtra(EXTRA_AT, item.optLong(EXTRA_AT, 0L))
             show(context, intent)
         }
     }
 
-    /** Done or Later from the notification. */
-    suspend fun act(context: Context, intent: Intent) {
-        val id = intent.getStringExtra(EXTRA_ID) ?: return
-        val task = intent.getStringExtra(EXTRA_TASK) ?: return
-        NotificationManagerCompat.from(context).cancel(requestCode(id))
+    /** Checks a task off in its file (Done, here or in the notification). */
+    suspend fun done(context: Context, task: String) {
         val repository = InkRepository.sharedOrNull() ?: InkRepository.shared(context)
-        val library = KnowledgeBridge.library(repository.library)
-        runCatching {
-            when (intent.action) {
-                ACTION_DONE -> library.setTaskDone(task, true)
-                ACTION_LATER -> library.snoozeTask(task, System.currentTimeMillis() + LATER_MS)
-            }
-        }
+        runCatching { KnowledgeBridge.library(repository.library).setTaskDone(task, true) }
         repository.changed()
         scheduleNow(context)
+    }
+
+    /** Writes the new reminder time into the task's file (Later). */
+    suspend fun snooze(context: Context, task: String, later: TaskDates.Later) {
+        val at = TaskDates.laterTime(java.time.LocalDateTime.now(), later).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val repository = InkRepository.sharedOrNull() ?: InkRepository.shared(context)
+        runCatching { KnowledgeBridge.library(repository.library).snoozeTask(task, at) }
+        repository.changed()
+        scheduleNow(context)
+    }
+
+    /** Done, Later and its choices, and "All later" from the notifications. */
+    suspend fun act(context: Context, intent: Intent) {
+        val manager = NotificationManagerCompat.from(context)
+        when (intent.action) {
+            ACTION_LATER -> showLater(context, intent)
+            ACTION_ALL_LATER -> {
+                manager.cancel(SUMMARY_ID)
+                intent.getStringArrayExtra(EXTRA_IDS)?.forEach { manager.cancel(requestCode(it)) }
+                val repository = InkRepository.sharedOrNull() ?: InkRepository.shared(context)
+                val library = KnowledgeBridge.library(repository.library)
+                val at = System.currentTimeMillis() + LATER_MS
+                intent.getStringArrayExtra(EXTRA_TASKS)?.forEach { runCatching { library.snoozeTask(it, at) } }
+                repository.changed()
+                scheduleNow(context)
+            }
+            ACTION_DONE, ACTION_SNOOZE -> {
+                val id = intent.getStringExtra(EXTRA_ID) ?: return
+                val task = intent.getStringExtra(EXTRA_TASK) ?: return
+                manager.cancel(requestCode(id))
+                if (intent.action == ACTION_DONE) {
+                    done(context, task)
+                } else {
+                    val later = runCatching { TaskDates.Later.valueOf(intent.getStringExtra(EXTRA_LATER).orEmpty()) }.getOrDefault(TaskDates.Later.Hour1)
+                    snooze(context, task, later)
+                }
+            }
+        }
     }
 }
 
@@ -271,7 +434,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val app = context.applicationContext
         when (intent.action) {
             Reminders.ACTION_FIRE -> Reminders.show(app, intent)
-            Reminders.ACTION_DONE, Reminders.ACTION_LATER -> {
+            Reminders.ACTION_DONE, Reminders.ACTION_LATER, Reminders.ACTION_SNOOZE, Reminders.ACTION_ALL_LATER -> {
                 val pending = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {
                     try {

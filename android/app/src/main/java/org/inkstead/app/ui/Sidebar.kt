@@ -147,7 +147,37 @@ fun ColumnScope.Sidebar(
         if (onOpenLibraries != null) LibrariesBlock(repository, onOpenLibraries, onShareLibrary)
         SidebarItem(SidebarDestination.VoiceNotes, place, onPlace)
         SidebarItem(SidebarDestination.Study, place, onPlace)
-        SidebarItem(SidebarDestination.Tasks, place, onPlace)
+        // Flow 9: Tasks with its open count, and the saved views under it with theirs.
+        val tasksContext = androidx.compose.ui.platform.LocalContext.current
+        LaunchedEffect(repository.revision) {
+            org.inkstead.app.tasks.TaskViews.load(tasksContext)
+            org.inkstead.app.tasks.TaskViews.refresh(repository)
+        }
+        val views = org.inkstead.app.tasks.TaskViews
+        DrawerRow(
+            label = stringResource(SidebarDestination.Tasks.label),
+            icon = SidebarDestination.Tasks.icon,
+            selected = place == Place.Tasks && views.current == null,
+            onClick = {
+                views.current = null
+                views.resets++
+                onPlace(Place.Tasks)
+            },
+            badge = views.openCount?.takeIf { it > 0 }?.toString(),
+        )
+        views.saved.forEach { v ->
+            DrawerRow(
+                label = v.name,
+                icon = views.iconRes(v.icon),
+                selected = place == Place.Tasks && views.current == v.name,
+                onClick = {
+                    views.current = v.name
+                    onPlace(Place.Tasks)
+                },
+                badge = views.counts[v.name]?.toString(),
+                modifier = Modifier.padding(start = Spacing.s6).testTag("savedView-${v.name}"),
+            )
+        }
         org.inkstead.app.knowledge.KnowledgeSidebarEntries(place, onPlace)
         SidebarItem(SidebarDestination.Trash, place, onPlace, badge = trashCount.takeIf { it > 0 }?.toString())
     }

@@ -58,7 +58,7 @@ class TaskGroupsTest {
     fun savedViewsRoundTrip() {
         val views = listOf(
             TaskGroups.SavedView("Work", TaskFilter(folders = listOf("Work"), tags = listOf("#urgent"), priorities = listOf(1, 2), query = "call \"Sam\"")),
-            TaskGroups.SavedView("All", TaskFilter(includeDone = true), source = "todotxt"),
+            TaskGroups.SavedView("All", TaskFilter(includeDone = true), sources = listOf("todotxt", "notebook"), icon = "flag"),
         )
         assertEquals(views, TaskGroups.decode(TaskGroups.encode(views)))
     }

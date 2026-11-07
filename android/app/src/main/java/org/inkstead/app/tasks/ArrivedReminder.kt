@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.tasks
+
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.inkstead.app.R
+import org.inkstead.app.design.InkDropdownMenu
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/**
+ * The reminder the app was opened from (flow 9, Notify A4): the bar over the opened task says
+ * which reminder it was and where, with Done, Later and Tasks. Set when a reminder's notification
+ * is tapped; the bar goes when one of them is used or it is closed.
+ */
+object ArrivedReminder {
+    data class Arrival(val task: String, val title: String, val path: String, val line: Int?, val atMs: Long)
+
+    var current by mutableStateOf<Arrival?>(null)
+
+    /** Takes the reminder from the notification's open intent, if it came from one. */
+    fun take(intent: Intent?) {
+        val task = intent?.getStringExtra(Reminders.EXTRA_TASK) ?: return
+        current = Arrival(
+            task = task,
+            title = intent.getStringExtra(Reminders.EXTRA_TITLE).orEmpty(),
+            path = intent.getStringExtra(Reminders.EXTRA_PATH).orEmpty(),
+            line = intent.getIntExtra(Reminders.EXTRA_LINE, -1).takeIf { it >= 0 },
+            atMs = intent.getLongExtra(Reminders.EXTRA_AT, 0L),
+        )
+    }
+}
+
+/** The bar of [ArrivedReminder], at the top of the frame over the opened note or file. */
+@Composable
+fun ArrivedReminderBar(onTasks: () -> Unit, modifier: Modifier = Modifier) {
+    val arrival = ArrivedReminder.current ?: return
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var state by remember(arrival) { mutableStateOf<String?>(null) }
+    var laterOpen by remember { mutableStateOf(false) }
+    val at = Instant.ofEpochMilli(arrival.atMs).atZone(ZoneId.systemDefault())
+    val clock = TaskDates.clock(at.toLocalTime())
+    val title = when {
+        arrival.atMs <= 0L -> stringResource(R.string.kb_reminder)
+        at.toLocalDate() == LocalDate.now() -> stringResource(R.string.kb_reminder_today, clock)
+        else -> stringResource(R.string.kb_reminder_at, TaskDisplay.weekday(at.toLocalDate()) + " " + clock)
+    }
+    val where = arrival.line?.let { stringResource(R.string.kb_opened_at_line, it + 1) } ?: stringResource(R.string.kb_opened_at_task)
+    val shape = RoundedCornerShape(InkTokens.Radius.l)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+        modifier = modifier
+            .widthIn(max = 640.dp)
+            .shadow(6.dp, shape)
+            .background(ink.surfaceRaised, shape)
+            .border(1.dp, ink.outline, shape)
+            .padding(start = Spacing.s3, end = Spacing.s2, top = Spacing.s1, bottom = Spacing.s1)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .testTag("arrivedReminder"),
+    ) {
+        Box(Modifier.size(32.dp).background(ink.accentContainer, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(if (state == null) R.drawable.ic_kb_bell else R.drawable.ic_check), contentDescription = null, tint = ink.onAccentContainer, modifier = Modifier.size(18.dp))
+        }
+        Column(Modifier.widthIn(min = 120.dp).padding(end = Spacing.s2)) {
+            Text(state ?: title, style = MaterialTheme.typography.labelLarge, color = ink.onSurface, maxLines = 2)
+            Text(if (state == null) where else arrival.title, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
+        }
+        val doneText = stringResource(R.string.kb_task_done)
+        if (state == null) {
+            BarAction(doneText, R.drawable.ic_check, filled = true, tag = "arrivedDone") {
+                scope.launch {
+                    Reminders.done(context, arrival.task)
+                    state = context.getString(R.string.kb_checked_off)
+                }
+            }
+            Box {
+                BarAction(stringResource(R.string.kb_later), R.drawable.ic_kb_clock, filled = false, tag = "arrivedLater") { laterOpen = true }
+                InkDropdownMenu(expanded = laterOpen, onDismissRequest = { laterOpen = false }) {
+                    laterChoices().forEach { (later, label) ->
+                        val text = stringResource(label)
+                        DropdownMenuItem(text = { Text(text) }, onClick = {
+                            laterOpen = false
+                            scope.launch {
+                                Reminders.snooze(context, arrival.task, later)
+                                state = context.getString(R.string.kb_reminder_moved, TaskDisplay.laterLabel(context, later))
+                            }
+                        })
+                    }
+                }
+            }
+        }
+        BarAction(stringResource(R.string.tasks), R.drawable.ic_chevron_left, filled = false, tag = "arrivedTasks") {
+            ArrivedReminder.current = null
+            onTasks()
+        }
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(InkTokens.Size.hitTarget)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.close)) { ArrivedReminder.current = null },
+        ) {
+            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/** Later's choices, in Notify A1's order. */
+fun laterChoices(): List<Pair<TaskDates.Later, Int>> = listOf(
+    TaskDates.Later.Minutes10 to R.string.kb_in_10_minutes,
+    TaskDates.Later.Hour1 to R.string.kb_in_1_hour,
+    TaskDates.Later.Tomorrow9 to R.string.kb_tomorrow_9,
+)
+
+@Composable
+private fun BarAction(text: String, icon: Int, filled: Boolean, tag: String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    val shape = RoundedCornerShape(InkTokens.Radius.m)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .heightIn(min = InkTokens.Size.hitTarget)
+            .clip(shape)
+            .background(if (filled) ink.accent else ink.surfaceRaised, shape)
+            .then(if (filled) Modifier else Modifier.border(1.dp, ink.outline, shape))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.s3)
+            .testTag(tag),
+    ) {
+        val color = if (filled) ink.onAccent else ink.onSurface
+        Icon(
+            painterResource(icon),
+            contentDescription = null,
+            tint = if (filled) color else ink.accent,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (filled) color else ink.accent, maxLines = 1)
+    }
+}
