@@ -10,6 +10,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -66,8 +69,20 @@ class MainActivity : AppCompatActivity() {
                 else -> settings.theme == ThemeChoice.Dark
             }
             val tint = rememberComfortTint(display, resumed = resumed)
-            CompositionLocalProvider(LocalAppSettings provides settings, LocalWindowTint provides tint) {
-                InksteadTheme(darkTheme = dark, eink = display.eink, contrast = settings.contrast) {
+            // Flow 8: Reduce motion on top of the system's "Remove animations".
+            SideEffect { org.inkstead.app.display.EinkMotion.reduce = settings.reduceMotion }
+            // Flow 8: Text size, the app's percent on top of the system's font size.
+            val density = LocalDensity.current
+            val scaled = remember(density, settings.textScale) {
+                Density(density.density, org.inkstead.app.ui.TextScale.fontScale(density.fontScale, settings.textScale))
+            }
+            CompositionLocalProvider(
+                LocalAppSettings provides settings,
+                LocalWindowTint provides tint,
+                LocalDensity provides scaled,
+                org.inkstead.app.design.LocalTextScale provides settings.textScale,
+            ) {
+                InksteadTheme(darkTheme = dark, eink = display.eink, contrast = settings.contrast, paper = settings.theme == ThemeChoice.Paper) {
                     EinkEnvironment(on = display.eink) {
                         InksteadApp()
                         EinkOffer(display)

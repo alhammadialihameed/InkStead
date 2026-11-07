@@ -57,7 +57,11 @@ object EinkMotion : MotionDurationScale {
     @Volatile
     var systemScale = 1f
 
-    override val scaleFactor: Float get() = if (off) 0f else systemScale
+    /** Settings › Accessibility › Reduce motion: nothing slides or zooms, as with "Remove animations". */
+    @Volatile
+    var reduce = false
+
+    override val scaleFactor: Float get() = if (off || reduce) 0f else systemScale
 
     /** Reads the system's animator duration scale; 1 when it can't be read. */
     fun readSystemScale(context: Context) {

@@ -407,7 +407,8 @@ private fun Today(
                 style = MaterialTheme.typography.bodyMedium,
                 color = ink.onSurfaceMuted,
             )
-            o.streak.takeIf { it > 0 }?.let { StreakChip(it) }
+            // Settings › Study › Show streak (flow 8).
+            if (org.inkstead.app.ui.LocalAppSettings.current?.showStreak != false) o.streak.takeIf { it > 0 }?.let { StreakChip(it) }
         }
         Text(
             if (o.waiting > 0) {

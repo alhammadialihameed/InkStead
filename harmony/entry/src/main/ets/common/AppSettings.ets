@@ -6,15 +6,19 @@ import { i18n } from '@kit.LocalizationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { SortField, SortOrder } from 'libinkstead_ohos.so';
 import { jsonString } from '../core/SyncModel';
-import { EINK_COLOR_MODE } from '../design/Theme';
+import { EINK_COLOR_MODE, PAPER_COLOR_MODE } from '../design/Theme';
+import { InkMotion } from '../design/Motion';
 import { DisplayRemote, DisplaySettings } from './DisplaySettings';
 import { AppKeys } from './Breakpoints';
-import { isStartupChoice, StartupChoice, syncedBool, TapAction } from './SettingsChoices';
+import {
+  cleanTapTimeout, cleanTextScale, DEFAULT_TAP_TIMEOUT, DEFAULT_TEXT_SCALE, isStartupChoice, parseReminderTime,
+  StartupChoice, syncedBool, TapAction
+} from './SettingsChoices';
 import { DeviceSettings } from './DeviceSettings';
 import { CanvasPrefs } from '../canvas/CanvasPrefs';
 
-/** UI-07 `ui.theme`, without Paper until M9. */
-export type ThemeChoice = 'system' | 'light' | 'dark';
+/** UI-07 `ui.theme`; Paper is the warm light theme (flow 8), as on the iPad. */
+export type ThemeChoice = 'system' | 'light' | 'paper' | 'dark';
 /** `ui.theme.darkPages`. */
 export type DarkPagesChoice = 'paper' | 'tinted';
 /** The in-app language override; 'system' follows the device. */
@@ -22,10 +26,13 @@ export type LanguageChoice = 'system' | 'en' | 'nl' | 'ar';
 /** MD-01 views. */
 export type NoteView = 'live' | 'source' | 'reading';
 
-/** View and sort of one folder (ORG-04). */
+/**
+ * View and sort of one folder (ORG-04). A folder without a view of its own is a grid, last edited
+ * first (flow 1); a folder whose view was changed keeps what was stored for it.
+ */
 export class FolderView {
   grid: boolean = true;
-  sort: SortOrder = { field: 'name', ascending: true, foldersFirst: true };
+  sort: SortOrder = { field: 'modified', ascending: false, foldersFirst: true };
 
   static decode(value: string): FolderView {
     const view = new FolderView();
@@ -64,15 +71,22 @@ export class SyncedKeys {
   static readonly RESUME: string = 'ui.resumeLastNote';
   static readonly TWO_FINGER_TAP: string = 'gestures.twoFingerTap';
   static readonly THREE_FINGER_TAP: string = 'gestures.threeFingerTap';
+  /** Flow 8, as on Android: text size in percent (`md.fontScale`), the tap timeout in ms
+   * (`ui.gestures.tapTimeout`), Reduce motion and Show streak (JSON booleans, as on the iPad) and
+   * the daily study reminder ("19:00" or "off"). */
+  static readonly TEXT_SCALE: string = 'md.fontScale';
+  static readonly TAP_TIMEOUT: string = 'ui.gestures.tapTimeout';
+  static readonly REDUCE_MOTION: string = 'a11y.reduceMotion';
+  static readonly SHOW_STREAK: string = 'study.showStreak';
+  static readonly STUDY_REMINDER: string = 'study.dailyReminder';
 }
 
 function isTheme(v: string): boolean {
-  return v === 'system' || v === 'light' || v === 'dark';
+  return v === 'system' || v === 'light' || v === 'paper' || v === 'dark';
 }
 
-/** The iPad's paper theme shows as Light until HarmonyOS has it. */
 function themeOf(v: string): string {
-  return v === 'paper' ? 'light' : v;
+  return v;
 }
 
 function isLanguage(v: string): boolean {
@@ -105,6 +119,14 @@ export class AppSettings {
   private static resumeOn: boolean = true;
   private static twoTap: TapAction = 'undo';
   private static threeTap: TapAction = 'redo';
+  private static textScalePercent: number = DEFAULT_TEXT_SCALE;
+  private static tapTimeoutMs: number = DEFAULT_TAP_TIMEOUT;
+  private static reduceMotionOn: boolean = false;
+  private static showStreakOn: boolean = true;
+  /** "19:00", or '' for off. */
+  private static reminderTime: string = '';
+  /** The system's font size scale when the app started, for Text size on top of it. */
+  private static systemFontScale: number = 1;
 
   /** Reads the settings and applies theme and language. Call before the first page loads. */
   static init(context: common.UIAbilityContext): void {
@@ -113,7 +135,7 @@ export class AppSettings {
       const store = preferences.getPreferencesSync(context, { name: 'app' });
       AppSettings.store = store;
       const theme = store.getSync('ui.theme', 'system') as string;
-      AppSettings.themeChoice = theme === 'light' || theme === 'dark' ? theme as ThemeChoice : 'system';
+      AppSettings.themeChoice = theme === 'light' || theme === 'paper' || theme === 'dark' ? theme as ThemeChoice : 'system';
       const pages = store.getSync('ui.theme.darkPages', 'paper') as string;
       AppSettings.darkPagesChoice = pages === 'tinted' ? 'tinted' : 'paper';
       const lang = store.getSync('ui.language', 'system') as string;
@@ -127,6 +149,12 @@ export class AppSettings {
       AppSettings.twoTap = two === 'none' ? 'none' : 'undo';
       const three = store.getSync('gestures.threeFingerTap', 'redo') as string;
       AppSettings.threeTap = three === 'none' ? 'none' : 'redo';
+      AppSettings.textScalePercent = cleanTextScale(store.getSync('ui.textScale', DEFAULT_TEXT_SCALE) as number);
+      AppSettings.tapTimeoutMs = cleanTapTimeout(store.getSync('gestures.tapTimeout', DEFAULT_TAP_TIMEOUT) as number);
+      AppSettings.reduceMotionOn = store.getSync('a11y.reduceMotion', false) as boolean;
+      AppSettings.showStreakOn = store.getSync('study.showStreak', true) as boolean;
+      AppSettings.reminderTime = parseReminderTime(store.getSync('study.dailyReminder', '') as string);
+      AppSettings.systemFontScale = context.config.fontSizeScale ?? 1;
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'app preferences unavailable: %{public}s', JSON.stringify(e));
     }
@@ -135,6 +163,93 @@ export class AppSettings {
     DisplaySettings.onEinkChanged = () => AppSettings.applyTheme();
     AppSettings.applyTheme();
     AppSettings.applyLanguage();
+    AppSettings.applyMore();
+  }
+
+  /** Publishes the settings of this round of flow 8 to the screens and applies them. */
+  private static applyMore(): void {
+    InkMotion.reduce = AppSettings.reduceMotionOn;
+    AppStorage.setOrCreate<boolean>('inkstead.showStreak', AppSettings.showStreakOn);
+    AppStorage.setOrCreate<number>('inkstead.tapTimeout', AppSettings.tapTimeoutMs);
+    AppSettings.applyTextScale();
+  }
+
+  // Text size (flow 8): the app's percent on top of the system's font size.
+
+  static textScale(): number {
+    return AppSettings.textScalePercent;
+  }
+
+  static setTextScale(percent: number): void {
+    AppSettings.textScalePercent = cleanTextScale(percent);
+    AppSettings.write('ui.textScale', AppSettings.textScalePercent);
+    AppSettings.pushRaw(SyncedKeys.TEXT_SCALE, `${AppSettings.textScalePercent}`);
+    AppSettings.applyTextScale();
+  }
+
+  private static applyTextScale(): void {
+    const ctx = AppSettings.appContext;
+    if (ctx === undefined) {
+      return;
+    }
+    try {
+      // ApplicationContext.setFontSizeScale: API 13 and later; on 12 the app keeps the system's size.
+      ctx.setFontSizeScale(AppSettings.systemFontScale * AppSettings.textScalePercent / 100);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'setFontSizeScale failed: %{public}s', JSON.stringify(e));
+    }
+  }
+
+  // Tap timeout (flow 8): how long a two- or three-finger tap may take.
+
+  static tapTimeout(): number {
+    return AppSettings.tapTimeoutMs;
+  }
+
+  static setTapTimeout(ms: number): void {
+    AppSettings.tapTimeoutMs = cleanTapTimeout(ms);
+    AppSettings.write('gestures.tapTimeout', AppSettings.tapTimeoutMs);
+    AppSettings.pushRaw(SyncedKeys.TAP_TIMEOUT, `${AppSettings.tapTimeoutMs}`);
+    AppStorage.setOrCreate<number>('inkstead.tapTimeout', AppSettings.tapTimeoutMs);
+  }
+
+  // Reduce motion (flow 8): on top of the system's animation setting.
+
+  static reduceMotion(): boolean {
+    return AppSettings.reduceMotionOn;
+  }
+
+  static setReduceMotion(on: boolean): void {
+    AppSettings.reduceMotionOn = on;
+    AppSettings.write('a11y.reduceMotion', on);
+    AppSettings.pushRaw(SyncedKeys.REDUCE_MOTION, on ? 'true' : 'false');
+    InkMotion.reduce = on;
+  }
+
+  // Study (flow 8): Show streak and the daily reminder.
+
+  static showStreak(): boolean {
+    return AppSettings.showStreakOn;
+  }
+
+  static setShowStreak(on: boolean): void {
+    AppSettings.showStreakOn = on;
+    AppSettings.write('study.showStreak', on);
+    AppSettings.pushRaw(SyncedKeys.SHOW_STREAK, on ? 'true' : 'false');
+    AppStorage.setOrCreate<boolean>('inkstead.showStreak', on);
+  }
+
+  /** "19:00", or '' for off. */
+  static studyReminder(): string {
+    return AppSettings.reminderTime;
+  }
+
+  /** Stores the time; StudyReminder publishes or cancels the system's reminder. */
+  static setStudyReminder(time: string): void {
+    AppSettings.reminderTime = parseReminderTime(time);
+    AppSettings.write('study.dailyReminder', AppSettings.reminderTime);
+    AppSettings.push(SyncedKeys.STUDY_REMINDER, AppSettings.reminderTime.length > 0 ? AppSettings.reminderTime : 'off');
+    AppStorage.setOrCreate<string>('inkstead.studyReminder', AppSettings.reminderTime);
   }
 
   // Theme
@@ -158,6 +273,8 @@ export class AppSettings {
     switch (AppSettings.themeChoice) {
       case 'light':
         return ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
+      case 'paper':
+        return PAPER_COLOR_MODE;
       case 'dark':
         return ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
       default:
@@ -168,7 +285,7 @@ export class AppSettings {
   private static applyTheme(): void {
     const ctx = AppSettings.appContext;
     let mode = ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET;
-    if (AppSettings.themeChoice === 'light' || DisplaySettings.eink()) {
+    if (AppSettings.themeChoice === 'light' || AppSettings.themeChoice === 'paper' || DisplaySettings.eink()) {
       mode = ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
     } else if (AppSettings.themeChoice === 'dark') {
       mode = ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
@@ -180,6 +297,8 @@ export class AppSettings {
     }
     if (DisplaySettings.eink()) {
       AppStorage.setOrCreate<number>(AppKeys.COLOR_MODE, EINK_COLOR_MODE);
+    } else if (AppSettings.themeChoice === 'paper') {
+      AppStorage.setOrCreate<number>(AppKeys.COLOR_MODE, PAPER_COLOR_MODE);
     } else if (mode !== ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET) {
       AppStorage.setOrCreate<number>(AppKeys.COLOR_MODE, mode);
     } else {
@@ -347,6 +466,7 @@ export class AppSettings {
       case 'appearance':
         AppSettings.setTheme('system');
         AppSettings.setDarkPages('paper');
+        AppSettings.setTextScale(DEFAULT_TEXT_SCALE);
         DisplaySettings.setEyeComfort(DisplaySettings.parseComfort(''), AppSettings.remote);
         if (DisplaySettings.eink()) {
           DisplaySettings.setEink(false);
@@ -360,6 +480,16 @@ export class AppSettings {
       case 'gestures':
         AppSettings.setTwoFingerTap('undo');
         AppSettings.setThreeFingerTap('redo');
+        AppSettings.setTapTimeout(DEFAULT_TAP_TIMEOUT);
+        return true;
+      case 'toolbar':
+        DisplaySettings.resetToolbar();
+        return true;
+      case 'sync':
+        DeviceSettings.setSyncStopAlert(true);
+        return true;
+      case 'accessibility':
+        AppSettings.setReduceMotion(false);
         return true;
       default:
         return false;
@@ -433,9 +563,41 @@ export class AppSettings {
       AppSettings.threeTap = three ? 'redo' : 'none';
       AppSettings.write('gestures.threeFingerTap', AppSettings.threeTap);
     }
+    AppSettings.applyRemoteMore();
     if (AppSettings.remote !== undefined) {
       DisplaySettings.applyRemote(AppSettings.remote);
     }
+  }
+
+  /** The synced settings of this round of flow 8; malformed values are ignored. */
+  private static applyRemoteMore(): void {
+    const scale = AppSettings.remoteRaw(SyncedKeys.TEXT_SCALE).trim();
+    if (scale.length > 0 && !Number.isNaN(Number(scale))) {
+      AppSettings.textScalePercent = cleanTextScale(Number(scale));
+      AppSettings.write('ui.textScale', AppSettings.textScalePercent);
+    }
+    const tap = AppSettings.remoteRaw(SyncedKeys.TAP_TIMEOUT).trim();
+    if (tap.length > 0 && !Number.isNaN(Number(tap))) {
+      AppSettings.tapTimeoutMs = cleanTapTimeout(Number(tap));
+      AppSettings.write('gestures.tapTimeout', AppSettings.tapTimeoutMs);
+    }
+    const motion = syncedBool(AppSettings.remoteRaw(SyncedKeys.REDUCE_MOTION));
+    if (motion !== undefined) {
+      AppSettings.reduceMotionOn = motion;
+      AppSettings.write('a11y.reduceMotion', motion);
+    }
+    const streak = syncedBool(AppSettings.remoteRaw(SyncedKeys.SHOW_STREAK));
+    if (streak !== undefined) {
+      AppSettings.showStreakOn = streak;
+      AppSettings.write('study.showStreak', streak);
+    }
+    const reminder = AppSettings.remoteValue(SyncedKeys.STUDY_REMINDER);
+    if (reminder.length > 0) {
+      AppSettings.reminderTime = parseReminderTime(reminder);
+      AppSettings.write('study.dailyReminder', AppSettings.reminderTime);
+      AppStorage.setOrCreate<string>('inkstead.studyReminder', AppSettings.reminderTime);
+    }
+    AppSettings.applyMore();
   }
 
   /** The synced settings while the library syncs, for eye comfort (M9). */
@@ -460,6 +622,19 @@ export class AppSettings {
       if (AppSettings.remoteRaw(SyncedKeys.THREE_FINGER_TAP).length === 0) {
         AppSettings.pushRaw(SyncedKeys.THREE_FINGER_TAP, AppSettings.threeTap === 'none' ? 'false' : 'true');
       }
+      if (AppSettings.remoteRaw(SyncedKeys.TEXT_SCALE).length === 0) {
+        AppSettings.pushRaw(SyncedKeys.TEXT_SCALE, `${AppSettings.textScalePercent}`);
+      }
+      if (AppSettings.remoteRaw(SyncedKeys.TAP_TIMEOUT).length === 0) {
+        AppSettings.pushRaw(SyncedKeys.TAP_TIMEOUT, `${AppSettings.tapTimeoutMs}`);
+      }
+      if (AppSettings.remoteRaw(SyncedKeys.REDUCE_MOTION).length === 0) {
+        AppSettings.pushRaw(SyncedKeys.REDUCE_MOTION, AppSettings.reduceMotionOn ? 'true' : 'false');
+      }
+      if (AppSettings.remoteRaw(SyncedKeys.SHOW_STREAK).length === 0) {
+        AppSettings.pushRaw(SyncedKeys.SHOW_STREAK, AppSettings.showStreakOn ? 'true' : 'false');
+      }
+      AppSettings.pushIfMissing(SyncedKeys.STUDY_REMINDER, AppSettings.reminderTime.length > 0 ? AppSettings.reminderTime : 'off');
     }
     if (AppSettings.remote !== undefined) {
       DisplaySettings.applyRemote(AppSettings.remote);

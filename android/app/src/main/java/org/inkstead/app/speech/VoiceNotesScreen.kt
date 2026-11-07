@@ -159,6 +159,12 @@ fun VoiceNotesScreen(repository: InkRepository, show: (String) -> Unit) {
     ConversationScreen(state, show)
 }
 
+/** What the library asked Voice notes to do when it opens (flow 1: Record starts a recording). */
+object VoiceNotesRequest {
+    @Volatile
+    var recordOnOpen = false
+}
+
 /** The conversations, the messages of the open one and the transcripts loaded for playback. */
 class VoiceNotesState(val lib: SpeechLibrary, val repository: InkRepository, private val app: Context) {
     var conversations by mutableStateOf<List<VoiceConversation>>(emptyList())
@@ -740,8 +746,20 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
             state.load()
         }
     }
+    // Flow 1: the library's Record starts a locked recording once the microphone may be used.
+    var startWhenAllowed by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) askMic = true
+        if (granted && startWhenAllowed) {
+            startWhenAllowed = false
+            if (VoiceNoteRecorder.live.value == null) {
+                VoiceNoteRecorder.start(context, state.lib, state.current, true)?.let {
+                    show(context.getString(if (org.inkstead.app.audio.AudioRecorder.isRecording) R.string.voice_notebook_recording else R.string.toast_action_failed))
+                }
+            }
+        } else if (!granted) {
+            startWhenAllowed = false
+        }
     }
 
     fun start(locked: Boolean): Boolean {
@@ -770,6 +788,18 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
                 is VoiceNoteRecorder.Result.Failed -> show(result.error.message ?: context.getString(R.string.toast_action_failed))
             }
         }
+    }
+
+    LaunchedEffect(state.loaded) {
+        if (!state.loaded || !VoiceNotesRequest.recordOnOpen) return@LaunchedEffect
+        VoiceNotesRequest.recordOnOpen = false
+        // Into the inbox: a new voice note, as the prototype's Record does.
+        state.current = state.lib.let { runCatching { withContext(Dispatchers.IO) { it.voiceInbox() } }.getOrDefault(state.current) }
+        if (live != null) return@LaunchedEffect
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            startWhenAllowed = true
+        }
+        start(locked = true)
     }
 
     fun sendText() {

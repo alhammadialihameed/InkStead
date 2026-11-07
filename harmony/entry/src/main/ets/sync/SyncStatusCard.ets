@@ -31,6 +31,8 @@ export const OPEN_PAIR_KEY: string = 'inkstead.syncOpenPair';
 export struct SyncStatusCard {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.syncVersion') @Watch('reload') syncVersion: number = 0;
+  /** Flow 1: an import running, with the sheet open or closed (ImportRunner); -1 when none. */
+  @StorageProp('inkstead.importPercent') importPercent: number = -1;
   @State view: SyncView = new SyncView();
   @State popOpen: boolean = false;
   @State devices: DeviceInfo[] = [];
@@ -95,11 +97,29 @@ export struct SyncStatusCard {
           .fontWeight(FontWeights.callout)
           .fontColor(this.c().onSurface)
           .maxLines(1)
-        Text(statusDetail(this.view))
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurfaceMuted)
-          .maxLines(2)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        if (this.compact && this.importPercent !== -1) {
+          // "Importing, 62%", with a thin bar under it.
+          Text(this.importPercent >= 0 ? $r('app.string.lib_importing', `${this.importPercent}%`) :
+            $r('app.string.lib_importing_plain'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .id('libraryImporting')
+          Progress({ value: Math.max(0, this.importPercent), total: 100, type: ProgressType.Linear })
+            .width('100%')
+            .height(3)
+            .color(this.c().accent)
+            .backgroundColor(this.c().surface)
+            .style({ strokeWidth: 3, enableScanEffect: this.importPercent < 0 })
+            .accessibilityLevel('no')
+        } else {
+          Text(statusDetail(this.view))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
         if (this.view.isOn() && this.view.transports.length > 0) {
           TransportChips({ transports: this.view.transports, small: true })
         }

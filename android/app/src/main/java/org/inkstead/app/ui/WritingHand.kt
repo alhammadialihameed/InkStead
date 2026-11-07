@@ -78,3 +78,23 @@ object FirstRunSteps {
     /** Every step but the library choice can be skipped; the welcome only goes on. */
     fun canSkip(step: FirstRunStep): Boolean = step == FirstRunStep.Hand || step == FirstRunStep.Sync
 }
+
+/**
+ * The name of a stylus as the first run shows it (flow 11): the system's device name, when it is
+ * one a person would know. A pen paired over Bluetooth or USB keeps its name ("Galaxy S Pen Pro");
+ * a screen's own digitizer is named for the driver ("sec_e-pen", "uinput-goodix", "Wacom HID
+ * 52B9 Pen"), and then the app says "Your pen" instead.
+ */
+object PenNames {
+    private val technical = Regex("""(?i)(^uinput|^virtual|_|hid\b|touch|digitizer|\bi2c\b|\bspi\b|^input|ts$|\d{3,}|0x)""")
+
+    fun shown(name: String?, external: Boolean): String? {
+        val clean = name?.trim()?.replace(Regex("\\s+"), " ").orEmpty()
+        if (clean.length !in 2..40) return null
+        if (!clean.any { it.isLetter() }) return null
+        if (technical.containsMatchIn(clean)) return null
+        // A built-in digitizer needs a word that says it is a pen and a name of more than one word.
+        if (!external && (!clean.contains(' ') || !Regex("(?i)pen|stylus|pencil").containsMatchIn(clean))) return null
+        return clean
+    }
+}

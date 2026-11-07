@@ -99,7 +99,7 @@ class SettingsChoicesTest {
         assertEquals(TapAction.Nothing, settings.threeFingerTap)
         assertEquals("ui.startup", AppSettings.KEY_STARTUP_SYNCED)
         assertEquals("ui.resumeLastNote", AppSettings.KEY_RESUME_SYNCED)
-        // The iPad's paper theme shows as Light.
-        assertEquals(ThemeChoice.Light, ThemeChoice.fromSynced("paper"))
+        // The paper theme is its own theme now, as on the iPad.
+        assertEquals(ThemeChoice.Paper, ThemeChoice.fromSynced("paper"))
     }
 }

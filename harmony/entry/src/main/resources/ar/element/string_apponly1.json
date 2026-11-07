@@ -1,0 +1,168 @@
+{
+  "string": [
+    {
+      "name": "lib_quick_scan_meta",
+      "value": "من الورق إلى صفحة"
+    },
+    {
+      "name": "imp_tile_pages",
+      "value": "صفحات بالحبر"
+    },
+    {
+      "name": "imp_background_hint",
+      "value": "يمكنك إغلاق هذا ومتابعة الكتابة. سنخبرك حين ينتهي."
+    },
+    {
+      "name": "imp_background",
+      "value": "المتابعة في الخلفية"
+    },
+    {
+      "name": "lib_importing",
+      "value": "الاستيراد، %s"
+    },
+    {
+      "name": "lib_importing_plain",
+      "value": "الاستيراد"
+    },
+    {
+      "name": "settings_restore_ask",
+      "value": "استعادة الإعدادات الافتراضية لـ %s؟"
+    },
+    {
+      "name": "settings_restore_ask_body",
+      "value": "تعود إعدادات %s وحدها إلى ما كانت عليه. تبقى ملاحظاتك كما هي."
+    },
+    {
+      "name": "settings_restore_button",
+      "value": "استعادة"
+    },
+    {
+      "name": "theme_paper",
+      "value": "ورقي"
+    },
+    {
+      "name": "settings_text_size",
+      "value": "حجم النص"
+    },
+    {
+      "name": "settings_text_size_detail",
+      "value": "نص التطبيق ونص ماركداون"
+    },
+    {
+      "name": "settings_tap_timeout",
+      "value": "مهلة النقر"
+    },
+    {
+      "name": "tap_timeout_short",
+      "value": "قصيرة"
+    },
+    {
+      "name": "tap_timeout_normal",
+      "value": "عادية"
+    },
+    {
+      "name": "tap_timeout_long",
+      "value": "طويلة"
+    },
+    {
+      "name": "reduce_motion_system",
+      "value": "تتبع النظام"
+    },
+    {
+      "name": "reduce_motion_on",
+      "value": "مفعّل"
+    },
+    {
+      "name": "settings_daily_study",
+      "value": "الدراسة اليومية"
+    },
+    {
+      "name": "study_reminder_setting",
+      "value": "تذكير يومي"
+    },
+    {
+      "name": "study_reminder_detail",
+      "value": "إشعار واحد كل يوم، في وقت تختاره"
+    },
+    {
+      "name": "study_reminder_time",
+      "value": "الوقت"
+    },
+    {
+      "name": "study_reminder_off",
+      "value": "متوقف"
+    },
+    {
+      "name": "settings_show_streak",
+      "value": "عرض سلسلة الأيام"
+    },
+    {
+      "name": "settings_show_streak_detail",
+      "value": "في الدراسة وبعد كل مراجعة"
+    },
+    {
+      "name": "study_reminder_title",
+      "value": "حان وقت الدراسة"
+    },
+    {
+      "name": "study_reminder_body",
+      "value": "دقائق قليلة مع البطاقات تبقيها حاضرة."
+    },
+    {
+      "name": "settings_show_tips_again",
+      "value": "عرض النصائح من جديد"
+    },
+    {
+      "name": "tips_seen_count",
+      "value": "شوهدت %1$d من %2$d نصائح. تعود النصائح التي شوهدت واحدة تلو الأخرى."
+    },
+    {
+      "name": "tips_seen_title",
+      "value": "النصائح التي رأيتها"
+    },
+    {
+      "name": "tips_seen_none",
+      "value": "لم ترَ أي نصيحة بعد. تظهر واحدة تلو الأخرى أثناء استخدامك التطبيق."
+    },
+    {
+      "name": "tips_seen_today",
+      "value": "اليوم"
+    },
+    {
+      "name": "tips_seen_yesterday",
+      "value": "أمس"
+    },
+    {
+      "name": "tips_seen_undo",
+      "value": "انقر بإصبعين للتراجع"
+    },
+    {
+      "name": "tips_seen_lasso",
+      "value": "اللاسو ثم السحب"
+    },
+    {
+      "name": "tips_seen_write",
+      "value": "انقر القلم مرة أخرى لإعداداته"
+    },
+    {
+      "name": "tips_seen_base",
+      "value": "انقر خلية لتغيير ملاحظة"
+    },
+    {
+      "name": "first_notebook_saved_as",
+      "value": "حُفظ باسم %s. يمكنك تغيير اسمه متى شئت."
+    },
+    {
+      "name": "syn_tap_timeout",
+      "value": "ارتعاش، حركة، بطء، إيماءة"
+    },
+    {
+      "name": "syn_reminder",
+      "value": "إشعار، تذكير، يومي، دراسة"
+    },
+    {
+      "name": "syn_streak",
+      "value": "أيام، دراسة"
+    }
+  ]
+}

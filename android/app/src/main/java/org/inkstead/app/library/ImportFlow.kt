@@ -110,6 +110,12 @@ data class ImportProgress(val done: Int, val total: Int) {
 
     /** One import call with no steps inside it: the line says "Reading the export" instead. */
     val counted: Boolean get() = total > 1
+
+    /**
+     * The sidebar's "Importing, 62%" while the import runs: never 100 before it is done (the
+     * last item is still being written), and null for one import call with no steps inside it.
+     */
+    val runningPercent: Int? get() = if (counted) percent.coerceAtMost(99) else null
 }
 
 /** What the report's headline counts. */

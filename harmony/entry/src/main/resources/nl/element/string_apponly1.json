@@ -1,0 +1,168 @@
+{
+  "string": [
+    {
+      "name": "lib_quick_scan_meta",
+      "value": "Van papier naar een pagina"
+    },
+    {
+      "name": "imp_tile_pages",
+      "value": "pagina's als inkt"
+    },
+    {
+      "name": "imp_background_hint",
+      "value": "Je kunt dit sluiten en verder schrijven. We laten weten wanneer het klaar is."
+    },
+    {
+      "name": "imp_background",
+      "value": "Verder op de achtergrond"
+    },
+    {
+      "name": "lib_importing",
+      "value": "Importeren, %s"
+    },
+    {
+      "name": "lib_importing_plain",
+      "value": "Importeren"
+    },
+    {
+      "name": "settings_restore_ask",
+      "value": "Standaard voor %s terugzetten?"
+    },
+    {
+      "name": "settings_restore_ask_body",
+      "value": "Alleen de instellingen van %s gaan terug naar hoe ze waren. Je notities blijven zoals ze zijn."
+    },
+    {
+      "name": "settings_restore_button",
+      "value": "Terugzetten"
+    },
+    {
+      "name": "theme_paper",
+      "value": "Papier"
+    },
+    {
+      "name": "settings_text_size",
+      "value": "Tekstgrootte"
+    },
+    {
+      "name": "settings_text_size_detail",
+      "value": "Tekst van de app en van markdown"
+    },
+    {
+      "name": "settings_tap_timeout",
+      "value": "Tiktijd"
+    },
+    {
+      "name": "tap_timeout_short",
+      "value": "Kort"
+    },
+    {
+      "name": "tap_timeout_normal",
+      "value": "Normaal"
+    },
+    {
+      "name": "tap_timeout_long",
+      "value": "Lang"
+    },
+    {
+      "name": "reduce_motion_system",
+      "value": "Volgt het systeem"
+    },
+    {
+      "name": "reduce_motion_on",
+      "value": "Aan"
+    },
+    {
+      "name": "settings_daily_study",
+      "value": "Elke dag leren"
+    },
+    {
+      "name": "study_reminder_setting",
+      "value": "Dagelijkse herinnering"
+    },
+    {
+      "name": "study_reminder_detail",
+      "value": "Eén melding per dag, op een tijd die je kiest"
+    },
+    {
+      "name": "study_reminder_time",
+      "value": "Tijd"
+    },
+    {
+      "name": "study_reminder_off",
+      "value": "Uit"
+    },
+    {
+      "name": "settings_show_streak",
+      "value": "Reeks tonen"
+    },
+    {
+      "name": "settings_show_streak_detail",
+      "value": "In Leren en na een herhaling"
+    },
+    {
+      "name": "study_reminder_title",
+      "value": "Tijd om te leren"
+    },
+    {
+      "name": "study_reminder_body",
+      "value": "Een paar minuten kaarten houdt ze vers."
+    },
+    {
+      "name": "settings_show_tips_again",
+      "value": "Tips opnieuw tonen"
+    },
+    {
+      "name": "tips_seen_count",
+      "value": "%1$d van %2$d tips gezien. Geziene tips komen een voor een terug."
+    },
+    {
+      "name": "tips_seen_title",
+      "value": "Tips die je hebt gezien"
+    },
+    {
+      "name": "tips_seen_none",
+      "value": "Nog geen tips gezien. Ze komen een voor een terwijl je de app gebruikt."
+    },
+    {
+      "name": "tips_seen_today",
+      "value": "Vandaag"
+    },
+    {
+      "name": "tips_seen_yesterday",
+      "value": "Gisteren"
+    },
+    {
+      "name": "tips_seen_undo",
+      "value": "Tik met twee vingers om ongedaan te maken"
+    },
+    {
+      "name": "tips_seen_lasso",
+      "value": "Lasso, dan slepen"
+    },
+    {
+      "name": "tips_seen_write",
+      "value": "Tik nog eens op de pen voor de instellingen"
+    },
+    {
+      "name": "tips_seen_base",
+      "value": "Tik op een cel om een notitie te wijzigen"
+    },
+    {
+      "name": "first_notebook_saved_as",
+      "value": "Bewaard als %s. Je kunt het altijd een andere naam geven."
+    },
+    {
+      "name": "syn_tap_timeout",
+      "value": "trillen, motoriek, traag, gebaar"
+    },
+    {
+      "name": "syn_reminder",
+      "value": "melding, herinneren, dagelijks, leren"
+    },
+    {
+      "name": "syn_streak",
+      "value": "dagen, leren"
+    }
+  ]
+}

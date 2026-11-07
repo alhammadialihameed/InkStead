@@ -301,6 +301,10 @@ private fun AppFrameBody(
         org.inkstead.app.workspace.WorkspaceState({ org.inkstead.app.workspace.WorkspaceBridge.store(repository.library) }, scope, persistent = windowPath == null)
     }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    // Flow 8: the daily study reminder follows the setting, also when another device changed it.
+    LaunchedEffect(settings.studyReminder) {
+        org.inkstead.app.study.StudyReminder.schedule(context.applicationContext, settings.studyReminder)
+    }
     // A sheet elsewhere in the app asked for Settings, such as the transcript waiting for a model.
     LaunchedEffect(SettingsRequests.pending) {
         if (SettingsRequests.pending) {
@@ -333,7 +337,7 @@ private fun AppFrameBody(
     val docShown = workspace.shown
     val dark = when (settings.theme) {
         ThemeChoice.System -> isSystemInDarkTheme()
-        ThemeChoice.Light -> false
+        ThemeChoice.Light, ThemeChoice.Paper -> false
         ThemeChoice.Dark -> true
     }
 

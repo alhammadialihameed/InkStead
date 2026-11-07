@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -137,12 +139,26 @@ enum class ImportStep { Pick, Source, Importing, Report }
 /** The file, files or folder picked in step 2. */
 data class PickedExport(val uris: List<Uri>, val tree: Boolean, val label: String, val meta: String)
 
+/**
+ * The import running now, for the sidebar's "Importing, 62%" (flow 1): its progress while an
+ * import runs with the sheet open or closed, null otherwise.
+ */
+object RunningImport {
+    var progress by mutableStateOf<ImportProgress?>(null)
+        internal set
+}
+
+/**
+ * The import sheet and the import it runs. It lives as long as its library, not as long as the
+ * library screen: with the sheet closed ("Continue in background") or another place shown, the
+ * import goes on and a toast says when it is done.
+ */
 @Stable
 class ImportFlow internal constructor(
     private val context: Context,
     private val repository: InkRepository,
     private val scope: CoroutineScope,
-    private val snackbar: SnackbarHostState,
+    internal var snackbar: SnackbarHostState,
 ) {
     var open by mutableStateOf(false)
         private set
@@ -155,6 +171,13 @@ class ImportFlow internal constructor(
         private set
     var progress by mutableStateOf(ImportProgress(0, 0))
         private set
+
+    /** Pages of the notebooks read so far (Goodnotes and Notability), for "pages as ink". */
+    var pages by mutableStateOf(0)
+        private set
+
+    /** True while the import runs, with the sheet open or closed. */
+    val running: Boolean get() = step == ImportStep.Importing
     val arrived = mutableStateListOf<LibraryItem>()
     var outcome by mutableStateOf<ImportOutcome?>(null)
         private set
@@ -172,6 +195,11 @@ class ImportFlow internal constructor(
         }
 
     fun start(folder: String) {
+        // An import still running in the background comes back into view instead.
+        if (running) {
+            open = true
+            return
+        }
         this.folder = folder
         query = ""
         app = null
@@ -210,10 +238,13 @@ class ImportFlow internal constructor(
         }
     }
 
-    /** Closes the sheet; after a report, the toast offers it again. */
+    /**
+     * Closes the sheet; after a report, the toast offers it again. While importing, the import
+     * goes on and the toast comes when it is done (Continue in background).
+     */
     fun close() {
-        if (step == ImportStep.Importing) return
         open = false
+        if (step == ImportStep.Importing) return
         val done = outcome
         if (step == ImportStep.Report && done != null) toast(done)
     }
@@ -249,6 +280,9 @@ class ImportFlow internal constructor(
         if (step == ImportStep.Importing) return
         step = ImportStep.Importing
         arrived.clear()
+        pages = 0
+        progress = ImportProgress(0, 0)
+        RunningImport.progress = progress
         val parent = folder
         scope.launch {
             val result = runCatching {
@@ -267,10 +301,13 @@ class ImportFlow internal constructor(
                 }
             }
             repository.changed()
+            RunningImport.progress = null
             result
                 .onSuccess {
                     outcome = it
                     step = ImportStep.Report
+                    // Closed while it ran: the toast says it is done and offers the report.
+                    if (!open) toast(it)
                 }
                 .onFailure {
                     android.util.Log.w("Inkstead", "Import failed", it)
@@ -288,6 +325,7 @@ class ImportFlow internal constructor(
         val failed = mutableListOf<String>()
         var files = 0
         progress = ImportProgress(0, uris.size)
+        RunningImport.progress = progress
         uris.forEachIndexed { i, uri ->
             var report: NotebookImportReport? = null
             val item = withContext(Dispatchers.IO) {
@@ -296,10 +334,14 @@ class ImportFlow internal constructor(
             item
                 .onSuccess {
                     arrived += it
-                    report?.let(notebooks::add) ?: run { files++ }
+                    report?.let { r ->
+                        notebooks += r
+                        pages += r.pages
+                    } ?: run { files++ }
                 }
                 .onFailure { failed += withContext(Dispatchers.IO) { displayName(context, uri) } ?: uri.lastPathSegment.orEmpty() }
             progress = ImportProgress(i + 1, uris.size)
+            RunningImport.progress = progress
         }
         val officeNote = office.takeIf { list -> list.any { it is OfficeOutcome.Failed } }?.let { OfficeImport.summary(context.resources, it) }
         return ImportOutcome(app, parent, notebooks = notebooks, items = arrived.toList(), files = files, failed = failed, officeNote = officeNote)
@@ -316,6 +358,7 @@ class ImportFlow internal constructor(
         val reports = mutableListOf<ImportReport>()
         val failed = mutableListOf<String>()
         progress = ImportProgress(0, uris.size)
+        RunningImport.progress = progress
         uris.forEachIndexed { i, uri ->
             val one = withContext(Dispatchers.IO) {
                 val dir = File(context.cacheDir, "import/${System.nanoTime()}").apply { mkdirs() }
@@ -328,6 +371,7 @@ class ImportFlow internal constructor(
             one.onSuccess { reports += it }
                 .onFailure { failed += withContext(Dispatchers.IO) { if (uris.size == 1) null else displayName(context, uri) } ?: uri.lastPathSegment.orEmpty() }
             progress = ImportProgress(i + 1, uris.size)
+            RunningImport.progress = progress
         }
         // Nothing came in at all: the import did not work.
         if (reports.isEmpty()) throw IllegalStateException("No export could be read")
@@ -340,14 +384,28 @@ class ImportFlow internal constructor(
 @Composable
 fun rememberImportFlow(repository: InkRepository, snackbar: SnackbarHostState, onShowFolder: (String) -> Unit): ImportFlow {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val flow = remember(repository) { ImportFlow(context.applicationContext, repository, scope, snackbar) }
+    val flow = remember(repository) { ImportFlows.of(repository, context.applicationContext, snackbar) }
+    flow.snackbar = snackbar
     val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> flow.onPicked(uris, tree = false) }
     val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) flow.onPicked(listOf(uri), tree = true) }
     flow.pickDocuments = { types -> documents.launch(types) }
     flow.pickFolder = { tree.launch(null) }
     flow.onShowFolder = onShowFolder
     return flow
+}
+
+/** One [ImportFlow] per open library, kept while the app runs, so an import outlives the screen that started it. */
+private object ImportFlows {
+    private var repository: InkRepository? = null
+    private var flow: ImportFlow? = null
+
+    fun of(repository: InkRepository, context: Context, snackbar: SnackbarHostState): ImportFlow {
+        flow?.takeIf { this.repository === repository }?.let { return it }
+        val made = ImportFlow(context, repository, kotlinx.coroutines.MainScope(), snackbar)
+        this.repository = repository
+        flow = made
+        return made
+    }
 }
 
 /** The picked files' name (or how many there are) and their size; a folder's name. */
@@ -475,10 +533,9 @@ private val ImportGroup.label: Int
 fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
     if (!flow.open) return
     val ink = LocalInkColors.current
-    val busy = flow.step == ImportStep.Importing
     InkDialog(
         onDismissRequest = { flow.close() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = !busy, dismissOnClickOutside = !busy),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         BoxWithConstraints(Modifier.padding(Spacing.s4), contentAlignment = Alignment.Center) {
             Surface(
@@ -529,7 +586,7 @@ private fun SheetHeader(flow: ImportFlow) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 96.dp).semantics { heading() },
         )
-        if (flow.step != ImportStep.Importing) {
+        run {
             IconButton(onClick = { flow.close() }, modifier = Modifier.align(Alignment.CenterEnd).testTag("importClose")) {
                 Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurfaceMuted)
             }
@@ -843,6 +900,7 @@ private fun ChooseButton(app: ImportApp, onClick: () -> Unit) {
 }
 
 /** Importing A2: the mark, the progress and the shelf that fills up. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ImportingStep(flow: ImportFlow) {
     val ink = LocalInkColors.current
@@ -875,15 +933,50 @@ private fun ImportingStep(flow: ImportFlow) {
             LinearProgressIndicator(modifier = bar, color = ink.accent, trackColor = ink.surfaceSunken, gapSize = 0.dp)
         }
         Shelf(flow.arrived)
-        if (p.counted) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CountTile(
-                    p.done.toString(),
-                    pluralStringResource(if (notebooks) R.plurals.imp_tile_of_notebooks else R.plurals.imp_tile_of_files, p.total, p.total),
-                    Modifier.weight(1f),
-                )
-                Spacer(Modifier.weight(2f))
+        // Goodnotes and Notability notebooks count their pages as they come in (Importing A2).
+        val countsPages = app.needs == org.inkstead.app.library.ImportNeeds.NotebookImporter
+        if (p.counted || countsPages) {
+            val stacked = LocalDensity.current.fontScale >= 1.5f
+            val tiles: List<@Composable (Modifier) -> Unit> = buildList {
+                if (p.counted) {
+                    add { m ->
+                        CountTile(
+                            p.done.toString(),
+                            pluralStringResource(if (notebooks) R.plurals.imp_tile_of_notebooks else R.plurals.imp_tile_of_files, p.total, p.total),
+                            m.testTag("importDoneTile"),
+                        )
+                    }
+                }
+                if (countsPages) add { m -> CountTile(flow.pages.toString(), stringResource(R.string.imp_tile_pages), m.testTag("importPagesTile")) }
             }
+            if (stacked) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { tiles.forEach { it(Modifier.fillMaxWidth()) } }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Max)) {
+                    tiles.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
+                    repeat(3 - tiles.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        // The sheet may close while the import goes on; the toast says when it is done.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+            itemVerticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                stringResource(R.string.imp_background_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.weight(1f).widthIn(min = 200.dp),
+            )
+            OutlinedButton(
+                onClick = { flow.close() },
+                shape = RoundedCornerShape(12.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("importBackground"),
+            ) { Text(stringResource(R.string.imp_background), color = ink.onSurface, fontWeight = FontWeight.SemiBold) }
         }
     }
 }

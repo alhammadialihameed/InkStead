@@ -59,6 +59,11 @@ class AppFrameTest {
     private fun create(kind: String, name: String? = null) {
         compose.onNodeWithTag("newButton").performClick()
         compose.onNodeWithTag("new-$kind").performClick()
+        // Flow 11: the first notebook on a device opens at once as "Untitled notebook".
+        if (kind == "Notebook") {
+            compose.waitForIdle()
+            if (compose.onAllNodesWithTag("nameField").fetchSemanticsNodes().isEmpty()) return
+        }
         if (name != null) {
             compose.onNodeWithTag("nameField").performTextReplacement(name)
         }

@@ -92,6 +92,7 @@ import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.SortField
+import org.inkstead.app.library.SortOrder
 
 /** The pending dialog of the folder screen. */
 private sealed interface FolderDialog {
@@ -209,6 +210,38 @@ fun LibraryScreen(
         }
     }
 
+    // Flow 11: the first notebook made on this device opens at once as "Untitled notebook", as on
+    // the iPad; leaving it with ink and that name says where it went, with Rename. Later
+    // notebooks are named first.
+    val untitled = stringResource(R.string.untitled_notebook)
+    fun newNotebook() {
+        if (!FirstNotebook.claimable(settings)) {
+            dialog = FolderDialog.NewNotebook
+            return
+        }
+        mutate(open = true) {
+            createNotebookIn(folder, untitled).also { FirstNotebook.made(it.path) }
+        }
+    }
+    val leftFirst = FirstNotebook.left
+    LaunchedEffect(leftFirst) {
+        val path = leftFirst ?: return@LaunchedEffect
+        FirstNotebook.left = null
+        // Not in this effect, which clearing the request above ends.
+        scope.launch {
+            // Still under its first name (a rename moves it): say so, and offer the name.
+            val item = runCatching { repository.io { listFolder(LibraryPaths.parentOf(path), SortOrder.Default) } }
+                .getOrNull()?.firstOrNull { it.path == path } ?: return@launch
+            val result = snackbar.showSnackbar(
+                context.getString(R.string.first_notebook_saved_as, isolate(LibraryPaths.stem(path))),
+                actionLabel = context.getString(R.string.action_rename),
+                withDismissAction = true,
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) dialog = FolderDialog.Rename(item)
+        }
+    }
+
     // Flow 1: the import sheet; "Show in library" opens the folder the import went into.
     val importFlow = rememberImportFlow(repository, snackbar, onShowFolder = { if (it != folder) onFolder(it) })
     val startImport = { importFlow.start(folder) }
@@ -240,10 +273,10 @@ fun LibraryScreen(
             onView = ::setView,
             onImport = startImport,
             onNew = { kind ->
-                dialog = when (kind) {
-                    ItemKind.Folder -> FolderDialog.NewFolder
-                    ItemKind.Notebook -> FolderDialog.NewNotebook
-                    else -> FolderDialog.NewNote
+                when (kind) {
+                    ItemKind.Folder -> dialog = FolderDialog.NewFolder
+                    ItemKind.Notebook -> newNotebook()
+                    else -> dialog = FolderDialog.NewNote
                 }
             },
             onNewCanvas = { kind -> canvasNew.pick(kind, folder, whiteboardTitle) { block -> mutate(open = true, block = block) } },
@@ -261,7 +294,7 @@ fun LibraryScreen(
                 LibraryReadyCard(
                     sample = sample,
                     onOpenSample = onOpen,
-                    onNewNotebook = { dialog = FolderDialog.NewNotebook },
+                    onNewNotebook = { newNotebook() },
                     onDeleteSample = { actions.onTrash(it) },
                     onHide = { settings.updateReadyCard(false) },
                 )
@@ -284,13 +317,20 @@ fun LibraryScreen(
                 checklist = GetStarted(hasNotes = false, syncOrFolder = repository.syncStatus.isOn || repository.inCloudFolder),
                 place = libraryPlace(repository.inCloudFolder),
                 apps = importFlow.apps,
-                onNewNotebook = { dialog = FolderDialog.NewNotebook },
+                onNewNotebook = { newNotebook() },
                 onQuickNote = { context.startActivity(org.inkstead.app.capture.QuickCaptureActivity.intent(context, "notebook", "shortcut")) },
+                // Flow 1: Record starts a recording in a new voice note.
                 onRecord = if (org.inkstead.app.speech.SpeechBridge.support != null) {
-                    { onPlace(Place.VoiceNotes) }
+                    {
+                        org.inkstead.app.speech.VoiceNotesRequest.recordOnOpen = true
+                        onPlace(Place.VoiceNotes)
+                    }
                 } else {
                     null
                 },
+                onScan = org.inkstead.app.scan.LocalScan.current
+                    ?.takeIf { org.inkstead.app.ui.sync.hasCamera(context) }
+                    ?.let { scan -> { scan.start(org.inkstead.app.scan.ScanOrigin.Library(folder), null) } },
                 onImport = startImport,
                 onSetUpSync = onOpenSync,
                 top = readyCard,
@@ -298,7 +338,7 @@ fun LibraryScreen(
             list.isEmpty() -> EmptyState(
                 text = stringResource(R.string.empty_folder),
                 icon = R.drawable.ic_folder,
-                primary = stringResource(R.string.new_notebook) to { dialog = FolderDialog.NewNotebook },
+                primary = stringResource(R.string.new_notebook) to { newNotebook() },
                 secondary = stringResource(R.string.import_action) to startImport,
             )
             view.layout == FolderLayout.Grid -> LazyVerticalGrid(

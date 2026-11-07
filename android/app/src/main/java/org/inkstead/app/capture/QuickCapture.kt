@@ -137,11 +137,11 @@ class QuickCaptureActivity : ComponentActivity() {
             val appSettings = remember { AppSettings.forApp(this) }
             val dark = when (appSettings.theme) {
                 ThemeChoice.System -> isSystemInDarkTheme()
-                ThemeChoice.Light -> false
+                ThemeChoice.Light, ThemeChoice.Paper -> false
                 ThemeChoice.Dark -> true
             }
             CompositionLocalProvider(LocalAppSettings provides appSettings) {
-                InksteadTheme(darkTheme = dark) {
+                InksteadTheme(darkTheme = dark, paper = appSettings.theme == ThemeChoice.Paper) {
                     QuickCaptureScreen(
                         kind = kind,
                         via = via,

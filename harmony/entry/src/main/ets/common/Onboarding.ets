@@ -82,6 +82,39 @@ export interface TipStore {
   writeOn(on: boolean): void;
   readSeen(): string;
   writeSeen(seen: string): void;
+  /** When each tip was seen: "twoFingerUndo:1730000000000,…" (flow 11, Tips you have seen). */
+  readSeenAt(): string;
+  writeSeenAt(seenAt: string): void;
+}
+
+/** A tip in "Tips you have seen", and when it was seen (0 when not known). */
+export class SeenTip {
+  id: TipId;
+  atMs: number;
+
+  constructor(id: TipId, atMs: number) {
+    this.id = id;
+    this.atMs = atMs;
+  }
+}
+
+export const TIP_IDS: TipId[] = ['twoFingerUndo', 'lassoDrag', 'writeHint', 'baseCellEdit'];
+
+/** "id:ms" pairs; anything else is left out. */
+export function parseSeenAt(value: string): Map<string, number> {
+  const out = new Map<string, number>();
+  value.split(',').forEach((part: string) => {
+    const cut = part.indexOf(':');
+    if (cut <= 0) {
+      return;
+    }
+    const id = part.substring(0, cut).trim();
+    const at = Number(part.substring(cut + 1).trim());
+    if (TIP_IDS.indexOf(id as TipId) >= 0 && !Number.isNaN(at) && part.substring(cut + 1).trim().length > 0) {
+      out.set(id, at);
+    }
+  });
+  return out;
 }
 
 /** One app open: at most one tip shows in it. */
@@ -115,11 +148,22 @@ export function parseSeen(value: string): TipId[] {
 export class Tips {
   private store: TipStore;
   private session: TipSession;
+  private clock: () => number;
   showing: TipId | '' = '';
 
-  constructor(store: TipStore, session: TipSession) {
+  constructor(store: TipStore, session: TipSession, clock: () => number = () => Date.now()) {
     this.store = store;
     this.session = session;
+    this.clock = clock;
+  }
+
+  /** "Tips you have seen" (flow 11, Tips A4): the seen tips, the latest first; those without a time last. */
+  seenList(): SeenTip[] {
+    const at = parseSeenAt(this.store.readSeenAt());
+    const seen = this.seen();
+    const list = TIP_IDS.filter((id: TipId) => seen.indexOf(id) >= 0)
+      .map((id: TipId) => new SeenTip(id, at.get(id) ?? 0));
+    return list.sort((a: SeenTip, b: SeenTip) => b.atMs - a.atMs);
   }
 
   on(): boolean {
@@ -150,6 +194,8 @@ export class Tips {
     const seen = this.seen();
     seen.push(id);
     this.store.writeSeen(seen.join(','));
+    const times = this.store.readSeenAt();
+    this.store.writeSeenAt((times.length > 0 ? times + ',' : '') + `${id}:${this.clock()}`);
     this.showing = id;
     return true;
   }
@@ -161,6 +207,7 @@ export class Tips {
   /** Settings › General › Reset tips. */
   reset(): void {
     this.store.writeSeen('');
+    this.store.writeSeenAt('');
     this.session.newOpen();
   }
 }

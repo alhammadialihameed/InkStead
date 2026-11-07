@@ -460,6 +460,7 @@ class ReminderClockReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 runCatching { Reminders.scheduleNow(app) }
+                runCatching { org.inkstead.app.study.StudyReminder.reschedule(app) }
             } finally {
                 pending.finish()
             }

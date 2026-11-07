@@ -118,6 +118,24 @@ function groups(): SettingGroup[] {
 }
 
 /**
+ * Settings › Markdown › Restore Markdown defaults (flow 8): every setting of the section back to
+ * its default. The folders' own default templates are not in the section and stay.
+ */
+export function restoreKnowledgeDefaults(lib: InkLibrary): void {
+  groups().forEach((g: SettingGroup) => {
+    g.rows.forEach((row: SettingRow) => {
+      if (row.kind === 'toggle') {
+        setSettingBool(lib, row.key, row.fallback === 'true');
+      } else if (row.kind === 'number') {
+        setSettingNumber(lib, row.key, Number(row.fallback));
+      } else {
+        setSettingString(lib, row.key, row.fallback);
+      }
+    });
+  });
+}
+
+/**
  * M6 settings: templates, daily notes, tasks, todo.txt, calendar.txt, rich blocks, slides and quick
  * capture. They are synced library settings (the keys of the brief), so every device follows.
  */

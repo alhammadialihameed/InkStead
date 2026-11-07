@@ -1,0 +1,17 @@
+{
+  "plural": [
+    {
+      "name": "about_licenses_core",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Kern van Inkstead, in Rust: %d crate"
+        },
+        {
+          "quantity": "other",
+          "value": "Kern van Inkstead, in Rust: %d crates"
+        }
+      ]
+    }
+  ]
+}

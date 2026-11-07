@@ -239,23 +239,45 @@ internal fun SettingMenuRow(
     }
 }
 
-/** "Restore <group> defaults" at the foot of a group (flow 8). */
+/**
+ * "Restore <group> defaults" at the foot of a group (flow 8). It asks first: only that group's
+ * settings go back, and nothing else changes.
+ */
 @Composable
 internal fun RestoreDefaultsLink(group: SettingsGroup, onRestore: () -> Unit) {
     val ink = LocalInkColors.current
+    var asking by remember { mutableStateOf(false) }
+    val name = stringResource(group.title)
+    if (asking) {
+        InkAlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text(stringResource(R.string.settings_restore_ask, name)) },
+            text = { Text(stringResource(R.string.settings_restore_ask_body, name)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        asking = false
+                        onRestore()
+                    },
+                    modifier = Modifier.testTag("settingsRestoreConfirm"),
+                ) { Text(stringResource(R.string.settings_restore_button)) }
+            },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .padding(top = Spacing.s6)
             .clip(RoundedCornerShape(8.dp))
-            .clickable(role = Role.Button, onClick = onRestore)
+            .clickable(role = Role.Button) { asking = true }
             .heightIn(min = Size.hitTarget)
             .padding(horizontal = Spacing.s2)
             .testTag("settingsRestore-${group.name}"),
     ) {
         Icon(painterResource(R.drawable.ic_undo), contentDescription = null, tint = ink.accent, modifier = Modifier.size(16.dp))
         Text(
-            stringResource(R.string.settings_restore_defaults, stringResource(group.title)),
+            stringResource(R.string.settings_restore_defaults, name),
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
             color = ink.accent,
             modifier = Modifier.padding(start = 6.dp),
@@ -285,6 +307,7 @@ internal fun ThemeCards(selected: ThemeChoice, onPick: (ThemeChoice) -> Unit) {
     ) {
         listOf(
             ThemeChoice.Light to R.string.theme_light,
+            ThemeChoice.Paper to R.string.theme_paper,
             ThemeChoice.Dark to R.string.theme_dark,
             ThemeChoice.System to R.string.theme_system,
         ).forEach { (choice, label) ->
@@ -346,6 +369,7 @@ private fun ThemePreview(choice: ThemeChoice, modifier: Modifier) {
         }
         when (choice) {
             ThemeChoice.Light -> page(light, light.onSurface)
+            ThemeChoice.Paper -> page(InkTokens.paper, InkTokens.paper.onSurface)
             ThemeChoice.Dark -> page(dark, dark.onSurface)
             ThemeChoice.System -> {
                 page(light, light.onSurface)
@@ -549,27 +573,45 @@ internal fun thirdParties(withMlKit: Boolean): List<ThirdParty> = listOfNotNull(
     ThirdParty("Caveat (font)", "OFL-1.1"),
 )
 
-/** Settings › About Inkstead › Licenses. */
+/**
+ * Settings › About Inkstead › Licenses: what the Android app ships, then the core's Rust crates
+ * (flow 8), from the list tools/licenses/write-licenses.py made from core/Cargo.lock.
+ */
 @Composable
-internal fun LicensesDialog(parties: List<ThirdParty>, onDismiss: () -> Unit) {
+internal fun LicensesDialog(parties: List<ThirdParty>, crates: List<ThirdParty>, onDismiss: () -> Unit) {
     val ink = LocalInkColors.current
     InkAlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("licensesDone")) { Text(stringResource(R.string.done)) } },
         title = { Text(stringResource(R.string.about_licenses)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).testTag("licenses")) {
-                Text(stringResource(R.string.about_licenses_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-                parties.forEachIndexed { i, p ->
-                    if (i > 0) HorizontalDivider(color = ink.outline)
-                    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.s2).semantics(mergeDescendants = true) {}) {
-                        Text("⁨${p.name}⁩", style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
-                        Text("⁦${p.license}⁩", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 520.dp).testTag("licenses")) {
+                item { Text(stringResource(R.string.about_licenses_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted) }
+                items(parties.size) { i -> LicenseRow(parties[i], divider = i > 0) }
+                if (crates.isNotEmpty()) {
+                    item {
+                        Text(
+                            androidx.compose.ui.res.pluralStringResource(R.plurals.about_licenses_core, crates.size, crates.size),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = ink.onSurfaceMuted,
+                            modifier = Modifier.padding(top = Spacing.s4, bottom = Spacing.s1).semantics { heading() }.testTag("licensesCore"),
+                        )
                     }
+                    items(crates.size) { i -> LicenseRow(crates[i], divider = i > 0) }
                 }
             }
         },
     )
+}
+
+@Composable
+private fun LicenseRow(p: ThirdParty, divider: Boolean) {
+    val ink = LocalInkColors.current
+    if (divider) HorizontalDivider(color = ink.outline)
+    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.s2).semantics(mergeDescendants = true) {}) {
+        Text("⁨${p.name}⁩", style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+        Text("⁦${p.license}⁩", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+    }
 }
 
 /** Settings › Privacy › Preview lock screen: the lock screen as others see it, until a tap. */

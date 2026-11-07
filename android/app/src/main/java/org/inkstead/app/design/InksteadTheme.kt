@@ -32,11 +32,14 @@ fun InksteadTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     eink: Boolean = false,
     contrast: Boolean = false,
+    /** Settings › Appearance › Paper: the warm light theme; it has no effect in the dark theme. */
+    paper: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val base = when {
         eink -> InkTokens.eink
         darkTheme -> InkTokens.dark
+        paper -> InkTokens.paper
         else -> InkTokens.light
     }
     // E-ink is black on white already.

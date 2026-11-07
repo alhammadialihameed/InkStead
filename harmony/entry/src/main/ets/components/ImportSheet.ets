@@ -12,6 +12,7 @@ import { copyTree, freshCacheDir, removeDir, saveExports, writeTextFile } from '
 import {
   IMPORT_APPS, ImportApp, ImportAppGroup, importGroups, ImportGroupId, ImportOutcome, ImportProgress, ImportStat
 } from '../core/ImportFlow';
+import { ImportJob, ImportRunner, ImportStepResult } from '../core/ImportRunner';
 import { LibraryApi } from '../core/LibraryApi';
 import {
   importNotebook, isNotebookName, issueLine, libraryImportsNotebooks, NOTEBOOK_IMPORT_SUFFIXES
@@ -68,6 +69,7 @@ class LookRow {
 export struct ImportSheet {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
+  @StorageProp('inkstead.fontScale') fontScale: number = 1;
   /** Where Import was pressed; plain files go there. */
   @Prop folderPath: string = '';
   @Prop apps: ImportApp[] = [];
@@ -82,6 +84,10 @@ export struct ImportSheet {
   @State progress: ImportProgress = new ImportProgress(0, 0);
   @State arrived: LibraryItem[] = [];
   @State outcome: ImportOutcome | null = null;
+  /** Pages of the notebooks read so far (Goodnotes and Notability), for "pages as ink". */
+  @State pages: number = 0;
+  /** The running import moved on (ImportRunner). */
+  @StorageProp('inkstead.importTick') @Watch('onImportTick') importTick: number = 0;
   /** Closes the sheet; the outcome is there after an import, for the toast. */
   onClose: (outcome: ImportOutcome | null) => void = () => {
   };
@@ -91,6 +97,14 @@ export struct ImportSheet {
   onExportLibrary?: () => void;
 
   aboutToAppear(): void {
+    // An import still running in the background comes back into view.
+    const job = ImportRunner.running();
+    if (job !== null) {
+      this.app = job.app;
+      this.step = 'importing';
+      this.follow(job);
+      return;
+    }
     if (this.startOutcome !== null) {
       this.outcome = this.startOutcome;
       this.app = this.startOutcome.app;
@@ -131,11 +145,39 @@ export struct ImportSheet {
     .height('100%')
   }
 
+  /** While importing the sheet closes and the import goes on; the toast comes when it is done. */
   private close(): void {
-    if (this.step === 'importing') {
+    this.onClose(this.step === 'report' ? this.outcome : null);
+  }
+
+  /** The running import's progress, and its report once it is done. */
+  onImportTick(): void {
+    const job = ImportRunner.job;
+    if (job === null || this.step !== 'importing') {
       return;
     }
-    this.onClose(this.step === 'report' ? this.outcome : null);
+    this.follow(job);
+  }
+
+  private follow(job: ImportJob): void {
+    this.progress = job.progress;
+    this.arrived = job.arrived;
+    this.pages = job.pages;
+    if (!job.finished) {
+      return;
+    }
+    job.told = true;
+    if (job.failed) {
+      this.onClose(null);
+      try {
+        this.getUIContext().getPromptAction().showToast({ message: $r('app.string.ex_import_failed') });
+      } catch (e) {
+        // Toasts are best effort.
+      }
+      return;
+    }
+    this.outcome = job.outcome;
+    this.step = 'report';
   }
 
   @Builder
@@ -169,17 +211,15 @@ export struct ImportSheet {
         .textAlign(TextAlign.Center)
         .layoutWeight(1)
       Row() {
-        if (this.step !== 'importing') {
-          Button({ type: ButtonType.Circle, stateEffect: true }) {
-            InkIcon({ path: IconPaths.close, color: this.c().onSurfaceMuted, iconSize: 20 })
-          }
-          .width(Size.hitTarget)
-          .height(Size.hitTarget)
-          .backgroundColor(Color.Transparent)
-          .accessibilityText($r('app.string.close'))
-          .onClick(() => this.close())
-          .id('importClose')
+        Button({ type: ButtonType.Circle, stateEffect: true }) {
+          InkIcon({ path: IconPaths.close, color: this.c().onSurfaceMuted, iconSize: 20 })
         }
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        .backgroundColor(Color.Transparent)
+        .accessibilityText($r('app.string.close'))
+        .onClick(() => this.close())
+        .id('importClose')
       }
       .width(96)
       .justifyContent(FlexAlign.End)
@@ -698,29 +738,80 @@ export struct ImportSheet {
       }
       .alignItems(HorizontalAlign.Start)
       .width('100%')
-      if (this.progress.counted()) {
-        Row() {
-          Column({ space: 2 }) {
-            Text(`${this.progress.done}`)
-              .fontSize(TypeSize.mdH2)
-              .fontWeight(FontWeights.largeTitle)
-              .fontColor(this.c().onSurface)
-            Text(this.app !== null && this.app.bringsNotebooks() ?
-              $r('app.plural.imp_tile_of_notebooks', this.progress.total, this.progress.total) :
-              $r('app.plural.imp_tile_of_files', this.progress.total, this.progress.total))
-              .fontSize(TypeSize.footnote)
-              .fontColor(this.c().onSurfaceMuted)
+      if (this.progress.counted() || this.countsPages()) {
+        Flex({ wrap: FlexWrap.Wrap }) {
+          if (this.progress.counted()) {
+            Column({ space: 2 }) {
+              Text(`${this.progress.done}`)
+                .fontSize(TypeSize.mdH2)
+                .fontWeight(FontWeights.largeTitle)
+                .fontColor(this.c().onSurface)
+              Text(this.app !== null && this.app.bringsNotebooks() ?
+                $r('app.plural.imp_tile_of_notebooks', this.progress.total, this.progress.total) :
+                $r('app.plural.imp_tile_of_files', this.progress.total, this.progress.total))
+                .fontSize(TypeSize.footnote)
+                .fontColor(this.c().onSurfaceMuted)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .padding({ left: 14, right: 14, top: Spacing.s3, bottom: Spacing.s3 })
+            .borderRadius(12)
+            .backgroundColor(this.c().surface)
+            .width(this.fontScale >= 1.5 ? '100%' : '32%')
+            .margin({ right: 10, bottom: 10 })
+            .accessibilityGroup(true)
+            .id('importDoneTile')
           }
-          .alignItems(HorizontalAlign.Start)
-          .padding({ left: 14, right: 14, top: Spacing.s3, bottom: Spacing.s3 })
-          .borderRadius(12)
-          .backgroundColor(this.c().surface)
-          .width('32%')
+          // Goodnotes and Notability notebooks count their pages as they come in (Importing A2).
+          if (this.countsPages()) {
+            Column({ space: 2 }) {
+              Text(`${this.pages}`)
+                .fontSize(TypeSize.mdH2)
+                .fontWeight(FontWeights.largeTitle)
+                .fontColor(this.c().onSurface)
+              Text($r('app.string.imp_tile_pages'))
+                .fontSize(TypeSize.footnote)
+                .fontColor(this.c().onSurfaceMuted)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .padding({ left: 14, right: 14, top: Spacing.s3, bottom: Spacing.s3 })
+            .borderRadius(12)
+            .backgroundColor(this.c().surface)
+            .width(this.fontScale >= 1.5 ? '100%' : '32%')
+            .margin({ bottom: 10 })
+            .accessibilityGroup(true)
+            .id('importPagesTile')
+          }
         }
         .width('100%')
       }
+      // The sheet may close while the import goes on; the toast says when it is done.
+      Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
+        Text($r('app.string.imp_background_hint'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .flexGrow(1)
+          .flexBasis(200)
+          .margin({ right: 14, bottom: Spacing.s2 })
+        Button($r('app.string.imp_background'))
+          .fontSize(TypeSize.callout)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .backgroundColor(this.c().surfaceRaised)
+          .border({ width: 1, color: this.c().outline })
+          .borderRadius(12)
+          .constraintSize({ minHeight: 48 })
+          .padding({ left: 20, right: 20 })
+          .margin({ bottom: Spacing.s2 })
+          .onClick(() => this.close())
+          .id('importBackground')
+      }
+      .width('100%')
     }
     .padding({ left: 28, right: 28, top: Spacing.s6, bottom: 26 })
+  }
+
+  private countsPages(): boolean {
+    return this.app !== null && this.app.needs === 'notebookImporter';
   }
 
   private progressLine(): ResourceStr {
@@ -754,122 +845,35 @@ export struct ImportSheet {
     return COVERS[key % COVERS.length];
   }
 
-  /** Runs the import: files one by one, the core's imports one export at a time. */
+  /** Runs the import (ImportRunner): files one by one, the core's imports one export at a time. */
   private run(): void {
     const app = this.app;
-    if (app === null || this.pickedUris.length === 0 || this.step === 'importing') {
+    if (app === null || this.pickedUris.length === 0 || this.step === 'importing' || ImportRunner.running() !== null) {
       return;
     }
     const context = getContext(this) as common.UIAbilityContext;
     const api = LibraryApi.of(context);
-    const uris = this.pickedUris.slice();
-    const outcome = new ImportOutcome(app, this.folderPath);
+    const job = new ImportJob(app, this.folderPath, this.pickedUris.slice());
     const office: OfficeOutcome[] = [];
     this.arrived = [];
-    this.progress = new ImportProgress(0, uris.length);
+    this.pages = 0;
+    this.progress = job.progress;
     this.step = 'importing';
-    const next = (i: number): void => {
-      if (i >= uris.length) {
-        this.finish(context, outcome, office);
-        return;
-      }
-      // One item per frame, so the progress and the shelf show between them.
-      setTimeout(() => {
-        try {
-          if (app.pick === 'files') {
-            const item = this.importOne(context, api, uris[i], outcome, office);
-            this.arrived = this.arrived.concat([item]);
-          } else {
-            outcome.exchange.push(this.importCore(context, api, app, uris[i]));
-          }
-        } catch (e) {
-          hilog.error(0x0000, 'Inkstead', 'import failed: %{public}s', errorText(e));
-          outcome.failed.push(decodeURIComponent(lastSegment(uris[i])));
+    ImportRunner.start(job, (j: ImportJob, i: number): ImportStepResult => {
+      try {
+        if (app.pick === 'files') {
+          const before = j.outcome.notebooks.length;
+          const item = importOneFile(context, api, j.uris[i], j.folder, j.outcome, office);
+          const pages = j.outcome.notebooks.length > before ? j.outcome.notebooks[before].pages : 0;
+          return { item: item, pages: pages };
         }
-        this.progress = new ImportProgress(i + 1, uris.length);
-        next(i + 1);
-      }, 50);
-    };
-    next(0);
-  }
-
-  private finish(context: common.UIAbilityContext, outcome: ImportOutcome, office: OfficeOutcome[]): void {
-    bumpLibrary();
-    if (office.some((o: OfficeOutcome) => o.failure !== '')) {
-      outcome.officeNote = officeSummary(context.resourceManager, office);
-    }
-    if (outcome.app.pick !== 'files') {
-      if (outcome.exchange.length === 0) {
-        // Nothing came in at all: the import did not work.
-        this.onClose(null);
-        try {
-          this.getUIContext().getPromptAction().showToast({ message: $r('app.string.ex_import_failed') });
-        } catch (e) {
-          // Toasts are best effort.
-        }
-        return;
+        j.outcome.exchange.push(importCoreExport(context, api, app, j.uris[i], j.folder));
+      } catch (e) {
+        hilog.error(0x0000, 'Inkstead', 'import failed: %{public}s', errorText(e));
+        j.outcome.failed.push(decodeURIComponent(lastSegment(j.uris[i])));
       }
-      if (outcome.exchange.length === 1) {
-        outcome.folder = outcome.exchange[0].folder;
-      }
-    }
-    this.outcome = outcome;
-    this.step = 'report';
-  }
-
-  /** One picked file, as the library's Import always did it; returns what came in. */
-  private importOne(context: common.UIAbilityContext, api: LibraryApi, uri: string, outcome: ImportOutcome,
-    office: OfficeOutcome[]): LibraryItem {
-    const dir = freshCacheDir(context, 'import');
-    const name = decodeURIComponent(lastSegment(uri));
-    const tmp = `${dir}/${name}`;
-    try {
-      const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
-      fs.copyFileSync(file.fd, tmp);
-      fs.closeSync(file);
-      if (isNotebookName(name) && libraryImportsNotebooks(api.raw())) {
-        const report = importNotebook(api.raw(), tmp, this.folderPath);
-        outcome.notebooks.push(report);
-        return report.items[0];
-      }
-      if (isOfficeName(name) && libraryImportsOffice(api.raw())) {
-        try {
-          const pdf = importOffice(api.raw(), tmp, this.folderPath);
-          office.push({ name: name, failure: '' });
-          api.importFile(tmp, this.folderPath);
-          outcome.files++;
-          return pdf;
-        } catch (e) {
-          office.push({ name: name, failure: officeFailureOf(errorText(e)) });
-        }
-      }
-      const item = api.importFile(tmp, this.folderPath);
-      outcome.files++;
-      return item;
-    } finally {
-      removeDir(dir);
-    }
-  }
-
-  /** One export through the core: a folder, an Evernote or OneNote export, or an Inkstead .zip. */
-  private importCore(context: common.UIAbilityContext, api: LibraryApi, app: ImportApp, uri: string): ImportReport {
-    const dir = freshCacheDir(context, 'import');
-    try {
-      if (app.pick === 'folder') {
-        const target = `${dir}/${decodeURIComponent(lastSegment(uri)) || 'Vault'}`;
-        fs.mkdirSync(target, true);
-        copyTree(new fileUri.FileUri(uri).path, target, 0);
-        return api.raw().importFolder(target, this.folderPath);
-      }
-      const target = `${dir}/${decodeURIComponent(lastSegment(uri))}`;
-      const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
-      fs.copyFileSync(file.fd, target);
-      fs.closeSync(file);
-      return app.pick === 'archive' ? api.raw().importArchive(target, this.folderPath) :
-        api.raw().importAppExport(target, this.folderPath);
-    } finally {
-      removeDir(dir);
-    }
+      return { item: null, pages: 0 };
+    }, (j: ImportJob) => finishImport(context, j, office));
   }
 
   // Report A2
@@ -1146,4 +1150,78 @@ export function importToast(o: ImportOutcome): Resource[] {
     o.unit() === 'notes' ? $r('app.plural.imp_toast_notes', n, n) : $r('app.plural.imp_toast_items', n, n);
   const look = o.lookCount();
   return look > 0 ? [head, $r('app.plural.imp_toast_look', look, look)] : [head];
+}
+
+/** One picked file, as the library's Import always did it; returns what came in. */
+function importOneFile(context: common.UIAbilityContext, api: LibraryApi, uri: string, folder: string,
+  outcome: ImportOutcome, office: OfficeOutcome[]): LibraryItem {
+  const dir = freshCacheDir(context, 'import');
+  const name = decodeURIComponent(lastSegment(uri));
+  const tmp = `${dir}/${name}`;
+  try {
+    const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+    fs.copyFileSync(file.fd, tmp);
+    fs.closeSync(file);
+    if (isNotebookName(name) && libraryImportsNotebooks(api.raw())) {
+      const report = importNotebook(api.raw(), tmp, folder);
+      outcome.notebooks.push(report);
+      return report.items[0];
+    }
+    if (isOfficeName(name) && libraryImportsOffice(api.raw())) {
+      try {
+        const pdf = importOffice(api.raw(), tmp, folder);
+        office.push({ name: name, failure: '' });
+        api.importFile(tmp, folder);
+        outcome.files++;
+        return pdf;
+      } catch (e) {
+        office.push({ name: name, failure: officeFailureOf(errorText(e)) });
+      }
+    }
+    const item = api.importFile(tmp, folder);
+    outcome.files++;
+    return item;
+  } finally {
+    removeDir(dir);
+  }
+}
+
+/** One export through the core: a folder, an Evernote or OneNote export, or an Inkstead .zip. */
+function importCoreExport(context: common.UIAbilityContext, api: LibraryApi, app: ImportApp, uri: string,
+  folder: string): ImportReport {
+  const dir = freshCacheDir(context, 'import');
+  try {
+    if (app.pick === 'folder') {
+      const target = `${dir}/${decodeURIComponent(lastSegment(uri)) || 'Vault'}`;
+      fs.mkdirSync(target, true);
+      copyTree(new fileUri.FileUri(uri).path, target, 0);
+      return api.raw().importFolder(target, folder);
+    }
+    const target = `${dir}/${decodeURIComponent(lastSegment(uri))}`;
+    const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+    fs.copyFileSync(file.fd, target);
+    fs.closeSync(file);
+    return app.pick === 'archive' ? api.raw().importArchive(target, folder) :
+      api.raw().importAppExport(target, folder);
+  } finally {
+    removeDir(dir);
+  }
+}
+
+/** After the last item: the office note, and where a single core import went; [job.failed] when nothing came in. */
+function finishImport(context: common.UIAbilityContext, job: ImportJob, office: OfficeOutcome[]): void {
+  bumpLibrary();
+  const outcome = job.outcome;
+  if (office.some((o: OfficeOutcome) => o.failure !== '')) {
+    outcome.officeNote = officeSummary(context.resourceManager, office);
+  }
+  if (outcome.app.pick !== 'files') {
+    if (outcome.exchange.length === 0) {
+      job.failed = true;
+      return;
+    }
+    if (outcome.exchange.length === 1) {
+      outcome.folder = outcome.exchange[0].folder;
+    }
+  }
 }

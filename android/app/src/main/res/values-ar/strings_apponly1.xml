@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lib_quick_scan_meta">من الورق إلى صفحة</string>
+    <string name="imp_tile_pages">صفحات بالحبر</string>
+    <string name="imp_background_hint">يمكنك إغلاق هذا ومتابعة الكتابة. سنخبرك حين ينتهي.</string>
+    <string name="imp_background">المتابعة في الخلفية</string>
+    <string name="lib_importing">الاستيراد، %1$d٪</string>
+    <string name="lib_importing_plain">الاستيراد</string>
+
+    <string name="settings_restore_ask">استعادة الإعدادات الافتراضية لـ %1$s؟</string>
+    <string name="settings_restore_ask_body">تعود إعدادات %1$s وحدها إلى ما كانت عليه. تبقى ملاحظاتك كما هي.</string>
+    <string name="settings_restore_button">استعادة</string>
+    <string name="theme_paper">ورقي</string>
+    <string name="settings_text_size">حجم النص</string>
+    <string name="settings_text_size_detail">نص التطبيق ونص ماركداون</string>
+    <string name="settings_tap_timeout">مهلة النقر</string>
+    <string name="settings_tap_timeout_detail">المدة التي قد تستغرقها نقرة بإصبعين أو ثلاثة</string>
+    <string name="tap_timeout_short">قصيرة</string>
+    <string name="tap_timeout_normal">عادية</string>
+    <string name="tap_timeout_long">طويلة</string>
+    <string name="reduce_motion_system">تتبع النظام</string>
+    <string name="reduce_motion_on">مفعّل</string>
+    <string name="reduce_motion_detail">عند تفعيله لا ينزلق شيء ولا يتكبّر.</string>
+    <string name="settings_daily_study">الدراسة اليومية</string>
+    <string name="study_reminder_setting">تذكير يومي</string>
+    <string name="study_reminder_detail">إشعار واحد كل يوم، في وقت تختاره</string>
+    <string name="study_reminder_time">الوقت</string>
+    <string name="study_reminder_off">متوقف</string>
+    <string name="settings_show_streak">عرض سلسلة الأيام</string>
+    <string name="settings_show_streak_detail">في الدراسة وبعد كل مراجعة</string>
+    <string name="study_reminder_channel">تذكير الدراسة</string>
+    <string name="study_reminder_title">حان وقت الدراسة</string>
+    <string name="study_reminder_body">دقائق قليلة مع البطاقات تبقيها حاضرة.</string>
+    <plurals name="about_licenses_core">
+        <item quantity="zero">نواة Inkstead بلغة Rust: لا حزم</item>
+        <item quantity="one">نواة Inkstead بلغة Rust: حزمة واحدة</item>
+        <item quantity="two">نواة Inkstead بلغة Rust: حزمتان</item>
+        <item quantity="few">نواة Inkstead بلغة Rust: %d حزم</item>
+        <item quantity="many">نواة Inkstead بلغة Rust: %d حزمة</item>
+        <item quantity="other">نواة Inkstead بلغة Rust: %d حزمة</item>
+    </plurals>
+    <string name="syn_tap_timeout">ارتعاش، حركة، بطء، إيماءة</string>
+    <string name="syn_reminder">إشعار، تذكير، يومي، دراسة</string>
+    <string name="syn_streak">أيام، دراسة</string>
+
+    <string name="settings_show_tips_again">عرض النصائح من جديد</string>
+    <string name="tips_seen_count">شوهدت %1$d من %2$d نصائح. تعود النصائح التي شوهدت واحدة تلو الأخرى.</string>
+    <string name="tips_seen_title">النصائح التي رأيتها</string>
+    <string name="tips_seen_none">لم ترَ أي نصيحة بعد. تظهر واحدة تلو الأخرى أثناء استخدامك التطبيق.</string>
+    <string name="tips_seen_today">اليوم</string>
+    <string name="tips_seen_yesterday">أمس</string>
+    <string name="tips_seen_undo">انقر بإصبعين للتراجع</string>
+    <string name="tips_seen_lasso">اللاسو ثم السحب</string>
+    <string name="tips_seen_write">انقر القلم مرة أخرى لإعداداته</string>
+    <string name="tips_seen_base">انقر خلية لتغيير ملاحظة</string>
+    <string name="untitled_notebook">دفتر بلا عنوان</string>
+    <string name="first_notebook_saved_as">حُفظ باسم %1$s. يمكنك تغيير اسمه متى شئت.</string>
+</resources>

@@ -85,6 +85,28 @@ fun Modifier.comfortTint(whole: Boolean = false): Modifier {
         }
 }
 
+/**
+ * Settings › Appearance › Text size (flow 8), in percent: MainActivity provides it and scales the
+ * app's density with it. A dialog or sheet is a window of its own whose density is the system's
+ * again, so the windows below scale their content with [InWindowTextScale].
+ */
+val LocalTextScale = androidx.compose.runtime.staticCompositionLocalOf { 100 }
+
+/** The app's text size inside a dialog or sheet window (see [LocalTextScale]). */
+@Composable
+fun InWindowTextScale(content: @Composable () -> Unit) {
+    val percent = LocalTextScale.current
+    if (percent == 100) {
+        content()
+        return
+    }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val scaled = androidx.compose.runtime.remember(density, percent) {
+        androidx.compose.ui.unit.Density(density.density, org.inkstead.app.ui.TextScale.fontScale(density.fontScale, percent))
+    }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaled, content = content)
+}
+
 /** Material's AlertDialog with the token colors and the eye comfort tint. */
 @Composable
 fun InkAlertDialog(
@@ -100,12 +122,12 @@ fun InkAlertDialog(
     val colors = currentSheetColors()
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        confirmButton = confirmButton,
+        confirmButton = { InWindowTextScale(confirmButton) },
         modifier = modifier.comfortTint(),
-        dismissButton = dismissButton,
+        dismissButton = dismissButton?.let { b -> { InWindowTextScale(b) } },
         icon = icon,
-        title = title,
-        text = text,
+        title = title?.let { t -> { InWindowTextScale(t) } },
+        text = text?.let { t -> { InWindowTextScale(t) } },
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = colors.container,
         iconContentColor = colors.content,
@@ -125,7 +147,7 @@ fun InkDialog(
     content: @Composable () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismissRequest, properties = properties) {
-        Box(Modifier.comfortTint()) { content() }
+        Box(Modifier.comfortTint()) { InWindowTextScale(content) }
     }
 }
 
@@ -147,8 +169,10 @@ fun InkBottomSheet(
         contentColor = colors.content,
         tonalElevation = 0.dp,
         scrimColor = colors.scrim,
-        content = content,
-    )
+    ) {
+        val column = this
+        InWindowTextScale { column.content() }
+    }
 }
 
 /** Material's DropdownMenu with the token colors, the eye comfort tint and, in e-ink mode, an edge instead of a shadow. */
