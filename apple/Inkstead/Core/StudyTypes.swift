@@ -108,6 +108,8 @@ struct CardStateEntry: Hashable {
     var lapses: Int
     var suspended: Bool
     var buriedUntilMs: Int64?
+    /// Marked with the star in review (flow 6); the schedule is not touched.
+    var starred = false
 }
 
 struct StudySummaryInfo: Hashable {
@@ -373,6 +375,8 @@ protocol StudyBackend: AnyObject {
     @discardableResult func studyRate(card: String, rating: Int, ms: Int, nowMs: Int64) throws -> CardStateEntry
     func studyUndo(nowMs: Int64) throws -> String?
     func studySuspend(card: String, suspend: Bool, nowMs: Int64) throws
+    /// Puts the star on a card or takes it off (flow 6, Review A1).
+    func studyStar(card: String, starred: Bool, nowMs: Int64) throws
     func studyBury(card: String, nowMs: Int64) throws
     func studyReset(card: String, nowMs: Int64) throws
     @discardableResult func studySpreadBacklog(deck: String, days: Int, nowMs: Int64) throws -> Int
