@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="scan_new">Scannen</string>
+    <string name="scan_in_notebook">Pagina\'s scannen</string>
+
+    <string name="scan_cancel_scan">Scannen annuleren</string>
+    <string name="scan_manual">Zelf vastleggen</string>
+    <string name="scan_retaking">Pagina %1$d opnieuw</string>
+    <string name="scan_flash">Flitser</string>
+    <string name="scan_flash_auto">Auto</string>
+    <string name="scan_flash_on">Aan</string>
+    <string name="scan_flash_off">Uit</string>
+    <string name="scan_flash_state">Flitser: %1$s</string>
+    <string name="scan_filter_new">Filter voor nieuwe pagina\'s: %1$s</string>
+    <string name="scan_grid">Raster</string>
+    <string name="scan_capture">Pagina vastleggen</string>
+    <string name="scan_page">Pagina %1$d</string>
+    <string name="scan_no_pages">Nog geen pagina\'s</string>
+    <string name="scan_review_count">Bekijk %1$d</string>
+    <plurals name="scan_review_a11y">
+        <item quantity="one">%1$d pagina gescand, bekijken</item>
+        <item quantity="other">%1$d pagina\'s gescand, bekijken</item>
+    </plurals>
+    <string name="scan_back">Terug</string>
+    <string name="scan_hint">Zorg dat de hele pagina in beeld is, of leg vast en snijd zelf bij.</string>
+    <string name="scan_own_camera">Deze tablet heeft geen systeemscanner, dus Inkstead gebruikt een eigen scanner.</string>
+    <string name="scan_no_camera">Dit apparaat heeft geen camera. Importeer in plaats daarvan een foto of pdf.</string>
+    <string name="scan_capture_failed">De foto kon niet worden gemaakt. Probeer het opnieuw.</string>
+
+    <string name="scan_denied_title">Cameratoegang staat uit</string>
+    <string name="scan_denied_body">Om pagina\'s te scannen heeft Inkstead de camera nodig. Zet die aan in Instellingen › Apps › Inkstead › Rechten en kom dan terug.</string>
+    <string name="scan_denied_note">De camera staat alleen aan tijdens het scannen. Pagina\'s blijven op deze tablet tot je ze synchroniseert.</string>
+    <string name="scan_open_settings">Instellingen openen</string>
+    <string name="scan_import_instead">Importeer een foto of pdf</string>
+    <string name="scan_not_now">Niet nu</string>
+
+    <string name="scan_review_title">Scan bekijken</string>
+    <plurals name="scan_pages">
+        <item quantity="one">%1$d pagina</item>
+        <item quantity="other">%1$d pagina\'s</item>
+    </plurals>
+    <string name="scan_sub_pdf">%1$s · Nieuwe pdf in %2$s</string>
+    <string name="scan_sub_notebook">%1$s · Pagina\'s voor %2$s</string>
+    <string name="scan_add_pages">Pagina\'s toevoegen</string>
+    <plurals name="scan_save_pages">
+        <item quantity="one">%1$d pagina bewaren</item>
+        <item quantity="other">%1$d pagina\'s bewaren</item>
+    </plurals>
+    <string name="scan_pages_strip">Gescande pagina\'s</string>
+    <string name="scan_drag_to_reorder">Sleep om te ordenen</string>
+    <string name="scan_move_up">Omhoog</string>
+    <string name="scan_move_down">Omlaag</string>
+    <string name="scan_page_pill">Pagina %1$d van %2$d · %3$s</string>
+    <string name="scan_crop_whole_state">Hele foto</string>
+    <string name="scan_crop_hand_state">Zelf bijgesneden</string>
+    <string name="scan_crop_hint">Pagina %1$d van %2$d · Sleep een hoek om bij te snijden</string>
+    <string name="scan_page_tools">Paginagereedschap</string>
+    <string name="scan_crop">Bijsnijden</string>
+    <string name="scan_rotate">Draaien</string>
+    <string name="scan_filter">Filter</string>
+    <string name="scan_filter_original">Origineel</string>
+    <string name="scan_filter_grey">Grijstinten</string>
+    <string name="scan_filter_bw">Zwart-wit</string>
+    <string name="scan_use_for_all">Voor alle pagina\'s</string>
+    <string name="scan_filter_all_done">%1$s op elke pagina</string>
+    <string name="scan_retake">Opnieuw</string>
+    <string name="scan_delete">Verwijderen</string>
+    <string name="scan_page_deleted">Pagina %1$d verwijderd</string>
+    <string name="scan_page_retaken">Pagina %1$d opnieuw gemaakt</string>
+    <string name="scan_whole_photo">Hele foto</string>
+    <string name="scan_crop_done">Klaar</string>
+    <string name="scan_crop_cancel">Annuleren</string>
+    <string name="scan_crop_saved">Bijsnijden bewaard voor pagina %1$d</string>
+    <string name="scan_crop_unusable">Die hoeken kruisen elkaar. Zet er een terug, of gebruik de hele foto.</string>
+    <string name="scan_corner_top_start">Hoek linksboven</string>
+    <string name="scan_corner_top_end">Hoek rechtsboven</string>
+    <string name="scan_corner_bottom_end">Hoek rechtsonder</string>
+    <string name="scan_corner_bottom_start">Hoek linksonder</string>
+    <string name="scan_scanned_page">Gescande pagina %1$d</string>
+    <string name="scan_discard_a11y">Scan weggooien</string>
+    <plurals name="scan_discard_title">
+        <item quantity="one">%1$d gescande pagina weggooien?</item>
+        <item quantity="other">%1$d gescande pagina\'s weggooien?</item>
+    </plurals>
+    <string name="scan_discard_body">Ze zijn nog nergens bewaard.</string>
+    <string name="scan_keep">Verder scannen</string>
+    <string name="scan_discard">Weggooien</string>
+
+    <string name="scan_save_title">Scan bewaren</string>
+    <string name="scan_save_sub">%1$s, %2$s</string>
+    <string name="scan_save_as">Bewaren als</string>
+    <string name="scan_dest_pdf">Nieuwe pdf</string>
+    <string name="scan_dest_pdf_sub">Een bestand in een map</string>
+    <string name="scan_dest_notebook">Notitieboekpagina\'s</string>
+    <string name="scan_dest_notebook_sub">Schrijf op de scan</string>
+    <string name="scan_dest_note">Bijlage bij notitie</string>
+    <string name="scan_dest_note_sub">Gekoppeld in een notitie</string>
+    <string name="scan_name">Naam</string>
+    <string name="scan_file_name">Bestandsnaam</string>
+    <string name="scan_folder">Map</string>
+    <string name="scan_note">Notitie</string>
+    <string name="scan_pick_note">Kies een notitie</string>
+    <string name="scan_saved_in">Bewaard in %1$s</string>
+    <string name="scan_note_end">Aan het eind van de notitie</string>
+    <string name="scan_insert">Invoegen</string>
+    <string name="scan_at_end">Aan het eind</string>
+    <string name="scan_at_start">Aan het begin</string>
+    <string name="scan_insert_hint">Pagina %1$d tot %2$d</string>
+    <string name="scan_new_notebook_hint">Een nieuw notitieboek, met de scan als papier</string>
+    <string name="scan_recognize">Tekst herkennen</string>
+    <string name="scan_recognize_sub">Zoek en selecteer de woorden. Werkt op deze tablet.</string>
+    <string name="scan_languages">Talen</string>
+    <string name="scan_about_seconds">Ongeveer %1$d s</string>
+    <string name="scan_save_pdf">Pdf bewaren</string>
+    <string name="scan_create_notebook">Notitieboek maken</string>
+    <plurals name="scan_add_to">
+        <item quantity="one">%1$d pagina toevoegen aan %2$s</item>
+        <item quantity="other">%1$d pagina\'s toevoegen aan %2$s</item>
+    </plurals>
+    <string name="scan_attach">Bij notitie voegen</string>
+    <string name="scan_need_name">Geef de scan eerst een naam</string>
+    <string name="scan_need_note">Kies eerst een notitie</string>
+    <string name="scan_save_failed">De scan kon niet worden bewaard</string>
+    <string name="scan_default_name">Scan %1$s</string>
+
+    <string name="scan_saved_pdf">Bewaard in %1$s als %2$s</string>
+    <string name="scan_notebook_created">Notitieboek %1$s gemaakt in %2$s</string>
+    <plurals name="scan_pages_added">
+        <item quantity="one">%1$d pagina toegevoegd aan %2$s</item>
+        <item quantity="other">%1$d pagina\'s toegevoegd aan %2$s</item>
+    </plurals>
+    <string name="scan_attached">Toegevoegd aan %1$s</string>
+    <string name="scan_bar_title">Dit lijkt een scan. Tekst herkennen?</string>
+    <string name="scan_bar_sub">Dan kun je erin zoeken en woorden selecteren.</string>
+    <string name="scan_bar_recognize">Herkennen</string>
+    <string name="scan_later">Je kunt de tekst later herkennen via Meer</string>
+    <string name="scan_ocr_title">Tekst herkennen · pagina %1$d van %2$d</string>
+    <string name="scan_ocr_paused">Gepauzeerd · %1$d van %2$d pagina\'s klaar</string>
+    <string name="scan_ocr_first">Lees of schrijf gerust verder. Pagina\'s komen een voor een klaar.</string>
+    <plurals name="scan_ocr_ready">
+        <item quantity="one">%1$d pagina klaar om te doorzoeken. Lees of schrijf gerust verder.</item>
+        <item quantity="other">%1$d pagina\'s klaar om te doorzoeken. Lees of schrijf gerust verder.</item>
+    </plurals>
+    <string name="scan_pause">Pauzeren</string>
+    <string name="scan_resume">Hervatten</string>
+    <plurals name="scan_ocr_done">
+        <item quantity="one">Tekst herkend op %1$d pagina. Zoeken en selecteren werken nu.</item>
+        <item quantity="other">Tekst herkend op %1$d pagina\'s. Zoeken en selecteren werken nu.</item>
+    </plurals>
+    <string name="scan_ocr_failed">Tekstherkenning is gestopt. Probeer het opnieuw via Meer.</string>
+    <string name="scan_ocr_context">Bezig met herkennen</string>
+</resources>

@@ -1,0 +1,200 @@
+{
+  "string": [
+    {
+      "name": "sc_scan",
+      "value": "مسح ضوئي"
+    },
+    {
+      "name": "sc_scan_hint",
+      "value": "صفحات من الكاميرا، كملف PDF أو دفتر"
+    },
+    {
+      "name": "sc_review_title",
+      "value": "مراجعة المسح"
+    },
+    {
+      "name": "sc_add_pages",
+      "value": "إضافة صفحات"
+    },
+    {
+      "name": "sc_drag_to_reorder",
+      "value": "اسحب لإعادة الترتيب"
+    },
+    {
+      "name": "sc_sub_pdf",
+      "value": "%s · ملف PDF جديد في %s"
+    },
+    {
+      "name": "sc_discard_a11y",
+      "value": "تجاهل المسح"
+    },
+    {
+      "name": "sc_pill",
+      "value": "الصفحة %d من %d · %s"
+    },
+    {
+      "name": "sc_whole_state",
+      "value": "الصورة كاملة"
+    },
+    {
+      "name": "sc_hand_state",
+      "value": "قصّ يدوي"
+    },
+    {
+      "name": "sc_crop_hint",
+      "value": "الصفحة %d من %d · اسحب زاوية لتصحيح القص"
+    },
+    {
+      "name": "sc_crop",
+      "value": "قص"
+    },
+    {
+      "name": "sc_rotate",
+      "value": "تدوير"
+    },
+    {
+      "name": "sc_original",
+      "value": "الأصل"
+    },
+    {
+      "name": "sc_grey",
+      "value": "تدرّج رمادي"
+    },
+    {
+      "name": "sc_bw",
+      "value": "أبيض وأسود"
+    },
+    {
+      "name": "sc_use_for_all",
+      "value": "لكل الصفحات"
+    },
+    {
+      "name": "sc_retake",
+      "value": "إعادة الالتقاط"
+    },
+    {
+      "name": "sc_delete",
+      "value": "حذف"
+    },
+    {
+      "name": "sc_whole_photo",
+      "value": "الصورة كاملة"
+    },
+    {
+      "name": "sc_cancel",
+      "value": "إلغاء"
+    },
+    {
+      "name": "sc_done",
+      "value": "تم"
+    },
+    {
+      "name": "sc_move_up",
+      "value": "نقل لأعلى"
+    },
+    {
+      "name": "sc_move_down",
+      "value": "نقل لأسفل"
+    },
+    {
+      "name": "sc_scanned_page",
+      "value": "الصفحة الممسوحة %d"
+    },
+    {
+      "name": "sc_corner",
+      "value": "الزاوية %d من القص"
+    },
+    {
+      "name": "sc_crop_unusable",
+      "value": "هذه الزوايا متقاطعة. أعد إحداها، أو استخدم الصورة كاملة."
+    },
+    {
+      "name": "sc_save_title",
+      "value": "حفظ المسح"
+    },
+    {
+      "name": "sc_dest_pdf",
+      "value": "ملف PDF جديد"
+    },
+    {
+      "name": "sc_dest_pdf_sub",
+      "value": "ملف في مجلد"
+    },
+    {
+      "name": "sc_dest_notebook",
+      "value": "صفحات دفتر"
+    },
+    {
+      "name": "sc_dest_notebook_sub",
+      "value": "اكتب على المسح"
+    },
+    {
+      "name": "sc_name",
+      "value": "الاسم"
+    },
+    {
+      "name": "sc_folder",
+      "value": "المجلد"
+    },
+    {
+      "name": "sc_new_notebook_hint",
+      "value": "دفتر جديد، والمسح هو الورق"
+    },
+    {
+      "name": "sc_recognize",
+      "value": "التعرّف على النص"
+    },
+    {
+      "name": "sc_recognize_sub",
+      "value": "ابحث في الكلمات وحدّدها. يعمل على هذا الجهاز اللوحي."
+    },
+    {
+      "name": "sc_about_seconds",
+      "value": "نحو %d ث"
+    },
+    {
+      "name": "sc_save_pdf",
+      "value": "حفظ PDF"
+    },
+    {
+      "name": "sc_create_notebook",
+      "value": "إنشاء دفتر"
+    },
+    {
+      "name": "sc_need_name",
+      "value": "أعطِ المسح اسمًا أولًا"
+    },
+    {
+      "name": "sc_save_failed",
+      "value": "تعذّر حفظ المسح"
+    },
+    {
+      "name": "sc_discard_body",
+      "value": "لم تُحفظ في أي مكان بعد."
+    },
+    {
+      "name": "sc_keep",
+      "value": "متابعة المسح"
+    },
+    {
+      "name": "sc_discard",
+      "value": "تجاهل"
+    },
+    {
+      "name": "sc_saved_pdf",
+      "value": "حُفظ في %s باسم %s"
+    },
+    {
+      "name": "sc_notebook_created",
+      "value": "أُنشئ الدفتر %s في %s"
+    },
+    {
+      "name": "sc_default_name",
+      "value": "مسح %s"
+    },
+    {
+      "name": "sc_all_notes",
+      "value": "كل الملاحظات"
+    }
+  ]
+}

@@ -881,6 +881,15 @@ private fun AppFrameBody(
         docs.shown = docShown
     }
     val layoutDirection = LocalLayoutDirection.current
+    // Flow 10: scanning paper covers the app until the pages are saved or thrown away.
+    org.inkstead.app.scan.ScanHost(
+        repository = repository,
+        currentFolder = { currentFolder },
+        openDocument = { path -> workspace.open(OpenDoc.Document(path)) },
+        openItem = { open(it) },
+        openNote = { path -> workspace.open(OpenDoc.Note(path)) },
+        message = { text -> scope.launch { snackbar.showSnackbar(text, withDismissAction = true) } },
+    ) {
     AnimatedContent(
         targetState = screen,
         transitionSpec = { inkScreenTransform(initialState.depth, targetState.depth, layoutDirection) using null },
@@ -948,6 +957,7 @@ private fun AppFrameBody(
         }
     }
     if (screen == AppScreen.Base) switcher()
+    }
 }
 
 /** A full screen of the app, at its [depth] (inkScreenTransform). */

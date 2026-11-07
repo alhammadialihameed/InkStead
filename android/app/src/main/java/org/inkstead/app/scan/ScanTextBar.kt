@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.scan
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.document.DocumentHandle
+import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.reader.PdfSession
+
+/** The reader's PDF with recognized text where it has none of its own; [doc] itself without OCR. */
+fun withRecognizedText(library: InkLibraryHandle, doc: DocumentHandle): DocumentHandle =
+    OcrBridge.of(library)?.let { OcrDocument(doc, it) } ?: doc
+
+/** Files whose "Recognize text?" bar was answered Not now, while the app runs. */
+private val dismissed = HashSet<String>()
+
+/**
+ * The bar under the reader's title for a scanned PDF: "This looks like a scan. Recognize text?"
+ * (Result A1), and while the text is recognized, how far it is with Pause (Result A2). [ask]
+ * changes when More › Recognize text is picked. Shows nothing where the build cannot recognize.
+ */
+@Composable
+fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String) -> Unit) {
+    val context = LocalContext.current
+    val ink = LocalInkColors.current
+    val library = session.repository.library
+    val api = remember(library) { OcrBridge.of(library) } ?: return
+    val path = item.path
+    val langs = remember { OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages()) }
+    var offer by remember(path) { mutableStateOf(false) }
+    val state = ScanOcr.states[path]
+    val showNow by rememberUpdatedState(show)
+
+    fun start() {
+        offer = false
+        ScanOcr.start(library, path, session.currentPage, langs) { pages ->
+            when {
+                pages == null -> showNow(context.getString(R.string.scan_ocr_failed))
+                pages > 0 -> showNow(context.resources.getQuantityString(R.plurals.scan_ocr_done, pages, pages))
+            }
+        }
+    }
+
+    // A scan that was just saved: "Saved to School as Lab 4 worksheet.pdf", then recognition.
+    LaunchedEffect(path) {
+        val pending = ScanResults.take(path)
+        if (pending != null) {
+            show(pending.message)
+            if (pending.recognize) {
+                start()
+                return@LaunchedEffect
+            }
+        }
+        if (ScanOcr.states[path]?.running == true || path in dismissed) return@LaunchedEffect
+        offer = withContext(Dispatchers.IO) {
+            runCatching {
+                val sample = minOf(ScanBarRule.SAMPLE, session.pageCount)
+                val own = (session.doc as? OcrDocument)?.let { d -> (0 until sample).count { d.hasOwnText(it) } } ?: sample
+                val done = api.ocrProgress(path, session.pageCount, emptyList()).first
+                ScanBarRule.asks(sample, own, done, dismissed = false)
+            }.getOrDefault(false)
+        }
+    }
+    LaunchedEffect(ask) { if (ask > 0) start() }
+
+    // Each recognized page reads its text again, so selection and Find have it at once.
+    DisposableEffect(session, path) {
+        val listener: (String, Int) -> Unit = { p, page ->
+            if (p == path) {
+                (session.doc as? OcrDocument)?.forget(page)
+                if (page == session.currentPage) session.loadPage(page)
+            }
+        }
+        ScanOcr.addListener(listener)
+        onDispose { ScanOcr.removeListener(listener) }
+    }
+
+    if (state != null && (state.running || state.paused) && !state.finished) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+            modifier = Modifier.fillMaxWidth().background(ink.accentContainer).padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("scanOcrBar"),
+        ) {
+            if (!state.paused) CircularProgressIndicator(color = ink.accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+            Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
+                Text(
+                    if (state.paused) stringResource(R.string.scan_ocr_paused, state.done, state.total) else stringResource(R.string.scan_ocr_title, state.current, state.total),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ink.onAccentContainer,
+                    modifier = Modifier.testTag("scanOcrTitle"),
+                )
+                Text(
+                    if (state.done == 0) stringResource(R.string.scan_ocr_first) else pluralStringResource(R.plurals.scan_ocr_ready, state.done, state.done),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink.onAccentContainer,
+                )
+                LinearProgressIndicator(
+                    progress = { state.fraction },
+                    color = ink.accent,
+                    trackColor = ink.surfaceRaised,
+                    modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1),
+                )
+            }
+            OutlinedButton(
+                onClick = { if (state.paused) ScanOcr.resume(path) else ScanOcr.pause(path) },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.heightIn(min = 44.dp).testTag("scanOcrPause"),
+            ) { Text(stringResource(if (state.paused) R.string.scan_resume else R.string.scan_pause), color = ink.onSurface) }
+        }
+        HorizontalDivider(color = ink.outline)
+    } else if (offer) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+            modifier = Modifier.fillMaxWidth().background(ink.warningContainer).padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("scanAskBar"),
+        ) {
+            Icon(painterResource(R.drawable.ic_scan), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.scan_bar_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink.onSurface)
+                Text(stringResource(R.string.scan_bar_sub), style = MaterialTheme.typography.bodySmall, color = ink.onSurface)
+            }
+            Text(ocrLanguageNames(), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
+            TextButton(
+                onClick = {
+                    dismissed += path
+                    offer = false
+                    show(context.getString(R.string.scan_later))
+                },
+                modifier = Modifier.heightIn(min = 44.dp).testTag("scanAskNotNow"),
+            ) { Text(stringResource(R.string.scan_not_now), color = ink.onSurface) }
+            Button(
+                onClick = ::start,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                modifier = Modifier.heightIn(min = 44.dp).testTag("scanAskRecognize"),
+            ) { Text(stringResource(R.string.scan_bar_recognize), fontWeight = FontWeight.SemiBold) }
+        }
+        HorizontalDivider(color = ink.outline)
+    }
+}
+
+/** True when the reader can offer More › Recognize text for this library. */
+fun canRecognizeScans(library: InkLibraryHandle): Boolean = OcrBridge.of(library) != null

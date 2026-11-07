@@ -1,0 +1,394 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.scan
+
+import android.Manifest
+import android.app.Activity
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkTokens.Motion
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.ink.EditorController
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.ui.folderLabel
+import org.inkstead.app.ui.isolate
+import org.inkstead.app.ui.sync.hasCamera
+import org.inkstead.app.workspace.findActivity
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+
+/**
+ * Scanning (flow 10) over the whole app: [content] can start a scan through [LocalScan], and the
+ * scan's screens cover it until the pages are saved or thrown away. The system scanner runs as its
+ * own activity; without one, Inkstead's camera screen stands in.
+ */
+@Composable
+fun ScanHost(
+    repository: InkRepository,
+    currentFolder: () -> String,
+    /** Opens a saved PDF in the reader. */
+    openDocument: (String) -> Unit,
+    /** Opens a library item (a new notebook, a note, an imported PDF). */
+    openItem: (LibraryItem) -> Unit,
+    /** Opens a note by path. */
+    openNote: (String) -> Unit,
+    message: (String) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // The scan lives as long as the app: turning the tablet or a font change keeps its pages.
+    var flow by ActiveScan.flow
+    var form by ActiveScan.form
+    var toast by remember { mutableStateOf<String?>(null) }
+    var toastSerial by remember { mutableIntStateOf(0) }
+    val folderNow by rememberUpdatedState(currentFolder)
+    fun show(text: String) {
+        toast = text
+        toastSerial++
+    }
+    LaunchedEffect(toastSerial) {
+        if (toast != null) {
+            kotlinx.coroutines.delay(Motion.toastHold.toLong())
+            toast = null
+        }
+    }
+
+    fun end() {
+        flow?.clear()
+        flow = null
+    }
+
+    val failedText = stringResource(R.string.scan_save_failed)
+    val defaultName = stringResource(R.string.scan_default_name, DateFormat.getDateInstance(DateFormat.LONG).format(Date()))
+
+    // The system scanner's result: its pages join the scan (or replace the page being retaken).
+    val scanner = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        val f = flow ?: return@rememberLauncherForActivityResult
+        val uris = if (result.resultCode == Activity.RESULT_OK) SystemScanners.platform?.pages(result.data).orEmpty() else emptyList()
+        if (uris.isEmpty()) {
+            f.retake = -1
+            if (f.pages.isEmpty()) end() else f.screen = ScanScreen.Review
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            val pages = withContext(Dispatchers.IO) { f.importPhotos(context, uris) }
+            val retaken = f.retake
+            f.add(pages)
+            f.screen = ScanScreen.Review
+            if (retaken >= 0 && pages.isNotEmpty()) show(context.getString(R.string.scan_page_retaken, retaken + 1))
+        }
+    }
+
+    fun openCamera(f: ScanFlow, askPermission: () -> Unit) {
+        when {
+            !hasCamera(context) -> f.screen = ScanScreen.Denied
+            context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED -> f.screen = ScanScreen.Camera
+            else -> askPermission()
+        }
+    }
+
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val f = flow ?: return@rememberLauncherForActivityResult
+        f.screen = if (granted) ScanScreen.Camera else ScanScreen.Denied
+    }
+
+    /** Pages from the system scanner, or Inkstead's camera where there is none or it can't start. */
+    fun capture(f: ScanFlow, pageLimit: Int) {
+        val system = SystemScanners.platform
+        val activity = context.findActivity()
+        if (f.system && system != null && activity != null) {
+            f.screen = ScanScreen.Scanner
+            system.prepare(activity, pageLimit, ready = { sender ->
+                runCatching { scanner.launch(IntentSenderRequest.Builder(sender).build()) }.onFailure {
+                    f.system = false
+                    openCamera(f) { permission.launch(Manifest.permission.CAMERA) }
+                }
+            }, unavailable = {
+                f.system = false
+                openCamera(f) { permission.launch(Manifest.permission.CAMERA) }
+            })
+        } else {
+            f.system = false
+            openCamera(f) { permission.launch(Manifest.permission.CAMERA) }
+        }
+    }
+
+    // "Import a photo or PDF instead": pictures become pages of the scan; a PDF goes into the library.
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        val f = flow ?: return@rememberLauncherForActivityResult
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            val (pdfs, pictures) = uris.partition { context.contentResolver.getType(it) == "application/pdf" }
+            val pages = withContext(Dispatchers.IO) { f.importPhotos(context, pictures) }
+            val folder = folderOf(f.origin)
+            val imported = withContext(Dispatchers.IO) {
+                pdfs.mapNotNull { uri ->
+                    runCatching {
+                        val dir = File(context.cacheDir, "pick").apply { deleteRecursively(); mkdirs() }
+                        val file = org.inkstead.app.workspace.copyToFile(context, uri, dir, 0)
+                        repository.library.importFile(file.path, folder).also { dir.deleteRecursively() }
+                    }.getOrNull()
+                }
+            }
+            if (imported.isNotEmpty()) repository.changed()
+            if (pages.isNotEmpty()) {
+                f.add(pages)
+                f.screen = ScanScreen.Review
+            } else if (imported.isNotEmpty()) {
+                end()
+                openItem(imported.first())
+            }
+        }
+    }
+
+    val launcher = remember {
+        ScanLauncher { origin, notebook ->
+            val dir = File(context.cacheDir, "scan/${System.currentTimeMillis()}")
+            val system = SystemScanners.platform != null && !ScanSamples.ownCamera
+            val f = ScanFlow(origin, dir, notebook, system)
+            form = SaveForm(
+                destination = if (origin is ScanOrigin.Notebook) ScanDestination.NotebookPages else ScanDestination.Pdf,
+                name = defaultName,
+                folder = folderOf(origin),
+                recognize = OcrBridge.available,
+            )
+            flow = f
+            capture(f, 0)
+        }
+    }
+
+    // Debug builds and UI tests: start in Review with sample pictures.
+    LaunchedEffect(Unit) {
+        val samples = ScanSamples.take() ?: return@LaunchedEffect
+        val f = ScanFlow(ScanOrigin.Library(folderNow()), File(context.cacheDir, "scan/samples-${System.currentTimeMillis()}"), null, system = false)
+        form = SaveForm(ScanDestination.Pdf, defaultName, folderNow(), recognize = OcrBridge.available)
+        val pages = withContext(Dispatchers.IO) { f.importPhotos(context, samples.map { Uri.fromFile(it) }) }
+        f.add(pages)
+        f.screen = ScanScreen.Review
+        flow = f
+    }
+
+    fun saved(f: ScanFlow, result: ScanSaved) {
+        repository.changed()
+        end()
+        when (result) {
+            is ScanSaved.Pdf -> {
+                ScanResults.put(
+                    result.item.path,
+                    context.getString(R.string.scan_saved_pdf, isolate(folderLabel(context, result.folder)), isolate(LibraryPaths.fileName(result.item.path))),
+                    result.recognize,
+                )
+                openDocument(result.item.path)
+            }
+            is ScanSaved.NewNotebook -> {
+                openItem(result.item)
+                message(context.getString(R.string.scan_notebook_created, isolate(result.item.name), isolate(folderLabel(context, result.folder))))
+            }
+            is ScanSaved.Pages -> {
+                f.notebook?.let { ScanSaver.showInserted(it, result.firstPageId) }
+                message(context.resources.getQuantityString(R.plurals.scan_pages_added, result.count, result.count, isolate(result.notebookTitle)))
+            }
+            is ScanSaved.Attached -> {
+                openNote(result.notePath)
+                message(context.getString(R.string.scan_attached, isolate(LibraryPaths.stem(result.notePath))))
+                if (result.recognize) {
+                    ScanOcr.start(repository.library, result.pdf.path, 0, OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages()))
+                }
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        // While a scan is open, the app under it is out of reach of touch and TalkBack.
+        Box(if (flow != null) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalScan provides launcher) { content() }
+        }
+        val f = flow
+        if (f != null) {
+            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
+            val count = f.pages.size
+            fun close() {
+                if (f.pages.isEmpty()) end() else f.discardOpen = true
+            }
+            BackHandler {
+                when {
+                    f.saving -> Unit
+                    f.saveOpen -> f.saveOpen = false
+                    f.draft != null -> f.draft = null
+                    f.screen == ScanScreen.Camera && (f.retake >= 0 || f.pages.isNotEmpty()) -> {
+                        f.retake = -1
+                        f.screen = ScanScreen.Review
+                    }
+                    else -> close()
+                }
+            }
+            when (f.screen) {
+                ScanScreen.Scanner -> Box(Modifier.fillMaxSize().background(LocalInkColors.current.scrim).testTag("scanWaiting"), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                ScanScreen.Camera -> ScanCameraScreen(
+                    flow = f,
+                    onClose = {
+                        if (f.retake >= 0) {
+                            f.retake = -1
+                            f.screen = ScanScreen.Review
+                        } else {
+                            close()
+                        }
+                    },
+                    onReview = {
+                        f.retake = -1
+                        f.screen = ScanScreen.Review
+                    },
+                    onDenied = { f.screen = ScanScreen.Denied },
+                    onToast = ::show,
+                )
+                ScanScreen.Denied -> ScanDeniedScreen(
+                    noCamera = !hasCamera(context),
+                    onGranted = { f.screen = ScanScreen.Camera },
+                    onImport = { picker.launch(arrayOf("image/*", "application/pdf")) },
+                    onClose = { if (f.pages.isEmpty()) end() else f.screen = ScanScreen.Review },
+                )
+                ScanScreen.Review -> {
+                    val pagesText = pluralStringResource(R.plurals.scan_pages, count, count)
+                    val origin = f.origin
+                    val subtitle = if (origin is ScanOrigin.Notebook) {
+                        stringResource(R.string.scan_sub_notebook, pagesText, isolate(origin.title))
+                    } else {
+                        stringResource(R.string.scan_sub_pdf, pagesText, isolate(folderLabel(context, form.folder)))
+                    }
+                    ScanReviewScreen(
+                        flow = f,
+                        subtitle = subtitle,
+                        toast = toast,
+                        onClose = ::close,
+                        onAddPages = {
+                            f.retake = -1
+                            capture(f, 0)
+                        },
+                        onSave = { f.saveOpen = true },
+                        onRetake = {
+                            f.retake = f.selected
+                            capture(f, 1)
+                        },
+                        onToast = ::show,
+                    )
+                    if (f.pages.isEmpty() && !f.saving) {
+                        LaunchedEffect(Unit) {
+                            f.retake = -1
+                            capture(f, 0)
+                        }
+                    }
+                }
+            }
+            if (f.screen == ScanScreen.Camera && toast != null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { ScanToast(toast.orEmpty()) }
+            }
+            if (f.saveOpen) {
+                ScanSaveSheet(
+                    repository = repository,
+                    flow = f,
+                    form = form,
+                    onForm = { form = it },
+                    onCancel = { f.saveOpen = false },
+                    onSave = {
+                        val chosen = form
+                        f.saving = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { runCatching { ScanSaver.save(context, repository.library, f, chosen) } }
+                            f.saving = false
+                            result.onSuccess {
+                                f.saveOpen = false
+                                saved(f, it)
+                            }.onFailure {
+                                f.saveOpen = false
+                                show(failedText)
+                            }
+                        }
+                    },
+                )
+            }
+            if (f.discardOpen) {
+                InkAlertDialog(
+                    onDismissRequest = { f.discardOpen = false },
+                    modifier = Modifier.testTag("scanDiscardDialog"),
+                    title = { Text(pluralStringResource(R.plurals.scan_discard_title, count, count)) },
+                    text = { Text(stringResource(R.string.scan_discard_body)) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            f.discardOpen = false
+                            end()
+                        }, modifier = Modifier.testTag("scanDiscardConfirm")) { Text(stringResource(R.string.scan_discard), color = LocalInkColors.current.danger) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { f.discardOpen = false }) { Text(stringResource(R.string.scan_keep)) }
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** The scan under way and its save form, kept across activity restarts in the same process. */
+private object ActiveScan {
+    val flow = mutableStateOf<ScanFlow?>(null)
+    val form = mutableStateOf(SaveForm(ScanDestination.Pdf, "", "", recognize = false))
+}
+
+/** The folder a scan saves into first: the library's open folder, or the notebook's. */
+private fun folderOf(origin: ScanOrigin): String = when (origin) {
+    is ScanOrigin.Library -> origin.folder
+    is ScanOrigin.Notebook -> LibraryPaths.parentOf(origin.path)
+}
+
+/**
+ * What the reader shows when it opens a scan that was just saved (Result A1): "Saved to School as
+ * Lab 4 worksheet.pdf", and whether to recognize its text right away.
+ */
+object ScanResults {
+    data class Pending(val message: String, val recognize: Boolean)
+
+    private val pending = HashMap<String, Pending>()
+
+    fun put(path: String, message: String, recognize: Boolean) = synchronized(pending) { pending[path] = Pending(message, recognize) }
+
+    fun take(path: String): Pending? = synchronized(pending) { pending.remove(path) }
+}
