@@ -637,7 +637,8 @@ extension SyncInfo {
         self.init(
             phase: SyncPhase(status.state), server: status.server, pending: Int(status.pending),
             lastSyncedMs: status.lastSyncedMs, deviceCount: Int(status.deviceCount), message: status.message,
-            transports: status.transports.map(SyncTransport.init), lanPeers: Int(status.lanPeers)
+            transports: status.transports.map(SyncTransport.init), lanPeers: Int(status.lanPeers),
+            lastChangeDevice: status.lastChangeDevice, lastChangeMs: status.lastChangeMs
         )
     }
 }

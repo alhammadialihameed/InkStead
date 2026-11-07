@@ -341,11 +341,20 @@ struct SyncStatusCard: View {
         .accessibilityIdentifier("sync.status.badge")
     }
 
+    /// "Last change from Galaxy Tab, 2 min ago" once another device's change
+    /// arrived (Status A2), else when this device last synced.
     private var lastSync: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            Text(verbatim: L10n.tr("Last sync: \(SyncTime.relative(info.lastSynced, now: context.date))"))
-                .font(.caption)
-                .foregroundStyle(colors.onSurfaceMuted)
+            if let line = SyncFacts.lastChange(info, devices: devices, now: context.date) {
+                Text(verbatim: line)
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityIdentifier("sync.status.lastChange")
+            } else {
+                Text(verbatim: L10n.tr("Last sync: \(SyncTime.relative(info.lastSynced, now: context.date))"))
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
         }
     }
 }

@@ -369,6 +369,19 @@ enum SyncFacts {
         return info.health.detail(deviceCount: info.deviceCount)
     }
 
+    /// "Last change from Galaxy Tab, 2 min ago" (flow 7, Status A2): the
+    /// other device whose change arrived last, by its name in the device
+    /// list. Nil until a change arrived, and for a device this list does not
+    /// know (a removed one).
+    static func lastChange(_ info: SyncInfo, devices: [SyncDevice], now: Date = .now) -> String? {
+        guard info.isEnabled, let id = info.lastChangeDevice, info.lastChangeMs > 0,
+              let device = devices.first(where: { $0.id == id && !$0.isThisDevice }) else { return nil }
+        let name = device.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        let when = Date(timeIntervalSince1970: Double(info.lastChangeMs) / 1000)
+        return CG.tr("Last change from \(name), \(SyncTime.relative(when, now: now).localizedLowercase)")
+    }
+
     /// "Same Wi-Fi · end-to-end encrypted", or the server's host.
     static func encryptedLine(_ info: SyncInfo) -> String {
         let ways = info.clouds.isEmpty ? (info.serverHost ?? info.transportSummary) : info.transportSummary

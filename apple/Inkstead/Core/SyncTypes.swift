@@ -27,6 +27,11 @@ struct SyncInfo: Equatable {
     var transports: [SyncTransport] = []
     /// Devices of this library seen on the same network.
     var lanPeers: Int = 0
+    /// The other device whose change arrived last (its `SyncDevice.id`);
+    /// nil until one arrived ("Last change from …", flow 7).
+    var lastChangeDevice: String? = nil
+    /// When that change arrived, Unix milliseconds; 0 for never.
+    var lastChangeMs: Int64 = 0
 
     static let off = SyncInfo(phase: .off, server: nil, pending: 0, lastSyncedMs: 0, deviceCount: 0, message: nil)
 
