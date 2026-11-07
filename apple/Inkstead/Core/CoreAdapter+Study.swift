@@ -54,7 +54,7 @@ extension CardStateEntry {
         self.init(
             phase: s.phase, step: Int(s.step), stability: s.stability, difficulty: s.difficulty,
             dueMs: s.dueMs, lastMs: s.lastMs, ratings: Int(s.ratings), lapses: Int(s.lapses),
-            suspended: s.suspended, buriedUntilMs: s.buriedUntilMs
+            suspended: s.suspended, buriedUntilMs: s.buriedUntilMs, starred: s.starred
         )
     }
 }
@@ -232,6 +232,10 @@ extension CoreLibraryBackend: StudyBackend {
 
     func studySuspend(card: String, suspend: Bool, nowMs: Int64) throws {
         try library.studySuspend(card: card, suspend: suspend, nowMs: nowMs)
+    }
+
+    func studyStar(card: String, starred: Bool, nowMs: Int64) throws {
+        try library.studyStar(card: card, starred: starred, nowMs: nowMs)
     }
 
     func studyBury(card: String, nowMs: Int64) throws {

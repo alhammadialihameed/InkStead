@@ -453,12 +453,10 @@ private struct KnowledgeChrome: ViewModifier {
             .onChange(of: reminders.openRequest) { _, request in
                 guard let request else { return }
                 reminders.openRequest = nil
-                // Flow 9, Notify A4: the note opens at the task with the reminder's bar.
-                if let taskID = request.taskID, let ms = request.fireAtMs, request.path.lowercased().hasSuffix(".md") {
-                    ReminderArrival.shared.current = .init(path: request.path, line: request.line, taskID: taskID,
-                                                           fireAt: Date(timeIntervalSince1970: Double(ms) / 1000))
-                }
-                store.open(path: request.path, line: request.path.lowercased().hasSuffix(".md") ? request.line : nil)
+                // Flow 9, Notify A4: the note opens at the task with the
+                // reminder's bar; a notebook at the handwritten task's page.
+                ReminderArrival.open(path: request.path, line: request.line, taskID: request.taskID,
+                                     fireAt: request.fireAtMs.map { Date(timeIntervalSince1970: Double($0) / 1000) }, store: store)
             }
             .sheet(item: Binding(get: { templateParent.map(ParentItem.init) },
                                  set: { templateParent = $0?.parent; if $0 == nil { templatePreselected = nil } })) { item in
@@ -485,11 +483,8 @@ private struct KnowledgeChrome: ViewModifier {
                                         set: { if !$0, store.presented == nil { reminders.missed = [] } })) {
                 MissedRemindersSheet(reminders: reminders.missed) { reminder in
                     reminders.missed = []
-                    if reminder.path.lowercased().hasSuffix(".md") {
-                        ReminderArrival.shared.current = .init(path: reminder.path, line: reminder.line, taskID: reminder.taskID,
-                                                               fireAt: reminder.fireAt)
-                    }
-                    store.open(path: reminder.path, line: reminder.path.lowercased().hasSuffix(".md") ? reminder.line : nil)
+                    ReminderArrival.open(path: reminder.path, line: reminder.line, taskID: reminder.taskID,
+                                         fireAt: reminder.fireAt, store: store)
                 } onTasks: {
                     reminders.missed = []
                     actions.tasksRevision += 1

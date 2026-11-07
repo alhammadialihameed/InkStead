@@ -145,6 +145,12 @@ final class PDFReaderModel {
     private(set) var bookmarks: [DocumentBookmark] = []
     private(set) var bookmarkedPages: Set<Int> = []
     private(set) var highlightsByPage: [Int: [DocHighlight]] = [:]
+    /// "Your outline" (Nav A1): the reader's own headings, in page order.
+    var ownOutline: [DocOwnOutlineEntry] = []
+    /// PDF pages and the pages inserted after them (Nav A2), in reading order.
+    var readingOrder: [DocReadingPage] = []
+    /// The inserted page shown over the PDF, by its ink page id.
+    var insertedPageShown: String?
     var textSelection: PDFTextSelection?
     var activeHighlight: DocHighlight?
     var excerptArea: ExcerptArea?
@@ -173,6 +179,11 @@ final class PDFReaderModel {
     /// Margin widths per page, read by MarginPDFPage on PDFKit's threads.
     @ObservationIgnored let marginTable = MarginTable()
     private var inkPages: [Int: PageBackend] = [:]
+    /// The ink keys of inserted pages, by ink page id: below zero, so they
+    /// never meet a PDF page's index.
+    @ObservationIgnored private var insertedKeys: [String: Int] = [:]
+    /// Goes up when an inserted page's ink changed by undo or redo.
+    private(set) var insertedInkRevision = 0
     private var inkHistory: [Int] = []
     private var redoHistory: [Int] = []
     private(set) var canUndo = false
@@ -222,6 +233,8 @@ final class PDFReaderModel {
         Task.detached(priority: .userInitiated) { [weak self] in
             let outline = (try? backend.outline()) ?? []
             let highlights = (try? backend.highlights()) ?? []
+            let own = backend.ownOutline()
+            let order = backend.readingOrder()
             var widths: [Int: CGFloat] = [:]
             for page in 0..<pageCount {
                 let width = backend.margin(page)
@@ -237,6 +250,8 @@ final class PDFReaderModel {
             await MainActor.run {
                 guard let self else { return }
                 self.outline = outline.isEmpty ? self.pdfKitOutline() : outline
+                self.ownOutline = own
+                self.readingOrder = order
                 self.setHighlights(highlights)
                 self.reloadBookmarks()
                 self.fieldsByPage.merge(fields) { _, new in new }
@@ -399,16 +414,41 @@ final class PDFReaderModel {
         styles[tool] = style
     }
 
+    /// The ink of a PDF page (from 0) or of an inserted page (its key from
+    /// `inkKey(inserted:)`, below zero).
     func inkPage(_ page: Int) -> PageBackend? {
         if let open = inkPages[page] { return open }
-        guard let opened = try? backend.openInkPage(page) else { return nil }
+        let opened: PageBackend?
+        if page < 0 {
+            opened = insertedKeys.first { $0.value == page }.flatMap { try? backend.openInsertedPage($0.key) }
+        } else {
+            opened = try? backend.openInkPage(page)
+        }
+        guard let opened else { return nil }
         inkPages[page] = opened
         return opened
     }
 
+    /// The ink key of an inserted page, for `inkPage`, `commitStroke` and `erase`.
+    func inkKey(inserted id: String) -> Int {
+        if let key = insertedKeys[id] { return key }
+        let key = -(insertedKeys.count + 1)
+        insertedKeys[id] = key
+        return key
+    }
+
+    /// Forgets a deleted inserted page's ink and its undo steps.
+    func forgetInsertedInk(_ id: String) {
+        guard let key = insertedKeys[id] else { return }
+        inkPages[key] = nil
+        inkHistory.removeAll { $0 == key }
+        redoHistory.removeAll { $0 == key }
+        updateUndoState()
+    }
+
     func strokes(onPage page: Int) -> [InkStroke] {
         let strokes = (try? inkPage(page)?.strokes()) ?? []
-        if !strokes.isEmpty { inkedPages.insert(page) }
+        if !strokes.isEmpty, page >= 0 { inkedPages.insert(page) }
         return strokes
     }
 
@@ -438,7 +478,7 @@ final class PDFReaderModel {
     private func recordEdit(on page: Int) {
         inkHistory.append(page)
         redoHistory.removeAll()
-        inkedPages.insert(page)
+        if page >= 0 { inkedPages.insert(page) }
         updateUndoState()
         scheduleSave()
     }
@@ -450,7 +490,7 @@ final class PDFReaderModel {
         _ = try? ink.undo()
         redoHistory.append(page)
         updateUndoState()
-        display?.refreshOverlays(pages: [page])
+        if page < 0 { insertedInkRevision += 1 } else { display?.refreshOverlays(pages: [page]) }
         scheduleSave()
     }
 
@@ -460,7 +500,7 @@ final class PDFReaderModel {
         _ = try? ink.redo()
         inkHistory.append(page)
         updateUndoState()
-        display?.refreshOverlays(pages: [page])
+        if page < 0 { insertedInkRevision += 1 } else { display?.refreshOverlays(pages: [page]) }
         scheduleSave()
     }
 
@@ -531,7 +571,7 @@ final class PDFReaderModel {
         }
     }
 
-    private func reloadHighlights(pages: Set<Int>?) {
+    func reloadHighlights(pages: Set<Int>?) {
         setHighlights((try? backend.highlights()) ?? highlights)
         display?.refreshOverlays(pages: pages)
         scheduleSave()
@@ -996,7 +1036,10 @@ final class PDFReaderModel {
     /// Picks up strokes, highlights and values another device changed (M2b sync).
     func pullRemoteChanges() {
         for ink in inkPages.values { _ = ink.takeRemoteChange() }
+        insertedInkRevision += 1
         setHighlights((try? backend.highlights()) ?? highlights)
+        ownOutline = backend.ownOutline()
+        readingOrder = backend.readingOrder()
         reloadBookmarks()
         fieldsByPage = [:]
         display?.refreshOverlays(pages: nil)

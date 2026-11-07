@@ -327,7 +327,7 @@ struct TasksScreen: View {
                             .onTapGesture { selected = selected?.id == task.id ? nil : task }
                             .accessibilityAction(named: Text(k: "Show the task")) { selected = task }
                             .swipeActions(edge: .trailing) {
-                                if entry.group == .overdue, task.source != .notebook {
+                                if entry.group == .overdue {
                                     Button { model.moveToToday(task) } label: { KLabel("Move to today", systemImage: "sun.max") }
                                         .tint(colors.accent)
                                 }
@@ -344,12 +344,12 @@ struct TasksScreen: View {
                     }
                 } header: {
                     GroupHeader(group: entry.group, count: entry.tasks.count, isFolded: folded.contains(entry.group),
-                                canMove: entry.tasks.contains { $0.source != .notebook }) {
+                                canMove: !entry.tasks.isEmpty) {
                         withInkAnimation(Tokens.Motion.crossfade) {
                             if folded.contains(entry.group) { folded.remove(entry.group) } else { folded.insert(entry.group) }
                         }
                     } onMoveToToday: {
-                        entry.tasks.filter { $0.source != .notebook }.forEach(model.moveToToday)
+                        entry.tasks.forEach(model.moveToToday)
                     }
                 }
                 .listSectionSeparator(.hidden)
@@ -976,32 +976,23 @@ struct TaskRow: View {
                                                             : "Reminder \(TaskDates.reminderLabel(reminder, due: task.due))"))
             }
             if !compact {
-                if task.source == .notebook {
-                    // A notebook checkbox's date is set on its page.
+                // A handwritten task's date is kept with its checkbox on the page.
+                Button(action: onDate) {
                     if let day = TasksModel.day(task) {
                         Label { Text(verbatim: TaskDates.due(day)) } icon: { Image(systemName: "calendar") }
                             .foregroundStyle(dueColor)
                             .fontWeight(group == .overdue || group == .today ? .semibold : .medium)
-                            .labelStyle(.titleAndIcon)
+                    } else {
+                        Label { Text(k: "Add date") } icon: { Image(systemName: "calendar") }
+                            .foregroundStyle(colors.onSurfaceMuted)
                     }
-                } else {
-                    Button(action: onDate) {
-                        if let day = TasksModel.day(task) {
-                            Label { Text(verbatim: TaskDates.due(day)) } icon: { Image(systemName: "calendar") }
-                                .foregroundStyle(dueColor)
-                                .fontWeight(group == .overdue || group == .today ? .semibold : .medium)
-                        } else {
-                            Label { Text(k: "Add date") } icon: { Image(systemName: "calendar") }
-                                .foregroundStyle(colors.onSurfaceMuted)
-                        }
-                    }
-                    .labelStyle(.titleAndIcon)
-                    .buttonStyle(.plain)
-                    .accessibilityHint(Text(k: "Date and reminder"))
-                    .accessibilityIdentifier("tasks.row.date")
-                    // To the side of the date, where the picker has the screen's height.
-                    .popover(isPresented: isDating, arrowEdge: .trailing) { datePicker?() }
                 }
+                .labelStyle(.titleAndIcon)
+                .buttonStyle(.plain)
+                .accessibilityHint(Text(k: "Date and reminder"))
+                .accessibilityIdentifier("tasks.row.date")
+                // To the side of the date, where the picker has the screen's height.
+                .popover(isPresented: isDating, arrowEdge: .trailing) { datePicker?() }
             }
             let priority = TaskPriority(task)
             if priority != .none {
@@ -1054,6 +1045,8 @@ private struct TaskPanel: View {
 
     @Environment(\.inkColors) private var colors
     @State private var rawLine: String?
+    /// "Correct" under "Read as" is open.
+    @State private var correcting = false
 
     private func onDate() { isDating = true }
     @State private var pageNumber: Int?
@@ -1115,12 +1108,30 @@ private struct TaskPanel: View {
                         }
                     }
                     if task.source == .notebook, !task.text.isEmpty {
-                        Label { Text(k: "Read as “\(task.text)”") } icon: { Image(systemName: "textformat") }
-                            .font(.footnote)
-                            .foregroundStyle(colors.onSurfaceMuted)
-                            .padding(Tokens.Spacing.s2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceSunken))
+                        HStack(spacing: Tokens.Spacing.s2) {
+                            Label { Text(k: "Read as “\(task.text)”") } icon: { Image(systemName: "textformat") }
+                                .font(.footnote)
+                                .foregroundStyle(colors.onSurfaceMuted)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityIdentifier("tasks.panel.readAs")
+                            // Flow 9, Main: the words typed again; the ink stays.
+                            if task.objectID != nil {
+                                Button { correcting = true } label: { Text(verbatim: CG.tr("Correct")) }
+                                    .font(.footnote.weight(.semibold))
+                                    .buttonStyle(.borderless)
+                                    .accessibilityIdentifier("tasks.panel.correct")
+                                    .popover(isPresented: $correcting, arrowEdge: .trailing) {
+                                        TaskCorrectView(task: task, library: model.library) { saved in
+                                            correcting = false
+                                            if saved { Task { await model.load() } }
+                                        }
+                                        .presentationCompactAdaptation(.sheet)
+                                        .inkThemed()
+                                    }
+                            }
+                        }
+                        .padding(Tokens.Spacing.s2)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceSunken))
                     }
                     Text(verbatim: TaskWhere.text(task, page: pageNumber))
                         .font(.footnote)
@@ -1165,12 +1176,6 @@ private struct TaskPanel: View {
                         .font(.subheadline)
                         .frame(minHeight: Tokens.Size.hitTarget)
                     }
-                    if task.source == .notebook {
-                        Text(k: "A handwritten task's date and reminder are set on its page.")
-                            .font(.caption)
-                            .foregroundStyle(colors.onSurfaceMuted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
                 }
                 .padding(Tokens.Spacing.s4)
             }
@@ -1181,13 +1186,11 @@ private struct TaskPanel: View {
                 }
                 .buttonStyle(.inkProminent)
                 .accessibilityIdentifier("tasks.panel.open")
-                if task.source != .notebook {
-                    Button(action: onDate) { KLabel("Date", systemImage: "calendar") }
-                        .buttonStyle(.inkBar)
-                        .popover(isPresented: $isDating, arrowEdge: .trailing) { picker }
-                        .accessibilityHint(Text(k: "Date and reminder"))
-                        .accessibilityIdentifier("tasks.panel.date")
-                }
+                Button(action: onDate) { KLabel("Date", systemImage: "calendar") }
+                    .buttonStyle(.inkBar)
+                    .popover(isPresented: $isDating, arrowEdge: .trailing) { picker }
+                    .accessibilityHint(Text(k: "Date and reminder"))
+                    .accessibilityIdentifier("tasks.panel.date")
             }
             .padding(Tokens.Spacing.s4)
         }
@@ -1217,16 +1220,13 @@ private struct TaskPanel: View {
                     .fontWeight(set ? .semibold : .regular)
                     .foregroundStyle(color ?? (set ? colors.onSurface : colors.onSurfaceMuted))
                 Spacer()
-                if task.source != .notebook {
-                    Image(systemName: "chevron.forward").font(.caption).foregroundStyle(colors.onSurfaceMuted)
-                }
+                Image(systemName: "chevron.forward").font(.caption).foregroundStyle(colors.onSurfaceMuted)
             }
             .font(.subheadline)
             .frame(minHeight: Tokens.Size.hitTarget)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(task.source == .notebook)
         .overlay(alignment: .bottom) { Rectangle().fill(colors.outline.opacity(0.5)).frame(height: 1) }
     }
 }

@@ -133,6 +133,18 @@ struct NotebookEditorView: View {
                 NotebookFindBar(model: model, isCompact: isCompact)
                     .transition(.inkSlide(.top))
             }
+            // Flow 9, Notify A4: opened from the reminder of a handwritten task.
+            if !focused, let arrival = ReminderArrival.shared.current, arrival.pageID != nil,
+               arrival.path == model.notebookPath {
+                NotebookReminderBar(model: model, arrival: arrival) {
+                    ReminderArrival.shared.current = nil
+                    onClose()
+                    KnowledgeActions.shared.tasksRevision += 1
+                }
+                .padding(.top, Tokens.Spacing.s2)
+                .padding(.horizontal, Tokens.Spacing.s4)
+                .transition(.inkSlide(.top))
+            }
             HStack(spacing: 0) {
                 // UI-06: the panel goes to the side away from the writing hand.
                 if !panelTrails { sidePanel }

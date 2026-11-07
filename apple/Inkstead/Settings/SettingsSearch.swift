@@ -121,6 +121,7 @@ enum SettingsSearch {
             entry(AO.tr("Show tips again"), .general, AO.tr("hints, help, again, reset, seen"), .row("settings.resetTips")),
             entry(AO.tr("Tips you have seen"), .general, AO.tr("hints, help, again, reset, seen"), .row("settings.tipsSeen")),
             entry(L10n.tr("Start the welcome tour again"), .general, L10n.tr("onboarding, first run, start, introduction"), .row("settings.welcome")),
+            entry(CG.tr("Add the Welcome notebook again"), .general, CG.tr("sample, example, starter, welcome, notebook"), .row("settings.welcomeNotebook")),
             entry(L10n.tr("Theme"), .appearance, synDark, .row("settings.theme")),
             entry(L10n.tr("Pages in dark theme"), .appearance, synDark, .row("settings.darkPages")),
             entry(DL.tr("Eye comfort"), .appearance, L10n.tr("blue light, warm, night, filter, schedule"), .row("settings.eyeComfort")),

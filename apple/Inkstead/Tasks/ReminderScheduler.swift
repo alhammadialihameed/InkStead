@@ -260,8 +260,8 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         let library = libraryProvider()
         switch action {
         case Self.doneAction:
-            // Done checks the task in its file.
-            if let taskID { _ = try? library?.knowledge?.setTaskDone(taskID, done: true) }
+            // Done checks the task in its file, or ticks its box on the page.
+            if let taskID, let library { try? NotebookTasks.complete(taskID: taskID, library: library) }
             Task { await reschedule(library: library) }
         case Self.laterAction:
             // Notifications delivered before flow 9 had one Later: an hour.

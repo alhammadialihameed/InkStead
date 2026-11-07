@@ -18,6 +18,7 @@ extension StubLibraryBackend: StudyBackend {
     func studyRate(card: String, rating: Int, ms: Int, nowMs: Int64) throws -> CardStateEntry { throw StubError.notFound(card) }
     func studyUndo(nowMs: Int64) throws -> String? { nil }
     func studySuspend(card: String, suspend: Bool, nowMs: Int64) throws { throw StubError.notFound(card) }
+    func studyStar(card: String, starred: Bool, nowMs: Int64) throws { throw StubError.notFound(card) }
     func studyBury(card: String, nowMs: Int64) throws { throw StubError.notFound(card) }
     func studyReset(card: String, nowMs: Int64) throws { throw StubError.notFound(card) }
     func studySpreadBacklog(deck: String, days: Int, nowMs: Int64) throws -> Int { 0 }

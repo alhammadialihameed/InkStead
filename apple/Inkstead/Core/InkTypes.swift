@@ -233,6 +233,30 @@ protocol PageBackend: AnyObject {
     func takeRemoteChange() -> InkPageChange
 }
 
+/// A word the core recognized on a page, with the strokes it was written
+/// with (AUD-12).
+struct RecognizedWordInfo: Hashable {
+    var text: String
+    /// Page points.
+    var rect: CGRect
+    var line: Int
+    var strokes: [String]
+}
+
+/// The recognized words of a page and "Correct" under "Read as" (flow 9):
+/// a correction is kept by the word's strokes, so a new recognition of the
+/// page keeps it while that ink is unchanged.
+protocol RecognizedWordsBackend: AnyObject {
+    /// The words of the page's last recognition; empty when it was never read.
+    func recognizedWords() -> [RecognizedWordInfo]
+    /// Stores `text` for the word written with `strokes`; an empty `text`
+    /// takes the correction off. False when no word has those strokes.
+    @discardableResult func correctRecognizedWord(strokes: [String], text: String) throws -> Bool
+    /// Reads the strokes `ids` on their own; nothing is stored. Slow: call
+    /// off the main thread.
+    func readStrokes(_ ids: [String]) throws -> String
+}
+
 extension PageBackend {
     /// The handwriting the core recognized on this page (AUD-12), when it
     /// is still current; nil when nothing was recognized.

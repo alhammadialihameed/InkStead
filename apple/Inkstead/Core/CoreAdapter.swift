@@ -120,7 +120,7 @@ extension NotebookItem {
 
 // MARK: - Backends
 
-final class CoreLibraryBackend: LibraryBackend {
+final class CoreLibraryBackend: LibraryBackend, SampleNotebookBackend {
     let library: InkLibrary
     /// The library folder, for reading tile previews and opening files.
     private let root: URL
@@ -312,6 +312,31 @@ final class CorePageBackend: PageBackend {
         return text.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text.text
     }
 }
+extension CorePageBackend: RecognizedWordsBackend {
+    func recognizedWords() -> [RecognizedWordInfo] {
+        guard let text = try? page.recognizedText(ignoreMarks: true) else { return [] }
+        return text.words.map {
+            RecognizedWordInfo(
+                text: $0.text,
+                rect: CGRect(x: CGFloat($0.rect.x), y: CGFloat($0.rect.y), width: CGFloat($0.rect.width), height: CGFloat($0.rect.height)),
+                line: Int($0.line), strokes: $0.strokes
+            )
+        }
+    }
+
+    func correctRecognizedWord(strokes: [String], text: String) throws -> Bool {
+        try page.correctRecognizedWord(strokes: strokes, text: text) != nil
+    }
+
+    func readStrokes(_ ids: [String]) throws -> String {
+        let settings = RecognizeSettings(
+            langs: VisionTextReader.preferredLanguages, ignoreMarks: true, coreOnly: false, context: nil
+        )
+        return try page.recognizeSelection(ids: ids, platform: VisionTextReader(), settings: settings)
+            .text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
 // MARK: - Library, Markdown and search (M2)
 
 extension EntryKind {
@@ -436,6 +461,10 @@ extension CoreLibraryBackend {
 
     func createNotebook(in parent: String, title: String) throws -> LibraryEntry {
         try LibraryEntry(library.createNotebookIn(parent: parent, title: title))
+    }
+
+    func addSampleNotebook(parent: String, sampleJSON: String) throws -> LibraryEntry {
+        try LibraryEntry(library.addSampleNotebook(parent: parent, sampleJson: sampleJSON))
     }
 
     func rename(_ path: String, to newName: String) throws -> LibraryEntry {
@@ -637,7 +666,8 @@ extension SyncInfo {
         self.init(
             phase: SyncPhase(status.state), server: status.server, pending: Int(status.pending),
             lastSyncedMs: status.lastSyncedMs, deviceCount: Int(status.deviceCount), message: status.message,
-            transports: status.transports.map(SyncTransport.init), lanPeers: Int(status.lanPeers)
+            transports: status.transports.map(SyncTransport.init), lanPeers: Int(status.lanPeers),
+            lastChangeDevice: status.lastChangeDevice, lastChangeMs: status.lastChangeMs
         )
     }
 }

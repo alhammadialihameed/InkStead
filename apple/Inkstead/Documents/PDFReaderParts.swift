@@ -20,39 +20,15 @@ struct PDFPageStrip: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: Tokens.Spacing.s4) {
-                    ForEach(0..<model.pageCount, id: \.self) { index in
-                        let current = index == model.currentPage
-                        Button { model.jump(toPage: index) } label: {
-                            VStack(spacing: Tokens.Spacing.s1) {
-                                PDFPageThumbnail(pdf: model.pdf, index: index)
-                                    .frame(width: 64)
-                                    .clipShape(RoundedRectangle(cornerRadius: 3))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 3)
-                                            .strokeBorder(current ? colors.accent : colors.outline, lineWidth: current ? 2.5 : 1)
-                                    )
-                                    .overlay(alignment: .topTrailing) {
-                                        if model.isBookmarked(index) {
-                                            BookmarkRibbon().padding(.trailing, 4)
-                                        } else if hasNotes(index) {
-                                            Circle().fill(colors.accent).frame(width: 7, height: 7).padding(4)
-                                        }
-                                    }
-                                Text(verbatim: model.pageLabel(index))
-                                    .font(.caption.weight(current ? .semibold : .regular))
-                                    .monospacedDigit()
-                                    .foregroundStyle(current ? colors.accent : colors.onSurfaceMuted)
-                                    .lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .contentShape(Rectangle())
+                    ForEach(model.pageEntries) { entry in
+                        switch entry {
+                        case .pdf(let index): pdfTile(index).id(index)
+                        case .inserted(let id, let after, _):
+                            InsertedPageTile(model: model, id: id, after: after, width: 64).id(id)
                         }
-                        .buttonStyle(.plain)
-                        .id(index)
-                        .accessibilityLabel(Text("Page \(index + 1)"))
-                        .accessibilityValue(model.isBookmarked(index) ? Text("Bookmarked") : Text(verbatim: ""))
-                        .accessibilityAddTraits(current ? .isSelected : [])
                     }
+                    // Main: "Insert a page after this one".
+                    InsertPageButton(model: model)
                 }
                 .padding(.vertical, Tokens.Spacing.s4)
             }
@@ -66,6 +42,47 @@ struct PDFPageStrip: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Pages"))
         .accessibilityIdentifier("pdf.strip")
+    }
+
+    private func pdfTile(_ index: Int) -> some View {
+        let current = index == model.currentPage && model.insertedPageShown == nil
+        return Button {
+            model.insertedPageShown = nil
+            model.jump(toPage: index)
+        } label: {
+            VStack(spacing: Tokens.Spacing.s1) {
+                PDFPageThumbnail(pdf: model.pdf, index: index)
+                    .frame(width: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 3))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 3)
+                            .strokeBorder(current ? colors.accent : colors.outline, lineWidth: current ? 2.5 : 1)
+                    )
+                    .overlay(alignment: .topTrailing) {
+                        if model.isBookmarked(index) {
+                            BookmarkRibbon().padding(.trailing, 4)
+                        } else if hasNotes(index) {
+                            Circle().fill(colors.accent).frame(width: 7, height: 7).padding(4)
+                        }
+                    }
+                Text(verbatim: model.pageLabel(index))
+                    .font(.caption.weight(current ? .semibold : .regular))
+                    .monospacedDigit()
+                    .foregroundStyle(current ? colors.accent : colors.onSurfaceMuted)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Page \(index + 1)"))
+        .accessibilityValue(model.isBookmarked(index) ? Text("Bookmarked") : Text(verbatim: ""))
+        .accessibilityAddTraits(current ? .isSelected : [])
+        .contextMenu {
+            Button { model.insertPage(after: index) } label: {
+                Label { Text(verbatim: CG.tr("Insert page after")) } icon: { Image(systemName: "plus.rectangle.portrait") }
+            }
+        }
     }
 
     private func hasNotes(_ index: Int) -> Bool {
@@ -243,6 +260,14 @@ struct SelectionMenu: View {
                     .accessibilityLabel(Text("\(entry.title) highlight"))
                     .accessibilityIdentifier("pdf.highlight.\(entry.name.lowercased())")
                 }
+                // Mark A1: a line under or through the words instead.
+                Rectangle()
+                    .fill(colors.outline)
+                    .frame(width: 1, height: 28)
+                    .padding(.horizontal, 4)
+                    .accessibilityHidden(true)
+                markButton(.underline, symbol: "underline", title: CG.tr("Underline"))
+                markButton(.strikethrough, symbol: "strikethrough", title: CG.tr("Strikethrough"))
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, Tokens.Spacing.s1)
@@ -284,6 +309,19 @@ struct SelectionMenu: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Selection"))
         .accessibilityIdentifier("pdf.selectionBar")
+    }
+
+    private func markButton(_ kind: DocMarkKind, symbol: String, title: String) -> some View {
+        Button { model.markSelection(kind) } label: {
+            Image(systemName: symbol)
+                .font(.body.weight(.medium))
+                .foregroundStyle(colors.onSurface)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityIdentifier("pdf.mark.\(kind.rawValue)")
     }
 
     private func action(_ title: LocalizedStringKey, symbol: String, id: String, run: @escaping () -> Void) -> some View {

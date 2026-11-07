@@ -565,6 +565,26 @@ private struct GroupSections: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("settings.welcome")
             .settingsRow("settings.welcome")
+            // The sample notebook of the first run, as a new copy.
+            Button {
+                if let entry = store.addWelcomeNotebook() {
+                    SettingsNotice.shared.show(CG.tr("“\(entry.name)” is in your library"))
+                }
+            } label: {
+                HStack {
+                    SettingLabel(Text(verbatim: CG.tr("Add the Welcome notebook again")),
+                                 detail: Text(verbatim: CG.tr("A new copy next to your notebooks. The one you have stays as it is.")))
+                    Spacer()
+                    Image(systemName: "plus")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!store.canAddWelcomeNotebook)
+            .accessibilityIdentifier("settings.welcomeNotebook")
+            .settingsRow("settings.welcomeNotebook")
             Button(action: openSystemSettings) {
                 HStack {
                     SettingLabel("Open iOS Settings", detail: "Permissions for the microphone, camera and photos")

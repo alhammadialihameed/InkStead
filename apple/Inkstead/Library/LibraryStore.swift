@@ -281,6 +281,10 @@ final class LibraryStore {
             if ProcessInfo.processInfo.arguments.contains("-demo.handwriting") {
                 DemoContent.seedHandwriting(backend)
             }
+            // The UI tests of the core gap round (CoreGapsUITests).
+            if ProcessInfo.processInfo.arguments.contains("-demo.coreGaps") {
+                DemoContent.seedCoreGaps(backend)
+            }
             #endif
             if ProcessInfo.processInfo.arguments.contains("-demo.seed") {
                 DemoContent.seed(backend)

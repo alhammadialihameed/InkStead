@@ -236,6 +236,11 @@ struct PDFReaderView: View {
             PDFReaderRepresentable(model: model, startPage: startPage)
                 .ignoresSafeArea(edges: .bottom)
                 .accessibilityIdentifier("pdf.pages")
+            // Main: a page inserted after a PDF page, over the PDF.
+            if let id = model.insertedPageShown {
+                InsertedPageView(model: model, id: id)
+                    .transition(.inkFade)
+            }
             if model.textSelection != nil {
                 GeometryReader { proxy in
                     SelectionMenu(

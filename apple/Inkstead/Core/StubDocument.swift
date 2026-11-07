@@ -13,6 +13,9 @@ import UIKit
 private final class StubDocumentState {
     var highlights: [DocHighlight] = []
     var bookmarks: [DocumentBookmark] = []
+    var ownOutline: [DocOwnOutlineEntry] = []
+    /// Pages inserted after a PDF page, in order, by their ink page id.
+    var inserted: [(after: Int, id: String)] = []
     var margins: [Int: CGFloat] = [:]
     var formValues: [String: String] = [:]
     var position: EpubPosition?
@@ -166,6 +169,89 @@ final class StubDocumentBackend: DocumentBackend {
         )
         locked { state.highlights.append(highlight) }
         return highlight
+    }
+
+    func addAnnotation(kind: DocMarkKind, page: Int?, rects: [CGRect], cfi: String?, quote: String, color: String,
+                       note: String) throws -> DocHighlight {
+        var mark = try addHighlight(page: page, rects: rects, cfi: cfi, quote: quote, color: color, note: note)
+        mark.kind = kind
+        let stored = mark
+        locked {
+            if let index = state.highlights.firstIndex(where: { $0.id == stored.id }) { state.highlights[index] = stored }
+        }
+        return mark
+    }
+
+    func ownOutline() -> [DocOwnOutlineEntry] {
+        locked { state.ownOutline.sorted { ($0.page ?? 0, $0.createdMs, $0.id) < ($1.page ?? 0, $1.createdMs, $1.id) } }
+    }
+
+    func setOwnOutlineEntry(id: String?, title: String, level: Int, page: Int?, href: String?) throws -> String {
+        let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { throw StubError.invalid("a heading needs a title") }
+        return try locked {
+            if let id {
+                guard let index = state.ownOutline.firstIndex(where: { $0.id == id }) else { throw StubError.notFound(id) }
+                state.ownOutline[index].title = clean
+                state.ownOutline[index].level = min(max(level, 1), 6)
+                state.ownOutline[index].page = page
+                state.ownOutline[index].href = href
+                return id
+            }
+            let entry = DocOwnOutlineEntry(id: "o" + String(newID("o").suffix(6)).lowercased(), title: clean,
+                                           level: min(max(level, 1), 6), page: page, href: href, createdMs: nowMs())
+            state.ownOutline.append(entry)
+            return entry.id
+        }
+    }
+
+    func removeOwnOutlineEntry(id: String) throws {
+        try locked {
+            guard state.ownOutline.contains(where: { $0.id == id }) else { throw StubError.notFound(id) }
+            state.ownOutline.removeAll { $0.id == id }
+        }
+    }
+
+    func insertPageAfter(_ page: Int, paper: String) throws -> String {
+        guard page >= 0, page < pageCount() else { throw StubError.invalid("no page \(page)") }
+        // A page of the ink notebook, with the paper; after the pages
+        // already inserted there, as in the core.
+        let id = try locked { try state.ink.addPage(at: Int.max, template: paper).id }
+        locked { state.inserted.append((page, id)) }
+        return id
+    }
+
+    func openInsertedPage(_ inkPage: String) throws -> PageBackend {
+        try locked {
+            guard state.inserted.contains(where: { $0.id == inkPage }) else {
+                throw StubError.invalid("\(inkPage) is not an inserted page")
+            }
+            return try state.ink.openPage(id: inkPage)
+        }
+    }
+
+    func setHighlightKind(id: String, kind: DocMarkKind) throws {
+        try locked {
+            guard let index = state.highlights.firstIndex(where: { $0.id == id }) else { throw StubError.notFound(id) }
+            guard state.highlights[index].kind != .note, kind != .note else { return }
+            state.highlights[index].kind = kind
+        }
+    }
+
+    func readingOrder() -> [DocReadingPage] {
+        let inserted = locked { state.inserted }
+        return (0..<pageCount()).flatMap { page in
+            [DocReadingPage(pdfPage: page, inkPage: nil)]
+                + inserted.filter { $0.after == page }.map { DocReadingPage(pdfPage: nil, inkPage: $0.id) }
+        }
+    }
+
+    func deleteInsertedPage(_ inkPage: String) throws {
+        try locked {
+            guard state.inserted.contains(where: { $0.id == inkPage }) else { throw StubError.invalid("\(inkPage) is not an inserted page") }
+            state.inserted.removeAll { $0.id == inkPage }
+            try? state.ink.deletePage(id: inkPage)
+        }
     }
 
     func updateHighlight(id: String, color: String, note: String) throws {

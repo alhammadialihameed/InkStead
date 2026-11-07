@@ -39,6 +39,8 @@ final class ReviewModel {
     private(set) var week: [Int] = []
     /// Going over the missed cards again, without rating them.
     private(set) var reviewingMissed = false
+    /// The card on screen carries the star (flow 6, Review A1).
+    private(set) var starred = false
 
     init(library: LibraryBackend, request: StudySessionRequest) {
         self.library = library
@@ -68,8 +70,11 @@ final class ReviewModel {
         flipped = false
         if isPractice {
             guard !practice.isEmpty else { return await finish() }
-            card = practice.removeFirst()
+            let shown = practice.removeFirst()
+            card = shown
             previews = []
+            state = try? study.studyCardState(card: shown.id, nowMs: Date().studyMs)
+            starred = state?.starred ?? false
             shownAt = Date()
             return
         }
@@ -95,6 +100,7 @@ final class ReviewModel {
         card = first
         previews = loaded.1
         state = loaded.2
+        starred = loaded.2?.starred ?? false
         shownAt = Date()
         CardSpeech.shared.cardShown(first)
     }
@@ -157,6 +163,22 @@ final class ReviewModel {
         guard let card, !isPractice else { return }
         try? library.study?.studySuspend(card: card.id, suspend: true, nowMs: Date().studyMs)
         await next()
+    }
+
+    /// The star on the card, or off again. It goes into the review history
+    /// and syncs; when the card comes back is not changed.
+    func toggleStar() {
+        guard let card, let study = library.study else { return }
+        let on = !starred
+        do {
+            try study.studyStar(card: card.id, starred: on, nowMs: Date().studyMs)
+            starred = on
+            state?.starred = on
+            UISelectionFeedbackGenerator().selectionChanged()
+            AccessibilityNotification.Announcement(CG.tr(on ? "Card starred" : "Star taken off")).post()
+        } catch {
+            message = error.localizedDescription
+        }
     }
 
     func bury() async {
@@ -358,7 +380,8 @@ struct ReviewSessionView: View {
     private func cardColumn(_ model: ReviewModel, card: FlashcardEntry) -> some View {
         ScrollView {
             VStack(spacing: Tokens.Spacing.s4) {
-                FlashcardView(card: card, flipped: model.flipped, state: model.state, library: library) {
+                FlashcardView(card: card, flipped: model.flipped, state: model.state, library: library,
+                              starred: model.starred, onStar: { model.toggleStar() }) {
                     model.flip()
                 }
                 .id("\(card.id)-\(model.imageRevision)")
@@ -523,6 +546,9 @@ struct FlashcardView: View {
     let flipped: Bool
     let state: CardStateEntry?
     let library: LibraryBackend
+    /// The star in the card's corner (flow 6, Review A1).
+    var starred = false
+    var onStar: (() -> Void)?
     let onTap: () -> Void
     @Environment(\.inkColors) private var colors
 
@@ -539,6 +565,20 @@ struct FlashcardView: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .accessibilityLabel(Text(s: "Read aloud"))
+                if let onStar {
+                    Button(action: onStar) {
+                        Image(systemName: starred ? "star.fill" : "star")
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(starred ? colors.warning : colors.onSurfaceMuted)
+                    .frame(minWidth: 32, minHeight: 32)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel(Text(verbatim: CG.tr("Star")))
+                    .accessibilityValue(Text(verbatim: starred ? CG.tr("Starred") : ""))
+                    .accessibilityAddTraits(starred ? .isSelected : [])
+                    .accessibilityIdentifier("study.star")
+                }
             }
             if card.isOcclusion {
                 OcclusionCardView(card: card, revealed: flipped, library: library)

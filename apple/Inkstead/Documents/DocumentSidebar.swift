@@ -152,12 +152,19 @@ private struct OutlineList: View {
         VStack(spacing: 0) {
             GoToPageField(model: model)
             if model.outline.isEmpty {
-                ContentUnavailableView {
-                    Label("No contents", systemImage: "list.bullet.indent")
-                } description: {
-                    Text("This PDF has no table of contents.")
+                ScrollView {
+                    VStack(spacing: Tokens.Spacing.s2) {
+                        ContentUnavailableView {
+                            Label("No contents", systemImage: "list.bullet.indent")
+                        } description: {
+                            Text("This PDF has no table of contents.")
+                        }
+                        // Nav A1: your own outline, beside the book's (here, none).
+                        OwnOutlineSection(model: model)
+                    }
+                    .padding(.horizontal, Tokens.Spacing.s3)
+                    .padding(.bottom, Tokens.Spacing.s4)
                 }
-                .frame(maxHeight: .infinity)
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -166,6 +173,8 @@ private struct OutlineList: View {
                                 row(item)
                                     .id(item.index)
                             }
+                            // Nav A1: your own outline, under the book's contents.
+                            OwnOutlineSection(model: model)
                         }
                         .padding(.horizontal, Tokens.Spacing.s3)
                         .padding(.bottom, Tokens.Spacing.s4)
@@ -314,8 +323,18 @@ private struct PageGrid: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: Tokens.Spacing.s3)], spacing: Tokens.Spacing.s3) {
-                        ForEach(pages, id: \.self) { index in
-                            thumbnail(index)
+                        if filter == .all {
+                            // In reading order, with the pages inserted after a page (Nav A2).
+                            ForEach(model.pageEntries) { entry in
+                                switch entry {
+                                case .pdf(let index): thumbnail(index)
+                                case .inserted(let id, let after, _): InsertedPageTile(model: model, id: id, after: after).id(id)
+                                }
+                            }
+                        } else {
+                            ForEach(pages, id: \.self) { index in
+                                thumbnail(index)
+                            }
                         }
                     }
                     .padding(Tokens.Spacing.s4)
@@ -387,8 +406,11 @@ private struct PageGrid: View {
     }
 
     private func thumbnail(_ index: Int) -> some View {
-        let current = index == model.currentPage
-        return Button { model.jump(toPage: index) } label: {
+        let current = index == model.currentPage && model.insertedPageShown == nil
+        return Button {
+            model.insertedPageShown = nil
+            model.jump(toPage: index)
+        } label: {
             VStack(spacing: Tokens.Spacing.s1) {
                 PDFPageThumbnail(pdf: model.pdf, index: index)
                     .clipShape(RoundedRectangle(cornerRadius: 3))
@@ -418,6 +440,9 @@ private struct PageGrid: View {
             Button { model.toggleBookmark(page: index) } label: {
                 Label(model.isBookmarked(index) ? "Remove bookmark" : "Bookmark page",
                       systemImage: model.isBookmarked(index) ? "bookmark.slash" : "bookmark")
+            }
+            Button { model.insertPage(after: index) } label: {
+                Label { Text(verbatim: CG.tr("Insert page after")) } icon: { Image(systemName: "plus.rectangle.portrait") }
             }
             Button { model.copyPageImage(index) } label: { Label("Copy page as image", systemImage: "photo.on.rectangle") }
             Button {
@@ -627,12 +652,14 @@ private struct AnnotationList: View {
         Button { model.show(highlight) } label: {
             HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(HighlightPalette.entry(for: highlight.color)?.color ?? .yellow)
+                    .fill(HighlightPalette.entry(for: highlight.color)?.color ?? InkColor(hex: highlight.color)?.color ?? .yellow)
                     .frame(width: 4)
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
                     if !highlight.quote.isEmpty {
                         Text(verbatim: highlight.quote)
                             .font(.system(.subheadline, design: .serif).italic())
+                            .underline(highlight.kind == .underline, color: InkColor(hex: highlight.color)?.color)
+                            .strikethrough(highlight.kind == .strikethrough, color: InkColor(hex: highlight.color)?.color)
                             .foregroundStyle(colors.onSurface)
                             .lineLimit(4)
                     }
