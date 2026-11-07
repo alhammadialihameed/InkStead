@@ -57,8 +57,40 @@ struct TaskInkImage {
 
 enum TaskInkFailure: Error { case locked, missing }
 
+/// Where a handwritten task's line sits: its page and the strip from the
+/// box to the end of the ink beside it, in page points.
+struct TaskInkPlace {
+    let notebook: NotebookBackend
+    let info: InkPageInfo
+    /// The page's index in its notebook, from 0.
+    let index: Int
+    let box: CGRect
+    let line: CGRect
+}
+
 enum TaskInkLoader {
     private static let cache = NSCache<NSString, UIImage>()
+
+    /// Finds the task's checkbox and the ink of its line. Slow: call off the
+    /// main thread. Locked notebooks are not opened.
+    static func place(_ task: TaskEntry, library: LibraryBackend) -> Result<TaskInkPlace, TaskInkFailure> {
+        guard task.source == .notebook, let pageID = task.pageID, let objectID = task.objectID else { return .failure(.missing) }
+        guard let entry = try? library.item(task.path), entry.kind == .notebook else { return .failure(.missing) }
+        // Locked and encrypted notebooks open only through their prompt.
+        guard !entry.encrypted, !entry.locked, let id = entry.notebookID else { return .failure(.locked) }
+        guard let notebook = try? library.openNotebook(id: id), let pages = try? notebook.pages(),
+              let index = pages.firstIndex(where: { $0.id == pageID }) else { return .failure(.missing) }
+        let info = pages[index]
+        guard let page = try? notebook.openPage(id: pageID) as? CanvasPageBackend,
+              let checkbox = (try? page.objects())?.first(where: { $0.id == objectID }) else { return .failure(.missing) }
+        let boxRect = checkbox.rect
+        let band = CGRect(x: boxRect.minX - 4, y: boxRect.midY - max(boxRect.height * 2, 30),
+                          width: info.size.width - boxRect.minX + 4, height: max(boxRect.height * 4, 60))
+        let ink = ((try? page.strokes(in: band)) ?? []).map(\.bbox)
+            + ((try? page.objects(in: band)) ?? []).filter { $0.id != objectID && $0.kind == .text }.map(\.rect)
+        let line = TaskInkGeometry.line(box: boxRect, ink: ink, page: info.size)
+        return .success(TaskInkPlace(notebook: notebook, info: info, index: index, box: boxRect, line: line))
+    }
 
     /// Draws the task's line (`context` false) or the page around it, `height` points tall.
     static func load(
@@ -69,20 +101,12 @@ enum TaskInkLoader {
         let box = UncheckedSendable(library)
         return await Task.detached(priority: .userInitiated) { () -> Result<TaskInkImage, TaskInkFailure> in
             let library = box.value
-            guard let entry = try? library.item(task.path), entry.kind == .notebook else { return .failure(.missing) }
-            // Locked and encrypted notebooks open only through their prompt.
-            guard !entry.encrypted, !entry.locked, let id = entry.notebookID else { return .failure(.locked) }
-            guard let notebook = try? library.openNotebook(id: id), let pages = try? notebook.pages(),
-                  let index = pages.firstIndex(where: { $0.id == pageID }) else { return .failure(.missing) }
-            let info = pages[index]
-            guard let page = try? notebook.openPage(id: pageID) as? CanvasPageBackend,
-                  let checkbox = (try? page.objects())?.first(where: { $0.id == objectID }) else { return .failure(.missing) }
-            let boxRect = checkbox.rect
-            let band = CGRect(x: boxRect.minX - 4, y: boxRect.midY - max(boxRect.height * 2, 30),
-                              width: info.size.width - boxRect.minX + 4, height: max(boxRect.height * 4, 60))
-            let ink = ((try? page.strokes(in: band)) ?? []).map(\.bbox)
-                + ((try? page.objects(in: band)) ?? []).filter { $0.id != objectID && $0.kind == .text }.map(\.rect)
-            let line = TaskInkGeometry.line(box: boxRect, ink: ink, page: info.size)
+            let found: TaskInkPlace
+            switch TaskInkLoader.place(task, library: library) {
+            case .success(let place): found = place
+            case .failure(let reason): return .failure(reason)
+            }
+            let (notebook, info, index, boxRect, line) = (found.notebook, found.info, found.index, found.box, found.line)
             // The row shows the words beside the box; the panel the page around both.
             var words = line
             if !context, line.maxX > boxRect.maxX + 12 {

@@ -19,6 +19,9 @@ final class ReminderArrival {
         var line: Int
         var taskID: String
         var fireAt: Date
+        /// A handwritten task: its page and checkbox in the notebook at `path`.
+        var pageID: String? = nil
+        var objectID: String? = nil
     }
 
     var current: Arrival?
@@ -218,7 +221,8 @@ struct MissedRemindersSheet: View {
     /// "todo.txt, line 2 · Yesterday 18:00".
     private func meta(_ reminder: ReminderEntry) -> String {
         let name = reminder.path.lowercased().hasSuffix(".md") ? LibraryPath.stem(reminder.path) : LibraryPath.lastComponent(reminder.path)
-        let place = KL.tr("\(name), line \(reminder.line + 1)")
+        // A handwritten task has a page, not a line.
+        let place = NotebookTasks.isNotebook(reminder.path) ? LibraryPath.stem(reminder.path) : KL.tr("\(name), line \(reminder.line + 1)")
         let day = DayString.make(reminder.fireAt)
         let time = reminder.fireAt.formatted(Date.FormatStyle(locale: AppSettings.shared.locale).hour().minute())
         let when = day == DayString.today ? time
@@ -228,8 +232,8 @@ struct MissedRemindersSheet: View {
     }
 
     private func check(_ reminder: ReminderEntry) {
-        guard let knowledge = store.backend?.knowledge else { return }
-        _ = try? knowledge.setTaskDone(reminder.taskID, done: true)
+        guard let backend = store.backend else { return }
+        try? NotebookTasks.complete(taskID: reminder.taskID, library: backend)
         withInkAnimation(Tokens.Motion.crossfade) { _ = handled.insert(reminder.taskID) }
         store.changed()
     }
