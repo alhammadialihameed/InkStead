@@ -44,11 +44,24 @@
       "value": [
         {
           "quantity": "one",
-          "value": "Tekst herkend op %d pagina. Zoeken vindt hem nu."
+          "value": "Tekst herkend op %d pagina. Zoeken en selecteren werken nu."
         },
         {
           "quantity": "other",
-          "value": "Tekst herkend op %d pagina's. Zoeken vindt ze nu."
+          "value": "Tekst herkend op %d pagina's. Zoeken en selecteren werken nu."
+        }
+      ]
+    },
+    {
+      "name": "sc_ocr_ready",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d pagina klaar om te doorzoeken. Lees of schrijf gerust verder."
+        },
+        {
+          "quantity": "other",
+          "value": "%d pagina's klaar om te doorzoeken. Lees of schrijf gerust verder."
         }
       ]
     }

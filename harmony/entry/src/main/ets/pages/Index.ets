@@ -21,10 +21,8 @@ import { LibraryApi } from '../core/LibraryApi';
 import { SyncCenter } from '../core/SyncCenter';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { Spacing, Motion, Radius } from '../design/Tokens';
-import { isolate, lastSegment } from '../common/Format';
 import { ScanView } from '../scan/ScanView';
-import { SavedScan } from '../scan/ScanSave';
-import { ScanDestination } from '../scan/ScanModel';
+import { recognizedMessage, SavedScan, savedMessage } from '../scan/ScanSave';
 import { centreRect, InkMotion, InkOpen, InkRect, InkScreens, InkThemeSwitch } from '../design/Motion';
 import { isDocPath } from '../document/DocModel';
 import { HandoffBar } from '../sync/HandoffBar';
@@ -444,7 +442,7 @@ struct Index {
       if (this.scanOpen) {
         ScanView({
           folder: this.scanFolder,
-          onSaved: (saved: SavedScan, dest: ScanDestination, folder: string) => this.scanSaved(saved, dest, folder),
+          onSaved: (saved: SavedScan, folder: string) => this.scanSaved(saved, folder),
           onClose: () => {
             this.scanOpen = false;
           }
@@ -1236,23 +1234,26 @@ struct Index {
     }
   }
 
-  /** Result A1: the saved PDF opens and says where it went; recognition reports when it is done. */
-  private scanSaved(saved: SavedScan, dest: ScanDestination, folder: string): void {
+  /**
+   * Result A1: what the scan became opens (the PDF, the new notebook, or the note it was attached
+   * to) and says where it went. A PDF's reader shows the recognition as it goes; for the others
+   * a toast says when it is done.
+   */
+  private scanSaved(saved: SavedScan, folder: string): void {
     this.scanOpen = false;
     bumpLibrary();
-    const rm = getContext(this).resourceManager;
-    const where = isolate(folder.length > 0 ? folder : rm.getStringSync($r('app.string.sc_all_notes').id));
-    const name = isolate(dest === 'pdf' ? lastSegment(saved.item.path) : saved.item.name);
-    this.openItem(saved.item, -1);
-    try {
-      this.toast(rm.getStringSync((dest === 'pdf' ? $r('app.string.sc_saved_pdf') : $r('app.string.sc_notebook_created')).id, dest === 'pdf' ? where : name,
-        dest === 'pdf' ? name : where));
-    } catch (e) {
-      hilog.warn(0x0000, 'Inkstead', 'scan toast failed');
+    const context = getContext(this);
+    const open = saved.kind === 'note' ? saved.note : saved.item;
+    if (open !== undefined) {
+      this.openItem(open, -1);
+    }
+    const message = savedMessage(context, saved, folder);
+    if (message.length > 0) {
+      this.toast(message);
     }
     saved.recognized?.then((pages: number) => {
-      if (pages > 0) {
-        this.toast(rm.getPluralStringValueSync($r('app.plural.sc_ocr_done').id, pages));
+      if (pages > 0 && saved.kind !== 'pdf') {
+        this.toast(recognizedMessage(context, pages));
       }
     }).catch(() => {
       hilog.warn(0x0000, 'Inkstead', 'scan recognition failed');

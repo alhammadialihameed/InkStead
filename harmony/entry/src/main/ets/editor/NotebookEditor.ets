@@ -74,6 +74,8 @@ import { readFormula } from '../math/MathReader';
 import { takeSearchJump } from '../search/SearchModel';
 import { EditorController, windowKey } from './EditorController';
 import { PageOverview, PageStrip, PaperSheet } from './PageOverview';
+import { ScanView } from '../scan/ScanView';
+import { canScan, ScanNotebookTarget, SavedScan, savedMessage } from '../scan/ScanSave';
 import { PageCanvas } from './PageCanvas';
 import {
   DEFAULT_PEN_COLORS,
@@ -264,6 +266,9 @@ export struct NotebookEditor {
   @State prompt: string = '';
   @State promptInitial: string = '';
   @State scratchOpen: boolean = false;
+  // Flow 10, Capture A3: a scan whose pages go into this notebook.
+  @State scanOpen: boolean = false;
+  private scanTarget: ScanNotebookTarget | undefined = undefined;
 
   // Text box editing
   @State editingId: string = '';
@@ -1389,6 +1394,18 @@ export struct NotebookEditor {
         })
       }
 
+      if (this.scanOpen) {
+        ScanView({
+          folder: parentOf(this.notebookPath),
+          target: this.scanTarget,
+          onSaved: (saved: SavedScan, folder: string) => this.scanSaved(saved, folder),
+          onClose: () => {
+            this.scanOpen = false;
+            this.scanTarget = undefined;
+          }
+        })
+      }
+
       if (this.scratchOpen) {
         InkBlockScratch({
           onClose: () => {
@@ -1869,6 +1886,11 @@ export struct NotebookEditor {
       }
       MenuItem({ content: $r('app.string.add_page') })
         .onClick(() => this.openAddPage())
+      if (canScan()) {
+        MenuItem({ content: $r('app.string.sc_scan_pages') })
+          .onClick(() => this.startScan())
+          .id('insertScan')
+      }
       MenuItem({ content: $r('app.string.canvas_add_whiteboard_page') })
         .onClick(() => this.addWhiteboardPage())
     }
@@ -2196,6 +2218,8 @@ export struct NotebookEditor {
         this.paperTemplate = t;
       },
       onConfirm: (t: string, atEnd: boolean) => this.confirmPaper(t, atEnd),
+      canScan: this.paperAdding && canScan(),
+      onScan: () => this.startScan(),
       onCancel: () => {
         this.paperSheet = false;
       }
@@ -2693,6 +2717,50 @@ export struct NotebookEditor {
   }
 
   // Inserts
+
+  /** Flow 10, Capture A3: scan paper into this notebook, after the open page unless the save sheet says otherwise. */
+  private startScan(): void {
+    const c = this.controller;
+    const book = c?.notebook;
+    if (c === undefined || book === undefined) {
+      return;
+    }
+    c.saveNow();
+    this.paperSheet = false;
+    this.scanTarget = new ScanNotebookTarget(book, this.notebookPath, c.title, c.pages.length, c.pageIndex,
+      (firstPageId: string) => {
+        c.refreshPages();
+        c.openPageById(firstPageId);
+      });
+    this.scanOpen = true;
+  }
+
+  /** The pages went in (the first of them opens), or the scan became a PDF or a note attachment, which opens. */
+  private scanSaved(saved: SavedScan, folder: string): void {
+    const target = this.scanTarget;
+    this.scanOpen = false;
+    this.scanTarget = undefined;
+    const context = getContext(this);
+    if (saved.kind === 'pages') {
+      target?.onInserted(saved.firstPageId);
+    } else {
+      const open = saved.kind === 'note' ? saved.note : saved.item;
+      if (open !== undefined && this.onOpenPath !== undefined) {
+        this.onOpenPath(open.path, '');
+      }
+    }
+    const message = savedMessage(context, saved, folder);
+    if (message.length > 0) {
+      this.toast(message);
+    }
+    saved.recognized?.then((pages: number) => {
+      if (pages > 0 && saved.kind !== 'pdf') {
+        this.toast(getContext(this).resourceManager.getPluralStringValueSync($r('app.plural.sc_ocr_done').id, pages));
+      }
+    }).catch(() => {
+      hilog.warn(0x0000, 'Inkstead', 'scan recognition failed');
+    });
+  }
 
   private insertImage(): void {
     pickPhoto(this.settings.optimizeImages).then((picked: PickedImage | undefined) => {

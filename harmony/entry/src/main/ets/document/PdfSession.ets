@@ -43,6 +43,7 @@ import { DocumentVersionSource, VersionSource } from '../history/HistoryLogic';
 import { PkOverlay } from './PdfKitDuck';
 import { PdfKitEngine } from './PdfKitEngine';
 import { findInRuns, snippetFor, TextSelection } from './PdfText';
+import { recognizedRuns } from '../scan/ScanOcr';
 
 // An open PDF (DOC-01 to DOC-06, DOC-10, DOC-14, DOC-15): the core's InkDocument for
 // annotations, ink, margins, forms and export, and a renderer for page bitmaps. The core renders
@@ -99,6 +100,8 @@ export class PdfSession {
   private coreRenders: boolean = true;
   private coreText: boolean = true;
   private textCache: Map<number, TextRun[]> = new Map();
+  /** Flow 10 (DOC-13): the PDF's own text per page, before recognized text fills a scanned page. */
+  private ownTextCache: Map<number, TextRun[]> = new Map();
   private fieldCache: Map<number, FormField[]> = new Map();
   private bitmaps: PageBitmap[] = [];
   private pending: Set<string> = new Set();
@@ -373,9 +376,54 @@ export class PdfSession {
 
   // Text
 
-  /** Lines of text on a page; empty for a scan or when copying is not allowed (Q-DOC-6). */
+  /**
+   * Lines of text on a page; for a scanned page without text of its own the recognized words
+   * (Result A3), so selection, copy and search work on them. Empty when copying is not allowed
+   * (Q-DOC-6).
+   */
   pageText(page: number): TextRun[] {
     const cached = this.textCache.get(page);
+    if (cached !== undefined) {
+      return cached;
+    }
+    let runs = this.ownText(page);
+    if (runs.length === 0) {
+      runs = this.recognizedText(page);
+    }
+    this.textCache.set(page, runs);
+    return runs;
+  }
+
+  /** True when the page has text of its own (a text layer), not from recognition. */
+  hasOwnText(page: number): boolean {
+    return this.ownText(page).some((r: TextRun) => r.text.trim().length > 0);
+  }
+
+  /** Reads the page's recognized text again, after recognition finished it. */
+  forgetText(page: number): void {
+    this.textCache.delete(page);
+  }
+
+  /** The words recognized on a page (`<file>.ocr.json`), as text runs. */
+  private recognizedText(page: number): TextRun[] {
+    try {
+      return recognizedRuns(this.lib.ocrText(this.path, page));
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** True when at least one page of this file was recognized, so search looks at recognized text too. */
+  private hasRecognized(): boolean {
+    try {
+      return Number(this.lib.ocrProgress(this.path, this.pageCount, []).done) > 0;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  private ownText(page: number): TextRun[] {
+    const cached = this.ownTextCache.get(page);
     if (cached !== undefined) {
       return cached;
     }
@@ -391,7 +439,7 @@ export class PdfSession {
     if (!this.coreText && this.kit !== undefined) {
       runs = this.kit.pageText(page);
     }
-    this.textCache.set(page, runs);
+    this.ownTextCache.set(page, runs);
     return runs;
   }
 
@@ -404,6 +452,20 @@ export class PdfSession {
     if (this.coreText) {
       try {
         const hits = this.doc.search(query, limit).map((h: DocHit) => normHit(h));
+        // The core searches the PDF's own text; scanned pages add their recognized words.
+        if (this.hasRecognized() && hits.length < limit) {
+          const withText = new Set<number>(hits.map((h: DocHit) => Number(h.page ?? -1)));
+          for (let p = 0; p < this.pageCount && hits.length < limit; p++) {
+            if (withText.has(p) || this.hasOwnText(p)) {
+              continue;
+            }
+            const runs = this.recognizedText(p);
+            for (const sel of findInRuns(runs, query, limit - hits.length)) {
+              hits.push({ page: p, href: null, rects: sel.rects, snippet: snippetFor(runs[sel.start.run], sel, 40) });
+            }
+          }
+          hits.sort((a: DocHit, b: DocHit) => Number(a.page ?? 0) - Number(b.page ?? 0));
+        }
         onHits(hits, true);
         return () => {
         };

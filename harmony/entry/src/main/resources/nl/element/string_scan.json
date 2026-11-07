@@ -195,6 +195,142 @@
     {
       "name": "sc_all_notes",
       "value": "Alle notities"
+    },
+    {
+      "name": "sc_scan_pages",
+      "value": "Pagina's scannen"
+    },
+    {
+      "name": "sc_sub_notebook",
+      "value": "%s · Pagina's voor %s"
+    },
+    {
+      "name": "sc_dest_note",
+      "value": "Bijlage bij notitie"
+    },
+    {
+      "name": "sc_dest_note_sub",
+      "value": "Gekoppeld in een notitie"
+    },
+    {
+      "name": "sc_note",
+      "value": "Notitie"
+    },
+    {
+      "name": "sc_pick_note",
+      "value": "Kies een notitie"
+    },
+    {
+      "name": "sc_find_note",
+      "value": "Zoek een notitie"
+    },
+    {
+      "name": "sc_no_notes",
+      "value": "Geen notities met die naam"
+    },
+    {
+      "name": "sc_note_end",
+      "value": "Aan het eind van de notitie"
+    },
+    {
+      "name": "sc_file_name",
+      "value": "Bestandsnaam"
+    },
+    {
+      "name": "sc_saved_in",
+      "value": "Opgeslagen in %s"
+    },
+    {
+      "name": "sc_attach",
+      "value": "Bij notitie voegen"
+    },
+    {
+      "name": "sc_need_note",
+      "value": "Kies eerst een notitie"
+    },
+    {
+      "name": "sc_attached",
+      "value": "Toegevoegd aan %s"
+    },
+    {
+      "name": "sc_insert",
+      "value": "Invoegen"
+    },
+    {
+      "name": "sc_before_page",
+      "value": "Voor pagina %d"
+    },
+    {
+      "name": "sc_after_page",
+      "value": "Na pagina %d"
+    },
+    {
+      "name": "sc_at_end",
+      "value": "Aan het eind"
+    },
+    {
+      "name": "sc_insert_hint",
+      "value": "Ze worden pagina %d tot %d van %s, met de scan als papier."
+    },
+    {
+      "name": "sc_insert_hint_one",
+      "value": "Het wordt pagina %d van %s, met de scan als papier."
+    },
+    {
+      "name": "sc_add_to",
+      "value": "%s toevoegen aan %s"
+    },
+    {
+      "name": "sc_pages_added",
+      "value": "%s toegevoegd aan %s"
+    },
+    {
+      "name": "sc_bar_title",
+      "value": "Dit lijkt een scan. Tekst herkennen?"
+    },
+    {
+      "name": "sc_bar_sub",
+      "value": "Dan kun je erin zoeken en woorden selecteren."
+    },
+    {
+      "name": "sc_bar_recognize",
+      "value": "Herkennen"
+    },
+    {
+      "name": "sc_not_now",
+      "value": "Niet nu"
+    },
+    {
+      "name": "sc_later",
+      "value": "Je kunt de tekst later herkennen via Meer"
+    },
+    {
+      "name": "sc_ocr_title",
+      "value": "Tekst herkennen · pagina %d van %d"
+    },
+    {
+      "name": "sc_ocr_paused",
+      "value": "Gepauzeerd · %d van %d pagina's klaar"
+    },
+    {
+      "name": "sc_ocr_first",
+      "value": "Lees of schrijf gerust verder. Pagina's komen een voor een klaar."
+    },
+    {
+      "name": "sc_pause",
+      "value": "Pauzeren"
+    },
+    {
+      "name": "sc_resume",
+      "value": "Hervatten"
+    },
+    {
+      "name": "sc_ocr_failed",
+      "value": "Tekstherkenning is gestopt. Probeer het opnieuw via Meer."
+    },
+    {
+      "name": "sc_languages",
+      "value": "Talen: %s"
     }
   ]
 }

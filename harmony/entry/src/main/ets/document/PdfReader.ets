@@ -41,6 +41,8 @@ import { PdfCanvas } from './PdfCanvas';
 import { PdfSession, selectionRects } from './PdfSession';
 import { TextSelection } from './PdfText';
 import { PdfViewController } from './PdfViewController';
+import { ScanReaderBar } from '../scan/ScanReaderBar';
+import { canRecognize } from '../scan/ScanOcr';
 import { inkDialog, inkMenu, inkSheet } from '../design/SheetStyle';
 import { panelAtEnd, WritingHand } from '../common/Onboarding';
 import { cardImageUri } from '../study/CardSide';
@@ -146,6 +148,9 @@ export struct PdfReader {
   @State cardFront: string = '';
   @State cardBack: string = '';
   private cardPage: number = 0;
+  // Flow 10 (DOC-13): the scan bar; More › Recognize text asks it to start.
+  @State scanAsk: number = 0;
+  @State scanLike: boolean = false;
 
   private session: PdfSession | undefined = undefined;
   private view: PdfViewController = new PdfViewController();
@@ -218,6 +223,26 @@ export struct PdfReader {
       Divider().color(this.c().outline)
       if (this.hasForm && this.loaded) {
         this.formBar()
+      }
+      if (this.loaded) {
+        ScanReaderBar({
+          docPath: this.docPath,
+          page: this.page,
+          ask: this.scanAsk,
+          session: this.session,
+          onPageReady: (p: number) => {
+            this.session?.forgetText(p);
+            this.version++;
+          },
+          onMessage: (message: string) => {
+            if (message.length > 0) {
+              this.toast(message);
+            }
+          },
+          onScanLike: (scanLike: boolean) => {
+            this.scanLike = scanLike;
+          }
+        })
       }
       Row() {
         // Flow 11: the sidebar on the side away from the writing hand.
@@ -534,6 +559,13 @@ export struct PdfReader {
         .onClick(() => {
           this.goToOpen = true;
         })
+      if (this.scanLike && canRecognize()) {
+        MenuItem({ content: $r('app.string.sc_recognize') })
+          .onClick(() => {
+            this.scanAsk++;
+          })
+          .id('docRecognizeText')
+      }
       MenuItem({ content: $r('app.string.doc_zoom_in') })
         .onClick(() => this.view.zoomBy(1.25))
       MenuItem({ content: $r('app.string.doc_zoom_out') })

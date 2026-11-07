@@ -157,4 +157,6 @@
     </plurals>
     <string name="scan_ocr_failed">Text recognition stopped. Try again from More.</string>
     <string name="scan_ocr_context">Recognizing</string>
+    <string name="scan_scanner_fallback">The system scanner could not start, so Inkstead\'s camera takes over</string>
+    <string name="scan_scanner_waiting">Getting the scanner ready…</string>
 </resources>
