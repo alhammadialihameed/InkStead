@@ -68,6 +68,28 @@
         }
       }
     },
+    "Correct" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correct"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbeteren"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصحيح"
+          }
+        }
+      }
+    },
     "Last change from %@, %@" : {
       "localizations" : {
         "en" : {
@@ -86,6 +108,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "آخر تغيير من %@، %@"
+          }
+        }
+      }
+    },
+    "Leave a word empty to take your correction off." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave a word empty to take your correction off."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laat een woord leeg om je verbetering weg te halen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اترك الكلمة فارغة لإزالة تصحيحك."
           }
         }
       }
@@ -156,6 +200,50 @@
         }
       }
     },
+    "Read as" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read as"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gelezen als"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قُرئت"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewaren"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ"
+          }
+        }
+      }
+    },
     "Star" : {
       "localizations" : {
         "en" : {
@@ -218,6 +306,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "عليها نجمة"
+          }
+        }
+      }
+    },
+    "The words of this task are not known yet. Open the page so it can be read first." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The words of this task are not known yet. Open the page so it can be read first."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De woorden van deze taak zijn nog niet bekend. Open de pagina zodat hij eerst gelezen kan worden."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كلمات هذه المهمة غير معروفة بعد. افتح الصفحة لتُقرأ أولًا."
+          }
+        }
+      }
+    },
+    "Type the right text. The ink on the page stays as you wrote it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type the right text. The ink on the page stays as you wrote it."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ de juiste tekst. De inkt op de pagina blijft zoals je hem schreef."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب النص الصحيح. يبقى الحبر على الصفحة كما كتبته."
+          }
+        }
+      }
+    },
+    "Word %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Word %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woord %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الكلمة %lld"
           }
         }
       }

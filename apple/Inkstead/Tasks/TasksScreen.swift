@@ -1045,6 +1045,8 @@ private struct TaskPanel: View {
 
     @Environment(\.inkColors) private var colors
     @State private var rawLine: String?
+    /// "Correct" under "Read as" is open.
+    @State private var correcting = false
 
     private func onDate() { isDating = true }
     @State private var pageNumber: Int?
@@ -1106,12 +1108,30 @@ private struct TaskPanel: View {
                         }
                     }
                     if task.source == .notebook, !task.text.isEmpty {
-                        Label { Text(k: "Read as “\(task.text)”") } icon: { Image(systemName: "textformat") }
-                            .font(.footnote)
-                            .foregroundStyle(colors.onSurfaceMuted)
-                            .padding(Tokens.Spacing.s2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceSunken))
+                        HStack(spacing: Tokens.Spacing.s2) {
+                            Label { Text(k: "Read as “\(task.text)”") } icon: { Image(systemName: "textformat") }
+                                .font(.footnote)
+                                .foregroundStyle(colors.onSurfaceMuted)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityIdentifier("tasks.panel.readAs")
+                            // Flow 9, Main: the words typed again; the ink stays.
+                            if task.objectID != nil {
+                                Button { correcting = true } label: { Text(verbatim: CG.tr("Correct")) }
+                                    .font(.footnote.weight(.semibold))
+                                    .buttonStyle(.borderless)
+                                    .accessibilityIdentifier("tasks.panel.correct")
+                                    .popover(isPresented: $correcting, arrowEdge: .trailing) {
+                                        TaskCorrectView(task: task, library: model.library) { saved in
+                                            correcting = false
+                                            if saved { Task { await model.load() } }
+                                        }
+                                        .presentationCompactAdaptation(.sheet)
+                                        .inkThemed()
+                                    }
+                            }
+                        }
+                        .padding(Tokens.Spacing.s2)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceSunken))
                     }
                     Text(verbatim: TaskWhere.text(task, page: pageNumber))
                         .font(.footnote)

@@ -312,6 +312,31 @@ final class CorePageBackend: PageBackend {
         return text.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text.text
     }
 }
+extension CorePageBackend: RecognizedWordsBackend {
+    func recognizedWords() -> [RecognizedWordInfo] {
+        guard let text = try? page.recognizedText(ignoreMarks: true) else { return [] }
+        return text.words.map {
+            RecognizedWordInfo(
+                text: $0.text,
+                rect: CGRect(x: CGFloat($0.rect.x), y: CGFloat($0.rect.y), width: CGFloat($0.rect.width), height: CGFloat($0.rect.height)),
+                line: Int($0.line), strokes: $0.strokes
+            )
+        }
+    }
+
+    func correctRecognizedWord(strokes: [String], text: String) throws -> Bool {
+        try page.correctRecognizedWord(strokes: strokes, text: text) != nil
+    }
+
+    func readStrokes(_ ids: [String]) throws -> String {
+        let settings = RecognizeSettings(
+            langs: VisionTextReader.preferredLanguages, ignoreMarks: true, coreOnly: false, context: nil
+        )
+        return try page.recognizeSelection(ids: ids, platform: VisionTextReader(), settings: settings)
+            .text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
 // MARK: - Library, Markdown and search (M2)
 
 extension EntryKind {
