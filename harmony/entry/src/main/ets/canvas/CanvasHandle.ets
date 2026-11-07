@@ -22,6 +22,9 @@ export class CanvasHandle {
   };
   /** Boxes of the page's strokes that became flashcards (LRN-06); the page marks them. */
   cardMarks: Rect[] = [];
+  /** Flow 5, find in this notebook: the matched words on this page; the first [findCurrent] are the current match. */
+  findBoxes: Rect[] = [];
+  findCurrent: number = 0;
   /** A page point as view vp, for positioning overlays (the audio long-press menu). */
   toView: (x: number, y: number) => number[] = (x: number, y: number) => [x, y];
 }

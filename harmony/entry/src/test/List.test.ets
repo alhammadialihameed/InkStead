@@ -58,6 +58,7 @@ import flow4bTest from './Flow4b.test';
 import flow9bTest from './Flow9b.test';
 import scanTest from './Scan.test';
 import scanReadTest from './ScanRead.test';
+import round2Test from './Round2.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -118,4 +119,5 @@ export default function testsuite() {
   flow9bTest();
   scanTest();
   scanReadTest();
+  round2Test();
 }

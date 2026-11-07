@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Round 2 of the app-only gaps: quick mode over the page, tape's "Study them now" and the Tape pill (flow 6). -->
+<resources>
+    <string name="r2_quick_line">Lasso a question, then its answer</string>
+    <string name="r2_made_here">Made here</string>
+    <string name="r2_made_here_from">%s, handwritten</string>
+    <string name="r2_card_question">Question</string>
+    <string name="r2_card_answer">Answer</string>
+    <plurals name="r2_cards">
+        <item quantity="one">%d card</item>
+        <item quantity="other">%d cards</item>
+    </plurals>
+    <plurals name="r2_tape_made">
+        <item quantity="one">%1$d card in %2$s</item>
+        <item quantity="other">%1$d cards in %2$s</item>
+    </plurals>
+    <string name="r2_tape_made_line">Each strip is its own card. The tape stays on the page, and the cards follow it if you move it.</string>
+    <string name="r2_study_them_now">Study them now</string>
+    <string name="r2_not_now">Not now</string>
+    <string name="r2_tape_pill">Tape</string>
+    <string name="r2_tape_pill_on">Tape is out. Tap to put it away</string>
+    <string name="r2_tape_pill_off">Take out the tape</string>
+</resources>

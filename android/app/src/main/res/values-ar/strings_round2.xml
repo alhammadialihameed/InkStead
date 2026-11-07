@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="r2_quick_line">حدّد سؤالًا بالحبل، ثم جوابه</string>
+    <string name="r2_made_here">صُنعت هنا</string>
+    <string name="r2_made_here_from">%s، بخط اليد</string>
+    <string name="r2_card_question">السؤال</string>
+    <string name="r2_card_answer">الجواب</string>
+    <plurals name="r2_cards">
+        <item quantity="zero">%d بطاقة</item>
+        <item quantity="one">بطاقة واحدة</item>
+        <item quantity="two">بطاقتان</item>
+        <item quantity="few">%d بطاقات</item>
+        <item quantity="many">%d بطاقة</item>
+        <item quantity="other">%d بطاقة</item>
+    </plurals>
+    <plurals name="r2_tape_made">
+        <item quantity="zero">%1$d بطاقة في %2$s</item>
+        <item quantity="one">بطاقة واحدة في %2$s</item>
+        <item quantity="two">بطاقتان في %2$s</item>
+        <item quantity="few">%1$d بطاقات في %2$s</item>
+        <item quantity="many">%1$d بطاقة في %2$s</item>
+        <item quantity="other">%1$d بطاقة في %2$s</item>
+    </plurals>
+    <string name="r2_tape_made_line">كل شريط بطاقة مستقلة. يبقى الشريط على الصفحة، وتتبعه البطاقات إذا حرّكته.</string>
+    <string name="r2_study_them_now">ادرسها الآن</string>
+    <string name="r2_not_now">ليس الآن</string>
+    <string name="r2_tape_pill">الشريط</string>
+    <string name="r2_tape_pill_on">الشريط في يدك. انقر لإعادته</string>
+    <string name="r2_tape_pill_off">أخرج الشريط</string>
+</resources>
