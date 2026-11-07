@@ -26,4 +26,31 @@
     <string name="kb_correct_word">Woord %1$d</string>
     <string name="kb_correct_empty">Laat een woord leeg om je verbetering weg te halen.</string>
     <string name="kb_correct_save">Bewaren</string>
+    <!-- Flow 4: your outline, inserted pages, underline and strikethrough. -->
+    <string name="reader_your_outline">Jouw inhoud</string>
+    <string name="reader_outline_add_page">Deze pagina toevoegen</string>
+    <string name="reader_outline_add_chapter">Dit hoofdstuk toevoegen</string>
+    <string name="reader_outline_add_title">Aan jouw inhoud toevoegen</string>
+    <string name="reader_outline_title">Titel</string>
+    <string name="reader_outline_added">Aan jouw inhoud toegevoegd</string>
+    <string name="reader_outline_removed">Uit jouw inhoud gehaald</string>
+    <string name="reader_outline_rename">Naam wijzigen</string>
+    <string name="reader_outline_subheading">Maak er een subkopje van</string>
+    <string name="reader_outline_heading">Maak er een kopje van</string>
+    <string name="reader_outline_remove">Uit jouw inhoud halen</string>
+    <string name="reader_outline_hint">Je eigen kopjes staan naast de inhoud van het boek en worden met het bestand gesynchroniseerd.</string>
+    <string name="reader_insert_page_after">Pagina erna invoegen</string>
+    <string name="reader_insert_after_this">Een pagina na deze invoegen</string>
+    <string name="reader_inserted_toast">Pagina ingevoegd na %1$d. Het pdf-bestand blijft hetzelfde.</string>
+    <string name="reader_inserted_caption">Ingevoegd na pagina %1$d · het pdf-bestand blijft hetzelfde</string>
+    <string name="reader_inserted_page">Ingevoegde pagina %1$s</string>
+    <string name="reader_page_inserted_after">Pagina ingevoegd na %1$d</string>
+    <string name="reader_delete_page">Pagina verwijderen</string>
+    <string name="reader_delete_inserted_title">Deze ingevoegde pagina verwijderen?</string>
+    <string name="reader_pdf_stays">Het pdf-bestand blijft hetzelfde.</string>
+    <string name="reader_inserted_deleted">Ingevoegde pagina verwijderd</string>
+    <string name="reader_underline">Onderstrepen</string>
+    <string name="reader_strikethrough">Doorhalen</string>
+    <!-- Flow 4, Mark A2: a mark's kind. -->
+    <string name="reader_mark_highlight">Markering</string>
 </resources>

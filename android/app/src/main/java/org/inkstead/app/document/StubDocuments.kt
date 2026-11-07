@@ -66,6 +66,9 @@ class StubDocument(override val path: String) : DocumentHandle {
     private val values = HashMap<String, String>()
     private var position: EpubLocation? = null
     private var nextId = 1
+    private val own = ArrayList<OwnOutlineEntry>()
+    /** Pages inserted after a PDF page, in order. */
+    private val inserted = ArrayList<Pair<Int, String>>()
 
     init {
         val library = StubCore().openLibrary("stub-document:$path", null)
@@ -109,6 +112,13 @@ class StubDocument(override val path: String) : DocumentHandle {
     }
 
     @Synchronized
+    override fun addAnnotation(kind: String, page: Int?, rects: List<DocRect>, cfi: String?, quote: String, color: String, note: String): Highlight {
+        val h = addHighlight(page, rects, cfi, quote, color, note).copy(kind = kind)
+        highlights[highlights.lastIndex] = h
+        return h
+    }
+
+    @Synchronized
     override fun updateHighlight(id: String, color: String, note: String) {
         val i = highlights.indexOfFirst { it.id == id }
         if (i >= 0) highlights[i] = highlights[i].copy(color = color, note = note)
@@ -139,6 +149,56 @@ class StubDocument(override val path: String) : DocumentHandle {
     override fun epubToc(): List<OutlineEntry> = emptyList()
     override fun epubResource(href: String): ByteArray = ByteArray(0)
     override fun save() = Unit
+
+    @Synchronized override fun ownOutline(): List<OwnOutlineEntry> =
+        own.sortedWith(compareBy<OwnOutlineEntry>({ it.page ?: 0 }, { it.createdMs }, { it.id }))
+
+    @Synchronized override fun setOwnOutlineEntry(id: String?, title: String, level: Int, page: Int?, href: String?): String {
+        val clean = title.trim()
+        require(clean.isNotEmpty()) { "A heading needs a title" }
+        val lv = level.coerceIn(1, 6)
+        if (id != null) {
+            val i = own.indexOfFirst { it.id == id }
+            require(i >= 0) { "No heading $id" }
+            own[i] = own[i].copy(title = clean, level = lv, page = page, href = href)
+            return id
+        }
+        val entry = OwnOutlineEntry("o${nextId++}", clean, lv, page, href, System.currentTimeMillis())
+        own += entry
+        return entry.id
+    }
+
+    @Synchronized override fun removeOwnOutlineEntry(id: String) {
+        own.removeAll { it.id == id }
+    }
+
+    @Synchronized override fun insertPageAfter(page: Int, paper: String): String {
+        require(page in 0 until pageCount()) { "No page $page" }
+        // A page of the companion notebook, as in the core.
+        val id = runCatching { ink.addPage(ink.pages().size, paper).id }.getOrElse { "pi${nextId++}" }
+        // After the pages already inserted there, as in the core.
+        val at = inserted.indexOfLast { it.first <= page } + 1
+        inserted.add(at, page to id)
+        return id
+    }
+
+    @Synchronized override fun readingOrder(): List<ReadingPage> =
+        (0 until pageCount()).flatMap { p -> listOf(ReadingPage(p, inkPages.getOrNull(p))) + inserted.filter { it.first == p }.map { ReadingPage(null, it.second) } }
+
+    @Synchronized override fun deleteInsertedPage(inkPage: String) {
+        inserted.removeAll { it.second == inkPage }
+    }
+
+    @Synchronized override fun openInsertedPage(inkPage: String): InkPageHandle {
+        require(inserted.any { it.second == inkPage }) { "No inserted page $inkPage" }
+        return ink.openPage(inkPage)
+    }
+
+    @Synchronized override fun setHighlightKind(id: String, kind: String) {
+        val i = highlights.indexOfFirst { it.id == id }
+        require(i >= 0) { "No highlight $id" }
+        highlights[i] = highlights[i].copy(kind = kind)
+    }
 
     private companion object {
         const val PAGES = 3

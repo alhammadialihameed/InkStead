@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
+import org.inkstead.app.document.MarkKinds
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.document.DocRect
@@ -212,6 +214,10 @@ internal fun SelectionOverlay(
                     session.addHighlight(page, rects, quote, HighlightColor.Default.hex) { onEditHighlight(it) }
                     clear()
                 },
+                onMark = { kind ->
+                    session.addMark(kind, page, rects, quote)
+                    clear()
+                },
                 onCopy = {
                     copyText(context, quote)
                     onMessage(context.getString(R.string.doc_copied))
@@ -252,6 +258,8 @@ private fun SelectionMenu(
     onSize: (IntOffset) -> Unit,
     onColor: (HighlightColor) -> Unit,
     onNote: () -> Unit,
+    /** Underline or Strikethrough (Mark A1): [MarkKinds.UNDERLINE] or [MarkKinds.STRIKETHROUGH]. */
+    onMark: (String) -> Unit,
     onCopy: () -> Unit,
     onLookUp: () -> Unit,
     onClip: () -> Unit,
@@ -274,6 +282,10 @@ private fun SelectionMenu(
         Column(Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).padding(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 10.dp)) {
                 HighlightSwatches(selected = null, onPick = onColor)
+                // Mark A1: Underline and Strikethrough after the colors.
+                Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(24.dp).background(ink.outline))
+                MarkButton(R.drawable.ic_underline, R.string.reader_underline, "selUnderline") { onMark(MarkKinds.UNDERLINE) }
+                MarkButton(R.drawable.ic_strikethrough, R.string.reader_strikethrough, "selStrikethrough") { onMark(MarkKinds.STRIKETHROUGH) }
             }
             androidx.compose.material3.HorizontalDivider(color = ink.outline)
             Row(Modifier.padding(top = 6.dp)) {
@@ -299,6 +311,24 @@ private fun SelectionMenu(
                 }
             }
         }
+    }
+}
+
+/** A round icon button beside the highlight colors, read out by its name. */
+@Composable
+private fun MarkButton(icon: Int, label: Int, tag: String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    val name = stringResource(label)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { role = Role.Button; contentDescription = name }
+            .testTag(tag),
+    ) {
+        androidx.compose.material3.Icon(painterResource(icon), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(22.dp))
     }
 }
 

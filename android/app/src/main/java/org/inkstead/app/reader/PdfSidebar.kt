@@ -45,6 +45,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.document.DocFiles
 import org.inkstead.app.document.HighlightColor
+import org.inkstead.app.document.MarkKinds
+import org.inkstead.app.document.ReaderPages
+import androidx.compose.foundation.verticalScroll
 import org.inkstead.app.library.LibraryPaths
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -114,6 +117,8 @@ internal fun PdfSidebar(
     onEditHighlight: (Highlight) -> Unit,
     onPageMenu: (page: Int, action: PageAction) -> Unit,
     modifier: Modifier = Modifier,
+    /** The reader's toast, for what "Your outline" and inserted pages did. */
+    onMessage: (String) -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     Surface(color = ink.surface, modifier = modifier.fillMaxHeight().testTag("pdfSidebar")) {
@@ -129,11 +134,12 @@ internal fun PdfSidebar(
                 when (tab) {
                     PdfPanel.Contents -> Column {
                         GoToPageField(session)
-                        OutlineList(session)
+                        // Nav A1: your own headings under the book's contents.
+                        OutlineList(session) { PdfOwnOutline(session, onMessage) }
                     }
                     PdfPanel.Pages -> Column {
                         GoToPageField(session)
-                        PageGrid(session, item, onPageMenu)
+                        PageGrid(session, item, onPageMenu, onMessage)
                     }
                     PdfPanel.Bookmarks -> BookmarkList(session)
                     PdfPanel.Notes -> NotesList(session, item, onEditHighlight)
@@ -144,7 +150,7 @@ internal fun PdfSidebar(
 }
 
 /** What the page menu of the page grid does (Nav A2). */
-enum class PageAction { Bookmark, CopyImage, Export }
+enum class PageAction { Bookmark, InsertAfter, CopyImage, Export }
 
 /**
  * Tabs as in the flow 4 sidebar: the names in a row, the open one in the accent over a 2-high
@@ -221,11 +227,19 @@ private fun GoToPageField(session: PdfSession) {
 }
 
 @Composable
-private fun OutlineList(session: PdfSession) {
+private fun OutlineList(session: PdfSession, footer: @Composable () -> Unit = {}) {
     val ink = LocalInkColors.current
     val entries = session.outline
     if (entries.isEmpty()) {
-        PanelEmpty(stringResource(R.string.doc_no_outline))
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Text(
+                stringResource(R.string.doc_no_outline),
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.padding(Spacing.s4),
+            )
+            footer()
+        }
         return
     }
     val page = session.currentPage
@@ -310,6 +324,7 @@ private fun OutlineList(session: PdfSession) {
                 }
             }
         }
+        item(key = "own") { footer() }
     }
 }
 
@@ -317,7 +332,7 @@ private enum class PageFilter { All, Annotated, Bookmarked, Chapter }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PageGrid(session: PdfSession, item: LibraryItem, onPageMenu: (Int, PageAction) -> Unit) {
+private fun PageGrid(session: PdfSession, item: LibraryItem, onPageMenu: (Int, PageAction) -> Unit, onMessage: (String) -> Unit) {
     val ink = LocalInkColors.current
     val marked = remember(session.highlights) { session.highlights.mapNotNull { it.page }.toSet() }
     var filter by rememberSaveable { mutableStateOf(PageFilter.All) }
@@ -364,8 +379,15 @@ private fun PageGrid(session: PdfSession, item: LibraryItem, onPageMenu: (Int, P
             verticalArrangement = Arrangement.spacedBy(Spacing.s3),
             modifier = Modifier.fillMaxSize().testTag("pageGrid"),
         ) {
-            items(pages.size, key = { pages[it] }) { n ->
-                val page = pages[n]
+            // All pages: in reading order, with the pages inserted after one (Nav A2).
+            val entries = if (filter == PageFilter.All) session.pageEntries else pages.map { ReaderPages.Entry(it, null, null, 0) }
+            items(entries.size, key = { entries[it].inserted ?: entries[it].pdfPage.toString() }) { n ->
+                val entry = entries[n]
+                if (entry.inserted != null) {
+                    InsertedPageTile(session, entry, onMessage)
+                    return@items
+                }
+                val page = entry.pdfPage ?: return@items
                 Box {
                     PageTile(
                         session = session,
@@ -384,6 +406,12 @@ private fun PageGrid(session: PdfSession, item: LibraryItem, onPageMenu: (Int, P
                             text = { Text(stringResource(if (bookmarked) R.string.reader_remove_bookmark else R.string.reader_bookmark_page)) },
                             leadingIcon = { androidx.compose.material3.Icon(painterResource(R.drawable.ic_bookmark), null) },
                             onClick = { menuFor = null; onPageMenu(page, PageAction.Bookmark) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.reader_insert_page_after)) },
+                            leadingIcon = { androidx.compose.material3.Icon(painterResource(R.drawable.ic_plus), null) },
+                            onClick = { menuFor = null; onPageMenu(page, PageAction.InsertAfter) },
+                            modifier = Modifier.testTag("insertPageAfter"),
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.reader_copy_page_image)) },
@@ -427,7 +455,7 @@ private fun FilterSegment(label: String, on: Boolean, onClick: () -> Unit) {
 @Composable
 internal fun PageTile(session: PdfSession, item: LibraryItem, page: Int, bookmarked: Boolean, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
-    val on = page == session.currentPage
+    val on = page == session.currentPage && session.insertedShown == null
     val marked = session.highlights.any { it.page == page }
     val name = stringResource(R.string.doc_page_heading, page + 1)
     val state = listOfNotNull(
@@ -477,13 +505,14 @@ internal fun PageTile(session: PdfSession, item: LibraryItem, page: Int, bookmar
  * their number, the one on screen ringed in the accent and kept in view.
  */
 @Composable
-internal fun PageStrip(session: PdfSession, item: LibraryItem, modifier: Modifier = Modifier) {
+internal fun PageStrip(session: PdfSession, item: LibraryItem, modifier: Modifier = Modifier, onMessage: (String) -> Unit = {}) {
     val ink = LocalInkColors.current
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = (session.currentPage - 1).coerceAtLeast(0))
-    LaunchedEffect(session.currentPage) {
+    val at = session.pageEntries.indexOfFirst { e -> session.insertedShown?.let { e.inserted == it } ?: (e.pdfPage == session.currentPage) }.coerceAtLeast(0)
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = (at - 1).coerceAtLeast(0))
+    LaunchedEffect(at) {
         val visible = list.layoutInfo.visibleItemsInfo
-        if (visible.none { it.index == session.currentPage && it.offset >= 0 && it.offset + it.size <= list.layoutInfo.viewportEndOffset }) {
-            list.animateScrollToItem((session.currentPage - 1).coerceAtLeast(0))
+        if (visible.none { it.index == at && it.offset >= 0 && it.offset + it.size <= list.layoutInfo.viewportEndOffset }) {
+            list.animateScrollToItem((at - 1).coerceAtLeast(0))
         }
     }
     val label = stringResource(R.string.doc_tab_pages)
@@ -499,15 +528,25 @@ internal fun PageStrip(session: PdfSession, item: LibraryItem, modifier: Modifie
             .semantics { contentDescription = label }
             .testTag("pageStrip"),
     ) {
-        items(session.pageCount, key = { it }) { page ->
-            PageTile(
-                session = session,
-                item = item,
-                page = page,
-                bookmarked = session.isBookmarked(page),
-                modifier = Modifier.width(76.dp).clickable { session.goToPage(page) },
-            )
+        // In reading order, with the pages inserted after one ("112 +1"), and a plus at the end
+        // that inserts one after the page on screen (Main).
+        val entries = session.pageEntries
+        items(entries.size, key = { entries[it].inserted ?: entries[it].pdfPage.toString() }) { n ->
+            val entry = entries[n]
+            val page = entry.pdfPage
+            if (page == null) {
+                InsertedPageTile(session, entry, onMessage, Modifier.width(76.dp))
+            } else {
+                PageTile(
+                    session = session,
+                    item = item,
+                    page = page,
+                    bookmarked = session.isBookmarked(page),
+                    modifier = Modifier.width(76.dp).clickable { session.goToPage(page) },
+                )
+            }
         }
+        item(key = "insert") { InsertPageButton(session, onMessage, Modifier.width(76.dp)) }
     }
 }
 
@@ -617,7 +656,16 @@ private fun NotesList(session: PdfSession, item: LibraryItem, onEdit: (Highlight
                             Column(Modifier.padding(start = Spacing.s3)) {
                                 Text(
                                     h.quote,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = org.inkstead.app.design.ReadingFont, fontStyle = FontStyle.Italic),
+                                    // Mark A1: an underline or strikethrough reads as one here too.
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontFamily = org.inkstead.app.design.ReadingFont,
+                                        fontStyle = FontStyle.Italic,
+                                        textDecoration = when (h.kind) {
+                                            MarkKinds.UNDERLINE -> androidx.compose.ui.text.style.TextDecoration.Underline
+                                            MarkKinds.STRIKETHROUGH -> androidx.compose.ui.text.style.TextDecoration.LineThrough
+                                            else -> null
+                                        },
+                                    ),
                                     color = ink.onSurface,
                                     maxLines = 3,
                                     overflow = TextOverflow.Ellipsis,

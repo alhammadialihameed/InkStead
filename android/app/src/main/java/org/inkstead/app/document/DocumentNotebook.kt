@@ -208,3 +208,48 @@ object Margins {
     fun widthFor(pageWidth: Float, fraction: Float): Float =
         if (fraction <= 0f) 0f else (pageWidth * fraction.coerceIn(MIN_FRACTION, MAX_FRACTION)).coerceAtMost(MAX_WIDTH_PT)
 }
+
+/**
+ * A page inserted after a PDF page ("Insert page after", flow 4) as a notebook of one page, so the
+ * reader writes on it with the same editor as on a PDF page. Its ink lives in the companion
+ * notebook; its paper is lined and as large as the PDF page it follows. Pages cannot be added,
+ * moved or deleted through it.
+ */
+class InsertedPageNotebook(
+    private val doc: DocumentHandle,
+    /** The inserted page's ink page id. */
+    val inkPage: String,
+    private val size: DocSize,
+    paper: String = ReaderPages.PAPER,
+) : InkNotebookHandle {
+    override val id: String = "doc:" + doc.path + "#" + inkPage
+    override val title: String = doc.title()
+
+    private val summary = PageSummary(
+        id = inkPage,
+        index = 0,
+        template = paper,
+        width = size.width,
+        height = size.height,
+        bookmarked = false,
+        modifiedMs = 0L,
+    )
+
+    override fun pages(): List<PageSummary> = listOf(summary)
+
+    override fun addPage(at: Int, template: String): PageSummary = summary
+
+    override fun movePage(from: Int, to: Int) = Unit
+
+    override fun duplicatePage(pageId: String): PageSummary = summary
+
+    override fun deletePage(pageId: String) = Unit
+
+    override fun setTemplate(pageId: String, template: String) = Unit
+
+    override fun setBookmark(pageId: String, bookmarked: Boolean) = Unit
+
+    override fun openPage(pageId: String): InkPageHandle = DocInkPage(doc.openInsertedPage(inkPage)) { summary }
+
+    override fun pageSvg(pageId: String): String = ""
+}

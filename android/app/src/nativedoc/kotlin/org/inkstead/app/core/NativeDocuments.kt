@@ -14,6 +14,8 @@ import org.inkstead.app.document.FieldKind
 import org.inkstead.app.document.FormField
 import org.inkstead.app.document.Highlight
 import org.inkstead.app.document.OutlineEntry
+import org.inkstead.app.document.OwnOutlineEntry
+import org.inkstead.app.document.ReadingPage
 import org.inkstead.app.document.TextRun
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.InkPageHandle
@@ -126,6 +128,27 @@ internal class NativeDocument(override val path: String, internal val doc: InkDo
 
     override fun removeBookmark(id: String) = doc.removeBookmark(id)
 
+    override fun addAnnotation(kind: String, page: Int?, rects: List<DocRect>, cfi: String?, quote: String, color: String, note: String): Highlight =
+        doc.addAnnotation(kind, page?.u(), rects.map { it.toFfi() }, cfi, quote, color, note).toApp()
+
+    override fun ownOutline(): List<OwnOutlineEntry> =
+        doc.ownOutline().map { OwnOutlineEntry(it.id, it.title, it.level.toInt(), it.page?.toInt(), it.href, it.createdMs) }
+
+    override fun setOwnOutlineEntry(id: String?, title: String, level: Int, page: Int?, href: String?): String =
+        doc.setOwnOutlineEntry(id, title, level.coerceIn(1, 6).toUByte(), page?.u(), href)
+
+    override fun removeOwnOutlineEntry(id: String) = doc.removeOwnOutlineEntry(id)
+
+    override fun insertPageAfter(page: Int, paper: String): String = doc.insertPageAfter(page.u(), paper)
+
+    override fun readingOrder(): List<ReadingPage> = doc.readingOrder().map { ReadingPage(it.pdfPage?.toInt(), it.inkPage) }
+
+    override fun deleteInsertedPage(inkPage: String) = doc.deleteInsertedPage(inkPage)
+
+    override fun openInsertedPage(inkPage: String): InkPageHandle = NativePage(doc.openInsertedPage(inkPage))
+
+    override fun setHighlightKind(id: String, kind: String) = doc.setHighlightKind(id, kind)
+
     override fun readingPage(): Int? = doc.readingPage()?.toInt()
 
     override fun setReadingPage(page: Int) = doc.setReadingPage(page.u())
@@ -156,6 +179,7 @@ private fun FfiHighlight.toApp() = Highlight(
     color = color,
     note = note,
     createdMs = createdMs,
+    kind = kind,
 )
 
 private fun FfiFieldKind.toApp(): FieldKind = when (this) {

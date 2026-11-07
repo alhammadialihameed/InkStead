@@ -26,4 +26,31 @@
     <string name="kb_correct_word">الكلمة %1$d</string>
     <string name="kb_correct_empty">اترك الكلمة فارغة لإزالة تصحيحك.</string>
     <string name="kb_correct_save">حفظ</string>
+    <!-- Flow 4: your outline, inserted pages, underline and strikethrough. -->
+    <string name="reader_your_outline">فهرسك</string>
+    <string name="reader_outline_add_page">أضف هذه الصفحة</string>
+    <string name="reader_outline_add_chapter">أضف هذا الفصل</string>
+    <string name="reader_outline_add_title">أضف إلى فهرسك</string>
+    <string name="reader_outline_title">العنوان</string>
+    <string name="reader_outline_added">أُضيف إلى فهرسك</string>
+    <string name="reader_outline_removed">أُزيل من فهرسك</string>
+    <string name="reader_outline_rename">إعادة التسمية</string>
+    <string name="reader_outline_subheading">اجعله عنوانًا فرعيًا</string>
+    <string name="reader_outline_heading">اجعله عنوانًا</string>
+    <string name="reader_outline_remove">أزل من فهرسك</string>
+    <string name="reader_outline_hint">عناوينك الخاصة بجانب فهرس الكتاب، وتُزامَن مع الملف.</string>
+    <string name="reader_insert_page_after">أدرج صفحة بعدها</string>
+    <string name="reader_insert_after_this">أدرج صفحة بعد هذه</string>
+    <string name="reader_inserted_toast">أُدرجت صفحة بعد %1$d. يبقى ملف PDF كما هو.</string>
+    <string name="reader_inserted_caption">مُدرجة بعد الصفحة %1$d · يبقى ملف PDF كما هو</string>
+    <string name="reader_inserted_page">الصفحة المُدرجة %1$s</string>
+    <string name="reader_page_inserted_after">صفحة مُدرجة بعد %1$d</string>
+    <string name="reader_delete_page">احذف الصفحة</string>
+    <string name="reader_delete_inserted_title">أتحذف هذه الصفحة المُدرجة؟</string>
+    <string name="reader_pdf_stays">يبقى ملف PDF كما هو.</string>
+    <string name="reader_inserted_deleted">حُذفت الصفحة المُدرجة</string>
+    <string name="reader_underline">تسطير</string>
+    <string name="reader_strikethrough">شطب</string>
+    <!-- Flow 4, Mark A2: a mark's kind. -->
+    <string name="reader_mark_highlight">تظليل</string>
 </resources>

@@ -216,6 +216,16 @@ class PdfTiles(
         // Highlights sit on the text like a marker: multiplied, so the text stays dark (DOC-03).
         for (hl in look.highlights) {
             val c = InkColor.toArgb(hl.color)
+            if (hl.isLine) {
+                // Mark A1: an underline or strikethrough is a line in its own color, at full strength.
+                p.color = (0xF2 shl 24) or (c and 0xFFFFFF)
+                for (r in hl.rects) {
+                    val l = org.inkstead.app.document.MarkKinds.line(r, hl.kind)
+                    canvas.drawRect(l.x, l.y, l.right, l.bottom, p)
+                }
+                if (hl.note.isNotBlank()) look.drawNoteMark(canvas, hl, w, p)
+                continue
+            }
             p.color = (HIGHLIGHT_ALPHA shl 24) or (c and 0xFFFFFF)
             p.blendMode = BlendMode.MULTIPLY
             for (r in hl.rects) canvas.drawRect(r.x, r.y, r.right, r.bottom, p)
