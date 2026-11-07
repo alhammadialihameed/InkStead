@@ -5,39 +5,44 @@ import UIKit
 
 // The Tasks screen of flow 9 (LRN-02): every open task of the library in
 // the groups Overdue, Today, Next 7 days, Later and No date, with filters on
-// source, folder, tag and priority, saved views, a detail pane with the
-// line as it stands in the file, and the date and reminder picker.
+// source, folder, tag and priority (each with its counts), saved views, a
+// panel with the task as it stands in its file or on its page, and the date
+// and reminder picker at the task.
 
 /// The tasks of one screen, loaded off the main thread.
 @MainActor
 @Observable
 final class TasksModel {
     let library: LibraryBackend
-    var filter = TaskQuery()
-    var sources: Set<TaskSource> = []
+    var filters = TaskFilters()
+    var includeDone = false
     /// Flow 9: the rows of a group by date (the default) or by priority first.
     var byPriority = false
     private(set) var tasks: [TaskEntry] = []
     private(set) var isLoading = false
     var errorMessage: String?
+    /// Pages of handwritten tasks, as their rows learn them ("p. 47").
+    var pageNumbers: [String: Int] = [:]
 
-    init(library: LibraryBackend, filter: TaskQuery = TaskQuery()) {
+    init(library: LibraryBackend, filters: TaskFilters = TaskFilters()) {
         self.library = library
-        self.filter = filter
+        self.filters = filters
     }
 
     func load() async {
         guard let knowledge = library.knowledge else { return }
         isLoading = true
-        let query = filter
+        var query = TaskQuery()
+        query.includeDone = includeDone
         let found = await Task.detached { try? knowledge.tasks(query) }.value
         tasks = found ?? []
         isLoading = false
     }
 
-    var visible: [TaskEntry] {
-        sources.isEmpty ? tasks : tasks.filter { sources.contains($0.source) }
-    }
+    var visible: [TaskEntry] { tasks.filter(filters.matches) }
+
+    /// Every open task, unfiltered: the counts of the menus and the sidebar.
+    var openAll: [TaskEntry] { tasks.filter { !$0.done } }
 
     enum Group: String, CaseIterable, Identifiable {
         case overdue, today, week, later, noDate, done
@@ -75,14 +80,25 @@ final class TasksModel {
         var id: Group { group }
     }
 
+    private static func rank(_ priority: TaskPriority) -> Int {
+        switch priority {
+        case .high: 0
+        case .medium: 1
+        case .low: 2
+        case .none: 3
+        }
+    }
+
     var groups: [GroupSection] {
         let today = DayString.today
         let byPriority = byPriority
         let sorted = visible.sorted { a, b in
             let da = Self.day(a) ?? "9999", db = Self.day(b) ?? "9999"
-            let pa = a.priority == 0 ? 3 : a.priority, pb = b.priority == 0 ? 3 : b.priority
+            let pa = Self.rank(TaskPriority(a)), pb = Self.rank(TaskPriority(b))
             if byPriority, pa != pb { return pa < pb }
             if da != db { return da < db }
+            let ra = a.reminder ?? "99", rb = b.reminder ?? "99"
+            if ra != rb { return ra < rb }
             if pa != pb { return pa < pb }
             return a.text.localizedStandardCompare(b.text) == .orderedAscending
         }
@@ -96,9 +112,30 @@ final class TasksModel {
     var openCount: Int { visible.filter { !$0.done }.count }
 
     /// The notes and files the open tasks come from.
-    var sourceCount: Int { Set(visible.filter { !$0.done }.map(\.path)).count }
+    var sourceCount: Int { Set(openAll.map(\.path)).count }
 
-    var isFiltered: Bool { !filter.isEmpty || !sources.isEmpty }
+    var isFiltered: Bool { !filters.isEmpty }
+
+    /// Days that have open tasks, for the dots of the picker's month.
+    var busyDays: Set<String> { Set(openAll.compactMap(Self.day)) }
+
+    // MARK: Filter menus
+
+    /// The folders, tags and projects of the library's tasks, with how
+    /// many open tasks each has.
+    var folderOptions: [String] {
+        Array(Set(tasks.map(TaskFilters.folder).filter { !$0.isEmpty })).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    var tagOptions: [String] {
+        let all = Set(tasks.flatMap(TaskText.tokens))
+        func rank(_ t: String) -> Int { t.hasPrefix("#") ? 0 : t.hasPrefix("+") ? 1 : 2 }
+        return all.sorted { a, b in
+            rank(a) != rank(b) ? rank(a) < rank(b) : a.localizedStandardCompare(b) == .orderedAscending
+        }
+    }
+
+    func count(_ match: (TaskEntry) -> Bool) -> Int { openAll.filter(match).count }
 
     // MARK: Changes
 
@@ -119,7 +156,10 @@ final class TasksModel {
         guard let knowledge = library.knowledge else { return }
         do {
             try knowledge.setTaskFields(task.id, fields: fields)
-            if let reminder = fields.reminder, reminder != task.reminder { ReminderBell.shared.ring(task.id) }
+            if let reminder = fields.reminder, reminder != task.reminder {
+                ReminderBell.shared.ring(task.id)
+                Task { _ = await ReminderScheduler.shared.requestPermission(); await ReminderScheduler.shared.refreshPermission() }
+            }
             Task { await load(); await ReminderScheduler.shared.reschedule(library: library) }
         } catch {
             errorMessage = error.userMessage
@@ -155,13 +195,11 @@ final class TasksModel {
         }
     }
 
-    /// Every folder and tag the loaded tasks come from, for the filter menus.
-    var folders: [String] {
-        Array(Set(tasks.map { LibraryPath.parent($0.path) }.filter { !$0.isEmpty })).sorted()
-    }
-
-    var tags: [String] {
-        Array(Set(tasks.flatMap(\.tags) + tasks.flatMap(\.projects))).sorted()
+    /// The line of a Markdown or todo.txt task as it stands in its file.
+    func rawLine(_ task: TaskEntry) -> String? {
+        guard task.source != .notebook, let note = try? KnowledgeText.open(library, path: task.path) else { return nil }
+        let text = note.text() as NSString
+        return MarkdownText.rangeOfLine(task.line, in: text).map { text.substring(with: $0) }
     }
 }
 
@@ -169,22 +207,21 @@ final class TasksModel {
 struct TasksScreen: View {
     let library: LibraryBackend
     var savedView: SavedTaskView?
-    let onOpen: (String, Int) -> Void
+    let onOpen: (TaskEntry) -> Void
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(LibraryStore.self) private var store
     @State private var model: TasksModel?
     @State private var selected: TaskEntry?
     @State private var dating: TaskEntry?
     @State private var adding = false
-    @State private var newText = ""
-    @State private var newDue: Date?
     @State private var saving = false
-    @State private var showsDone = false
     /// Flow 9: Later and No date start folded.
     @State private var folded: Set<TasksModel.Group> = [.later, .noDate]
-    @State private var searching = false
+    @State private var reminders = ReminderScheduler.shared
+    @State private var permissionBannerClosed = false
 
     var body: some View {
         Group {
@@ -197,105 +234,62 @@ struct TasksScreen: View {
         .background(colors.surface)
         .task {
             if model == nil {
-                let created = TasksModel(library: library, filter: savedView?.filter ?? TaskQuery())
-                model = created
+                model = TasksModel(library: library, filters: savedView.map(TaskFilters.init(view:)) ?? TaskFilters())
             }
             await model?.load()
+            await reminders.refreshPermission()
         }
         .onChange(of: store.revision) { _, _ in Task { await model?.load() } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await reminders.refreshPermission() } }
+        }
     }
 
     @ViewBuilder
     private func content(_ model: TasksModel) -> some View {
         VStack(spacing: 0) {
             header(model)
-            FilterBar(model: model, showsDone: $showsDone, searching: searching)
+            if reminders.notificationsDenied, !permissionBannerClosed {
+                NotificationsOffBanner { permissionBannerClosed = true }
+                    .padding(.horizontal, Tokens.Spacing.s6)
+                    .padding(.top, Tokens.Spacing.s3)
+            }
+            FilterBar(model: model, compact: selected != nil && sizeClass != .compact)
             if model.groups.isEmpty, !model.isLoading {
                 InkEmptyState(
                     systemImage: "checkmark.square",
                     title: Text(k: model.isFiltered ? "No open tasks match" : "Nothing left to do"),
                     message: Text(k: model.isFiltered ? "Try another filter, or clear them." : "New checkboxes in your notes show up here."),
                     primary: model.isFiltered
-                        ? .init(title: "Clear filters", identifier: "tasks.clearFilters") {
-                            model.filter = TaskQuery()
-                            model.sources = []
-                            Task { await model.load() }
-                        }
+                        ? .init(title: "Clear filters", identifier: "tasks.clearFilters") { model.filters = TaskFilters() }
                         : nil
                 )
                 .frame(maxHeight: .infinity)
             } else {
-                List {
-                    ForEach(model.groups) { entry in
-                        Section {
-                            ForEach(folded.contains(entry.group) ? [] : entry.tasks) { task in
-                                TaskRow(task: task, isSelected: selected?.id == task.id,
-                                        onToggle: { model.setDone(task, !task.done) },
-                                        onDate: { dating = task })
-                                    .contentShape(Rectangle())
-                                    .onTapGesture { selected = task }
-                                    .swipeActions(edge: .trailing) {
-                                        if entry.group == .overdue {
-                                            Button { model.moveToToday(task) } label: { KLabel("Move to today", systemImage: "sun.max") }
-                                                .tint(colors.accent)
-                                        }
-                                    }
-                                    .swipeActions(edge: .leading) {
-                                        Button { model.setDone(task, !task.done) } label: {
-                                            KLabel(task.done ? "Not done" : "Done", systemImage: "checkmark")
-                                        }
-                                        .tint(.green)
-                                    }
-                                    .listRowBackground(Color.clear)
-                                    .listRowSeparator(.hidden)
-                                    .listRowInsets(EdgeInsets(top: 3, leading: Tokens.Spacing.s6, bottom: 3, trailing: Tokens.Spacing.s6))
-                            }
-                        } header: {
-                            GroupHeader(group: entry.group, count: entry.tasks.count, isFolded: folded.contains(entry.group)) {
-                                withInkAnimation(Tokens.Motion.crossfade) {
-                                    if folded.contains(entry.group) { folded.remove(entry.group) } else { folded.insert(entry.group) }
-                                }
-                            } onMoveToToday: {
-                                entry.tasks.forEach(model.moveToToday)
-                            }
-                        }
-                        .listSectionSeparator(.hidden)
-                    }
-                }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .refreshable { await model.load() }
+                list(model)
             }
         }
         .inspector(isPresented: Binding(get: { selected != nil && sizeClass != .compact }, set: { if !$0 { selected = nil } })) {
             if let task = selected {
-                TaskDetail(task: task, model: model, onOpen: onOpen, onDate: { dating = task }, onClose: { selected = nil })
-                    .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+                TaskPanel(task: current(task, in: model), model: model, onOpen: onOpen,
+                          isDating: panelDating(task), picker: AnyView(picker(current(task, in: model), model: model)),
+                          onClose: { selected = nil })
+                    .inspectorColumnWidth(min: 300, ideal: 360, max: 440)
             }
         }
         .sheet(item: Binding(get: { sizeClass == .compact ? selected : nil }, set: { selected = $0 })) { task in
             NavigationStack {
-                TaskDetail(task: task, model: model, onOpen: { path, line in selected = nil; onOpen(path, line) },
-                           onDate: { dating = task }, onClose: { selected = nil })
+                TaskPanel(task: current(task, in: model), model: model, onOpen: { selected = nil; onOpen($0) },
+                          isDating: panelDating(task), picker: AnyView(picker(current(task, in: model), model: model)),
+                          onClose: { selected = nil })
             }
             .presentationDetents([.medium, .large])
             .inkThemed()
         }
-        .sheet(item: $dating) { task in
-            TaskDateSheet(fields: TaskFieldValues(task)) { fields in model.setFields(task, fields) }
-                .inkThemed()
-        }
         .sheet(isPresented: $saving) {
-            SaveTaskViewSheet(filter: model.filter, existing: savedView)
+            SaveTaskViewSheet(filters: model.filters, existing: savedView,
+                              count: { filters in model.count(filters.matches) })
                 .inkThemed()
-        }
-        .alert(Text(k: "New task"), isPresented: $adding) {
-            TextField(text: $newText) { Text(k: "Name") }
-            Button(role: .cancel) { newText = "" } label: { Text(k: "Cancel") }
-            Button { model.addTask(newText, due: DayString.today); newText = "" } label: { Text(k: "Add for today") }
-            Button { model.addTask(newText, due: nil); newText = "" } label: { Text(k: "Add task") }
-        } message: {
-            Text(k: "New tasks go into \(KnowledgeSettings.shared.todoPath).")
         }
         .alert(Text(k: "Something went wrong"),
                isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
@@ -305,8 +299,86 @@ struct TasksScreen: View {
         }
     }
 
+    /// The panel's Date: the picker beside the panel.
+    private func panelDating(_ task: TaskEntry) -> Binding<Bool> {
+        Binding(get: { dating?.id == task.id }, set: { on in dating = on ? task : nil })
+    }
+
+    /// The task as last loaded, so the panel follows a change made in it.
+    private func current(_ task: TaskEntry, in model: TasksModel) -> TaskEntry {
+        model.tasks.first { $0.id == task.id } ?? task
+    }
+
+    private func list(_ model: TasksModel) -> some View {
+        List {
+            ForEach(model.groups) { entry in
+                Section {
+                    ForEach(folded.contains(entry.group) ? [] : entry.tasks) { task in
+                        TaskRow(task: task, isSelected: selected?.id == task.id, compact: selected != nil && sizeClass != .compact,
+                                pageNumber: model.pageNumbers[task.id],
+                                notificationsOff: reminders.notificationsDenied,
+                                onToggle: { model.setDone(task, !task.done) },
+                                onDate: { dating = task },
+                                onPage: { model.pageNumbers[task.id] = $0 },
+                                isDating: Binding(get: { dating?.id == task.id && selected?.id != task.id },
+                                                  set: { if !$0 { dating = nil } }),
+                                datePicker: { AnyView(picker(task, model: model)) })
+                            .contentShape(Rectangle())
+                            .onTapGesture { selected = selected?.id == task.id ? nil : task }
+                            .accessibilityAction(named: Text(k: "Show the task")) { selected = task }
+                            .swipeActions(edge: .trailing) {
+                                if entry.group == .overdue, task.source != .notebook {
+                                    Button { model.moveToToday(task) } label: { KLabel("Move to today", systemImage: "sun.max") }
+                                        .tint(colors.accent)
+                                }
+                            }
+                            .swipeActions(edge: .leading) {
+                                Button { model.setDone(task, !task.done) } label: {
+                                    KLabel(task.done ? "Not done" : "Done", systemImage: "checkmark")
+                                }
+                                .tint(.green)
+                            }
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 3, leading: Tokens.Spacing.s6, bottom: 3, trailing: Tokens.Spacing.s6))
+                    }
+                } header: {
+                    GroupHeader(group: entry.group, count: entry.tasks.count, isFolded: folded.contains(entry.group),
+                                canMove: entry.tasks.contains { $0.source != .notebook }) {
+                        withInkAnimation(Tokens.Motion.crossfade) {
+                            if folded.contains(entry.group) { folded.remove(entry.group) } else { folded.insert(entry.group) }
+                        }
+                    } onMoveToToday: {
+                        entry.tasks.filter { $0.source != .notebook }.forEach(model.moveToToday)
+                    }
+                }
+                .listSectionSeparator(.hidden)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .refreshable { await model.load() }
+    }
+
+    private func picker(_ task: TaskEntry, model: TasksModel) -> some View {
+        let raw = model.rawLine(task)
+        let dataview = KnowledgeSettings.shared.taskSyntax == "dataview"
+        return TaskDatePicker(
+            title: TaskText.display(task.text), fields: TaskFieldValues(task), source: task.source, busyDays: model.busyDays,
+            fileLabel: task.source == .todotxt ? KL.tr("Written to todo.txt as") : KL.tr("Written to the file as"),
+            preview: { fields in raw.map { TaskLineWriter.written($0, source: task.source, fields: fields, dataview: dataview) } },
+            onDone: { fields in
+                dating = nil
+                if fields != TaskFieldValues(task) { model.setFields(task, fields) }
+            },
+            onCancel: { dating = nil }
+        )
+        .presentationCompactAdaptation(.sheet)
+        .inkThemed()
+    }
+
     private func header(_ model: TasksModel) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
+        HStack(alignment: .center, spacing: Tokens.Spacing.s3) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: savedView?.name ?? KL.tr("Tasks"))
                     .font(.title.bold())
@@ -317,21 +389,37 @@ struct TasksScreen: View {
                     .foregroundStyle(colors.onSurfaceMuted)
             }
             Spacer()
-            // A saved view keeps the button, to rename or delete it.
-            if model.isFiltered || savedView != nil {
+            // Flow 9: Save view while a filter is on; a saved view keeps a
+            // way to rename or delete it.
+            if savedView != nil {
+                Button { saving = true } label: { KLabel("Edit view", systemImage: "bookmark") }
+                    .buttonStyle(.inkBar)
+                    .accessibilityIdentifier("tasks.editView")
+            } else if model.isFiltered {
                 Button { saving = true } label: { KLabel("Save view", systemImage: "bookmark") }
                     .buttonStyle(.inkBar)
+                    .accessibilityIdentifier("tasks.saveView")
             }
-            Button {
-                withInkAnimation(Tokens.Motion.crossfade) { searching.toggle() }
-            } label: {
+            // As in the prototype: the magnifier opens Search.
+            Button { store.sectionRequest = .search } label: {
                 Image(systemName: "magnifyingglass")
             }
             .buttonStyle(.inkBar)
             .accessibilityLabel(Text(k: "Search"))
+            .accessibilityIdentifier("tasks.search")
             Button { adding = true } label: { KLabel("New task", systemImage: "plus") }
                 .buttonStyle(.inkBarProminent)
                 .accessibilityIdentifier("tasks.new")
+                .popover(isPresented: $adding, arrowEdge: .top) {
+                    NewTaskPopover { text, due in
+                        adding = false
+                        model.addTask(text, due: due)
+                    } onCancel: {
+                        adding = false
+                    }
+                    .presentationCompactAdaptation(.sheet)
+                    .inkThemed()
+                }
         }
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.vertical, Tokens.Spacing.s3)
@@ -342,7 +430,73 @@ struct TasksScreen: View {
     private func subtitle(_ model: TasksModel) -> String {
         if savedView != nil { return KL.tr("Saved view · \(model.openCount) open") }
         if model.isFiltered { return KL.tr("\(model.openCount) open, filtered") }
-        return KL.tr("\(model.openCount) open, from \(model.sourceCount) notes and files")
+        return KL.tr("\(model.openAll.count) open, from \(model.sourceCount) notes and files")
+    }
+}
+
+// MARK: - New task
+
+/// New task (flow 9): a line for todo.txt with Today, Tomorrow or No date.
+private struct NewTaskPopover: View {
+    let onAdd: (String, String?) -> Void
+    let onCancel: () -> Void
+
+    @State private var text = ""
+    @State private var due: String? = DayString.today
+    @FocusState private var focused: Bool
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            Text(k: "New task").font(.headline).accessibilityAddTraits(.isHeader)
+            TextField(text: $text) { Text(k: "Name") }
+                .textFieldStyle(.roundedBorder)
+                .focused($focused)
+                .onSubmit(add)
+                .accessibilityIdentifier("tasks.new.field")
+            HStack(spacing: Tokens.Spacing.s2) {
+                choice(KL.tr("Today"), DayString.today)
+                choice(KL.tr("Tomorrow"), DayString.adding(days: 1, to: DayString.today))
+                choice(KL.tr("No date"), nil)
+            }
+            Text(k: "Goes to \(KnowledgeSettings.shared.todoPath) in your library. To add a task to a note, write a checkbox in the note.")
+                .font(.caption)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button(action: onCancel) { Text(k: "Cancel") }
+                    .buttonStyle(.inkBar)
+                Button(action: add) { Text(k: "Add task") }
+                    .buttonStyle(.inkProminent)
+                    .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .accessibilityIdentifier("tasks.new.add")
+            }
+        }
+        .padding(Tokens.Spacing.s6)
+        .frame(width: 380)
+        .onAppear { focused = true }
+    }
+
+    private func add() {
+        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        onAdd(text, due)
+    }
+
+    private func choice(_ title: String, _ day: String?) -> some View {
+        let on = due == day
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+        return Button { due = day } label: {
+            Text(verbatim: title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)
+                .padding(.horizontal, Tokens.Spacing.s3)
+                .frame(minHeight: 36)
+                .background(shape.fill(on ? colors.accentContainer : colors.surfaceRaised))
+                .overlay(shape.strokeBorder(colors.outline, lineWidth: on ? 0 : 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -350,12 +504,14 @@ struct TasksScreen: View {
 
 private struct FilterBar: View {
     @Bindable var model: TasksModel
-    @Binding var showsDone: Bool
-    /// The search button in the title bar shows the filter field.
-    var searching: Bool
+    /// Beside the panel the chips lose their carets and "All sources" says "Sources".
+    var compact: Bool
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    enum Menu: String { case sources, folder, tag, priority }
+    @State private var open: Menu?
 
     var body: some View {
         // The order goes under the chips at the accessibility sizes, so the
@@ -367,150 +523,249 @@ private struct FilterBar: View {
         layout {
             chips
             if !large { Spacer(minLength: 0) }
-            sortControls
+            trailing
         }
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.vertical, Tokens.Spacing.s2)
     }
 
-    private var sortControls: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            // Flow 9: how the rows of a group are ordered.
-            Text(k: model.byPriority ? "Sorted by priority" : "Sorted by date")
+    @ViewBuilder
+    private var trailing: some View {
+        if model.isFiltered {
+            // Flow 9: how many of all the open tasks the filters show.
+            Text(k: "\(model.openCount) of \(model.openAll.count)")
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .lineLimit(1)
-            Button {
-                model.byPriority.toggle()
-            } label: {
-                Image(systemName: "arrow.up.arrow.down")
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurface)
-                    .frame(width: 36, height: 36)
-                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
-                    .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
-                    .contentShape(Rectangle())
+                .accessibilityIdentifier("tasks.filterCount")
+        } else {
+            HStack(spacing: Tokens.Spacing.s2) {
+                // Flow 9: how the rows of a group are ordered.
+                Text(k: model.byPriority ? "Sorted by priority" : "Sorted by date")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .lineLimit(1)
+                Button {
+                    model.byPriority.toggle()
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurface)
+                        .frame(width: 36, height: 36)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
+                        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+                        .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(k: "Change sort order"))
+                .accessibilityValue(Text(k: model.byPriority ? "Sorted by priority" : "Sorted by date"))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(k: model.byPriority ? "Sort by date" : "Sort by priority"))
         }
     }
 
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Tokens.Spacing.s2) {
-                if searching {
-                    HStack(spacing: Tokens.Spacing.s2) {
-                        Image(systemName: "magnifyingglass").foregroundStyle(colors.onSurfaceMuted)
-                        TextField(text: $model.filter.query) { Text(k: "Filter") }
-                            .frame(width: 140)
-                            .onSubmit { reload() }
-                    }
-                    .padding(.horizontal, Tokens.Spacing.s3)
-                    .frame(height: 36)
-                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
-                    .transition(.inkFade)
-                }
-                chip(model.sources.isEmpty ? KL.tr("All sources") : model.sources.map(Self.sourceTitle).sorted().joined(separator: ", "),
-                     icon: "square.stack.3d.up", active: !model.sources.isEmpty) {
-                    ForEach(TaskSource.allCases, id: \.self) { source in
-                        Toggle(isOn: Binding(get: { model.sources.contains(source) },
-                                             set: { on in if on { model.sources.insert(source) } else { model.sources.remove(source) } })) {
-                            Text(verbatim: Self.sourceTitle(source))
+                chip(.sources, label: sourcesLabel, icon: "square.stack.3d.up", active: !model.filters.sources.isEmpty,
+                     clear: { model.filters.sources = [] }) {
+                    FilterMenu(title: KL.tr("Show tasks from"), options: TaskSource.menuOrder.map { source in
+                        .init(id: source.rawValue, label: TaskFilters.sourceTitle(source), isOn: model.filters.sources.contains(source),
+                              count: model.count { $0.source == source }) {
+                            model.filters.sources.formSymmetricDifference([source])
                         }
-                    }
+                    })
                 }
-                chip(KL.tr("Folder"), icon: "folder", active: !model.filter.folders.isEmpty) {
-                    ForEach(model.folders, id: \.self) { folder in
-                        toggle(folder, in: \.folders)
-                    }
-                }
-                chip(KL.tr("Tag"), icon: "number", active: !model.filter.tags.isEmpty) {
-                    ForEach(model.tags, id: \.self) { tag in
-                        toggle(tag, in: \.tags)
-                    }
-                }
-                chip(KL.tr("Priority"), icon: "flag", active: !model.filter.priorities.isEmpty) {
-                    ForEach(1...5, id: \.self) { level in
-                        Toggle(isOn: Binding(get: { model.filter.priorities.contains(level) }, set: { on in
-                            if on { model.filter.priorities.append(level) } else { model.filter.priorities.removeAll { $0 == level } }
-                            reload()
-                        })) {
-                            Text(verbatim: TaskLine.priorityMarks[level] + " " + Self.priorityTitle(level))
+                chip(.folder, label: setLabel(model.filters.folders, base: KL.tr("Folder"), many: { KL.tr("\($0) folders") }),
+                     icon: "folder", active: !model.filters.folders.isEmpty, clear: { model.filters.folders = [] }) {
+                    FilterMenu(title: KL.tr("Folder"), options: model.folderOptions.map { folder in
+                        .init(id: folder, label: folder, isOn: model.filters.folders.contains(folder),
+                              count: model.count { TaskFilters.folder($0) == folder }) {
+                            model.filters.folders.formSymmetricDifference([folder])
                         }
-                    }
+                    }, empty: KL.tr("Tasks in the top of the library have no folder."))
                 }
-                Toggle(isOn: Binding(get: { model.filter.includeDone }, set: { model.filter.includeDone = $0; reload() })) {
+                chip(.tag, label: setLabel(model.filters.tags, base: KL.tr("Tag"), many: { KL.tr("\($0) tags") }),
+                     icon: "number", active: !model.filters.tags.isEmpty, clear: { model.filters.tags = [] }) {
+                    FilterMenu(title: KL.tr("Tags and projects"), options: model.tagOptions.map { tag in
+                        .init(id: tag, label: tag, isOn: model.filters.tags.contains(tag),
+                              count: model.count { TaskText.tokens($0).contains(tag) }) {
+                            model.filters.tags.formSymmetricDifference([tag])
+                        }
+                    }, empty: KL.tr("No tags or projects on your tasks yet."))
+                }
+                chip(.priority, label: priorityLabel, icon: "flag", active: !model.filters.priorities.isEmpty,
+                     clear: { model.filters.priorities = [] }) {
+                    FilterMenu(title: KL.tr("Priority"), options: TaskPriority.allCases.map { priority in
+                        .init(id: priority.rawValue, label: priority.title, isOn: model.filters.priorities.contains(priority),
+                              count: model.count { TaskPriority($0) == priority },
+                              flag: priority == .none ? nil : PriorityFlag.color(priority, colors)) {
+                            model.filters.priorities.formSymmetricDifference([priority])
+                        }
+                    })
+                }
+                Toggle(isOn: Binding(get: { model.includeDone }, set: { model.includeDone = $0; Task { await model.load() } })) {
                     Text(k: "Show done")
                 }
                 .toggleStyle(.button)
                 .font(.subheadline)
-                if !model.filter.isEmpty || !model.sources.isEmpty {
-                    Button { model.filter = TaskQuery(); model.sources = []; reload() } label: { Text(k: "Clear") }
-                        .font(.subheadline)
+                if model.isFiltered {
+                    Button { model.filters = TaskFilters() } label: { Text(k: "Clear") }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.accent)
+                        .buttonStyle(.plain)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                        .accessibilityIdentifier("tasks.clear")
                 }
             }
             .padding(.vertical, Tokens.Spacing.s1)
         }
     }
 
-    private func reload() {
-        Task { await model.load() }
+    private var sourcesLabel: String {
+        let sources = model.filters.sources
+        if sources.isEmpty { return compact ? KL.tr("Sources") : KL.tr("All sources") }
+        if sources.count == 1, let one = sources.first { return KL.tr("From \(TaskFilters.sourceTitle(one))") }
+        return KL.tr("\(sources.count) sources")
     }
 
-    private func toggle(_ value: String, in path: WritableKeyPath<TaskQuery, [String]>) -> some View {
-        Toggle(isOn: Binding(get: { model.filter[keyPath: path].contains(value) }, set: { on in
-            if on { model.filter[keyPath: path].append(value) } else { model.filter[keyPath: path].removeAll { $0 == value } }
-            reload()
-        })) {
-            Text(verbatim: value)
-        }
+    private var priorityLabel: String {
+        let set = model.filters.priorities
+        if set.isEmpty { return KL.tr("Priority") }
+        if set.count == 1, let one = set.first { return one.longTitle }
+        return KL.tr("\(set.count) priorities")
     }
 
-    /// A filter chip of flow 9: icon, name and a caret on the raised surface,
-    /// on the accent container while it filters.
-    private func chip<Content: View>(_ title: String, icon: String, active: Bool, @ViewBuilder content: () -> Content) -> some View {
+    private func setLabel(_ set: Set<String>, base: String, many: (Int) -> String) -> String {
+        if set.isEmpty { return base }
+        if set.count == 1, let one = set.first { return one }
+        return many(set.count)
+    }
+
+    /// A filter chip of flow 9: icon, name and a caret on the raised
+    /// surface; on the accent container with a clear button while it filters.
+    private func chip<Content: View>(_ which: Menu, label: String, icon: String, active: Bool, clear: @escaping () -> Void,
+                                     @ViewBuilder content: @escaping () -> Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-        return Menu {
-            content()
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: icon).font(.footnote)
-                Text(verbatim: title).lineLimit(1)
-                Image(systemName: "chevron.down").font(.caption2).foregroundStyle(active ? colors.onAccentContainer : colors.onSurfaceMuted)
+        return HStack(spacing: 0) {
+            Button { open = open == which ? nil : which } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: icon).font(.footnote)
+                    Text(verbatim: label).lineLimit(1)
+                    if !active && !compact {
+                        Image(systemName: "chevron.down").font(.caption2).foregroundStyle(colors.onSurfaceMuted)
+                    }
+                }
+                .padding(.leading, Tokens.Spacing.s3)
+                .padding(.trailing, active ? Tokens.Spacing.s1 : Tokens.Spacing.s3)
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
             }
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(active ? colors.onAccentContainer : colors.onSurface)
-            .padding(.horizontal, Tokens.Spacing.s3)
-            .frame(minHeight: 36)
-            .background(shape.fill(active ? colors.accentContainer : colors.surfaceRaised))
-            .overlay(shape.strokeBorder(colors.outline, lineWidth: active ? 0 : 1))
+            .buttonStyle(.plain)
+            .accessibilityValue(Text(verbatim: active ? label : ""))
+            .accessibilityHint(Text(k: "Shows the choices"))
+            .accessibilityIdentifier("tasks.filter.\(which.rawValue)")
+            .popover(isPresented: Binding(get: { open == which }, set: { if !$0 { open = nil } }), arrowEdge: .top) {
+                content()
+                    .presentationCompactAdaptation(.popover)
+                    .inkThemed()
+            }
+            if active {
+                Button(action: clear) {
+                    Image(systemName: "xmark").font(.caption2.weight(.bold))
+                        .frame(width: 28, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(k: "Clear \(label)"))
+            }
         }
-    }
-
-    static func sourceTitle(_ source: TaskSource) -> String {
-        switch source {
-        case .markdown: KL.tr("Notes")
-        case .todotxt: KL.tr("todo.txt")
-        case .notebook: KL.tr("Notebooks")
-        }
-    }
-
-    static func priorityTitle(_ level: Int) -> String {
-        switch level {
-        case 1: KL.tr("Highest")
-        case 2: KL.tr("High")
-        case 3: KL.tr("Medium")
-        case 4: KL.tr("Low")
-        case 5: KL.tr("Lowest")
-        default: KL.tr("None")
-        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(active ? colors.onAccentContainer : colors.onSurface)
+        .background(shape.fill(active ? colors.accentContainer : colors.surfaceRaised))
+        .overlay(shape.strokeBorder(colors.outline, lineWidth: active ? 0 : 1))
     }
 }
 
-// MARK: - Rows and detail
+extension TaskSource {
+    /// The order of the prototype's sources menu.
+    static let menuOrder: [TaskSource] = [.notebook, .markdown, .todotxt]
+}
+
+/// A chip's menu (flow 9, Filters A1): its title, then each choice with a
+/// checkbox and how many open tasks it has.
+private struct FilterMenu: View {
+    struct Option: Identifiable {
+        let id: String
+        let label: String
+        let isOn: Bool
+        let count: Int
+        var flag: Color? = nil
+        let toggle: () -> Void
+    }
+
+    let title: String
+    let options: [Option]
+    var empty: String? = nil
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: title)
+                    .font(.caption.weight(.semibold))
+                    .textCase(.uppercase)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .padding(.horizontal, Tokens.Spacing.s3)
+                    .padding(.bottom, Tokens.Spacing.s1)
+                    .accessibilityAddTraits(.isHeader)
+                if options.isEmpty, let empty {
+                    Text(verbatim: empty)
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .padding(.horizontal, Tokens.Spacing.s3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(options) { option in
+                    Button(action: option.toggle) {
+                        HStack(spacing: Tokens.Spacing.s3) {
+                            Image(systemName: option.isOn ? "checkmark.square.fill" : "square")
+                                .font(.body)
+                                .foregroundStyle(option.isOn ? colors.accent : colors.outlineStrong)
+                            if let flag = option.flag {
+                                Image(systemName: "flag.fill").font(.caption).foregroundStyle(flag)
+                            }
+                            Text(verbatim: option.label)
+                                .font(.subheadline.weight(option.isOn ? .semibold : .regular))
+                                .foregroundStyle(colors.onSurface)
+                                .lineLimit(1)
+                            Spacer(minLength: Tokens.Spacing.s4)
+                            Text(option.count, format: .number.locale(AppSettings.shared.locale))
+                                .font(.footnote)
+                                .foregroundStyle(colors.onSurfaceMuted)
+                        }
+                        .padding(.horizontal, Tokens.Spacing.s3)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                            .fill(option.isOn ? colors.accentContainer.opacity(0.45) : Color.clear))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(option.isOn ? .isSelected : [])
+                    .accessibilityIdentifier("tasks.filter.option.\(option.id)")
+                }
+            }
+            .padding(Tokens.Spacing.s2)
+        }
+        .frame(minWidth: 240, idealWidth: 260)
+        .frame(maxHeight: 420)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+// MARK: - Rows and panel
 
 /// The task whose reminder was just set; its bell swings.
 @MainActor
@@ -532,6 +787,7 @@ private struct GroupHeader: View {
     let group: TasksModel.Group
     let count: Int
     let isFolded: Bool
+    var canMove = true
     let onToggle: () -> Void
     let onMoveToToday: () -> Void
 
@@ -549,7 +805,7 @@ private struct GroupHeader: View {
                     Text(verbatim: group.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(group == .overdue ? colors.danger : colors.onSurface)
-                    Text(count, format: .number)
+                    Text(count, format: .number.locale(AppSettings.shared.locale))
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
@@ -560,7 +816,7 @@ private struct GroupHeader: View {
             .accessibilityValue(Text(k: isFolded ? "Folded" : "Unfolded"))
             .accessibilityAddTraits(.isHeader)
             Spacer()
-            if group == .overdue {
+            if group == .overdue, canMove {
                 Button(action: onMoveToToday) { Text(k: "Move to today") }
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(colors.accent)
@@ -575,54 +831,64 @@ private struct GroupHeader: View {
     }
 }
 
-/// One task as a card of flow 9: the checkbox, the line with where it comes
-/// from under it, and at the end its repeat, reminder, date and priority.
+/// "School · The pendulum, line 19" or "School · Physics lab, p. 47": the
+/// top folder (left out beside the panel), then the note, file or page.
+enum TaskWhere {
+    static func text(_ task: TaskEntry, page: Int?, withFolder: Bool = true) -> String {
+        let folder = TaskFilters.folder(task)
+        // todo.txt keeps its extension, as in the sidebar.
+        let stem = task.source == .todotxt ? LibraryPath.lastComponent(task.path) : LibraryPath.stem(task.path)
+        let place: String
+        switch task.source {
+        case .notebook: place = page.map { KL.tr("\(stem), p. \($0)") } ?? stem
+        default: place = KL.tr("\(stem), line \(task.line + 1)")
+        }
+        return withFolder && !folder.isEmpty ? folder + " · " + place : place
+    }
+}
+
+/// One task as a card of flow 9: the checkbox, the line (or its ink, with
+/// "Read as" under it) with where it comes from, and at the end its repeat,
+/// reminder, date and priority.
 struct TaskRow: View {
     let task: TaskEntry
     var isSelected = false
+    /// Beside the panel: no folder, repeat or date, as in the prototype.
+    var compact = false
+    var pageNumber: Int? = nil
+    var notificationsOff = false
     let onToggle: () -> Void
     let onDate: () -> Void
+    var onPage: (Int) -> Void = { _ in }
+    /// The date and reminder picker, beside the date (the Tasks screen).
+    var isDating: Binding<Bool> = .constant(false)
+    var datePicker: (() -> AnyView)? = nil
 
     @Environment(\.inkColors) private var colors
+    @Environment(LibraryStore.self) private var store
     /// The box grows with the text, up to 36.
     @ScaledMetric(relativeTo: .body) private var box: CGFloat = 22
+    @ScaledMetric(relativeTo: .body) private var inkHeight: CGFloat = 30
 
-    private var overdue: Bool {
-        guard !task.done, let day = TasksModel.day(task) else { return false }
-        return day < DayString.today
-    }
+    private var group: TasksModel.Group { TasksModel.group(task, today: DayString.today) }
 
     private var dueColor: Color {
-        guard !task.done, let day = TasksModel.day(task) else { return colors.onSurfaceMuted }
-        if day < DayString.today { return colors.danger }
-        if day == DayString.today { return colors.accent }
-        return colors.onSurface
-    }
-
-    private var priorityColor: Color {
-        switch task.priority {
-        case 1, 2: colors.danger
-        case 3: colors.warning
-        default: Tokens.Ink.inkBlue
+        switch group {
+        case .overdue: colors.danger
+        case .today: colors.accent
+        default: colors.onSurfaceMuted
         }
-    }
-
-    /// "School · Physics lab, line 19": the folder, then the note or file.
-    private var whereText: String {
-        let folder = LibraryPath.lastComponent(LibraryPath.parent(task.path))
-        // todo.txt keeps its extension, as in the sidebar.
-        let stem = task.source == .todotxt ? LibraryPath.lastComponent(task.path) : LibraryPath.stem(task.path)
-        let file = task.source == .notebook ? stem : KL.tr("\(stem), line \(task.line + 1)")
-        return folder.isEmpty ? file : folder + " · " + file
     }
 
     private var kindIcon: String {
         switch task.source {
-        case .notebook: "pencil.tip"
+        case .notebook: "pencil"
         case .markdown: "doc.text"
         case .todotxt: "doc.plaintext"
         }
     }
+
+    private var isInk: Bool { task.source == .notebook && task.objectID != nil && store.backend != nil }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
@@ -647,16 +913,17 @@ struct TaskRow: View {
             // toggle here too (LRN-01).
             .accessibilityLabel(Text(k: task.done ? "Mark as not done" : "Mark as done"))
             VStack(alignment: .leading, spacing: 1) {
-                // A checkbox whose label is only handwriting has no text yet.
-                (Text(verbatim: task.text.isEmpty && task.source == .notebook ? CanvasL10n.tr("Checkbox") : task.text)
-                    + Text(verbatim: task.tags.prefix(2).map { " #" + $0 }.joined()).foregroundColor(colors.accent))
-                    .font(.body)
-                    .foregroundStyle(task.done ? colors.onSurfaceMuted : colors.onSurface)
-                    .strikethrough(task.done && KnowledgeSettings.shared.strikeChecked)
-                Label { Text(verbatim: whereText).lineLimit(wrappingAtLargeSizes: 1) } icon: { Image(systemName: kindIcon) }
+                if isInk, let library = store.backend {
+                    TaskInkView(task: task, library: library, height: inkHeight, onPage: onPage)
+                        .opacity(task.done ? 0.55 : 1)
+                } else {
+                    TaskTitle(task: task)
+                        .font(.body)
+                        .strikethrough(task.done && KnowledgeSettings.shared.strikeChecked)
+                }
+                meta
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
-                    .labelStyle(.titleAndIcon)
             }
             .padding(.vertical, 6)
             Spacer(minLength: Tokens.Spacing.s2)
@@ -672,44 +939,77 @@ struct TaskRow: View {
         .background(shape.fill(isSelected ? colors.accentContainer.opacity(0.45) : colors.surfaceRaised))
         .overlay { if isSelected { shape.strokeBorder(colors.accent, lineWidth: 1.5) } }
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("tasks.row")
+    }
+
+    private var meta: some View {
+        HStack(spacing: 4) {
+            Image(systemName: kindIcon).font(.caption2).accessibilityHidden(true)
+            Group {
+                if isInk, !task.text.isEmpty {
+                    Text(k: "Read as “\(task.text)”") + Text(verbatim: " · " + TaskWhere.text(task, page: pageNumber, withFolder: !compact))
+                } else {
+                    Text(verbatim: TaskWhere.text(task, page: pageNumber, withFolder: !compact))
+                }
+            }
+            .lineLimit(wrappingAtLargeSizes: 1)
+        }
     }
 
     @ViewBuilder
     private var trailing: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            if let rule = task.recurrence {
+            if let rule = task.recurrence, !compact {
                 Label { Text(verbatim: Recurrence.display(rule)) } icon: { Image(systemName: "repeat") }
                     .foregroundStyle(colors.onSurfaceMuted)
                     .labelStyle(.titleAndIcon)
             }
             if let reminder = task.reminder {
-                Label { Text(verbatim: TaskDates.time(reminder)).foregroundStyle(colors.onSurface) } icon: {
+                Label { Text(verbatim: TaskDates.reminderLabel(reminder, due: task.due)).foregroundStyle(colors.onSurface) } icon: {
                     // Swings when the reminder was just set (design/motion.md, "Reminder").
-                    Image(systemName: "bell")
-                        .foregroundStyle(colors.accent)
+                    Image(systemName: notificationsOff ? "bell.slash" : "bell")
+                        .foregroundStyle(notificationsOff ? colors.onSurfaceMuted : colors.accent)
                         .inkBellSwing(ReminderBell.shared.task == task.id ? ReminderBell.shared.count : 0)
                 }
                 .labelStyle(.titleAndIcon)
+                .accessibilityLabel(Text(k: notificationsOff ? "Reminder \(TaskDates.reminderLabel(reminder, due: task.due)), notifications are off"
+                                                            : "Reminder \(TaskDates.reminderLabel(reminder, due: task.due))"))
             }
-            Button(action: onDate) {
-                if let day = TasksModel.day(task) {
-                    Label { Text(verbatim: TaskDates.display(day)) } icon: { Image(systemName: "calendar") }
-                        .foregroundStyle(dueColor)
-                        .fontWeight(overdue || day == DayString.today ? .semibold : .medium)
+            if !compact {
+                if task.source == .notebook {
+                    // A notebook checkbox's date is set on its page.
+                    if let day = TasksModel.day(task) {
+                        Label { Text(verbatim: TaskDates.due(day)) } icon: { Image(systemName: "calendar") }
+                            .foregroundStyle(dueColor)
+                            .fontWeight(group == .overdue || group == .today ? .semibold : .medium)
+                            .labelStyle(.titleAndIcon)
+                    }
                 } else {
-                    Label { Text(k: "Add date") } icon: { Image(systemName: "calendar") }
-                        .foregroundStyle(colors.onSurfaceMuted)
+                    Button(action: onDate) {
+                        if let day = TasksModel.day(task) {
+                            Label { Text(verbatim: TaskDates.due(day)) } icon: { Image(systemName: "calendar") }
+                                .foregroundStyle(dueColor)
+                                .fontWeight(group == .overdue || group == .today ? .semibold : .medium)
+                        } else {
+                            Label { Text(k: "Add date") } icon: { Image(systemName: "calendar") }
+                                .foregroundStyle(colors.onSurfaceMuted)
+                        }
+                    }
+                    .labelStyle(.titleAndIcon)
+                    .buttonStyle(.plain)
+                    .accessibilityHint(Text(k: "Date and reminder"))
+                    .accessibilityIdentifier("tasks.row.date")
+                    // To the side of the date, where the picker has the screen's height.
+                    .popover(isPresented: isDating, arrowEdge: .trailing) { datePicker?() }
                 }
             }
-            .labelStyle(.titleAndIcon)
-            .buttonStyle(.plain)
-            .disabled(task.source == .notebook)
-            if task.priority > 0 {
+            let priority = TaskPriority(task)
+            if priority != .none {
                 Image(systemName: "flag.fill")
                     .font(.caption)
-                    .foregroundStyle(priorityColor)
+                    .foregroundStyle(PriorityFlag.color(priority, colors))
                     .frame(width: 18)
-                    .accessibilityLabel(Text(verbatim: FilterBar.priorityTitle(task.priority)))
+                    .accessibilityLabel(Text(verbatim: priority.longTitle))
             } else {
                 Color.clear.frame(width: 18, height: 1)
             }
@@ -718,84 +1018,318 @@ struct TaskRow: View {
     }
 }
 
-private struct TaskDetail: View {
+/// A task's words with links by their names and its tags, projects and
+/// contexts colored as the prototype does (+projects blue, @contexts green).
+struct TaskTitle: View {
+    let task: TaskEntry
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        let words = TaskText.display(task.text.isEmpty && task.source == .notebook ? CanvasL10n.tr("Checkbox") : task.text)
+            .split(separator: " ", omittingEmptySubsequences: false)
+        words.enumerated().reduce(Text(verbatim: "")) { text, item in
+            let (i, word) = item
+            let piece = (i == 0 ? "" : " ") + word
+            let color: Color
+            if word.count > 1, word.hasPrefix("#") { color = colors.accent }
+            else if word.count > 1, word.hasPrefix("+") { color = PriorityFlag.color(.low, colors) }
+            else if word.count > 1, word.hasPrefix("@") { color = colors.success }
+            else { color = task.done ? colors.onSurfaceMuted : colors.onSurface }
+            return text + Text(verbatim: String(piece)).foregroundColor(color)
+        }
+    }
+}
+
+/// The panel beside the list (flow 9, Main): what kind of task it is, the
+/// task with its ink or its line in the file, its date, reminder, repeat,
+/// priority and tags, and the way to the task.
+private struct TaskPanel: View {
     let task: TaskEntry
     let model: TasksModel
-    let onOpen: (String, Int) -> Void
-    let onDate: () -> Void
+    let onOpen: (TaskEntry) -> Void
+    @Binding var isDating: Bool
+    let picker: AnyView
     let onClose: () -> Void
 
     @Environment(\.inkColors) private var colors
     @State private var rawLine: String?
 
+    private func onDate() { isDating = true }
+    @State private var pageNumber: Int?
+
+    private var kindLabel: String {
+        switch task.source {
+        case .notebook: KL.tr("Handwritten")
+        case .markdown: KL.tr("Markdown")
+        case .todotxt: KL.tr("todo.txt")
+        }
+    }
+
+    private var openLabel: String {
+        switch task.source {
+        case .notebook: pageNumber.map { KL.tr("Open page \($0)") } ?? KL.tr("Open the page")
+        case .todotxt: KL.tr("Open \(LibraryPath.lastComponent(task.path))")
+        case .markdown: KL.tr("Open \(LibraryPath.stem(task.path))")
+        }
+    }
+
     var body: some View {
-        Form {
-            Section {
-                Text(verbatim: task.text).font(.reading(.headline))
-                LabeledContent { Text(verbatim: task.due.map(TaskDates.display) ?? "—") } label: { Text(k: "Due") }
-                LabeledContent { Text(verbatim: task.reminder.map { TaskDates.display(String($0.prefix(10))) + " " + TaskDates.time($0) } ?? "—") } label: {
-                    Text(k: "Reminder")
-                }
-                LabeledContent { Text(verbatim: task.recurrence.map(Recurrence.display) ?? "—") } label: { Text(k: "Repeat") }
-                LabeledContent { Text(verbatim: FilterBar.priorityTitle(task.priority)) } label: { Text(k: "Priority") }
-                if task.source != .notebook {
-                    Button(action: onDate) { KLabel("Change date and reminder", systemImage: "calendar.badge.clock") }
-                }
-            }
-            Section {
-                if let rawLine {
-                    Text(verbatim: rawLine)
-                        .font(.system(.footnote, design: .monospaced))
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                    HStack {
+                        Label { Text(verbatim: kindLabel) } icon: {
+                            Image(systemName: task.source == .notebook ? "pencil" : task.source == .markdown ? "doc.text" : "doc.plaintext")
+                        }
+                        .font(.caption.weight(.medium))
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .environment(\.layoutDirection, .leftToRight)
+                        .padding(.horizontal, Tokens.Spacing.s2)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(colors.surfaceSunken))
+                        Spacer()
+                        Button(action: onClose) {
+                            Image(systemName: "xmark").frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(k: "Close"))
+                    }
+                    HStack(alignment: .top, spacing: Tokens.Spacing.s2) {
+                        Button { model.setDone(task, !task.done) } label: {
+                            Image(systemName: task.done ? "checkmark.square.fill" : "square")
+                                .font(.title2)
+                                .foregroundStyle(task.done ? colors.accent : colors.outlineStrong)
+                                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(k: task.done ? "Mark as not done" : "Mark as done"))
+                        if task.source == .notebook, task.objectID != nil {
+                            // The ink as the title, as on the row.
+                            TaskInkView(task: task, library: model.library, height: 40)
+                                .padding(.top, 2)
+                        } else {
+                            TaskTitle(task: task)
+                                .font(.reading(.title3, weight: .semibold))
+                                .strikethrough(task.done)
+                                .padding(.top, 8)
+                        }
+                    }
+                    if task.source == .notebook, !task.text.isEmpty {
+                        Label { Text(k: "Read as “\(task.text)”") } icon: { Image(systemName: "textformat") }
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .padding(Tokens.Spacing.s2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceSunken))
+                    }
+                    Text(verbatim: TaskWhere.text(task, page: pageNumber))
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                    if task.source == .notebook, task.objectID != nil {
+                        TaskInkView(task: task, library: model.library, context: true) { pageNumber = $0 }
+                    } else if let rawLine {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(k: "In the file, line \(task.line + 1)").font(.caption).foregroundStyle(colors.onSurfaceMuted)
+                            Text(verbatim: rawLine)
+                                .font(.system(.footnote, design: .monospaced))
+                                .foregroundStyle(colors.onSurface)
+                                .textSelection(.enabled)
+                                .environment(\.layoutDirection, .leftToRight)
+                        }
+                        .padding(Tokens.Spacing.s3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceSunken))
+                    }
+                    VStack(spacing: 0) {
+                        field("calendar", KL.tr("Due"), value: TasksModel.day(task).map { TaskDates.due($0) } ?? KL.tr("No date"),
+                              color: dueColor, set: TasksModel.day(task) != nil)
+                        field("bell", KL.tr("Reminder"), value: task.reminder.map { TaskDates.reminderLabel($0, due: task.due) } ?? KL.tr("None"),
+                              set: task.reminder != nil)
+                        field("repeat", KL.tr("Repeat"), value: task.recurrence.map(Recurrence.display) ?? KL.tr("Never"),
+                              set: task.recurrence != nil)
+                        let priority = TaskPriority(task)
+                        field("flag", KL.tr("Priority"), value: priority == .none ? KL.tr("None") : priority.title,
+                              color: priority == .none ? nil : PriorityFlag.color(priority, colors), set: priority != .none)
+                        HStack(alignment: .firstTextBaseline) {
+                            Label { Text(k: "Tags") } icon: { Image(systemName: "number") }
+                                .frame(width: 120, alignment: .leading)
+                                .foregroundStyle(colors.onSurfaceMuted)
+                            let tokens = TaskText.tokens(task)
+                            if tokens.isEmpty {
+                                Text(k: "None").foregroundStyle(colors.onSurfaceMuted)
+                            } else {
+                                Text(verbatim: tokens.joined(separator: "  ")).foregroundStyle(colors.accent)
+                            }
+                            Spacer()
+                        }
+                        .font(.subheadline)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                    }
+                    if task.source == .notebook {
+                        Text(k: "A handwritten task's date and reminder are set on its page.")
+                            .font(.caption)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                Button { onOpen(task.path, task.line) } label: {
-                    KLabel(task.source == .notebook ? "Open the page" : "Open in the note", systemImage: "arrow.up.forward.square")
-                }
-            } header: {
-                Text(k: "In the file, line \(task.line + 1)")
-            } footer: {
-                Text(verbatim: task.path)
+                .padding(Tokens.Spacing.s4)
             }
+            HStack(spacing: Tokens.Spacing.s2) {
+                Button { onOpen(task) } label: {
+                    Label { Text(verbatim: openLabel) } icon: { Image(systemName: "arrow.up.forward.square") }
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.inkProminent)
+                .accessibilityIdentifier("tasks.panel.open")
+                if task.source != .notebook {
+                    Button(action: onDate) { KLabel("Date", systemImage: "calendar") }
+                        .buttonStyle(.inkBar)
+                        .popover(isPresented: $isDating, arrowEdge: .trailing) { picker }
+                        .accessibilityHint(Text(k: "Date and reminder"))
+                        .accessibilityIdentifier("tasks.panel.date")
+                }
+            }
+            .padding(Tokens.Spacing.s4)
         }
+        .background(colors.surfaceRaised)
         .navigationTitle(Text(k: "Task"))
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(action: onClose) { Image(systemName: "xmark") }.accessibilityLabel(Text(k: "Close"))
+        .toolbar(.hidden, for: .navigationBar)
+        .task(id: task.id + (task.reminder ?? "") + (task.due ?? "") + "\(task.priority)" + (task.recurrence ?? "")) {
+            rawLine = model.rawLine(task)
+        }
+    }
+
+    private var dueColor: Color? {
+        switch TasksModel.group(task, today: DayString.today) {
+        case .overdue: colors.danger
+        case .today: colors.accent
+        default: nil
+        }
+    }
+
+    private func field(_ icon: String, _ title: String, value: String, color: Color? = nil, set: Bool) -> some View {
+        Button(action: onDate) {
+            HStack(alignment: .firstTextBaseline) {
+                Label { Text(verbatim: title) } icon: { Image(systemName: icon) }
+                    .frame(width: 120, alignment: .leading)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                Text(verbatim: value)
+                    .fontWeight(set ? .semibold : .regular)
+                    .foregroundStyle(color ?? (set ? colors.onSurface : colors.onSurfaceMuted))
+                Spacer()
+                if task.source != .notebook {
+                    Image(systemName: "chevron.forward").font(.caption).foregroundStyle(colors.onSurfaceMuted)
+                }
             }
+            .font(.subheadline)
+            .frame(minHeight: Tokens.Size.hitTarget)
+            .contentShape(Rectangle())
         }
-        .task(id: task.id) {
-            guard task.source != .notebook, let note = try? KnowledgeText.open(model.library, path: task.path) else { return }
-            rawLine = MarkdownText.rangeOfLine(task.line, in: note.text() as NSString).map { (note.text() as NSString).substring(with: $0) }
+        .buttonStyle(.plain)
+        .disabled(task.source == .notebook)
+        .overlay(alignment: .bottom) { Rectangle().fill(colors.outline.opacity(0.5)).frame(height: 1) }
+    }
+}
+
+// MARK: - Notifications off
+
+/// Flow 9, Notify A3: reminders can't ring while Inkstead may not notify.
+struct NotificationsOffBanner: View {
+    let onClose: () -> Void
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Tokens.Spacing.s3) {
+            Image(systemName: "bell.slash")
+                .foregroundStyle(colors.warning)
+                .frame(width: 32, height: 32)
+                .background(RoundedRectangle(cornerRadius: 8).fill(colors.surfaceRaised))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(k: "Notifications are off for Inkstead").font(.subheadline.weight(.semibold))
+                Text(k: "Your tasks and dates still work. Reminders will not ring until you allow notifications.")
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: Tokens.Spacing.s2)
+            Button {
+                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+            } label: { Text(k: "Open Settings") }
+                .buttonStyle(.inkBar)
+                .accessibilityIdentifier("tasks.notificationsOff.settings")
+            Button(action: onClose) {
+                Image(systemName: "xmark").frame(width: 36, height: 36)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(k: "Close"))
         }
+        .foregroundStyle(colors.onSurface)
+        .padding(Tokens.Spacing.s3)
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.warningContainer))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tasks.notificationsOff")
     }
 }
 
 // MARK: - Saved views
 
 struct SaveTaskViewSheet: View {
-    let filter: TaskQuery
+    let filters: TaskFilters
     let existing: SavedTaskView?
+    /// Open tasks a filter shows, for "Shows".
+    var count: (TaskFilters) -> Int = { _ in 0 }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.inkColors) private var colors
     @State private var name = ""
-    @State private var icon = "checklist"
+    @State private var icon = "bookmark"
     @State private var showInSidebar = true
     @State private var morningSummary = false
 
-    private static let icons = ["checklist", "star", "flag", "book", "briefcase", "house", "graduationcap", "cart"]
+    /// Flow 9's icons: Bookmark, Flag, Pen, Home, Book.
+    private static let icons = ["bookmark", "flag", "pencil", "house", "book"]
+
+    private static func iconName(_ icon: String) -> String {
+        switch icon {
+        case "flag": KL.tr("Flag")
+        case "pencil": KL.tr("Pen")
+        case "house": KL.tr("Home")
+        case "book": KL.tr("Book")
+        default: KL.tr("Bookmark")
+        }
+    }
+
+    private var shown: TaskFilters { existing.map(TaskFilters.init(view:)) ?? filters }
 
     var body: some View {
         NavigationStack {
             Form {
                 TextField(text: $name) { Text(k: "Name") }
+                    .accessibilityIdentifier("tasks.saveView.name")
                 Picker(selection: $icon) {
-                    ForEach(Self.icons, id: \.self) { Image(systemName: $0).tag($0) }
+                    ForEach(Self.icons, id: \.self) { name in
+                        Image(systemName: name).tag(name).accessibilityLabel(Text(verbatim: Self.iconName(name)))
+                    }
                 } label: {
                     Text(k: "Icon")
                 }
+                .pickerStyle(.segmented)
                 Section {
-                    Toggle(isOn: $showInSidebar) { Text(k: "Show under Tasks in the sidebar") }
+                    Text(verbatim: shown.chipNames.joined(separator: ", "))
+                    Text(k: "\(count(shown)) open").foregroundStyle(colors.onSurfaceMuted)
+                } header: {
+                    Text(k: "Shows")
+                }
+                Section {
+                    Toggle(isOn: $showInSidebar) {
+                        VStack(alignment: .leading) {
+                            Text(k: "Show under Tasks in the sidebar")
+                            Text(k: "With the number of open tasks").font(.caption).foregroundStyle(.inkMuted)
+                        }
+                    }
                     Toggle(isOn: $morningSummary) {
                         VStack(alignment: .leading) {
                             Text(k: "Remind me each morning")
@@ -821,6 +1355,7 @@ struct SaveTaskViewSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(action: save) { Text(k: "Save") }
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .accessibilityIdentifier("tasks.saveView.save")
                 }
             }
         }
@@ -830,15 +1365,26 @@ struct SaveTaskViewSheet: View {
                 icon = existing.icon
                 showInSidebar = existing.showInSidebar
                 morningSummary = existing.morningSummary
+            } else {
+                name = filters.chipNames.joined(separator: ", ")
             }
         }
     }
 
     private func save() {
         var views = KnowledgeSettings.shared.savedTaskViews
-        let view = SavedTaskView(id: existing?.id ?? UUID().uuidString, name: name.trimmingCharacters(in: .whitespaces),
-                                 icon: icon, filter: existing?.filter ?? filter, showInSidebar: showInSidebar,
-                                 morningSummary: morningSummary)
+        let filters = shown
+        var view = existing ?? SavedTaskView(id: UUID().uuidString, name: "", icon: icon, filter: filters.query,
+                                             showInSidebar: true, morningSummary: false)
+        view.name = name.trimmingCharacters(in: .whitespaces)
+        view.icon = icon
+        view.showInSidebar = showInSidebar
+        view.morningSummary = morningSummary
+        if existing == nil {
+            view.sources = filters.sources.map(\.rawValue).sorted()
+            view.tags = filters.tags.sorted()
+            view.priorities = TaskPriority.allCases.filter(filters.priorities.contains).map(\.rawValue)
+        }
         if let index = views.firstIndex(where: { $0.id == view.id }) {
             views[index] = view
         } else {

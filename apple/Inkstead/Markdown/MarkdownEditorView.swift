@@ -251,12 +251,6 @@ struct MarkdownEditorView: View {
             .environment(store)
             .inkThemed()
         }
-        .sheet(isPresented: $showsTaskDate) {
-            TaskDateSheet(fields: model.currentTaskLine?.task.fields ?? TaskFieldValues()) { fields in
-                model.setFieldsOnCurrentTask(fields)
-            }
-            .inkThemed()
-        }
         .fullScreenCover(isPresented: $presenting) {
             SlideShowView(library: model.library, notePath: model.path, text: model.text) { presenting = false }
                 .inkThemed()
@@ -414,6 +408,20 @@ struct MarkdownEditorView: View {
                 }
                 .frame(maxWidth: 768)
                 .frame(maxWidth: .infinity)
+                // Flow 9, Notify A4: opened from a reminder, at the task; the
+                // note moves down under the bar.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if let arrival = ReminderArrival.shared.current, arrival.path == model.path {
+                        ReminderArrivalBar(model: model, arrival: arrival) {
+                            ReminderArrival.shared.current = nil
+                            close()
+                            KnowledgeActions.shared.tasksRevision += 1
+                        }
+                        .padding(.top, Tokens.Spacing.s2)
+                        .padding(.horizontal, Tokens.Spacing.s4)
+                        .transition(.inkSlide(.top))
+                    }
+                }
                 // Inside the inset, so the toast sits above the formatting bar.
                 .libraryToast(store)
                 .safeAreaInset(edge: .bottom) {
@@ -426,11 +434,34 @@ struct MarkdownEditorView: View {
                                                onDismiss: model.dismissDateSuggestion)
                         }
                         FormattingBar(model: model, onTaskDate: { showsTaskDate = true })
+                            // Flow 9, Reminder A1: the picker over the bar, beside the line.
+                            .popover(isPresented: $showsTaskDate, arrowEdge: .bottom) { taskDatePicker }
                     }
                     .padding(.horizontal, Tokens.Spacing.s3)
                     .padding(.bottom, Tokens.Spacing.s2)
                     .inkAnimation(Tokens.Motion.bar, value: model.linkQuery == nil)
                 }
+    }
+
+    /// The date and reminder picker for the task on the cursor's line.
+    @ViewBuilder
+    private var taskDatePicker: some View {
+        if let current = model.currentTaskLine {
+            let line = (model.text as NSString).substring(with: current.range)
+            let dataview = KnowledgeSettings.shared.taskSyntax == "dataview"
+            TaskDatePicker(
+                title: TaskText.display(current.task.text), fields: current.task.fields, source: .markdown,
+                fileLabel: KL.tr("Written to the file as"),
+                preview: { TaskLineWriter.markdown(line, fields: $0, dataview: dataview) },
+                onDone: { fields in
+                    showsTaskDate = false
+                    model.setFieldsOnCurrentTask(fields)
+                },
+                onCancel: { showsTaskDate = false }
+            )
+            .presentationCompactAdaptation(.sheet)
+            .inkThemed()
+        }
     }
 
     private var readingHTML: String {

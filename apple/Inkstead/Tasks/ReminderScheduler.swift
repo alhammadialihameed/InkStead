@@ -26,7 +26,13 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     struct OpenRequest: Equatable {
         var path: String
         var line: Int
+        /// Flow 9, Notify A4: the task the reminder was for and when it rang.
+        var taskID: String? = nil
+        var fireAtMs: Int64? = nil
     }
+
+    /// Flow 9, Notify A3: Inkstead may not notify, so reminders can't ring.
+    private(set) var notificationsDenied = false
 
     /// A reminder tapped in Notification Center: path and line to open.
     var openRequest: OpenRequest?
@@ -40,9 +46,15 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     /// Called from the app's init: the delegate, the action buttons and the refresh task.
     func install() {
         center.delegate = self
-        let done = UNNotificationAction(identifier: Self.doneAction, title: KL.tr("Done"), options: [])
-        let later = UNNotificationAction(identifier: Self.laterAction, title: KL.tr("Later"), options: [])
-        let category = UNNotificationCategory(identifier: Self.category, actions: [done, later], intentIdentifiers: [],
+        // Flow 9, Notify A1: Done, and Later as its three times. The
+        // system shows the actions of a long press in this order.
+        let done = UNNotificationAction(identifier: Self.doneAction, title: KL.tr("Done"), options: [],
+                                        icon: UNNotificationActionIcon(systemImageName: "checkmark"))
+        let later = ReminderLater.allCases.map { choice in
+            UNNotificationAction(identifier: choice.actionIdentifier, title: choice.title, options: [],
+                                 icon: UNNotificationActionIcon(systemImageName: "clock"))
+        }
+        let category = UNNotificationCategory(identifier: Self.category, actions: [done] + later, intentIdentifiers: [],
                                               options: [.customDismissAction])
         center.setNotificationCategories([category])
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTask, using: nil) { task in
@@ -51,6 +63,12 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
                 ReminderScheduler.shared.handle(refresh)
             }
         }
+    }
+
+    /// Reads whether Inkstead may notify (flow 9, Notify A3).
+    func refreshPermission() async {
+        let status = await center.notificationSettings().authorizationStatus
+        notificationsDenied = status == .denied
     }
 
     /// Asks once, the first time a task gets a reminder.
@@ -78,8 +96,12 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             return
         }
         let now = Date().epochMs
-        let reminders = await Task.detached { (try? knowledge.reminders(fromMs: now, limit: Self.limit)) ?? [] }.value
-        var requests = reminders.map(request(for:))
+        let (reminders, tasks) = await Task.detached { () -> ([ReminderEntry], [String: TaskEntry]) in
+            let reminders = (try? knowledge.reminders(fromMs: now, limit: Self.limit)) ?? []
+            let tasks = ((try? knowledge.tasks(TaskQuery())) ?? []).reduce(into: [String: TaskEntry]()) { $0[$1.id] = $1 }
+            return (reminders, tasks)
+        }.value
+        var requests = reminders.map { request(for: $0, task: tasks[$0.taskID]) }
         requests += calendarRequests(knowledge, budget: Self.limit - requests.count)
         requests += summaryRequests(knowledge)
         let wanted = Set(requests.map(\.identifier))
@@ -92,18 +114,36 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         scheduleRefresh()
     }
 
-    private func request(for reminder: ReminderEntry) -> UNNotificationRequest {
+    private func request(for reminder: ReminderEntry, task: TaskEntry?) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
-        content.title = reminder.title
-        content.body = reminder.body
+        content.title = TaskText.display(reminder.title)
+        content.body = task.map { Self.body($0, ringing: reminder.fireAt) } ?? reminder.body
         content.sound = .default
         content.categoryIdentifier = Self.category
-        content.threadIdentifier = reminder.path
-        content.userInfo = ["taskID": reminder.taskID, "path": reminder.path, "line": reminder.line]
+        // One stack for all task reminders.
+        content.threadIdentifier = Self.category
+        content.userInfo = ["taskID": reminder.taskID, "path": reminder.path, "line": reminder.line,
+                            "fireAtMs": reminder.fireAtMs]
         if KnowledgeSettings.shared.timeSensitive { content.interruptionLevel = .timeSensitive }
         let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: reminder.fireAt)
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
         return UNNotificationRequest(identifier: Self.prefix + reminder.id, content: content, trigger: trigger)
+    }
+
+    /// "The pendulum. Due today at 16:00" (flow 9, Notify A1): where the
+    /// task is, and when it is due seen from the moment it rings.
+    static func body(_ task: TaskEntry, ringing: Date, locale: Locale = AppSettings.shared.locale) -> String {
+        let place: String
+        switch task.source {
+        case .todotxt: place = LibraryPath.lastComponent(task.path)
+        default: place = LibraryPath.stem(task.path)
+        }
+        guard let due = task.due else { return place }
+        let ringDay = DayString.make(ringing)
+        let time = ringing.formatted(Date.FormatStyle(locale: locale).hour().minute())
+        if due == ringDay { return KL.tr("\(place). Due today at \(time)") }
+        if due < ringDay { return KL.tr("\(place). Was due \(TaskDates.weekdayDate(due, locale: locale))") }
+        return KL.tr("\(place). Due \(TaskDates.due(due, today: ringDay, locale: locale))")
     }
 
     /// calendar.txt entries with a time, `leadMinutes` before they start (LRN-14).
@@ -174,49 +214,75 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         let last = Int64(UserDefaults.standard.double(forKey: lastSeenKey))
         UserDefaults.standard.set(Double(now), forKey: lastSeenKey)
         guard last > 0, now - last > 60_000 else { return }
-        let found = await Task.detached { (try? knowledge.reminders(fromMs: last, limit: 200)) ?? [] }.value
-        missed = found.filter { $0.fireAtMs < now }
+        let found = await Task.detached { () -> [ReminderEntry] in
+            let rang = ((try? knowledge.reminders(fromMs: last, limit: 200)) ?? []).filter { $0.fireAtMs < now }
+            let open = Set(((try? knowledge.tasks(TaskQuery())) ?? []).filter { !$0.done }.map(\.id))
+            // Flow 9, Notify A2: one row per task still open.
+            return MissedReminders.group(rang, open: open)
+        }.value
+        missed = found
     }
 
     // MARK: UNUserNotificationCenterDelegate
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
-        async -> UNNotificationPresentationOptions {
+    // The completion handlers are called on the main thread: the async forms
+    // of these methods finish on a background thread, and UIKit then stops
+    // the app in its snapshot update ("Done" or "Later" on a notification
+    // closed the app).
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         // Focus mode holds Inkstead's own notifications, but not the
         // timer's end signal (LRN-10 step 3).
         let id = notification.request.identifier
-        let focused = await MainActor.run { FocusMode.shared.isActive }
-        if focused && id != StudyTimer.notificationID { return [.list] }
-        return [.banner, .sound, .list]
+        DispatchQueue.main.async {
+            let focused = MainActor.assumeIsolated { FocusMode.shared.isActive }
+            completionHandler(focused && id != StudyTimer.notificationID ? [.list] : [.banner, .sound, .list])
+        }
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
         let taskID = info["taskID"] as? String
         let path = info["path"] as? String
         let line = info["line"] as? Int ?? 0
+        let fireAtMs = (info["fireAtMs"] as? NSNumber)?.int64Value
         let action = response.actionIdentifier
-        await MainActor.run {
-            ReminderScheduler.shared.respond(action: action, taskID: taskID, path: path, line: line)
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                ReminderScheduler.shared.respond(action: action, taskID: taskID, path: path, line: line, fireAtMs: fireAtMs)
+            }
+            completionHandler()
         }
     }
 
-    private func respond(action: String, taskID: String?, path: String?, line: Int) {
+    func respond(action: String, taskID: String?, path: String?, line: Int, fireAtMs: Int64? = nil) {
         let library = libraryProvider()
         switch action {
         case Self.doneAction:
+            // Done checks the task in its file.
             if let taskID { _ = try? library?.knowledge?.setTaskDone(taskID, done: true) }
             Task { await reschedule(library: library) }
         case Self.laterAction:
-            // Later from the notification: one hour. The app offers more choices.
-            if let taskID {
-                try? library?.knowledge?.snoozeTask(taskID, untilMs: Date().addingTimeInterval(3600).epochMs)
+            // Notifications delivered before flow 9 had one Later: an hour.
+            later(.hour, taskID: taskID)
+        case let id where id.hasPrefix(ReminderLater.actionPrefix):
+            if let choice = ReminderLater(rawValue: String(id.dropFirst(ReminderLater.actionPrefix.count))) {
+                later(choice, taskID: taskID)
             }
-            Task { await reschedule(library: library) }
         case UNNotificationDefaultActionIdentifier:
-            if let path { openRequest = OpenRequest(path: path, line: line) }
+            if let path { openRequest = OpenRequest(path: path, line: line, taskID: taskID, fireAtMs: fireAtMs) }
         default:
             break
         }
+    }
+
+    /// Later: the new time goes into the task's file, so every device follows.
+    func later(_ choice: ReminderLater, taskID: String?, now: Date = Date()) {
+        let library = libraryProvider()
+        if let taskID {
+            try? library?.knowledge?.snoozeTask(taskID, untilMs: choice.date(from: now).epochMs)
+        }
+        Task { await reschedule(library: library) }
     }
 }

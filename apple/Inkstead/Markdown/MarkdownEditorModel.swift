@@ -369,9 +369,10 @@ final class MarkdownEditorModel {
     /// Writes date, reminder, recurrence and priority after the task on the cursor's line.
     func setFieldsOnCurrentTask(_ fields: TaskFieldValues) {
         guard let current = currentTaskLine else { return }
-        var task = current.task
-        task.fields = fields
-        let written = task.write(syntax: KnowledgeSettings.shared.taskSyntax)
+        // As the core writes them (flow 9): fields that are there keep their
+        // place, new ones go at the end; the picker showed this line.
+        let line = (text as NSString).substring(with: current.range)
+        let written = TaskLineWriter.markdown(line, fields: fields, dataview: KnowledgeSettings.shared.taskSyntax == "dataview")
         let caret = NSRange(location: current.range.location + (written as NSString).length, length: 0)
         apply(MarkdownFormatting.Edit(range: current.range, replacement: written, selection: caret))
     }

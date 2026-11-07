@@ -193,4 +193,9 @@ struct SavedTaskView: Codable, Hashable, Identifiable {
     var filter: TaskQuery
     var showInSidebar: Bool
     var morningSummary: Bool
+    /// Flow 9: the filters the app applies itself (sources, tags with their
+    /// marks, priority as High/Medium/Low/None). Older views have none.
+    var sources: [String]? = nil
+    var tags: [String]? = nil
+    var priorities: [String]? = nil
 }
