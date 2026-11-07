@@ -16,7 +16,7 @@ almost always one of three things:
   and the privacy policy and store pages.
 - **Real devices**: pen latency and the 1 second sync target, two tablets on one note, HarmonyOS on any device,
   phones, an e-ink tablet, a Mac, VoiceOver and TalkBack spoken through, crash reports and motion on devices.
-- **Code still to write before 1.0**: merge round 19's iPad branch (`m9/core-wire-ipad`); app lock's hidden
+- **Code still to write before 1.0**: app lock's hidden
   titles with the real core; dragging an image out of a note; saying the tool on iPad and HarmonyOS, "New content
   from <device>" and the large toolbar label (accessibility); a math model on the device; ink from PDF exports
   and OneNote sign-in (import); six-word pairing (needs a PAKE) and server storage (sync); headings from
@@ -77,8 +77,7 @@ Comes early because everything after it has to fit the sync model.
 
 - [x] Import PDFs, annotate with the pen, highlight, export
 - [x] Select, highlight, underline and strike out PDF text; the book's outline and your own; extra margin; your
-  own pages inserted between the PDF's pages (on Android and HarmonyOS; the iPad's underline, own outline and
-  inserted pages are on `m9/core-wire-ipad`, not merged yet)
+  own pages inserted between the PDF's pages
 - [x] EPUB reader with highlights and notes
 - [x] Annotations stored as Markdown next to the file
 - [x] Excerpt pen: clip part of a PDF into a note with a link back to the source
@@ -435,7 +434,7 @@ Steps:
   7), study's statistics, session summary, quick mode and tape (flow 6), the editor's title bar, notebook info,
   find and pen box (flow 2), the Markdown template gallery, table and kanban views (flow 3), the task picker,
   filters, saved views and reminders (flow 9), scanning and the background search queue (flow 10), and in round 19
-  (merged on Android and HarmonyOS; the iPad's part waits on `m9/core-wire-ipad`) the core's flashcard star, dates and Correct on handwritten tasks, "Add the Welcome notebook again", your own PDF
+  the core's flashcard star, dates and Correct on handwritten tasks, "Add the Welcome notebook again", your own PDF
   outline and inserted pages, underline and strikethrough, and "Last change from …". Left: the settings the
   prototype shows that the apps do not have yet (pressure curve, Sync Plus, automatic backup), six-word pairing and
   server storage (flow 7), import options and OneNote sign-in (flow 1), headings from handwriting, notebook
