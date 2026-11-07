@@ -66,6 +66,8 @@ pub(crate) fn clients_of(update_v1: &[u8]) -> Vec<u64> {
 /// Learns the authors of opened envelopes. Snapshots hold everyone's
 /// changes and say nothing about who made them.
 pub(crate) fn learn(engine: &Engine, opened: &[(&pb::Envelope, &[u8])]) {
+    let me = engine.config().device().public.to_vec();
+    let mut from_other: Option<&[u8]> = None;
     for (env, update) in opened {
         if env.kind != Kind::Update as i32 {
             continue;
@@ -73,7 +75,24 @@ pub(crate) fn learn(engine: &Engine, opened: &[(&pb::Envelope, &[u8])]) {
         let _ = engine
             .cache
             .add_authors(&clients_of(update), &env.sender_device);
+        if env.sender_device != me {
+            from_other = Some(&env.sender_device);
+        }
     }
+    if let Some(device) = from_other {
+        let value = format!("{}|{}", b64_encode(device), crate::util::now_ms());
+        let _ = engine.cache.set(LAST_CHANGE_KEY, value.as_bytes());
+    }
+}
+
+const LAST_CHANGE_KEY: &str = "sync_last_change";
+
+/// The other device whose change arrived last, and when (Unix ms).
+pub(crate) fn last_change(engine: &Engine) -> Option<(String, i64)> {
+    let raw = engine.cache.get(LAST_CHANGE_KEY)?;
+    let text = String::from_utf8(raw).ok()?;
+    let (device, at) = text.split_once('|')?;
+    Some((device.to_owned(), at.parse().ok()?))
 }
 
 /// Reads the envelopes already in the store once, so text written before

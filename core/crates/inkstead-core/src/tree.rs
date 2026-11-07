@@ -740,6 +740,64 @@ impl Library {
         Ok(())
     }
 
+    /// "Add the Welcome notebook again": puts a sample notebook made by
+    /// `tools/sample/generate.py` (the `inkstead-sample` JSON the apps
+    /// bundle) into `parent` of an open library, with fresh ids and a free
+    /// name ("Welcome to Inkstead (2).ink" when the first is taken).
+    pub fn add_sample_notebook(&self, parent: &str, sample_json: &str) -> Result<LibraryItem> {
+        #[derive(serde::Deserialize)]
+        struct Sample {
+            format: String,
+            folder: String,
+            files: std::collections::BTreeMap<String, String>,
+        }
+        const PLACEHOLDER: &str = "SAMPLEID";
+        let sample: Sample = serde_json::from_str(sample_json)
+            .map_err(|e| Error::InvalidArgument(format!("not a sample notebook: {e}")))?;
+        let stem = sample.folder.strip_suffix(".ink").unwrap_or(&sample.folder);
+        if sample.format != "inkstead-sample"
+            || stem.is_empty()
+            || stem.contains(['/', '\\'])
+            || !sample.files.contains_key("book.json")
+        {
+            return Err(Error::InvalidArgument("not a sample notebook".into()));
+        }
+        let (parent_path, dir) = self.folder_dir(parent)?;
+        // Sixteen characters of Crockford base 32, as the apps' copies had.
+        const DIGITS: &[u8] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+        let id: String = crate::sync::crypto::random::<16>()
+            .iter()
+            .map(|b| DIGITS[usize::from(*b) % DIGITS.len()] as char)
+            .collect();
+        let name = crate::util::unique_name(&dir, stem, ".ink")?;
+        let tmp = dir.join(format!(".sample.{id}.inkstead-tmp"));
+        let write = || -> Result<()> {
+            fs::create_dir_all(&tmp).at(&tmp)?;
+            for (file, text) in &sample.files {
+                if file.contains(['/', '\\']) || file.starts_with('.') {
+                    return Err(Error::InvalidArgument(format!("bad file name {file}")));
+                }
+                let path = tmp.join(file.replace(PLACEHOLDER, &id));
+                fs::write(&path, text.replace(PLACEHOLDER, &id)).at(&path)?;
+            }
+            let target = dir.join(&name);
+            fs::rename(&tmp, &target).at(&target)
+        };
+        if let Err(e) = write() {
+            let _ = fs::remove_dir_all(&tmp);
+            return Err(e);
+        }
+        let rel = if parent_path.is_empty() {
+            name
+        } else {
+            format!("{parent_path}/{name}")
+        };
+        // Reading the folder adopts the new notebook like one made outside.
+        self.item_id(&rel)
+            .ok_or_else(|| Error::NotFound(format!("sample notebook {rel}")))?;
+        self.item(&rel)
+    }
+
     /// Copies a file into `parent`. `.md`, `.markdown` and `.txt` become
     /// notes (`.md`); other files are copied as they are. A taken name gets
     /// " (2)", " (3)", ...

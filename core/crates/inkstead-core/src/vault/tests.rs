@@ -1021,3 +1021,32 @@ fn showing_the_titles_is_a_synced_setting_left_out_by_default() {
     assert!(!b.lib.item(path).unwrap().title_hidden);
     assert!(b.lib.item(path).unwrap().locked);
 }
+
+#[test]
+fn a_locked_notebook_is_not_counted_as_waiting_for_recognition() {
+    use crate::ink::{Color, InkPoint, StrokeStyle, Tool};
+    let (d, id, _) = with_notebook();
+    let cache = tempfile::tempdir().unwrap();
+    d.lib.attach_index(cache.path()).unwrap();
+    let book = d.lib.open_notebook(&id).unwrap();
+    let page = book.page_ids()[0].clone();
+    {
+        let editor = book.open_editor(&page).unwrap();
+        let mut ed = editor.lock().unwrap();
+        let points = (0..20)
+            .map(|i| InkPoint::new(40.0 + f64::from(i) * 5.0, 100.0, i * 10))
+            .collect();
+        ed.add_stroke(StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(0, 0, 0, 255), 1.0), points)
+            .unwrap();
+        ed.save().unwrap();
+    }
+    book.save().unwrap();
+    drop(book);
+    d.lib.reindex().unwrap();
+    assert_eq!(d.lib.search_all("Quartz", 10).unwrap().pending_pages, 1);
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.lock_notebook("Private/Lab.ink").unwrap();
+    d.lib.lock_notebooks().unwrap();
+    d.lib.reindex().unwrap();
+    assert_eq!(d.lib.search_all("Quartz", 10).unwrap().pending_pages, 0);
+}

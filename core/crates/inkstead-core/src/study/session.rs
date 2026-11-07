@@ -437,6 +437,17 @@ impl Library {
         self.card_event(card, kind, None, now_ms)
     }
 
+    /// Marks a card with the star (or takes it off). The schedule is not
+    /// touched; it syncs with the review history.
+    pub fn study_star(&self, card: &str, starred: bool, now_ms: i64) -> Result<()> {
+        let kind = if starred {
+            EventKind::Star
+        } else {
+            EventKind::Unstar
+        };
+        self.card_event(card, kind, None, now_ms)
+    }
+
     /// Hides a card until the next study day.
     pub fn study_bury(&self, card: &str, now_ms: i64) -> Result<()> {
         let days = self.study_days();

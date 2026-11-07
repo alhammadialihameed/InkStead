@@ -499,6 +499,16 @@ impl InkLibrary {
         self.with(|lib| Ok(lib.import_file(&source_path, &parent)?.into()))
     }
 
+    /// "Add the Welcome notebook again": the bundled `inkstead-sample` JSON
+    /// becomes a notebook in `parent`, with fresh ids and a free name.
+    pub fn add_sample_notebook(
+        &self,
+        parent: String,
+        sample_json: String,
+    ) -> Result<LibraryItem, InksteadError> {
+        self.with(|lib| Ok(lib.add_sample_notebook(&parent, &sample_json)?.into()))
+    }
+
     pub fn trash_item(&self, path: String) -> Result<TrashEntry, InksteadError> {
         self.with(|lib| Ok(lib.trash_item(&path)?.into()))
     }

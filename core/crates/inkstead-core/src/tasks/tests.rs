@@ -481,3 +481,49 @@ fn checkboxes_on_a_planner_day_show_today() {
         "{agenda:?}"
     );
 }
+
+#[test]
+fn a_notebook_checkbox_takes_a_date_reminder_repeat_and_priority() {
+    let (_d, _a, lib) = lib();
+    let item = lib.create_notebook_in("", "Lab").unwrap();
+    let book = lib
+        .open_notebook(&crate::NotebookId::parse(item.notebook_id.as_deref().unwrap()).unwrap())
+        .unwrap();
+    let page = book.page_ids()[0].clone();
+    {
+        let editor = book.open_editor(&page).unwrap();
+        let mut ed = editor.lock().unwrap();
+        ed.add_object(r#"{"type":"checkbox","x":40,"y":120,"w":14,"h":14}"#)
+            .unwrap();
+        ed.add_object(r#"{"type":"text","x":60,"y":116,"w":150,"md":"Email Sara"}"#)
+            .unwrap();
+        ed.save().unwrap();
+    }
+    drop(book);
+    let find = |lib: &Library| {
+        lib.tasks(&TaskFilter::default())
+            .unwrap()
+            .into_iter()
+            .find(|t| t.source == "notebook")
+            .unwrap()
+    };
+    let t = find(&lib);
+    let fields = TaskFields {
+        due: Some("2026-11-20".into()),
+        recurrence: Some("every week".into()),
+        reminder: Some("2026-11-20 16:00".into()),
+        priority: 2,
+        ..TaskFields::default()
+    };
+    lib.set_task_fields(&t.id, &fields).unwrap();
+    let t = find(&lib);
+    assert_eq!(t.text, "Email Sara");
+    assert_eq!(t.due.as_deref(), Some("2026-11-20"));
+    assert_eq!(t.recurrence.as_deref(), Some("every week"));
+    assert_eq!(t.reminder.as_deref(), Some("2026-11-20 16:00"));
+    assert_eq!(t.priority, 2);
+    // Clearing takes them off again.
+    lib.set_task_fields(&t.id, &TaskFields::default()).unwrap();
+    let t = find(&lib);
+    assert_eq!((t.due, t.reminder, t.recurrence, t.priority), (None, None, None, 0));
+}

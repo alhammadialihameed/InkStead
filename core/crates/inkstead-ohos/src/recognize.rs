@@ -303,6 +303,28 @@ impl InkPage {
         let current = files::is_current(&file, &strokes, ignore_marks);
         Ok(Some(text_of(&file, current)))
     }
+
+    /// "Correct" under "Read as": stores `text` for the word written with
+    /// `strokes`; an empty `text` takes the correction off. `None` when the
+    /// page was never recognized or no word has those strokes.
+    #[napi]
+    pub fn correct_recognized_word(
+        &self,
+        strokes: Vec<String>,
+        text: String,
+    ) -> Result<Option<RecognizedText>> {
+        let dir = notebook_dir(self)?;
+        let path = files::text_path(&dir, &self.id);
+        let Some(mut file) = files::read_text(&path).map_err(to_js_error)? else {
+            return Ok(None);
+        };
+        if !file.correct(&strokes, &text) {
+            return Ok(None);
+        }
+        files::write_text(&path, &file).map_err(to_js_error)?;
+        let current = files::is_current(&file, &lock(&self.editor).page().strokes(), true);
+        Ok(Some(text_of(&file, current)))
+    }
 }
 
 #[napi]

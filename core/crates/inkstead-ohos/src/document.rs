@@ -146,6 +146,26 @@ pub struct DocBookmark {
     pub created_ms: i64,
 }
 
+/// A heading of the reader's own outline ("Your outline", DOC-04).
+#[napi(object)]
+pub struct OwnOutlineEntry {
+    pub id: String,
+    pub title: String,
+    /// 1 to 6.
+    pub level: u32,
+    pub page: Option<u32>,
+    pub href: Option<String>,
+    pub created_ms: i64,
+}
+
+/// A page in reading order: a PDF page, or a page inserted after one.
+#[napi(object)]
+pub struct ReadingPage {
+    /// The PDF page, from 0; null for an inserted page.
+    pub pdf_page: Option<u32>,
+    pub ink_page: Option<String>,
+}
+
 fn outline(o: doc::OutlineEntry) -> OutlineEntry {
     OutlineEntry {
         title: o.title,
@@ -496,6 +516,73 @@ impl InkDocument {
     #[napi]
     pub fn remove_bookmark(&self, id: String) -> Result<()> {
         self.inner.remove_bookmark(&id).map_err(to_js_error)
+    }
+
+    /// "Your outline": the reader's own headings, in page order.
+    #[napi]
+    pub fn own_outline(&self) -> Vec<OwnOutlineEntry> {
+        self.inner
+            .own_outline()
+            .into_iter()
+            .map(|e| OwnOutlineEntry {
+                id: e.id,
+                title: e.title,
+                level: u32::from(e.level),
+                page: e.page,
+                href: e.href,
+                created_ms: e.created_ms,
+            })
+            .collect()
+    }
+
+    /// Adds a heading of your own (`id` null) or changes one; returns its id.
+    #[napi]
+    pub fn set_own_outline_entry(
+        &self,
+        id: Option<String>,
+        title: String,
+        level: u32,
+        page: Option<u32>,
+        href: Option<String>,
+    ) -> Result<String> {
+        self.inner
+            .set_own_outline_entry(id.as_deref(), &title, level.min(6) as u8, page, href)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn remove_own_outline_entry(&self, id: String) -> Result<()> {
+        self.inner.remove_own_outline_entry(&id).map_err(to_js_error)
+    }
+
+    /// "Insert page after": a page of your own after PDF page `page`, with a
+    /// built-in paper; returns its ink page id.
+    #[napi]
+    pub fn insert_page_after(&self, page: u32, paper: String) -> Result<String> {
+        self.inner
+            .insert_page_after(page, &paper)
+            .map(|p| p.as_str().to_owned())
+            .map_err(to_js_error)
+    }
+
+    /// PDF pages and inserted pages in reading order.
+    #[napi]
+    pub fn reading_order(&self) -> Vec<ReadingPage> {
+        self.inner
+            .reading_order()
+            .into_iter()
+            .map(|r| ReadingPage {
+                pdf_page: r.pdf_page,
+                ink_page: r.ink_page.map(|p| p.as_str().to_owned()),
+            })
+            .collect()
+    }
+
+    #[napi]
+    pub fn delete_inserted_page(&self, ink_page: String) -> Result<()> {
+        let id = core::PageId::parse(&ink_page)
+            .map_err(|e| to_js_error(core::Error::InvalidArgument(e.to_string())))?;
+        self.inner.delete_inserted_page(&id).map_err(to_js_error)
     }
 
     #[napi]

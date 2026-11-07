@@ -303,6 +303,8 @@ impl Engine {
             message,
             transports,
             lan_peers: self.mesh.lan_peer_count(),
+            last_change_device: super::authors::last_change(self).map(|(d, _)| d),
+            last_change_ms: super::authors::last_change(self).map_or(0, |(_, t)| t),
         }
     }
 

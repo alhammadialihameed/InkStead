@@ -1492,3 +1492,46 @@ fn note_files_never_undo_remote_edits() {
     drop(a_note);
     assert_eq!(a.open_note("Plan.md").unwrap().text(), want);
 }
+
+#[test]
+fn your_outline_and_inserted_pages() {
+    if !engine() {
+        return;
+    }
+    let (_dir, lib) = library_with(&["text.pdf"]);
+    let doc = lib.open_document("text.pdf").unwrap();
+    let pages = doc.page_count();
+    assert!(pages >= 2);
+
+    // Your outline: headings of your own, kept in page order.
+    let later = doc
+        .set_own_outline_entry(None, "Results", 1, Some(1), None)
+        .unwrap();
+    let first = doc
+        .set_own_outline_entry(None, "Method", 2, Some(0), None)
+        .unwrap();
+    let own = doc.own_outline();
+    assert_eq!(own.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), [first.as_str(), later.as_str()]);
+    assert_eq!((own[0].title.as_str(), own[0].level), ("Method", 2));
+    doc.set_own_outline_entry(Some(&first), "Set-up", 1, Some(0), None)
+        .unwrap();
+    assert_eq!(doc.own_outline()[0].title, "Set-up");
+    assert!(doc.set_own_outline_entry(None, "  ", 1, Some(0), None).is_err());
+    doc.remove_own_outline_entry(&later).unwrap();
+    assert_eq!(doc.own_outline().len(), 1);
+
+    // Insert page after: between PDF pages 0 and 1, in the order made.
+    let a = doc.insert_page_after(0, "lined").unwrap();
+    let b = doc.insert_page_after(0, "blank").unwrap();
+    let order = doc.reading_order();
+    assert_eq!(order.len() as u32, pages + 2);
+    assert_eq!(order[0].pdf_page, Some(0));
+    assert_eq!(order[1].ink_page.as_ref(), Some(&a));
+    assert_eq!(order[2].ink_page.as_ref(), Some(&b));
+    assert_eq!((order[1].pdf_page, order[3].pdf_page), (None, Some(1)));
+    assert!(doc.insert_page_after(pages, "lined").is_err());
+    doc.delete_inserted_page(&a).unwrap();
+    assert_eq!(doc.reading_order().len() as u32, pages + 1);
+    let (_, pdf_ink) = doc.ink_page(0).unwrap();
+    assert!(doc.delete_inserted_page(&pdf_ink).is_err(), "a PDF page stays");
+}
