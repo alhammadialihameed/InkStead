@@ -351,6 +351,19 @@ reads handwriting for search.
 |---|---|---|
 | Scanned notebook pages (flow 10) | Read only when Recognize text was on at save (Android, HarmonyOS) or never (iPad); a hit opened the notebook at no page; thumbnails blank. | Read at save with Recognize text (now offered for Notebook pages on the iPad too) with a toast in the editor, and otherwise by the background queue, which counts them in "N pages are still being recognized"; global search shows "Scan, p. N" and opens the page with the words boxed, and the find bar finds and boxes them (iPad, Android); the page strip and pages panel draw the scan; a notebook made from a scan has it as its cover on the iPad; Android's "N pages added" shows over the editor. |
 
+## Made the same in round 18 (app-only)
+
+Closed the gaps of "Still open" that needed no core change: flows 1, 8 and 11 on all three apps, flow 6's quick
+mode and tape, and HarmonyOS's gaps in flows 5 and 9.
+
+| Area | Was | Now |
+|---|---|---|
+| Library (flow 1) | No Scan quick action; Record opened Voice notes; no import progress in the sidebar; Android and HarmonyOS kept the import sheet open; folders sorted by Name. | Scan among the empty library's quick actions where the device can scan; Record starts a recording in a new voice note in the Inbox; "Importing, 62%" with a bar on the sidebar card while an import runs, with the sheet closed (all three); Android and HarmonyOS count pages while importing; a folder without its own saved view sorts by Last edited, newest first. |
+| Settings (flow 8) | No text size, tap timeout or study reminder; Restore defaults on some groups; Paper, Reduce motion and Show streak on the iPad only; Licenses without the core's crates. | Text size (85–150 % on top of the system's, `md.fontScale`), Tap timeout (200/250/350 ms, `ui.gestures.tapTimeout`) and a daily study reminder (`study.dailyReminder`) on all three; Restore defaults on every group, asking first; Paper, Reduce motion and Show streak on Android and HarmonyOS; Licenses list the core's Rust crates from `tools/licenses/write-licenses.py`. |
+| First run (flow 11) | No list of tips seen; Android and HarmonyOS named a notebook before it opened; Android's pen was "Your pen". | "Show tips again" with "N of 4 tips seen" and "Tips you have seen" with the day; the first notebook opens as "Untitled notebook" with "Saved as Untitled notebook. Rename it any time." on Android and HarmonyOS; Android shows a paired pen's own name. |
+| Study (flow 6, Make A2, Tape A3) | Quick mode in the card panel; no way to study the tape's cards at once; no Tape pill on Android and HarmonyOS. | Quick mode as the pill over the page with the "Made here" strip and "Study them now" on the tape card, starting a session of just those cards (iPad, Android); the Tape pill in the title bar on Android and HarmonyOS. The iPad no longer crashes when quick mode is turned on in the card panel. |
+| HarmonyOS (flows 5, 9) | No find bar in a notebook; handwritten tasks as text; no bar when a reminder opened a task. | Find in this notebook with "2 of 7", Ink / Ink and audio, counts in the strip, boxed words and "Said at"; handwritten tasks as their ink with "Read as"; a reminder opens the note at the task with the "Opened at the task" bar. |
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -375,23 +388,19 @@ arguments by position.
 Against the prototypes, these parts still differ. They are larger than this pass and are listed so the next
 one can take them flow by flow.
 
-- **Settings, per group** (flow 8): not built yet: the pressure curve (the ink engine), text size inside the app, tap
-  timeout, the study reminder, the Sync Plus plan row, automatic backup and its location, and Restore defaults
-  on Markdown, PDF and ePub, Audio and AI, Toolbar, Sync and Backup. The Paper theme exists on the iPad only;
-  Android and HarmonyOS show a synced "paper" as Light. Palm sensitivity is not on HarmonyOS (its touch events
-  carry no size), Increase contrast not on HarmonyOS, Reduce motion and Show streak not on Android and HarmonyOS
-  (they follow the system and always show the streak). On the iPad the header "Apple Pencil Pro connected" is not
+- **Settings, per group** (flow 8): not built yet: the pressure curve (the ink engine), the Sync Plus plan row, and
+  automatic backup and its location. Text size reaches no dropdown menus on Android and needs API 13 on HarmonyOS
+  (the system size stays on API 12); the study reminder was seen scheduled, not firing. Palm sensitivity is not on HarmonyOS (its touch events
+  carry no size), Increase contrast not on HarmonyOS. On the iPad the header "Apple Pencil Pro connected" is not
   shown (the app cannot tell which pencil is paired), Language keeps the in-app picker, the library card shows no
-  count or size, and the Sync group keeps its own page. Licenses do not list the core's Rust crates (that needs a
-  list made from the crates). Some scope tags differ where the app stores the setting differently (Double tap and
+  count or size, and the Sync group keeps its own page. Some scope tags differ where the app stores the setting differently (Double tap and
   Squeeze stay on the iPad; Increase contrast stays on the device). The pen test page was tried with a finger
   only; the simulator and emulator give no pencil pressure. HarmonyOS was built and tested with hypium only.
 - **Welcome notebook again**: Settings › General › "Add the Welcome notebook again" is not built; adding the
   sample to a library the core already has open needs the core to import it.
-- **First run** (flow 11): not built from the onboarding boards: the rename callout on a new
-  notebook's title (Android and HarmonyOS name a notebook before it opens, so "Saved as Untitled notebook" is on
-  the iPad only), the "Tips you have seen" list, and a pen name on Android ("Your pen") and HarmonyOS (no stylus
-  detection, so no pressure or tilt line and no palm guess). The writing hand does not move the iPad's flashcard
+- **First run** (flow 11): tips seen before round 18 show without the day they were seen
+  (it was not kept then); HarmonyOS has no pen name (no stylus detection, so no pressure or tilt line and no palm
+  guess), and Android names a pen only when the system gives a name a person would know. The writing hand does not move the iPad's flashcard
   panel or the tool tray's system popovers. HarmonyOS shows its tip bubble centred above the tray and has no
   indexing percentage (its reindex runs in one call, `refreshIndex`). The palm guess was not seen on a device
   (simulator and emulator touches are never palm-sized). Opening a folder of new Markdown files blocks the iPad
@@ -405,15 +414,13 @@ one can take them flow by flow.
   "Synced" / "Up to date · N devices". "Tell me when sync stops" differs in its default between the iPad and
   Android/HarmonyOS, and fires on Android and HarmonyOS only while the app runs. HarmonyOS was built and tested
   with hypium only; the Arabic and largest-text screens of this round were not photographed.
-- **Library and import** (flow 1): Scan is not among the quick actions (flow 10); Record opens Voice notes
-  rather than starting a recording. The import sheet has no "3. Options" (keep folders, ink, recordings,
+- **Library and import** (flow 1): The import sheet has no "3. Options" (keep folders, ink, recordings,
   recognize now: the core has no switches for them), no Microsoft sign-in for OneNote (it takes `.one`, `.onepkg`
   and `.mht` files), no "How to export from each app" page and no buttons on the report's findings (Open pages,
   How to unlock); Goodnotes and Notability take notebook files (the iPad also a folder of them), not a whole
-  backup. While importing there is no count of pages on Android and HarmonyOS and of recordings anywhere, the
-  sidebar does not say "Importing, 62 %", and Android and HarmonyOS keep the sheet open until the import ends.
-  The All notes count is the items at the top of the library, not every note in it. The sort keeps each folder's
-  own default (Name) instead of "Last edited". On the iPad the import sheet keeps its full height when the
+  backup. Recordings are not counted while importing (no import report has a recording
+  count). The All notes count is the items at the top of the library, not every note in it. A folder whose view was saved only for a
+  grid/list change keeps Name as its order. On the iPad the import sheet keeps its full height when the
   content is shorter and the toolbar shows icons only at the largest text sizes. HarmonyOS keeps its plain
   notebook tile under a core-drawn cover, other notebooks show their cover, not their first page, and no Arabic
   screenshot of the new screens was taken on the iPad.
@@ -440,16 +447,15 @@ one can take them flow by flow.
   checkboxes), so a reminder never opens a page; "Correct" under "Read as" needs a stored correction in the core;
   the iPad has no ink or "This evening" / "Pick a date" in the notification (a Notification Content extension) and
   no lock-screen missed summary; Android has no Done per line in the missed summary and no ring around the opened
-  task; saved views stay on the device that made them; HarmonyOS shows handwritten tasks as text, keeps the
-  system's Dismiss and 10-minute Later (Done as a notification action is a system API there), has no bar when a
-  reminder opens a task, and none of its new screens was seen on a device.
+  task; saved views stay on the device that made them; HarmonyOS keeps the system's Dismiss and 10-minute Later
+  (Done as a notification action is a system API there), does not recolor task ink for the dark theme, and none of its new screens was seen on a device.
 - **Language button** on the welcome: the language is in Settings › General on all three.
 - **Settings icon**: a gear on the iPad, the sliders icon on Android and HarmonyOS (`design/icons` has no
   gear yet).
-- **Study** (flow 6): the card's star (marking a card) needs the core and is not built; quick mode is in the
-  card panel, not the pill over the page with the "Made here" strip of Make A2; the scheduler note gives no review
-  count (the preset does not keep one); tape's "Study them now" (the editor cannot start a session of just those
-  cards) and the Tape pill in Android's and HarmonyOS's title bar are not built; the source page shows the page's
+- **Study** (flow 6): the card's star is in the core since #137 but not in the apps yet; quick mode's pill,
+  "Made here" and tape's "Study them now" are on the iPad and Android, not on HarmonyOS, and the quick-mode header
+  does not say "· Quick mode"; the scheduler note gives no review
+  count (the preset does not keep one); the source page shows the page's
   saved preview, so typed text boxes may be missing, and pages of locked notebooks are not drawn there ("This page
   can't be shown here."). HarmonyOS was built and tested with hypium only; no Arabic or largest-text screens of
   this round on Android, and only the light theme on the iPad.
@@ -458,8 +464,8 @@ one can take them flow by flow.
   "Said at" with passages and the transcript flags are checked by unit tests only; global search finds handwriting
   once the background queue has read the page (see the queue below); Android boxes a word only when the core can give it its own strokes, which ML
   Kit's whole-page reading rarely allows; Android shows the "waiting for a speech model" card beside a finished
-  transcript while a job is queued; HarmonyOS has no find bar, ink hits or "Said at", and none of its new player,
-  panel or dialog was seen on a device.
+  transcript while a job is queued; HarmonyOS has a find bar in a notebook but no ink hits in global search, and
+  none of its new player, panel, dialog or find bar was seen on a device.
 - **PDF and ePub** (flow 4): Underline and Strikethrough in the selection menu need a highlight style in the core;
   the fifth highlight color is still orange where the boards show purple (each highlight stores its color and the
   core writes "orange" into the notes file, so purple would change stored data); "Your outline" and "Insert page
