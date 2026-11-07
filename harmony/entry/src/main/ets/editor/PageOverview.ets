@@ -440,6 +440,10 @@ export struct PaperSheet {
   };
   onConfirm: (template: string, atEnd: boolean) => void = () => {
   };
+  /** Flow 10, Capture A3: Scan beside Paper, for pages from the camera with the scan as the paper. */
+  @Prop canScan: boolean = false;
+  onScan: () => void = () => {
+  };
   onCancel: () => void = () => {
   };
 
@@ -481,6 +485,24 @@ export struct PaperSheet {
             .borderRadius(Radius.full)
             .backgroundColor(this.c().onSurface)
             .id('paperCategory')
+          if (this.canScan) {
+            Row({ space: Spacing.s1 }) {
+              InkIcon({ path: IconPaths.scan, color: this.c().onSurface, iconSize: 16 })
+              Text($r('app.string.sc_scan'))
+                .fontSize(TypeSize.footnote)
+                .fontWeight(FontWeights.headline)
+                .fontColor(this.c().onSurface)
+            }
+            .padding({ left: 14, right: 14, top: 7, bottom: 7 })
+            .constraintSize({ minHeight: 44 })
+            .margin({ start: LengthMetrics.vp(Spacing.s2) })
+            .borderRadius(Radius.full)
+            .border({ width: 1, color: this.c().outline, radius: Radius.full })
+            .accessibilityGroup(true)
+            .accessibilityText($r('app.string.sc_scan_pages'))
+            .onClick(() => this.onScan())
+            .id('paperScan')
+          }
         }
         .width('100%')
         .padding({ left: Spacing.s6, right: Spacing.s6, top: Spacing.s4 })

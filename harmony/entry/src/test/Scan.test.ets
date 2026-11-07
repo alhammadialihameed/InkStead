@@ -8,6 +8,21 @@ import {
   deletePage,
   embedAtEnd,
   fitSize,
+  folderOfPath,
+  insertedRange,
+  insertIndex,
+  isRtlWord,
+  NoteChoice,
+  noteChoices,
+  OcrBox,
+  ocrLanguages,
+  OcrLine,
+  ocrLines,
+  ocrRenderScale,
+  OcrState,
+  OcrWordBox,
+  saveProblem,
+  scanBarAsks,
   homography,
   isWhole,
   mapPoint,
@@ -119,6 +134,94 @@ export default function scanTest() {
       });
       expect(pdfText('a (b)')).assertEqual('(a \\(b\\))');
       expect(pdfText('م1')).assertEqual('<FEFF06450031>');
+    });
+
+    it('places scanned pages in the open notebook', 0, () => {
+      // Physics lab has 48 pages, page 48 open (index 47).
+      expect(insertIndex('before', 47, 48)).assertEqual(47);
+      expect(insertIndex('after', 47, 48)).assertEqual(48);
+      expect(insertIndex('end', 0, 48)).assertEqual(48);
+      expect(insertIndex('after', 3, 48)).assertEqual(4);
+      expect(insertIndex('before', 0, 0)).assertEqual(0);
+      expect(insertIndex('after', 0, 0)).assertEqual(0);
+      expect(insertedRange('after', 47, 48, 4).join('-')).assertEqual('49-52');
+      expect(insertedRange('before', 0, 48, 1).join('-')).assertEqual('1-1');
+      expect(insertedRange('end', 10, 48, 2).join('-')).assertEqual('49-50');
+    });
+
+    it('lists the notes a scan can be attached to', 0, () => {
+      const paths = ['Physics/Lab notes/Lab 4.md', 'Physics', 'Physics/Lab 4.ink', 'Secret.md.age', 'Physics/Lab notes/Lab 4.md', 'Daily.md'];
+      const names = ['Lab 4', 'Physics', 'Lab 4', 'Secret', 'Lab 4', 'Daily'];
+      const kinds = ['note', 'folder', 'notebook', 'note', 'note', 'note'];
+      const locked = [false, false, false, true, false, false];
+      const all = noteChoices(paths, names, kinds, locked, '', 10);
+      expect(all.map((n: NoteChoice) => n.path).join('|')).assertEqual('Physics/Lab notes/Lab 4.md|Daily.md');
+      expect(all[0].folder).assertEqual('Physics/Lab notes');
+      expect(all[1].folder).assertEqual('');
+      expect(noteChoices(paths, names, kinds, locked, ' LAB', 10).length).assertEqual(1);
+      expect(noteChoices(paths, names, kinds, locked, '', 1).length).assertEqual(1);
+      expect(folderOfPath('a/b/c.md')).assertEqual('a/b');
+      expect(saveProblem('note', 'Lab 4 worksheet', '')).assertEqual('note');
+      expect(saveProblem('note', 'Lab 4 worksheet', 'Lab 4.md')).assertEqual('');
+      expect(saveProblem('pdf', ' ', '')).assertEqual('name');
+      expect(saveProblem('notebook', 'Scan', '')).assertEqual('');
+    });
+
+    it('offers recognition for a PDF that looks like a scan', 0, () => {
+      expect(scanBarAsks(3, 0, 0, false)).assertTrue();
+      expect(scanBarAsks(3, 1, 0, false)).assertFalse();
+      expect(scanBarAsks(3, 0, 2, false)).assertFalse();
+      expect(scanBarAsks(3, 0, 0, true)).assertFalse();
+      expect(scanBarAsks(0, 0, 0, false)).assertFalse();
+    });
+
+    it('says how far recognition is', 0, () => {
+      const s = new OcrState(1, 4, true, false);
+      expect(s.current()).assertEqual(2);
+      expect(s.fraction()).assertEqual(0.375);
+      expect(s.finished()).assertFalse();
+      expect(new OcrState(1, 4, true, true).fraction()).assertEqual(0.25);
+      const done = new OcrState(4, 4, false, false);
+      expect(done.finished()).assertTrue();
+      expect(done.current()).assertEqual(4);
+      expect(done.fraction()).assertEqual(1);
+      expect(new OcrState(0, 0, false, false).fraction()).assertEqual(0);
+      expect(ocrRenderScale(595, 842)).assertEqual(2800 / 842);
+      expect(ocrRenderScale(100, 100)).assertEqual(4);
+      expect(ocrRenderScale(5000, 5000)).assertEqual(1);
+      expect(ocrLanguages('nl-NL').join(',')).assertEqual('nl-NL,en');
+      expect(ocrLanguages('en-GB').join(',')).assertEqual('en-GB');
+      expect(ocrLanguages('').join(',')).assertEqual('en');
+    });
+
+    it('turns recognized words into lines to select and search', 0, () => {
+      const words = [
+        new OcrWordBox('Lab', new OcrBox(100, 50, 30, 12), 0),
+        new OcrWordBox('4:', new OcrBox(140, 50, 20, 12), 0),
+        new OcrWordBox('the', new OcrBox(100, 80, 30, 12), 1),
+        new OcrWordBox('  ', new OcrBox(0, 0, 1, 1), 1),
+        new OcrWordBox('pendulum', new OcrBox(140, 82, 80, 12), 1)
+      ];
+      const lines = ocrLines(words);
+      expect(lines.length).assertEqual(2);
+      expect(lines[0].text).assertEqual('Lab 4:');
+      expect(lines[1].text).assertEqual('the pendulum');
+      lines.forEach((l: OcrLine) => expect(l.boxes.length).assertEqual(l.text.length));
+      // The space is the gap between the words.
+      expect(lines[0].boxes[3].x).assertEqual(130);
+      expect(lines[0].boxes[3].width).assertEqual(10);
+      expect(lines[0].boxes[1].x).assertEqual(110);
+      expect(lines[1].boxes[4].y).assertEqual(82);
+      // Right to left: the first letter is at the right edge, the next word to the left.
+      expect(isRtlWord('مرحبا')).assertTrue();
+      expect(isRtlWord('4 Lab')).assertFalse();
+      const ar = ocrLines([new OcrWordBox('اب', new OcrBox(200, 10, 20, 10), 0), new OcrWordBox('ج', new OcrBox(170, 10, 10, 10), 0)]);
+      expect(ar[0].text).assertEqual('اب ج');
+      expect(ar[0].boxes[0].x).assertEqual(210);
+      expect(ar[0].boxes[1].x).assertEqual(200);
+      expect(ar[0].boxes[2].x).assertEqual(180);
+      expect(ar[0].boxes[2].width).assertEqual(20);
+      expect(ar[0].boxes[3].x).assertEqual(170);
     });
   });
 }
