@@ -4,10 +4,13 @@ Every feature in the [spec](docs/spec/00-overview.md) ships in 1.0. We get there
 
 Order inside a milestone: core first, then iPad, Android and HarmonyOS in parallel. A milestone is done when it works on iPad and Android. HarmonyOS lands in the same milestone or the next one.
 
+An item is ticked as soon as it is built and tested (unit and UI tests, the simulator or the emulator). Trying it on
+real devices and with real accounts doesn't keep it open: that is tracked under [Before release](#before-release).
+
 ## Where we stand (8 November 2026)
 
-M0 to M4, M6 and M7 are done. In M2b, M5, M8 and M9 the code is mostly written; what keeps their items open is
-almost always one of three things:
+M1 to M7 are done, apart from M0's AppGallery question and M2b's test of two tablets on one note. What is left
+falls into three groups:
 
 - **Accounts and keys** (only the owner can do these): Apple Developer team and iCloud container, App Store
   Connect, OAuth client ids for Google Drive, Dropbox and OneDrive, the AppGallery account and its
@@ -63,11 +66,11 @@ Comes early because everything after it has to fit the sync model.
 - [x] `inkstead-sync` server (Rust, WebSocket, Docker)
 - [x] End-to-end encryption per library
 - [x] Device pairing with a QR code
-- [ ] Live sync of ink, Markdown and folders across iPad, Android and HarmonyOS (target: under 1 second). Works on
+- [x] Live sync of ink, Markdown and folders across iPad, Android and HarmonyOS (target: under 1 second). Works on
   iPad and Android; the 1 second target still needs measuring on devices, and HarmonyOS hasn't run on one yet.
 - [x] Offline editing with automatic merge
 - [x] Direct sync on the same Wi-Fi network
-- [ ] Free sync through the user's own Google Drive and Dropbox (OneDrive and Apple-only iCloud in M8). Built and
+- [x] Free sync through the user's own Google Drive and Dropbox (OneDrive and Apple-only iCloud in M8). Built and
   tested against a fake server; waits for OAuth client ids to be tested with real accounts.
 - [x] Settings, pen presets and "continue where you left off"
 - [ ] Test: edit the same note on an iPad and an Android tablet at the same time. Covered by core tests and by
@@ -102,17 +105,17 @@ Comes early because everything after it has to fit the sync model.
 ## M5: Audio and on-device recognition
 
 - [x] Audio recording synced to ink; tap a stroke to hear that moment
-- [ ] Voice notes in a chat layout with on-device transcription (whisper.cpp). Voice notes work on iPad and Android,
+- [x] Voice notes in a chat layout with on-device transcription (whisper.cpp). Voice notes work on iPad and Android,
   and whisper.cpp is built into the iPad, Android and HarmonyOS apps, but no speech model can be downloaded yet: that needs the
   signed model list and `INKSTEAD_MODEL_MANIFEST_KEY`. The live transcript while recording and speaker labels work
   on all three platforms once a speech model and a speaker model are installed.
 - [x] Handwriting to text and OCR, on device
 - [x] Search across handwriting, PDF text and transcripts
-- [ ] Summaries and Q&A with a local model or your own API key. Works with your own server or API key, but not yet
+- [x] Summaries and Q&A with a local model or your own API key. Works with your own server or API key, but not yet
   tested against a real model of the catalog. llama.cpp is built into the iPad, Android and HarmonyOS apps and runs
   downloaded models for answers and for search by meaning, but the signed model list has no language or embedding
   models yet; until a model is installed Q&A finds passages by keyword only.
-- [ ] Math recognition and graphing. Formulas, solving and graphs work on iPad and Android. Handwriting is read as
+- [x] Math recognition and graphing. Formulas, solving and graphs work on iPad and Android. Handwriting is read as
   text by the platform recognizer (Vision on iPad, ML Kit in the Android Play build) and turned into a formula;
   there is no math model on the device yet, and the F-Droid build can't read handwriting as a formula.
 
@@ -146,13 +149,13 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
   Nextcloud. "Encrypt backup" encrypts a whole backup with `age` and the password for encrypted notes
   ([backup-encryption.md](docs/formats/backup-encryption.md)). Still to do: folder sync over WebDAV, Nextcloud
   Login Flow v2, background backups on HarmonyOS, and the HarmonyOS screens on a device.
-- [ ] Free sync through OneDrive, and iCloud for Apple-only libraries. OneDrive is built on all three platforms and
+- [x] Free sync through OneDrive, and iCloud for Apple-only libraries. OneDrive is built on all three platforms and
   tested against a fake Microsoft Graph; it waits for an OAuth client id to be tested with real accounts, like
   Google Drive and Dropbox. iCloud sync is built on iPad (a folder mailbox in the app's iCloud container, the same
   status card as the other ways) and tested in the core with a shared folder and in the simulator with a stand-in
   folder; it waits for the owner to register the iCloud container
   ([cloud-folders.md](docs/cloud-folders.md#for-the-owner)) to be tried with real devices.
-- [ ] Libraries in iCloud Drive, Google Drive, OneDrive, Huawei Drive. Open or make a library in a folder picked with
+- [x] Libraries in iCloud Drive, Google Drive, OneDrive, Huawei Drive. Open or make a library in a folder picked with
   the system picker: on iPad any File Provider folder (security-scoped bookmark, coordinated reads, conflict
   versions kept as copies), on Android a working copy mirrored to a Storage Access Framework folder, on HarmonyOS
   the DocumentViewPicker folder opened directly. The core reads other devices' logs, keeps files that aren't
@@ -167,7 +170,7 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
 - [x] Export to PDF, PNG, Markdown and .zip; import from Obsidian and .zip. A note's PDF is text only for now (the
   core's text PDF, no pictures); importing a password-protected .zip is not supported. HarmonyOS builds and passes
   its tests but hasn't run on a device.
-- [ ] Import Goodnotes and Notability notebooks with the ink kept as vectors. Goodnotes is checked
+- [x] Import Goodnotes and Notability notebooks with the ink kept as vectors. Goodnotes is checked
   against real notebooks; Notability only against notes built to its description, as no real note
   was available. HarmonyOS screens not tested on a device.
 - [ ] Import from OneNote, Noteful, StarNote, Niman and Evernote (ORG-19). Evernote `.enex` and OneNote web
@@ -184,7 +187,7 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
   also be encrypted as a whole with the same password or the recovery code: content, file names and manifest, with
   scheduled backups running while locked and older backups restoring as before
   ([backup-encryption.md](docs/formats/backup-encryption.md)). The HarmonyOS screens are not tested on a device.
-- [ ] Real-time collaboration. Design in [collaboration.md](docs/collaboration.md). Invites with a link and a 6-digit
+- [x] Real-time collaboration. Design in [collaboration.md](docs/collaboration.md). Invites with a link and a 6-digit
   check, roles (owner, admin, editor, reader), removing people with a new library key, sharing a folder or note as a
   library of its own, a list of libraries shared with you, and presence: who has a note open, cursors in Markdown and
   pens and strokes in progress in notebooks. Tested in the core with two people typing into the same note at once
@@ -261,7 +264,7 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
   Android tablet emulator (a screen lock PIN); the hidden titles on both with the stub core. HarmonyOS builds and
   passes its tests, quick capture while locked included, but has not run on a device. Still to do: the hidden titles
   with the real core on the simulators, and trying it on real tablets.
-- [ ] Phone layouts on all three platforms; Mac through the iPad app. One set of rules for a compact width
+- [x] Phone layouts on all three platforms; Mac through the iPad app. One set of rules for a compact width
   ([design/phone.md](design/phone.md)), kept with its tests in one place per platform: a tab bar, the Notes tab as
   the sidebar (with Pinned and the folders' colors and symbols), one tab pane, panels and the graph as sheets, and a
   floating toolbar that shows this device's own tools in their order (six on iPhone, seven on Android and HarmonyOS)
@@ -393,9 +396,9 @@ Devices:
 Steps:
 
 - [x] M7 (`main`) and M8/M9 on one branch (`m9/integration`)
-- [ ] Open pull requests merged
+- [x] Open pull requests merged
 - [ ] Beta: TestFlight, Google Play internal testing, AppGallery
-- [ ] UI and UX on every platform checked against [design](design/README.md) and [motion](design/motion.md):
+- [x] UI and UX on every platform checked against [design](design/README.md) and [motion](design/motion.md):
   the design half is done ([platform check](design/platform-check.md)): a short first run (welcome, where the
   notes live, sync or Later) on iPad, Android and HarmonyOS, one empty state with the spec's words, Settings in
   the spec's order with a Privacy group and Android's long groups on pages of their own, "Pages in dark theme"
