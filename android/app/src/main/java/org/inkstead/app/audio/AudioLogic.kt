@@ -129,14 +129,16 @@ class ChunkClock(chunkMs: Long, sampleRate: Int = 48_000) {
 
 /** Marks and page turns on the player's timeline (AUD-05), as fractions of the length. */
 object AudioTimeline {
-    data class Marker(val fraction: Float, val event: RecordingEvent)
+    /** [number] counts the marks from 1 in time order (flow 5, Main); 0 for a page turn. */
+    data class Marker(val fraction: Float, val event: RecordingEvent, val number: Int = 0)
 
     fun markers(rec: Recording, durationMs: Long = rec.durationMs): List<Marker> {
         if (durationMs <= 0) return emptyList()
         var lastPage: String? = null
+        val numbers = markNumbers(rec.events)
         return rec.events.mapNotNull { e ->
             when {
-                e.isMark -> Marker(fraction(e.atMs, durationMs), e)
+                e.isMark -> Marker(fraction(e.atMs, durationMs), e, numbers[e] ?: 0)
                 // The first page event only says where the recording began.
                 e.isPage -> {
                     val turned = lastPage != null && e.detail != lastPage
@@ -147,6 +149,17 @@ object AudioTimeline {
             }
         }
     }
+
+    /**
+     * The marked moments numbered from 1 in the order they happened, as the recording card and
+     * Main count them ("Marked moment 2"); the same numbers go on the waveform and the transcript.
+     */
+    fun markNumbers(events: List<RecordingEvent>): Map<RecordingEvent, Int> =
+        events.filter { it.isMark }.sortedBy { it.atMs }.withIndex().associate { (i, e) -> e to i + 1 }
+
+    /** The marks that fall in [fromMs] until [toMs], with their numbers, for one transcript passage. */
+    fun marksBetween(rec: Recording, fromMs: Long, toMs: Long): List<Pair<Int, RecordingEvent>> =
+        markNumbers(rec.events).entries.filter { it.key.atMs in fromMs until toMs }.map { it.value to it.key }.sortedBy { it.first }
 
     fun fraction(atMs: Long, durationMs: Long): Float = if (durationMs <= 0) 0f else (atMs.toFloat() / durationMs).coerceIn(0f, 1f)
 

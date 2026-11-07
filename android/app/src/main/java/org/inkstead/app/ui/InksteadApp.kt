@@ -474,8 +474,13 @@ private fun AppFrameBody(
         when (val target = org.inkstead.app.search.SearchTarget.of(hit)) {
             is org.inkstead.app.search.SearchTarget.Path -> openPath(target.path, target.line)
             is org.inkstead.app.search.SearchTarget.NotebookPage -> {
-                org.inkstead.app.search.SearchMarks.set(target.pageId, target.boxes)
+                org.inkstead.app.search.SearchMarks.clear()
                 scope.launch {
+                    // Only words with their own place are boxed; a page read as a whole is not (flow 5).
+                    val boxes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        org.inkstead.app.search.PageWords.placedBoxes(repository, target.path, target.pageId, target.boxes)
+                    }
+                    org.inkstead.app.search.SearchMarks.set(target.pageId, boxes)
                     runCatching { repository.io { item(target.path) } }
                         .onSuccess { item ->
                             if (item.notebookId != null) openNotebook(item, target.pageId) else open(item)

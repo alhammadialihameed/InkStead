@@ -163,6 +163,7 @@ class NotebookAudio(
         selectedId = rec.id
         if (writeAlong != null && writeAlong != rec.id) stopWriteAlong()
         val path = runCatching { notebook.audioPath(rec.id) }.getOrNull() ?: return
+        AudioPlayer.setSkipSilence(settings.skipSilence)
         AudioPlayer.load(context, lib, controller.notebookId, controller.state.notebookTitle, rec, path, startMs, play, settings.defaultSpeed)
         if (AudioPlayer.state.value?.missing == true) show(context.getString(R.string.audio_not_on_device))
     }
@@ -202,6 +203,13 @@ class NotebookAudio(
         replaySettings = next
         runCatching { notebook.setReplaySettings(next) }
         lastFrameKey = null
+    }
+
+    fun setSkipSilence(on: Boolean) {
+        val p = settings.copy(skipSilence = on)
+        prefs.save(p)
+        settings = p
+        AudioPlayer.setSkipSilence(on)
     }
 
     fun setLeadIn(seconds: Int) {
@@ -272,6 +280,18 @@ class NotebookAudio(
         if (ids.isEmpty()) return null
         val set = ids.toSet()
         return stamped().filter { it.id in set }.minByOrNull { it.atMs }
+    }
+
+    /**
+     * When the transcript's passages spoken while [ids] were written start ("Said at 0:12, 0:37"),
+     * or empty without a transcript or passages there. Reads files: not on the main thread.
+     */
+    fun saidAt(ids: List<String>, rec: Recording): List<Long> {
+        val lib = speech ?: return emptyList()
+        val range = runCatching { org.inkstead.app.speech.SpeechBridge.support?.page(controller.pageHandle)?.transcriptRange(ids, rec.id) }.getOrNull() ?: return emptyList()
+        val pause = org.inkstead.app.speech.SpeechPrefs(context).load().pauseMs
+        val t = runCatching { lib.transcript(org.inkstead.app.speech.audioLibraryPath(controller.notebookPath, rec), pause) }.getOrNull() ?: return emptyList()
+        return org.inkstead.app.speech.SpeechLogic.saidAt(t.cues, range)
     }
 
     fun copyTimeLink(hit: AudioHit) {

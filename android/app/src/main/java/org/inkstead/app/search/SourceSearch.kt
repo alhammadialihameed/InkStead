@@ -172,14 +172,21 @@ object SearchMarks {
     var boxes: List<InkRect> = emptyList()
         private set
 
-    fun set(pageId: String, boxes: List<InkRect>) {
+    /** The match the find bar is on (flow 5): ringed in the accent, the others only yellow. */
+    @Volatile
+    var current: InkRect? = null
+        private set
+
+    fun set(pageId: String, boxes: List<InkRect>, current: InkRect? = null) {
         this.boxes = boxes
+        this.current = current
         this.pageId = pageId
     }
 
     fun clear() {
         pageId = null
         boxes = emptyList()
+        current = null
     }
 
     fun on(pageId: String): List<InkRect> = if (pageId == this.pageId) boxes else emptyList()

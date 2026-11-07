@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="find_this_notebook">Zoeken in dit notitieboek</string>
+    <string name="find_position">%1$d van %2$d</string>
+    <string name="find_no_matches">Niets gevonden</string>
+    <string name="find_previous">Vorige</string>
+    <string name="find_next">Volgende</string>
+    <string name="find_scope">Waarin zoeken</string>
+    <string name="find_scope_ink">Inkt</string>
+    <string name="find_scope_audio">Inkt en audio</string>
+    <string name="find_done">Klaar</string>
+    <plurals name="find_page_matches">
+        <item quantity="one">Pagina %1$d, %2$d keer gevonden</item>
+        <item quantity="other">Pagina %1$d, %2$d keer gevonden</item>
+    </plurals>
+    <plurals name="find_said_times">
+        <item quantity="one">%1$d keer gezegd</item>
+        <item quantity="other">%1$d keer gezegd</item>
+    </plurals>
+    <string name="find_tap_mark">Tik op een streep om het te horen</string>
+    <string name="find_play_match">Deze plek afspelen, %1$s</string>
+    <string name="find_unplaced">Gevonden op deze pagina. Waar het woord staat is niet bekend, dus het krijgt geen kader.</string>
+    <string name="search_hand_unplaced">De pagina is als geheel gelezen, dus de woorden staan er als tekst.</string>
+    <string name="search_hand_ink">Handschrift: %1$s</string>
+    <string name="audio_skip_silence">Stiltes overslaan</string>
+    <string name="audio_said_at_chip">Gezegd op %1$s</string>
+    <string name="audio_mark_at">Gemarkeerd moment %1$d op %2$s</string>
+</resources>

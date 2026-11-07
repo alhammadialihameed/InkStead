@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="find_this_notebook">ابحث في هذا الدفتر</string>
+    <string name="find_position">%1$d من %2$d</string>
+    <string name="find_no_matches">لا نتائج</string>
+    <string name="find_previous">النتيجة السابقة</string>
+    <string name="find_next">النتيجة التالية</string>
+    <string name="find_scope">أين تبحث</string>
+    <string name="find_scope_ink">الحبر</string>
+    <string name="find_scope_audio">الحبر والصوت</string>
+    <string name="find_done">تم</string>
+    <plurals name="find_page_matches">
+        <item quantity="zero">الصفحة %1$d، لا نتائج</item>
+        <item quantity="one">الصفحة %1$d، نتيجة واحدة</item>
+        <item quantity="two">الصفحة %1$d، نتيجتان</item>
+        <item quantity="few">الصفحة %1$d، %2$d نتائج</item>
+        <item quantity="many">الصفحة %1$d، %2$d نتيجة</item>
+        <item quantity="other">الصفحة %1$d، %2$d نتيجة</item>
+    </plurals>
+    <plurals name="find_said_times">
+        <item quantity="zero">لم تُقل</item>
+        <item quantity="one">قيلت مرة واحدة</item>
+        <item quantity="two">قيلت مرتين</item>
+        <item quantity="few">قيلت %1$d مرات</item>
+        <item quantity="many">قيلت %1$d مرة</item>
+        <item quantity="other">قيلت %1$d مرة</item>
+    </plurals>
+    <string name="find_tap_mark">اضغط على علامة لتسمعها</string>
+    <string name="find_play_match">تشغيل هذه النتيجة، %1$s</string>
+    <string name="find_unplaced">وُجدت في هذه الصفحة. موضع الكلمة فيها غير معروف، لذا لا يُحاط بإطار.</string>
+    <string name="search_hand_unplaced">قُرئت الصفحة كاملة، لذا تظهر الكلمات نصًّا.</string>
+    <string name="search_hand_ink">خط اليد: %1$s</string>
+    <string name="audio_skip_silence">تخطي الصمت</string>
+    <string name="audio_said_at_chip">قيل عند %1$s</string>
+    <string name="audio_mark_at">لحظة معلَّمة %1$d عند %2$s</string>
+</resources>

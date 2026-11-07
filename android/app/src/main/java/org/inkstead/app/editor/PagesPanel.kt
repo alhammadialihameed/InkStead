@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -161,10 +162,11 @@ fun PagesPanel(
 
 /**
  * The page strip (flow 2, Writing A3): the pages in a 128 dp column on the leading side while the
- * panel is closed, the open page ringed in the accent, and a dashed Add page at the end.
+ * panel is closed, the open page ringed in the accent, and a dashed Add page at the end. While
+ * find is open, a page with matches carries their count (flow 5, Search A3).
  */
 @Composable
-fun PageStrip(state: EditorState, actions: PageActions, modifier: Modifier = Modifier) {
+fun PageStrip(state: EditorState, actions: PageActions, modifier: Modifier = Modifier, hitCounts: Map<String, Int> = emptyMap()) {
     val ink = LocalInkColors.current
     val list = rememberLazyListState()
     LaunchedEffect(state.currentIndex) {
@@ -183,7 +185,12 @@ fun PageStrip(state: EditorState, actions: PageActions, modifier: Modifier = Mod
     ) {
         itemsIndexed(state.pages, key = { _, p -> p.id }) { index, page ->
             val current = index == state.currentIndex
-            val label = stringResource(R.string.page_number, index + 1)
+            val hits = hitCounts[page.id] ?: 0
+            val label = if (hits > 0) {
+                androidx.compose.ui.res.pluralStringResource(R.plurals.find_page_matches, hits, index + 1, hits)
+            } else {
+                stringResource(R.string.page_number, index + 1)
+            }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -191,17 +198,20 @@ fun PageStrip(state: EditorState, actions: PageActions, modifier: Modifier = Mod
                     .semantics(mergeDescendants = true) { contentDescription = label; selected = current }
                     .testTag("stripPage-$index"),
             ) {
-                PageThumbnail(
-                    page = page,
-                    version = state.savedVersions[page.id] ?: 0,
-                    loadSvg = actions.loadSvg,
-                    modifier = Modifier
-                        .width(84.dp)
-                        .aspectRatio(page.width / page.height)
-                        .shadow(2.dp, RoundedCornerShape(4.dp))
-                        .clip(RoundedCornerShape(4.dp))
-                        .border(if (current) 2.5.dp else 1.dp, if (current) ink.accent else ink.outline, RoundedCornerShape(4.dp)),
-                )
+                Box {
+                    PageThumbnail(
+                        page = page,
+                        version = state.savedVersions[page.id] ?: 0,
+                        loadSvg = actions.loadSvg,
+                        modifier = Modifier
+                            .width(84.dp)
+                            .aspectRatio(page.width / page.height)
+                            .shadow(2.dp, RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(4.dp))
+                            .border(if (current) 2.5.dp else 1.dp, if (current) ink.accent else ink.outline, RoundedCornerShape(4.dp)),
+                    )
+                    if (hits > 0) PageHitBadge(index + 1, hits, Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-7).dp))
+                }
                 Text(
                     text = "${index + 1}",
                     style = MaterialTheme.typography.labelMedium,

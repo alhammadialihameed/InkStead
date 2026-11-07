@@ -153,6 +153,21 @@ fun NotebookEditorScreen(
     // Flow 2: Notebook info and Find in notebook open beside the page, on the trailing side.
     var infoOpen by remember { mutableStateOf(false) }
     var findOpen by remember { mutableStateOf(false) }
+    // Flow 5: what the find bar found; its matches are boxed on the page and counted in the strip.
+    val find = remember(controller) { NotebookFind() }
+    // A page recognized from More goes into search at once, so find sees it without a restart.
+    val findRepository = LocalInkRepository.current
+    val findScope = rememberCoroutineScope()
+    androidx.compose.runtime.DisposableEffect(controller, findRepository) {
+        val l: (org.inkstead.app.ink.PageRecognition) -> Unit = { e ->
+            if (e is org.inkstead.app.ink.PageRecognition.Finished && findRepository != null) {
+                val path = controller.notebookPath.let { if (it.isEmpty()) "" else "$it/" } + e.pageId + ".text.json"
+                findScope.launch { runCatching { findRepository.io { org.inkstead.app.math.SearchMathBridge.search?.search(this)?.refreshSearchSources(path) } } }
+            }
+        }
+        controller.addRecognitionListener(l)
+        onDispose { controller.removeRecognitionListener(l) }
+    }
     var paper by remember { mutableStateOf<PaperRequest?>(null) }
     var showsHistory by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<String?>(null) }
@@ -383,7 +398,7 @@ fun NotebookEditorScreen(
             cv?.shapePanel == true -> cv.shapePanel = false
             penBoxOpen -> penBoxOpen = false
             state.selection != null -> controller.clearSelection()
-            findOpen -> findOpen = false
+            findOpen -> { findOpen = false; find.close(); surface?.refresh() }
             infoOpen -> infoOpen = false
             panelOpen -> panelOpen = false
             else -> exit.close()
@@ -482,7 +497,7 @@ fun NotebookEditorScreen(
                 keyNav = keyNav,
                 folder = EditorContextLine.folderName(controller.notebookPath),
                 infoOpen = infoOpen,
-                onInfo = { infoOpen = !infoOpen; if (infoOpen) findOpen = false },
+                onInfo = { infoOpen = !infoOpen },
                 onShare = cv?.let { screen ->
                     {
                         controller.saveAll()
@@ -490,7 +505,10 @@ fun NotebookEditorScreen(
                     }
                 },
                 onFind = if (org.inkstead.app.math.SearchMathBridge.search != null && repository != null) {
-                    { findOpen = true; infoOpen = false }
+                    {
+                        findOpen = !findOpen
+                        if (!findOpen) { find.close(); surface?.refresh() }
+                    }
                 } else {
                     null
                 },
@@ -570,8 +588,22 @@ fun NotebookEditorScreen(
                         }
                     }
                 },
+                findOpen = findOpen,
             )
             if (!bare) HorizontalDivider(color = ink.outline)
+            // Flow 5 (Main, Search A3): the find bar under the title bar.
+            if (findOpen && !bare) {
+                NotebookFindEffect(find, controller) { surface?.refresh() }
+                NotebookFindBar(
+                    find = find,
+                    controller = controller,
+                    hasAudio = audio?.recordings?.isNotEmpty() == true,
+                    compact = compact,
+                    onDone = { findOpen = false; find.close(); surface?.refresh() },
+                    refresh = { surface?.refresh() },
+                )
+                HorizontalDivider(color = ink.outline)
+            }
             Row(Modifier.weight(1f)) {
                 // Flow 11 (UI-06): the panel opens on the side away from the writing hand.
                 val panelEdge = if (panelAtEnd) InkEdge.End else InkEdge.Start
@@ -604,13 +636,13 @@ fun NotebookEditorScreen(
                     AnimatedVisibility(!panelOpen && !bare && !compact && !reading, enter = inkFadeIn(Motion.panel), exit = inkFadeOut(Motion.panel)) {
                         Row {
                             if (panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                            PageStrip(state = state, actions = pageActions)
+                            PageStrip(state = state, actions = pageActions, hitCounts = if (findOpen) find.perPage else emptyMap())
                             if (!panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                         }
                     }
                 }
                 if (!panelAtEnd) sidePanel()
-                if (!(compact && (panelOpen || infoOpen || findOpen))) {
+                if (!(compact && (panelOpen || infoOpen))) {
                     // M9: text, lasso selections and images dragged from the other side of the workspace.
                     Box(Modifier.weight(1f).fillMaxHeight().notebookDropTarget(cv) { show(context.getString(R.string.ws_drop_failed)) }) {
                         AndroidView(
@@ -917,7 +949,9 @@ fun NotebookEditorScreen(
                             )
                         }
                         // Over the pen tray, so the long-press menu near the bottom stays readable.
-                        if (audio != null && !reading) AudioOverlays(audio, surface, cv?.transform, compact, state.selection)
+                        if (audio != null && !reading) {
+                            AudioOverlays(audio, surface, cv?.transform, compact, state.selection, findHits = if (findOpen) find.spokenShown else emptyList())
+                        }
                         if (compact) {
                             cards?.draft?.let {
                                 org.inkstead.app.study.FlashcardPanel(cards, cardScope, ::show, Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.6f))
@@ -950,14 +984,10 @@ fun NotebookEditorScreen(
                 }
                 cards?.let { org.inkstead.app.study.OcclusionEditorDialog(it, cardScope, ::show) }
                 // Flow 2: Notebook info and Find in notebook, 340 wide beside the page (a phone: the whole width).
-                if ((infoOpen || findOpen) && !bare) {
+                if (infoOpen && !bare) {
                     val sideModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(340.dp)
                     if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                    if (findOpen) {
-                        FindInNotebookPanel(controller, onClose = { findOpen = false }, onOpened = { surface?.refresh(); if (compact) findOpen = false }, modifier = sideModifier)
-                    } else {
-                        NotebookInfo(controller, state, audio?.recordings?.size, cards != null, onClose = { infoOpen = false }, modifier = sideModifier)
-                    }
+                    NotebookInfo(controller, state, audio?.recordings?.size, cards != null, onClose = { infoOpen = false }, modifier = sideModifier)
                 }
                 if (panelAtEnd) sidePanel()
             }
@@ -1056,6 +1086,8 @@ private fun TitleBar(
     onFind: (() -> Unit)? = null,
     /** Export as PDF with its choices; null without the canvas. */
     onExport: (() -> Unit)? = null,
+    /** Whether the find bar is open: the Find button beside the transcript is pressed (flow 5, Main). */
+    findOpen: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     var more by remember { mutableStateOf(false) }
@@ -1101,15 +1133,22 @@ private fun TitleBar(
         BarButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, onClick = onRedo, tag = "redo")
         // Text box, shapes, image and the microphone on a sunken track (flow 2, Writing); the
         // bookmark and Add page are in More, as in the prototype.
+        val findButton: @Composable () -> Unit = {
+            onFind?.let { BarButton(R.drawable.ic_search, R.string.find_this_notebook, pressed = findOpen, tag = "findButton", onClick = it) }
+        }
         if (insertGroup != null && !compact) {
             BarDivider()
             insertGroup()
             transcriptButton?.invoke()
+            findButton()
             BarDivider()
         } else if (micButton != null && !compact) {
             BarDivider()
             micButton()
             transcriptButton?.invoke()
+            findButton()
+        } else if (!compact) {
+            findButton()
         }
         // Notebook info and Share, then More (flow 2, Writing).
         if (!compact) {
