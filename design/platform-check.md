@@ -315,6 +315,20 @@ search boards for the first time, and closed what round 5 left that the apps can
 | Lassoed ink (flow 5, Main) | "Written at" only on Android; iPad had no Select strokes or Make flashcard. | "Said at 0:12, 0:37" from the passages said while the ink was written, else "Written at", with Play this part (iPad and Android); the iPad stroke menu has Select strokes and Make flashcard. |
 | Transcript (flow 5, Transcript A1, A4) | HarmonyOS had no side panel or speaker dialog; Android squeezed the second speaker chip; the iPad title bar overflowed with the transcript open. | HarmonyOS has the 420 vp panel with speaker chips and "Name this speaker" with Rename all; Android's chips fit; the iPad's narrow title bar keeps Back, the title and More. |
 
+## Made the same in round 15 (flow 9)
+
+Laid all of flow 9 next to the artifact's prototype (Main), with the date and reminder picker, the filter menus
+and the arriving reminder compared for the first time.
+
+| Area | Was | Now |
+|---|---|---|
+| Tasks list (flow 9, Main) | Dates as "6 Nov 2026"; links as raw `[[…]]`; tags in the text. | "Today", "Tomorrow", "Fri, Oct 23" (localized), a reminder on another day with its weekday; links by name; +projects and @contexts in Main's colors; "N of M" while filtering, otherwise "Sorted by date". |
+| Handwritten tasks (flow 9, Main) | Their recognized text. | The line of ink beside the box with "Read as “…”" under it (iPad and Android); the iPad panel shows the page around the task with the line ringed and "Open page N". |
+| Saved views (flow 9, Main, Filters A4) | Chips in the filter row (Android, HarmonyOS); the iPad's search button showed a filter field. | Under Tasks in the sidebar with open counts on all three; Save view only while a filter is on; the magnifier opens Search. |
+| Filter menus (flow 9, Filters A1) | Plain menus or a sheet (HarmonyOS). | Main's menus with tick boxes and counts for sources, folders, tags and projects, and priority; a filtered chip names what it shows and has its own clear button. |
+| Date and reminder picker (flow 9, Reminder A1) | A sheet with a date. | A popover at the date (a sheet on HarmonyOS): the month, Today / Tomorrow / the day after / Next week, Remind me (None, 9:00, 13:00, 18:00, Other), Repeat (Never, Daily, Weekly, Monthly, Custom), Priority, Clear and Done, and the line as it will be written to the file. |
+| Arriving reminder (flow 9, Notify A1, A2, A4) | A plain notification; on the iPad Done or Later closed the app. | Done and Later (In 10 minutes, In 1 hour, Tomorrow 9:00) write into the file (iPad and Android); several missed come as one "N missed reminders" with All later and Open Tasks (iPad with Done per task); opening lands on the line with "Reminder, today 16:00 · Opened at the task on line 9" and Done, Later and Tasks; with notifications off, Tasks says so with Open Settings. HarmonyOS has a New task button and Main's wording for its banner and missed card. |
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -400,12 +414,13 @@ one can take them flow by flow.
   read the chips in the live view, Backspace at the start of the first line deletes a chip until the next redraw,
   and none of the new HarmonyOS screens were seen on a device. On Android in Arabic the editor lays out English
   lines right to left, and the live formula block on the iPad simulator shows a KaTeX error.
-- **Tasks** (flow 9): handwritten tasks show their recognized text, not the ink with "Read as …"; the date reads "6
-  Nov 2026" rather than "Fri, Nov 6"; the iPad's search button shows the filter field rather than opening search;
-  Android and HarmonyOS keep saved views as chips in the filter row; HarmonyOS adds a task from the field at the
-  top instead of a New task button and keeps its filter sheet instead of the chip menus; the date and reminder
-  picker, the filter menus and the arriving reminder (Reminder, Filters and Notify boards) were not compared in
-  this round.
+- **Tasks** (flow 9): handwritten tasks get no date or reminder (the core refuses fields on notebook
+  checkboxes), so a reminder never opens a page; "Correct" under "Read as" needs a stored correction in the core;
+  the iPad has no ink or "This evening" / "Pick a date" in the notification (a Notification Content extension) and
+  no lock-screen missed summary; Android has no Done per line in the missed summary and no ring around the opened
+  task; saved views stay on the device that made them; HarmonyOS shows handwritten tasks as text, keeps the
+  system's Dismiss and 10-minute Later (Done as a notification action is a system API there), has no bar when a
+  reminder opens a task, and none of its new screens was seen on a device.
 - **Language button** on the welcome: the language is in Settings › General on all three.
 - **Settings icon**: a gear on the iPad, the sliders icon on Android and HarmonyOS (`design/icons` has no
   gear yet).
