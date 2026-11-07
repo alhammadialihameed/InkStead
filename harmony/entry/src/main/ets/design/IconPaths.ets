@@ -50,6 +50,12 @@ export class IconPaths {
   static readonly chevronRight: string = 'M 9.5 5.5 L 16 12 L 9.5 18.5';
   // stand-in
   static readonly bookmark: string = 'M 7 3.5 L 17 3.5 L 17 20.5 L 12 16.5 L 7 20.5 Z';
+  /** The flashcard star (flow 6, Review A1); filled with InkIcon's fillColor when on. */
+  static readonly star: string = 'M 12 3.6 L 14.6 8.9 L 20.4 9.75 L 16.2 13.85 L 17.2 19.65 L 12 16.9 L 6.8 19.65 L 7.8 13.85 L 3.6 9.75 L 9.4 8.9 Z';
+  /** Underline in the selection menu (flow 4, Mark A1). */
+  static readonly underline: string = 'M 7 4.5 L 7 11 C 7 17.6 17 17.6 17 11 L 17 4.5 M 5.5 20 L 18.5 20';
+  /** Strikethrough in the selection menu (flow 4, Mark A1). */
+  static readonly strikethrough: string = 'M 16.5 6.5 C 15.7 5.2 14.1 4.5 12 4.5 C 9.4 4.5 7.6 5.8 7.6 7.7 C 7.6 9.3 8.8 10.1 11 10.8 M 4.5 12 L 19.5 12 M 14.8 14.3 C 15.7 14.9 16.2 15.6 16.2 16.6 C 16.2 18.5 14.4 19.8 11.9 19.8 C 9.6 19.8 7.9 19 7.1 17.6';
   // stand-in
   static readonly pages: string = 'M 4.5 4.5 L 10.5 4.5 L 10.5 10.5 L 4.5 10.5 Z M 13.5 4.5 L 19.5 4.5 L 19.5 10.5 L 13.5 10.5 Z M 4.5 13.5 L 10.5 13.5 L 10.5 19.5 L 4.5 19.5 Z M 13.5 13.5 L 19.5 13.5 L 19.5 19.5 L 13.5 19.5 Z';
   // stand-in

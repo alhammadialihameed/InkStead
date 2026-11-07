@@ -166,7 +166,8 @@ export function normHighlight(h: Highlight): Highlight {
     quote: h.quote,
     color: h.color,
     note: h.note,
-    createdMs: Number(h.createdMs)
+    createdMs: Number(h.createdMs),
+    kind: optText(h.kind)
   };
 }
 

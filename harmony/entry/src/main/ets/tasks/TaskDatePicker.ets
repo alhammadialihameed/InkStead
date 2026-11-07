@@ -75,6 +75,8 @@ export struct TaskDatePicker {
   @Prop todo: boolean = false;
   /** The task's line in its file, for the preview; '' hides it. */
   @Prop line: string = '';
+  /** A handwritten task: where its fields are kept ("Saved with page 3 of Physics lab …"), instead of the line. */
+  @Prop note: string = '';
   @Prop dataview: boolean = false;
   @Prop marked: string[] = [];
   onDone: (fields: TaskFields) => void = () => {
@@ -251,6 +253,11 @@ export struct TaskDatePicker {
               .borderRadius(Radius.s)
               .backgroundColor(this.c().surfaceSunken)
               .id('pickerLine')
+          } else if (this.note.length > 0) {
+            Text(this.note)
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+              .id('pickerNote')
           }
         }
         .alignItems(HorizontalAlign.Start)

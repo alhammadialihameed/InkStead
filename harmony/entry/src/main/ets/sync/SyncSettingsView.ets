@@ -9,7 +9,7 @@ import { CloudAuth } from '../core/CloudAuth';
 import { errorText } from '../core/CoreBridge';
 import { providerName } from '../core/LanModel';
 import { SyncCenter } from '../core/SyncCenter';
-import { platformLabel, statusKind, SyncView } from '../core/SyncModel';
+import { lastChangeFrom, platformLabel, statusKind, SyncView } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
@@ -218,6 +218,15 @@ export struct SyncSettingsView {
     .backgroundColor(this.c().surfaceRaised)
   }
 
+  private lastChangeLine(): Resource {
+    const from = lastChangeFrom(this.view, this.devices);
+    if (from !== undefined) {
+      return $r('app.string.sync_last_change_from', from.name.trim(), relativeTime(this.view.lastChangeMs));
+    }
+    return this.view.lastSyncedMs > 0 ? $r('app.string.sync_last_change', relativeTime(this.view.lastSyncedMs)) :
+      $r('app.string.sync_never_synced');
+  }
+
   // Sync on: status, devices, options
 
   @Builder
@@ -236,11 +245,13 @@ export struct SyncSettingsView {
         .padding(edges(Spacing.s2, Spacing.s2, 3, 3))
         .borderRadius(Radius.full)
         .backgroundColor(this.kind() === 'upToDate' ? this.c().successContainer : this.c().surfaceSunken)
-        Text(this.view.lastSyncedMs > 0 ? $r('app.string.sync_last_change', relativeTime(this.view.lastSyncedMs)) :
-          $r('app.string.sync_never_synced'))
+        // Status A2: "Last change from Galaxy Tab, 2 min ago" once another device's change
+        // arrived, else when this device last synced.
+        Text(this.lastChangeLine())
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .layoutWeight(1)
+          .id(lastChangeFrom(this.view, this.devices) !== undefined ? 'syncLastChangeFrom' : 'syncLastSync')
       }
       .width('100%')
       .accessibilityGroup(true)

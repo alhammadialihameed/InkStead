@@ -5,6 +5,7 @@ import { KeyCode } from '@kit.InputKit';
 import { RatingPreview, StudyCard } from 'libinkstead_ohos.so';
 import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
+import { Announcer } from '../common/Accessibility';
 import { ReadingFont } from '../design/ReadingFont';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -288,6 +289,29 @@ export struct ReviewSession {
         Text(`· ${str(getContext(this), kindName(card))}`)
           .fontSize(TypeSize.caption)
           .fontColor(this.c().onSurfaceMuted)
+        Blank()
+        // Review A1: the star in the card's corner; filled in amber when the card has it.
+        Button({ type: ButtonType.Circle, stateEffect: true }) {
+          InkIcon({
+            path: IconPaths.star,
+            iconSize: 20,
+            color: this.model.starred() ? this.c().warning : this.c().onSurfaceMuted,
+            fillColor: this.model.starred() ? this.c().warning : ''
+          })
+        }
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        .backgroundColor(Color.Transparent)
+        .accessibilityText($r('app.string.study_star'))
+        .accessibilityDescription(this.model.starred() ? str(getContext(this), $r('app.string.study_starred')) : '')
+        .accessibilitySelected(this.model.starred())
+        .onClick(() => {
+          const on = this.model.toggleStar();
+          if (on !== undefined) {
+            Announcer.say(str(getContext(this), on ? $r('app.string.study_star_on') : $r('app.string.study_star_off')));
+          }
+        })
+        .id('studyStar')
       }
       .width('100%')
 

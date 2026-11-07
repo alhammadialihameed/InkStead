@@ -611,6 +611,11 @@ class StubPage implements InkPage, CanvasPage {
   recognizedText(ignoreMarks: boolean): RecognizedText | null {
     return null;
   }
+
+  /** The stub never recognizes a page, so it has no word to correct. */
+  correctRecognizedWord(strokes: string[], text: string): RecognizedText | null {
+    return null;
+  }
   private data: StubPageData;
   private book: StubNotebook;
   private undoStack: StubEdit[] = [];
@@ -2978,6 +2983,11 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     return this.tree.move(path, newParent);
   }
 
+  /** The stub has no sample files to adopt; Settings offers this only with the core. */
+  addSampleNotebook(parent: string, sampleJson: string): LibraryItem {
+    throw new Error('The Welcome notebook needs the core');
+  }
+
   importFile(sourcePath: string, parent: string): LibraryItem {
     const name = baseName(sourcePath);
     const lower = name.toLowerCase();
@@ -4492,6 +4502,10 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   studySuspend(card: string, suspend: boolean, nowMs: number): void {
     this.studyStub.studySuspend(card, suspend, nowMs);
+  }
+
+  studyStar(card: string, starred: boolean, nowMs: number): void {
+    this.studyStub.studyStar(card, starred, nowMs);
   }
 
   studyBury(card: string, nowMs: number): void {

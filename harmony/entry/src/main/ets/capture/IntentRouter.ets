@@ -8,7 +8,7 @@ import { errorText } from '../core/CoreBridge';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { laterTimes } from '../tasks/TaskLine';
 import { ReminderScheduler } from '../tasks/ReminderScheduler';
-import { ARRIVED_KEY, arrive } from '../tasks/ArrivedTask';
+import { ARRIVED_KEY, arrive, completeTask } from '../tasks/ArrivedTask';
 import { LibraryApi } from '../core/LibraryApi';
 import { KnowledgeDefaults, KnowledgeKeys, settingString } from '../knowledge/KnowledgeSettings';
 import { captureFromParams, CaptureRequest } from './CaptureLogic';
@@ -109,6 +109,8 @@ export class IntentOutcome {
   joinLink: string = '';
   /** Flow 9: the line of the task a reminder opened, in [item]. */
   line: number = -1;
+  /** Flow 9: the page of the handwritten task a reminder opened, in the notebook [item]. */
+  pageId: string = '';
 }
 
 /** Carries out an intent (creates the capture, marks a task done) and says what to show. */
@@ -141,7 +143,8 @@ export function runIntent(context: common.UIAbilityContext, raw: string): Intent
           ReminderScheduler.handled(context, intent.reminderId);
         }
         if (intent.action === 'done') {
-          k.setTaskDone(intent.value, true);
+          // A handwritten task's box is ticked on its page.
+          completeTask(context, intent.value);
           bumpLibrary();
         } else if (intent.action === 'later') {
           const morning = settingString(k.library(), KnowledgeKeys.TASKS_REMINDER_TIME, KnowledgeDefaults.REMINDER_TIME);
@@ -155,6 +158,7 @@ export function runIntent(context: common.UIAbilityContext, raw: string): Intent
           if (arrival !== undefined && item !== undefined) {
             out.item = item;
             out.line = arrival.line;
+            out.pageId = arrival.pageId;
           } else {
             AppStorage.setOrCreate<string>(ARRIVED_KEY, '');
             out.place = 'tasks';

@@ -1,0 +1,240 @@
+{
+  "string": [
+    {
+      "name": "sync_last_change_from",
+      "value": "Last change from %1$s, %2$s"
+    },
+    {
+      "name": "study_star",
+      "value": "Star"
+    },
+    {
+      "name": "study_starred",
+      "value": "Starred"
+    },
+    {
+      "name": "study_star_on",
+      "value": "Card starred"
+    },
+    {
+      "name": "study_star_off",
+      "value": "Star taken off"
+    },
+    {
+      "name": "settings_welcome_notebook",
+      "value": "Add the Welcome notebook again"
+    },
+    {
+      "name": "settings_welcome_notebook_detail",
+      "value": "A new copy next to your notebooks. The one you have stays as it is."
+    },
+    {
+      "name": "settings_welcome_notebook_added",
+      "value": "“%s” is in your library"
+    },
+    {
+      "name": "settings_welcome_notebook_failed",
+      "value": "The Welcome notebook could not be added"
+    },
+    {
+      "name": "syn_welcome_notebook",
+      "value": "sample, example, starter, welcome, notebook"
+    },
+    {
+      "name": "cg_opened_at_page",
+      "value": "Opened at the task on page %d"
+    },
+    {
+      "name": "cg_saved_with_page",
+      "value": "Saved with page %1$d of %2$s. The ink stays exactly as you wrote it."
+    },
+    {
+      "name": "cg_saved_with_notebook",
+      "value": "Saved with %s. The ink stays exactly as you wrote it."
+    },
+    {
+      "name": "cg_correct",
+      "value": "Correct"
+    },
+    {
+      "name": "cg_correct_hint",
+      "value": "Type the right text. The ink on the page stays as you wrote it."
+    },
+    {
+      "name": "cg_correct_unknown",
+      "value": "The words of this task are not known yet. Open the page so it can be read first."
+    },
+    {
+      "name": "cg_correct_read_as",
+      "value": "Read as"
+    },
+    {
+      "name": "cg_correct_word",
+      "value": "Word %d"
+    },
+    {
+      "name": "cg_correct_empty",
+      "value": "Leave a word empty to take your correction off."
+    },
+    {
+      "name": "cg_correct_save",
+      "value": "Save"
+    },
+    {
+      "name": "reader_your_outline",
+      "value": "Your outline"
+    },
+    {
+      "name": "reader_outline_add_page",
+      "value": "Add this page"
+    },
+    {
+      "name": "reader_outline_add_chapter",
+      "value": "Add this chapter"
+    },
+    {
+      "name": "reader_outline_add_title",
+      "value": "Add to your outline"
+    },
+    {
+      "name": "reader_outline_title",
+      "value": "Title"
+    },
+    {
+      "name": "reader_outline_added",
+      "value": "Added to your outline"
+    },
+    {
+      "name": "reader_outline_removed",
+      "value": "Removed from your outline"
+    },
+    {
+      "name": "reader_outline_rename",
+      "value": "Rename"
+    },
+    {
+      "name": "reader_outline_subheading",
+      "value": "Make it a subheading"
+    },
+    {
+      "name": "reader_outline_heading",
+      "value": "Make it a heading"
+    },
+    {
+      "name": "reader_outline_remove",
+      "value": "Remove from your outline"
+    },
+    {
+      "name": "reader_outline_hint",
+      "value": "Your own entries sit next to the book's contents and sync with the file."
+    },
+    {
+      "name": "reader_insert_page_after",
+      "value": "Insert page after"
+    },
+    {
+      "name": "reader_insert_after_this",
+      "value": "Insert a page after this one"
+    },
+    {
+      "name": "reader_inserted_toast",
+      "value": "Page inserted after %d. The PDF file stays the same."
+    },
+    {
+      "name": "reader_inserted_caption",
+      "value": "Inserted after page %d · the PDF file stays the same"
+    },
+    {
+      "name": "reader_inserted_page",
+      "value": "Inserted page %s"
+    },
+    {
+      "name": "reader_page_inserted_after",
+      "value": "Page inserted after %d"
+    },
+    {
+      "name": "reader_delete_page",
+      "value": "Delete page"
+    },
+    {
+      "name": "reader_delete_inserted_title",
+      "value": "Delete this inserted page?"
+    },
+    {
+      "name": "reader_pdf_stays",
+      "value": "The PDF file stays the same."
+    },
+    {
+      "name": "reader_inserted_deleted",
+      "value": "Inserted page deleted"
+    },
+    {
+      "name": "reader_underline",
+      "value": "Underline"
+    },
+    {
+      "name": "reader_strikethrough",
+      "value": "Strikethrough"
+    },
+    {
+      "name": "cg_quick_line",
+      "value": "Lasso a question, then its answer"
+    },
+    {
+      "name": "cg_made_here",
+      "value": "Made here"
+    },
+    {
+      "name": "cg_made_here_from",
+      "value": "%s, handwritten"
+    },
+    {
+      "name": "cg_card_question",
+      "value": "Question"
+    },
+    {
+      "name": "cg_card_answer",
+      "value": "Answer"
+    },
+    {
+      "name": "cg_card_both",
+      "value": "Question, Answer"
+    },
+    {
+      "name": "cg_in_deck",
+      "value": "%1$s in %2$s"
+    },
+    {
+      "name": "cg_tape_made_line",
+      "value": "Each strip is its own card. The tape stays on the page, and the cards follow it if you move it."
+    },
+    {
+      "name": "cg_study_them_now",
+      "value": "Study them now"
+    },
+    {
+      "name": "cg_not_now",
+      "value": "Not now"
+    },
+    {
+      "name": "cg_margin_pull",
+      "value": "Pull to add a margin"
+    },
+    {
+      "name": "cg_margin_percent",
+      "value": "Margin %d %"
+    },
+    {
+      "name": "cg_margin_release",
+      "value": "Release to add"
+    },
+    {
+      "name": "cg_margin_further",
+      "value": "Pull further"
+    },
+    {
+      "name": "reader_mark_highlight",
+      "value": "Highlight"
+    }
+  ]
+}

@@ -1,0 +1,240 @@
+{
+  "string": [
+    {
+      "name": "sync_last_change_from",
+      "value": "آخر تغيير من %1$s، %2$s"
+    },
+    {
+      "name": "study_star",
+      "value": "نجمة"
+    },
+    {
+      "name": "study_starred",
+      "value": "عليها نجمة"
+    },
+    {
+      "name": "study_star_on",
+      "value": "أُضيفت نجمة إلى البطاقة"
+    },
+    {
+      "name": "study_star_off",
+      "value": "أُزيلت النجمة"
+    },
+    {
+      "name": "settings_welcome_notebook",
+      "value": "أضف دفتر الترحيب مرة أخرى"
+    },
+    {
+      "name": "settings_welcome_notebook_detail",
+      "value": "نسخة جديدة بجانب دفاترك. يبقى الدفتر الذي لديك كما هو."
+    },
+    {
+      "name": "settings_welcome_notebook_added",
+      "value": "«%s» الآن في مكتبتك"
+    },
+    {
+      "name": "settings_welcome_notebook_failed",
+      "value": "تعذّرت إضافة دفتر الترحيب"
+    },
+    {
+      "name": "syn_welcome_notebook",
+      "value": "عينة، مثال، بداية، ترحيب، دفتر"
+    },
+    {
+      "name": "cg_opened_at_page",
+      "value": "فُتح عند المهمة في الصفحة %d"
+    },
+    {
+      "name": "cg_saved_with_page",
+      "value": "يُحفظ مع الصفحة %1$d من %2$s. يبقى الحبر كما كتبته تمامًا."
+    },
+    {
+      "name": "cg_saved_with_notebook",
+      "value": "يُحفظ مع %s. يبقى الحبر كما كتبته تمامًا."
+    },
+    {
+      "name": "cg_correct",
+      "value": "تصحيح"
+    },
+    {
+      "name": "cg_correct_hint",
+      "value": "اكتب النص الصحيح. يبقى الحبر على الصفحة كما كتبته."
+    },
+    {
+      "name": "cg_correct_unknown",
+      "value": "كلمات هذه المهمة غير معروفة بعد. افتح الصفحة لتُقرأ أولًا."
+    },
+    {
+      "name": "cg_correct_read_as",
+      "value": "قُرئت"
+    },
+    {
+      "name": "cg_correct_word",
+      "value": "الكلمة %d"
+    },
+    {
+      "name": "cg_correct_empty",
+      "value": "اترك الكلمة فارغة لإزالة تصحيحك."
+    },
+    {
+      "name": "cg_correct_save",
+      "value": "حفظ"
+    },
+    {
+      "name": "reader_your_outline",
+      "value": "فهرسك"
+    },
+    {
+      "name": "reader_outline_add_page",
+      "value": "أضف هذه الصفحة"
+    },
+    {
+      "name": "reader_outline_add_chapter",
+      "value": "أضف هذا الفصل"
+    },
+    {
+      "name": "reader_outline_add_title",
+      "value": "أضف إلى فهرسك"
+    },
+    {
+      "name": "reader_outline_title",
+      "value": "العنوان"
+    },
+    {
+      "name": "reader_outline_added",
+      "value": "أُضيف إلى فهرسك"
+    },
+    {
+      "name": "reader_outline_removed",
+      "value": "أُزيل من فهرسك"
+    },
+    {
+      "name": "reader_outline_rename",
+      "value": "إعادة التسمية"
+    },
+    {
+      "name": "reader_outline_subheading",
+      "value": "اجعله عنوانًا فرعيًا"
+    },
+    {
+      "name": "reader_outline_heading",
+      "value": "اجعله عنوانًا"
+    },
+    {
+      "name": "reader_outline_remove",
+      "value": "أزل من فهرسك"
+    },
+    {
+      "name": "reader_outline_hint",
+      "value": "عناوينك الخاصة بجانب فهرس الكتاب، وتُزامَن مع الملف."
+    },
+    {
+      "name": "reader_insert_page_after",
+      "value": "أدرج صفحة بعدها"
+    },
+    {
+      "name": "reader_insert_after_this",
+      "value": "أدرج صفحة بعد هذه"
+    },
+    {
+      "name": "reader_inserted_toast",
+      "value": "أُدرجت صفحة بعد %d. يبقى ملف PDF كما هو."
+    },
+    {
+      "name": "reader_inserted_caption",
+      "value": "مُدرجة بعد الصفحة %d · يبقى ملف PDF كما هو"
+    },
+    {
+      "name": "reader_inserted_page",
+      "value": "الصفحة المُدرجة %s"
+    },
+    {
+      "name": "reader_page_inserted_after",
+      "value": "صفحة مُدرجة بعد %d"
+    },
+    {
+      "name": "reader_delete_page",
+      "value": "احذف الصفحة"
+    },
+    {
+      "name": "reader_delete_inserted_title",
+      "value": "أتحذف هذه الصفحة المُدرجة؟"
+    },
+    {
+      "name": "reader_pdf_stays",
+      "value": "يبقى ملف PDF كما هو."
+    },
+    {
+      "name": "reader_inserted_deleted",
+      "value": "حُذفت الصفحة المُدرجة"
+    },
+    {
+      "name": "reader_underline",
+      "value": "تسطير"
+    },
+    {
+      "name": "reader_strikethrough",
+      "value": "شطب"
+    },
+    {
+      "name": "cg_quick_line",
+      "value": "حدّد سؤالًا بالحبل، ثم جوابه"
+    },
+    {
+      "name": "cg_made_here",
+      "value": "صُنعت هنا"
+    },
+    {
+      "name": "cg_made_here_from",
+      "value": "%s، بخط اليد"
+    },
+    {
+      "name": "cg_card_question",
+      "value": "السؤال"
+    },
+    {
+      "name": "cg_card_answer",
+      "value": "الجواب"
+    },
+    {
+      "name": "cg_card_both",
+      "value": "السؤال، الجواب"
+    },
+    {
+      "name": "cg_in_deck",
+      "value": "%1$s في %2$s"
+    },
+    {
+      "name": "cg_tape_made_line",
+      "value": "كل شريط بطاقة مستقلة. يبقى الشريط على الصفحة، وتتبعه البطاقات إذا حرّكته."
+    },
+    {
+      "name": "cg_study_them_now",
+      "value": "ادرسها الآن"
+    },
+    {
+      "name": "cg_not_now",
+      "value": "ليس الآن"
+    },
+    {
+      "name": "cg_margin_pull",
+      "value": "اسحب لإضافة هامش"
+    },
+    {
+      "name": "cg_margin_percent",
+      "value": "الهامش %d %"
+    },
+    {
+      "name": "cg_margin_release",
+      "value": "أفلت للإضافة"
+    },
+    {
+      "name": "cg_margin_further",
+      "value": "اسحب أكثر"
+    },
+    {
+      "name": "reader_mark_highlight",
+      "value": "تظليل"
+    }
+  ]
+}

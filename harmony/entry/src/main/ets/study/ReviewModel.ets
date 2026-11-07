@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { CardStateInfo, RatingPreview, StudyCard, StudyQueue, StudySummary } from 'libinkstead_ohos.so';
+import { CardStateInfo, MadeCard, RatingPreview, StudyCard, StudyQueue, StudySummary } from 'libinkstead_ohos.so';
 import { errorText } from '../core/CoreBridge';
 import { emptySummary, Study } from './StudyCore';
 import { SessionTally } from './StatsMath';
@@ -13,13 +13,26 @@ export class StudyRequest {
   practice: boolean;
   /** Practice these cards (the summary's "Review the cards you missed"), not the deck's. */
   cards: StudyCard[] | undefined;
+  /** Only the cards one call made (flow 6, Tape A3 "Study them now"), rated as usual. */
+  only: MadeCard | undefined;
 
-  constructor(deck: string, title: string, practice: boolean, cards: StudyCard[] | undefined = undefined) {
+  constructor(deck: string, title: string, practice: boolean, cards: StudyCard[] | undefined = undefined,
+    only: MadeCard | undefined = undefined) {
     this.deck = deck;
     this.title = title;
     this.practice = practice;
     this.cards = cards;
+    this.only = only;
   }
+}
+
+/** As many new cards as a session of only the made cards needs past the day's limit. */
+export const ONLY_MADE_EXTRA_NEW = 500;
+
+/** The cards of the queue that belong to [made]'s block (and its file, when the card says). Pure. */
+export function onlyMade(cards: StudyCard[], made: MadeCard): StudyCard[] {
+  return cards.filter((c: StudyCard) => c.block === made.block &&
+    (made.deckFile.length === 0 || c.path.length === 0 || c.path === made.deckFile));
 }
 
 /**
@@ -55,6 +68,7 @@ export class ReviewModel {
   private practiceCards: StudyCard[] = [];
 
   constructor(study: Study, request: StudyRequest, now: () => number) {
+    this.extraNew = request.only !== undefined ? ONLY_MADE_EXTRA_NEW : 0;
     this.study = study;
     this.request = request;
     this.now = now;
@@ -99,12 +113,23 @@ export class ReviewModel {
       }
       this.card = c;
       this.previews = [];
+      // Practice rates nothing, but the star still shows and works.
+      try {
+        this.state = this.study.cardState(c.id, now);
+      } catch (e) {
+        this.state = undefined;
+      }
       this.shownAt = now;
       return;
     }
     let queue: StudyQueue = { cards: [], new: 0, learning: 0, due: 0, nextDueMs: null };
     try {
       queue = this.study.queue(this.request.deck, this.extraNew, now);
+      const only = this.request.only;
+      if (only !== undefined) {
+        const cards = onlyMade(queue.cards, only);
+        queue = { cards: cards, new: queue.new, learning: queue.learning, due: queue.due, nextDueMs: queue.nextDueMs };
+      }
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'study queue failed: %{public}s', errorText(e));
     }
@@ -184,6 +209,40 @@ export class ReviewModel {
       this.failed = errorText(e);
     }
     this.next();
+  }
+
+  /** The card on screen carries the star (flow 6, Review A1). */
+  starred(): boolean {
+    return this.state !== undefined && this.state.starred === true;
+  }
+
+  /**
+   * The star on the card on screen, or off again. It goes into the review history and syncs; when
+   * the card comes back is not changed. Returns the new value, or undefined when it failed.
+   */
+  toggleStar(): boolean | undefined {
+    const c = this.card;
+    if (c === undefined) {
+      return undefined;
+    }
+    const on = !this.starred();
+    try {
+      this.study.star(c.id, on, this.now());
+    } catch (e) {
+      this.failed = errorText(e);
+      return undefined;
+    }
+    const base: CardStateInfo = this.state !== undefined ? this.state : {
+      phase: 'new', step: 0, stability: null, difficulty: null, dueMs: 0, lastMs: null, ratings: 0, lapses: 0,
+      suspended: false, buriedUntilMs: null
+    };
+    const next: CardStateInfo = {
+      phase: base.phase, step: base.step, stability: base.stability, difficulty: base.difficulty, dueMs: base.dueMs,
+      lastMs: base.lastMs, ratings: base.ratings, lapses: base.lapses, suspended: base.suspended,
+      buriedUntilMs: base.buriedUntilMs, starred: on
+    };
+    this.state = next;
+    return on;
   }
 
   suspendCard(): void {

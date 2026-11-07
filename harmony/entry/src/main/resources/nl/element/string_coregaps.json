@@ -1,0 +1,240 @@
+{
+  "string": [
+    {
+      "name": "sync_last_change_from",
+      "value": "Laatste wijziging van %1$s, %2$s"
+    },
+    {
+      "name": "study_star",
+      "value": "Ster"
+    },
+    {
+      "name": "study_starred",
+      "value": "Met ster"
+    },
+    {
+      "name": "study_star_on",
+      "value": "Kaart heeft een ster"
+    },
+    {
+      "name": "study_star_off",
+      "value": "Ster weggehaald"
+    },
+    {
+      "name": "settings_welcome_notebook",
+      "value": "Welkomstnotitieboek opnieuw toevoegen"
+    },
+    {
+      "name": "settings_welcome_notebook_detail",
+      "value": "Een nieuwe kopie naast je notitieboeken. Het boek dat je al hebt blijft zoals het is."
+    },
+    {
+      "name": "settings_welcome_notebook_added",
+      "value": "‘%s’ staat in je bibliotheek"
+    },
+    {
+      "name": "settings_welcome_notebook_failed",
+      "value": "Het welkomstnotitieboek kon niet worden toegevoegd"
+    },
+    {
+      "name": "syn_welcome_notebook",
+      "value": "voorbeeld, begin, welkom, notitieboek, start"
+    },
+    {
+      "name": "cg_opened_at_page",
+      "value": "Geopend bij de taak op pagina %d"
+    },
+    {
+      "name": "cg_saved_with_page",
+      "value": "Bewaard bij pagina %1$d van %2$s. De inkt blijft precies zoals je hem schreef."
+    },
+    {
+      "name": "cg_saved_with_notebook",
+      "value": "Bewaard bij %s. De inkt blijft precies zoals je hem schreef."
+    },
+    {
+      "name": "cg_correct",
+      "value": "Verbeteren"
+    },
+    {
+      "name": "cg_correct_hint",
+      "value": "Typ de juiste tekst. De inkt op de pagina blijft zoals je hem schreef."
+    },
+    {
+      "name": "cg_correct_unknown",
+      "value": "De woorden van deze taak zijn nog niet bekend. Open de pagina zodat hij eerst gelezen kan worden."
+    },
+    {
+      "name": "cg_correct_read_as",
+      "value": "Gelezen als"
+    },
+    {
+      "name": "cg_correct_word",
+      "value": "Woord %d"
+    },
+    {
+      "name": "cg_correct_empty",
+      "value": "Laat een woord leeg om je verbetering weg te halen."
+    },
+    {
+      "name": "cg_correct_save",
+      "value": "Bewaren"
+    },
+    {
+      "name": "reader_your_outline",
+      "value": "Jouw inhoud"
+    },
+    {
+      "name": "reader_outline_add_page",
+      "value": "Deze pagina toevoegen"
+    },
+    {
+      "name": "reader_outline_add_chapter",
+      "value": "Dit hoofdstuk toevoegen"
+    },
+    {
+      "name": "reader_outline_add_title",
+      "value": "Aan jouw inhoud toevoegen"
+    },
+    {
+      "name": "reader_outline_title",
+      "value": "Titel"
+    },
+    {
+      "name": "reader_outline_added",
+      "value": "Aan jouw inhoud toegevoegd"
+    },
+    {
+      "name": "reader_outline_removed",
+      "value": "Uit jouw inhoud gehaald"
+    },
+    {
+      "name": "reader_outline_rename",
+      "value": "Naam wijzigen"
+    },
+    {
+      "name": "reader_outline_subheading",
+      "value": "Maak er een subkopje van"
+    },
+    {
+      "name": "reader_outline_heading",
+      "value": "Maak er een kopje van"
+    },
+    {
+      "name": "reader_outline_remove",
+      "value": "Uit jouw inhoud halen"
+    },
+    {
+      "name": "reader_outline_hint",
+      "value": "Je eigen kopjes staan naast de inhoud van het boek en worden met het bestand gesynchroniseerd."
+    },
+    {
+      "name": "reader_insert_page_after",
+      "value": "Pagina erna invoegen"
+    },
+    {
+      "name": "reader_insert_after_this",
+      "value": "Een pagina na deze invoegen"
+    },
+    {
+      "name": "reader_inserted_toast",
+      "value": "Pagina ingevoegd na %d. Het pdf-bestand blijft hetzelfde."
+    },
+    {
+      "name": "reader_inserted_caption",
+      "value": "Ingevoegd na pagina %d · het pdf-bestand blijft hetzelfde"
+    },
+    {
+      "name": "reader_inserted_page",
+      "value": "Ingevoegde pagina %s"
+    },
+    {
+      "name": "reader_page_inserted_after",
+      "value": "Pagina ingevoegd na %d"
+    },
+    {
+      "name": "reader_delete_page",
+      "value": "Pagina verwijderen"
+    },
+    {
+      "name": "reader_delete_inserted_title",
+      "value": "Deze ingevoegde pagina verwijderen?"
+    },
+    {
+      "name": "reader_pdf_stays",
+      "value": "Het pdf-bestand blijft hetzelfde."
+    },
+    {
+      "name": "reader_inserted_deleted",
+      "value": "Ingevoegde pagina verwijderd"
+    },
+    {
+      "name": "reader_underline",
+      "value": "Onderstrepen"
+    },
+    {
+      "name": "reader_strikethrough",
+      "value": "Doorhalen"
+    },
+    {
+      "name": "cg_quick_line",
+      "value": "Lasso een vraag, dan het antwoord"
+    },
+    {
+      "name": "cg_made_here",
+      "value": "Hier gemaakt"
+    },
+    {
+      "name": "cg_made_here_from",
+      "value": "%s, met de hand"
+    },
+    {
+      "name": "cg_card_question",
+      "value": "Vraag"
+    },
+    {
+      "name": "cg_card_answer",
+      "value": "Antwoord"
+    },
+    {
+      "name": "cg_card_both",
+      "value": "Vraag, Antwoord"
+    },
+    {
+      "name": "cg_in_deck",
+      "value": "%1$s in %2$s"
+    },
+    {
+      "name": "cg_tape_made_line",
+      "value": "Elke strook is een eigen kaart. De tape blijft op de pagina en de kaarten gaan mee als je hem verplaatst."
+    },
+    {
+      "name": "cg_study_them_now",
+      "value": "Nu leren"
+    },
+    {
+      "name": "cg_not_now",
+      "value": "Niet nu"
+    },
+    {
+      "name": "cg_margin_pull",
+      "value": "Trek om een marge toe te voegen"
+    },
+    {
+      "name": "cg_margin_percent",
+      "value": "Marge %d %"
+    },
+    {
+      "name": "cg_margin_release",
+      "value": "Loslaten om toe te voegen"
+    },
+    {
+      "name": "cg_margin_further",
+      "value": "Trek verder"
+    },
+    {
+      "name": "reader_mark_highlight",
+      "value": "Markering"
+    }
+  ]
+}

@@ -13,13 +13,15 @@ export struct InkIcon {
   @Prop color: string = '#000000';
   @Prop iconSize: number = 24;
   @Prop directional: boolean = false;
+  /** Fills the shape too (a star that is on); empty for none. */
+  @Prop fillColor: string = '';
 
   build() {
     Path()
       .width(this.iconSize)
       .height(this.iconSize)
       .commands(this.scaledCommands())
-      .fill(Color.Transparent)
+      .fill(this.fillColor.length > 0 ? this.fillColor : Color.Transparent)
       .stroke(this.color)
       .strokeWidth(1.75 * this.iconSize / 24)
       .strokeLineCap(LineCapStyle.Round)

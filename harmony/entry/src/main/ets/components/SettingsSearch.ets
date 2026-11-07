@@ -55,6 +55,7 @@ export function settingsIndex(): SettingsEntry[] {
     new SettingsEntry($r('app.string.settings_resume'), general, $r('app.string.syn_resume'), 'general/startup'),
     new SettingsEntry($r('app.string.loc_title'), general, $r('app.string.syn_location'), 'general/location'),
     new SettingsEntry($r('app.string.settings_welcome_tour'), general, $r('app.string.syn_welcome'), 'general/welcome'),
+    new SettingsEntry($r('app.string.settings_welcome_notebook'), general, $r('app.string.syn_welcome_notebook'), 'general/welcomeNotebook'),
     new SettingsEntry($r('app.string.settings_show_tips'), general, $r('app.string.syn_tips'), 'general/tips'),
     new SettingsEntry($r('app.string.tips_seen_title'), general, $r('app.string.syn_tips'), 'general/tipsSeen'),
     new SettingsEntry($r('app.string.settings_text_size'), appearance, $r('app.string.syn_text_size'), 'appearance/textSize'),

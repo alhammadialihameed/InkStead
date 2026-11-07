@@ -3,7 +3,9 @@
 import { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { util } from '@kit.ArkTS';
-import { DocBookmark, DocHit, EpubLocation, Highlight, InkDocument, InkLibrary, OutlineEntry } from 'libinkstead_ohos.so';
+import {
+  DocBookmark, DocHit, EpubLocation, Highlight, InkDocument, InkLibrary, OutlineEntry, OwnOutlineEntry
+} from 'libinkstead_ohos.so';
 import { appLibrary, errorText } from '../core/CoreBridge';
 import { bytesOf, openInkDocument } from '../core/DocumentBridge';
 import { closeDocument, freshHighlight, normHighlight, normHit, normOutline, saveHighlightEdit } from './DocModel';
@@ -334,6 +336,39 @@ export class EpubSession {
       this.save();
       return true;
     } catch (e) {
+      return false;
+    }
+  }
+
+  // "Your outline" (flow 4, Nav A1): your own headings, by chapter href.
+
+  ownOutline(): OwnOutlineEntry[] {
+    try {
+      return this.doc.ownOutline();
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** Adds a heading at [href] (id ''), or renames it or makes it a (sub)heading. False when it failed. */
+  setOwnOutline(id: string, title: string, level: number, href: string): boolean {
+    try {
+      this.doc.setOwnOutlineEntry(id.length > 0 ? id : null, title, level, null, href);
+      this.save();
+      return true;
+    } catch (e) {
+      this.fail('ownOutline', e);
+      return false;
+    }
+  }
+
+  removeOwnOutline(id: string): boolean {
+    try {
+      this.doc.removeOwnOutlineEntry(id);
+      this.save();
+      return true;
+    } catch (e) {
+      this.fail('ownOutline', e);
       return false;
     }
   }

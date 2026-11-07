@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { canvasColor } from '../editor/InkGeometry';
-import { CanvasObject, InkLibrary, Rect, StrokeView, TaskItem } from 'libinkstead_ohos.so';
+import { CanvasObject, InkLibrary, PageSummary, Rect, StrokeView, TaskItem } from 'libinkstead_ohos.so';
 
 /*
  * A handwritten task as ink (flow 9), as on Android: the strokes written beside a notebook
@@ -54,6 +54,44 @@ export function unionOf(rects: Rect[]): Rect {
   }
   const u: Rect = rects.length === 0 ? { x: 0, y: 0, width: 0, height: 0 } : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
   return u;
+}
+
+/** Where a handwritten task sits: its page's number (from 1, 0 unknown) and its line, the box and the ink beside it. */
+export class TaskPlace {
+  number: number = 0;
+  line: Rect | undefined = undefined;
+}
+
+/** The page number and line of [task] (flow 9, Notify A4); undefined when it is no notebook checkbox. */
+export function taskPlace(library: InkLibrary, task: TaskItem, rtl: boolean): TaskPlace | undefined {
+  const pageId = task.pageId;
+  if (task.source !== 'notebook' || pageId === undefined || pageId === null) {
+    return undefined;
+  }
+  try {
+    const notebookId = library.item(task.path).notebookId;
+    if (notebookId === undefined || notebookId === null) {
+      return undefined;
+    }
+    const notebook = library.openNotebook(notebookId);
+    const place = new TaskPlace();
+    place.number = notebook.pages().findIndex((p: PageSummary) => p.id === pageId) + 1;
+    const page = notebook.openPage(pageId);
+    const box = page.objects().find((o: CanvasObject) => o.id === task.objectId);
+    if (box !== undefined) {
+      const boxRect: Rect = { x: box.x, y: box.y, width: box.w, height: box.h };
+      const rects = page.strokes().filter((s: StrokeView) => (s.style.tool as string) !== 'highlighter')
+        .map((s: StrokeView) => s.bbox);
+      let picked = taskLineStrokes(boxRect, rects, rtl);
+      if (picked.length === 0) {
+        picked = taskLineStrokes(boxRect, rects, !rtl);
+      }
+      place.line = unionOf([boxRect].concat(picked.map((i: number) => rects[i])));
+    }
+    return place;
+  } catch (e) {
+    return undefined;
+  }
 }
 
 export class TaskInk {

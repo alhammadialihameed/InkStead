@@ -38,6 +38,41 @@ export class LassoSide {
   }
 }
 
+/** A card quick mode saved, drawn in the "Made here" strip (flow 6, Make A2): its question over its answer. */
+export class MadeHereCard {
+  question: string;
+  answer: string;
+
+  constructor(question: string, answer: string) {
+    this.question = question;
+    this.answer = answer;
+  }
+}
+
+/** The newest card first, as the strip shows them, keeping at most [keep]. Pure. */
+export function addMadeHere(list: MadeHereCard[], card: MadeHereCard, keep: number = 30): MadeHereCard[] {
+  return [card].concat(list).slice(0, keep);
+}
+
+/** The cards tape made (flow 6, Tape A3): the deck's file, the card block in it and how many. */
+export class TapeMade {
+  deckFile: string;
+  block: string;
+  count: number;
+
+  constructor(deckFile: string, block: string, count: number) {
+    this.deckFile = deckFile;
+    this.block = block;
+    this.count = count;
+  }
+}
+
+/** The deck's name from its file, `Flashcards/The heart.md` as "The heart". Pure. */
+export function deckNameOf(file: string): string {
+  const name = file.substring(file.lastIndexOf('/') + 1);
+  return name.endsWith('.md') ? name.substring(0, name.length - 3) : name;
+}
+
 /** The card being made in the panel. */
 @Observed
 export class CardDraft {
@@ -175,6 +210,10 @@ export class NotebookCards {
   draft: CardDraft | undefined = undefined;
   occlusion: OcclusionDraft | undefined = undefined;
   quickMade: number = 0;
+  /** The cards quick mode made here, newest first (flow 6, Make A2). */
+  madeHere: MadeHereCard[] = [];
+  /** What the tape last turned into, until its card is closed (Tape A3). */
+  tapeMade: TapeMade | undefined = undefined;
   pageMarks: PageCardMark[] = [];
   /**
    * "Lasso picks cards" (flow 6 "Make" A1): while on, each lasso goes straight to the card panel,
@@ -328,6 +367,7 @@ export class NotebookCards {
     }
     this.quickMade++;
     if (d.quick) {
+      this.madeHere = addMadeHere(this.madeHere, new MadeHereCard(d.question.svg, d.answer !== undefined ? d.answer.svg : ''));
       const next = new CardDraft();
       next.answerMode = ANSWER_SELECT;
       next.deckFile = d.deckFile;
@@ -347,6 +387,7 @@ export class NotebookCards {
     const made = this.draft !== undefined && this.draft.quick ? this.quickMade : 0;
     this.draft = undefined;
     this.quickMade = 0;
+    this.madeHere = [];
     return made;
   }
 
@@ -414,8 +455,10 @@ export class NotebookCards {
 
   /** "Make occlusion cards from tape" for the page now open; '' or the error. */
   occlusionFromTape(): string {
+    const count = this.tapeStrips();
     try {
-      this.study.occlusionFromTape(this.host.notebookId(), this.host.pageId(), '');
+      const made = this.study.occlusionFromTape(this.host.notebookId(), this.host.pageId(), '');
+      this.tapeMade = new TapeMade(made.deckFile, made.block, count);
     } catch (e) {
       return errorText(e);
     }

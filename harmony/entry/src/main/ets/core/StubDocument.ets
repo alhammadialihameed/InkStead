@@ -14,7 +14,9 @@ import {
   InkDocument,
   InkPage,
   OutlineEntry,
+  OwnOutlineEntry,
   PageVersion,
+  ReadingPage,
   TextRun
 } from 'libinkstead_ohos.so';
 import { findInRuns, snippetFor, TextSelection } from '../document/PdfText';
@@ -95,7 +97,7 @@ class StubHighlights {
   list: Highlight[] = [];
 
   add(page: number | null | undefined, rects: DocRect[], cfi: string | null | undefined, quote: string,
-    color: string, note: string): Highlight {
+    color: string, note: string, kind: string = 'highlight'): Highlight {
     const h: Highlight = {
       id: newDocId('h'),
       page: page === undefined ? null : page,
@@ -104,7 +106,8 @@ class StubHighlights {
       quote: quote,
       color: color,
       note: note,
-      createdMs: Date.now()
+      createdMs: Date.now(),
+      kind: kind
     };
     this.list.push(h);
     return h;
@@ -121,6 +124,24 @@ class StubHighlights {
 
   remove(id: string): void {
     this.list = this.list.filter((x: Highlight) => x.id !== id);
+  }
+
+  setKind(id: string, kind: string): void {
+    const h = this.list.find((x: Highlight) => x.id === id);
+    if (h === undefined) {
+      throw new Error(`no highlight ${id}`);
+    }
+    h.kind = kind;
+  }
+}
+
+class StubInserted {
+  after: number;
+  id: string;
+
+  constructor(after: number, id: string) {
+    this.after = after;
+    this.id = id;
   }
 }
 
@@ -146,6 +167,73 @@ class StubDocExtras {
     this.marks = this.marks.filter((b: DocBookmark) => b.id !== id);
   }
 
+  own: OwnOutlineEntry[] = [];
+  /** Pages inserted after a PDF page, in reading order: [after, ink page id]. */
+  inserted: StubInserted[] = [];
+
+  ownOutline(): OwnOutlineEntry[] {
+    return this.own.slice().sort((a: OwnOutlineEntry, b: OwnOutlineEntry) =>
+      ((a.page ?? 0) - (b.page ?? 0)) || (a.createdMs - b.createdMs) || a.id.localeCompare(b.id));
+  }
+
+  setOwn(id: string | null, title: string, level: number, page: number | null, href: string | null): string {
+    const clean = title.trim();
+    if (clean.length === 0) {
+      throw new Error('A heading needs a title');
+    }
+    const lv = Math.min(6, Math.max(1, Math.round(level)));
+    if (id !== null) {
+      const e = this.own.find((x: OwnOutlineEntry) => x.id === id);
+      if (e === undefined) {
+        throw new Error(`no heading ${id}`);
+      }
+      e.title = clean;
+      e.level = lv;
+      e.page = page;
+      e.href = href;
+      return id;
+    }
+    const entry: OwnOutlineEntry = { id: newDocId('o'), title: clean, level: lv, page: page, href: href, createdMs: Date.now() };
+    this.own.push(entry);
+    return entry.id;
+  }
+
+  removeOwn(id: string): void {
+    this.own = this.own.filter((x: OwnOutlineEntry) => x.id !== id);
+  }
+
+  insertAfter(page: number, pageCount: number): string {
+    if (page < 0 || page >= pageCount) {
+      throw new Error(`no page ${page}`);
+    }
+    const id = newDocId('pi');
+    let at = 0;
+    for (let i = 0; i < this.inserted.length; i++) {
+      if (this.inserted[i].after <= page) {
+        at = i + 1;
+      }
+    }
+    this.inserted.splice(at, 0, new StubInserted(page, id));
+    return id;
+  }
+
+  readingOrder(pageCount: number): ReadingPage[] {
+    const out: ReadingPage[] = [];
+    for (let p = 0; p < pageCount; p++) {
+      out.push({ pdfPage: p, inkPage: null });
+      for (const i of this.inserted) {
+        if (i.after === p) {
+          out.push({ pdfPage: null, inkPage: i.id });
+        }
+      }
+    }
+    return out;
+  }
+
+  deleteInserted(id: string): void {
+    this.inserted = this.inserted.filter((i: StubInserted) => i.id !== id);
+  }
+
   annotationsMarkdown(title: string, list: Highlight[]): string {
     const heading = this.language === 'nl' ? 'Aantekeningen' : this.language === 'ar' ? 'التعليقات' : 'Annotations';
     const lines: string[] = [`# ${title}`, '', `## ${heading}`, ''];
@@ -167,6 +255,7 @@ export class StubPdfDocument implements InkDocument {
   private inkPages: Map<number, InkPage> = new Map();
   private margins: Map<number, number> = new Map();
   private notes: StubHighlights = new StubHighlights();
+  private insertedPages: Map<string, InkPage> = new Map<string, InkPage>();
   private values: Map<string, string> = new Map();
   private fields: FormField[] = [];
   private extras: StubDocExtras = new StubDocExtras();
@@ -283,7 +372,7 @@ export class StubPdfDocument implements InkDocument {
 
   addAnnotation(kind: string, page: number | null | undefined, rects: DocRect[], cfi: string | null | undefined,
     quote: string, color: string, note: string): Highlight {
-    return this.notes.add(page, rects, cfi, quote, color, note);
+    return this.notes.add(page, rects, cfi, quote, color, note, kind);
   }
 
   updateHighlight(id: string, color: string, note: string): void {
@@ -360,6 +449,46 @@ export class StubPdfDocument implements InkDocument {
 
   removeBookmark(id: string): void {
     this.extras.removeBookmark(id);
+  }
+
+  ownOutline(): OwnOutlineEntry[] {
+    return this.extras.ownOutline();
+  }
+
+  setOwnOutlineEntry(id: string | null, title: string, level: number, page: number | null, href: string | null): string {
+    return this.extras.setOwn(id, title, level, page, href);
+  }
+
+  removeOwnOutlineEntry(id: string): void {
+    this.extras.removeOwn(id);
+  }
+
+  insertPageAfter(page: number, paper: string): string {
+    return this.extras.insertAfter(page, this.pageCount());
+  }
+
+  readingOrder(): ReadingPage[] {
+    return this.extras.readingOrder(this.pageCount());
+  }
+
+  deleteInsertedPage(inkPage: string): void {
+    this.extras.deleteInserted(inkPage);
+  }
+
+  openInsertedPage(inkPage: string): InkPage {
+    if (!this.extras.inserted.some((x: StubInserted) => x.id === inkPage)) {
+      throw new Error(`no inserted page ${inkPage}`);
+    }
+    let page = this.insertedPages.get(inkPage);
+    if (page === undefined) {
+      page = this.makeInkPage();
+      this.insertedPages.set(inkPage, page);
+    }
+    return page;
+  }
+
+  setHighlightKind(id: string, kind: string): void {
+    this.notes.setKind(id, kind);
   }
 
   readingPage(): number | null | undefined {
@@ -627,6 +756,38 @@ export class StubEpubDocument implements InkDocument {
 
   removeBookmark(id: string): void {
     this.extras.removeBookmark(id);
+  }
+
+  ownOutline(): OwnOutlineEntry[] {
+    return this.extras.ownOutline();
+  }
+
+  setOwnOutlineEntry(id: string | null, title: string, level: number, page: number | null, href: string | null): string {
+    return this.extras.setOwn(id, title, level, page, href);
+  }
+
+  removeOwnOutlineEntry(id: string): void {
+    this.extras.removeOwn(id);
+  }
+
+  insertPageAfter(page: number, paper: string): string {
+    return this.extras.insertAfter(page, this.pageCount());
+  }
+
+  readingOrder(): ReadingPage[] {
+    return this.extras.readingOrder(this.pageCount());
+  }
+
+  deleteInsertedPage(inkPage: string): void {
+    this.extras.deleteInserted(inkPage);
+  }
+
+  openInsertedPage(inkPage: string): InkPage {
+    throw new Error('An ePub has no inserted pages');
+  }
+
+  setHighlightKind(id: string, kind: string): void {
+    this.notes.setKind(id, kind);
   }
 
   readingPage(): number | null | undefined {

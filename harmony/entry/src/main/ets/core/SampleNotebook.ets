@@ -70,6 +70,30 @@ export function isNewLibrary(names: string[]): boolean {
   return names.every((n: string) => n.startsWith('.') && n !== '.inkstead');
 }
 
+/**
+ * The bundled sample for `languageTag` as the `inkstead-sample` JSON the core's
+ * `addSampleNotebook` takes ("Add the Welcome notebook again", flow 8); undefined when it is
+ * missing or not a sample.
+ */
+export function sampleJson(context: common.Context, languageTag: string): string | undefined {
+  try {
+    const bytes = context.resourceManager.getRawFileContentSync(`sample/${sampleLanguage(languageTag)}.json`);
+    const json = util.TextDecoder.create('utf-8', { ignoreBOM: true }).decodeToString(bytes);
+    return isSampleJson(json) ? json : undefined;
+  } catch (e) {
+    return undefined;
+  }
+}
+
+/** True for the text of an `inkstead-sample` bundle. */
+export function isSampleJson(json: string): boolean {
+  try {
+    return (JSON.parse(json) as SampleBundle).format === 'inkstead-sample';
+  } catch (e) {
+    return false;
+  }
+}
+
 /** Writes the sample into `root` when it is a new library; returns the folder name or ''. */
 export function installSampleNotebook(context: common.Context, root: string, languageTag: string): string {
   try {

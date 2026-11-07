@@ -131,6 +131,7 @@ export class StubStudy {
   ];
   private rated: Map<string, number> = new Map<string, number>();
   private suspended: Set<string> = new Set<string>();
+  private starred: Set<string> = new Set<string>();
   private ratings: StubRating[] = [];
   private pageMarks: PageCardMark[] = [];
   private results: QuizResult[] = [];
@@ -247,7 +248,8 @@ export class StubStudy {
       ratings: this.ratings.filter((r: StubRating) => r.card === card).length,
       lapses: 0,
       suspended: this.suspended.has(card),
-      buriedUntilMs: null
+      buriedUntilMs: null,
+      starred: this.starred.has(card)
     };
   }
 
@@ -271,6 +273,14 @@ export class StubStudy {
       this.suspended.add(card);
     } else {
       this.suspended.delete(card);
+    }
+  }
+
+  studyStar(card: string, starred: boolean, nowMs: number): void {
+    if (starred) {
+      this.starred.add(card);
+    } else {
+      this.starred.delete(card);
     }
   }
 

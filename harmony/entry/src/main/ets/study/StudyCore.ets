@@ -106,7 +106,8 @@ function normState(s: CardStateInfo): CardStateInfo {
     ratings: Number(s.ratings),
     lapses: Number(s.lapses),
     suspended: s.suspended === true,
-    buriedUntilMs: optNum(s.buriedUntilMs)
+    buriedUntilMs: optNum(s.buriedUntilMs),
+    starred: s.starred === true
   };
 }
 
@@ -357,6 +358,14 @@ export class Study {
 
   suspend(card: string, suspend: boolean, nowMs: number): void {
     this.lib.studySuspend(card, suspend, nowMs);
+  }
+
+  /**
+   * Puts the star on a card or takes it off (flow 6, Review A1): a star or unstar event in the
+   * review history, so it syncs; when the card comes back is not changed.
+   */
+  star(card: string, starred: boolean, nowMs: number): void {
+    this.lib.studyStar(card, starred, nowMs);
   }
 
   bury(card: string, nowMs: number): void {

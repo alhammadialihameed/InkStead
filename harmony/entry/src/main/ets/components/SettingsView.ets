@@ -41,7 +41,9 @@ import { StudyReminder } from '../study/StudyReminder';
 import { DEFAULT_REMINDER_TIME, reminderParts, seenDay, TEXT_SCALES } from '../common/SettingsChoices';
 import { SeenTip, TipId } from '../common/Onboarding';
 import { restoreKnowledgeDefaults } from '../knowledge/KnowledgeSettingsSection';
-import { appLibrary } from '../core/CoreBridge';
+import { appLibrary, isNativeLibrary } from '../core/CoreBridge';
+import { sampleJson } from '../core/SampleNotebook';
+import { bumpLibrary } from '../common/Breakpoints';
 import { AudioPrefs } from '../audio/AudioPrefs';
 import { SpeechKeys } from '../speech/SpeechCenter';
 import { DeviceStore } from '../knowledge/DeviceStore';
@@ -829,6 +831,14 @@ export struct SettingsView {
       .width('100%')
       .backgroundColor(this.groupBackground('welcome'))
       .id('welcome')
+      Divider().color(this.c().outline)
+      // Flow 8: the sample notebook of the first run, as a new copy.
+      Column() {
+        this.welcomeNotebookRow()
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('welcomeNotebook'))
+      .id('welcomeNotebook')
     }
     .width('100%')
     .borderRadius(Radius.l)
@@ -1555,6 +1565,52 @@ export struct SettingsView {
       DeviceSettings.setWritingHand(value);
     })
     .id('writingHand-' + value)
+  }
+
+  /**
+   * "Add the Welcome notebook again" (flow 8, General): the core writes the sample the app bundles
+   * for the first run, in the app's language, into the top of the library as a new copy
+   * ("Welcome to Inkstead (2)"); the library lists it at once. Dimmed without the core.
+   */
+  @Builder
+  welcomeNotebookRow() {
+    Row() {
+      Column({ space: 2 }) {
+        Text($r('app.string.settings_welcome_notebook'))
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurface)
+        Text($r('app.string.settings_welcome_notebook_detail'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      InkIcon({ path: IconPaths.plus, iconSize: 18, color: this.c().onSurfaceMuted })
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+    .opacity(isNativeLibrary() ? 1 : 0.5)
+    .enabled(isNativeLibrary())
+    .accessibilityGroup(true)
+    .onClick(() => this.addWelcomeNotebook())
+    .id('settingsWelcomeNotebook')
+  }
+
+  private addWelcomeNotebook(): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    const json = sampleJson(context, AppSettings.languageTag());
+    if (json === undefined) {
+      this.toast($r('app.string.settings_welcome_notebook_failed'));
+      return;
+    }
+    try {
+      const item = appLibrary(context).addSampleNotebook('', json);
+      bumpLibrary();
+      this.toast($r('app.string.settings_welcome_notebook_added', item.name));
+    } catch (e) {
+      this.toast($r('app.string.settings_welcome_notebook_failed'));
+    }
   }
 
   private toast(message: Resource): void {

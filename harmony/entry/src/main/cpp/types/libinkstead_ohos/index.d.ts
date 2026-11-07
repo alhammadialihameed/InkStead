@@ -128,6 +128,8 @@ export interface InkLibrary {
   moveItem(path: string, newParent: string): LibraryItem;
   /** Copies the file; unique name on a clash. */
   importFile(sourcePath: string, parent: string): LibraryItem;
+  /** "Add the Welcome notebook again": the bundled `inkstead-sample` JSON becomes a notebook in `parent`, with fresh ids and a free name. */
+  addSampleNotebook(parent: string, sampleJson: string): LibraryItem;
   trashItem(path: string): TrashEntry;
   listTrash(): TrashEntry[];
   /** Back to the original folder, or the root when that is gone. */
@@ -384,6 +386,10 @@ export interface SyncStatus {
   transports?: Transport[] | null;
   /** M2b part 2: devices of this library connected over the local network. */
   lanPeers?: number | null;
+  /** The device whose change arrived last ("Last change from …"), as in `DeviceInfo.id`; null until one arrived. */
+  lastChangeDevice?: string | null;
+  /** When that change arrived, Unix ms; 0 when never. */
+  lastChangeMs?: number | null;
 }
 
 export interface DeviceInfo {
@@ -493,6 +499,8 @@ export interface InkPage {
   prepareForSearch(input: RecognizerInput, settings: RecognizeSettings): TextRecognition | null;
   /** The stored result ("Show recognized text"), or null. */
   recognizedText(ignoreMarks: boolean): RecognizedText | null;
+  /** "Correct" under "Read as": `text` for the word written with `strokes`; empty takes it off. Null when the page was never read or no word has those strokes. */
+  correctRecognizedWord(strokes: string[], text: string): RecognizedText | null;
 }
 
 // M2: library tree, trash, Markdown notes, index and search. Items are addressed by their path
@@ -854,6 +862,8 @@ export interface Highlight {
   color: string;
   note: string;
   createdMs: number;
+  /** 'highlight', 'underline', 'strikethrough' or 'note' (flow 4, Mark A1 and A2). Missing from older cores. */
+  kind?: string | null;
 }
 
 /** One line of text in reading order. */
@@ -897,6 +907,24 @@ export interface EpubLocation {
  * accepts an ArrayBuffer or a number array, in case the binding maps Vec<u8> differently.
  */
 export type CoreBytes = Uint8Array;
+
+/** A heading of the reader's own outline ("Your outline", flow 4 Nav A1). */
+export interface OwnOutlineEntry {
+  id: string;
+  title: string;
+  /** 1 to 6. */
+  level: number;
+  page: number | null;
+  href: string | null;
+  createdMs: number;
+}
+
+/** A page in reading order: a PDF page, or a page inserted after one ("Insert page after"). */
+export interface ReadingPage {
+  /** The PDF page, from 0; null for an inserted page. */
+  pdfPage: number | null;
+  inkPage: string | null;
+}
 
 export interface DocBookmark {
   id: string;
@@ -949,6 +977,20 @@ export interface InkDocument {
   /** Returns the bookmark's id. */
   addBookmark(page: number | null | undefined, href: string | null | undefined, title: string): string;
   removeBookmark(id: string): void;
+  /** "Your outline": the reader's own headings, in page order. */
+  ownOutline(): OwnOutlineEntry[];
+  /** Adds a heading of your own (`id` null) or changes one; returns its id. */
+  setOwnOutlineEntry(id: string | null, title: string, level: number, page: number | null, href: string | null): string;
+  removeOwnOutlineEntry(id: string): void;
+  /** "Insert page after": a page of your own after PDF page `page` (from 0); `paper` is `blank`, `lined`, `dotted` or `grid`. Returns its ink page id. */
+  insertPageAfter(page: number, paper: string): string;
+  /** PDF pages and inserted pages in reading order. */
+  readingOrder(): ReadingPage[];
+  deleteInsertedPage(inkPage: string): void;
+  /** The ink of an inserted page, to write on like a PDF page's ink. */
+  openInsertedPage(inkPage: string): InkPage;
+  /** Mark A2: `kind` is 'highlight', 'underline' or 'strikethrough'. */
+  setHighlightKind(id: string, kind: string): void;
   epubPosition(): EpubLocation | null | undefined;
   setEpubPosition(loc: EpubLocation): void;
   readingPage(): number | null | undefined;
@@ -3161,6 +3203,8 @@ export interface CardStateInfo {
   lapses: number;
   suspended: boolean;
   buriedUntilMs: number | null;
+  /** Marked with the star in review (flow 6, Review A1); the schedule is not touched. Missing from older cores. */
+  starred?: boolean | null;
 }
 
 export interface StudySummary {
@@ -3251,6 +3295,8 @@ export interface InkLibrary {
   /** Takes back this device's last rating; returns its card. */
   studyUndo(nowMs: number): string | null;
   studySuspend(card: string, suspend: boolean, nowMs: number): void;
+  /** Marks a card with the star (or takes it off); the schedule is not touched. */
+  studyStar(card: string, starred: boolean, nowMs: number): void;
   /** Hides the card until the next study day. */
   studyBury(card: string, nowMs: number): void;
   studyReset(card: string, nowMs: number): void;

@@ -40,6 +40,10 @@ export class SyncView {
   /** Active now, normalized: 'server', 'lan', 'onedrive', 'dropbox', 'googledrive' (see LanModel). */
   transports: string[] = [];
   lanPeers: number = 0;
+  /** The device whose change arrived last (flow 7, Status A2), as in DeviceInfo.id; '' until one arrived. */
+  lastChangeDevice: string = '';
+  /** When that change arrived, Unix ms; 0 when never. */
+  lastChangeMs: number = 0;
 
   static unavailable(): SyncView {
     const v = new SyncView();
@@ -59,6 +63,9 @@ export class SyncView {
     v.transports = transportsFrom(s.transports);
     const peers = s.lanPeers;
     v.lanPeers = peers === undefined || peers === null ? 0 : Number(peers);
+    v.lastChangeDevice = text(s.lastChangeDevice);
+    const changeMs = s.lastChangeMs;
+    v.lastChangeMs = changeMs === undefined || changeMs === null ? 0 : Number(changeMs);
     return v;
   }
 
@@ -71,6 +78,19 @@ export class SyncView {
   isOn(): boolean {
     return this.state !== 'off' && this.state !== 'unavailable';
   }
+}
+
+/**
+ * "Last change from Galaxy Tab, 2 min ago" (flow 7, Status A2): the other device whose change
+ * arrived last, found in the device list by its id. Undefined with sync off, until a change
+ * arrived, for this device, for a device the list does not know (a removed one) and for one
+ * without a name; the card then keeps "Last sync".
+ */
+export function lastChangeFrom(v: SyncView, devices: DeviceInfo[]): DeviceInfo | undefined {
+  if (!v.isOn() || v.lastChangeMs <= 0 || v.lastChangeDevice.length === 0) {
+    return undefined;
+  }
+  return devices.find((d: DeviceInfo) => d.id === v.lastChangeDevice && !d.thisDevice && d.name.trim().length > 0);
 }
 
 /**

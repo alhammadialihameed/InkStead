@@ -1,0 +1,33 @@
+{
+  "plural": [
+    {
+      "name": "cg_cards",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "%d بطاقة"
+        },
+        {
+          "quantity": "one",
+          "value": "بطاقة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "بطاقتان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d بطاقات"
+        },
+        {
+          "quantity": "many",
+          "value": "%d بطاقة"
+        },
+        {
+          "quantity": "other",
+          "value": "%d بطاقة"
+        }
+      ]
+    }
+  ]
+}
