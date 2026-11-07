@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "sync_last_change_from",
+      "value": "Last change from %1$s, %2$s"
+    },
+    {
+      "name": "study_star",
+      "value": "Star"
+    },
+    {
+      "name": "study_starred",
+      "value": "Starred"
+    },
+    {
+      "name": "study_star_on",
+      "value": "Card starred"
+    },
+    {
+      "name": "study_star_off",
+      "value": "Star taken off"
+    }
+  ]
+}

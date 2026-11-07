@@ -4494,6 +4494,10 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     this.studyStub.studySuspend(card, suspend, nowMs);
   }
 
+  studyStar(card: string, starred: boolean, nowMs: number): void {
+    this.studyStub.studyStar(card, starred, nowMs);
+  }
+
   studyBury(card: string, nowMs: number): void {
     this.studyStub.studyBury(card, nowMs);
   }

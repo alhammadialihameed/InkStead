@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "sync_last_change_from",
+      "value": "آخر تغيير من %1$s، %2$s"
+    },
+    {
+      "name": "study_star",
+      "value": "نجمة"
+    },
+    {
+      "name": "study_starred",
+      "value": "عليها نجمة"
+    },
+    {
+      "name": "study_star_on",
+      "value": "أُضيفت نجمة إلى البطاقة"
+    },
+    {
+      "name": "study_star_off",
+      "value": "أُزيلت النجمة"
+    }
+  ]
+}

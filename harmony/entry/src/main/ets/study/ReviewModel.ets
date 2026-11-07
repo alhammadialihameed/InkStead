@@ -13,7 +13,6 @@ export class StudyRequest {
   practice: boolean;
   /** Practice these cards (the summary's "Review the cards you missed"), not the deck's. */
   cards: StudyCard[] | undefined;
-
   constructor(deck: string, title: string, practice: boolean, cards: StudyCard[] | undefined = undefined) {
     this.deck = deck;
     this.title = title;
@@ -99,6 +98,12 @@ export class ReviewModel {
       }
       this.card = c;
       this.previews = [];
+      // Practice rates nothing, but the star still shows and works.
+      try {
+        this.state = this.study.cardState(c.id, now);
+      } catch (e) {
+        this.state = undefined;
+      }
       this.shownAt = now;
       return;
     }
@@ -184,6 +189,40 @@ export class ReviewModel {
       this.failed = errorText(e);
     }
     this.next();
+  }
+
+  /** The card on screen carries the star (flow 6, Review A1). */
+  starred(): boolean {
+    return this.state !== undefined && this.state.starred === true;
+  }
+
+  /**
+   * The star on the card on screen, or off again. It goes into the review history and syncs; when
+   * the card comes back is not changed. Returns the new value, or undefined when it failed.
+   */
+  toggleStar(): boolean | undefined {
+    const c = this.card;
+    if (c === undefined) {
+      return undefined;
+    }
+    const on = !this.starred();
+    try {
+      this.study.star(c.id, on, this.now());
+    } catch (e) {
+      this.failed = errorText(e);
+      return undefined;
+    }
+    const base: CardStateInfo = this.state !== undefined ? this.state : {
+      phase: 'new', step: 0, stability: null, difficulty: null, dueMs: 0, lastMs: null, ratings: 0, lapses: 0,
+      suspended: false, buriedUntilMs: null
+    };
+    const next: CardStateInfo = {
+      phase: base.phase, step: base.step, stability: base.stability, difficulty: base.difficulty, dueMs: base.dueMs,
+      lastMs: base.lastMs, ratings: base.ratings, lapses: base.lapses, suspended: base.suspended,
+      buriedUntilMs: base.buriedUntilMs, starred: on
+    };
+    this.state = next;
+    return on;
   }
 
   suspendCard(): void {

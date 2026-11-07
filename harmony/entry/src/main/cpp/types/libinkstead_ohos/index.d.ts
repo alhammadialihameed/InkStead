@@ -384,6 +384,10 @@ export interface SyncStatus {
   transports?: Transport[] | null;
   /** M2b part 2: devices of this library connected over the local network. */
   lanPeers?: number | null;
+  /** The device whose change arrived last ("Last change from …"), as in `DeviceInfo.id`; null until one arrived. */
+  lastChangeDevice?: string | null;
+  /** When that change arrived, Unix ms; 0 when never. */
+  lastChangeMs?: number | null;
 }
 
 export interface DeviceInfo {
@@ -3161,6 +3165,8 @@ export interface CardStateInfo {
   lapses: number;
   suspended: boolean;
   buriedUntilMs: number | null;
+  /** Marked with the star in review (flow 6, Review A1); the schedule is not touched. Missing from older cores. */
+  starred?: boolean | null;
 }
 
 export interface StudySummary {
@@ -3251,6 +3257,8 @@ export interface InkLibrary {
   /** Takes back this device's last rating; returns its card. */
   studyUndo(nowMs: number): string | null;
   studySuspend(card: string, suspend: boolean, nowMs: number): void;
+  /** Marks a card with the star (or takes it off); the schedule is not touched. */
+  studyStar(card: string, starred: boolean, nowMs: number): void;
   /** Hides the card until the next study day. */
   studyBury(card: string, nowMs: number): void;
   studyReset(card: string, nowMs: number): void;

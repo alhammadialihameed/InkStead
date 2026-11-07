@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "sync_last_change_from",
+      "value": "Laatste wijziging van %1$s, %2$s"
+    },
+    {
+      "name": "study_star",
+      "value": "Ster"
+    },
+    {
+      "name": "study_starred",
+      "value": "Met ster"
+    },
+    {
+      "name": "study_star_on",
+      "value": "Kaart heeft een ster"
+    },
+    {
+      "name": "study_star_off",
+      "value": "Ster weggehaald"
+    }
+  ]
+}

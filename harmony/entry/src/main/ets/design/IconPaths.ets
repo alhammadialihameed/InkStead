@@ -50,6 +50,8 @@ export class IconPaths {
   static readonly chevronRight: string = 'M 9.5 5.5 L 16 12 L 9.5 18.5';
   // stand-in
   static readonly bookmark: string = 'M 7 3.5 L 17 3.5 L 17 20.5 L 12 16.5 L 7 20.5 Z';
+  /** The flashcard star (flow 6, Review A1); filled with InkIcon's fillColor when on. */
+  static readonly star: string = 'M 12 3.6 L 14.6 8.9 L 20.4 9.75 L 16.2 13.85 L 17.2 19.65 L 12 16.9 L 6.8 19.65 L 7.8 13.85 L 3.6 9.75 L 9.4 8.9 Z';
   // stand-in
   static readonly pages: string = 'M 4.5 4.5 L 10.5 4.5 L 10.5 10.5 L 4.5 10.5 Z M 13.5 4.5 L 19.5 4.5 L 19.5 10.5 L 13.5 10.5 Z M 4.5 13.5 L 10.5 13.5 L 10.5 19.5 L 4.5 19.5 Z M 13.5 13.5 L 19.5 13.5 L 19.5 19.5 L 13.5 19.5 Z';
   // stand-in
