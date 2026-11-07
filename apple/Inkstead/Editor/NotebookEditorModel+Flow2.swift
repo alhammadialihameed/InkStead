@@ -147,9 +147,12 @@ extension NotebookEditorModel {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let backend = library as? SourceSearchBackend else { return [] }
         let path = notebookPath
+        let libraryBox = UncheckedSendable(library)
         return await Task.detached {
             // The notebook's own name is no hit inside it.
-            ((try? backend.searchIn(path, query: text, limit: 200).hits) ?? []).filter { $0.source != .title }
+            let hits = ((try? backend.searchIn(path, query: text, limit: 200).hits) ?? []).filter { $0.source != .title }
+            // Words on its scans: on the page that carries them, boxed.
+            return NotebookPictureReader.place(hits, library: libraryBox.value)
         }.value
     }
 

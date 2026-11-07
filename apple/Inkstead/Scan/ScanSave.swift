@@ -67,7 +67,6 @@ struct ScanSavePlan: Equatable {
 
     /// Whether the saved scan is a PDF the core can recognize.
     var makesPDF: Bool { destination != .notebook }
-
     /// The embed that goes into the note.
     static func embed(_ fileName: String) -> String { "![[\(fileName)]]" }
 
@@ -131,47 +130,60 @@ enum ScanSaver {
 
     /// Saves the scan as the plan says. Slow: call off the main thread.
     static func save(_ pages: [ScanPage], plan: ScanSavePlan, library: LibraryBackend) throws -> ScanSaved {
+        try saveWithPictures(pages, plan: plan, library: library).saved
+    }
+
+    /// Saves the scan; for notebook pages also the pictures they carry
+    /// (`assets/<file>`, in page order), to recognize. Slow: call off the
+    /// main thread.
+    static func saveWithPictures(_ pages: [ScanPage], plan: ScanSavePlan, library: LibraryBackend) throws -> (saved: ScanSaved, pictures: [String]) {
         let pictures = try finished(pages)
         switch plan.destination {
         case .pdf:
-            return .pdf(try importPDF(pdfData(pictures), named: plan.fileName, into: plan.folder, library: library))
+            return (.pdf(try importPDF(pdfData(pictures), named: plan.fileName, into: plan.folder, library: library)), [])
         case .attachment:
             guard let notePath = plan.notePath else { throw Failure.unreadable }
             let pdf = try importPDF(pdfData(pictures), named: plan.fileName, into: plan.targetFolder, library: library)
             let note = try library.openNote(notePath)
             try note.setText(ScanSavePlan.appending(ScanSavePlan.embed(pdf.fileName), to: note.text()))
             try note.save()
-            return .attachment(pdf: pdf, note: try library.item(notePath))
+            return (.attachment(pdf: pdf, note: try library.item(notePath)), [])
         case .notebook:
             if let target = plan.notebook {
-                let first = try addPages(pictures, to: target.id, after: target.after, library: library)
-                return .pages(notebookID: target.id, firstPageID: first)
+                let added = try addPages(pictures, to: target.id, after: target.after, library: library)
+                return (.pages(notebookID: target.id, firstPageID: added.first?.pageID), added.map(\.src))
             }
-            let entry = try library.createNotebook(in: plan.folder, title: ScanRules.fileName(plan.name))
+            var entry = try library.createNotebook(in: plan.folder, title: ScanRules.fileName(plan.name))
             guard let id = entry.notebookID else { throw Failure.noCanvas }
             let notebook = try library.openNotebook(id: id)
             // The new notebook's empty first page gives way to the scan.
             let blank = try notebook.pages().first
-            _ = try addPages(pictures, to: id, after: -1, library: library)
+            let added = try addPages(pictures, to: id, after: -1, library: library)
             if let blank { try notebook.deletePage(id: blank.id) }
-            return .notebook(entry, firstPage: 0)
+            // Its tile shows the first scanned page, as a scanned PDF's does:
+            // the scan itself as the cover (the core draws page covers
+            // without their pictures).
+            if let first = pictures.first, let covered = try? library.setNotebookCoverImage(entry.path, data: first.jpeg, ext: "jpg") {
+                entry = covered
+            }
+            return (.notebook(entry, firstPage: 0), added.map(\.src))
         }
     }
 
     /// Adds one page per picture after page `after` (-1: at the start),
     /// each with the picture over the whole page, locked, to write on.
-    /// Returns the first new page's id.
+    /// Returns the new pages with their pictures, in order.
     @discardableResult
-    static func addPages(_ pictures: [(jpeg: Data, size: CGSize)], to notebookID: String, after: Int, library: LibraryBackend) throws -> String? {
+    static func addPages(_ pictures: [(jpeg: Data, size: CGSize)], to notebookID: String, after: Int, library: LibraryBackend) throws -> [(pageID: String, src: String)] {
         let notebook = try library.openNotebook(id: notebookID)
         guard let canvas = notebook as? CanvasNotebookBackend else { throw Failure.noCanvas }
-        var firstID: String?
+        var added: [(pageID: String, src: String)] = []
         for (offset, picture) in pictures.enumerated() {
             let info = try notebook.addPage(at: after + 1 + offset, template: "blank")
-            firstID = firstID ?? info.id
             let page = try notebook.openPage(id: info.id)
             guard let canvasPage = page as? CanvasPageBackend else { throw Failure.noCanvas }
             let src = try canvas.addAsset(picture.jpeg, ext: "jpg")
+            added.append((info.id, src))
             let rect = fit(picture.size, in: info.size)
             let json = InkObject.json(type: "image", rect: rect, extra: [
                 "src": src, "alt": ScanL10n.tr("Scanned page"), "opacity": 1, "flipH": false, "flipV": false, "locked": true,
@@ -179,7 +191,7 @@ enum ScanSaver {
             _ = try canvasPage.addObject(json: json)
             try page.save()
         }
-        return firstID
+        return added
     }
 
     /// The picture over as much of the page as it can take, centred.
@@ -214,7 +226,26 @@ extension NotebookEditorModel {
         try? reloadPages()
         if let first { go(toPage: first) }
         if let message = ScanResult.notebookToast(saved, pages: count, title: title) {
-            toast = EditorToast(message: message)
+            toast = EditorToast(message: ScanResult.withReading(message, job: ScanPictureOCR.shared.job(for: notebookPath)))
         }
+    }
+
+    /// The scan's pictures are being read: says so when the notebook opens
+    /// (a notebook made from a scan in the library).
+    @MainActor
+    func sayScanReading() {
+        guard let job = ScanPictureOCR.shared.job(for: notebookPath), job.done < job.total,
+              !ScanPictureOCR.shared.isAnnouncedElsewhere(notebookPath) else { return }
+        toast = EditorToast(message: ScanResult.readingToast(pages: job.total - job.done))
+    }
+
+    /// The scan's pictures were read: says so, and finds their words if
+    /// the find bar is open.
+    @MainActor
+    func scanRead(_ note: Notification) {
+        guard let path = note.userInfo?["path"] as? String, path == notebookPath,
+              let pages = note.userInfo?["pages"] as? Int else { return }
+        if note.userInfo?["announced"] as? Bool != true { toast = EditorToast(message: ScanResult.readToast(pages: pages)) }
+        if find.isOpen, !find.query.isEmpty { Task { await runFind() } }
     }
 }

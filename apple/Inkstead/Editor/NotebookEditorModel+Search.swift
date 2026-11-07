@@ -22,7 +22,7 @@ extension NotebookEditorModel {
         // the one that is on ringed.
         if find.isOpen {
             let here = findInkHits.filter { hit in
-                hit.source == .handwriting
+                (hit.source == .handwriting || hit.source == .scan)
                     && NotebookFind.pageIndex(hit, pageIDs: findPageIDs).map { pages[$0].id } == currentPage?.id
             }
             let current = findCurrent.map { hit in here.contains(hit) ? hit.boxes.map(\.rect) : [] } ?? []

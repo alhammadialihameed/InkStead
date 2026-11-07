@@ -2132,6 +2132,89 @@
         }
       }
     },
+    "Recognizing text on %lld pages…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "لا صفحات للتعرّف على نصها"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "جارٍ التعرّف على النص في صفحة واحدة…"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "جارٍ التعرّف على النص في صفحتين…"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "جارٍ التعرّف على النص في %lld صفحات…"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "جارٍ التعرّف على النص في %lld صفحة…"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "جارٍ التعرّف على النص في %lld صفحة…"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Recognizing text on %lld page…"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Recognizing text on %lld pages…"
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tekst herkennen op %lld pagina…"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tekst herkennen op %lld pagina's…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Recognizing text · page %lld of %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2560,6 +2643,29 @@
         }
       }
     },
+    "Search finds the printed words. Runs on this tablet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجد البحث الكلمات المطبوعة. يعمل على هذا الجهاز اللوحي."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search finds the printed words. Runs on this tablet."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoeken vindt de gedrukte woorden. Werkt op deze tablet."
+          }
+        }
+      }
+    },
     "Text recognized on %lld pages. Search and selection work now." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2636,6 +2742,89 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Tekst herkend op %lld pagina's. Zoeken en selecteren werken nu."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Text recognized on %lld scanned pages. Search finds it now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "لم يُتعرّف على نص في الصفحات الممسوحة."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تُعرّف على النص في صفحة ممسوحة واحدة. يجده البحث الآن."
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تُعرّف على النص في صفحتين ممسوحتين. يجده البحث الآن."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تُعرّف على النص في %lld صفحات ممسوحة. يجده البحث الآن."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تُعرّف على النص في %lld صفحة ممسوحة. يجده البحث الآن."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تُعرّف على النص في %lld صفحة ممسوحة. يجده البحث الآن."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Text recognized on %lld scanned page. Search finds it now."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Text recognized on %lld scanned pages. Search finds it now."
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tekst herkend op %lld gescande pagina. Zoeken vindt hem nu."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tekst herkend op %lld gescande pagina's. Zoeken vindt hem nu."
                 }
               }
             }
