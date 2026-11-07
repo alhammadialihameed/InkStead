@@ -443,3 +443,21 @@ fn notes_save_reload_and_merge() {
     assert!(lib.open_note(".inkstead/x.md").is_err());
     assert!(lib.open_note("missing.md").is_err());
 }
+
+#[test]
+fn the_welcome_notebook_can_be_added_again_to_an_open_library() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = inkstead_core::Library::open(dir.path()).unwrap();
+    let sample = include_str!("fixtures/sample-notebook.json");
+    let first = lib.add_sample_notebook("", sample).unwrap();
+    assert_eq!(first.path, "Welcome to Inkstead.ink");
+    let second = lib.add_sample_notebook("", sample).unwrap();
+    assert_eq!(second.path, "Welcome to Inkstead (2).ink");
+    let (a, b) = (first.notebook_id.unwrap(), second.notebook_id.unwrap());
+    assert_ne!(a, b, "each copy gets its own ids");
+    let book = lib
+        .open_notebook(&inkstead_core::NotebookId::parse(&b).unwrap())
+        .unwrap();
+    assert_eq!(book.page_ids().len(), 4);
+    assert!(lib.add_sample_notebook("", "{}").is_err());
+}

@@ -76,6 +76,20 @@ pub struct TextFile {
     pub lang: Vec<String>,
     pub ink_hash: String,
     pub words: Vec<Word>,
+    /// Words corrected by hand ("Correct" under "Read as"), by their
+    /// strokes. Kept when the page is recognized again and applied to the
+    /// word with the same strokes, so a correction lasts until that ink
+    /// changes.
+    #[serde(default, skip_serializing_if = "is_empty")]
+    pub fixes: Vec<Fix>,
+}
+
+/// A word corrected by hand.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Fix {
+    /// The word's stroke ids, sorted.
+    pub strokes: Vec<String>,
+    pub text: String,
 }
 
 impl TextFile {
@@ -87,7 +101,49 @@ impl TextFile {
             lang: lang.to_vec(),
             ink_hash,
             words: Vec::new(),
+            fixes: Vec::new(),
         }
+    }
+
+    /// Puts the corrected words in place of what was recognized.
+    pub fn apply_fixes(&mut self) {
+        for fix in &self.fixes {
+            for w in &mut self.words {
+                let mut ids = w.strokes.clone();
+                ids.sort();
+                if !ids.is_empty() && ids == fix.strokes {
+                    w.text = fix.text.clone();
+                    w.alt.clear();
+                    w.conf = 1.0;
+                }
+            }
+        }
+    }
+
+    /// Corrects the word written with `strokes`. An empty `text` takes the
+    /// correction off. Returns false when no word has those strokes.
+    pub fn correct(&mut self, strokes: &[String], text: &str) -> bool {
+        let mut ids = strokes.to_vec();
+        ids.sort();
+        ids.dedup();
+        let known = self.words.iter().any(|w| {
+            let mut w_ids = w.strokes.clone();
+            w_ids.sort();
+            w_ids == ids
+        });
+        if ids.is_empty() || !known {
+            return false;
+        }
+        self.fixes.retain(|f| f.strokes != ids);
+        let text = text.trim();
+        if !text.is_empty() {
+            self.fixes.push(Fix {
+                strokes: ids,
+                text: text.to_owned(),
+            });
+        }
+        self.apply_fixes();
+        true
     }
 
     pub fn plain_text(&self) -> String {
@@ -135,7 +191,16 @@ pub fn read_text(path: &Path) -> Result<Option<TextFile>> {
 }
 
 /// Writes `file` when it changed. Returns whether it wrote.
+/// Corrections stored in the file before are kept and applied, so a new
+/// recognition result does not undo them.
 pub fn write_text(path: &Path, file: &TextFile) -> Result<bool> {
+    let mut file = file.clone();
+    if file.fixes.is_empty()
+        && let Ok(Some(old)) = read_text(path)
+    {
+        file.fixes = old.fixes;
+    }
+    file.apply_fixes();
     write_if_changed(path, file.to_json().as_bytes())
 }
 
