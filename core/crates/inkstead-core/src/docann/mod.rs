@@ -452,6 +452,19 @@ impl AnnDoc {
         true
     }
 
+    /// Changes the kind of an annotation; false when there is none.
+    pub(crate) fn set_annotation_kind(&self, id: &str, kind: AnnKind, now: i64) -> bool {
+        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+        let Some(Out::YMap(m)) = self.annotations.get(&txn, id) else {
+            return false;
+        };
+        if get_str(&m, &txn, "kind").as_deref() != Some(kind.as_str()) {
+            m.insert(&mut txn, "kind", any_string(kind.as_str()));
+            m.insert(&mut txn, "modified", Any::from(now));
+        }
+        true
+    }
+
     pub(crate) fn delete_annotation(&self, id: &str) -> bool {
         let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
         self.annotations.remove(&mut txn, id).is_some()

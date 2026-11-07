@@ -965,6 +965,21 @@ impl Document {
         out.into_iter().map(|(_, r)| r).collect()
     }
 
+    /// The ink of an inserted page, to write on it like any PDF page's ink.
+    /// Only pages made by `insert_page_after`.
+    pub fn inserted_ink_page(&self, id: &PageId) -> Result<(Arc<Mutex<Notebook>>, PageId)> {
+        let book = self.ink_notebook()?;
+        let is_extra = lock(&book).pages().iter().any(|p| {
+            p.id == *id
+                && p.deleted_at.is_none()
+                && p.extra.get("extra-page").and_then(Value::as_bool) == Some(true)
+        });
+        if !is_extra {
+            return Err(Error::InvalidArgument(format!("{id} is not an inserted page")));
+        }
+        Ok((book, id.clone()))
+    }
+
     /// Removes an inserted page; PDF pages cannot be removed here.
     pub fn delete_inserted_page(&self, id: &PageId) -> Result<()> {
         let book = self.ink_notebook()?;
@@ -1163,6 +1178,25 @@ impl Document {
         if !found {
             return Err(Error::NotFound(format!("highlight {id}")));
         }
+        self.changed()
+    }
+
+    /// Turns a highlight into an underline or a strikethrough, or back.
+    /// Notes keep their kind.
+    pub fn set_highlight_kind(&self, id: &str, kind: AnnKind) -> Result<()> {
+        if kind == AnnKind::Note {
+            return Err(Error::InvalidArgument("a mark cannot become a note".into()));
+        }
+        let ann = lock(&self.ann);
+        match ann.annotations().iter().find(|a| a.id == id) {
+            None => return Err(Error::NotFound(format!("highlight {id}"))),
+            Some(a) if a.kind == AnnKind::Note => {
+                return Err(Error::InvalidArgument("a note cannot become a mark".into()));
+            }
+            Some(_) => {}
+        }
+        ann.set_annotation_kind(id, kind, now_ms());
+        drop(ann);
         self.changed()
     }
 

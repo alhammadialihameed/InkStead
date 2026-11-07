@@ -72,6 +72,8 @@ impl From<DocRect> for doc::DocRect {
 #[napi(object)]
 pub struct Highlight {
     pub id: String,
+    /// `highlight`, `underline`, `strikethrough` or `note`.
+    pub kind: String,
     pub page: Option<u32>,
     pub rects: Vec<DocRect>,
     pub cfi: Option<String>,
@@ -85,6 +87,7 @@ impl From<doc::Highlight> for Highlight {
     fn from(h: doc::Highlight) -> Self {
         Highlight {
             id: h.id,
+            kind: h.kind.as_str().to_owned(),
             page: h.page,
             rects: h.rects.into_iter().map(Into::into).collect(),
             cfi: h.cfi,
@@ -423,6 +426,14 @@ impl InkDocument {
             .map_err(to_js_error)
     }
 
+    /// Turns a highlight into `underline` or `strikethrough`, or back to `highlight`.
+    #[napi]
+    pub fn set_highlight_kind(&self, id: String, kind: String) -> Result<()> {
+        self.inner
+            .set_highlight_kind(&id, core::docann::AnnKind::parse(&kind))
+            .map_err(to_js_error)
+    }
+
     #[napi]
     pub fn delete_highlight(&self, id: String) -> Result<()> {
         self.inner.delete_highlight(&id).map_err(to_js_error)
@@ -576,6 +587,15 @@ impl InkDocument {
                 ink_page: r.ink_page.map(|p| p.as_str().to_owned()),
             })
             .collect()
+    }
+
+    /// The ink of a page made by `insertPageAfter`, to write on it.
+    #[napi]
+    pub fn open_inserted_page(&self, ink_page: String) -> Result<InkPage> {
+        let id = core::PageId::parse(&ink_page)
+            .map_err(|e| to_js_error(core::Error::InvalidArgument(e.to_string())))?;
+        let (book, id) = self.inner.inserted_ink_page(&id).map_err(to_js_error)?;
+        InkPage::for_document(id, book)
     }
 
     #[napi]

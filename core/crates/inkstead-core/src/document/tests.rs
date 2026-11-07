@@ -620,6 +620,16 @@ fn reads_an_epub() {
     assert_eq!(h.quote, "double layer");
     assert_eq!(h.cfi.as_deref(), Some(locator));
     assert_eq!(h.page, None);
+    // A mark changes kind; it never becomes a note.
+    doc.set_highlight_kind(&h.id, AnnKind::Underline).unwrap();
+    let kind_of = |id: &str| doc.highlights().into_iter().find(|x| x.id == id).unwrap().kind;
+    assert_eq!(kind_of(&h.id), AnnKind::Underline);
+    doc.set_highlight_kind(&h.id, AnnKind::Strikethrough).unwrap();
+    assert_eq!(kind_of(&h.id), AnnKind::Strikethrough);
+    assert!(doc.set_highlight_kind(&h.id, AnnKind::Note).is_err());
+    assert!(doc.set_highlight_kind("nope", AnnKind::Underline).is_err());
+    doc.set_highlight_kind(&h.id, AnnKind::Highlight).unwrap();
+    assert_eq!(kind_of(&h.id), AnnKind::Highlight);
     // Readium's context runs to whole paragraphs; the anchor keeps 32
     // characters of it on one line.
     let long = r#"{"href":"/OEBPS/text/ch2.xhtml","locations":{"progression":0.6},"text":{"highlight":"membrane","before":"A long first sentence about cells.\n\n  Then the  cell ","after":" keeps its contents together,\nand lets some things in and out."}}"#;
@@ -1530,6 +1540,12 @@ fn your_outline_and_inserted_pages() {
     assert_eq!(order[2].ink_page.as_ref(), Some(&b));
     assert_eq!((order[1].pdf_page, order[3].pdf_page), (None, Some(1)));
     assert!(doc.insert_page_after(pages, "lined").is_err());
+    // Its ink opens like a PDF page's, and only for inserted pages.
+    let (book, id) = doc.inserted_ink_page(&b).unwrap();
+    assert_eq!(id, b);
+    assert!(lock(&book).pages().iter().any(|p| p.id == b));
+    let (_, pdf0) = doc.ink_page(0).unwrap();
+    assert!(doc.inserted_ink_page(&pdf0).is_err(), "a PDF page's ink is not inserted");
     doc.delete_inserted_page(&a).unwrap();
     assert_eq!(doc.reading_order().len() as u32, pages + 1);
     let (_, pdf_ink) = doc.ink_page(0).unwrap();
