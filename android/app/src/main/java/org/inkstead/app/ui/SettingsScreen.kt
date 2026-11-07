@@ -5,6 +5,7 @@ package org.inkstead.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.Box
@@ -385,6 +386,10 @@ private fun GroupContent(
                 Column(mark(SettingsTarget.Welcome)) {
                     // UI-15: the first run again.
                     SettingsLinkRow(stringResource(R.string.settings_welcome_tour), links.welcome, "settingsWelcome")
+                }
+                HorizontalDivider(color = ink.outline)
+                Column(mark(SettingsTarget.WelcomeNotebook)) {
+                    WelcomeNotebookRow()
                 }
             }
             TipsSeenCard(settings.tips)
@@ -813,6 +818,60 @@ private tailrec fun android.content.Context.findFragmentActivity(): androidx.fra
     is androidx.fragment.app.FragmentActivity -> this
     is android.content.ContextWrapper -> baseContext.findFragmentActivity()
     else -> null
+}
+
+/**
+ * Flow 8, General: "Add the Welcome notebook again". The core writes the sample the app bundles for
+ * the first run, in the app's language, into the top of the library as a new copy ("Welcome to
+ * Inkstead (2)"); the library lists it at once. Dimmed without the core.
+ */
+@Composable
+private fun WelcomeNotebookRow() {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val repository = org.inkstead.app.editor.LocalInkRepository.current
+    val scope = rememberCoroutineScope()
+    val enabled = repository?.core?.isNative == true
+    var busy by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled && !busy, role = Role.Button) {
+                val repo = repository ?: return@clickable
+                busy = true
+                scope.launch {
+                    val language = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().get(0)?.language
+                        ?: java.util.Locale.getDefault().language
+                    val app = context.applicationContext
+                    val added = runCatching {
+                        repo.io {
+                            val json = org.inkstead.app.library.SampleNotebook.json(language) { lang ->
+                                runCatching { app.assets.open("sample/$lang.json").bufferedReader().use { it.readText() } }.getOrNull()
+                            } ?: error("No sample")
+                            addSampleNotebook("", json)
+                        }
+                    }
+                    busy = false
+                    added.onSuccess { item ->
+                        repo.changed()
+                        android.widget.Toast.makeText(context, context.getString(R.string.settings_welcome_notebook_added, item.name), android.widget.Toast.LENGTH_SHORT).show()
+                    }.onFailure {
+                        toast(context, R.string.settings_welcome_notebook_failed)
+                    }
+                }
+            }
+            .heightIn(min = Size.hitTarget)
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+            .testTag("settingsWelcomeNotebook"),
+    ) {
+        SettingTitle(
+            stringResource(R.string.settings_welcome_notebook),
+            Modifier.weight(1f).alpha(if (enabled) 1f else 0.5f),
+            detail = stringResource(R.string.settings_welcome_notebook_detail),
+        )
+        Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+    }
 }
 
 /** A white card that holds the rows of a section. */

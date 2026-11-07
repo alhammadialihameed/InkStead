@@ -58,4 +58,15 @@ class SampleNotebookTest {
         assertEquals(16, id.length)
         assertTrue(id.all { it in "0123456789ABCDEFGHJKMNPQRSTVWXYZ" })
     }
+
+    @Test
+    fun theWelcomeNotebookAgainPassesTheBundleOfTheAppLanguage() {
+        // "Add the Welcome notebook again" hands the core the bundle as it is.
+        assertEquals(bundle("nl"), SampleNotebook.json("nl", ::bundle))
+        assertEquals(bundle("en"), SampleNotebook.json("fr", ::bundle))
+        assertTrue(JSONObject(SampleNotebook.json("ar", ::bundle)!!).getString("folder").isNotEmpty())
+        assertNull(SampleNotebook.json("en") { null })
+        assertNull(SampleNotebook.json("en") { "{\"format\": \"other\"}" })
+        assertNull(SampleNotebook.json("en") { "not json" })
+    }
 }

@@ -349,6 +349,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     fun pageAction(page: Int, action: PageAction) {
         when (action) {
             PageAction.Bookmark -> session.toggleBookmark(page, session.sectionOf(page)?.title ?: context.getString(R.string.doc_page_heading, page + 1))
+            PageAction.InsertAfter -> insertPage(session, page, context, ::show)
             PageAction.CopyImage, PageAction.Export -> session.run(
                 { PageImages.write(context, session, item, page) },
                 failed = { show(failedText) },
@@ -485,6 +486,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 onEditHighlight = { h -> session.freshHighlight(h) { editing = it } },
                                 onPageMenu = { page, action -> pageAction(page, action) },
                                 modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(340.dp),
+                                onMessage = ::show,
                             )
                             if (!compact && !panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                         }
@@ -492,7 +494,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                     // Read A1: the page strip on the sidebar's side while the sidebar is closed.
                     if (!compact && !sidebar && session.pageCount > 1) {
                         if (panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                        PageStrip(session, item)
+                        PageStrip(session, item, onMessage = ::show)
                         if (!panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     }
                 }
@@ -595,6 +597,8 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 hintBottom = if (session.tool == ReaderTool.Ink) 124.dp else 18.dp,
                             )
                         }
+                        // Main, Nav A2: an inserted page shows over the PDF page it follows.
+                        session.insertedShown?.let { id -> InsertedPageView(session, id, ::show, penSettings, canvasColors) }
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(Spacing.s3),
@@ -730,6 +734,8 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 copyText(context, h.quote)
                 show(context.getString(R.string.doc_copied))
             },
+            // Mark A2: a mark switches between highlight, underline and strikethrough.
+            onKind = { kind -> session.setKind(h, kind) { editing = it } },
             onDelete = {
                 session.deleteHighlight(h)
                 editing = null

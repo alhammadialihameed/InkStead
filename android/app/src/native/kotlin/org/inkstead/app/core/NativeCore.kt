@@ -207,6 +207,9 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
 
     override fun importFile(sourcePath: String, parent: String): LibraryItem = lib.importFile(sourcePath, parent).toApp()
 
+    override fun addSampleNotebook(parent: String, sampleJson: String): LibraryItem =
+        lib.addSampleNotebook(parent, sampleJson).toApp()
+
     override fun trashItem(path: String): TrashEntry = lib.trashItem(path).toApp()
 
     override fun listTrash(): List<TrashEntry> = lib.listTrash().map { it.toApp() }
@@ -416,6 +419,12 @@ internal class NativePage(internal val page: InkPage) : InkPageHandle {
     override val canRecognize: Boolean get() = canRecognizePages
 
     override fun recognizePage(): String? = page.recognizePageText()
+
+    override fun recognizedWords(): List<org.inkstead.app.ink.RecognizedWordInfo> = page.recognizedWordList()
+
+    override fun correctRecognizedWord(strokes: List<String>, text: String): Boolean = page.correctWord(strokes, text)
+
+    override fun readStrokes(ids: List<String>): String? = page.readStrokeText(ids)
 }
 
 // By name, so this compiles against bindings with and without the M4 tools (CALLIGRAPHY,
@@ -573,6 +582,8 @@ private fun FfiSyncStatus.toApp() = SyncStatus(
     message = message,
     transports = transports.mapNotNull { it.toApp() },
     lanPeers = lanPeers.toInt(),
+    lastChangeDevice = lastChangeDevice,
+    lastChangeMs = lastChangeMs,
 )
 
 // By name, so this compiles against bindings with and without the M8 ONE_DRIVE. A transport

@@ -83,6 +83,8 @@ private class NativeStudyLibrary(private val lib: InkLibrary) : StudyLibrary {
 
     override fun suspend(card: String, suspend: Boolean, nowMs: Long) = lib.studySuspend(card, suspend, nowMs)
 
+    override fun star(card: String, starred: Boolean, nowMs: Long) = lib.studyStar(card, starred, nowMs)
+
     override fun bury(card: String, nowMs: Long) = lib.studyBury(card, nowMs)
 
     override fun summary(deck: String, sinceMs: Long): StudySummaryInfo = lib.studySummary(deck, sinceMs).let {
@@ -284,6 +286,7 @@ private fun FfiCardState.toApp() = CardStateInfo(
     lapses = lapses.toInt(),
     suspended = suspended,
     buriedUntilMs = buriedUntilMs,
+    starred = starred,
 )
 
 private fun Int.u(): UInt = coerceAtLeast(0).toUInt()

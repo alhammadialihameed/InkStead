@@ -275,6 +275,8 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     var locator by remember { mutableStateOf(book.start) }
     var highlights by remember { mutableStateOf<List<Highlight>>(emptyList()) }
     var bookmarks by remember { mutableStateOf<List<DocBookmark>>(emptyList()) }
+    // Nav A1: "Your outline", by chapter href.
+    var ownOutline by remember { mutableStateOf<List<org.inkstead.app.document.OwnOutlineEntry>>(emptyList()) }
     var editing by remember { mutableStateOf<Highlight?>(null) }
     var hits by remember { mutableStateOf<List<DocHit>>(emptyList()) }
     var footnote by remember { mutableStateOf<Footnote?>(null) }
@@ -293,6 +295,7 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     LaunchedEffect(book) {
         highlights = withContext(Dispatchers.IO) { runCatching { book.doc.highlights() }.getOrDefault(emptyList()) }
         bookmarks = withContext(Dispatchers.IO) { runCatching { book.doc.bookmarks() }.getOrDefault(emptyList()) }
+        ownOutline = withContext(Dispatchers.IO) { runCatching { book.doc.ownOutline() }.getOrDefault(emptyList()) }
     }
 
     // Save the place when the app goes to the background.
@@ -616,6 +619,33 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
                     link?.let { navigator?.go(it) }
                     panel = null
                 },
+                ownOutline = {
+                    fun saved(work: () -> Unit, message: Int?) {
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) {
+                                runCatching { work(); book.doc.save(); book.doc.ownOutline() }.onSuccess { ownOutline = it }.isSuccess
+                            }
+                            val text = if (ok) message else R.string.toast_action_failed
+                            if (text != null) android.widget.Toast.makeText(context, context.getString(text), android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    OwnOutlineSection(
+                        entries = ownOutline,
+                        addLabel = stringResource(R.string.reader_outline_add_chapter),
+                        suggestedTitle = { toc.getOrNull(chapterIndex)?.first?.title ?: book.item.name },
+                        placeLabel = { null },
+                        onAdd = { title ->
+                            val href = chapterKey ?: return@OwnOutlineSection
+                            saved({ book.doc.setOwnOutlineEntry(null, title, 1, null, href) }, R.string.reader_outline_added)
+                        },
+                        onUpdate = { e, title, level -> saved({ book.doc.setOwnOutlineEntry(e.id, title, level, e.page, e.href) }, null) },
+                        onRemove = { e -> saved({ book.doc.removeOwnOutlineEntry(e.id) }, R.string.reader_outline_removed) },
+                        onShow = { e ->
+                            e.href?.let { linkOf(book.publication, it, null) }?.let { navigator?.go(it) }
+                            panel = null
+                        },
+                    )
+                },
                 modifier = (if (compact) Modifier.fillMaxWidth() else Modifier.width(400.dp)).align(Alignment.CenterStart),
             )
         }
@@ -813,6 +843,8 @@ private fun EpubDrawer(
     onHighlight: (Highlight) -> Unit,
     onBookmark: (DocBookmark) -> Unit,
     modifier: Modifier = Modifier,
+    /** Nav A1: "Your outline" under the chapters. */
+    ownOutline: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     var query by rememberSaveable { mutableStateOf("") }
@@ -954,6 +986,7 @@ private fun EpubDrawer(
                                     }
                                 }
                             }
+                            item(key = "own") { ownOutline() }
                         }
                     }
                 }

@@ -16,3 +16,12 @@ internal fun InkPage.recognizePageText(): String? = null
 
 @Suppress("UnusedReceiverParameter")
 internal fun InkNotebook.pagesToRecognizeForSearch(): List<String> = emptyList()
+
+@Suppress("UnusedReceiverParameter")
+internal fun InkPage.recognizedWordList(): List<org.inkstead.app.ink.RecognizedWordInfo> = emptyList()
+
+@Suppress("UnusedReceiverParameter", "UNUSED_PARAMETER")
+internal fun InkPage.correctWord(strokes: List<String>, text: String): Boolean = false
+
+@Suppress("UnusedReceiverParameter", "UNUSED_PARAMETER")
+internal fun InkPage.readStrokeText(ids: List<String>): String? = null

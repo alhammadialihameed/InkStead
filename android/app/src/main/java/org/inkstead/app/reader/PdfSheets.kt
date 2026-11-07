@@ -315,8 +315,10 @@ internal fun HighlightDialog(
     onSave: (color: String, note: String) -> Unit,
     onCopy: () -> Unit,
     onDelete: () -> Unit,
+    /** Mark A2: switches the mark between highlight, underline and strikethrough; none in the ePub reader. */
+    onKind: ((String) -> Unit)? = null,
 ) {
-    var color by remember(highlight.id) { mutableStateOf(highlight.color) }
+    var color by remember(highlight.id, highlight.kind) { mutableStateOf(highlight.color) }
     var note by remember(highlight.id) { mutableStateOf(highlight.note) }
     InkAlertDialog(
         onDismissRequest = onDismiss,
@@ -325,7 +327,8 @@ internal fun HighlightDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
                 Text(highlight.quote, style = MaterialTheme.typography.bodyMedium, maxLines = 4)
-                HighlightSwatches(selected = color) { color = it.hex }
+                if (onKind != null) MarkKindRow(highlight.kind, onKind)
+                if (!highlight.isLine) HighlightSwatches(selected = color) { color = it.hex }
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
@@ -342,6 +345,46 @@ internal fun HighlightDialog(
         confirmButton = { TextButton(onClick = { onSave(color, note) }) { Text(stringResource(R.string.done)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/** Mark A2: Highlight, Underline and Strikethrough as one segmented row; the mark's own kind is on. */
+@Composable
+private fun MarkKindRow(kind: String, onKind: (String) -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        Modifier
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            .background(ink.surfaceSunken)
+            .padding(3.dp)
+            .testTag("markKind"),
+    ) {
+        org.inkstead.app.document.MarkKinds.switchable.forEach { k ->
+            val on = k == kind
+            val label = stringResource(
+                when (k) {
+                    org.inkstead.app.document.MarkKinds.UNDERLINE -> R.string.reader_underline
+                    org.inkstead.app.document.MarkKinds.STRIKETHROUGH -> R.string.reader_strikethrough
+                    else -> R.string.reader_mark_highlight
+                },
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (on) ink.accent else ink.onSurface,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                    .background(if (on) ink.surfaceRaised else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable { if (!on) onKind(k) }
+                    .semantics {
+                        role = androidx.compose.ui.semantics.Role.Tab
+                        selected = on
+                    }
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .testTag("markKind-$k"),
+            )
+        }
+    }
 }
 
 /** "Send to...": pick a Markdown note for an excerpt (DOC-10). */

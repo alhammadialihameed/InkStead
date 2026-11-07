@@ -22,7 +22,7 @@ data class TaskPickerModel(
     val repeat: String?,
     val priority: Int,
 ) {
-    /** Where the task is written: a note, todo.txt, or a notebook page (date only). */
+    /** Where the task is written: a note, todo.txt, or a notebook page (with its checkbox). */
     enum class Kind { Markdown, Todo, Notebook }
 
     enum class Repeat { Never, Daily, Weekly, Monthly, Custom }

@@ -353,6 +353,14 @@ class EditorController(
         }
     }
 
+    /**
+     * Takes the tool, pens and eraser of another controller (an inserted page in the PDF reader
+     * writes with the reader's tray, flow 4).
+     */
+    fun followTools(from: EditorState) = update {
+        it.copy(tool = from.tool, styles = from.styles, lastPen = from.lastPen, eraserMode = from.eraserMode, eraserSize = from.eraserSize, activePresetId = from.activePresetId)
+    }
+
     /** Switches the pen type and keeps the color and width of that pen. */
     fun setPenType(pen: PenTool) = update { it.copy(tool = EditorTool.of(pen), lastPen = pen, activePresetId = null) }
 

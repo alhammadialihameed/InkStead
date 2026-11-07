@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The parts the core added in PR #137: the flashcard star, a handwritten task's date and Correct,
+     the Welcome notebook again, your own outline, inserted pages, underline and strikethrough, and
+     the last change on the sync card. -->
+<resources>
+    <string name="sync_last_change_from">Last change from %1$s, %2$s</string>
+    <!-- Flow 6, Review A1: the star on a flashcard. -->
+    <string name="study_star">Star</string>
+    <string name="study_starred">Starred</string>
+    <string name="study_star_on">Card starred</string>
+    <string name="study_star_off">Star taken off</string>
+    <!-- Flow 8, General: the Welcome notebook again. -->
+    <string name="settings_welcome_notebook">Add the Welcome notebook again</string>
+    <string name="settings_welcome_notebook_detail">A new copy next to your notebooks. The one you have stays as it is.</string>
+    <string name="settings_welcome_notebook_added">“%1$s” is in your library</string>
+    <string name="settings_welcome_notebook_failed">The Welcome notebook could not be added</string>
+    <string name="syn_welcome_notebook">sample, example, starter, welcome, notebook</string>
+    <!-- Flow 9: handwritten tasks' reminders and Correct under Read as. -->
+    <string name="kb_opened_at_page">Opened at the task on page %1$d</string>
+    <string name="kb_ticked_on_page">On the page, on all your devices</string>
+    <string name="kb_correct">Correct</string>
+    <string name="kb_correct_hint">Type the right text. The ink on the page stays as you wrote it.</string>
+    <string name="kb_correct_unknown">The words of this task are not known yet. Open the page so it can be read first.</string>
+    <string name="kb_correct_read_as">Read as</string>
+    <string name="kb_correct_word">Word %1$d</string>
+    <string name="kb_correct_empty">Leave a word empty to take your correction off.</string>
+    <string name="kb_correct_save">Save</string>
+    <!-- Flow 4: your outline, inserted pages, underline and strikethrough. -->
+    <string name="reader_your_outline">Your outline</string>
+    <string name="reader_outline_add_page">Add this page</string>
+    <string name="reader_outline_add_chapter">Add this chapter</string>
+    <string name="reader_outline_add_title">Add to your outline</string>
+    <string name="reader_outline_title">Title</string>
+    <string name="reader_outline_added">Added to your outline</string>
+    <string name="reader_outline_removed">Removed from your outline</string>
+    <string name="reader_outline_rename">Rename</string>
+    <string name="reader_outline_subheading">Make it a subheading</string>
+    <string name="reader_outline_heading">Make it a heading</string>
+    <string name="reader_outline_remove">Remove from your outline</string>
+    <string name="reader_outline_hint">Your own entries sit next to the book\'s contents and sync with the file.</string>
+    <string name="reader_insert_page_after">Insert page after</string>
+    <string name="reader_insert_after_this">Insert a page after this one</string>
+    <string name="reader_inserted_toast">Page inserted after %1$d. The PDF file stays the same.</string>
+    <string name="reader_inserted_caption">Inserted after page %1$d · the PDF file stays the same</string>
+    <string name="reader_inserted_page">Inserted page %1$s</string>
+    <string name="reader_page_inserted_after">Page inserted after %1$d</string>
+    <string name="reader_delete_page">Delete page</string>
+    <string name="reader_delete_inserted_title">Delete this inserted page?</string>
+    <string name="reader_pdf_stays">The PDF file stays the same.</string>
+    <string name="reader_inserted_deleted">Inserted page deleted</string>
+    <string name="reader_underline">Underline</string>
+    <string name="reader_strikethrough">Strikethrough</string>
+    <!-- Flow 4, Mark A2: a mark's kind. -->
+    <string name="reader_mark_highlight">Highlight</string>
+</resources>

@@ -45,6 +45,7 @@ internal class StubStudyLibrary : StudyLibrary {
     )
     private val rated = LinkedHashMap<String, Pair<Int, Long>>()
     private val suspended = mutableSetOf<String>()
+    private val starred = mutableSetOf<String>()
     private val ratings = mutableListOf<Triple<String, Int, Long>>()
 
     private fun waiting(deck: String) = cards.filter { (deck.isEmpty() || it.deck == deck || it.deck.startsWith("$deck/")) && it.id !in rated && it.id !in suspended }
@@ -80,8 +81,8 @@ internal class StubStudyLibrary : StudyLibrary {
         listOf(MINUTE_MS, 6 * MINUTE_MS, 10 * MINUTE_MS, 4 * DAY_MS).mapIndexed { i, ms -> RatingPreviewInfo(i + 1, nowMs + ms, ms) }
 
     override fun cardState(card: String, nowMs: Long): CardStateInfo {
-        val r = rated[card] ?: return CardStateInfo("new", dueMs = nowMs)
-        return CardStateInfo("review", dueMs = r.second + DAY_MS, lastMs = r.second, ratings = ratings.count { it.first == card })
+        val r = rated[card] ?: return CardStateInfo("new", dueMs = nowMs, starred = card in starred)
+        return CardStateInfo("review", dueMs = r.second + DAY_MS, lastMs = r.second, ratings = ratings.count { it.first == card }, starred = card in starred)
     }
 
     override fun rate(card: String, rating: Int, ms: Int, nowMs: Long): CardStateInfo {
@@ -98,6 +99,10 @@ internal class StubStudyLibrary : StudyLibrary {
 
     override fun suspend(card: String, suspend: Boolean, nowMs: Long) {
         if (suspend) suspended += card else suspended -= card
+    }
+
+    override fun star(card: String, starred: Boolean, nowMs: Long) {
+        if (starred) this.starred += card else this.starred -= card
     }
 
     override fun bury(card: String, nowMs: Long) {

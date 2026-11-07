@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The parts the core added in PR #137: the flashcard star, a handwritten task's date and Correct,
+     the Welcome notebook again, your own outline, inserted pages, underline and strikethrough, and
+     the last change on the sync card. -->
+<resources>
+    <string name="sync_last_change_from">Laatste wijziging van %1$s, %2$s</string>
+    <!-- Flow 6, Review A1: the star on a flashcard. -->
+    <string name="study_star">Ster</string>
+    <string name="study_starred">Met ster</string>
+    <string name="study_star_on">Kaart heeft een ster</string>
+    <string name="study_star_off">Ster weggehaald</string>
+    <!-- Flow 8, General: the Welcome notebook again. -->
+    <string name="settings_welcome_notebook">Welkomstnotitieboek opnieuw toevoegen</string>
+    <string name="settings_welcome_notebook_detail">Een nieuwe kopie naast je notitieboeken. Het boek dat je al hebt blijft zoals het is.</string>
+    <string name="settings_welcome_notebook_added">‘%1$s’ staat in je bibliotheek</string>
+    <string name="settings_welcome_notebook_failed">Het welkomstnotitieboek kon niet worden toegevoegd</string>
+    <string name="syn_welcome_notebook">voorbeeld, begin, welkom, notitieboek, start</string>
+    <!-- Flow 9: handwritten tasks' reminders and Correct under Read as. -->
+    <string name="kb_opened_at_page">Geopend bij de taak op pagina %1$d</string>
+    <string name="kb_ticked_on_page">Op de pagina, op al je apparaten</string>
+    <string name="kb_correct">Verbeteren</string>
+    <string name="kb_correct_hint">Typ de juiste tekst. De inkt op de pagina blijft zoals je hem schreef.</string>
+    <string name="kb_correct_unknown">De woorden van deze taak zijn nog niet bekend. Open de pagina zodat hij eerst gelezen kan worden.</string>
+    <string name="kb_correct_read_as">Gelezen als</string>
+    <string name="kb_correct_word">Woord %1$d</string>
+    <string name="kb_correct_empty">Laat een woord leeg om je verbetering weg te halen.</string>
+    <string name="kb_correct_save">Bewaren</string>
+    <!-- Flow 4: your outline, inserted pages, underline and strikethrough. -->
+    <string name="reader_your_outline">Jouw inhoud</string>
+    <string name="reader_outline_add_page">Deze pagina toevoegen</string>
+    <string name="reader_outline_add_chapter">Dit hoofdstuk toevoegen</string>
+    <string name="reader_outline_add_title">Aan jouw inhoud toevoegen</string>
+    <string name="reader_outline_title">Titel</string>
+    <string name="reader_outline_added">Aan jouw inhoud toegevoegd</string>
+    <string name="reader_outline_removed">Uit jouw inhoud gehaald</string>
+    <string name="reader_outline_rename">Naam wijzigen</string>
+    <string name="reader_outline_subheading">Maak er een subkopje van</string>
+    <string name="reader_outline_heading">Maak er een kopje van</string>
+    <string name="reader_outline_remove">Uit jouw inhoud halen</string>
+    <string name="reader_outline_hint">Je eigen kopjes staan naast de inhoud van het boek en worden met het bestand gesynchroniseerd.</string>
+    <string name="reader_insert_page_after">Pagina erna invoegen</string>
+    <string name="reader_insert_after_this">Een pagina na deze invoegen</string>
+    <string name="reader_inserted_toast">Pagina ingevoegd na %1$d. Het pdf-bestand blijft hetzelfde.</string>
+    <string name="reader_inserted_caption">Ingevoegd na pagina %1$d · het pdf-bestand blijft hetzelfde</string>
+    <string name="reader_inserted_page">Ingevoegde pagina %1$s</string>
+    <string name="reader_page_inserted_after">Pagina ingevoegd na %1$d</string>
+    <string name="reader_delete_page">Pagina verwijderen</string>
+    <string name="reader_delete_inserted_title">Deze ingevoegde pagina verwijderen?</string>
+    <string name="reader_pdf_stays">Het pdf-bestand blijft hetzelfde.</string>
+    <string name="reader_inserted_deleted">Ingevoegde pagina verwijderd</string>
+    <string name="reader_underline">Onderstrepen</string>
+    <string name="reader_strikethrough">Doorhalen</string>
+    <!-- Flow 4, Mark A2: a mark's kind. -->
+    <string name="reader_mark_highlight">Markering</string>
+</resources>

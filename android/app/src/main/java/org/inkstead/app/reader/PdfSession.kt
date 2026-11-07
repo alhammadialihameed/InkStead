@@ -25,7 +25,11 @@ import org.inkstead.app.document.FieldKind
 import org.inkstead.app.document.FormField
 import org.inkstead.app.document.Highlight
 import org.inkstead.app.document.HighlightEdits
+import org.inkstead.app.document.MarkKinds
 import org.inkstead.app.document.OutlineEntry
+import org.inkstead.app.document.OwnOutlineEntry
+import org.inkstead.app.document.ReaderPages
+import org.inkstead.app.document.ReadingPage
 import org.inkstead.app.document.PageText
 import org.inkstead.app.document.SearchStages
 import org.inkstead.app.editor.InkRepository
@@ -86,6 +90,17 @@ class PdfSession(
     var highlights by mutableStateOf<List<Highlight>>(emptyList())
         private set
 
+    /** The reader's own headings, in page order. */
+    var ownOutline by mutableStateOf<List<OwnOutlineEntry>>(emptyList())
+        private set
+
+    /** PDF pages and inserted pages in reading order. */
+    var readingOrder by mutableStateOf<List<ReadingPage>>(emptyList())
+        private set
+
+    /** The inserted page on screen over the PDF, by its ink page id; null for the PDF. */
+    var insertedShown by mutableStateOf<String?>(null)
+
     /** Fields on the page on screen; [hasForm] once any page with fields was seen. */
     var fields by mutableStateOf<List<FormField>>(emptyList())
         private set
@@ -142,6 +157,7 @@ class PdfSession(
         currentPage = controller.state.currentIndex
         editorState = controller.state
         run({ doc.outline() }) { outline = it }
+        reloadOwnPages()
         reloadHighlights()
         run({ doc.bookmarks() }) { bookmarks = it }
         loadPage(currentPage)
@@ -201,6 +217,8 @@ class PdfSession(
     }
 
     fun goToPage(page: Int) {
+        // A PDF page leaves the inserted page that was over it.
+        insertedShown = null
         val p = page.coerceIn(0, pageCount - 1)
         if (p == currentPage) return
         val t = ReaderTrace.now()
@@ -213,6 +231,7 @@ class PdfSession(
      * so the "Back to page N" pill can return there.
      */
     fun jumpTo(page: Int) {
+        insertedShown = null
         val p = page.coerceIn(0, pageCount - 1)
         if (p == currentPage) return
         // A run of jumps (search hits one after the other) goes back to where it began.
@@ -263,6 +282,75 @@ class PdfSession(
         highlights = it
         changed()
     }
+
+    /** Underline or Strikethrough on the selection (flow 4, Mark A1), in its line color. */
+    fun addMark(kind: String, page: Int, rects: List<DocRect>, quote: String) =
+        run({ doc.addAnnotation(kind, page, rects, null, quote, MarkKinds.colorOf(kind), "").also { doc.save() } }) { h ->
+            highlights = highlights + h
+            changed()
+        }
+
+    /**
+     * Mark A2: turns [h] into a highlight, an underline or a strikethrough; a line takes its own
+     * color, a highlight the yellow marker. Calls [done] with the mark as stored.
+     */
+    fun setKind(h: Highlight, kind: String, done: (Highlight) -> Unit = {}) {
+        val color = MarkKinds.colorFor(kind, h.color)
+        run({
+            doc.setHighlightKind(h.id, kind)
+            if (color != h.color) HighlightEdits.save(doc, h, color, h.note)
+            doc.save()
+            h.copy(kind = kind, color = color)
+        }) { saved ->
+            highlights = highlights.map { if (it.id == h.id) saved else it }
+            changed()
+            done(saved)
+        }
+    }
+
+    // "Your outline" (flow 4, Nav A1) and "Insert page after" (Main, Nav A2).
+
+    /** The page strip and page grid entries in reading order. */
+    val pageEntries: List<ReaderPages.Entry> get() = ReaderPages.entries(readingOrder, pageCount)
+
+    private fun reloadOwnPages() = run({ doc.ownOutline() to doc.readingOrder() }) { (own, order) ->
+        ownOutline = own
+        readingOrder = order
+    }
+
+    /** Adds the page on screen (or the page an inserted page follows) to your outline. */
+    fun addOwnOutline(title: String, done: (Boolean) -> Unit = {}) {
+        val page = insertedShown?.let { ReaderPages.after(readingOrder, it) } ?: currentPage
+        run({ doc.setOwnOutlineEntry(null, title, 1, page, null).also { doc.save() }; doc.ownOutline() }, failed = { done(false) }) {
+            ownOutline = it
+            done(true)
+        }
+    }
+
+    /** Renames [entry] or makes it a (sub)heading. */
+    fun updateOwnOutline(entry: OwnOutlineEntry, title: String = entry.title, level: Int = entry.level) =
+        run({ doc.setOwnOutlineEntry(entry.id, title, level, entry.page, entry.href).also { doc.save() }; doc.ownOutline() }) { ownOutline = it }
+
+    fun removeOwnOutline(entry: OwnOutlineEntry, done: () -> Unit = {}) =
+        run({ doc.removeOwnOutlineEntry(entry.id); doc.save(); doc.ownOutline() }) {
+            ownOutline = it
+            done()
+        }
+
+    /** "Insert page after": a lined page after PDF page [page], shown at once. */
+    fun insertPageAfter(page: Int, done: (Boolean) -> Unit = {}) =
+        run({ val id = doc.insertPageAfter(page, ReaderPages.PAPER); doc.save(); id to doc.readingOrder() }, failed = { done(false) }) { (id, order) ->
+            readingOrder = order
+            insertedShown = id
+            done(true)
+        }
+
+    fun deleteInsertedPage(id: String, done: () -> Unit = {}) =
+        run({ doc.deleteInsertedPage(id); doc.save(); doc.readingOrder() }) {
+            readingOrder = it
+            if (insertedShown == id) insertedShown = null
+            done()
+        }
 
     fun addHighlight(page: Int, rects: List<DocRect>, quote: String, color: String, note: String = "", done: (Highlight) -> Unit = {}) =
         run({ doc.addHighlight(page, rects, null, quote, color, note).also { doc.save() } }) { h ->

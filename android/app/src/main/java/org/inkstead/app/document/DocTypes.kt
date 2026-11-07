@@ -61,7 +61,30 @@ data class Highlight(
     val color: String,
     val note: String,
     val createdMs: Long,
-)
+    /**
+     * How it is drawn (flow 4, Mark A1 and A2): [MarkKinds.HIGHLIGHT], [MarkKinds.UNDERLINE],
+     * [MarkKinds.STRIKETHROUGH] or `note`.
+     */
+    val kind: String = MarkKinds.HIGHLIGHT,
+) {
+    /** Drawn as a line under or through the words instead of a marker. */
+    val isLine: Boolean get() = kind == MarkKinds.UNDERLINE || kind == MarkKinds.STRIKETHROUGH
+}
+
+/**
+ * A heading of the reader's own outline ("Your outline", flow 4 Nav A1), beside the book's
+ * contents; it lives in the annotation document, so it syncs with the file. PDF entries have a
+ * [page] (from 0), ePub entries the chapter [href]. [level] runs from 1 to 6.
+ */
+data class OwnOutlineEntry(val id: String, val title: String, val level: Int, val page: Int?, val href: String?, val createdMs: Long)
+
+/**
+ * A page in reading order: a PDF page, or a page inserted after one ("Insert page after", flow 4
+ * Nav A2), which lives only in the companion notebook; the PDF file stays the same.
+ */
+data class ReadingPage(val pdfPage: Int?, val inkPage: String?) {
+    val isInserted: Boolean get() = pdfPage == null
+}
 
 /** A bookmark at a PDF [page] or an EPUB [href] (DOC-04), kept in the `.md` next to the file. */
 data class DocBookmark(val id: String, val page: Int?, val href: String?, val title: String, val createdMs: Long)
@@ -158,6 +181,37 @@ interface DocumentHandle {
 
     fun readingPage(): Int? = null
     fun setReadingPage(page: Int) = Unit
+
+    /** Like [addHighlight] with a kind (Underline and Strikethrough, flow 4 Mark A1). */
+    fun addAnnotation(kind: String, page: Int?, rects: List<DocRect>, cfi: String?, quote: String, color: String, note: String): Highlight =
+        addHighlight(page, rects, cfi, quote, color, note).copy(kind = kind)
+
+    /** "Your outline": the reader's own headings, in page order. */
+    fun ownOutline(): List<OwnOutlineEntry> = emptyList()
+
+    /** Adds a heading of your own ([id] null) or changes one; returns its id. */
+    fun setOwnOutlineEntry(id: String?, title: String, level: Int, page: Int?, href: String?): String =
+        throw UnsupportedOperationException("Your outline needs the core")
+
+    fun removeOwnOutlineEntry(id: String) = Unit
+
+    /**
+     * "Insert page after": a page of your own after PDF page [page] (from 0), with a built-in
+     * paper (`blank`, `lined`, `dotted`, `grid`). Returns its ink page id.
+     */
+    fun insertPageAfter(page: Int, paper: String): String = throw UnsupportedOperationException("Inserted pages need the core")
+
+    /** PDF pages and inserted pages in reading order. */
+    fun readingOrder(): List<ReadingPage> = (0 until pageCount()).map { ReadingPage(it, null) }
+
+    /** Removes an inserted page; PDF pages cannot be removed. */
+    fun deleteInsertedPage(inkPage: String) = Unit
+
+    /** The ink of an inserted page, to write on like a PDF page's ink. */
+    fun openInsertedPage(inkPage: String): InkPageHandle = throw UnsupportedOperationException("Inserted pages need the core")
+
+    /** Mark A2: turns a mark into a highlight, an underline or a strikethrough. */
+    fun setHighlightKind(id: String, kind: String): Unit = throw UnsupportedOperationException("Mark kinds need the core")
 
     /** Writes the `.md` and the ink. Called when the reader pauses. */
     fun save()
