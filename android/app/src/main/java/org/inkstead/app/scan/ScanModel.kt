@@ -193,6 +193,14 @@ object ScanSave {
         else -> null
     }
 
+    /**
+     * How many saved pages are read right after saving: every notebook page when Recognize text is
+     * on and the build reads pictures, else none (the background queue reads them later where it
+     * can). PDFs are read by the reader's own bar, so they count none here.
+     */
+    fun picturesReadAtSave(destination: ScanDestination, recognize: Boolean, readerAvailable: Boolean, pageCount: Int): Int =
+        if (destination == ScanDestination.NotebookPages && recognize && readerAvailable) pageCount else 0
+
     /** Main: about 5 seconds a page on a tablet. */
     fun ocrSeconds(pageCount: Int): Int = SECONDS_PER_PAGE * pageCount
 

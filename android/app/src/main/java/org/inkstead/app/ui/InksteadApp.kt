@@ -492,7 +492,7 @@ private fun AppFrameBody(
                 scope.launch {
                     // Only words with their own place are boxed; a page read as a whole is not (flow 5).
                     val boxes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        org.inkstead.app.search.PageWords.placedBoxes(repository, target.path, target.pageId, target.boxes)
+                        if (target.placed) target.boxes else org.inkstead.app.search.PageWords.placedBoxes(repository, target.path, target.pageId, target.boxes)
                     }
                     org.inkstead.app.search.SearchMarks.set(target.pageId, boxes)
                     runCatching { repository.io { item(target.path) } }

@@ -134,6 +134,12 @@ object ScanSamples {
     /** Takes the pending pictures once. */
     fun take(): List<File>? = synchronized(this) { pending.also { pending = null } }
 
+    /** Pictures the next scan started from the app (a notebook's Insert menu) gets instead of the camera. */
+    @Volatile
+    var next: List<File>? = null
+
+    fun takeNext(): List<File>? = synchronized(this) { next.also { next = null } }
+
     /** Debug builds: use Inkstead's own camera even where there is a system scanner. */
     @Volatile
     var ownCamera: Boolean = false

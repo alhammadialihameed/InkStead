@@ -98,6 +98,7 @@ import org.inkstead.app.search.SearchGroup
 import org.inkstead.app.search.SearchTab
 import org.inkstead.app.search.SourceHit
 import org.inkstead.app.search.SourceResults
+import org.inkstead.app.search.placedOnPages
 
 /** Results update while typing, after this pause (ORG-09). */
 private const val DEBOUNCE_MS = 80L
@@ -181,7 +182,8 @@ fun SearchScreen(
         delay(DEBOUNCE_MS)
         results = runCatching {
             repository.io {
-                SearchMathBridge.search?.search(this)?.searchAll(query, SEARCH_LIMIT)
+                // A word on a scanned notebook page opens that page, boxed.
+                SearchMathBridge.search?.search(this)?.searchAll(query, SEARCH_LIMIT)?.placedOnPages(repository::fileOf)
                     ?: SourceResults.fromTextHits(search(query, SEARCH_LIMIT))
             }
         }.getOrDefault(SourceResults.Empty)
@@ -230,10 +232,12 @@ fun SearchScreen(
                 modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s1),
             )
         }
-        // The background queue reads waiting pages (Play build); without a recognizer (F-Droid)
-        // they stay unread, so there is no "still being recognized" banner.
-        if (queue.recognizes && found != null && found.pendingPages > 0) PendingBanner(found.pendingPages, queue.pause)
-        if (queue.recognizes && found != null && queue.closedNotebooks > 0) LockedNote()
+        // The background queue reads waiting pages and pictures (Play build); without a recognizer
+        // (F-Droid) they stay unread, so there is no "still being recognized" banner.
+        // Pages with pictures not read yet are counted by the queue itself; the core counts handwriting.
+        val waiting = (if (queue.recognizes) found?.pendingPages ?: 0 else 0) + (if (queue.readsPictures) queue.picturePages else 0)
+        if (queue.runs && found != null && waiting > 0) PendingBanner(waiting, queue.pause)
+        if (queue.runs && found != null && queue.closedNotebooks > 0) LockedNote()
         HorizontalDivider(color = ink.outline)
         val all = found?.hits.orEmpty()
         val shown = state.tab.filter(all)

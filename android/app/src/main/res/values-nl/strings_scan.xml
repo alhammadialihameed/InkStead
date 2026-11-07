@@ -152,4 +152,8 @@
     <string name="scan_ocr_context">Bezig met herkennen</string>
     <string name="scan_scanner_fallback">De systeemscanner kon niet starten, dus de camera van Inkstead neemt het over</string>
     <string name="scan_scanner_waiting">De scanner wordt klaargezet…</string>
+    <plurals name="scan_recognizing_pages">
+        <item quantity="one">Tekst herkennen op %1$d pagina</item>
+        <item quantity="other">Tekst herkennen op %1$d pagina\'s</item>
+    </plurals>
 </resources>

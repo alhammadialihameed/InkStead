@@ -24,7 +24,8 @@ object FindInNotebook {
     /**
      * The matches in page order. A hit whose words have a known place on the page gives one match
      * per word, top to bottom; a hit read from the whole page without places ([placed] false for
-     * its boxes) gives one match for the page, without a box.
+     * its boxes) gives one match for the page, without a box. Scan hits on a notebook's pictures
+     * count once they have a page, their boxes already on it.
      */
     fun matches(hits: List<SourceHit>, pageIds: List<String>, placed: (pageId: String, box: InkRect) -> Boolean): List<FindMatch> {
         val out = ArrayList<FindMatch>()
@@ -32,7 +33,8 @@ object FindInNotebook {
             if (hit.source !in inkSources) continue
             val index = hit.pageId?.let { pageIds.indexOf(it) }?.takeIf { it >= 0 } ?: hit.page ?: continue
             val id = hit.pageId ?: pageIds.getOrNull(index) ?: continue
-            val boxes = hit.boxes.filter { placed(id, it) }.distinct().sortedWith(compareBy({ it.y }, { it.x }))
+            // Words read from a picture are boxed where they are (NotebookPictures.place).
+            val boxes = hit.boxes.filter { hit.source == HitSource.Scan || placed(id, it) }.distinct().sortedWith(compareBy({ it.y }, { it.x }))
             if (boxes.isEmpty()) out += FindMatch(id, index, null) else boxes.mapTo(out) { FindMatch(id, index, it) }
         }
         return out.sortedWith(compareBy({ it.page }, { it.box?.y ?: 0f }, { it.box?.x ?: 0f }))

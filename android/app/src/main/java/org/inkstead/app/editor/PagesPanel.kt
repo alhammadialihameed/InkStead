@@ -80,6 +80,8 @@ class PageActions(
     val onChangePaper: (Int) -> Unit,
     val onAddPage: () -> Unit,
     val loadSvg: (String) -> String,
+    /** The file of a picture on a page (`assets/…`), so thumbnails show it; null leaves pictures out. */
+    val assetFile: ((String) -> java.io.File?)? = null,
 )
 
 /** A tab the canvas adds to the panel: Outline after Pages, Layers at the end. */
@@ -203,6 +205,7 @@ fun PageStrip(state: EditorState, actions: PageActions, modifier: Modifier = Mod
                         page = page,
                         version = state.savedVersions[page.id] ?: 0,
                         loadSvg = actions.loadSvg,
+                        assetFile = actions.assetFile,
                         modifier = Modifier
                             .width(84.dp)
                             .aspectRatio(page.width / page.height)
@@ -346,6 +349,7 @@ private fun PageList(state: EditorState, actions: PageActions, pages: List<PageS
                         page = page,
                         version = state.savedVersions[page.id] ?: 0,
                         loadSvg = actions.loadSvg,
+                        assetFile = actions.assetFile,
                         modifier = Modifier
                             .width(44.dp)
                             .aspectRatio(page.width / page.height)
@@ -395,6 +399,7 @@ private fun PageTile(index: Int, page: PageSummary, state: EditorState, actions:
                 page = page,
                 version = state.savedVersions[page.id] ?: 0,
                 loadSvg = actions.loadSvg,
+                        assetFile = actions.assetFile,
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(page.width / page.height)

@@ -53,8 +53,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -90,6 +88,7 @@ import org.inkstead.app.document.DocFiles
 import org.inkstead.app.document.DocKind
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.editor.LocalInkRepository
+import org.inkstead.app.editor.drawThumbnail
 import org.inkstead.app.encryption.EncryptionMenuEntry
 import org.inkstead.app.encryption.EncryptionText
 import org.inkstead.app.encryption.LocalEncryption
@@ -417,7 +416,7 @@ private fun SamplePage(repository: org.inkstead.app.editor.InkRepository, item: 
                 // The preview's white sheet is left out, so the page color of the theme shows.
                 val svg = java.io.File(folder, first.getString("id") + ".svg").readText()
                     .replace(Regex("<rect width=\"[^\"]*\" height=\"[^\"]*\" fill=\"#FFFFFF\"/>"), "")
-                org.inkstead.app.editor.loadThumbnail(svg)
+                org.inkstead.app.editor.loadThumbnail(svg) { src -> java.io.File(folder, src) }
             }.getOrNull()
         }
     }
@@ -431,10 +430,7 @@ private fun SamplePage(repository: org.inkstead.app.editor.InkRepository, item: 
             scale(k, k, pivot = Offset.Zero)
             translate(-img.viewX, -img.viewY)
         }) {
-            for ((path, shape) in t.paths) {
-                shape.fill?.let { drawPath(path, Color(it), style = Fill) }
-                shape.stroke?.let { drawPath(path, Color(it), style = Stroke(width = shape.strokeWidth)) }
-            }
+            drawThumbnail(t)
         }
     }
 }

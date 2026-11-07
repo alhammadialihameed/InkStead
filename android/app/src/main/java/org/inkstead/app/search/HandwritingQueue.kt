@@ -36,6 +36,7 @@ import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.InkNotebookHandle
 import org.inkstead.app.math.SearchMathBridge
 import org.inkstead.app.recognize.HandwritingReaders
+import java.io.File
 import java.util.concurrent.Executors
 import kotlin.coroutines.coroutineContext
 
@@ -52,6 +53,12 @@ import kotlin.coroutines.coroutineContext
  * is hot (thermal status severe or worse). An edited page sends its notebook back to the front
  * once writing stops. Locked and encrypted notebooks are left alone ([closedNotebooks]). Without
  * a recognizer (the F-Droid build) it does not run.
+ *
+ * It also reads the printed text of pictures on notebook pages that have none yet ([NotebookPictures]:
+ * pages scanned with Recognize text off or before it read them, pictures that came through sync),
+ * in the same order and with the same pauses, where the build has a text reader. The core's count
+ * of waiting pages has only handwriting, so the queue counts the pages with such pictures itself
+ * ([picturePages]) and search adds them.
  *
  * Call it on the main thread.
  */
@@ -70,6 +77,27 @@ object HandwritingQueue {
 
     /** True when this build reads handwriting for search (ML Kit in the Play build). */
     val recognizes: Boolean get() = HandwritingReaders.platform != null && SearchMathBridge.search != null
+
+    /** True when this build reads the text of pictures on notebook pages (ML Kit in the Play build). */
+    val readsPictures: Boolean get() = NotebookPictureReader.available && SearchMathBridge.search != null
+
+    /** True when the queue runs at all; without a recognizer (the F-Droid build) it does not. */
+    val runs: Boolean get() = recognizes || readsPictures
+
+    /**
+     * Pages with a picture whose text was not read yet, as of the last look at the library, less
+     * those read since. Search adds them to the core's count of pages waiting for handwriting.
+     */
+    var picturePages by mutableIntStateOf(0)
+        private set
+
+    /** A picture was read outside the queue (right after a scan was saved): search runs again. Any thread. */
+    fun pictureRead() {
+        main.post {
+            if (picturePages > 0) picturePages--
+            finished++
+        }
+    }
 
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -92,6 +120,9 @@ object HandwritingQueue {
     private val editors = LinkedHashSet<EditorController>()
     private val edits = HashMap<String, Int>()
     private val failed = HashSet<String>()
+
+    /** Per notebook path: its pictures still to read, as of the last look. */
+    private val pictures = HashMap<String, PicturesToRead>()
     private var needsModel = false
     private var retryAtMs = 0L
     private val foreground = MutableStateFlow(false)
@@ -103,7 +134,7 @@ object HandwritingQueue {
      * the same library ([libraryGeneration], InkRepository.librarySwitches) does nothing.
      */
     fun start(context: Context, repository: InkRepository, libraryGeneration: Int) {
-        if (!recognizes || !repository.core.isNative) return
+        if (!runs || !repository.core.isNative) return
         if (this.repository === repository && generation == libraryGeneration && runner?.isActive == true) return
         stop()
         app = context.applicationContext
@@ -126,7 +157,9 @@ object HandwritingQueue {
         repository = null
         queue = emptyList()
         failed.clear()
+        pictures.clear()
         pause = null
+        picturePages = 0
     }
 
     /** The notebooks open in the workspace's tabs, front tab first. */
@@ -250,47 +283,74 @@ object HandwritingQueue {
         val found = withContext(worker) {
             runCatching {
                 val lib = repository.library
-                val pending = SearchMathBridge.search?.search(lib)?.pendingPages() ?: 1
+                val pending = if (recognizes) SearchMathBridge.search?.search(lib)?.pendingPages() ?: 1 else 0
                 val locked = runCatching { org.inkstead.app.encryption.AppLockBridge.support?.locks(lib)?.lockedPaths() }
                     .getOrNull().orEmpty().toSet()
                 val all = HandwritingQueueRules.notebooks(lib, locked)
                 val model = pending == 0 || HandwritingReaders.platform?.hasModel(HandwritingReaders.preferredLanguages()) != false
+                // Pictures not read yet, in readable notebooks only: a listing of assets/ each.
+                val unread = if (readsPictures) {
+                    all.filter { !it.isClosed }.associate { b ->
+                        b.path to (
+                            repository.fileOf(b.path)?.let { dir ->
+                                runCatching { NotebookPictureFiles.toRead(dir, objectsOf(lib, b.notebookId)) }.getOrNull()
+                            } ?: PicturesToRead.None
+                            )
+                    }.filterValues { it.pictures.isNotEmpty() }
+                } else {
+                    emptyMap()
+                }
                 // Nothing waiting: only the locked ones count, for search's note.
-                (if (pending == 0) all.filter { it.isClosed } else all) to !model
+                Triple(HandwritingQueueRules.waiting(all, pending > 0, unread.keys), !model, unread)
             }.onFailure { Log.w(TAG, "Listing the notebooks failed", it) }.getOrNull()
         } ?: return
         if (this.repository !== repository) return
-        val (notebooks, missingModel) = found
+        val (notebooks, missingModel, unread) = found
         needsModel = missingModel
+        pictures.clear()
+        pictures.putAll(unread)
+        val waiting = unread.values.sumOf { it.pages }
+        if (picturePages != waiting) picturePages = waiting
         val closed = HandwritingQueueRules.closed(notebooks)
         closedPaths = closed.map { it.path }.toSet()
         if (closedNotebooks != closed.size) closedNotebooks = closed.size
         queue = HandwritingQueueRules.order(notebooks, open)
     }
 
-    /** Reads the waiting pages of one notebook, one at a time. It leaves the queue once all of them are read and it was not edited meanwhile. */
+    /**
+     * Reads the waiting pages of one notebook, one at a time: its handwriting, then the pictures
+     * whose text was never read. It leaves the queue once all of them are read and it was not
+     * edited meanwhile.
+     */
     private suspend fun read(book: QueueNotebook, repository: InkRepository) {
         val editsBefore = edits[book.notebookId] ?: 0
+        if (recognizes && !readHandwriting(book, repository)) return
+        if (readsPictures && !readPictures(book, repository)) return
+        if (this.repository !== repository) return
+        if ((edits[book.notebookId] ?: 0) == editsBefore) drop(book)
+    }
+
+    /** True to go on with the notebook; false when the queue must stop here (a pause, a turn, no model). */
+    private fun stillOn(book: QueueNotebook, repository: InkRepository): Boolean =
+        this.repository === repository && HandwritingQueueRules.pause(conditions()) == null && queue.firstOrNull()?.path == book.path
+
+    private suspend fun readHandwriting(book: QueueNotebook, repository: InkRepository): Boolean {
         val opened: Pair<InkNotebookHandle, List<String>>? = withContext(worker) {
             runCatching {
                 val notebook = repository.library.openNotebook(book.notebookId)
                 notebook to notebook.pagesToRecognize()
             }.getOrNull()
         }
-        if (this.repository !== repository) return
+        if (this.repository !== repository) return false
         if (opened == null) {
-            drop(book)
-            return
+            // Its pictures are read from its folder all the same.
+            return true
         }
         val (notebook, pending) = opened
         val shown = editors.filter { it.notebookId == book.notebookId }.map { it.state.currentPage.id }.toSet()
         val lib: InkLibraryHandle = repository.library
         for (id in HandwritingQueueRules.pages(pending, shown)) {
-            if (!coroutineContext.isActive || this.repository !== repository || HandwritingQueueRules.pause(conditions()) != null ||
-                queue.firstOrNull()?.path != book.path
-            ) {
-                return
-            }
+            if (!coroutineContext.isActive || !stillOn(book, repository)) return false
             val key = "${book.notebookId}/$id"
             if (key in failed) continue
             // A page open in an editor is read through that editor, with what is on screen.
@@ -301,14 +361,14 @@ object HandwritingQueue {
                     SearchMathBridge.search?.search(lib)?.refreshSearchSources(book.path)
                 }
             }
-            if (this.repository !== repository) return
+            if (this.repository !== repository) return false
             val error = result.exceptionOrNull()
             if (error != null) {
                 Log.w(TAG, "Recognizing a page failed", error)
                 if (needsModel) {
                     // The model could not download: try again later, on any page.
                     retryAtMs = SystemClock.elapsedRealtime() + MODEL_RETRY_MS
-                    return
+                    return false
                 }
                 // This page is skipped until its notebook is edited again.
                 failed += key
@@ -317,7 +377,59 @@ object HandwritingQueue {
             needsModel = false
             finished++
         }
-        if ((edits[book.notebookId] ?: 0) == editsBefore) drop(book)
+        return true
+    }
+
+    /** Reads the pictures of the notebook that have no text yet, in page order, one at a time. */
+    private suspend fun readPictures(book: QueueNotebook, repository: InkRepository): Boolean {
+        val dir = repository.fileOf(book.path) ?: return true
+        val lib: InkLibraryHandle = repository.library
+        // Looked at again: the save may have read some, sync may have brought more.
+        val todo = withContext(worker) {
+            runCatching { NotebookPictureFiles.toRead(dir, objectsOf(lib, book.notebookId)) }.getOrNull()
+        } ?: return true
+        if (this.repository !== repository) return false
+        val before = pictures[book.path]?.pages ?: 0
+        if (todo.pages != before) picturePages = (picturePages - before + todo.pages).coerceAtLeast(0)
+        pictures[book.path] = todo
+        var left = todo
+        for (picture in todo.pictures) {
+            if (!coroutineContext.isActive || !stillOn(book, repository)) return false
+            val key = "${book.notebookId}/${picture.src}"
+            if (key in failed) continue
+            val read = withContext(worker) {
+                runCatching {
+                    NotebookPictureReader.read(lib, book.path, picture.src, File(dir, picture.src)).also { ok ->
+                        if (ok) SearchMathBridge.search?.search(lib)?.refreshSearchSources(book.path)
+                    }
+                }.getOrDefault(false)
+            }
+            if (this.repository !== repository) return false
+            if (!read) {
+                // Skipped until its notebook is edited again (or being read by the save just now).
+                failed += key
+                continue
+            }
+            val next = PicturesToRead(left.pictures - picture)
+            picturePages = (picturePages - (left.pages - next.pages)).coerceAtLeast(0)
+            left = next
+            pictures[book.path] = left
+            finished++
+        }
+        return true
+    }
+
+    /**
+     * A page's objects through the core, for a page whose preview is missing or older than the
+     * page (it came through sync): the notebook opens only when such a page is met.
+     */
+    private fun objectsOf(lib: InkLibraryHandle, notebookId: String): (String) -> List<org.inkstead.app.ink.CanvasObject>? {
+        val notebook by lazy { runCatching { lib.openNotebook(notebookId) }.getOrNull() }
+        return { pageId ->
+            runCatching {
+                notebook?.let { nb -> org.inkstead.app.canvas.CanvasBridge.support.page(nb.openPage(pageId))?.objects() }
+            }.getOrNull()
+        }
     }
 
     private fun drop(book: QueueNotebook) {

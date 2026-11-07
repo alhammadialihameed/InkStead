@@ -159,4 +159,9 @@
     <string name="scan_ocr_context">Recognizing</string>
     <string name="scan_scanner_fallback">The system scanner could not start, so Inkstead\'s camera takes over</string>
     <string name="scan_scanner_waiting">Getting the scanner ready…</string>
+    <!-- Notebook pages from a scan are read right after saving (the editor has no progress bar) -->
+    <plurals name="scan_recognizing_pages">
+        <item quantity="one">Recognizing text on %1$d page</item>
+        <item quantity="other">Recognizing text on %1$d pages</item>
+    </plurals>
 </resources>
