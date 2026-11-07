@@ -39,6 +39,46 @@
     {
       "name": "syn_welcome_notebook",
       "value": "sample, example, starter, welcome, notebook"
+    },
+    {
+      "name": "cg_opened_at_page",
+      "value": "Opened at the task on page %d"
+    },
+    {
+      "name": "cg_saved_with_page",
+      "value": "Saved with page %1$d of %2$s. The ink stays exactly as you wrote it."
+    },
+    {
+      "name": "cg_saved_with_notebook",
+      "value": "Saved with %s. The ink stays exactly as you wrote it."
+    },
+    {
+      "name": "cg_correct",
+      "value": "Correct"
+    },
+    {
+      "name": "cg_correct_hint",
+      "value": "Type the right text. The ink on the page stays as you wrote it."
+    },
+    {
+      "name": "cg_correct_unknown",
+      "value": "The words of this task are not known yet. Open the page so it can be read first."
+    },
+    {
+      "name": "cg_correct_read_as",
+      "value": "Read as"
+    },
+    {
+      "name": "cg_correct_word",
+      "value": "Word %d"
+    },
+    {
+      "name": "cg_correct_empty",
+      "value": "Leave a word empty to take your correction off."
+    },
+    {
+      "name": "cg_correct_save",
+      "value": "Save"
     }
   ]
 }

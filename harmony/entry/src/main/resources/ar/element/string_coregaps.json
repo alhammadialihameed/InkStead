@@ -39,6 +39,46 @@
     {
       "name": "syn_welcome_notebook",
       "value": "عينة، مثال، بداية، ترحيب، دفتر"
+    },
+    {
+      "name": "cg_opened_at_page",
+      "value": "فُتح عند المهمة في الصفحة %d"
+    },
+    {
+      "name": "cg_saved_with_page",
+      "value": "يُحفظ مع الصفحة %1$d من %2$s. يبقى الحبر كما كتبته تمامًا."
+    },
+    {
+      "name": "cg_saved_with_notebook",
+      "value": "يُحفظ مع %s. يبقى الحبر كما كتبته تمامًا."
+    },
+    {
+      "name": "cg_correct",
+      "value": "تصحيح"
+    },
+    {
+      "name": "cg_correct_hint",
+      "value": "اكتب النص الصحيح. يبقى الحبر على الصفحة كما كتبته."
+    },
+    {
+      "name": "cg_correct_unknown",
+      "value": "كلمات هذه المهمة غير معروفة بعد. افتح الصفحة لتُقرأ أولًا."
+    },
+    {
+      "name": "cg_correct_read_as",
+      "value": "قُرئت"
+    },
+    {
+      "name": "cg_correct_word",
+      "value": "الكلمة %d"
+    },
+    {
+      "name": "cg_correct_empty",
+      "value": "اترك الكلمة فارغة لإزالة تصحيحك."
+    },
+    {
+      "name": "cg_correct_save",
+      "value": "حفظ"
     }
   ]
 }

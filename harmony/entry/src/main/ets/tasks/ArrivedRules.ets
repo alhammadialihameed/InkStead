@@ -12,10 +12,19 @@ export class Arrival {
   title: string = '';
   path: string = '';
   line: number = -1;
+  /** A handwritten task: its page in the notebook at [path], and that page's number (from 1, 0 unknown). */
+  pageId: string = '';
+  page: number = 0;
 }
 
 export function encodeArrival(a: Arrival | undefined): string {
-  return a === undefined ? '' : [a.task, a.title, a.path, `${a.line}`].map((p: string) => encodeURIComponent(p)).join('|');
+  return a === undefined ? '' : [a.task, a.title, a.path, `${a.line}`, a.pageId, `${a.page}`]
+    .map((p: string) => encodeURIComponent(p)).join('|');
+}
+
+/** A notebook's path (`Name.ink`): a reminder of a task in it opens a page, not a line. */
+export function isNotebookPath(path: string): boolean {
+  return path.toLowerCase().endsWith('.ink');
 }
 
 export function decodeArrival(raw: string): Arrival | undefined {
@@ -31,16 +40,19 @@ export function decodeArrival(raw: string): Arrival | undefined {
   a.title = parts[1];
   a.path = parts[2];
   a.line = Number(parts[3]);
+  a.pageId = parts.length > 4 ? parts[4] : '';
+  a.page = parts.length > 5 ? Number(parts[5]) || 0 : 0;
   return a;
 }
 
 /**
- * The arrival for the reminder of task [id]: only a task in a note or todo.txt can be opened at
- * its line; a notebook checkbox has no reminder, and a task that is gone opens Tasks instead.
+ * The arrival for the reminder of task [id]: a task in a note or todo.txt opens at its line, a
+ * handwritten task (a notebook checkbox, which keeps its reminder since the core added it) at its
+ * page; a task that is gone or done opens Tasks instead.
  */
 export function arrivalFor(tasks: TaskItem[], id: string): Arrival | undefined {
   const t = tasks.find((x: TaskItem) => x.id === id);
-  if (t === undefined || t.source === 'notebook' || t.done) {
+  if (t === undefined || t.done) {
     return undefined;
   }
   const a = new Arrival();
@@ -48,5 +60,13 @@ export function arrivalFor(tasks: TaskItem[], id: string): Arrival | undefined {
   a.title = t.text;
   a.path = t.path;
   a.line = t.line;
+  if (t.source === 'notebook') {
+    const page = t.pageId;
+    if (page === undefined || page === null || page.length === 0) {
+      return undefined;
+    }
+    a.pageId = page;
+    a.line = -1;
+  }
   return a;
 }

@@ -499,6 +499,8 @@ export interface InkPage {
   prepareForSearch(input: RecognizerInput, settings: RecognizeSettings): TextRecognition | null;
   /** The stored result ("Show recognized text"), or null. */
   recognizedText(ignoreMarks: boolean): RecognizedText | null;
+  /** "Correct" under "Read as": `text` for the word written with `strokes`; empty takes it off. Null when the page was never read or no word has those strokes. */
+  correctRecognizedWord(strokes: string[], text: string): RecognizedText | null;
 }
 
 // M2: library tree, trash, Markdown notes, index and search. Items are addressed by their path

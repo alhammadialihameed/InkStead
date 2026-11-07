@@ -276,7 +276,7 @@ struct Index {
     }
     this.closeEditors();
     if (out.item !== undefined) {
-      this.openItem(out.item, out.line);
+      this.openItem(out.item, out.line, out.pageId);
     } else {
       this.place = out.place;
     }

@@ -611,6 +611,11 @@ class StubPage implements InkPage, CanvasPage {
   recognizedText(ignoreMarks: boolean): RecognizedText | null {
     return null;
   }
+
+  /** The stub never recognizes a page, so it has no word to correct. */
+  correctRecognizedWord(strokes: string[], text: string): RecognizedText | null {
+    return null;
+  }
   private data: StubPageData;
   private book: StubNotebook;
   private undoStack: StubEdit[] = [];

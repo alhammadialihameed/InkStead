@@ -72,7 +72,7 @@ export default function round2Test() {
       const a = arrivalFor(tasks, 't1') as Arrival;
       expect(a.path).assertEqual('Lab notes.md');
       expect(a.line).assertEqual(4);
-      // A notebook checkbox, a done task and a task that is gone open Tasks instead.
+      // A notebook checkbox not found on a page, a done task and a task that is gone open Tasks instead.
       expect(arrivalFor(tasks, 't2') === undefined).assertTrue();
       expect(arrivalFor(tasks, 't3') === undefined).assertTrue();
       expect(arrivalFor(tasks, 'gone') === undefined).assertTrue();

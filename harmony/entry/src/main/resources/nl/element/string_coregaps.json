@@ -39,6 +39,46 @@
     {
       "name": "syn_welcome_notebook",
       "value": "voorbeeld, begin, welkom, notitieboek, start"
+    },
+    {
+      "name": "cg_opened_at_page",
+      "value": "Geopend bij de taak op pagina %d"
+    },
+    {
+      "name": "cg_saved_with_page",
+      "value": "Bewaard bij pagina %1$d van %2$s. De inkt blijft precies zoals je hem schreef."
+    },
+    {
+      "name": "cg_saved_with_notebook",
+      "value": "Bewaard bij %s. De inkt blijft precies zoals je hem schreef."
+    },
+    {
+      "name": "cg_correct",
+      "value": "Verbeteren"
+    },
+    {
+      "name": "cg_correct_hint",
+      "value": "Typ de juiste tekst. De inkt op de pagina blijft zoals je hem schreef."
+    },
+    {
+      "name": "cg_correct_unknown",
+      "value": "De woorden van deze taak zijn nog niet bekend. Open de pagina zodat hij eerst gelezen kan worden."
+    },
+    {
+      "name": "cg_correct_read_as",
+      "value": "Gelezen als"
+    },
+    {
+      "name": "cg_correct_word",
+      "value": "Woord %d"
+    },
+    {
+      "name": "cg_correct_empty",
+      "value": "Laat een woord leeg om je verbetering weg te halen."
+    },
+    {
+      "name": "cg_correct_save",
+      "value": "Bewaren"
     }
   ]
 }
