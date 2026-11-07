@@ -218,6 +218,7 @@ pub fn math_from_words(
                 strokes: Vec::new(),
             })
             .collect(),
+        fixes: Vec::new(),
     };
     MathRecognition {
         candidates: mrec::candidates_from_text(&file, &settings.core())

@@ -32,8 +32,6 @@
     <string name="settings_hand_right_detail">Menus and pop-ups open on the left.</string>
     <string name="settings_show_tips">Show tips</string>
     <string name="settings_show_tips_detail">One tip at a time, the first time you meet a feature. At most one each time you open the app.</string>
-    <string name="settings_reset_tips">Reset tips</string>
-    <string name="settings_reset_tips_detail">Seen tips come back one at a time.</string>
     <string name="settings_reset_tips_button">Reset</string>
     <string name="toast_tips_off">Tips are off</string>
     <string name="toast_tips_on">Tips are on. One at a time, when you meet something new.</string>

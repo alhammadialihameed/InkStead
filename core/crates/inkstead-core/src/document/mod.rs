@@ -119,6 +119,15 @@ impl DocRect {
     }
 }
 
+/// A page in reading order (see [`Document::reading_order`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReadingPage {
+    /// The PDF page, from 0; `None` for a page inserted between them.
+    pub pdf_page: Option<u32>,
+    /// Its ink page, when it has one.
+    pub ink_page: Option<PageId>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct OutlineEntry {
     pub title: String,
@@ -796,6 +805,54 @@ impl Document {
         self.changed()
     }
 
+    // --- Your outline (DOC-04) ---
+
+    /// The reader's own outline ("Your outline"), in page order.
+    pub fn own_outline(&self) -> Vec<crate::docann::OwnOutlineEntry> {
+        lock(&self.ann).own_outline()
+    }
+
+    /// Adds a heading of the reader's own outline at a PDF page or an EPUB
+    /// href, or renames and moves the one with `id`. Returns its id.
+    pub fn set_own_outline_entry(
+        &self,
+        id: Option<&str>,
+        title: &str,
+        level: u8,
+        page: Option<u32>,
+        href: Option<String>,
+    ) -> Result<String> {
+        let title = title.trim();
+        if title.is_empty() {
+            return Err(Error::InvalidArgument("a heading needs a title".into()));
+        }
+        let ann = lock(&self.ann);
+        let existing = id.and_then(|id| ann.own_outline().into_iter().find(|e| e.id == id));
+        if id.is_some() && existing.is_none() {
+            return Err(Error::NotFound(format!("outline entry {}", id.unwrap_or_default())));
+        }
+        let entry = crate::docann::OwnOutlineEntry {
+            id: existing.as_ref().map_or_else(|| new_short_id('o'), |e| e.id.clone()),
+            title: title.to_owned(),
+            level: level.clamp(1, 6),
+            page,
+            href,
+            created_ms: existing.as_ref().map_or_else(now_ms, |e| e.created_ms),
+        };
+        ann.init(self.kind.as_str(), now_ms());
+        ann.set_outline_entry(&entry);
+        drop(ann);
+        self.changed()?;
+        Ok(entry.id)
+    }
+
+    pub fn remove_own_outline_entry(&self, id: &str) -> Result<()> {
+        if !lock(&self.ann).remove_outline_entry(id) {
+            return Err(Error::NotFound(format!("outline entry {id}")));
+        }
+        self.changed()
+    }
+
     // --- Ink (DOC-02) and margins (DOC-05) ---
 
     /// The companion notebook `File.pdf.ink/`, created on first use.
@@ -832,6 +889,94 @@ impl Document {
             }
         }
         Ok((book, id))
+    }
+
+    /// "Insert page after" (DOC-01 step 8): a blank page of your own after
+    /// PDF page `page` (from 0), after any extra pages already there. It
+    /// lives only in the companion notebook, the size of the PDF page, with
+    /// `paper` (a built-in template: `blank`, `lined`, `dotted`, `grid`).
+    pub fn insert_page_after(&self, page: u32, paper: &str) -> Result<PageId> {
+        if page >= self.page_count() {
+            return Err(Error::InvalidArgument(format!("no page {page}")));
+        }
+        let (w, h) = self.page_size(page)?;
+        let book = self.ink_notebook()?;
+        let base = page_order(page);
+        let nb = lock(&book);
+        // After the PDF page and the extra pages already behind it: their
+        // keys are the page's key with more `V`s, which sort before the
+        // next PDF page's key.
+        let last = nb
+            .pages()
+            .into_iter()
+            .filter(|p| p.deleted_at.is_none() && p.order.starts_with(&base))
+            .map(|p| p.order)
+            .max()
+            .unwrap_or_else(|| base.clone());
+        let order = format!("{last}V");
+        let id = PageId::generate();
+        let mut extra = serde_json::Map::new();
+        extra.insert("extra-page".into(), json!(true));
+        extra.insert("after-pdf-page".into(), json!(page + 1));
+        nb.ensure_page(&id, &order, w, h, extra)?;
+        if crate::template::BUILTIN.contains(&paper) {
+            nb.set_template(&id, paper)?;
+        }
+        nb.save()?;
+        Ok(id)
+    }
+
+    /// The pages in reading order: each PDF page (`pdf_page`, with its ink
+    /// page once it has one) and the extra pages inserted between them
+    /// (`pdf_page` `None`).
+    pub fn reading_order(&self) -> Vec<ReadingPage> {
+        let mut out: Vec<(String, ReadingPage)> = (0..self.page_count())
+            .map(|p| {
+                (
+                    page_order(p),
+                    ReadingPage {
+                        pdf_page: Some(p),
+                        ink_page: None,
+                    },
+                )
+            })
+            .collect();
+        if let Some(book) = self.existing_ink() {
+            for entry in lock(&book).pages() {
+                if entry.deleted_at.is_some() {
+                    continue;
+                }
+                if entry.extra.get("extra-page").and_then(Value::as_bool) == Some(true) {
+                    out.push((
+                        entry.order.clone(),
+                        ReadingPage {
+                            pdf_page: None,
+                            ink_page: Some(entry.id.clone()),
+                        },
+                    ));
+                } else if let Some(p) = page_of_ink_id(entry.id.as_str())
+                    && let Some(slot) = out.iter_mut().find(|(_, r)| r.pdf_page == Some(p))
+                {
+                    slot.1.ink_page = Some(entry.id.clone());
+                }
+            }
+        }
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out.into_iter().map(|(_, r)| r).collect()
+    }
+
+    /// Removes an inserted page; PDF pages cannot be removed here.
+    pub fn delete_inserted_page(&self, id: &PageId) -> Result<()> {
+        let book = self.ink_notebook()?;
+        let nb = lock(&book);
+        let is_extra = nb.pages().iter().any(|p| {
+            p.id == *id && p.extra.get("extra-page").and_then(Value::as_bool) == Some(true)
+        });
+        if !is_extra {
+            return Err(Error::InvalidArgument(format!("{id} is not an inserted page")));
+        }
+        nb.delete_page(id)?;
+        nb.save()
     }
 
     /// Extra width on the right of a page, in points (DOC-05).

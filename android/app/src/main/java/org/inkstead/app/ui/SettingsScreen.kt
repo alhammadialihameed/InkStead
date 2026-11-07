@@ -252,13 +252,7 @@ private fun GroupPage(
             val context = LocalContext.current
             key(restored) {
                 GroupContent(group, settings, coreVersion, links, ::mark) {
-                    if (group == SettingsGroup.Pen) {
-                        val store = org.inkstead.app.canvas.CanvasPrefsStore(context)
-                        val defaults = org.inkstead.app.canvas.CanvasPrefs()
-                        store.save(defaults)
-                        org.inkstead.app.canvas.CanvasPrefsStore.changed(defaults)
-                    }
-                    if (settings.restoreDefaults(group) || group == SettingsGroup.Pen) {
+                    if (SettingsRestore.restore(context, settings, group)) {
                         restored++
                         android.widget.Toast.makeText(
                             context,
@@ -371,14 +365,15 @@ private fun GroupContent(
                         scope = SettingScope.ThisDevice,
                     )
                     HorizontalDivider(color = ink.outline)
+                    // Flow 11, Tips A4: "Show tips again" says how many were seen.
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
                     ) {
                         SettingTitle(
-                            stringResource(R.string.settings_reset_tips),
+                            stringResource(R.string.settings_show_tips_again),
                             Modifier.weight(1f).padding(end = Spacing.s3),
-                            detail = stringResource(R.string.settings_reset_tips_detail),
+                            detail = tipsSeenLine(tips),
                         )
                         RowButton(stringResource(R.string.settings_reset_tips_button), {
                             tips.reset()
@@ -392,6 +387,7 @@ private fun GroupContent(
                     SettingsLinkRow(stringResource(R.string.settings_welcome_tour), links.welcome, "settingsWelcome")
                 }
             }
+            TipsSeenCard(settings.tips)
             RestoreDefaultsLink(group, onRestore)
         }
         SettingsGroup.Appearance -> {
@@ -421,9 +417,13 @@ private fun GroupContent(
                     scope = SettingScope.ThisDevice,
                 )
             }
-            // M9: eye comfort and e-ink mode.
+            // M9: eye comfort and e-ink mode; flow 8: Text size, on top of the system's font size.
             Column(mark(SettingsTarget.EyeComfort)) {
-                org.inkstead.app.display.DisplaySettingsSection(settings.display, toolbar = false)
+                org.inkstead.app.display.DisplaySettingsSection(
+                    settings.display,
+                    toolbar = false,
+                    textSize = { Column(mark(SettingsTarget.TextSize)) { TextSizeRow(settings) } },
+                )
             }
             RestoreDefaultsLink(group, onRestore)
         }
@@ -475,8 +475,11 @@ private fun GroupContent(
             Column(mark(SettingsTarget.Pen)) { org.inkstead.app.canvas.CanvasSettingsSection() }
             RestoreDefaultsLink(group, onRestore)
         }
-        SettingsGroup.Toolbar -> Column(mark(SettingsTarget.Toolbar)) {
-            org.inkstead.app.display.DisplaySettingsSection(settings.display, eyeComfort = false, eink = false)
+        SettingsGroup.Toolbar -> {
+            Column(mark(SettingsTarget.Toolbar)) {
+                org.inkstead.app.display.DisplaySettingsSection(settings.display, eyeComfort = false, eink = false)
+            }
+            RestoreDefaultsLink(group, onRestore)
         }
         SettingsGroup.Gestures -> {
             SettingsSectionHeader(stringResource(R.string.settings_gestures))
@@ -501,6 +504,8 @@ private fun GroupContent(
                     )
                 }
                 HorizontalDivider(color = ink.outline)
+                Column(mark(SettingsTarget.TapTimeout)) { TapTimeoutRow(settings, "settingsTapTimeout") }
+                HorizontalDivider(color = ink.outline)
                 SettingsLinkRow(
                     stringResource(R.string.settings_gestures_pen),
                     { links.select(SettingsGroup.Pen) },
@@ -518,7 +523,10 @@ private fun GroupContent(
             RestoreDefaultsLink(group, onRestore)
         }
         // M6: blocks, templates and daily notes, tasks, todo.txt and calendar.txt, slides, capture.
-        SettingsGroup.Markdown -> Column(mark(SettingsTarget.Notes)) { org.inkstead.app.knowledge.KnowledgeSettingsSection() }
+        SettingsGroup.Markdown -> {
+            Column(mark(SettingsTarget.Notes)) { org.inkstead.app.knowledge.KnowledgeSettingsSection() }
+            RestoreDefaultsLink(group, onRestore)
+        }
         SettingsGroup.Documents -> {
             SettingsSectionHeader(stringResource(R.string.settings_group_documents))
             Card(mark(SettingsTarget.Documents)) {
@@ -529,6 +537,7 @@ private fun GroupContent(
                     scope = SettingScope.ThisDevice,
                 )
             }
+            RestoreDefaultsLink(group, onRestore)
         }
         SettingsGroup.Audio -> {
             Column(mark(SettingsTarget.Audio)) {
@@ -553,10 +562,18 @@ private fun GroupContent(
             Column(mark(SettingsTarget.Ai)) {
                 org.inkstead.app.ai.AiSettingsSection(remember { org.inkstead.app.ai.AiBridge.shared() })
             }
+            RestoreDefaultsLink(group, onRestore)
         }
         // M7: the study timer and focus mode (LRN-09, LRN-10).
-        SettingsGroup.Study -> Column(mark(SettingsTarget.Study)) { org.inkstead.app.study.TimerSettingsSection() }
-        SettingsGroup.Sync -> SyncGroup(links, mark)
+        SettingsGroup.Study -> {
+            // Flow 8: the daily reminder and the streak, then the timer.
+            Column(mark(SettingsTarget.StudyDaily)) { StudyDailyCard(settings) }
+            Column(mark(SettingsTarget.Study)) { org.inkstead.app.study.TimerSettingsSection() }
+        }
+        SettingsGroup.Sync -> {
+            SyncGroup(links, mark)
+            RestoreDefaultsLink(group, onRestore)
+        }
         SettingsGroup.Backup -> {
             SettingsSectionHeader(stringResource(R.string.backup_title))
             Card(mark(SettingsTarget.Backup)) {
@@ -567,6 +584,7 @@ private fun GroupContent(
                     Hint(stringResource(R.string.settings_not_available))
                 }
             }
+            if (SettingsRestore.offered(group)) RestoreDefaultsLink(group, onRestore)
         }
         // M8 and M9: what keeps notes private, together (UI-03).
         SettingsGroup.Privacy -> PrivacyGroup(links, mark)
@@ -593,7 +611,9 @@ private fun GroupContent(
                     )
                 }
                 HorizontalDivider(color = ink.outline)
-                SettingsLinkRow(stringResource(R.string.a11y_reduce_motion), openSystem, "settingsReduceMotion", value = stringResource(R.string.a11y_follows_system))
+                Column(mark(SettingsTarget.ReduceMotion)) { ReduceMotionRow(settings) }
+                HorizontalDivider(color = ink.outline)
+                TapTimeoutRow(settings, "settingsA11yTapTimeout")
             }
             Hint(stringResource(R.string.a11y_footer))
             RestoreDefaultsLink(group, onRestore)
@@ -614,10 +634,12 @@ private fun GroupContent(
                 HorizontalDivider(color = ink.outline)
                 var licenses by remember { mutableStateOf(false) }
                 val parties = remember { thirdParties(withMlKit = !BuildConfig.FDROID) }
+                // Flow 8: the core's Rust crates too, from the list made from core/Cargo.lock.
+                val crates = remember { CoreCrates.load(context) }
                 Column(mark(SettingsTarget.Licenses)) {
-                    SettingsLinkRow(stringResource(R.string.about_licenses), { licenses = true }, "settingsLicenses", value = licensesCount(parties.size))
+                    SettingsLinkRow(stringResource(R.string.about_licenses), { licenses = true }, "settingsLicenses", value = licensesCount(parties.size + crates.size))
                 }
-                if (licenses) LicensesDialog(parties) { licenses = false }
+                if (licenses) LicensesDialog(parties, crates) { licenses = false }
             }
         }
     }

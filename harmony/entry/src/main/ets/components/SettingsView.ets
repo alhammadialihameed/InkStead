@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { DisplaySettingsSection } from './DisplaySettingsSection';
-import { bundleManager } from '@kit.AbilityKit';
+import { bundleManager, common } from '@kit.AbilityKit';
 import { componentUtils } from '@kit.ArkUI';
 import { searchSettings, SettingsHit, settingsIndex, targetGroup, targetPart } from './SettingsSearch';
 import { SettingsGroupInfo, settingsGroups, settingsGroupTitle, ScopeLabel, SettingsSectionHeader } from './SettingsGroups';
@@ -37,6 +37,17 @@ import { locationSummary } from '../location/LocationSettingsView';
 import { InkThemeSwitch } from '../design/Motion';
 import { AppLock } from 'libinkstead_ohos.so';
 import { APP_LOCK_AFTER } from '../encryption/AppLockModel';
+import { StudyReminder } from '../study/StudyReminder';
+import { DEFAULT_REMINDER_TIME, reminderParts, seenDay, TEXT_SCALES } from '../common/SettingsChoices';
+import { SeenTip, TipId } from '../common/Onboarding';
+import { restoreKnowledgeDefaults } from '../knowledge/KnowledgeSettingsSection';
+import { appLibrary } from '../core/CoreBridge';
+import { AudioPrefs } from '../audio/AudioPrefs';
+import { SpeechKeys } from '../speech/SpeechCenter';
+import { DeviceStore } from '../knowledge/DeviceStore';
+import { ReaderSettings } from '../document/EpubBook';
+import { BackupCenter } from '../backup/BackupCenter';
+import { coreCrates } from './SettingsParts';
 import { afterLabel, AppLockScreen } from '../encryption/AppLockView';
 import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
 import { WritingHand } from '../common/Onboarding';
@@ -67,8 +78,44 @@ class Choice {
 const THEMES: Choice[] = [
   new Choice('system', $r('app.string.theme_system')),
   new Choice('light', $r('app.string.theme_light')),
+  new Choice('paper', $r('app.string.theme_paper')),
   new Choice('dark', $r('app.string.theme_dark'))
 ];
+
+/** Settings › Gestures and keyboard › Tap timeout (flow 8). */
+const TAP_TIMEOUT: Choice[] = [
+  new Choice('200', $r('app.string.tap_timeout_short')),
+  new Choice('250', $r('app.string.tap_timeout_normal')),
+  new Choice('350', $r('app.string.tap_timeout_long'))
+];
+
+/** Settings › Accessibility › Reduce motion (flow 8). */
+const MOTION: Choice[] = [
+  new Choice('system', $r('app.string.reduce_motion_system')),
+  new Choice('on', $r('app.string.reduce_motion_on'))
+];
+
+/** The speech settings Restore Audio and AI defaults puts back; the chosen model stays. */
+const SPEECH_DEFAULTS: string[][] = [
+  [SpeechKeys.RECORD_MODE, 'hold'], [SpeechKeys.WHEN, 'now'], [SpeechKeys.LANGUAGE, 'auto'],
+  [SpeechKeys.TRANSLATE, 'false'], [SpeechKeys.VOCABULARY, 'true'], [SpeechKeys.SHOW_TIMES, 'false'],
+  [SpeechKeys.PAUSE_S, '2'], [SpeechKeys.WIFI_ONLY, 'true'], [SpeechKeys.SPEAKERS, 'false'],
+  [SpeechKeys.LIVE, 'false']
+];
+
+/** The name of a tip in "Tips you have seen" (flow 11). */
+function tipTitle(id: TipId): Resource {
+  switch (id) {
+    case 'twoFingerUndo':
+      return $r('app.string.tips_seen_undo');
+    case 'lassoDrag':
+      return $r('app.string.tips_seen_lasso');
+    case 'writeHint':
+      return $r('app.string.tips_seen_write');
+    default:
+      return $r('app.string.tips_seen_base');
+  }
+}
 
 const DARK_PAGES: Choice[] = [
   new Choice('paper', $r('app.string.dark_pages_keep_light')),
@@ -132,6 +179,14 @@ export struct SettingsView {
   @State tipsOn: boolean = DeviceSettings.tips.on();
   @State twoTap: string = AppSettings.twoFingerTap();
   @State threeTap: string = AppSettings.threeFingerTap();
+  // Flow 8, this round.
+  @State textScale: number = AppSettings.textScale();
+  @State tapTimeout: string = `${AppSettings.tapTimeout()}`;
+  @State motion: string = AppSettings.reduceMotion() ? 'on' : 'system';
+  @State showStreak: boolean = AppSettings.showStreak();
+  @State reminder: string = AppSettings.studyReminder();
+  // Flow 11: "Tips you have seen".
+  @State seenTips: SeenTip[] = DeviceSettings.tips.seenList();
   @State lock: AppLock = AppLockCenter.value();
   @State lockSwitch: boolean = AppLockCenter.value().on;
   @State lockAvailable: boolean = false;
@@ -172,6 +227,8 @@ export struct SettingsView {
   @State encryptionAvailable: boolean = false;
   @State encryption: EncryptionView = new EncryptionView();
   private core: CoreVersion = coreVersion();
+  /** The core's Rust crates under Licenses (flow 8). */
+  private crateCount: number = coreCrates(getContext(this)).length;
 
   aboutToAppear(): void {
     this.reloadEncryption();
@@ -617,6 +674,7 @@ export struct SettingsView {
       this.penPage()
     } else if (id === 'toolbar') {
       DisplaySettingsSection({ showEyeComfort: false, showEink: false })
+      this.restoreLink('toolbar', $r('app.string.display_toolbar'))
     } else if (id === 'gestures') {
       this.gesturesPage()
     } else if (id === 'markdown') {
@@ -629,19 +687,24 @@ export struct SettingsView {
       .width('100%')
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
+      this.restoreLink('documents', $r('app.string.settings_group_documents'))
     } else if (id === 'audio') {
       AudioSettingsSection()
       // M5: voice notes, transcription and speech models (AUD-07 to AUD-09).
       SpeechSettingsSection()
       // M5: the AI engine, summaries, questions, privacy and the AI log (AUD-15 to AUD-20).
       AiSettingsSection()
+      this.restoreLink('audio', $r('app.string.settings_group_audio'))
     } else if (id === 'study') {
-      // M7: the study timer and focus mode (LRN-09, LRN-10).
+      // Flow 8: the daily reminder and the streak, then the timer (LRN-09, LRN-10).
+      this.studyDailyCard()
       TimerSettingsSection()
     } else if (id === 'sync') {
       this.syncPage()
+      this.restoreLink('sync', $r('app.string.settings_sync_and_devices'))
     } else if (id === 'backup') {
       this.backupPage()
+      this.restoreLink('backup', $r('app.string.settings_backup_group'))
     } else if (id === 'privacy') {
       this.privacyPage()
     } else if (id === 'accessibility') {
@@ -733,13 +796,14 @@ export struct SettingsView {
             this.toast(on ? $r('app.string.toast_tips_on') : $r('app.string.toast_tips_off'));
           })
         Divider().color(this.c().outline)
+        // Flow 11, Tips A4: "Show tips again" says how many were seen.
         Row({ space: Spacing.s3 }) {
           Column({ space: 2 }) {
-            Text($r('app.string.settings_reset_tips'))
+            Text($r('app.string.settings_show_tips_again'))
               .fontSize(TypeSize.body)
               .fontWeight(FontWeights.callout)
               .fontColor(this.c().onSurface)
-            Text($r('app.string.settings_reset_tips_detail'))
+            Text($r('app.string.tips_seen_count', this.seenTips.length, 4))
               .fontSize(TypeSize.footnote)
               .fontColor(this.c().onSurfaceMuted)
           }
@@ -747,6 +811,7 @@ export struct SettingsView {
           .layoutWeight(1)
           this.outlineButton($r('app.string.settings_reset_tips_button'), 'settingsResetTips', () => {
             DeviceSettings.tips.reset();
+            this.seenTips = DeviceSettings.tips.seenList();
             this.toast($r('app.string.toast_tips_reset'));
           })
         }
@@ -769,7 +834,64 @@ export struct SettingsView {
     .borderRadius(Radius.l)
     .clip(true)
     .backgroundColor(this.c().surfaceRaised)
+    this.tipsSeenCard()
     this.restoreLink('general', $r('app.string.settings_general'))
+  }
+
+  /** Settings › General › Tips you have seen (flow 11, Tips A4): each seen tip and when. */
+  @Builder
+  tipsSeenCard() {
+    SettingsSectionHeader({ title: $r('app.string.tips_seen_title') })
+    Column() {
+      if (this.seenTips.length === 0) {
+        Text($r('app.string.tips_seen_none'))
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurfaceMuted)
+          .width('100%')
+          .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+      }
+      ForEach(this.seenTips, (t: SeenTip, i: number) => {
+        Row({ space: Spacing.s3 }) {
+          InkIcon({ path: IconPaths.check, iconSize: 18, color: this.c().accent })
+          Text(tipTitle(t.id))
+            .fontSize(TypeSize.body)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.c().onSurface)
+            .layoutWeight(1)
+          if (t.atMs > 0) {
+            Text(this.seenWhen(t.atMs))
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+        }
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
+        .border({ width: { top: i > 0 ? 1 : 0 }, color: this.c().outline })
+        .accessibilityGroup(true)
+        .id(`tipSeen-${t.id}`)
+      }, (t: SeenTip) => t.id)
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .clip(true)
+    .backgroundColor(this.c().surfaceRaised)
+    .id('tipsSeen')
+  }
+
+  private seenWhen(atMs: number): ResourceStr {
+    const day = seenDay(atMs, Date.now());
+    if (day === 'today') {
+      return $r('app.string.tips_seen_today');
+    }
+    if (day === 'yesterday') {
+      return $r('app.string.tips_seen_yesterday');
+    }
+    try {
+      return new Intl.DateTimeFormat(AppSettings.localeTag(), { dateStyle: 'medium' }).format(new Date(atMs));
+    } catch (e) {
+      return new Date(atMs).toDateString();
+    }
   }
 
   @Builder
@@ -802,6 +924,43 @@ export struct SettingsView {
     .borderRadius(Radius.l)
     .backgroundColor(this.groupBackground('darkPages'))
     .id('darkPages')
+    // Flow 8: Text size, interface and markdown text on top of the system's size.
+    SettingsSectionHeader({ title: $r('app.string.settings_text_size'), scope: 'follows' })
+    Column({ space: Spacing.s1 }) {
+      Row() {
+        Text($r('app.string.settings_text_size_detail'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .layoutWeight(1)
+        Text(`${this.textScale}%`)
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .width('100%')
+      Row({ space: Spacing.s2 }) {
+        Text('A').fontSize(13).fontColor(this.c().onSurfaceMuted)
+        Slider({ value: Math.max(0, TEXT_SCALES.indexOf(this.textScale)), min: 0, max: TEXT_SCALES.length - 1, step: 1 })
+          .layoutWeight(1)
+          .selectedColor(this.c().accent)
+          .trackColor(this.c().surfaceSunken)
+          .accessibilityText($r('app.string.settings_text_size'))
+          .onChange((v: number, mode: SliderChangeMode) => {
+            const percent = TEXT_SCALES[Math.round(v)];
+            this.textScale = percent;
+            if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) {
+              AppSettings.setTextScale(percent);
+            }
+          })
+          .id('settingsTextSizeSlider')
+        Text('A').fontSize(22).fontColor(this.c().onSurfaceMuted)
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('textSize'))
+    .id('textSize')
     // M9: eye comfort and e-ink mode.
     Column() {
       DisplaySettingsSection({ showToolbar: false })
@@ -892,6 +1051,13 @@ export struct SettingsView {
       .backgroundColor(this.groupBackground('taps'))
       .id('taps')
       Divider().color(this.c().outline)
+      Column() {
+        this.segmentRow($r('app.string.settings_tap_timeout'), TAP_TIMEOUT, this.tapTimeout, 'tapTimeout', 'follows')
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('tapTimeout'))
+      .id('tapTimeout')
+      Divider().color(this.c().outline)
       this.linkRow($r('app.string.settings_gestures_pen'), $r('app.string.settings_gestures_pen_detail'), 'device', 'settingsGesturesPen',
         () => {
           this.page = 'pen';
@@ -926,6 +1092,62 @@ export struct SettingsView {
     .backgroundColor(this.c().surfaceRaised)
     // M6: blocks, templates and daily notes, tasks, todo.txt and calendar.txt, slides, capture.
     KnowledgeSettingsSection()
+    this.restoreLink('markdown', $r('app.string.settings_group_markdown'))
+  }
+
+  /** Settings › Study › Daily study (flow 8): the daily reminder and Show streak. */
+  @Builder
+  studyDailyCard() {
+    SettingsSectionHeader({ title: $r('app.string.settings_daily_study'), scope: 'follows' })
+    Column() {
+      this.switchRow($r('app.string.study_reminder_setting'), $r('app.string.study_reminder_detail'), '',
+        this.reminder.length > 0, 'settingsStudyReminder', (on: boolean) => this.setReminderOn(on))
+      if (this.reminder.length > 0) {
+        Divider().color(this.c().outline)
+        this.valueLinkRow($r('app.string.study_reminder_time'), this.reminder, 'settingsStudyReminderTime',
+          () => this.pickReminderTime())
+      }
+      Divider().color(this.c().outline)
+      this.switchRow($r('app.string.settings_show_streak'), $r('app.string.settings_show_streak_detail'), '',
+        this.showStreak, 'settingsStreak', (on: boolean) => {
+          this.showStreak = on;
+          AppSettings.setShowStreak(on);
+        })
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .clip(true)
+    .backgroundColor(this.groupBackground('studyDaily'))
+    .id('studyDaily')
+  }
+
+  private async setReminderOn(on: boolean): Promise<void> {
+    const context = getContext(this) as common.UIAbilityContext;
+    if (on && !(await StudyReminder.allowed(context))) {
+      this.reminder = '';
+      this.toast($r('app.string.study_reminder_off'));
+      return;
+    }
+    this.reminder = on ? DEFAULT_REMINDER_TIME : '';
+    AppSettings.setStudyReminder(this.reminder);
+    StudyReminder.apply(context);
+  }
+
+  private pickReminderTime(): void {
+    const parts = reminderParts(this.reminder);
+    const start = new Date();
+    start.setHours(parts[0], parts[1], 0, 0);
+    TimePickerDialog.show({
+      selected: start,
+      useMilitaryTime: true,
+      onAccept: (v: TimePickerResult) => {
+        const h = v.hour ?? parts[0];
+        const m = v.minute ?? parts[1];
+        this.reminder = `${h < 10 ? '0' : ''}${h}:${m < 10 ? '0' : ''}${m}`;
+        AppSettings.setStudyReminder(this.reminder);
+        StudyReminder.apply(getContext(this) as common.UIAbilityContext);
+      }
+    });
   }
 
   @Builder
@@ -1185,16 +1407,26 @@ export struct SettingsView {
     Column() {
       this.row($r('app.string.a11y_text_size'), $r('app.string.a11y_follows_system'))
       Divider().color(this.c().outline)
-      this.row($r('app.string.a11y_reduce_motion'), $r('app.string.a11y_follows_system'))
+      // Flow 8: Reduce motion on top of the system's setting, and the tap timeout.
+      Column() {
+        this.segmentRow($r('app.string.a11y_reduce_motion'), MOTION, this.motion, 'motion', 'follows')
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('motion'))
+      .id('motion')
+      Divider().color(this.c().outline)
+      this.segmentRow($r('app.string.settings_tap_timeout'), TAP_TIMEOUT, this.tapTimeout, 'tapTimeout', 'follows')
     }
     .width('100%')
     .borderRadius(Radius.l)
+    .clip(true)
     .backgroundColor(this.c().surfaceRaised)
     Text($r('app.string.a11y_footer'))
       .fontSize(TypeSize.footnote)
       .fontColor(this.c().onSurfaceMuted)
       .width('100%')
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, 0))
+    this.restoreLink('accessibility', $r('app.string.settings_group_accessibility'))
   }
 
   @Builder
@@ -1213,7 +1445,8 @@ export struct SettingsView {
       Divider().color(this.c().outline)
       Column() {
         this.valueLinkRow($r('app.string.about_licenses'),
-          plural(getContext(this), $r('app.plural.licenses_count'), thirdParties().length), 'settingsLicenses', () => {
+          plural(getContext(this), $r('app.plural.licenses_count'), thirdParties().length + this.crateCount),
+          'settingsLicenses', () => {
             this.licensesSheet = true;
           })
       }
@@ -1347,8 +1580,57 @@ export struct SettingsView {
     .margin({ top: Spacing.s6 })
     .borderRadius(8)
     .accessibilityGroup(true)
-    .onClick(() => this.restore(group, name))
+    .onClick(() => this.askRestore(group, name))
     .id(`settingsRestore-${group}`)
+  }
+
+  /** It asks first: only that group's settings go back, and nothing else changes. */
+  private askRestore(group: string, name: Resource): void {
+    const label = this.resText(name);
+    const rm = getContext(this).resourceManager;
+    try {
+      this.getUIContext().showAlertDialog({
+        title: rm.getStringSync($r('app.string.settings_restore_ask').id, label),
+        message: rm.getStringSync($r('app.string.settings_restore_ask_body').id, label),
+        primaryButton: { value: $r('app.string.cancel'), action: () => {
+        } },
+        secondaryButton: { value: $r('app.string.settings_restore_button'), action: () => this.restore(group, name) }
+      });
+    } catch (e) {
+      this.restore(group, name);
+    }
+  }
+
+  /** The groups whose settings live outside AppSettings (flow 8). */
+  private restoreElsewhere(group: string): boolean {
+    const context = getContext(this) as common.UIAbilityContext;
+    const lib = appLibrary(context);
+    switch (group) {
+      case 'markdown':
+        AppSettings.setDefaultNoteView('live');
+        restoreKnowledgeDefaults(lib);
+        return true;
+      case 'documents':
+        try {
+          lib.setSetting('epub.reader', JSON.stringify(new ReaderSettings()));
+        } catch (e) {
+          // The core has no settings document: nothing kept here.
+        }
+        return true;
+      case 'audio':
+        AudioPrefs.restoreDefaults();
+        SPEECH_DEFAULTS.forEach((kv: string[]) => DeviceStore.put(context, kv[0], kv[1]));
+        return true;
+      case 'backup':
+        try {
+          BackupCenter.setSchedule(lib, 'daily');
+        } catch (e) {
+          // No server set up, or a core without backups.
+        }
+        return true;
+      default:
+        return false;
+    }
   }
 
   private resText(r: Resource): string {
@@ -1360,9 +1642,13 @@ export struct SettingsView {
   }
 
   private restore(group: string, name: Resource): void {
-    if (!AppSettings.restoreDefaults(group)) {
+    if (!AppSettings.restoreDefaults(group) && !this.restoreElsewhere(group)) {
       return;
     }
+    this.noteView = AppSettings.defaultNoteView();
+    this.textScale = AppSettings.textScale();
+    this.tapTimeout = `${AppSettings.tapTimeout()}`;
+    this.motion = AppSettings.reduceMotion() ? 'on' : 'system';
     this.theme = AppSettings.theme();
     this.darkPages = AppSettings.darkPages();
     this.startup = AppSettings.startup();
@@ -1372,11 +1658,13 @@ export struct SettingsView {
     this.tipsOn = DeviceSettings.tips.on();
     this.twoTap = AppSettings.twoFingerTap();
     this.threeTap = AppSettings.threeFingerTap();
-    // The pen settings section reads its choices when it is built: build the group again.
-    if (group === 'pen') {
+    // Sections that read their choices when they are built: build the group again.
+    if (group === 'pen' || group === 'toolbar' || group === 'markdown' || group === 'audio' || group === 'sync' ||
+      group === 'backup') {
+      const back = group;
       this.page = 'general';
       setTimeout(() => {
-        this.page = 'pen';
+        this.page = back;
       }, 0);
     }
     try {
@@ -1510,6 +1798,10 @@ export struct SettingsView {
         return this.twoTap === id;
       case 'threeTap':
         return this.threeTap === id;
+      case 'tapTimeout':
+        return this.tapTimeout === id;
+      case 'motion':
+        return this.motion === id;
       default:
         return this.language === id;
     }
@@ -1545,6 +1837,14 @@ export struct SettingsView {
       case 'threeTap':
         this.threeTap = id;
         AppSettings.setThreeFingerTap(id as TapAction);
+        break;
+      case 'tapTimeout':
+        this.tapTimeout = id;
+        AppSettings.setTapTimeout(Number(id));
+        break;
+      case 'motion':
+        this.motion = id;
+        AppSettings.setReduceMotion(id === 'on');
         break;
       default:
         if (this.language !== id) {

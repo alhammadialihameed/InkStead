@@ -18,6 +18,7 @@ import {
   PenTool,
   RecordingInfo,
   Rect,
+  SourceHit,
   ReplayMode,
   ReplaySettings,
   StampedItem,
@@ -72,6 +73,7 @@ import { GraphSheet, MathSheet } from '../math/MathSheets';
 import { hasNativeMath, MathPrefs, newFormulaJson, newGraphJson } from '../math/MathModel';
 import { readFormula } from '../math/MathReader';
 import { takeSearchJump } from '../search/SearchModel';
+import { clockOf, FIND_INK, FIND_INK_AND_AUDIO, FIND_UP, FindMatch, NotebookFindRules } from '../search/NotebookFind';
 import { EditorController, windowKey } from './EditorController';
 import { PageOverview, PageStrip, PaperSheet } from './PageOverview';
 import { ScanView } from '../scan/ScanView';
@@ -212,6 +214,17 @@ export struct NotebookEditor {
   @State cardPicking: boolean = false;
   /** "Peel all" on the tape card: every strip on the page is peeled. */
   @State tapePeeled: boolean = false;
+  /** Flow 5: Find in this notebook, its query, Ink or Ink and audio, the matches and the one shown. */
+  @State findOpen: boolean = false;
+  @State findQuery: string = '';
+  @State findScope: string = FIND_INK_AND_AUDIO;
+  @State findMatches: FindMatch[] = [];
+  @State findIndex: number = 0;
+  /** The count of matches on each page, in the strip's order. */
+  @State findCounts: number[] = [];
+  private findTimer: number = -1;
+  /** The tool the Tape pill goes back to when the tape is put away (flow 6, Main). */
+  private beforeTape: string = 'ballpoint';
   @State occlusionShown: boolean = false;
   /** Focus mode (LRN-10): the title bar and the page panel go away; the pens stay. */
   @StorageProp(FOCUS_KEY) focus: boolean = false;
@@ -236,6 +249,8 @@ export struct NotebookEditor {
   /** Flow 2: Notebook info, as a sheet. */
   @State infoSheet: boolean = false;
   private firstHintShown: boolean = false;
+  /** Strokes on the page, for the first notebook's "Saved as" when it closes (flow 11). */
+  private strokesNow: number = 0;
   @State sideTab: string = 'pages';
   @State overviewSheet: boolean = false;
   @State paperSheet: boolean = false;
@@ -416,6 +431,14 @@ export struct NotebookEditor {
 
   aboutToDisappear(): void {
     DeviceSettings.tips.dismiss();
+    // Flow 11: the first notebook, left with ink, tells the library where it went, once.
+    const first = AppStorage.get<string>('inkstead.firstNotebookPath') ?? '';
+    if (first.length > 0 && first === this.notebookPath) {
+      AppStorage.setOrCreate<string>('inkstead.firstNotebookPath', '');
+      if (this.strokesNow > 0) {
+        AppStorage.setOrCreate<string>('inkstead.firstNotebookLeft', first);
+      }
+    }
     SyncCenter.removeDocumentListener(this.remoteListener);
     WindowSync.remove(this.windowListener);
     clearTimeout(this.windowTimer);
@@ -1122,6 +1145,10 @@ export struct NotebookEditor {
         if (!this.focus) {
           this.titleBar()
           Divider().color(this.c().outline)
+          if (this.findOpen) {
+            this.findBar()
+            Divider().color(this.c().outline)
+          }
           // M8: who else has this notebook open.
           PeerAvatars({ item: this.notebookPath })
         }
@@ -1496,6 +1523,229 @@ export struct NotebookEditor {
     .id('lassoPicksCards')
   }
 
+  /** The find bar under the title bar (flow 5, Main and Search A3), as on Android. */
+  @Builder
+  findBar() {
+    Column({ space: Spacing.s1 }) {
+      Row({ space: Spacing.s2 }) {
+        Row({ space: 8 }) {
+          InkIcon({ path: IconPaths.search, color: this.c().onSurfaceMuted, iconSize: 18 })
+          TextInput({ text: this.findQuery, placeholder: $r('app.string.r2_find') })
+            .layoutWeight(1)
+            .backgroundColor(Color.Transparent)
+            .padding(0)
+            .fontSize(TypeSize.body)
+            .fontColor(this.c().onSurface)
+            .defaultFocus(true)
+            .enterKeyType(EnterKeyType.Search)
+            .onChange((v: string) => {
+              this.findQuery = v;
+              this.scheduleFind();
+            })
+            .onSubmit(() => this.stepFind(1))
+            .accessibilityText($r('app.string.r2_find'))
+            .id('findField')
+        }
+        .layoutWeight(1)
+        .height(40)
+        .padding({ left: 12, right: 12 })
+        .borderRadius(11)
+        .border({ width: 1.5, color: this.c().accent })
+        .backgroundColor(this.c().surfaceRaised)
+
+        Text(this.findMatches.length > 0 ?
+          $r('app.string.r2_find_position', this.findIndex + 1, this.findMatches.length) :
+          (this.findQuery.trim().length > 0 ? $r('app.string.r2_find_none') : ''))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .maxLines(1)
+          .id('findPosition')
+        this.barButton(FIND_UP, $r('app.string.r2_find_previous'), 'findPrevious', () => this.stepFind(-1))
+        this.barButton(IconPaths.chevronDown, $r('app.string.r2_find_next'), 'findNext', () => this.stepFind(1))
+        if (this.hasAudio()) {
+          Row({ space: 2 }) {
+            this.findScopeChip(FIND_INK, $r('app.string.r2_find_ink'))
+            this.findScopeChip(FIND_INK_AND_AUDIO, $r('app.string.r2_find_audio'))
+          }
+          .padding(2)
+          .borderRadius(12)
+          .backgroundColor(this.c().surfaceSunken)
+        }
+        Button($r('app.string.r2_find_done'), { type: ButtonType.Normal })
+          .height(40)
+          .borderRadius(11)
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().accent)
+          .backgroundColor(Color.Transparent)
+          .onClick(() => this.closeFind())
+          .id('findDone')
+      }
+      .width('100%')
+      if (this.currentFindUnplaced()) {
+        Text($r('app.string.r2_find_unplaced'))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+          .id('findUnplaced')
+      }
+      if (this.currentFind() !== undefined && (this.currentFind() as FindMatch).source === 'transcript' &&
+        (this.currentFind() as FindMatch).atMs >= 0) {
+        Text($r('app.string.r2_find_said', clockOf((this.currentFind() as FindMatch).atMs)))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().accent)
+          .id('findSaidAt')
+      }
+    }
+    .width('100%')
+    .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
+    .backgroundColor(this.c().surfaceRaised)
+    .id('findBar')
+  }
+
+  @Builder
+  findScopeChip(scope: string, label: Resource) {
+    Text(label)
+      .fontSize(TypeSize.footnote)
+      .fontWeight(this.findScope === scope ? FontWeights.headline : FontWeights.body)
+      .fontColor(this.findScope === scope ? this.c().onAccent : this.c().onSurface)
+      .height(36)
+      .padding({ left: 10, right: 10 })
+      .borderRadius(10)
+      .backgroundColor(this.findScope === scope ? this.c().accent : Color.Transparent)
+      .accessibilityRole(AccessibilityRoleType.RADIO)
+      .accessibilityChecked(this.findScope === scope)
+      .onClick(() => {
+        this.findScope = scope;
+        this.runFind();
+      })
+      .id('findScope-' + scope)
+  }
+
+  private currentFind(): FindMatch | undefined {
+    return this.findMatches[this.findIndex];
+  }
+
+  /** A handwriting hit whose words have no place on the page is not boxed; the bar says so. */
+  private currentFindUnplaced(): boolean {
+    const m = this.currentFind();
+    return m !== undefined && m.source !== 'transcript' && m.boxes.length === 0;
+  }
+
+  private toggleFind(): void {
+    if (this.findOpen) {
+      this.closeFind();
+      return;
+    }
+    this.findOpen = true;
+  }
+
+  private closeFind(): void {
+    this.findOpen = false;
+    this.findQuery = '';
+    this.findMatches = [];
+    this.findCounts = [];
+    this.findIndex = 0;
+    this.applyFindMarks();
+  }
+
+  private scheduleFind(): void {
+    if (this.findTimer >= 0) {
+      clearTimeout(this.findTimer);
+    }
+    this.findTimer = setTimeout(() => {
+      this.findTimer = -1;
+      this.runFind();
+    }, 150);
+  }
+
+  /** The core's hits in this notebook, in page order (searchIn). */
+  private runFind(): void {
+    const q = this.findQuery.trim();
+    const library = this.library;
+    const pageIds = this.pages.map((p: PageSummary) => p.id);
+    if (q.length === 0 || library === undefined) {
+      this.findMatches = [];
+      this.findCounts = [];
+      this.applyFindMarks();
+      return;
+    }
+    let hits: SourceHit[] = [];
+    try {
+      hits = library.searchIn(this.notebookPath, q, 200).hits;
+    } catch (e) {
+      hits = [];
+    }
+    this.findMatches = NotebookFindRules.matches(hits, pageIds, this.findScope);
+    const counts = NotebookFindRules.perPage(this.findMatches);
+    this.findCounts = pageIds.map((id: string) => counts.get(id) ?? 0);
+    this.findIndex = NotebookFindRules.startAt(this.findMatches, pageIds, this.pageIndex);
+    this.showFind();
+  }
+
+  private stepFind(by: number): void {
+    if (this.findMatches.length === 0) {
+      return;
+    }
+    this.findIndex = NotebookFindRules.wrap(this.findIndex + by, this.findMatches.length);
+    this.showFind();
+  }
+
+  /** Opens the current match's page; its words are boxed there. */
+  private showFind(): void {
+    const m = this.currentFind();
+    if (m !== undefined) {
+      const i = this.pages.findIndex((p: PageSummary) => p.id === m.pageId);
+      if (i >= 0 && i !== this.pageIndex) {
+        this.controller?.openPageAt(i);
+      }
+    }
+    this.applyFindMarks();
+  }
+
+  /** Hands the boxes on the page now open to the canvas, the current match first. */
+  private applyFindMarks(): void {
+    const m = this.currentFind();
+    const page = this.pages[this.pageIndex];
+    if (!this.findOpen || m === undefined || page === undefined || m.pageId !== page.id) {
+      this.handle.findBoxes = [];
+      this.handle.findCurrent = 0;
+    } else {
+      this.handle.findBoxes = NotebookFindRules.boxesOn(this.findMatches, this.findIndex);
+      this.handle.findCurrent = m.boxes.length;
+    }
+    this.handle.redraw();
+  }
+
+  /** The Tape pill in the title bar (flow 6, Main): takes the tape out and puts it away again. */
+  @Builder
+  tapePill() {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      Row({ space: 8 }) {
+        InkIcon({ path: CanvasIcons.tape, color: this.c().onSurface, iconSize: 18 })
+        Text($r('app.string.r2_tape_pill'))
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+      }
+    }
+    .height(40)
+    .padding({ left: 12, right: 12 })
+    .borderRadius(11)
+    .backgroundColor(this.tool === 'tape' ? this.c().warningContainer : Color.Transparent)
+    .accessibilityRole(AccessibilityRoleType.TOGGLER)
+    .accessibilityChecked(this.tool === 'tape')
+    .accessibilityText(this.tool === 'tape' ? $r('app.string.r2_tape_pill_on') : $r('app.string.r2_tape_pill_off'))
+    .onClick(() => {
+      if (this.tool === 'tape') {
+        this.pickTool(this.beforeTape);
+      } else {
+        this.beforeTape = this.tool;
+        this.pickTool('tape');
+      }
+    })
+    .id('tapePill')
+  }
+
   /**
    * The card beside the page while the tape tool is out (flow 6 "Tape" A2): how many strips the
    * page has, what they are for, "Make N occlusion cards" and "Peel all".
@@ -1730,6 +1980,9 @@ export struct NotebookEditor {
       }
       if (this.cards !== undefined && this.breakpoint !== Breakpoints.SM && !this.readMode) {
         this.lassoPicksButton()
+        if (this.canvasTools) {
+          this.tapePill()
+        }
       }
       this.barButton(IconPaths.undo, $r('app.string.undo'), 'undo', () => this.undo())
       this.barButton(IconPaths.redo, $r('app.string.redo'), 'redo', () => this.redo())
@@ -1778,6 +2031,9 @@ export struct NotebookEditor {
         .id('editorInsert')
       }
       // Notebook info, then More (flow 2, Writing).
+      if (this.breakpoint !== Breakpoints.SM && this.library !== undefined) {
+        this.barButton(IconPaths.search, $r('app.string.r2_find'), 'findButton', () => this.toggleFind())
+      }
       if (this.breakpoint !== Breakpoints.SM) {
         this.barButton(IconPaths.info, $r('app.string.notebook_info'), 'notebookInfo', () => {
           this.infoSheet = true;
@@ -1927,6 +2183,9 @@ export struct NotebookEditor {
           .selectIcon(true)
           .onClick(() => this.toggleBookmark())
           .id('bookmark')
+        MenuItem({ content: $r('app.string.r2_find') })
+          .onClick(() => this.toggleFind())
+          .id('moreFind')
         if (this.canvasTools) {
           MenuItem({ content: $r('app.string.export_pdf') })
             .onClick(() => this.openSheet('pdf'))
@@ -3320,7 +3579,8 @@ export struct NotebookEditor {
         pages: this.pages,
         currentIndex: this.pageIndex,
         onOpen: (i: number) => this.controller?.openPageAt(i),
-        onAdd: () => this.openAddPage()
+        onAdd: () => this.openAddPage(),
+        hitCounts: this.findOpen ? this.findCounts : []
       })
         .transition(InkMotion.fade(Motion.panel))
       if (!this.panelAtEnd()) {
@@ -3342,6 +3602,7 @@ export struct NotebookEditor {
 
   /** "Write anywhere on the page." while the first new notebook has no stroke yet. */
   private updateFirstHint(pages: number, strokes: number): void {
+    this.strokesNow = strokes;
     if (this.firstHintShown && strokes > 0) {
       DeviceSettings.finishFirstNotebookHint();
       this.firstHint = false;
@@ -3473,7 +3734,11 @@ export struct NotebookEditor {
       return;
     }
     this.pages = c.pages.slice();
+    const turned = this.pageIndex !== c.pageIndex;
     this.pageIndex = c.pageIndex;
+    if (turned && this.findOpen) {
+      this.applyFindMarks();
+    }
     // Flow 11: after the first eraser stroke a two-finger tap undoes; an undo ends that tip.
     if (this.tool === 'eraser' && c.canUndo && !this.canUndo && AppSettings.twoFingerTap() === 'undo') {
       this.offerTip('twoFingerUndo');

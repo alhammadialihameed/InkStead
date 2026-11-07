@@ -324,6 +324,29 @@ impl InkPage {
         let current = files::is_current(&file, &strokes, ignore_marks);
         Ok(Some(text_of(&file, current)))
     }
+
+    /// "Correct" under "Read as": stores `text` for the word written with
+    /// `strokes`, so search, tasks and every device read it from now on and
+    /// a new recognition of the page keeps it. An empty `text` takes the
+    /// correction off. Returns the stored result, or `None` when the page
+    /// was never recognized or no word has those strokes.
+    pub fn correct_recognized_word(
+        &self,
+        strokes: Vec<String>,
+        text: String,
+    ) -> Result<Option<RecognizedText>, InksteadError> {
+        let dir = notebook_dir(self)?;
+        let path = files::text_path(&dir, &self.id);
+        let Some(mut file) = files::read_text(&path)? else {
+            return Ok(None);
+        };
+        if !file.correct(&strokes, &text) {
+            return Ok(None);
+        }
+        files::write_text(&path, &file)?;
+        let current = files::is_current(&file, &self.editor().page().strokes(), true);
+        Ok(Some(text_of(&file, current)))
+    }
 }
 
 #[uniffi::export]

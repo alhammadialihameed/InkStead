@@ -1,0 +1,92 @@
+{
+  "string": [
+    {
+      "name": "r2_tape_pill",
+      "value": "Tape"
+    },
+    {
+      "name": "r2_tape_pill_on",
+      "value": "Tape is out. Tap to put it away"
+    },
+    {
+      "name": "r2_tape_pill_off",
+      "value": "Take out the tape"
+    },
+    {
+      "name": "r2_find",
+      "value": "Find in this notebook"
+    },
+    {
+      "name": "r2_find_position",
+      "value": "%d of %d"
+    },
+    {
+      "name": "r2_find_none",
+      "value": "No matches"
+    },
+    {
+      "name": "r2_find_previous",
+      "value": "Previous match"
+    },
+    {
+      "name": "r2_find_next",
+      "value": "Next match"
+    },
+    {
+      "name": "r2_find_ink",
+      "value": "Ink"
+    },
+    {
+      "name": "r2_find_audio",
+      "value": "Ink and audio"
+    },
+    {
+      "name": "r2_find_done",
+      "value": "Done"
+    },
+    {
+      "name": "r2_find_unplaced",
+      "value": "Found on this page. Where the word sits on it isn’t known, so it isn’t boxed."
+    },
+    {
+      "name": "r2_find_said",
+      "value": "Said at %s"
+    },
+    {
+      "name": "r2_find_page_hits",
+      "value": "Page %d, %d matches"
+    },
+    {
+      "name": "r2_read_as",
+      "value": "Read as “%s”"
+    },
+    {
+      "name": "r2_opened_at",
+      "value": "Opened at the task"
+    },
+    {
+      "name": "r2_opened_done",
+      "value": "Done"
+    },
+    {
+      "name": "r2_opened_later",
+      "value": "Later"
+    },
+    {
+      "name": "r2_opened_tasks",
+      "value": "Tasks"
+    },
+    {
+      "name": "r2_opened_later_toast",
+      "value": "Reminder moved to in an hour"
+    },
+    {
+      "name": "r2_opened_done_toast",
+      "value": "Task done"
+    },
+    {
+      "name": "r2_close",
+      "value": "Close"
+    }
+  ]
+}

@@ -66,6 +66,9 @@ pub enum EventKind {
     Bury,
     /// Back to new.
     Reset,
+    /// Marked with the star; the schedule is not touched.
+    Star,
+    Unstar,
 }
 
 impl EventKind {
@@ -79,6 +82,8 @@ impl EventKind {
             EventKind::Unsuspend => "unsuspend",
             EventKind::Bury => "bury",
             EventKind::Reset => "reset",
+            EventKind::Star => "star",
+            EventKind::Unstar => "unstar",
         }
     }
 
@@ -92,6 +97,8 @@ impl EventKind {
             "unsuspend" => EventKind::Unsuspend,
             "bury" => EventKind::Bury,
             "reset" => EventKind::Reset,
+            "star" => EventKind::Star,
+            "unstar" => EventKind::Unstar,
             _ => return None,
         })
     }

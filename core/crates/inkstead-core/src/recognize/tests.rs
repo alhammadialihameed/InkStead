@@ -592,3 +592,40 @@ fn notebook_pages_are_recognized_once() {
     .unwrap();
     assert_eq!(engine.seen.lock().unwrap().len(), 1);
 }
+
+#[test]
+fn a_corrected_word_survives_a_new_recognition_of_its_ink() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("p-01JBX4Q8RW3KZ5V7N2M4C6T8E0.text.json");
+    let word = |text: &str, strokes: &[&str]| Word {
+        text: text.into(),
+        alt: vec!["nucleus".into()],
+        conf: 0.4,
+        bbox: [1.0, 2.0, 3.0, 4.0],
+        line: 0,
+        strokes: strokes.iter().map(|s| (*s).to_owned()).collect(),
+    };
+    let mut file = TextFile::new(&ColumnEngine::new(&[]).info(), &["en".into()], "ab".into());
+    file.words = vec![word("nuclues", &["s-2", "s-1"]), word("cell", &["s-3"])];
+    write_text(&path, &file).unwrap();
+
+    let mut stored = read_text(&path).unwrap().unwrap();
+    assert!(!stored.correct(&["s-9".into()], "x"), "no word has that ink");
+    assert!(stored.correct(&["s-1".into(), "s-2".into()], "nucleus"));
+    write_text(&path, &stored).unwrap();
+    assert_eq!(read_text(&path).unwrap().unwrap().words[0].text, "nucleus");
+
+    // A new result for the same ink keeps the correction.
+    let mut again = file.clone();
+    again.words[1].text = "cells".into();
+    write_text(&path, &again).unwrap();
+    let back = read_text(&path).unwrap().unwrap();
+    assert_eq!(back.words[0].text, "nucleus");
+    assert_eq!(back.words[0].conf, 1.0);
+    assert_eq!(back.words[1].text, "cells");
+
+    // Taken off again.
+    let mut off = back.clone();
+    assert!(off.correct(&["s-2".into(), "s-1".into()], ""));
+    assert!(off.fixes.is_empty());
+}

@@ -48,6 +48,11 @@ pub struct SyncStatus {
     pub transports: Vec<crate::transport::Transport>,
     /// Devices connected over the local network.
     pub lan_peers: u32,
+    /// The device whose change arrived last ("Last change from …"): its
+    /// key, as in `DeviceInfo.id`; `None` until one arrived.
+    pub last_change_device: Option<String>,
+    /// When that change arrived, Unix ms; 0 when never.
+    pub last_change_ms: i64,
 }
 
 impl From<core::SyncStatus> for SyncStatus {
@@ -61,6 +66,8 @@ impl From<core::SyncStatus> for SyncStatus {
             message: s.message,
             transports: s.transports.into_iter().map(Into::into).collect(),
             lan_peers: s.lan_peers,
+            last_change_device: s.last_change_device,
+            last_change_ms: s.last_change_ms,
         }
     }
 }

@@ -207,6 +207,9 @@ fn reviews_schedule_and_undo() {
     let o_id = other.iter().find(|c| c.id != card.id).unwrap().id.clone();
     lib.study_suspend(&o_id, true, NOW + 12 * MINUTE).unwrap();
     assert!(lib.study_card_state(&o_id, NOW).unwrap().suspended);
+    lib.study_star(&o_id, true, NOW + 12 * MINUTE).unwrap();
+    assert!(lib.study_card_state(&o_id, NOW).unwrap().starred);
+    assert!(lines_now(&year).contains("\"star\""));
     lib.study_bury(&card.id, NOW + 13 * MINUTE).unwrap();
     let q = lib.study_queue("", 0, NOW + 20 * MINUTE).unwrap();
     assert!(q.cards.iter().all(|c| c.id != card.id && c.id != o_id));
@@ -1127,4 +1130,8 @@ mod timer {
         assert_eq!(lib.focus_end().unwrap().unwrap().dnd_before, Some(1));
         assert!(lib.focus_status().is_none());
     }
+}
+
+fn lines_now(file: &std::fs::DirEntry) -> String {
+    std::fs::read_to_string(file.path()).unwrap()
 }

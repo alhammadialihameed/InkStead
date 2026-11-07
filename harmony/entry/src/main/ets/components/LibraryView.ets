@@ -7,7 +7,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ExportFormat, LibraryFolder, LibraryItem, Mount, SortField, TrashEntry } from 'libinkstead_ohos.so';
 import { AppSettings, FolderView } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
-import { edges, formatDate, formatSize } from '../common/Format';
+import { edges, formatDate, formatSize, isolate } from '../common/Format';
 import { errorText, shareItemAsLibrary, sharedLibraries, switchLibrary } from '../core/CoreBridge';
 import { exportFormatsOf, libraryExchanges } from '../core/ExchangeBridge';
 import { freshCacheDir, removeDir, saveExports } from '../core/ExchangeFiles';
@@ -29,6 +29,7 @@ import { ExchangeProgress } from './ImportReportView';
 import { EmptyLibrary } from './EmptyLibrary';
 import { availableImportApps, ImportSheet, importToast } from './ImportSheet';
 import { ImportApp, ImportOutcome } from '../core/ImportFlow';
+import { ImportRunner } from '../core/ImportRunner';
 import { SyncCenter } from '../core/SyncCenter';
 import { hasSpeech } from '../speech/SpeechCenter';
 import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
@@ -150,6 +151,13 @@ export struct LibraryView {
   @State exchangeBusy: ResourceStr = '';
   /** Flow 1: the import sheet, the report it opens on after "View report", and its toast. */
   @State importOpen: boolean = false;
+  /** Flow 1: an import that runs with the sheet closed ends with the toast here. */
+  @StorageProp('inkstead.importTick') @Watch('onImportTick') importTick: number = 0;
+  /** Flow 11: the first notebook closed with ink under its first name (NotebookEditor sets it). */
+  @StorageProp('inkstead.firstNotebookLeft') @Watch('onFirstNotebookLeft') firstNotebookLeft: string = '';
+  @State savedAsPath: string = '';
+  @State savedAsText: string = '';
+  private savedAsTimer: number = -1;
   @State importStart: ImportOutcome | null = null;
   @State importApps: ImportApp[] = [];
   @State toastVisible: boolean = false;
@@ -176,6 +184,43 @@ export struct LibraryView {
   aboutToAppear(): void {
     this.encryptionAvailable = EncryptionCenter.available();
     this.onFolderChange();
+    this.onImportTick();
+  }
+
+  /** "Saved as Untitled notebook. Rename it any time." with Rename, for a while. */
+  onFirstNotebookLeft(): void {
+    const path = this.firstNotebookLeft;
+    if (path.length === 0) {
+      return;
+    }
+    AppStorage.setOrCreate<string>('inkstead.firstNotebookLeft', '');
+    const cut = path.lastIndexOf('/');
+    const name = (cut < 0 ? path : path.substring(cut + 1)).replace(/\.[^.]*$/, '');
+    try {
+      this.savedAsText = getContext(this).resourceManager.getStringSync($r('app.string.first_notebook_saved_as').id,
+        isolate(name));
+    } catch (e) {
+      return;
+    }
+    this.savedAsPath = path;
+    clearTimeout(this.savedAsTimer);
+    this.savedAsTimer = setTimeout(() => {
+      this.savedAsPath = '';
+    }, UNDO_MS);
+  }
+
+  /** An import that finished with the sheet closed: the toast, with View report. */
+  onImportTick(): void {
+    const job = ImportRunner.job;
+    if (job === null || !job.finished || job.told || this.importOpen) {
+      return;
+    }
+    job.told = true;
+    if (job.failed) {
+      this.toast($r('app.string.ex_import_failed'));
+    } else {
+      this.showImportToast(job.outcome);
+    }
   }
 
   onEncryptionChange(): void {
@@ -343,11 +388,20 @@ export struct LibraryView {
             EmptyLibrary({
               syncOn: this.syncOn,
               canRecord: hasSpeech(this.api().raw()),
+              canScan: canIUse('SystemCapability.AI.Component.DocScan'),
               place: this.columns >= 3 ? $r('app.string.lib_start_place_tablet') : $r('app.string.lib_start_place_phone'),
               apps: this.importApps,
               wide: this.columns >= 4,
               onNewNotebook: () => this.newNotebook(),
-              onRecord: () => this.onPlace('voiceNotes'),
+              // Flow 1: Record starts a recording in a new voice note.
+              onRecord: () => {
+                AppStorage.setOrCreate<boolean>('inkstead.voiceRecordOnOpen', true);
+                this.onPlace('voiceNotes');
+              },
+              onScan: () => {
+                AppStorage.setOrCreate<string>('inkstead.scanFolder', this.folderPath);
+                AppStorage.setOrCreate<number>('inkstead.scanRequest', Date.now());
+              },
               onImport: () => this.openImport(),
               onSetUpSync: () => this.onOpenSync()
             })
@@ -450,6 +504,19 @@ export struct LibraryView {
           },
           onCancel: () => {
             this.webImportUrl = '';
+          }
+        })
+      }
+
+      if (this.savedAsPath.length > 0) {
+        UndoBar({
+          message: this.savedAsText,
+          actionLabel: $r('app.string.rename'),
+          onAction: () => {
+            const path = this.savedAsPath;
+            this.savedAsPath = '';
+            const cut = path.lastIndexOf('/');
+            this.startPrompt('rename', path, (cut < 0 ? path : path.substring(cut + 1)).replace(/\.[^.]*$/, ''));
           }
         })
       }
@@ -1279,6 +1346,10 @@ export struct LibraryView {
   private newNotebook(): void {
     try {
       const item = this.api().createNotebook(this.folderPath, this.text($r('app.string.untitled_notebook'), 'Notebook'));
+      // Flow 11, as on the iPad: the first notebook, left with ink under this name, says where it went.
+      if (DeviceSettings.firstNotebookHint() && DeviceSettings.tips.on()) {
+        AppStorage.setOrCreate<string>('inkstead.firstNotebookPath', item.path);
+      }
       bumpLibrary();
       this.onOpenItem(item);
     } catch (e) {

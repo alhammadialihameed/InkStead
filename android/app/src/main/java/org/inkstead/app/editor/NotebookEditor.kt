@@ -117,6 +117,7 @@ import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.WidthClass
 import org.inkstead.app.ui.guardActivationKeys
 import org.inkstead.app.ui.trackKeyNavigation
+import org.inkstead.app.workspace.findActivity
 import org.inkstead.app.workspace.notebookDropTarget
 
 /** What the paper sheet is open for. */
@@ -195,6 +196,10 @@ fun NotebookEditorScreen(
     val repository = LocalInkRepository.current
     val cards = remember(controller, repository) { repository?.let { org.inkstead.app.study.NotebookCards(it, controller) } }
     val cardScope = rememberCoroutineScope()
+    // Flow 6, Tape A3: "Study them now" runs a session of just the cards the tape made.
+    var tapeSession by remember { mutableStateOf<org.inkstead.app.study.StudySessionRequest?>(null) }
+    // The tool the Tape pill goes back to when the tape is put away.
+    var beforeTape by remember { mutableStateOf(EditorTool.Ballpoint) }
     // M5: recording and playback (AUD-01 to AUD-06); null without the audio core.
     val audio = org.inkstead.app.audio.rememberNotebookAudio(controller) { show(it) }
     val audioPlayer by org.inkstead.app.audio.AudioPlayer.state.collectAsState()
@@ -294,6 +299,14 @@ fun NotebookEditorScreen(
         state.pages.size == 1 && strokeCount == 0 && (firstHintShown || controller.scene.strokes().isEmpty())
     LaunchedEffect(firstHint) { if (firstHint) firstHintShown = true }
     LaunchedEffect(strokeCount) { if (firstHintShown && strokeCount > 0) appSettings?.finishFirstNotebookHint() }
+    // Flow 11: the first notebook, left with ink under its first name, says where it went.
+    val strokesNow by androidx.compose.runtime.rememberUpdatedState(strokeCount)
+    androidx.compose.runtime.DisposableEffect(controller) {
+        onDispose {
+            val turning = context.findActivity()?.isChangingConfigurations == true
+            if (!turning) org.inkstead.app.ui.FirstNotebook.closed(controller.notebookPath, strokesNow)
+        }
+    }
     // Flow 2: "Write on the page. Tap the active pen again for its settings." as a tip: at most one
     // tip each time the app opens, never again once seen, and none with Show tips off.
     val hintStrokes = remember(controller) { strokeCount }
@@ -365,7 +378,11 @@ fun NotebookEditorScreen(
         keyNav.navigated = false
         if (paper == null) runCatching { focus.requestFocus() }
     }
-    val exit = rememberCanvasExit(onBack)
+    // Back to the library: the first notebook, left with ink, says where it went (flow 11).
+    val exit = rememberCanvasExit {
+        org.inkstead.app.ui.FirstNotebook.closed(controller.notebookPath, strokesNow)
+        onBack()
+    }
     LaunchedEffect(cards, state.currentPage.id, state.currentPage.modifiedMs) {
         cards?.refreshMarks()
     }
@@ -532,7 +549,23 @@ fun NotebookEditorScreen(
                 },
                 onExport = cv?.let { screen -> { screen.dialog = CanvasDialog.Export } },
                 canvasActions = cv?.let { screen -> { CanvasTitleActions(screen, compact) } },
-                cardsButton = cards?.let { c -> { org.inkstead.app.study.LassoPicksButton(c.picking) { pickCards(!c.picking) } } },
+                cardsButton = cards?.let { c ->
+                    {
+                        org.inkstead.app.study.LassoPicksButton(c.picking) { pickCards(!c.picking) }
+                        // Flow 6, Main: the Tape pill, where the tray has the tape.
+                        if (cv != null && EditorTool.Tape in trayToolsFor(LocalAppSettings.current?.display?.toolbar, hasCanvas = true, compact = compact)) {
+                            val out = state.tool == EditorTool.Tape
+                            org.inkstead.app.study.TapePill(out) {
+                                if (out) {
+                                    controller.selectTool(beforeTape)
+                                } else {
+                                    beforeTape = state.tool
+                                    controller.selectTool(EditorTool.Tape)
+                                }
+                            }
+                        }
+                    }
+                },
                 moreItems = { close ->
                     if (controller.versionHistory != null) {
                         DropdownMenuItem(
@@ -948,6 +981,9 @@ fun NotebookEditorScreen(
                                     if (all) cv.canvas.closeAllTape() else cv.canvas.openAllTape()
                                 },
                                 onToast = ::show,
+                                onStudy = { made ->
+                                    tapeSession = org.inkstead.app.study.StudySessionRequest("", org.inkstead.app.study.OnlyMade.deckName(made.deckFile).ifEmpty { state.notebookTitle }, only = made)
+                                },
                                 modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s4).widthIn(max = 400.dp),
                             )
                         }
@@ -970,8 +1006,24 @@ fun NotebookEditorScreen(
                         if (audio != null && !reading) {
                             AudioOverlays(audio, surface, cv?.transform, compact, state.selection, findHits = if (findOpen) find.spokenShown else emptyList())
                         }
+                        // Flow 6, Make A2: quick mode is a pill over the page with the cards made here.
+                        if (cards != null && cards.draft?.quick == true) {
+                            org.inkstead.app.study.QuickModeBar(
+                                cards = cards,
+                                notebook = state.notebookTitle,
+                                onDone = {
+                                    val made = cards.end()
+                                    if (made > 0) show(context.resources.getQuantityString(R.plurals.study_cards_made, made, made))
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = Spacing.s4)
+                                    .padding(bottom = if (!reading && placement == ToolbarPlacement.Floating) 18.dp + 86.dp + Spacing.s3 else Spacing.s4),
+                            )
+                        }
                         if (compact) {
-                            cards?.draft?.let {
+                            cards?.draft?.takeIf { !it.quick }?.let {
                                 org.inkstead.app.study.FlashcardPanel(cards, cardScope, ::show, Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.6f))
                             }
                         }
@@ -994,13 +1046,23 @@ fun NotebookEditorScreen(
                     )
                 }
                 // M7: the "New flashcard" panel beside the page (on a phone, over its lower half).
-                cards?.draft?.let {
+                cards?.draft?.takeIf { !it.quick }?.let {
                     if (!compact) {
                         Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                         org.inkstead.app.study.FlashcardPanel(cards, cardScope, ::show, Modifier.width(380.dp).fillMaxHeight())
                     }
                 }
                 cards?.let { org.inkstead.app.study.OcclusionEditorDialog(it, cardScope, ::show) }
+                if (repository != null) {
+                    tapeSession?.let { request ->
+                        org.inkstead.app.study.ReviewSessionDialog(
+                            repository = repository,
+                            request = request,
+                            onDismiss = { tapeSession = null; cardScope.launch { cards?.refreshMarks() } },
+                            onOpen = { _, _ -> tapeSession = null },
+                        )
+                    }
+                }
                 // Flow 2: Notebook info and Find in notebook, 340 wide beside the page (a phone: the whole width).
                 if (infoOpen && !bare) {
                     val sideModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(340.dp)
@@ -1371,6 +1433,9 @@ class PenPrefs(context: Context, private val firstPen: () -> Unit) : InkSurfaceV
 
     override val threeFingerRedo: Boolean
         get() = settings.getString(org.inkstead.app.ui.AppSettings.KEY_THREE_TAP, null) != org.inkstead.app.ui.TapAction.Nothing.synced
+
+    override val tapTimeoutMs: Long
+        get() = org.inkstead.app.ui.TapTimeout.fromMs(settings.getString(org.inkstead.app.ui.AppSettings.KEY_TAP_TIMEOUT, null)?.toIntOrNull()).ms.toLong()
 
     private companion object {
         const val KEY_PEN_SEEN = "penSeen"

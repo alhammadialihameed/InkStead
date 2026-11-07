@@ -67,6 +67,8 @@ pub struct CardState {
     /// Times forgotten after learning.
     pub lapses: u32,
     pub suspended: bool,
+    /// Marked with the star in review (kept through a reset).
+    pub starred: bool,
     /// Hidden until (Unix ms).
     pub buried_until: Option<i64>,
     /// True when the schedule came from an SM-2 comment, not the history.
@@ -85,6 +87,7 @@ impl Default for CardState {
             ratings: 0,
             lapses: 0,
             suspended: false,
+            starred: false,
             buried_until: None,
             imported: false,
         }
@@ -444,10 +447,14 @@ impl Scheduler {
                 EventKind::Suspend => s.suspended = true,
                 EventKind::Unsuspend => s.suspended = false,
                 EventKind::Bury => s.buried_until = e.until,
+                EventKind::Star => s.starred = true,
+                EventKind::Unstar => s.starred = false,
                 EventKind::Reset => {
                     let keep_first = s.first;
+                    let keep_star = s.starred;
                     s = CardState {
                         first: keep_first,
+                        starred: keep_star,
                         ..CardState::default()
                     };
                 }
@@ -618,6 +625,25 @@ mod tests {
         evs.push(event("c", T0 + 4, 0, EventKind::Reset));
         let st = s.replay("c", &evs.iter().collect::<Vec<_>>(), None, T0);
         assert_eq!(st.phase, Phase::New);
+    }
+
+    #[test]
+    fn the_star_stays_through_a_reset_and_leaves_the_schedule_alone() {
+        let s = sched();
+        let mut evs = vec![event("c", T0, GOOD, EventKind::Learn)];
+        let plain = s.replay("c", &evs.iter().collect::<Vec<_>>(), None, T0);
+        evs.push(event("c", T0 + 1, 0, EventKind::Star));
+        let st = s.replay("c", &evs.iter().collect::<Vec<_>>(), None, T0);
+        assert!(st.starred);
+        assert_eq!(st.due, plain.due);
+        assert_eq!(st.ratings, plain.ratings);
+        evs.push(event("c", T0 + 2, 0, EventKind::Reset));
+        let st = s.replay("c", &evs.iter().collect::<Vec<_>>(), None, T0);
+        assert!(st.starred && st.phase == Phase::New);
+        evs.push(event("c", T0 + 3, 0, EventKind::Unstar));
+        assert!(!s.replay("c", &evs.iter().collect::<Vec<_>>(), None, T0).starred);
+        assert_eq!(EventKind::parse("star"), Some(EventKind::Star));
+        assert_eq!(EventKind::Unstar.as_str(), "unstar");
     }
 
     #[test]

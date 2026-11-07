@@ -97,9 +97,27 @@ fun SyncStatusCard(repository: InkRepository, onOpenSyncSettings: () -> Unit, on
         }
         Column(Modifier.weight(1f).padding(start = Spacing.s2)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Flow 1: an import running, with the sheet open or closed: "Importing, 62%".
+            val importing = org.inkstead.app.ui.RunningImport.progress
             // Flow 11: a long reindex (a big folder) shows here, with a thin bar, not in a pop-up.
             val indexing = repository.indexProgress
-            if (indexing != null) {
+            if (importing != null) {
+                val percent = importing.runningPercent
+                Text(
+                    if (percent != null) stringResource(R.string.lib_importing, percent) else stringResource(R.string.lib_importing_plain),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink.onSurfaceMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("libraryImporting"),
+                )
+                val bar = Modifier.fillMaxWidth().padding(top = 3.dp, end = Spacing.s2).height(3.dp)
+                if (percent != null) {
+                    LinearProgressIndicator(progress = { percent / 100f }, color = ink.accent, trackColor = ink.surfaceSunken, drawStopIndicator = {}, gapSize = 0.dp, modifier = bar)
+                } else {
+                    LinearProgressIndicator(color = ink.accent, trackColor = ink.surfaceSunken, gapSize = 0.dp, modifier = bar)
+                }
+            } else if (indexing != null) {
                 Text(
                     stringResource(R.string.lib_indexing, indexing.percent),
                     style = MaterialTheme.typography.bodySmall,

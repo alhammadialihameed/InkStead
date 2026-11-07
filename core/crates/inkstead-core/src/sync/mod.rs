@@ -88,6 +88,10 @@ pub struct SyncStatus {
     pub transports: Vec<transport::Transport>,
     /// Devices of this library connected over the local network.
     pub lan_peers: u32,
+    /// The device whose change arrived last ("Last change from …"): its
+    /// key, base64url as in [`DeviceInfo::id`], and when it arrived.
+    pub last_change_device: Option<String>,
+    pub last_change_ms: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

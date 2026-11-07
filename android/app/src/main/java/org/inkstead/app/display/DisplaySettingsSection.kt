@@ -74,7 +74,14 @@ import kotlin.math.roundToInt
  * (Appearance, this device only) (M9). Each group of flow 8 shows the parts it holds.
  */
 @Composable
-fun DisplaySettingsSection(display: DisplaySettings, eyeComfort: Boolean = true, toolbar: Boolean = true, eink: Boolean = true) {
+fun DisplaySettingsSection(
+    display: DisplaySettings,
+    eyeComfort: Boolean = true,
+    toolbar: Boolean = true,
+    eink: Boolean = true,
+    /** Flow 8: Text size, first under "Text and display" (it follows you; e-ink mode stays here). */
+    textSize: (@Composable () -> Unit)? = null,
+) {
     var editingToolbar by remember { mutableStateOf(false) }
     val comfort = display.eyeComfort
     if (eyeComfort) {
@@ -112,7 +119,11 @@ fun DisplaySettingsSection(display: DisplaySettings, eyeComfort: Boolean = true,
         }
     }
     if (eink) {
-        Group(stringResource(R.string.settings_text_and_display), SettingScope.ThisDevice) {
+        Group(stringResource(R.string.settings_text_and_display), if (textSize == null) SettingScope.ThisDevice else null) {
+            if (textSize != null) {
+                textSize()
+                androidx.compose.material3.HorizontalDivider(color = LocalInkColors.current.outline)
+            }
             Toggle(stringResource(R.string.display_eink), display.eink, "einkMode") { display.updateEink(it) }
             Hint(stringResource(R.string.display_eink_hint))
         }
@@ -308,7 +319,7 @@ private fun TimeRow(label: String, minute: Int, tag: String, onChange: (Int) -> 
 }
 
 @Composable
-private fun Group(title: String, scope: SettingScope, content: @Composable () -> Unit) {
+private fun Group(title: String, scope: SettingScope?, content: @Composable () -> Unit) {
     val ink = LocalInkColors.current
     SettingsSectionHeader(title, scope)
     Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {

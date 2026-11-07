@@ -19,6 +19,8 @@ import { KnowledgeDefaults, KnowledgeKeys, settingString } from '../knowledge/Kn
 import { emptyTaskFilter } from '../knowledge/KnowledgeTypes';
 import { Reminder, TaskFields, TaskItem } from 'libinkstead_ohos.so';
 import { ReminderScheduler } from './ReminderScheduler';
+import { TaskInk, TaskInkShape } from './TaskInk';
+import { TaskInkView } from './TaskInkView';
 import { TaskDatePicker } from './TaskDatePicker';
 import { decodeViews, encodeViews, groupTasks, matchesView, TaskGroup, TaskView, VIEWS_KEY } from './TaskLine';
 import { inkMenu, inkSheet } from '../design/SheetStyle';
@@ -139,6 +141,7 @@ export struct TasksView {
   }
 
   reload(): void {
+    TaskInk.clear();
     try {
       const filter = emptyTaskFilter();
       filter.includeDone = this.current.includeDone;
@@ -743,6 +746,14 @@ export struct TasksView {
         .enabled(t.source !== 'notebook')
         .onChange((on: boolean) => this.setDone(t, on))
       Column({ space: 1 }) {
+        // Flow 9: a handwritten task shows its ink, as written, with "Read as" under it.
+        if (this.inkOf(t) !== null) {
+          TaskInkView({
+            shape: this.inkOf(t) as TaskInkShape,
+            dim: t.done,
+            label: t.text.length > 0 ? this.strOf('r2_read_as', t.text) : ''
+          })
+        } else {
         // A notebook checkbox with nothing written beside it has no text.
         Text() {
           if (t.text.length === 0 && t.source === 'notebook') {
@@ -759,13 +770,15 @@ export struct TasksView {
           .decoration({ type: t.done ? TextDecorationType.LineThrough : TextDecorationType.None })
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
         Row({ space: 4 }) {
           InkIcon({
             path: t.source === 'notebook' ? KIcons.ink : t.source === 'todotxt' ? IconPaths.text : IconPaths.note,
             color: this.c().onSurfaceMuted,
             iconSize: 13
           })
-          Text(this.whereLabel(t))
+          Text(this.inkOf(t) !== null && t.text.length > 0 ?
+            `${this.strOf('r2_read_as', isolate(t.text))} · ${this.whereLabel(t)}` : this.whereLabel(t))
             .fontSize(TypeSize.caption)
             .fontColor(this.c().onSurfaceMuted)
             .maxLines(1)
@@ -1044,6 +1057,18 @@ export struct TasksView {
 
   private str(name: string): string {
     return getContext(this).resourceManager.getStringByNameSync(name);
+  }
+
+  private strOf(name: string, arg: string): string {
+    return getContext(this).resourceManager.getStringByNameSync(name, arg);
+  }
+
+  /** A notebook task's ink, cut from its page once per reload (flow 9). */
+  private inkOf(t: TaskItem): TaskInkShape | null {
+    if (t.source !== 'notebook') {
+      return null;
+    }
+    return TaskInk.of(appLibrary(getContext(this)), t, AppSettings.isRtl());
   }
 
   private facetTitle(facet: string): string {

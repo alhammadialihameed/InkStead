@@ -391,6 +391,7 @@ fn text_file(words: Vec<Word>) -> TextFile {
         lang: vec!["en".into()],
         ink_hash: String::new(),
         words,
+        fixes: Vec::new(),
     }
 }
 

@@ -1,0 +1,168 @@
+{
+  "string": [
+    {
+      "name": "lib_quick_scan_meta",
+      "value": "Paper to a page"
+    },
+    {
+      "name": "imp_tile_pages",
+      "value": "pages as ink"
+    },
+    {
+      "name": "imp_background_hint",
+      "value": "You can close this and keep writing. We tell you when it is done."
+    },
+    {
+      "name": "imp_background",
+      "value": "Continue in background"
+    },
+    {
+      "name": "lib_importing",
+      "value": "Importing, %s"
+    },
+    {
+      "name": "lib_importing_plain",
+      "value": "Importing"
+    },
+    {
+      "name": "settings_restore_ask",
+      "value": "Restore %s defaults?"
+    },
+    {
+      "name": "settings_restore_ask_body",
+      "value": "Only the settings in %s go back to how they came. Your notes stay as they are."
+    },
+    {
+      "name": "settings_restore_button",
+      "value": "Restore"
+    },
+    {
+      "name": "theme_paper",
+      "value": "Paper"
+    },
+    {
+      "name": "settings_text_size",
+      "value": "Text size"
+    },
+    {
+      "name": "settings_text_size_detail",
+      "value": "Interface and markdown text"
+    },
+    {
+      "name": "settings_tap_timeout",
+      "value": "Tap timeout"
+    },
+    {
+      "name": "tap_timeout_short",
+      "value": "Short"
+    },
+    {
+      "name": "tap_timeout_normal",
+      "value": "Normal"
+    },
+    {
+      "name": "tap_timeout_long",
+      "value": "Long"
+    },
+    {
+      "name": "reduce_motion_system",
+      "value": "Follows the system"
+    },
+    {
+      "name": "reduce_motion_on",
+      "value": "On"
+    },
+    {
+      "name": "settings_daily_study",
+      "value": "Daily study"
+    },
+    {
+      "name": "study_reminder_setting",
+      "value": "Daily reminder"
+    },
+    {
+      "name": "study_reminder_detail",
+      "value": "A notification once a day, at a time you choose"
+    },
+    {
+      "name": "study_reminder_time",
+      "value": "Time"
+    },
+    {
+      "name": "study_reminder_off",
+      "value": "Off"
+    },
+    {
+      "name": "settings_show_streak",
+      "value": "Show streak"
+    },
+    {
+      "name": "settings_show_streak_detail",
+      "value": "In Study and after a review"
+    },
+    {
+      "name": "study_reminder_title",
+      "value": "Time to study"
+    },
+    {
+      "name": "study_reminder_body",
+      "value": "A few minutes of cards keeps them fresh."
+    },
+    {
+      "name": "settings_show_tips_again",
+      "value": "Show tips again"
+    },
+    {
+      "name": "tips_seen_count",
+      "value": "%1$d of %2$d tips seen. Seen tips come back one by one."
+    },
+    {
+      "name": "tips_seen_title",
+      "value": "Tips you have seen"
+    },
+    {
+      "name": "tips_seen_none",
+      "value": "No tips seen yet. They show up one at a time as you use the app."
+    },
+    {
+      "name": "tips_seen_today",
+      "value": "Today"
+    },
+    {
+      "name": "tips_seen_yesterday",
+      "value": "Yesterday"
+    },
+    {
+      "name": "tips_seen_undo",
+      "value": "Two-finger tap to undo"
+    },
+    {
+      "name": "tips_seen_lasso",
+      "value": "Lasso, then drag"
+    },
+    {
+      "name": "tips_seen_write",
+      "value": "Tap the pen again for its settings"
+    },
+    {
+      "name": "tips_seen_base",
+      "value": "Tap a cell to change a note"
+    },
+    {
+      "name": "first_notebook_saved_as",
+      "value": "Saved as %s. Rename it any time."
+    },
+    {
+      "name": "syn_tap_timeout",
+      "value": "tremor, motor, slow, gesture"
+    },
+    {
+      "name": "syn_reminder",
+      "value": "notification, remind, daily, study"
+    },
+    {
+      "name": "syn_streak",
+      "value": "days, study"
+    }
+  ]
+}

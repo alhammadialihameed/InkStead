@@ -45,6 +45,16 @@ class KnowledgeSettings(private val prefs: SharedPreferences?) {
 
     fun set(key: String, value: Boolean) = set(key, value.toString())
 
+    /**
+     * Settings › Markdown › Restore Markdown defaults (flow 8): every synced setting of the group
+     * back to its default, except the folders' own default templates, which belong to the folders.
+     */
+    fun restoreDefaults() {
+        for ((key, default) in DEFAULTS) {
+            if (key != FOLDER_TEMPLATES) set(key, default)
+        }
+    }
+
     /** The default template of [folder] or the nearest folder above (MD-11 step 7); null if none. */
     fun folderTemplate(folder: String): String? = FolderTemplates.lookup(get(FOLDER_TEMPLATES), folder)
 

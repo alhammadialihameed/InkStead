@@ -55,3 +55,70 @@ export function syncedBool(json: string | null | undefined): boolean | undefined
   }
   return undefined;
 }
+
+/** Settings › Gestures and keyboard › Tap timeout (PEN-05): 200, 250 or 350 ms; 250 is Normal. */
+export const TAP_TIMEOUTS: number[] = [200, 250, 350];
+export const DEFAULT_TAP_TIMEOUT: number = 250;
+
+/** The nearest of the three; Normal for none. */
+export function cleanTapTimeout(ms: number | undefined): number {
+  if (ms === undefined || Number.isNaN(ms)) {
+    return DEFAULT_TAP_TIMEOUT;
+  }
+  let best = TAP_TIMEOUTS[0];
+  for (const t of TAP_TIMEOUTS) {
+    if (Math.abs(t - ms) < Math.abs(best - ms)) {
+      best = t;
+    }
+  }
+  return best;
+}
+
+/** Settings › Appearance › Text size (flow 8): percent on top of the system's font size. */
+export const TEXT_SCALES: number[] = [85, 100, 115, 130, 150];
+export const DEFAULT_TEXT_SCALE: number = 100;
+
+export function cleanTextScale(percent: number | undefined): number {
+  if (percent === undefined || Number.isNaN(percent)) {
+    return DEFAULT_TEXT_SCALE;
+  }
+  let best = TEXT_SCALES[0];
+  for (const t of TEXT_SCALES) {
+    if (Math.abs(t - percent) < Math.abs(best - percent)) {
+      best = t;
+    }
+  }
+  return best;
+}
+
+/** Settings › Study › Daily reminder: "19:00", or '' for off; anything else is off. */
+export function parseReminderTime(value: string): string {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (m === null) {
+    return '';
+  }
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) {
+    return '';
+  }
+  return `${h < 10 ? '0' : ''}${h}:${m[2]}`;
+}
+
+/** The hour and minute of a reminder time from parseReminderTime. */
+export function reminderParts(time: string): number[] {
+  const parts = time.split(':');
+  return [Number(parts[0]), Number(parts[1])];
+}
+
+/** The time the reminder row offers when it is turned on, as in the design. */
+export const DEFAULT_REMINDER_TIME: string = '19:00';
+
+/** When a tip was seen, as "Tips you have seen" says it: 'today', 'yesterday' or 'earlier'. */
+export function seenDay(atMs: number, nowMs: number): string {
+  const at = new Date(atMs);
+  const now = new Date(nowMs);
+  const day = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diff = Math.round((day(now) - day(at)) / 86400000);
+  return diff <= 0 ? 'today' : diff === 1 ? 'yesterday' : 'earlier';
+}

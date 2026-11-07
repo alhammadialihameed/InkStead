@@ -25,6 +25,14 @@ class DeviceTipStore implements TipStore {
   writeSeen(seen: string): void {
     DeviceSettings.write('ui.tips.seen', seen);
   }
+
+  readSeenAt(): string {
+    return DeviceSettings.readString('ui.tips.seenAt');
+  }
+
+  writeSeenAt(seenAt: string): void {
+    DeviceSettings.write('ui.tips.seenAt', seenAt);
+  }
 }
 
 /**

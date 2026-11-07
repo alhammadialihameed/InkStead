@@ -600,6 +600,8 @@ pub struct CardStateInfo {
     pub ratings: u32,
     pub lapses: u32,
     pub suspended: bool,
+    /// Marked with the star in review.
+    pub starred: bool,
     pub buried_until_ms: Option<i64>,
 }
 
@@ -615,6 +617,7 @@ impl From<s::CardState> for CardStateInfo {
             ratings: c.ratings,
             lapses: c.lapses,
             suspended: c.suspended,
+            starred: c.starred,
             buried_until_ms: c.buried_until,
         }
     }
@@ -891,6 +894,16 @@ impl InkLibrary {
         now_ms: i64,
     ) -> Result<(), InksteadError> {
         self.with(|lib| Ok(lib.study_suspend(&card, suspend, now_ms)?))
+    }
+
+    /// Marks a card with the star (or takes it off).
+    pub fn study_star(
+        &self,
+        card: String,
+        starred: bool,
+        now_ms: i64,
+    ) -> Result<(), InksteadError> {
+        self.with(|lib| Ok(lib.study_star(&card, starred, now_ms)?))
     }
 
     /// Hides a card until tomorrow's study day.

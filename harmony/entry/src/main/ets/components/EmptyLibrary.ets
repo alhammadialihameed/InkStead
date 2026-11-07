@@ -30,8 +30,8 @@ const SQUIGGLE = 'M 12 48 c 10 -22 18 -30 24 -26 c 6 4 -6 26 2 26 c 8 0 12 -30 2
 
 /**
  * Empty library A1 (flow 1): the quick actions (New notebook, Record where voice notes exist,
- * Import; Quick note and Scan have no feature here yet), "Get started" with its four steps and
- * the empty shelf on dotted paper.
+ * Scan where the device has the document scanner, Import; Quick note has no feature here yet),
+ * "Get started" with its four steps and the empty shelf on dotted paper.
  */
 @Component
 export struct EmptyLibrary {
@@ -39,6 +39,8 @@ export struct EmptyLibrary {
   @StorageProp('inkstead.fontScale') fontScale: number = 1;
   @Prop syncOn: boolean = false;
   @Prop canRecord: boolean = true;
+  /** Flow 10: Vision Kit's document scanner is on this device. */
+  @Prop canScan: boolean = false;
   /** Where the library lives, for the first step. */
   @Prop place: ResourceStr = '';
   /** The import sheet's apps, for "Goodnotes, Notability, OneNote and 6 more". */
@@ -47,6 +49,8 @@ export struct EmptyLibrary {
   onNewNotebook: () => void = () => {
   };
   onRecord: () => void = () => {
+  };
+  onScan: () => void = () => {
   };
   onImport: () => void = () => {
   };
@@ -101,6 +105,9 @@ export struct EmptyLibrary {
     if (this.canRecord) {
       list.push(new QuickAction('quickRecord', IconPaths.mic, $r('app.string.lib_quick_record'), $r('app.string.lib_quick_record_meta'), 'danger'));
     }
+    if (this.canScan) {
+      list.push(new QuickAction('quickScan', IconPaths.scan, $r('app.string.sc_scan'), $r('app.string.lib_quick_scan_meta'), 'info'));
+    }
     list.push(new QuickAction('quickImport', IconPaths.importFile, $r('app.string.import'), $r('app.string.lib_quick_import_meta'), 'neutral'));
     return list;
   }
@@ -145,6 +152,8 @@ export struct EmptyLibrary {
       this.onNewNotebook();
     } else if (id === 'quickRecord') {
       this.onRecord();
+    } else if (id === 'quickScan') {
+      this.onScan();
     } else {
       this.onImport();
     }
@@ -362,6 +371,10 @@ export struct EmptyLibrary {
     if (tone === 'danger') {
       return this.c().dangerContainer;
     }
+    // The prototype's blue tile is the success pair of the tokens.
+    if (tone === 'info') {
+      return this.c().successContainer;
+    }
     return this.c().surfaceSunken;
   }
 
@@ -371,6 +384,9 @@ export struct EmptyLibrary {
     }
     if (tone === 'danger') {
       return this.c().danger;
+    }
+    if (tone === 'info') {
+      return this.c().success;
     }
     return this.c().onSurface;
   }

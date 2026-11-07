@@ -16,16 +16,19 @@ import org.inkstead.app.library.FolderView
 import org.inkstead.app.library.NoteView
 import org.inkstead.app.library.SyncedSettings
 
-/** Settings › Appearance › Theme (UI-07). Paper comes in M9. [synced] is the value in synced settings. */
+/**
+ * Settings › Appearance › Theme (UI-07, flow 8). Paper is a light theme with its own warm colors,
+ * as on the iPad. [synced] is the value in synced settings.
+ */
 enum class ThemeChoice(val nightMode: Int, val synced: String) {
     System(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, "system"),
     Light(AppCompatDelegate.MODE_NIGHT_NO, "light"),
+    Paper(AppCompatDelegate.MODE_NIGHT_NO, "paper"),
     Dark(AppCompatDelegate.MODE_NIGHT_YES, "dark"),
     ;
 
     companion object {
-        /** "paper" (the iPad's paper theme) shows as Light until Android has it. */
-        fun fromSynced(value: String?): ThemeChoice? = if (value == "paper") Light else entries.firstOrNull { it.synced == value }
+        fun fromSynced(value: String?): ThemeChoice? = entries.firstOrNull { it.synced == value }
     }
 }
 
@@ -146,6 +149,15 @@ class AppSettings(private val prefs: SharedPreferences?) {
         applySyncedChoices(read)
     }
 
+    /** Takes in the synced settings of this round of flow 8 (text size, tap timeout, motion, study); see [applySynced]. */
+    private fun applySyncedMore(read: (String) -> String?) {
+        applySyncedChoice(read, KEY_TEXT_SCALE_SYNCED, textScale.toString()) { v -> v.toIntOrNull()?.let(::applyTextScale) }
+        applySyncedChoice(read, KEY_TAP_TIMEOUT_SYNCED, tapTimeout.ms.toString()) { v -> v.toIntOrNull()?.let { applyTapTimeout(TapTimeout.fromMs(it)) } }
+        applySyncedChoice(read, KEY_REDUCE_MOTION_SYNCED, reduceMotion.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyReduceMotion) }
+        applySyncedChoice(read, KEY_STREAK_SYNCED, showStreak.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyShowStreak) }
+        applySyncedChoice(read, KEY_REMINDER_SYNCED, StudyReminderTime.encode(studyReminder)) { v -> applyStudyReminder(StudyReminderTime.decode(v)) }
+    }
+
     /** Takes in the synced choices of flow 8 (startup, resume, finger taps); see [applySynced]. */
     fun applySyncedChoices(read: (String) -> String?) {
         applySyncedChoice(read, KEY_STARTUP_SYNCED, startup.synced) { StartupChoice.fromSynced(it)?.let(::applyStartup) }
@@ -157,6 +169,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
         applySyncedChoice(read, KEY_THREE_TAP_SYNCED, (threeFingerTap != TapAction.Nothing).toString()) { v ->
             v.toBooleanStrictOrNull()?.let { applyThreeFingerTap(if (it) TapAction.Redo else TapAction.Nothing) }
         }
+        applySyncedMore(read)
     }
 
     /** Booleans are JSON true or false, the other choices JSON strings. */
@@ -170,7 +183,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
     }
 
     private fun syncedJson(value: String): String =
-        if (value == "true" || value == "false") value else SyncedSettings.jsonString(value)
+        if (value == "true" || value == "false" || value.toIntOrNull() != null) value else SyncedSettings.jsonString(value)
 
     private fun writeSynced(key: String, value: String) = syncWriter?.invoke(key, syncedJson(value))
 
@@ -291,8 +304,85 @@ class AppSettings(private val prefs: SharedPreferences?) {
     }
 
     /**
-     * "Restore <group> defaults" (flow 8): puts the settings of [group] that the app keeps back to
-     * their defaults. Returns false for a group without such settings.
+     * Settings › Appearance › Text size (flow 8): interface and Markdown text, in percent on top of
+     * the system's font size. Follows you (`md.fontScale`).
+     */
+    var textScale: Int by mutableStateOf(TextScale.clean(read(KEY_TEXT_SCALE)?.toIntOrNull()))
+        private set
+
+    fun updateTextScale(percent: Int) {
+        applyTextScale(percent)
+        writeSynced(KEY_TEXT_SCALE_SYNCED, textScale.toString())
+    }
+
+    private fun applyTextScale(percent: Int) {
+        textScale = TextScale.clean(percent)
+        write(KEY_TEXT_SCALE, textScale.toString())
+    }
+
+    /** Settings › Gestures and keyboard › Tap timeout: how long a finger tap may take. Follows you. */
+    var tapTimeout: TapTimeout by mutableStateOf(TapTimeout.fromMs(read(KEY_TAP_TIMEOUT)?.toIntOrNull()))
+        private set
+
+    fun updateTapTimeout(choice: TapTimeout) {
+        applyTapTimeout(choice)
+        writeSynced(KEY_TAP_TIMEOUT_SYNCED, choice.ms.toString())
+    }
+
+    private fun applyTapTimeout(choice: TapTimeout) {
+        tapTimeout = choice
+        write(KEY_TAP_TIMEOUT, choice.ms.toString())
+    }
+
+    /** Settings › Accessibility › Reduce motion: on top of the system's "Remove animations". Follows you. */
+    var reduceMotion: Boolean by mutableStateOf(read(KEY_REDUCE_MOTION) == "true")
+        private set
+
+    fun updateReduceMotion(on: Boolean) {
+        applyReduceMotion(on)
+        writeSynced(KEY_REDUCE_MOTION_SYNCED, on.toString())
+    }
+
+    private fun applyReduceMotion(on: Boolean) {
+        reduceMotion = on
+        write(KEY_REDUCE_MOTION, on.toString())
+    }
+
+    /** Settings › Study › Show streak: in Study and after a review. Follows you. */
+    var showStreak: Boolean by mutableStateOf(read(KEY_STREAK) != "false")
+        private set
+
+    fun updateShowStreak(on: Boolean) {
+        applyShowStreak(on)
+        writeSynced(KEY_STREAK_SYNCED, on.toString())
+    }
+
+    private fun applyShowStreak(on: Boolean) {
+        showStreak = on
+        write(KEY_STREAK, on.toString())
+    }
+
+    /**
+     * Settings › Study › Daily reminder: the time of day a notification asks to study, or null
+     * for off. Follows you; each device schedules its own notification.
+     */
+    var studyReminder: StudyReminderTime? by mutableStateOf(StudyReminderTime.decode(read(KEY_REMINDER)))
+        private set
+
+    fun updateStudyReminder(time: StudyReminderTime?) {
+        applyStudyReminder(time)
+        writeSynced(KEY_REMINDER_SYNCED, StudyReminderTime.encode(time))
+    }
+
+    private fun applyStudyReminder(time: StudyReminderTime?) {
+        studyReminder = time
+        write(KEY_REMINDER, StudyReminderTime.encode(time))
+    }
+
+    /**
+     * "Restore <group> defaults" (flow 8): puts the settings of [group] that this class keeps back
+     * to their defaults. Returns false for a group without such settings; the groups whose
+     * settings live elsewhere are in SettingsRestore.
      */
     fun restoreDefaults(group: SettingsGroup): Boolean {
         when (group) {
@@ -304,6 +394,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
             SettingsGroup.Appearance -> {
                 updateTheme(ThemeChoice.System)
                 updateDarkPages(DarkPages.Paper)
+                updateTextScale(TextScale.DEFAULT)
                 display.restoreDefaults()
             }
             SettingsGroup.Pen -> {
@@ -311,11 +402,17 @@ class AppSettings(private val prefs: SharedPreferences?) {
                 updatePalm(PalmSensitivity.Normal)
                 updateWritingHand(null)
             }
+            SettingsGroup.Toolbar -> display.resetToolbar()
             SettingsGroup.Gestures -> {
                 updateTwoFingerTap(TapAction.Undo)
                 updateThreeFingerTap(TapAction.Redo)
+                updateTapTimeout(TapTimeout.Normal)
             }
-            SettingsGroup.Accessibility -> updateContrast(false)
+            SettingsGroup.Sync -> updateSyncStopAlert(true)
+            SettingsGroup.Accessibility -> {
+                updateContrast(false)
+                updateReduceMotion(false)
+            }
             else -> return false
         }
         return true
@@ -387,6 +484,11 @@ class AppSettings(private val prefs: SharedPreferences?) {
         const val KEY_TWO_TAP = "gestures.twoFingerTap"
         const val KEY_THREE_TAP = "gestures.threeFingerTap"
         private const val KEY_CONTRAST = "a11y.increaseContrast"
+        private const val KEY_TEXT_SCALE = "ui.textScale"
+        const val KEY_TAP_TIMEOUT = "gestures.tapTimeout"
+        private const val KEY_REDUCE_MOTION = "a11y.reduceMotion"
+        private const val KEY_STREAK = "study.showStreak"
+        const val KEY_REMINDER = "study.dailyReminder"
 
         /** The keys in the synced settings (SYN-10), platform-neutral. */
         const val KEY_STARTUP_SYNCED = "ui.startup"
@@ -394,8 +496,24 @@ class AppSettings(private val prefs: SharedPreferences?) {
         const val KEY_TWO_TAP_SYNCED = "gestures.twoFingerTap"
         const val KEY_THREE_TAP_SYNCED = "gestures.threeFingerTap"
 
+        /** Text size on top of the system's, in percent (docs/spec UI-21 `md.fontScale`). */
+        const val KEY_TEXT_SCALE_SYNCED = "md.fontScale"
+
+        /** 200, 250 or 350 (docs/spec PEN-05 `ui.gestures.tapTimeout`). */
+        const val KEY_TAP_TIMEOUT_SYNCED = "ui.gestures.tapTimeout"
+
+        /** true or false, as on the iPad. */
+        const val KEY_REDUCE_MOTION_SYNCED = "a11y.reduceMotion"
+        const val KEY_STREAK_SYNCED = "study.showStreak"
+
+        /** "19:00", or "off" (docs/spec LRN-05: off, or a daily time). */
+        const val KEY_REMINDER_SYNCED = "study.dailyReminder"
+
         /** The synced keys the app frame reads when they change. */
-        val SYNCED_KEYS = listOf(KEY_STARTUP_SYNCED, KEY_RESUME_SYNCED, KEY_TWO_TAP_SYNCED, KEY_THREE_TAP_SYNCED)
+        val SYNCED_KEYS = listOf(
+            KEY_STARTUP_SYNCED, KEY_RESUME_SYNCED, KEY_TWO_TAP_SYNCED, KEY_THREE_TAP_SYNCED,
+            KEY_TEXT_SCALE_SYNCED, KEY_TAP_TIMEOUT_SYNCED, KEY_REDUCE_MOTION_SYNCED, KEY_STREAK_SYNCED, KEY_REMINDER_SYNCED,
+        )
 
         /** This device's settings file, for readers outside Compose such as the page's touch input. */
         fun prefs(context: Context): SharedPreferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

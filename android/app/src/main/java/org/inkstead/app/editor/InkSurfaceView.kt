@@ -82,6 +82,9 @@ class InkSurfaceView(
         /** A two-finger tap undoes; a three-finger tap redoes (Gestures and keyboard). */
         val twoFingerUndo: Boolean get() = true
         val threeFingerRedo: Boolean get() = true
+
+        /** How long a finger tap may take, in ms (Gestures and keyboard › Tap timeout). */
+        val tapTimeoutMs: Long get() = TAP_TIMEOUT_MS
     }
 
     /**
@@ -1397,7 +1400,7 @@ class InkSurfaceView(
     private fun fingerUp(c: EditorController, e: MotionEvent, id: Int) {
         fingers.remove(id)
         if (fingers.isEmpty()) {
-            val quick = SystemClock.uptimeMillis() - gestureStart <= TAP_TIMEOUT_MS
+            val quick = SystemClock.uptimeMillis() - gestureStart <= settings.tapTimeoutMs
             if (quick && !gestureMoved) {
                 when (gestureMaxFingers) {
                     1 -> onTap?.invoke(pageX(startCx), pageY(startCy))
@@ -1475,7 +1478,7 @@ class InkSurfaceView(
         private const val NO_OBJECT = -1
         private const val PEN_GRACE_MS = 300L
         private const val DRY_TIMEOUT_MS = 1000L
-        private const val TAP_TIMEOUT_MS = 250L
+        const val TAP_TIMEOUT_MS = 250L
         private const val TAP_SLOP_DP = 10f
         private const val SWIPE_TIMEOUT_MS = 600L
         private const val SWIPE_MIN_DP = 80f

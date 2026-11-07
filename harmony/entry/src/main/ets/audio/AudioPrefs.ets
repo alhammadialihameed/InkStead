@@ -67,6 +67,15 @@ export class AudioPrefs {
     return AudioPrefs.read('audio.speed', 1);
   }
 
+  /** Settings › Audio and AI › Restore defaults (flow 8): recording and playback as they came. */
+  static restoreDefaults(): void {
+    AudioPrefs.set('audio.bitrate', DEFAULT_BITRATE);
+    AudioPrefs.set('audio.leadInS', DEFAULT_LEAD_IN_S);
+    AudioPrefs.set('audio.skipS', SKIP_MS / 1000);
+    AudioPrefs.set('audio.speed', 1);
+    AudioPrefs.set('audio.skipSilence', 0);
+  }
+
   /** Skip silence in the player's options (flow 5), off until turned on. */
   static skipSilence(): boolean {
     return AudioPrefs.read('audio.skipSilence', 0) === 1;

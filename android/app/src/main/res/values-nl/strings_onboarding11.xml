@@ -32,8 +32,6 @@
     <string name="settings_hand_right_detail">Menu’s en pop-ups openen links.</string>
     <string name="settings_show_tips">Tips tonen</string>
     <string name="settings_show_tips_detail">Eén tip tegelijk, de eerste keer dat je een functie tegenkomt. Hoogstens één per keer dat je de app opent.</string>
-    <string name="settings_reset_tips">Tips opnieuw tonen</string>
-    <string name="settings_reset_tips_detail">Geziene tips komen één voor één terug.</string>
     <string name="settings_reset_tips_button">Opnieuw</string>
     <string name="toast_tips_off">Tips staan uit</string>
     <string name="toast_tips_on">Tips staan aan. Eén tegelijk, als je iets nieuws tegenkomt.</string>

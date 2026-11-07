@@ -249,11 +249,19 @@ pub fn notebook_page_tasks(
         .into_iter()
         .map(|b| {
             let id = b.get("id").and_then(|v| v.as_str()).unwrap_or_default();
-            let due = b
+            let field = |k: &str| {
+                b.get("task")
+                    .and_then(|t| t.get(k))
+                    .and_then(|v| v.as_str())
+                    .filter(|v| !v.is_empty())
+                    .map(str::to_owned)
+            };
+            let due = field("due");
+            let priority = b
                 .get("task")
-                .and_then(|t| t.get("due"))
-                .and_then(|v| v.as_str())
-                .map(str::to_owned);
+                .and_then(|t| t.get("priority"))
+                .and_then(|v| v.as_u64())
+                .map_or(0, |p| p.min(5) as u8);
             let text = b
                 .as_object()
                 .map(|cb| notebook::label_of(cb, &objects, recognized))
@@ -266,7 +274,12 @@ pub fn notebook_page_tasks(
                 page_id: Some(page_id.to_owned()),
                 text,
                 done: b.get("checked").and_then(|v| v.as_bool()).unwrap_or(false),
-                scheduled: due.is_none().then(|| page_day.map(str::to_owned)).flatten(),
+                scheduled: field("scheduled")
+                    .or_else(|| due.is_none().then(|| page_day.map(str::to_owned)).flatten()),
+                start: field("start"),
+                recurrence: field("recurrence"),
+                reminder: field("reminder"),
+                priority,
                 due,
                 object_id: (!id.is_empty()).then(|| id.to_owned()),
                 ..TaskItem::default()
@@ -708,12 +721,61 @@ impl Library {
                     Some(out)
                 })?;
             }
+            "notebook" => self.set_checkbox_fields(&task, f)?,
             _ => {
-                return Err(Error::InvalidArgument(
-                    "notebook checkboxes are changed on their page".into(),
-                ));
+                return Err(Error::InvalidArgument(format!(
+                    "unknown task source {}",
+                    task.source
+                )));
             }
         }
+        Ok(())
+    }
+
+    /// Writes the fields of a notebook checkbox into its `task` map on the
+    /// page, where every device reads them (dates, reminder, repeat and
+    /// priority, as for a Markdown task).
+    fn set_checkbox_fields(&self, task: &TaskItem, f: &TaskFields) -> Result<()> {
+        let (Some(page), Some(object)) = (task.page_id.as_deref(), task.object_id.as_deref())
+        else {
+            return Err(Error::NotFound(format!("checkbox of task {}", task.id)));
+        };
+        let item = self.item(&task.path)?;
+        let id = item
+            .notebook_id
+            .as_deref()
+            .and_then(|n| crate::NotebookId::parse(n).ok())
+            .ok_or_else(|| Error::NotFound(format!("notebook {}", task.path)))?;
+        let page = crate::PageId::parse(page)
+            .map_err(|e| Error::InvalidArgument(format!("page {page}: {e}")))?;
+        let book = self.open_notebook(&id)?;
+        let mut map = serde_json::Map::new();
+        for (k, v) in [
+            ("due", clean(&f.due)),
+            ("scheduled", clean(&f.scheduled)),
+            ("start", clean(&f.start)),
+            ("recurrence", clean(&f.recurrence)),
+            ("reminder", clean(&f.reminder)),
+        ] {
+            // A merge patch: null takes a cleared field off.
+            map.insert(k.to_owned(), v.map_or(serde_json::Value::Null, serde_json::Value::String));
+        }
+        map.insert(
+            "priority".to_owned(),
+            if f.priority > 0 {
+                f.priority.min(5).into()
+            } else {
+                serde_json::Value::Null
+            },
+        );
+        let patch = serde_json::json!({ "task": serde_json::Value::Object(map) });
+        {
+            let editor = book.open_editor(&page)?;
+            let mut ed = editor.lock().unwrap_or_else(|e| e.into_inner());
+            ed.update_object(object, &patch.to_string())?;
+            ed.save()?;
+        }
+        book.save()?;
         Ok(())
     }
 

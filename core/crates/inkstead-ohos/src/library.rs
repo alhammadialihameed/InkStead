@@ -472,6 +472,17 @@ impl InkLibrary {
         })
     }
 
+    /// "Add the Welcome notebook again": the bundled `inkstead-sample` JSON
+    /// becomes a notebook in `parent`, with fresh ids and a free name.
+    #[napi]
+    pub fn add_sample_notebook(&self, parent: String, sample_json: String) -> Result<LibraryItem> {
+        self.with(|lib| {
+            lib.add_sample_notebook(&parent, &sample_json)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
     #[napi]
     pub fn trash_item(&self, path: String) -> Result<TrashEntry> {
         self.with(|lib| lib.trash_item(&path).map(Into::into).map_err(to_js_error))
