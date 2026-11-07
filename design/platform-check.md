@@ -285,6 +285,21 @@ kanban, column menu and filters, dragging a card), which round 4 had not compare
 | Kanban (flow 3, Views A2 and A4) | Columns without order or color. | "Grouped by Status"; columns in the order work moves with a colored dot, the count and "+"; cards with the title in the reading face, the course chip, the date, the person's initial and the tasks bar; a held card lifts and tilts over a dashed placeholder, the target column is outlined, "Drop to set Status to In review" shows, and the drop writes the property. Values are matched without case. |
 | Markdown note (flow 3, Main) | Properties as chips above the text. | The properties as chips under the note's title; tapping Status moves it Planned → Draft → In review → Done ("Status: In review"); Note info has Add property, Add tag and Created; the formatting bar has an image button. |
 
+## Made the same in round 13 (flow 4)
+
+Laid the PDF and ePub readers next to the flow 4 boards again after the later rounds, fixed what had drifted and
+built what round 5 left that the apps can do without the core.
+
+| Area | Was | Now |
+|---|---|---|
+| Drift (flow 4, Read A1, Nav A3, ePub A1) | The readers ignored the writing hand; iPad search hits were orange; iPad ePub line spacing and "33%" differed from the boards. | With a left hand the sidebar, page strip, ePub contents and (Android) the search, margin and collection cards and the pen box move to the other side; search hits are on the highlighter's yellow with the current one deeper; ePub line spacing is 1.4 / 1.63 / 1.9 and percentages read "33 %". |
+| Extra margin (flow 4, Margin A1, A2) | iPad: "All pages" widened only the first page; Android: a new margin stayed off screen. | Both fixed. A grip on the page edge pulls the margin out with "Margin N %", "Release to add" or "Pull further" and the board's hint; it goes on every page and pulling it back removes it (Android asks first when there is ink in it). The grip opens the margin panel for VoiceOver, TalkBack and keyboards. iPad and Android. |
+| Excerpt pen (flow 4, Margin A3) | A rectangle and a sheet. | A dashed loop, then the menu by it with Copy, Send to…, Add to collection and Cancel over "Quote · keeps a link back to …, p. N" (iPad also Drag to note, as a button). The clip is the box around the loop. |
+| Excerpt collection (flow 4, Margin A4) | Saved to `Excerpts - File.md`, not shown; on Android "Add to collection" always failed. | Android fixed. The collection beside the pages (a sheet on HarmonyOS) with "N excerpts · N sources", Grid and List, each excerpt with its picture or quote and "File, p. N"; a tap goes back to the page. |
+| PDF tray (flow 4, Read A1) | No lasso on the iPad. | Lasso on all three: circle ink, move it, undo. |
+| Flashcard (flow 4, Mark A1) | iPad only. | Android and HarmonyOS too: "Make a flashcard" with Front, Back and "Linked to …" writes `front::back` with a link to the page into `Flashcards/<file>.md`. |
+| ePub running head (flow 4, ePub A2) | iPad only. | Android and HarmonyOS too: a tap in the middle hides the bars and leaves the book and chapter with "Tap the middle of the page for controls". |
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -392,12 +407,14 @@ one can take them flow by flow.
   numbered marked moments are not built; on the iPad Select strokes and Make flashcard are not in the stroke
   menu; HarmonyOS has no waveform player, transcript side panel or speaker dialog.
 - **PDF and ePub** (flow 4): Underline and Strikethrough in the selection menu need a highlight style in the core;
-  the fifth highlight color is still orange where the boards show purple (stored data on all three); "Your
-  outline" and "Insert page after" need the core; the extra margin keeps one right-hand lined margin (Side Left
-  or Both, the paper and "Selected pages" need the core); pulling the page edge (Margin A2), the loop shape of the
-  excerpt pen and the excerpt collection (Margin A4) are not built; ink notes beside ePub text (ePub A4) need the
-  core; Lasso and Ruler are not in the PDF tray; Flashcard is iPad only (Android's card maker works on lasso
-  selections); the ePub running head (ePub A2) is iPad only.
+  the fifth highlight color is still orange where the boards show purple (each highlight stores its color and the
+  core writes "orange" into the notes file, so purple would change stored data); "Your outline" and "Insert page
+  after" need the core; the extra margin keeps one right-hand lined margin (Side Left or Both, the paper and
+  "Selected pages" need the core); the Ruler is not in the PDF tray (PDF ink is saved without the ruler, which
+  lives in the notebook canvas); the excerpt pen cuts the box around the loop and can't name what it caught
+  ("Figure 4.3"); ink notes beside ePub text (ePub A4) need the core; HarmonyOS has no page-edge pull (its pages
+  share one canvas) and none of its new reader screens were seen on a device; the iPad ePub outer margin is
+  narrower than the board's, because Readium uses one gutter for the margin and the column gap.
 - **Scan** (flow 10): no app can scan paper yet (New › Scan, the camera screen, crop, Save as and the scan
   bar); the whole flow waits for the feature (DOC-01, DOC-13).
 - **HarmonyOS** screens were not seen running (no emulator here); check them on a device.
