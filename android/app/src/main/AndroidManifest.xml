@@ -158,6 +158,10 @@
         <receiver
             android:name=".study.TimerReceiver"
             android:exported="false" />
+        <!-- Flow 8: the daily study reminder (Settings › Study). -->
+        <receiver
+            android:name=".study.StudyReminderReceiver"
+            android:exported="false" />
 
         <!-- M5: the running recording (AUD-04) and playback outside the app (AUD-05). -->
         <service

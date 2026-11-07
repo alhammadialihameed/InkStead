@@ -1,0 +1,342 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.ui
+
+import android.Manifest
+import android.content.Context
+import android.os.Build
+import android.text.format.DateFormat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Size
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.json.JSONObject
+import java.text.NumberFormat
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/*
+ * The settings of flow 8 and flow 11 that this round adds: text size, tap timeout, the study
+ * reminder and the streak, "Tips you have seen", the core's crates under Licenses, and what
+ * "Restore <group> defaults" puts back for the groups whose settings live outside AppSettings.
+ */
+
+/** The core's Rust crates for Licenses, from assets/licenses/core-crates.json (tools/licenses). */
+internal object CoreCrates {
+    const val ASSET = "licenses/core-crates.json"
+
+    fun parse(json: String): List<ThirdParty> {
+        val crates = JSONObject(json).optJSONArray("crates") ?: return emptyList()
+        return (0 until crates.length()).mapNotNull { i ->
+            val c = crates.optJSONObject(i) ?: return@mapNotNull null
+            val name = c.optString("name").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            ThirdParty("$name ${c.optString("version")}".trim(), c.optString("license").ifEmpty { "–" })
+        }
+    }
+
+    fun load(context: Context): List<ThirdParty> =
+        runCatching { context.assets.open(ASSET).use { parse(it.readBytes().decodeToString()) } }.getOrDefault(emptyList())
+}
+
+/**
+ * "Restore <group> defaults" (flow 8) for every group: AppSettings keeps most; the Markdown,
+ * PDF and ePub, Audio and AI, Pen and Backup groups keep theirs elsewhere. Returns false for a
+ * group with nothing to put back.
+ */
+internal object SettingsRestore {
+    fun restore(context: Context, settings: AppSettings, group: SettingsGroup): Boolean = when (group) {
+        SettingsGroup.Pen -> {
+            val store = org.inkstead.app.canvas.CanvasPrefsStore(context)
+            val defaults = org.inkstead.app.canvas.CanvasPrefs()
+            store.save(defaults)
+            org.inkstead.app.canvas.CanvasPrefsStore.changed(defaults)
+            settings.restoreDefaults(group)
+        }
+        // Templates, daily notes, tasks, todo.txt, calendar.txt, slides and capture; each folder's
+        // own default template is kept, as it belongs to the folder.
+        SettingsGroup.Markdown -> {
+            org.inkstead.app.knowledge.KnowledgeSettings.forApp(context).restoreDefaults()
+            true
+        }
+        // Each book's reading settings (theme, font, size, margins, scrolling).
+        SettingsGroup.Documents -> {
+            context.getSharedPreferences(READER_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+            true
+        }
+        // Recording, playback and transcription; the speech model that is chosen stays chosen.
+        SettingsGroup.Audio -> {
+            org.inkstead.app.audio.AudioPrefs(context).save(org.inkstead.app.audio.AudioSettings())
+            val speech = org.inkstead.app.speech.SpeechPrefs(context)
+            speech.save(org.inkstead.app.speech.SpeechSettings(model = speech.load().model))
+            true
+        }
+        // The core's default: a backup every day, once a server is set up.
+        SettingsGroup.Backup -> restoreBackup(context)
+        else -> settings.restoreDefaults(group)
+    }
+
+    /** Whether the group has a Restore link at all. */
+    fun offered(group: SettingsGroup): Boolean = when (group) {
+        SettingsGroup.Backup -> org.inkstead.app.backup.BackupBridge.support != null
+        SettingsGroup.Study, SettingsGroup.Privacy, SettingsGroup.About -> false
+        else -> true
+    }
+
+    private fun restoreBackup(context: Context): Boolean {
+        val repository = org.inkstead.app.editor.InkRepository.sharedOrNull() ?: return false
+        val service = runCatching { org.inkstead.app.backup.BackupBridge.support?.service(repository.library) }.getOrNull() ?: return false
+        val set = runCatching { service.settings().url.isNotEmpty() }.getOrDefault(false)
+        if (!set) return true
+        return runCatching {
+            service.setSchedule(org.inkstead.app.backup.BackupSchedule.Daily)
+            org.inkstead.app.backup.BackupRunner.schedule(context, org.inkstead.app.backup.BackupSchedule.Daily)
+        }.isSuccess
+    }
+
+    private const val READER_PREFS = "inkstead-reader"
+}
+
+/** Settings › Appearance › Text size: a slider of five stops between a small and a large A. */
+@Composable
+internal fun TextSizeRow(settings: AppSettings) {
+    val ink = LocalInkColors.current
+    val stops = TextScale.STOPS
+    var position by remember(settings.textScale) { mutableFloatStateOf(stops.indexOf(settings.textScale).coerceAtLeast(0).toFloat()) }
+    val shown = stops[position.toInt().coerceIn(stops.indices)]
+    val percent = NumberFormat.getPercentInstance().format(shown / 100.0)
+    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3).testTag("settingsAppTextSize")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingTitle(
+                stringResource(R.string.settings_text_size),
+                Modifier.weight(1f),
+                detail = stringResource(R.string.settings_text_size_detail),
+                scope = SettingScope.FollowsYou,
+            )
+            Text(percent, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(start = Spacing.s2))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            Icon(painterResource(R.drawable.ic_text_size), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
+            val label = stringResource(R.string.settings_text_size)
+            Slider(
+                value = position,
+                onValueChange = { position = it },
+                onValueChangeFinished = { settings.updateTextScale(stops[position.toInt().coerceIn(stops.indices)]) },
+                valueRange = 0f..(stops.size - 1).toFloat(),
+                steps = stops.size - 2,
+                colors = SliderDefaults.colors(thumbColor = ink.accent, activeTrackColor = ink.accent, inactiveTrackColor = ink.surfaceSunken),
+                modifier = Modifier.weight(1f).semantics {
+                    contentDescription = label
+                    stateDescription = percent
+                }.testTag("settingsTextSizeSlider"),
+            )
+            Icon(painterResource(R.drawable.ic_text_size), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+/** Settings › Gestures and keyboard and Accessibility › Tap timeout. */
+@Composable
+internal fun TapTimeoutRow(settings: AppSettings, tag: String) {
+    val choices = TapTimeout.entries
+    SettingMenuRow(
+        stringResource(R.string.settings_tap_timeout),
+        listOf(R.string.tap_timeout_short, R.string.tap_timeout_normal, R.string.tap_timeout_long).map { stringResource(it) },
+        choices.indexOf(settings.tapTimeout),
+        { settings.updateTapTimeout(choices[it]) },
+        tag,
+        detail = stringResource(R.string.settings_tap_timeout_detail),
+        scope = SettingScope.FollowsYou,
+    )
+}
+
+/** Settings › Accessibility › Reduce motion: follows the system, or on. */
+@Composable
+internal fun ReduceMotionRow(settings: AppSettings) {
+    SettingMenuRow(
+        stringResource(R.string.a11y_reduce_motion),
+        listOf(stringResource(R.string.reduce_motion_system), stringResource(R.string.reduce_motion_on)),
+        if (settings.reduceMotion) 1 else 0,
+        { settings.updateReduceMotion(it == 1) },
+        "settingsReduceMotion",
+        detail = stringResource(R.string.reduce_motion_detail),
+        scope = SettingScope.FollowsYou,
+    )
+}
+
+/** Settings › Study › Daily study (flow 8): the daily reminder and Show streak. */
+@Composable
+internal fun StudyDailyCard(settings: AppSettings) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val reminder = settings.studyReminder
+    fun pickTime(start: StudyReminderTime) {
+        android.app.TimePickerDialog(
+            context,
+            { _, h, m -> settings.updateStudyReminder(StudyReminderTime(h, m)) },
+            start.hour,
+            start.minute,
+            DateFormat.is24HourFormat(context),
+        ).show()
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) settings.updateStudyReminder(settings.studyReminder ?: StudyReminderTime.DEFAULT)
+    }
+    SettingsSectionHeader(stringResource(R.string.settings_daily_study), SettingScope.FollowsYou)
+    Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            val time = reminder?.let { formatTime(context, it) }
+            val off = stringResource(R.string.study_reminder_off)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Switch) {
+                        if (reminder != null) {
+                            settings.updateStudyReminder(null)
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !org.inkstead.app.study.StudyReminder.canNotify(context)) {
+                            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            settings.updateStudyReminder(StudyReminderTime.DEFAULT)
+                        }
+                    }
+                    .semantics { stateDescription = time ?: off }
+                    .heightIn(min = Size.hitTarget)
+                    .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+                    .testTag("settingsStudyReminder"),
+            ) {
+                SettingTitle(
+                    stringResource(R.string.study_reminder_setting),
+                    Modifier.weight(1f),
+                    detail = stringResource(R.string.study_reminder_detail),
+                )
+                Switch(
+                    checked = reminder != null,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
+                    modifier = Modifier.padding(start = Spacing.s3),
+                )
+            }
+            if (reminder != null && time != null) {
+                HorizontalDivider(color = ink.outline)
+                SettingsLinkRow(stringResource(R.string.study_reminder_time), { pickTime(reminder) }, "settingsStudyReminderTime", value = time)
+            }
+            HorizontalDivider(color = ink.outline)
+            SettingSwitchRow(
+                stringResource(R.string.settings_show_streak),
+                settings.showStreak,
+                settings::updateShowStreak,
+                "settingsStreak",
+                detail = stringResource(R.string.settings_show_streak_detail),
+                scope = SettingScope.FollowsYou,
+            )
+        }
+    }
+}
+
+private fun formatTime(context: Context, time: StudyReminderTime): String {
+    val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"
+    return java.time.LocalTime.of(time.hour, time.minute).format(DateTimeFormatter.ofPattern(pattern, context.resources.configuration.locales[0]))
+}
+
+/** The name of a tip in "Tips you have seen". */
+private val TipId.title: Int
+    get() = when (this) {
+        TipId.TwoFingerUndo -> R.string.tips_seen_undo
+        TipId.LassoDrag -> R.string.tips_seen_lasso
+        TipId.WriteHint -> R.string.tips_seen_write
+        TipId.BaseCellEdit -> R.string.tips_seen_base
+    }
+
+/** "N of M tips seen. Seen tips come back one by one." */
+@Composable
+internal fun tipsSeenLine(tips: Tips): String =
+    stringResource(R.string.tips_seen_count, tips.seen.size, TipId.entries.size)
+
+/** Settings › General › Tips you have seen (flow 11, Tips A4): each seen tip and when. */
+@Composable
+internal fun TipsSeenCard(tips: Tips) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    SettingsSectionHeader(stringResource(R.string.tips_seen_title))
+    Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().testTag("tipsSeen")) {
+        Column {
+            val list = tips.seenList
+            if (list.isEmpty()) {
+                Text(
+                    stringResource(R.string.tips_seen_none),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onSurfaceMuted,
+                    modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+                )
+            }
+            val now = System.currentTimeMillis()
+            val zone = ZoneId.systemDefault()
+            list.forEachIndexed { i, tip ->
+                if (i > 0) HorizontalDivider(color = ink.outline)
+                val whenText = tip.atMs?.let { at ->
+                    when (SeenWhen.day(at, now, zone)) {
+                        SeenDay.Today -> stringResource(R.string.tips_seen_today)
+                        SeenDay.Yesterday -> stringResource(R.string.tips_seen_yesterday)
+                        SeenDay.Earlier -> java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
+                            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(context.resources.configuration.locales[0]))
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics(mergeDescendants = true) {}
+                        .heightIn(min = Size.hitTarget)
+                        .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                        .testTag("tipSeen-${tip.id.stored}"),
+                ) {
+                    Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = ink.accent, modifier = Modifier.size(18.dp))
+                    Text(
+                        stringResource(tip.id.title),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                        color = ink.onSurface,
+                        modifier = Modifier.weight(1f).padding(horizontal = Spacing.s3),
+                    )
+                    if (whenText != null) Text(whenText, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                }
+            }
+        }
+    }
+}

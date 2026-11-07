@@ -50,12 +50,26 @@ class Tips(
     private val read: (String) -> String?,
     private val write: (String, String) -> Unit,
     private val session: TipSession = TipSession.app,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     var on: Boolean by mutableStateOf(read(KEY_ON) != "false")
         private set
 
     var seen: Set<TipId> by mutableStateOf(parse(read(KEY_SEEN)))
         private set
+
+    /** When each tip was seen, for Settings' "Tips you have seen"; tips seen before this was kept have none. */
+    var seenAt: Map<TipId, Long> by mutableStateOf(parseTimes(read(KEY_SEEN_AT)))
+        private set
+
+    /**
+     * "Tips you have seen" (flow 11, Tips A4): the seen tips, the latest first; those without a
+     * time come last, in the order of [TipId].
+     */
+    val seenList: List<SeenTip>
+        get() = TipId.entries.filter { it in seen }
+            .map { SeenTip(it, seenAt[it]) }
+            .sortedWith(compareByDescending<SeenTip> { it.atMs ?: Long.MIN_VALUE })
 
     /** The tip on screen, if any. */
     var showing: TipId? by mutableStateOf(null)
@@ -89,20 +103,51 @@ class Tips(
     /** Settings › General › Reset tips: the seen tips come back, one at a time. */
     fun reset() {
         seen = emptySet()
+        seenAt = emptyMap()
         write(KEY_SEEN, "")
+        write(KEY_SEEN_AT, "")
         session.newOpen()
     }
 
     private fun markSeen(id: TipId) {
         seen = seen + id
+        seenAt = seenAt + (id to clock())
         write(KEY_SEEN, seen.joinToString(",") { it.stored })
+        write(KEY_SEEN_AT, seenAt.entries.joinToString(",") { "${it.key.stored}:${it.value}" })
     }
 
     companion object {
         const val KEY_ON = "ui.tips"
         const val KEY_SEEN = "ui.tips.seen"
+        const val KEY_SEEN_AT = "ui.tips.seenAt"
 
         fun parse(value: String?): Set<TipId> =
             value.orEmpty().split(',').mapNotNull { s -> TipId.entries.firstOrNull { it.stored == s.trim() } }.toSet()
+
+        /** "twoFingerUndo:1730000000000,lassoDrag:…"; anything else is left out. */
+        fun parseTimes(value: String?): Map<TipId, Long> =
+            value.orEmpty().split(',').mapNotNull { part ->
+                val id = TipId.entries.firstOrNull { it.stored == part.substringBefore(':').trim() } ?: return@mapNotNull null
+                val at = part.substringAfter(':', "").trim().toLongOrNull() ?: return@mapNotNull null
+                id to at
+            }.toMap()
+    }
+}
+
+/** A tip in "Tips you have seen" and when it was seen (null when not known). */
+data class SeenTip(val id: TipId, val atMs: Long?)
+
+/** When a tip was seen, as the list says it: today, yesterday, or the date. */
+enum class SeenDay { Today, Yesterday, Earlier }
+
+object SeenWhen {
+    fun day(atMs: Long, nowMs: Long, zone: java.time.ZoneId): SeenDay {
+        val at = java.time.Instant.ofEpochMilli(atMs).atZone(zone).toLocalDate()
+        val today = java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        return when (at) {
+            today -> SeenDay.Today
+            today.minusDays(1) -> SeenDay.Yesterday
+            else -> SeenDay.Earlier
+        }
     }
 }

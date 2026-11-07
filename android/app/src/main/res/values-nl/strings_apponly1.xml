@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lib_quick_scan_meta">Van papier naar een pagina</string>
+    <string name="imp_tile_pages">pagina\'s als inkt</string>
+    <string name="imp_background_hint">Je kunt dit sluiten en verder schrijven. We laten weten wanneer het klaar is.</string>
+    <string name="imp_background">Verder op de achtergrond</string>
+    <string name="lib_importing">Importeren, %1$d%%</string>
+    <string name="lib_importing_plain">Importeren</string>
+
+    <string name="settings_restore_ask">Standaard voor %1$s terugzetten?</string>
+    <string name="settings_restore_ask_body">Alleen de instellingen van %1$s gaan terug naar hoe ze waren. Je notities blijven zoals ze zijn.</string>
+    <string name="settings_restore_button">Terugzetten</string>
+    <string name="theme_paper">Papier</string>
+    <string name="settings_text_size">Tekstgrootte</string>
+    <string name="settings_text_size_detail">Tekst van de app en van markdown</string>
+    <string name="settings_tap_timeout">Tiktijd</string>
+    <string name="settings_tap_timeout_detail">Hoe lang een tik met twee of drie vingers mag duren</string>
+    <string name="tap_timeout_short">Kort</string>
+    <string name="tap_timeout_normal">Normaal</string>
+    <string name="tap_timeout_long">Lang</string>
+    <string name="reduce_motion_system">Volgt het systeem</string>
+    <string name="reduce_motion_on">Aan</string>
+    <string name="reduce_motion_detail">Als het aan staat, schuift of zoomt er niets.</string>
+    <string name="settings_daily_study">Elke dag leren</string>
+    <string name="study_reminder_setting">Dagelijkse herinnering</string>
+    <string name="study_reminder_detail">Eén melding per dag, op een tijd die je kiest</string>
+    <string name="study_reminder_time">Tijd</string>
+    <string name="study_reminder_off">Uit</string>
+    <string name="settings_show_streak">Reeks tonen</string>
+    <string name="settings_show_streak_detail">In Leren en na een herhaling</string>
+    <string name="study_reminder_channel">Herinnering om te leren</string>
+    <string name="study_reminder_title">Tijd om te leren</string>
+    <string name="study_reminder_body">Een paar minuten kaarten houdt ze vers.</string>
+    <plurals name="about_licenses_core">
+        <item quantity="one">Kern van Inkstead, in Rust: %d crate</item>
+        <item quantity="other">Kern van Inkstead, in Rust: %d crates</item>
+    </plurals>
+    <string name="syn_tap_timeout">trillen, motoriek, traag, gebaar</string>
+    <string name="syn_reminder">melding, herinneren, dagelijks, leren</string>
+    <string name="syn_streak">dagen, leren</string>
+
+    <string name="settings_show_tips_again">Tips opnieuw tonen</string>
+    <string name="tips_seen_count">%1$d van %2$d tips gezien. Geziene tips komen een voor een terug.</string>
+    <string name="tips_seen_title">Tips die je hebt gezien</string>
+    <string name="tips_seen_none">Nog geen tips gezien. Ze komen een voor een terwijl je de app gebruikt.</string>
+    <string name="tips_seen_today">Vandaag</string>
+    <string name="tips_seen_yesterday">Gisteren</string>
+    <string name="tips_seen_undo">Tik met twee vingers om ongedaan te maken</string>
+    <string name="tips_seen_lasso">Lasso, dan slepen</string>
+    <string name="tips_seen_write">Tik nog eens op de pen voor de instellingen</string>
+    <string name="tips_seen_base">Tik op een cel om een notitie te wijzigen</string>
+    <string name="untitled_notebook">Naamloos notitieboek</string>
+    <string name="first_notebook_saved_as">Bewaard als %1$s. Je kunt het altijd een andere naam geven.</string>
+</resources>

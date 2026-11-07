@@ -16,8 +16,11 @@ data class FolderView(val layout: FolderLayout, val sort: SortOrder) {
     ).joinToString(",")
 
     companion object {
-        /** New folders: grid, name ascending, folders first. */
-        val Default = FolderView(FolderLayout.Grid, SortOrder.Default)
+        /**
+         * A folder without a view of its own (flow 1): grid, last edited first, folders first.
+         * A folder whose view was changed keeps what was stored for it.
+         */
+        val Default = FolderView(FolderLayout.Grid, SortOrder(SortField.Modified, ascending = false, foldersFirst = true))
 
         fun decode(value: String?): FolderView {
             val parts = value?.split(',') ?: return Default

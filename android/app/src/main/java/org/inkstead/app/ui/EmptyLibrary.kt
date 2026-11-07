@@ -69,12 +69,12 @@ import org.inkstead.app.library.ImportApp
 /** One quick action of the empty library. */
 private data class QuickAction(@DrawableRes val icon: Int, val label: String, val meta: String, val tone: Tone, val tag: String, val onClick: () -> Unit)
 
-private enum class Tone { Accent, Warning, Danger, Neutral }
+private enum class Tone { Accent, Warning, Danger, Info, Neutral }
 
 /**
- * Empty library A1 (flow 1): the quick actions (New notebook, Quick note, Record, Import; Scan
- * waits for flow 10, Record shows only where voice notes exist), "Get started" with its four
- * steps, and the empty shelf on dotted paper.
+ * Empty library A1 (flow 1): the quick actions (New notebook, Quick note, Record, Scan, Import;
+ * Record shows only where voice notes exist, Scan only where the device has a camera), "Get
+ * started" with its four steps, and the empty shelf on dotted paper.
  */
 @Composable
 fun EmptyLibrary(
@@ -86,6 +86,8 @@ fun EmptyLibrary(
     onNewNotebook: () -> Unit,
     onQuickNote: (() -> Unit)?,
     onRecord: (() -> Unit)?,
+    /** Flow 10: scanning paper into a page; null where the device cannot scan. */
+    onScan: (() -> Unit)?,
     onImport: () -> Unit,
     onSetUpSync: () -> Unit,
     modifier: Modifier = Modifier,
@@ -95,6 +97,7 @@ fun EmptyLibrary(
         add(QuickAction(R.drawable.ic_notebook, stringResource(R.string.new_notebook), stringResource(R.string.lib_quick_notebook_meta), Tone.Accent, "quickNotebook", onNewNotebook))
         onQuickNote?.let { add(QuickAction(R.drawable.ic_kb_pen, stringResource(R.string.lib_quick_note), stringResource(R.string.lib_quick_note_meta), Tone.Warning, "quickNote", it)) }
         onRecord?.let { add(QuickAction(R.drawable.ic_mic, stringResource(R.string.lib_quick_record), stringResource(R.string.lib_quick_record_meta), Tone.Danger, "quickRecord", it)) }
+        onScan?.let { add(QuickAction(R.drawable.ic_scan, stringResource(R.string.scan_new), stringResource(R.string.lib_quick_scan_meta), Tone.Info, "quickScan", it)) }
         add(QuickAction(R.drawable.ic_import, stringResource(R.string.import_action), stringResource(R.string.lib_quick_import_meta), Tone.Neutral, "quickImport", onImport))
     }
     BoxWithConstraints(modifier.fillMaxSize().testTag("emptyState")) {
@@ -138,6 +141,8 @@ private fun QuickCard(action: QuickAction, modifier: Modifier) {
         Tone.Accent -> ink.accentContainer to ink.onAccentContainer
         Tone.Warning -> ink.warningContainer to ink.warning
         Tone.Danger -> ink.dangerContainer to ink.danger
+        // The prototype's blue tile is the success pair of the tokens.
+        Tone.Info -> ink.successContainer to ink.success
         Tone.Neutral -> ink.surfaceSunken to ink.onSurface
     }
     Column(

@@ -908,7 +908,8 @@ private fun SessionSummary(model: ReviewModel, onDone: () -> Unit, onMore: () ->
                 .padding(Spacing.s6)
                 .testTag("studySummary"),
         ) {
-            if (model.streak > 0) {
+            // Settings › Study › Show streak (flow 8).
+            if (model.streak > 0 && org.inkstead.app.ui.LocalAppSettings.current?.showStreak != false) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                     // The day's mark lands after the last card (design/motion.md, "Study streak").
                     Lands(Motion.streak) { StreakChip(model.streak) }

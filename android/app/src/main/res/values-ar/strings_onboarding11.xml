@@ -32,8 +32,6 @@
     <string name="settings_hand_right_detail">تُفتح القوائم والنوافذ المنبثقة على اليسار.</string>
     <string name="settings_show_tips">عرض النصائح</string>
     <string name="settings_show_tips_detail">نصيحة واحدة في كل مرة، عند أول لقاء بميزة. نصيحة واحدة على الأكثر في كل مرة تفتح فيها التطبيق.</string>
-    <string name="settings_reset_tips">إعادة تعيين النصائح</string>
-    <string name="settings_reset_tips_detail">تعود النصائح التي رأيتها واحدة تلو الأخرى.</string>
     <string name="settings_reset_tips_button">إعادة تعيين</string>
     <string name="toast_tips_off">النصائح متوقفة</string>
     <string name="toast_tips_on">النصائح مفعّلة. واحدة في كل مرة، حين تلتقي بشيء جديد.</string>

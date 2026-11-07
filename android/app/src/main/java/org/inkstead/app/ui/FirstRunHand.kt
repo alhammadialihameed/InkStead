@@ -330,15 +330,21 @@ private fun PracticeStrip(finger: Boolean, palmDp: Float, onPalm: (WritingHand) 
 /** What the system reports about a pen: none, one with pressure, or one with tilt too. */
 private enum class PenKind { None, Pressure, Tilt }
 
-private fun penKind(context: Context): PenKind {
-    val input = context.getSystemService(InputManager::class.java) ?: return PenKind.None
+/** The pen the system reports, and its name when the system gives one a person would know. */
+private data class PenFound(val kind: PenKind, val name: String?)
+
+private fun penKind(context: Context): PenFound {
+    val input = context.getSystemService(InputManager::class.java) ?: return PenFound(PenKind.None, null)
     var kind = PenKind.None
+    var name: String? = null
     for (id in input.inputDeviceIds) {
         val device: InputDevice = input.getInputDevice(id) ?: continue
         if (!device.supportsSource(InputDevice.SOURCE_STYLUS)) continue
         kind = if (device.getMotionRange(MotionEvent.AXIS_TILT) != null) PenKind.Tilt else maxOf(kind, PenKind.Pressure)
+        val external = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && device.isExternal
+        name = name ?: PenNames.shown(device.name, external)
     }
-    return kind
+    return PenFound(kind, name)
 }
 
 /** "Your pen · pressure and tilt work" with "No pen?", or "Writing with your finger" with "Use a pen". */
@@ -346,8 +352,14 @@ private fun penKind(context: Context): PenKind {
 private fun PenStatusRow(finger: Boolean, onNoPen: () -> Unit, onUsePen: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
-    val kind = remember { penKind(context) }
-    val title = stringResource(if (finger) R.string.hand_finger else R.string.hand_pen)
+    val found = remember { penKind(context) }
+    val kind = found.kind
+    // Flow 11: the pen's own name where the system gives one ("Your pen" otherwise).
+    val title = when {
+        finger -> stringResource(R.string.hand_finger)
+        found.name != null -> "⁨${found.name}⁩"
+        else -> stringResource(R.string.hand_pen)
+    }
     val detail = when {
         finger -> stringResource(R.string.hand_finger_detail)
         kind == PenKind.Tilt -> stringResource(R.string.hand_pen_pressure_tilt)

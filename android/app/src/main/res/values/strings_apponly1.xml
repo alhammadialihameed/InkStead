@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Flows 1, 8 and 11: what this round adds to the library, Settings and the first run. -->
+<resources>
+    <!-- Flow 1: the empty library's quick actions and the import running. -->
+    <string name="lib_quick_scan_meta">Paper to a page</string>
+    <string name="imp_tile_pages">pages as ink</string>
+    <string name="imp_background_hint">You can close this and keep writing. We tell you when it is done.</string>
+    <string name="imp_background">Continue in background</string>
+    <string name="lib_importing">Importing, %1$d%%</string>
+    <string name="lib_importing_plain">Importing</string>
+
+    <!-- Flow 8: Settings. -->
+    <string name="settings_restore_ask">Restore %1$s defaults?</string>
+    <string name="settings_restore_ask_body">Only the settings in %1$s go back to how they came. Your notes stay as they are.</string>
+    <string name="settings_restore_button">Restore</string>
+    <string name="theme_paper">Paper</string>
+    <string name="settings_text_size">Text size</string>
+    <string name="settings_text_size_detail">Interface and markdown text</string>
+    <string name="settings_tap_timeout">Tap timeout</string>
+    <string name="settings_tap_timeout_detail">How long a two- or three-finger tap may take</string>
+    <string name="tap_timeout_short">Short</string>
+    <string name="tap_timeout_normal">Normal</string>
+    <string name="tap_timeout_long">Long</string>
+    <string name="reduce_motion_system">Follows the system</string>
+    <string name="reduce_motion_on">On</string>
+    <string name="reduce_motion_detail">With it on, nothing slides or zooms.</string>
+    <string name="settings_daily_study">Daily study</string>
+    <string name="study_reminder_setting">Daily reminder</string>
+    <string name="study_reminder_detail">A notification once a day, at a time you choose</string>
+    <string name="study_reminder_time">Time</string>
+    <string name="study_reminder_off">Off</string>
+    <string name="settings_show_streak">Show streak</string>
+    <string name="settings_show_streak_detail">In Study and after a review</string>
+    <string name="study_reminder_channel">Study reminder</string>
+    <string name="study_reminder_title">Time to study</string>
+    <string name="study_reminder_body">A few minutes of cards keeps them fresh.</string>
+    <plurals name="about_licenses_core">
+        <item quantity="one">Inkstead core, in Rust: %d crate</item>
+        <item quantity="other">Inkstead core, in Rust: %d crates</item>
+    </plurals>
+    <string name="syn_tap_timeout">tremor, motor, slow, gesture</string>
+    <string name="syn_reminder">notification, remind, daily, study</string>
+    <string name="syn_streak">days, study</string>
+
+    <!-- Flow 11: the tips seen and the first notebook. -->
+    <string name="settings_show_tips_again">Show tips again</string>
+    <string name="tips_seen_count">%1$d of %2$d tips seen. Seen tips come back one by one.</string>
+    <string name="tips_seen_title">Tips you have seen</string>
+    <string name="tips_seen_none">No tips seen yet. They show up one at a time as you use the app.</string>
+    <string name="tips_seen_today">Today</string>
+    <string name="tips_seen_yesterday">Yesterday</string>
+    <string name="tips_seen_undo">Two-finger tap to undo</string>
+    <string name="tips_seen_lasso">Lasso, then drag</string>
+    <string name="tips_seen_write">Tap the pen again for its settings</string>
+    <string name="tips_seen_base">Tap a cell to change a note</string>
+    <string name="untitled_notebook">Untitled notebook</string>
+    <string name="first_notebook_saved_as">Saved as %1$s. Rename it any time.</string>
+</resources>

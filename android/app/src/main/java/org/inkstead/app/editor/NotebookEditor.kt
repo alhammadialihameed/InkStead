@@ -117,6 +117,7 @@ import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.WidthClass
 import org.inkstead.app.ui.guardActivationKeys
 import org.inkstead.app.ui.trackKeyNavigation
+import org.inkstead.app.workspace.findActivity
 import org.inkstead.app.workspace.notebookDropTarget
 
 /** What the paper sheet is open for. */
@@ -294,6 +295,14 @@ fun NotebookEditorScreen(
         state.pages.size == 1 && strokeCount == 0 && (firstHintShown || controller.scene.strokes().isEmpty())
     LaunchedEffect(firstHint) { if (firstHint) firstHintShown = true }
     LaunchedEffect(strokeCount) { if (firstHintShown && strokeCount > 0) appSettings?.finishFirstNotebookHint() }
+    // Flow 11: the first notebook, left with ink under its first name, says where it went.
+    val strokesNow by androidx.compose.runtime.rememberUpdatedState(strokeCount)
+    androidx.compose.runtime.DisposableEffect(controller) {
+        onDispose {
+            val turning = context.findActivity()?.isChangingConfigurations == true
+            if (!turning) org.inkstead.app.ui.FirstNotebook.closed(controller.notebookPath, strokesNow)
+        }
+    }
     // Flow 2: "Write on the page. Tap the active pen again for its settings." as a tip: at most one
     // tip each time the app opens, never again once seen, and none with Show tips off.
     val hintStrokes = remember(controller) { strokeCount }
@@ -365,7 +374,11 @@ fun NotebookEditorScreen(
         keyNav.navigated = false
         if (paper == null) runCatching { focus.requestFocus() }
     }
-    val exit = rememberCanvasExit(onBack)
+    // Back to the library: the first notebook, left with ink, says where it went (flow 11).
+    val exit = rememberCanvasExit {
+        org.inkstead.app.ui.FirstNotebook.closed(controller.notebookPath, strokesNow)
+        onBack()
+    }
     LaunchedEffect(cards, state.currentPage.id, state.currentPage.modifiedMs) {
         cards?.refreshMarks()
     }
@@ -1371,6 +1384,9 @@ class PenPrefs(context: Context, private val firstPen: () -> Unit) : InkSurfaceV
 
     override val threeFingerRedo: Boolean
         get() = settings.getString(org.inkstead.app.ui.AppSettings.KEY_THREE_TAP, null) != org.inkstead.app.ui.TapAction.Nothing.synced
+
+    override val tapTimeoutMs: Long
+        get() = org.inkstead.app.ui.TapTimeout.fromMs(settings.getString(org.inkstead.app.ui.AppSettings.KEY_TAP_TIMEOUT, null)?.toIntOrNull()).ms.toLong()
 
     private companion object {
         const val KEY_PEN_SEEN = "penSeen"
