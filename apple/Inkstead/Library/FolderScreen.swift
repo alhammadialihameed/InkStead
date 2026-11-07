@@ -427,6 +427,11 @@ struct FolderScreen: View {
                 KnowledgeNewMenuItems(parent: path)
                 Divider()
                 Button { store.openImport(into: path) } label: { Label("Import", systemImage: "square.and.arrow.down") }
+                // Flow 10: scan paper into this folder.
+                Button { store.startScan(in: path) } label: {
+                    Label { Text(scan: "Scan") } icon: { Image(systemName: "doc.viewfinder") }
+                }
+                .accessibilityIdentifier("new.scan")
                 Button { savingWebPage = true } label: { Label("Web page as PDF", systemImage: "globe") }
                     .accessibilityIdentifier("new.webPage")
             } label: {

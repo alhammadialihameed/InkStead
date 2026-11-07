@@ -540,6 +540,8 @@ struct PageThumbnail: View {
 struct TemplatePickerSheet: View {
     let model: NotebookEditorModel
     let sheet: PaperSheet
+    /// Flow 10, Capture A3: scan paper into new pages instead.
+    var onScan: (() -> Void)?
 
     @State private var template: String = "lined"
     @State private var position: PagePosition = .afterCurrent
@@ -617,7 +619,22 @@ struct TemplatePickerSheet: View {
                 .foregroundStyle(colors.onSurface)
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
-            Color.clear.frame(width: Tokens.Size.hitTarget, height: 1)
+            if isAdding, let onScan {
+                Button(action: onScan) {
+                    Label { Text(scan: "Scan") } icon: { Image(systemName: "doc.viewfinder") }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surface))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text(scan: "Scan paper into new pages after this one"))
+                .accessibilityIdentifier("template.scan")
+            } else {
+                Color.clear.frame(width: Tokens.Size.hitTarget, height: 1)
+            }
         }
         .padding(.horizontal, Tokens.Spacing.s4)
         .frame(minHeight: 64)

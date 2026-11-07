@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import XCTest
+
+/// Flow 10 on the iPad: New › Scan with sample pages (the simulator has no
+/// document camera), Review scan (move, rotate, filter, crop, delete), Save
+/// scan as a new PDF, and the PDF opening with its text being recognized.
+final class ScanUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    func testReviewSaveAndRecognizeAScan() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += ["-scan.samples"]
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
+
+        // New › Scan.
+        app.buttons["library.new"].firstMatch.tap()
+        let scan = app.buttons["new.scan"].firstMatch
+        XCTAssertTrue(scan.waitForExistence(timeout: 5), "Scan not in the New menu")
+        scan.tap()
+
+        // Review scan: three pages, each with its edges found.
+        let save = app.buttons["scan.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
+        XCTAssertEqual(save.label, "Save 3 pages")
+        let pill = app.descendants(matching: .any)["scan.pill"].firstMatch
+        XCTAssertTrue(pill.waitForExistence(timeout: 5))
+        XCTAssertTrue(pill.label.contains("Edges found on their own"), pill.label)
+        XCTAssertTrue(app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "3 pages · New PDF in Library")).firstMatch.exists, "review line")
+
+        // Page 2 moves up: it is page 1 now ("Results").
+        app.buttons["scan.thumb.2"].firstMatch.tap()
+        let up = app.buttons["scan.thumb.up"].firstMatch
+        XCTAssertTrue(up.waitForExistence(timeout: 5), "no Move up")
+        up.tap()
+        XCTAssertTrue(app.buttons["scan.thumb.1"].firstMatch.isSelected, "moved page not selected")
+        try capture("review", app)
+
+        // Rotate, Greyscale, then the crop: Whole photo, Done.
+        app.buttons["scan.rotate"].firstMatch.tap()
+        app.buttons["scan.filter.greyscale"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["scan.filter.greyscale"].firstMatch.isSelected)
+        app.buttons["scan.crop"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["scan.corner.0"].firstMatch.waitForExistence(timeout: 5), "crop corners not shown")
+        try capture("crop", app)
+        app.buttons["scan.crop.whole"].firstMatch.tap()
+        app.buttons["scan.crop.done"].firstMatch.tap()
+        XCTAssertTrue(pill.label.contains("Whole photo"), pill.label)
+
+        // Delete the last page.
+        app.buttons["scan.thumb.3"].firstMatch.tap()
+        app.buttons["scan.delete"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Save 2 pages"].waitForExistence(timeout: 5), "page not deleted")
+
+        // Save scan: New PDF with Recognize text on.
+        save.tap()
+        let go = app.buttons["scan.save.go"].firstMatch
+        XCTAssertTrue(go.waitForExistence(timeout: 5), "save sheet not shown")
+        XCTAssertEqual(go.label, "Save PDF")
+        XCTAssertTrue(app.descendants(matching: .any)["scan.save.path"].firstMatch.label.hasSuffix(".pdf"))
+        XCTAssertTrue(app.staticTexts["About 10 s"].exists, "time estimate")
+        try capture("save", app)
+        go.tap()
+
+        // The PDF opens: recognizing, then recognized.
+        XCTAssertTrue(app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20), "PDF not opened")
+        if app.descendants(matching: .any)["scan.ocr.progress"].firstMatch.waitForExistence(timeout: 5) { try capture("recognizing", app) }
+        let done = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Text recognized on 2 pages")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 90), "text not recognized")
+        try capture("recognized", app)
+
+        // The recognized text is found in the reader.
+        app.buttons["pdf.search"].firstMatch.tap()
+        let field = app.textFields["pdf.search.field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Results")
+        // "Results" on page 1 and "the results" on page 2, read from the scan.
+        XCTAssertTrue(app.staticTexts["2 results"].firstMatch.waitForExistence(timeout: 10), "recognized text not found")
+        try capture("search", app)
+    }
+
+    /// Result A1 and A3: a scan saved without recognition offers it in a
+    /// bar; once recognized, a long press on a line selects it.
+    @MainActor
+    func testScanBarOffersRecognitionAndALineSelects() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += ["-scan.samples"]
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
+        app.buttons["library.new"].firstMatch.tap()
+        app.buttons["new.scan"].firstMatch.tap()
+        let save = app.buttons["scan.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
+        save.tap()
+        let recognize = app.switches["scan.save.recognize"].firstMatch
+        XCTAssertTrue(recognize.waitForExistence(timeout: 5), "save sheet not shown")
+        // Notebook pages: the button names the choice.
+        app.buttons["scan.save.notebook"].firstMatch.tap()
+        XCTAssertEqual(app.buttons["scan.save.go"].firstMatch.label, "Create notebook")
+        try capture("save-notebook", app)
+        app.buttons["scan.save.pdf"].firstMatch.tap()
+        recognize.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
+        XCTAssertEqual(recognize.value as? String, "0")
+        app.buttons["scan.save.go"].firstMatch.tap()
+
+        // The bar of Result A1, then Recognize.
+        let ask = app.descendants(matching: .any)["scan.ocr.ask"].firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 20), "the scan bar is not shown")
+        XCTAssertTrue(app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20), "PDF not opened")
+        sleep(2)
+        try capture("scan-bar", app)
+        app.buttons["scan.ocr.recognize"].firstMatch.tap()
+        let done = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Text recognized on 3 pages")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 90), "text not recognized")
+
+        // Long press on the first page's heading: the selection menu.
+        let pages = app.descendants(matching: .any)["pdf.pages"].firstMatch
+        pages.coordinate(withNormalizedOffset: CGVector(dx: 0.39, dy: 0.11)).press(forDuration: 1.0)
+        XCTAssertTrue(app.descendants(matching: .any)["pdf.selectionBar"].firstMatch.waitForExistence(timeout: 5), "no selection menu")
+        try capture("selected-line", app)
+    }
+
+    /// Capture A3: Scan in a notebook's Add page puts the scanned pages
+    /// into it after the page that is open, the scan as their paper.
+    @MainActor
+    func testScanIntoANotebook() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += ["-scan.samples"]
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 15), "sample notebook not shown")
+        notebook.tap()
+        let pageNumber = app.staticTexts["editor.pageNumber"].firstMatch
+        XCTAssertTrue(pageNumber.waitForExistence(timeout: 10))
+        let more = app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "More menu not found")
+        more.tap()
+        app.buttons["editor.addPage"].firstMatch.tap()
+        let scan = app.buttons["template.scan"].firstMatch
+        XCTAssertTrue(scan.waitForExistence(timeout: 5), "Scan not in Add page")
+        scan.tap()
+
+        let save = app.buttons["scan.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
+        save.tap()
+        let go = app.buttons["scan.save.go"].firstMatch
+        XCTAssertTrue(go.waitForExistence(timeout: 5))
+        XCTAssertEqual(go.label, "Add 3 pages to Welcome to Inkstead")
+        try capture("save-into-notebook", app)
+        go.tap()
+
+        // The first scanned page opens: page 2 of 7.
+        let shown = NSPredicate(format: "label CONTAINS %@", "2")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "3 pages added to Welcome to Inkstead")).firstMatch
+            .waitForExistence(timeout: 20), "no toast")
+        XCTAssertTrue(shown.evaluate(with: pageNumber), pageNumber.label)
+        XCTAssertTrue(pageNumber.label.contains("7"), pageNumber.label)
+        try capture("notebook-page", app)
+    }
+
+    /// Right to left: Review scan and the save sheet in Arabic.
+    @MainActor
+    func testReviewAndSaveInArabic() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += ["-scan.samples"]
+        app.launchArguments += UITestLaunch.fresh(language: "ar")
+        app.launch()
+        let new = app.buttons["library.new"].firstMatch
+        XCTAssertTrue(new.waitForExistence(timeout: 15), "app did not start")
+        new.tap()
+        app.buttons["new.scan"].firstMatch.tap()
+        let save = app.buttons["scan.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
+        XCTAssertTrue(save.label.hasPrefix("احفظ"), save.label)
+        try capture("review-ar", app)
+        save.tap()
+        let go = app.buttons["scan.save.go"].firstMatch
+        XCTAssertTrue(go.waitForExistence(timeout: 5))
+        XCTAssertEqual(go.label, "احفظ PDF")
+        try capture("save-ar", app)
+    }
+
+    /// Result A4. Needs the camera turned off for the app first (the
+    /// simulator's privacy settings), so it runs only when asked:
+    /// TEST_RUNNER_SCAN_CAMERA_OFF=1.
+    @MainActor
+    func testCameraOffSaysSoWithAWayToSettings() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SCAN_CAMERA_OFF"] == "1", "camera access is not turned off")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += ["-scan.samples"]
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
+        app.buttons["library.new"].firstMatch.tap()
+        app.buttons["new.scan"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Camera access is off"].waitForExistence(timeout: 10), "camera off screen not shown")
+        XCTAssertTrue(app.buttons["scan.denied.settings"].exists)
+        XCTAssertTrue(app.buttons["scan.denied.import"].exists)
+        try capture("camera-off", app)
+        app.buttons["scan.denied.notNow"].tap()
+        XCTAssertTrue(app.buttons["library.new"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// A screenshot kept with the results, for the review of the screens.
+    @MainActor
+    private func capture(_ name: String, _ app: XCUIApplication) throws {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "scan-\(name)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
