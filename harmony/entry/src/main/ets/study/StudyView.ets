@@ -57,6 +57,8 @@ class ShelfDeck {
 @Component
 export struct StudyView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  /** Settings › Study › Show streak (flow 8). */
+  @StorageProp('inkstead.showStreak') showStreak: boolean = true;
   @StorageProp('inkstead.libraryVersion') @Watch('reload') libraryVersion: number = 0;
   @StorageProp('inkstead.settingsVersion') @Watch('reload') settingsVersion: number = 0;
   onOpenItem: (item: LibraryItem) => void = () => {
@@ -444,7 +446,7 @@ export struct StudyView {
         Text(this.dateLine())
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurfaceMuted)
-        if (this.overview.streak > 0) {
+        if (this.overview.streak > 0 && this.showStreak) {
           StreakChip({ days: this.overview.streak })
         }
       }

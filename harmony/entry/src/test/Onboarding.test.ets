@@ -34,6 +34,16 @@ class MemoryTips implements TipStore {
   writeSeen(seen: string): void {
     this.seen = seen;
   }
+
+  seenAt: string = '';
+
+  readSeenAt(): string {
+    return this.seenAt;
+  }
+
+  writeSeenAt(seenAt: string): void {
+    this.seenAt = seenAt;
+  }
 }
 
 /** Flow 11: the writing hand, the first run's steps and the contextual tips. */

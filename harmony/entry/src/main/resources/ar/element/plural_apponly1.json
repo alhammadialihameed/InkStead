@@ -1,0 +1,33 @@
+{
+  "plural": [
+    {
+      "name": "about_licenses_core",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "نواة Inkstead بلغة Rust: لا حزم"
+        },
+        {
+          "quantity": "one",
+          "value": "نواة Inkstead بلغة Rust: حزمة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "نواة Inkstead بلغة Rust: حزمتان"
+        },
+        {
+          "quantity": "few",
+          "value": "نواة Inkstead بلغة Rust: %d حزم"
+        },
+        {
+          "quantity": "many",
+          "value": "نواة Inkstead بلغة Rust: %d حزمة"
+        },
+        {
+          "quantity": "other",
+          "value": "نواة Inkstead بلغة Rust: %d حزمة"
+        }
+      ]
+    }
+  ]
+}

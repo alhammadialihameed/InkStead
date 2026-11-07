@@ -7,7 +7,8 @@ import { SyncCenter } from '../core/SyncCenter';
 import { platformLabel } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { dark, FontWeights, light, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { dark, FontWeights, light, paper, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { util } from '@kit.ArkTS';
 import { relativeTime } from '../sync/SyncText';
 import { InkIcon } from './InkIcon';
 
@@ -27,6 +28,7 @@ export struct ThemeCards {
   build() {
     Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s3), cross: LengthMetrics.vp(Spacing.s3) } }) {
       this.card('light', $r('app.string.theme_light'))
+      this.card('paper', $r('app.string.theme_paper'))
       this.card('dark', $r('app.string.theme_dark'))
       this.card('system', $r('app.string.theme_system'))
     }
@@ -55,7 +57,7 @@ export struct ThemeCards {
           .height('100%')
         } else {
           Column() {
-            this.page(id === 'dark' ? dark : light)
+            this.page(id === 'dark' ? dark : id === 'paper' ? paper : light)
           }
           .width('100%')
           .height('100%')
@@ -359,10 +361,44 @@ export function thirdParties(): ThirdParty[] {
   ];
 }
 
-/** Settings › About Inkstead › Licenses. */
+/**
+ * The core's Rust crates (flow 8), from rawfile/licenses/core-crates.json, which
+ * tools/licenses/write-licenses.py makes from core/Cargo.lock.
+ */
+export function coreCrates(context: Context): ThirdParty[] {
+  try {
+    const bytes = context.resourceManager.getRawFileContentSync('licenses/core-crates.json');
+    return parseCoreCrates(new util.TextDecoder('utf-8').decodeToString(bytes));
+  } catch (e) {
+    return [];
+  }
+}
+
+interface CrateEntry {
+  name: string;
+  version: string;
+  license: string;
+}
+
+interface CrateList {
+  crates: CrateEntry[];
+}
+
+export function parseCoreCrates(json: string): ThirdParty[] {
+  try {
+    const list = JSON.parse(json) as CrateList;
+    return (list.crates ?? []).map((c: CrateEntry) =>
+      new ThirdParty(`${c.name} ${c.version}`, c.license.length > 0 ? c.license : '–'));
+  } catch (e) {
+    return [];
+  }
+}
+
+/** Settings › About Inkstead › Licenses: what the app ships, then the core's Rust crates. */
 @Component
 export struct LicensesList {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  private crates: ThirdParty[] = coreCrates(getContext(this));
 
   build() {
     Column() {
@@ -384,6 +420,26 @@ export struct LicensesList {
         .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
         .accessibilityGroup(true)
       }, (p: ThirdParty) => p.name)
+      if (this.crates.length > 0) {
+        Text($r('app.plural.about_licenses_core', this.crates.length, this.crates.length))
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurfaceMuted)
+          .width('100%')
+          .padding(edges(Spacing.s4, Spacing.s4, Spacing.s4, Spacing.s1))
+          .id('licensesCore')
+        ForEach(this.crates, (p: ThirdParty) => {
+          Column({ space: 2 }) {
+            Text(p.name).fontSize(TypeSize.body).fontColor(this.c().onSurface).direction(Direction.Ltr)
+            Text(p.license).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted).direction(Direction.Ltr)
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
+          .border({ width: { top: 1 }, color: this.c().outline })
+          .accessibilityGroup(true)
+        }, (p: ThirdParty) => p.name)
+      }
     }
     .width('100%')
     .padding({ bottom: Spacing.s6 })

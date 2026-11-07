@@ -50,6 +50,8 @@ function kindName(card: StudyCard): Resource {
 @Component
 export struct ReviewSession {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  /** Settings › Study › Show streak (flow 8). */
+  @StorageProp('inkstead.showStreak') showStreak: boolean = true;
   @ObjectLink model: ReviewModel;
   @StorageProp(FOCUS_KEY) focus: boolean = false;
   @State scratch: ScratchModel = new ScratchModel();
@@ -500,7 +502,7 @@ export struct ReviewSession {
   summaryView() {
     Scroll() {
       Column({ space: Spacing.s4 }) {
-        if (this.model.streak > 0) {
+        if (this.model.streak > 0 && this.showStreak) {
           Row({ space: Spacing.s2 }) {
             // The day's mark lands after the last card (design/motion.md, "Study streak").
             StreakChip({ days: this.model.streak })

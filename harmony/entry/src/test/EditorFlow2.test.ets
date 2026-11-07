@@ -49,6 +49,16 @@ class MemoryTips implements TipStore {
   writeSeen(seen: string): void {
     this.seen = seen;
   }
+
+  seenAt: string = '';
+
+  readSeenAt(): string {
+    return this.seenAt;
+  }
+
+  writeSeenAt(seenAt: string): void {
+    this.seenAt = seenAt;
+  }
 }
 
 /** Flow 2 recheck: page groups, the context line, pen reorder, paper names and the write hint. */

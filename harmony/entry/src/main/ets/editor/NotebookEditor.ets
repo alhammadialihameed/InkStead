@@ -236,6 +236,8 @@ export struct NotebookEditor {
   /** Flow 2: Notebook info, as a sheet. */
   @State infoSheet: boolean = false;
   private firstHintShown: boolean = false;
+  /** Strokes on the page, for the first notebook's "Saved as" when it closes (flow 11). */
+  private strokesNow: number = 0;
   @State sideTab: string = 'pages';
   @State overviewSheet: boolean = false;
   @State paperSheet: boolean = false;
@@ -416,6 +418,14 @@ export struct NotebookEditor {
 
   aboutToDisappear(): void {
     DeviceSettings.tips.dismiss();
+    // Flow 11: the first notebook, left with ink, tells the library where it went, once.
+    const first = AppStorage.get<string>('inkstead.firstNotebookPath') ?? '';
+    if (first.length > 0 && first === this.notebookPath) {
+      AppStorage.setOrCreate<string>('inkstead.firstNotebookPath', '');
+      if (this.strokesNow > 0) {
+        AppStorage.setOrCreate<string>('inkstead.firstNotebookLeft', first);
+      }
+    }
     SyncCenter.removeDocumentListener(this.remoteListener);
     WindowSync.remove(this.windowListener);
     clearTimeout(this.windowTimer);
@@ -3342,6 +3352,7 @@ export struct NotebookEditor {
 
   /** "Write anywhere on the page." while the first new notebook has no stroke yet. */
   private updateFirstHint(pages: number, strokes: number): void {
+    this.strokesNow = strokes;
     if (this.firstHintShown && strokes > 0) {
       DeviceSettings.finishFirstNotebookHint();
       this.firstHint = false;

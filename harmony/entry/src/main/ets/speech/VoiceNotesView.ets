@@ -116,6 +116,16 @@ export struct VoiceNotesView {
       this.positionMs = this.player.positionMs;
     };
     this.reload();
+    // Flow 1: the library's Record starts a locked recording in the inbox, a new voice note.
+    if (AppStorage.get<boolean>('inkstead.voiceRecordOnOpen') === true) {
+      AppStorage.setOrCreate<boolean>('inkstead.voiceRecordOnOpen', false);
+      try {
+        this.current = lib.voiceInbox();
+      } catch (e) {
+        // The inbox stays the conversation reload picked.
+      }
+      this.startRecording(true);
+    }
   }
 
   aboutToDisappear(): void {

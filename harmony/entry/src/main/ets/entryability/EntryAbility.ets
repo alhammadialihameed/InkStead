@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { StudyReminder } from '../study/StudyReminder';
 import { TipSession } from '../common/Onboarding';
 import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
@@ -90,6 +91,8 @@ export default class EntryAbility extends UIAbility {
     HandwritingQueue.shared().setBackground(false);
     // M6: tasks may have changed on another device; keep the next 25 reminders in step.
     ReminderScheduler.sync(this.context);
+    // Flow 8: the daily study reminder, also when another device changed its time.
+    StudyReminder.apply(this.context);
   }
 
   onConfigurationUpdate(config: Configuration): void {

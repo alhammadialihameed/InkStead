@@ -29,6 +29,8 @@ export function motionOff(eink: boolean, systemScale: number): boolean {
 
 export class InkMotion {
   private static systemScale: number = 1;
+  /** Settings › Accessibility › Reduce motion (flow 8): nothing slides or zooms. */
+  static reduce: boolean = false;
 
   /** Reads the system's animator duration scale; EntryAbility calls it on every foreground. */
   static readSystemScale(context: common.Context): void {
@@ -42,7 +44,7 @@ export class InkMotion {
 
   /** E-ink mode or animations off in the system: every change shows at once. */
   static isOff(): boolean {
-    return motionOff(DisplaySettings.eink(), InkMotion.systemScale);
+    return InkMotion.reduce || motionOff(DisplaySettings.eink(), InkMotion.systemScale);
   }
 
   /** The named animation's curve: its spring, or its cubic-bezier for things arriving. */

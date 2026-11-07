@@ -1863,7 +1863,8 @@ export struct PageCanvas {
       return;
     }
     const downMs = Date.now() - this.tapStartMs;
-    const quick = downMs <= TAP_MAX_MS && !this.tapMoved;
+    // Settings › Gestures and keyboard › Tap timeout (flow 8): 250 ms unless changed.
+    const quick = downMs <= (AppSettings.tapTimeout() || TAP_MAX_MS) && !this.tapMoved;
     if (this.tapMaxFingers === 1 && !this.tapMoved && downMs >= LONG_PRESS_MS) {
       const p = this.toPage(touch.x, touch.y);
       this.onAudioLongPress(p.x, p.y);
