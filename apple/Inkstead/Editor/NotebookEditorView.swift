@@ -74,9 +74,8 @@ struct NotebookEditorView: View {
     @State private var showsHistory = false
     /// The toast on screen; one waits while the pen is down.
     @State private var shownToast: UUID?
-    /// Flow 2: the notebook's PDF on its way to the share sheet, and Find in notebook.
+    /// Flow 2: the notebook's PDF on its way to the share sheet.
     @State private var sharedFile: EditorShareItem?
-    @State private var showsFind = false
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -124,8 +123,13 @@ struct NotebookEditorView: View {
                 },
                 onLockNow: lockNow,
                 onShare: shareNotebook,
-                onFind: { showsFind = true }
+                onFind: { withInkAnimation(Tokens.Motion.bar) { model.toggleFind() } }
             )
+            }
+            // Flow 5: search inside this notebook, under the title bar (Search A3).
+            if model.find.isOpen, !focused {
+                NotebookFindBar(model: model, isCompact: isCompact)
+                    .transition(.inkSlide(.top))
             }
             HStack(spacing: 0) {
                 // UI-06: the panel goes to the side away from the writing hand.
@@ -151,10 +155,6 @@ struct NotebookEditorView: View {
         }
         .sheet(item: $sharedFile) { file in
             ShareSheet(items: file.items)
-        }
-        .sheet(isPresented: $showsFind) {
-            FindInNotebookSheet(model: model)
-                .inkThemed()
         }
         .sheet(item: $paperSheet) { sheet in
             TemplatePickerSheet(model: model, sheet: sheet)
@@ -242,6 +242,7 @@ struct NotebookEditorView: View {
             }
         }
         .inkAnimation(Tokens.Motion.bar, value: focused)
+        .inkAnimation(Tokens.Motion.bar, value: model.find.isOpen)
         // ⌘⇧F turns focus mode on and off.
         .background {
             Button("") { FocusMode.shared.isActive.toggle() }
@@ -538,10 +539,28 @@ private struct EditorTitleBar: View {
     let onFind: () -> Void
 
     @State private var showsInfo = false
+    /// The bar's width. Narrow (beside the transcript, in portrait, side by
+    /// side) the study pills show their symbol only, the text box, shapes and
+    /// image stay in the tray's More tools, and Notebook info and Share move
+    /// into More, so Back, the title and More stay on screen.
+    @State private var width: CGFloat = 1200
 
     @Environment(\.inkColors) private var colors
 
+    private var narrow: Bool { width < 1060 }
+
     var body: some View {
+        // The width the bar is offered, not the width its buttons would like.
+        GeometryReader { geo in
+            content
+                .frame(width: geo.size.width)
+                .onAppear { width = geo.size.width }
+                .onChange(of: geo.size.width) { _, next in width = next }
+        }
+        .frame(height: 60)
+    }
+
+    private var content: some View {
         HStack(spacing: Tokens.Spacing.s1) {
             BarButton(text: backTitle, id: "editor.back", action: onBack) {
                 Image(systemName: "chevron.left").font(.body.weight(.semibold))
@@ -613,26 +632,38 @@ private struct EditorTitleBar: View {
                         }
                     }
                 }
+                // Flow 5: search inside this notebook, beside the transcript as in the prototype.
+                if model.canFindInNotebook {
+                    BarButton(text: Text(search: "Find in this notebook"), id: "editor.findBar", isOn: model.find.isOpen, action: onFind) {
+                        Image(systemName: "magnifyingglass").font(.body.weight(.medium))
+                    }
+                }
                 divider
             }
             // Flow 6: cards from this page (Make A1, Tape A2).
             if !isCompact, model.hasCanvas, model.library.study != nil, !model.isReadOnly {
-                StudyBarPill(key: "Lasso picks cards", systemImage: "lasso", id: "editor.lassoCards", isOn: model.lassoPicksCards, tint: .accent) {
+                StudyBarPill(key: "Lasso picks cards", systemImage: "lasso", id: "editor.lassoCards", isOn: model.lassoPicksCards, tint: .accent, iconOnly: narrow) {
                     model.toggleLassoCards()
                 }
             }
             if model.tapeStrips > 0, model.library.study != nil {
-                StudyBarPill(key: "Tape", systemImage: "bandage", id: "editor.tape", isOn: model.showsTapeCard, tint: .tape) {
+                StudyBarPill(key: "Tape", systemImage: "bandage", id: "editor.tape", isOn: model.showsTapeCard, tint: .tape, iconOnly: narrow) {
                     model.toggleTapeCard()
                 }
             }
-            infoButton
-            if model.hasCanvas, !isCompact {
+            if !narrow { infoButton }
+            if model.hasCanvas, !isCompact, !narrow {
                 BarButton(label: "Share", id: "editor.share", action: onShare) {
                     Image(systemName: "square.and.arrow.up").font(.body.weight(.medium))
                 }
             }
             moreMenu
+                // Beside the transcript Notebook info opens from More.
+                .popover(isPresented: Binding(get: { narrow && showsInfo }, set: { if !$0 { showsInfo = false } }), arrowEdge: .top) {
+                    NotebookInfoPanel(model: model)
+                        .presentationCompactAdaptation(.popover)
+                        .inkThemed()
+                }
         }
         .padding(.horizontal, Tokens.Spacing.s3)
         .frame(height: 60)
@@ -668,7 +699,9 @@ private struct EditorTitleBar: View {
 
     private var insertGroup: some View {
         HStack(spacing: 2) {
-            if model.hasCanvas {
+            // Beside the transcript the text box, shapes and image stay in
+            // the tool tray's More tools; the microphone stays.
+            if model.hasCanvas, !narrow {
                 insertButton("Text box", text: Text(canvas: "Text"), id: "editor.insert.text", icon: .text, isOn: model.tool == .text) {
                     model.selectTool(.text)
                 }
@@ -735,15 +768,17 @@ private struct EditorTitleBar: View {
                 Button("Notebook info", systemImage: "info.circle") { showsInfo = true }
                     .accessibilityIdentifier("editor.more.info")
                 if model.canFindInNotebook {
-                    Button("Find in notebook", systemImage: "magnifyingglass", action: onFind)
-                        .accessibilityIdentifier("editor.find")
+                    Button("Find in notebook", systemImage: "magnifyingglass") {
+                        withInkAnimation(Tokens.Motion.bar) { model.openFind() }
+                    }
+                    .accessibilityIdentifier("editor.find")
                 }
                 if model.hasCanvas {
                     Button(CanvasL10n.tr("Export as PDF"), systemImage: "square.and.arrow.up") {
                         model.canvasSheet = .export
                     }
                     .accessibilityIdentifier("editor.exportPDF")
-                    if isCompact {
+                    if isCompact || narrow {
                         Button("Share", systemImage: "square.and.arrow.up.on.square", action: onShare)
                             .accessibilityIdentifier("editor.share")
                     }
@@ -878,6 +913,8 @@ private struct StudyBarPill: View {
     let id: String
     let isOn: Bool
     let tint: Tint
+    /// Beside the transcript the bar has no room for the name.
+    var iconOnly = false
     let action: () -> Void
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -887,7 +924,7 @@ private struct StudyBarPill: View {
             // At the accessibility sizes the bar has no room for the name:
             // the symbol alone, read by its name.
             Group {
-                if typeSize.isAccessibilitySize {
+                if typeSize.isAccessibilitySize || iconOnly {
                     Image(systemName: systemImage)
                 } else {
                     Label { Text(s: key).lineLimit(1) } icon: { Image(systemName: systemImage) }

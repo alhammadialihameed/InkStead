@@ -34,6 +34,8 @@ final class AudioPlayer {
     @ObservationIgnored private var lastSaved: UInt64 = 0
     @ObservationIgnored private var commandsInstalled = false
     @ObservationIgnored private var writeAlong = false
+    /// The file of the loaded recording, for Skip silence.
+    @ObservationIgnored private var path: String?
 
     var durationMs: UInt64 { recording?.durationMs ?? 0 }
     var hasRecording: Bool { recording != nil }
@@ -57,6 +59,7 @@ final class AudioPlayer {
         self.notebookTitle = notebookTitle
         self.notebookPath = notebookPath
         self.library = library
+        self.path = path
         let url = URL(fileURLWithPath: path)
         missingFile = !FileManager.default.fileExists(atPath: path)
         let item = AVPlayerItem(url: url)
@@ -76,6 +79,13 @@ final class AudioPlayer {
         }
         installRemoteCommands()
         updateNowPlaying()
+        prepareSkipSilence()
+    }
+
+    /// Reads the silent stretches of the loaded recording when Skip silence is on.
+    func prepareSkipSilence() {
+        guard AudioSettings.shared.skipSilence, let recording, let path else { return }
+        _ = SilenceMap.shared.spans(for: recording.id, path: path)
     }
 
     /// Takes the recording's new title or marks.
@@ -96,6 +106,7 @@ final class AudioPlayer {
         endObserver = nil
         player = nil
         recording = nil
+        path = nil
         notebookID = nil
         isPlaying = false
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
@@ -173,6 +184,12 @@ final class AudioPlayer {
     private func timeChanged(_ time: CMTime) {
         guard isPlaying, time.isNumeric else { return }
         positionMs = UInt64(max(0, time.seconds * 1000))
+        // Skip silence: on over a quiet stretch to where speaking starts again.
+        if AudioSettings.shared.skipSilence, let recording, let spans = SilenceMap.shared.spans[recording.id],
+           let target = SilenceSpans.skipTarget(positionMs, in: spans) {
+            positionMs = min(target, recording.durationMs)
+            seekPlayer(to: positionMs)
+        }
         if writeAlong { try? library?.updateWriteAlong(positionMs: positionMs, playing: true, rate: rate) }
         if positionMs > lastSaved + 5000 || positionMs + 5000 < lastSaved { savePosition() }
     }

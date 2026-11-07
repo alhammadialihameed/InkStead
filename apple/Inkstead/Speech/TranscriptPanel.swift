@@ -506,11 +506,12 @@ struct TranscriptPanel: View {
         let current = currentPassage
         let hits = Set(matches.map { Int($0.cue) })
         return VStack(alignment: .leading, spacing: 4) {
+            let marks = Self.marks(recording?.markers ?? [], in: list)
             ForEach(Array(list.enumerated()), id: \.offset) { index, passage in
                 let selected = selection.map { passage.overlaps($0) } ?? false
                 passageView(
                     passage, in: transcript, isCurrent: index == current, isFuture: loaded && current.map { index > $0 } ?? false,
-                    selected: selected, hit: passage.cues.contains { hits.contains($0) }
+                    selected: selected, hit: passage.cues.contains { hits.contains($0) }, marks: marks[index] ?? []
                 )
                 .id(index)
             }
@@ -535,12 +536,51 @@ struct TranscriptPanel: View {
         .padding(.top, 6)
     }
 
+    /// A marked moment with its number in the recording.
+    struct NumberedMark: Hashable {
+        var number: Int
+        var event: InkRecordingEvent
+    }
+
+    /// The marked moments, numbered in order (flow 5), by the passage they
+    /// fall in: from a passage's start to the next one's.
+    static func marks(_ markers: [InkRecordingEvent], in passages: [Passage]) -> [Int: [NumberedMark]] {
+        guard !passages.isEmpty else { return [:] }
+        var out: [Int: [NumberedMark]] = [:]
+        for (i, marker) in markers.sorted(by: { $0.atMs < $1.atMs }).enumerated() {
+            let index = passages.lastIndex { $0.startMs <= marker.atMs } ?? 0
+            out[index, default: []].append(NumberedMark(number: i + 1, event: marker))
+        }
+        return out
+    }
+
+    private func markChip(_ mark: NumberedMark) -> some View {
+        let name = MarkLabel.text(index: mark.number - 1, label: mark.event.detail)
+        return Button {
+            if let recording { model.play(recording, from: mark.event.atMs) }
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: "flag.fill").font(.system(size: 9, weight: .semibold))
+                Text(verbatim: "\(mark.number)").font(.caption2.weight(.bold)).monospacedDigit()
+            }
+            .foregroundStyle(colors.danger)
+            .padding(.horizontal, 6)
+            .frame(minHeight: 22)
+            .background(Capsule().fill(colors.dangerContainer))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: AudioL10n.format("%@, %@", name, AudioTime.clock(mark.event.atMs))))
+        .accessibilityHint(Text(speech: "Plays from here"))
+        .accessibilityIdentifier("transcript.mark")
+    }
+
     private var skeleton: some View {
         RoundedRectangle(cornerRadius: 7).fill(colors.surfaceSunken).frame(height: 13)
     }
 
     private func passageView(
-        _ passage: Passage, in transcript: InkTranscript, isCurrent: Bool, isFuture: Bool, selected: Bool, hit: Bool
+        _ passage: Passage, in transcript: InkTranscript, isCurrent: Bool, isFuture: Bool, selected: Bool, hit: Bool,
+        marks: [NumberedMark] = []
     ) -> some View {
         let tint = speakerColor(passage.speaker, in: transcript)
         let text = transcript.cues[passage.cues].map(\.text).joined(separator: " ")
@@ -569,6 +609,7 @@ struct TranscriptPanel: View {
                     .foregroundStyle(tint)
                 }
                 Spacer(minLength: 0)
+                ForEach(marks, id: \.self) { markChip($0) }
                 Text(verbatim: AudioTime.clock(passage.startMs))
                     .font(.caption.weight(.medium))
                     .monospacedDigit()
@@ -607,6 +648,16 @@ struct TranscriptPanel: View {
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .accessibilityHint(Text(speech: "Plays from here"))
         .accessibilityAction { if let recording { model.play(recording, from: passage.startMs) } }
+        // The marked moments in the passage, by their numbers.
+        .accessibilityActions {
+            ForEach(marks, id: \.self) { mark in
+                Button(AudioL10n.format(
+                    "%@, %@", MarkLabel.text(index: mark.number - 1, label: mark.event.detail), AudioTime.clock(mark.event.atMs)
+                )) {
+                    if let recording { model.play(recording, from: mark.event.atMs) }
+                }
+            }
+        }
         .accessibilityIdentifier("transcript.passage")
     }
 
