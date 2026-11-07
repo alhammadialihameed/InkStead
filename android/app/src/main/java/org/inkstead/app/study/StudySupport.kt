@@ -52,6 +52,12 @@ interface StudyLibrary {
 
     fun suspend(card: String, suspend: Boolean, nowMs: Long)
 
+    /**
+     * Puts the star on a card or takes it off (flow 6, Review A1). A star or unstar event in the
+     * review history, so it syncs; when the card comes back is not changed.
+     */
+    fun star(card: String, starred: Boolean, nowMs: Long)
+
     /** Hides a card until tomorrow's study day. */
     fun bury(card: String, nowMs: Long)
 

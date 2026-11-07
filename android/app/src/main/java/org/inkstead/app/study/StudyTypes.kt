@@ -118,6 +118,8 @@ data class CardStateInfo(
     val lapses: Int = 0,
     val suspended: Boolean = false,
     val buriedUntilMs: Long? = null,
+    /** Marked with the star in review (flow 6, Review A1); the schedule is not touched. */
+    val starred: Boolean = false,
 )
 
 data class StudySummaryInfo(

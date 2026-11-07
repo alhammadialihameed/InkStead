@@ -5,4 +5,9 @@
      the last change on the sync card. -->
 <resources>
     <string name="sync_last_change_from">آخر تغيير من %1$s، %2$s</string>
+    <!-- Flow 6, Review A1: the star on a flashcard. -->
+    <string name="study_star">نجمة</string>
+    <string name="study_starred">عليها نجمة</string>
+    <string name="study_star_on">أُضيفت نجمة إلى البطاقة</string>
+    <string name="study_star_off">أُزيلت النجمة</string>
 </resources>

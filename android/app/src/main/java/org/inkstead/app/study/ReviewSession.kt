@@ -90,6 +90,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -189,6 +191,8 @@ class ReviewModel(private val repository: InkRepository, val request: StudySessi
             val c = practice.removeFirstOrNull() ?: return finish()
             card = c
             previews = emptyList()
+            // Practice rates nothing, but the star still shows and works.
+            state = runCatching { repository.studying { cardState(c.id, System.currentTimeMillis()) } }.getOrNull()
             shownAt = System.currentTimeMillis()
             return
         }
@@ -265,6 +269,21 @@ class ReviewModel(private val repository: InkRepository, val request: StudySessi
             }
             .onFailure { failed = it.message }
         next()
+    }
+
+    /**
+     * The star on the card on screen, or off again (flow 6, Review A1). It goes into the review
+     * history and syncs; when the card comes back is not changed. Returns the new value, or null
+     * when it could not be stored.
+     */
+    suspend fun toggleStar(): Boolean? {
+        val c = card ?: return null
+        val on = state?.starred != true
+        return runCatching { repository.studying { star(c.id, on, System.currentTimeMillis()) } }
+            .onSuccess { state = (state ?: CardStateInfo("new")).copy(starred = on) }
+            .onFailure { failed = it.message ?: it.javaClass.simpleName }
+            .map { on }
+            .getOrNull()
     }
 
     suspend fun suspendCard() {
@@ -383,6 +402,7 @@ fun ReviewSession(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
     val scope = rememberCoroutineScope()
     // "Review the cards you missed" starts a practice round over them in the same window.
     var current by remember(request) { mutableStateOf(request) }
@@ -477,7 +497,16 @@ fun ReviewSession(
                 val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
                 // A new key draws the card's images again after "Update from source".
                 key(card.id, model.imageRevision) {
-                    FlashcardView(card, model.flipped, model.state, repository, width, onSpeak = { speech.speak(card, model.flipped) }) {
+                    FlashcardView(
+                        card, model.flipped, model.state, repository, width,
+                        onSpeak = { speech.speak(card, model.flipped) },
+                        onStar = {
+                            scope.launch {
+                                val on = model.toggleStar() ?: return@launch
+                                org.inkstead.app.a11y.Announcer.say(view, context.getString(if (on) R.string.study_star_on else R.string.study_star_off))
+                            }
+                        },
+                    ) {
                         model.flipped = !model.flipped
                     }
                 }
@@ -608,6 +637,8 @@ fun FlashcardView(
     repository: InkRepository,
     modifier: Modifier = Modifier,
     onSpeak: () -> Unit,
+    /** The star in the card's corner (flow 6, Review A1); none without it. */
+    onStar: (() -> Unit)? = null,
     onTap: () -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -639,6 +670,7 @@ fun FlashcardView(
                 )
                 Text("· " + kindLabel(card), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
             }
+            if (onStar != null) StarButton(state?.starred == true, onStar)
             KbIconButton(R.drawable.ic_waveform, stringResource(R.string.study_read_aloud), tint = ink.onSurfaceMuted, tag = "studySpeak", onClick = onSpeak)
         }
         if (card.isOcclusion) {
@@ -676,6 +708,30 @@ fun FlashcardView(
                 Text(stringResource(R.string.study_tap_to_turn), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
             }
         }
+    }
+}
+
+/** The star beside Read aloud: filled in amber when the card has it; read out as a toggle. */
+@Composable
+private fun StarButton(starred: Boolean, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    val label = stringResource(R.string.study_star)
+    val stateText = if (starred) stringResource(R.string.study_starred) else ""
+    IconToggleButton(
+        checked = starred,
+        onCheckedChange = { onClick() },
+        modifier = Modifier
+            .semantics {
+                contentDescription = label
+                stateDescription = stateText
+            }
+            .testTag("studyStar"),
+    ) {
+        Icon(
+            painterResource(if (starred) R.drawable.ic_star_filled else R.drawable.ic_star),
+            contentDescription = null,
+            tint = if (starred) ink.warning else ink.onSurfaceMuted,
+        )
     }
 }
 
