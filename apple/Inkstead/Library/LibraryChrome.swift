@@ -33,6 +33,13 @@ private struct LibraryChrome: ViewModifier {
         )
     }
 
+    /// The notebooks open in this window's tabs, the front one first.
+    private var openNotebookPaths: [String] {
+        let notebooks = workspace.tabs.filter { if case .notebook = $0.item { return true } else { return false } }
+        let front = notebooks.filter { $0.id == workspace.active?.id }
+        return (front + notebooks.filter { $0.id != workspace.active?.id }).map(\.path)
+    }
+
     /// The startup choice is applied once per launch.
     @MainActor private static var startupApplied = false
 
@@ -164,6 +171,15 @@ private struct LibraryChrome: ViewModifier {
             .onChange(of: store.isLoaded, initial: true) { _, loaded in
                 restoreWorkspace(loaded: loaded)
             }
+            // Flow 5: handwriting is read for search in the background once
+            // the library is shown and indexed, open notebooks first.
+            .onChange(of: store.isLoaded && store.indexState.ready, initial: true) { _, ready in
+                if ready, let backend = store.backend { HandwritingQueue.shared.start(backend) }
+            }
+            .onChange(of: store.revision) { _, _ in HandwritingQueue.shared.libraryChanged() }
+            .onChange(of: openNotebookPaths, initial: true) { _, paths in
+                HandwritingQueue.shared.setOpen(paths, window: window.id)
+            }
             // M9: the app switcher shows a blank screen while a locked notebook is open.
             .onChange(of: lockedTabOpen, initial: true) { _, open in
                 AppLockController.shared.lockedNotebookOpen = open
@@ -185,6 +201,20 @@ private struct LibraryChrome: ViewModifier {
                     }
                     .padding(Tokens.Spacing.s4)
                     .padding(.bottom, UIDevice.current.userInterfaceIdiom == .phone ? Tokens.Spacing.s12 : 0)
+                }
+            }
+            // Flow 10: New › Scan.
+            .background {
+                Color.clear.fullScreenCover(item: $store.scanRequest) { request in
+                    if let backend = store.backend {
+                        let session = ScanSession(origin: .library(folder: request.folder), library: backend)
+                        ScanFlowView(session: session, onFinish: { saved in
+                            store.finishScan(saved, pages: session.pages.count)
+                        }, onImport: { store.openImport(into: request.folder) })
+                        .inkThemed()
+                        // Camera access off (Result A4) sits over the library.
+                        .presentationBackground(.clear)
+                    }
                 }
             }
             .quickLookPreview(fileURL)

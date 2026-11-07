@@ -32,6 +32,9 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     private let model: PDFReaderModel
     private var overlays: [ObjectIdentifier: PDFPageOverlayView] = [:]
     private var observers: [NSObjectProtocol] = []
+    /// A line of a scanned page's recognized text is selected (flow 10).
+    private var isRecognizedSelection = false
+    private let recognizedTint = CAShapeLayer()
     private var didStart = false
     private var startPage = 0
     /// The width and fit scale the pages were last laid out for.
@@ -104,6 +107,15 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         press.cancelsTouchesInView = false
         press.delaysTouchesEnded = false
         pdfView.addGestureRecognizer(press)
+        // A tap away lets go of a recognized line (flow 10).
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tappedAway(_:)))
+        tap.cancelsTouchesInView = false
+        tap.delegate = self
+        pdfView.addGestureRecognizer(tap)
+        recognizedTint.fillColor = UIColor.systemBlue.withAlphaComponent(0.22).cgColor
+        recognizedTint.isHidden = true
+        recognizedTint.actions = ["path": NSNull(), "hidden": NSNull()]
+        layer.addSublayer(recognizedTint)
 
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: .PDFViewPageChanged, object: pdfView, queue: .main) { [weak self] _ in
@@ -358,6 +370,14 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
 
     /// Where the selection is in this view, for the selection menu.
     private func updateSelectionFrame() {
+        if isRecognizedSelection {
+            let frame = model.textSelection == nil ? nil : recognizedFrame()
+            recognizedTint.isHidden = frame == nil
+            if let frame { recognizedTint.path = UIBezierPath(roundedRect: frame.insetBy(dx: -2, dy: -2), cornerRadius: 3).cgPath }
+            if model.selectionFrame != frame { model.selectionFrame = frame }
+            if frame == nil { isRecognizedSelection = false }
+            return
+        }
         guard model.textSelection != nil, let selection = pdfView.currentSelection else {
             if model.selectionFrame != nil { model.selectionFrame = nil }
             return
@@ -415,6 +435,7 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     }
 
     private func selectionChanged() {
+        if isRecognizedSelection { clearRecognizedSelection() }
         guard model.tool == .select, let selection = pdfView.currentSelection, !(selection.string ?? "").isEmpty else {
             if model.textSelection != nil { model.textSelection = nil }
             placeEdgeHandle()
@@ -446,10 +467,51 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         // Give PDFKit's own selection a moment first; only step in when it found nothing.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
             guard let self, (self.pdfView.currentSelection?.string ?? "").isEmpty,
-                  let page = self.pdfView.page(for: point, nearest: false),
-                  let word = Self.word(on: page, at: self.pdfView.convert(point, to: page)) else { return }
-            self.pdfView.setCurrentSelection(word, animate: false)
+                  let page = self.pdfView.page(for: point, nearest: false) else { return }
+            if let word = Self.word(on: page, at: self.pdfView.convert(point, to: page)) {
+                self.pdfView.setCurrentSelection(word, animate: false)
+            } else {
+                self.selectRecognizedLine(on: page, at: point)
+            }
         }
+    }
+
+    // MARK: Recognized text (flow 10, Result A3)
+
+    /// A scanned page has no text of its own: a long press takes the line
+    /// the core recognized there, for the selection menu.
+    private func selectRecognizedLine(on page: PDFPage, at point: CGPoint) {
+        let space = model.pageSpace(page)
+        let visible = space.toVisible(pdfView.convert(point, to: page))
+        guard let selection = model.ocrSelection(page: model.index(of: page), at: visible) else { return }
+        model.textSelection = selection
+        isRecognizedSelection = true
+        updateSelectionFrame()
+        placeEdgeHandle()
+    }
+
+    /// Where the recognized line is in this view, and its tint.
+    private func recognizedFrame() -> CGRect? {
+        guard let selection = model.textSelection, let part = selection.parts.first,
+              let page = model.pdf.page(at: part.page) else { return nil }
+        let space = model.pageSpace(page)
+        var frame = CGRect.null
+        for rect in part.rects {
+            frame = frame.union(convert(pdfView.convert(space.toPage(rect), from: page), from: pdfView))
+        }
+        return frame.isNull ? nil : frame
+    }
+
+    @objc private func tappedAway(_ recognizer: UITapGestureRecognizer) {
+        guard isRecognizedSelection else { return }
+        clearRecognizedSelection()
+    }
+
+    private func clearRecognizedSelection() {
+        isRecognizedSelection = false
+        recognizedTint.isHidden = true
+        if model.textSelection != nil { model.textSelection = nil }
+        if model.selectionFrame != nil { model.selectionFrame = nil }
     }
 
     /// The run of non-space characters around a point. On iOS,

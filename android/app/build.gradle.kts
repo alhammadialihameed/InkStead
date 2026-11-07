@@ -198,6 +198,18 @@ val hasGraphBindings: Boolean = hasCoreBindings && providers
     .asText.orNull?.let { bindings -> bindings.contains(Regex("fun `?localGraph`?\\(")) } == true
 
 /**
+ * True when the bindings also carry OCR of scans (DOC-13: `ocrPage`, `ocrPlan`, `ocrProgress`,
+ * `ocrText`). NativeOcr then compiles; without it scans save without text (OcrBridge is empty).
+ */
+val hasOcrBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("ocrPage", "ocrPlan", "ocrProgress", "ocrText").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * True when the bindings also carry the M8 export and import API. NativeExchange then compiles;
  * without it the Export menu and the vault and .zip imports stay hidden (ExchangeBridge.support
  * is null).
@@ -465,7 +477,11 @@ android {
             if (hasCrashBindings) kotlin.directories += "src/nativecrash/kotlin"
             // NativeStudy adapts the M7 study API (StudyBridge loads it by name).
             if (hasStudyBindings) kotlin.directories += "src/nativestudy/kotlin"
-            // MlKitInkReader reads handwriting for the core (HandwritingReaders loads it by name).
+            // NativeOcr adapts the core's OCR of scans (OcrBridge loads it by name).
+            if (hasOcrBindings) kotlin.directories += "src/nativeocr/kotlin"
+            // MlKitInkReader reads handwriting for the core (HandwritingReaders loads it by name);
+            // flow 10: the ML Kit document scanner and text recognition for scans (SystemScanners,
+            // PictureReaders).
             if (!fdroidBuild) kotlin.directories += "src/mlkit/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
@@ -528,6 +544,13 @@ dependencies {
 
     // Handwriting to text (AUD-12) in the Play build; the F-Droid build leaves it out.
     if (!fdroidBuild) implementation(libs.mlkit.digital.ink)
+    // Flow 10: the system document scanner and text recognition of scans (DOC-01, DOC-13), Play
+    // build only. The F-Droid build scans with Inkstead's own camera (CameraX) and saves without
+    // text recognition.
+    if (!fdroidBuild) {
+        implementation(libs.mlkit.document.scanner)
+        implementation(libs.mlkit.text.recognition)
+    }
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)

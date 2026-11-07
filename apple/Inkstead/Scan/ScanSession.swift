@@ -1,0 +1,287 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Observation
+import SwiftUI
+import UIKit
+
+/// One scan from the camera to the save: its pages and what the review and
+/// save screens show (flow 10, Main).
+@MainActor
+@Observable
+final class ScanSession {
+    enum Screen: Equatable {
+        /// Asking for the camera or about to show it.
+        case starting
+        case camera
+        case review
+        /// Result A4.
+        case denied
+        /// No document scanner here (the simulator).
+        case unavailable
+    }
+
+    let origin: ScanOrigin
+    let library: LibraryBackend
+
+    var screen = Screen.starting
+    private(set) var pages: [ScanPage] = []
+    var selected = 0
+    /// The corners being moved, while Crop is on.
+    var cropDraft: ScanQuad?
+    /// The page being taken again.
+    var retaking: Int?
+    var confirmsDiscard = false
+    var showsSave = false
+    var toast: String?
+
+    // Save sheet (Save A1).
+    var destination: ScanDestination
+    var name = ScanRules.defaultName()
+    var folder: String
+    var notePath: String?
+    var recognize = true
+    var languages = ScanLanguages.stored
+    var isSaving = false
+    var saveError: String?
+    /// "4 pages, 2.4 MB", once worked out.
+    private(set) var sizeLine: String?
+
+    /// Finished pictures by page, for the strip and the stage.
+    private(set) var previews: [UUID: UIImage] = [:]
+    @ObservationIgnored private var previewTasks: [UUID: Task<Void, Never>] = [:]
+
+    init(origin: ScanOrigin, library: LibraryBackend) {
+        self.origin = origin
+        self.library = library
+        folder = origin.folder
+        if case .notebook = origin { destination = .notebook } else { destination = .pdf }
+    }
+
+    var current: ScanPage? { pages.indices.contains(selected) ? pages[selected] : nil }
+
+    var isCropping: Bool { cropDraft != nil }
+
+    /// Notebook pages from a notebook go into it.
+    var targetNotebook: (id: String, title: String, after: Int)? {
+        if case .notebook(let id, let title, _, let after) = origin { return (id, title, after) }
+        return nil
+    }
+
+    var plan: ScanSavePlan {
+        ScanSavePlan(destination: destination, name: name, folder: folder,
+                     notebook: destination == .notebook ? targetNotebook : nil, notePath: notePath, pages: pages.count)
+    }
+
+    // MARK: Starting
+
+    /// The camera when it may run, the sample pages in the simulator, or the
+    /// screen that says why not.
+    func begin() async {
+        if ScanSamples.requested {
+            if ScanCamera.access == .denied { screen = .denied; return }
+            await add(ScanSamples.photos(), findEdges: true)
+            screen = .review
+            return
+        }
+        switch ScanCamera.access {
+        case .denied:
+            screen = .denied
+        case .notAsked:
+            screen = await ScanCamera.requestAccess() ? (ScanCamera.isAvailable ? .camera : .unavailable) : .denied
+        case .allowed:
+            screen = ScanCamera.isAvailable ? .camera : .unavailable
+        }
+    }
+
+    /// Pages from the camera, or one page taken again.
+    func add(_ photos: [UIImage], findEdges: Bool) async {
+        let found: [ScanPage] = await Task.detached(priority: .userInitiated) {
+            photos.map { photo in
+                // VisionKit's pages come straightened: their edges are the scanner's.
+                ScanPage(photo: photo, found: findEdges ? ScanImaging.findEdges(photo) : .whole)
+            }
+        }.value
+        if let retaking, pages.indices.contains(retaking), let page = found.first {
+            var replaced = page
+            replaced.filter = pages[retaking].filter
+            pages[retaking] = replaced
+            selected = retaking
+            toast = ScanL10n.format("Page %lld retaken", retaking + 1)
+            self.retaking = nil
+        } else {
+            pages += found
+            if found.count > 0 { selected = pages.count - found.count }
+        }
+        found.forEach(renderPreview)
+        sizeLine = nil
+    }
+
+    // MARK: Review
+
+    func select(_ index: Int) {
+        guard pages.indices.contains(index) else { return }
+        cropDraft = nil
+        selected = index
+    }
+
+    func move(from: Int, to: Int) {
+        guard pages.indices.contains(from), pages.indices.contains(to), from != to else { return }
+        let id = pages[from].id
+        pages = ScanRules.move(pages, from: from, to: to)
+        selected = pages.firstIndex { $0.id == id } ?? to
+        Announcer.say(ScanL10n.format("Page moved to %lld", selected + 1))
+    }
+
+    func rotate() {
+        update { $0.turns = ScanRules.rotatedLeft($0.turns) }
+    }
+
+    func setFilter(_ filter: ScanFilter) {
+        update { $0.filter = filter }
+    }
+
+    /// The current page's filter on every page.
+    func filterAll() {
+        guard let filter = current?.filter else { return }
+        for index in pages.indices where pages[index].filter != filter {
+            pages[index].filter = filter
+            renderPreview(pages[index])
+        }
+        sizeLine = nil
+        toast = ScanL10n.format("%@ on all %lld pages", filter.title, pages.count)
+    }
+
+    func delete() {
+        guard pages.indices.contains(selected) else { return }
+        let removed = pages.remove(at: selected)
+        previews[removed.id] = nil
+        toast = ScanL10n.format("Page %lld deleted", selected + 1)
+        selected = min(selected, max(0, pages.count - 1))
+        cropDraft = nil
+        sizeLine = nil
+        if pages.isEmpty { screen = ScanCamera.isAvailable ? .camera : .review }
+    }
+
+    func retake() {
+        guard ScanCamera.isAvailable, pages.indices.contains(selected) else { return }
+        retaking = selected
+        screen = .camera
+    }
+
+    func addPages() {
+        guard ScanCamera.isAvailable else { return }
+        retaking = nil
+        screen = .camera
+    }
+
+    // MARK: Crop
+
+    func startCrop() {
+        guard let page = current else { return }
+        cropDraft = page.quad
+    }
+
+    func moveCorner(_ corner: Int, to point: CGPoint) {
+        cropDraft = cropDraft?.moving(corner, to: point)
+    }
+
+    /// Find edges: the corners found on their own, or found again.
+    func findEdges() {
+        guard let page = current else { return }
+        if let found = page.found {
+            cropDraft = found
+            return
+        }
+        let photo = page.photo
+        Task {
+            let found = await Task.detached(priority: .userInitiated) { ScanImaging.findEdges(photo) }.value
+            if let found {
+                cropDraft = found
+            } else {
+                toast = ScanL10n.tr("No page edges found. Drag the corners instead.")
+            }
+        }
+    }
+
+    func wholePhoto() {
+        cropDraft = .whole
+    }
+
+    func cancelCrop() {
+        cropDraft = nil
+    }
+
+    func finishCrop() {
+        guard let draft = cropDraft, draft.isConvex else { return }
+        update { page in
+            page.quad = draft
+            page.crop = draft == page.found ? .found : (draft.isWhole ? .whole : .hand)
+        }
+        cropDraft = nil
+        toast = ScanL10n.format("Crop saved for page %lld", selected + 1)
+    }
+
+    private func update(_ change: (inout ScanPage) -> Void) {
+        guard pages.indices.contains(selected) else { return }
+        change(&pages[selected])
+        renderPreview(pages[selected])
+        sizeLine = nil
+    }
+
+    private func renderPreview(_ page: ScanPage) {
+        previewTasks[page.id]?.cancel()
+        previewTasks[page.id] = Task { [weak self] in
+            let image = await Task.detached(priority: .userInitiated) { ScanImaging.render(page, maxSide: 1600) }.value
+            guard !Task.isCancelled, let self, self.pages.contains(where: { $0.id == page.id }) else { return }
+            self.previews[page.id] = image
+        }
+    }
+
+    // MARK: Save
+
+    func openSave() {
+        saveError = nil
+        showsSave = true
+        guard sizeLine == nil else { return }
+        let pages = pages
+        Task {
+            let bytes = await Task.detached(priority: .userInitiated) { ScanSaver.estimatedBytes(pages) }.value
+            sizeLine = ScanRules.sizeLine(pages: pages.count, bytes: bytes)
+        }
+    }
+
+    /// Saves and returns what was made, or nil after an error.
+    func save() async -> ScanSaved? {
+        if let problem = plan.problem {
+            saveError = problem
+            return nil
+        }
+        isSaving = true
+        defer { isSaving = false }
+        let pages = pages, plan = plan
+        let box = UncheckedSendable(library)
+        do {
+            let saved = try await Task.detached(priority: .userInitiated) {
+                try ScanSaver.save(pages, plan: plan, library: box.value)
+            }.value
+            ScanLanguages.stored = languages
+            return saved
+        } catch {
+            saveError = error.userMessage
+            return nil
+        }
+    }
+
+    /// The library's folders, for the Folder menu: the root and every folder in it.
+    func folders() -> [String] {
+        var found = [""]
+        var queue = [""]
+        while let folder = queue.popLast() {
+            for entry in (try? library.listFolder(folder, sort: SortSpec())) ?? [] where entry.kind == .folder && !entry.encrypted {
+                found.append(entry.path)
+                queue.append(entry.path)
+            }
+        }
+        return [""] + found.dropFirst().sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+}

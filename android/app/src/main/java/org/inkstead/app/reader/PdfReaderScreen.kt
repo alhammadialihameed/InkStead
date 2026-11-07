@@ -104,7 +104,8 @@ fun PdfReaderScreen(repository: InkRepository, item: LibraryItem, startPage: Int
         val opened = runCatching {
             withContext(Dispatchers.IO) {
                 val t0 = ReaderTrace.now()
-                val doc = DocumentBridge.documents.openDocument(repository.library, item.path)
+                // Flow 10: a scanned PDF's recognized text works like a text layer (DOC-13).
+                val doc = org.inkstead.app.scan.withRecognizedText(repository.library, DocumentBridge.documents.openDocument(repository.library, item.path))
                 val notebook = DocumentNotebook(doc)
                 // Page sizes from the cache when this PDF was opened before; otherwise they are
                 // guessed from the first page and read in the background (PdfSession).
@@ -173,6 +174,9 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     var flashcard by remember { mutableStateOf<Pair<String, Int>?>(null) }
     val split = LocalReaderSplit.current
     var penBoxOpen by remember { mutableStateOf(false) }
+    // Flow 10: More › Recognize text asks the scan bar to start.
+    var recognizeAsk by remember { mutableIntStateOf(0) }
+    val canRecognize = remember(session) { org.inkstead.app.scan.canRecognizeScans(session.repository.library) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     var editing by remember { mutableStateOf<Highlight?>(null) }
     var pendingExcerpt by remember { mutableStateOf<DocRect?>(null) }
@@ -427,6 +431,8 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                         searchOpen = false
                         marginOpen = false
                     })
+                    // Flow 10: recognize the text of a scan (Result A1, "later from More").
+                    if (canRecognize) add(OverflowItem(R.drawable.ic_scan, R.string.scan_recognize, tag = "menuRecognize") { recognizeAsk++ })
                     session.versionHistory?.let {
                         add(OverflowItem(R.drawable.ic_history, R.string.history_menu, tag = "versionHistory") {
                             session.save()
@@ -464,6 +470,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 }
             }
             HorizontalDivider(color = ink.outline)
+            org.inkstead.app.scan.ScanTextBar(session, item, recognizeAsk) { show(it) }
             Row(Modifier.weight(1f)) {
                 val panelEdge = if (panelAtEnd) InkEdge.End else InkEdge.Start
                 val sidePanel: @Composable () -> Unit = {

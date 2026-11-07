@@ -1,0 +1,56 @@
+{
+  "plural": [
+    {
+      "name": "sc_pages",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d pagina"
+        },
+        {
+          "quantity": "other",
+          "value": "%d pagina's"
+        }
+      ]
+    },
+    {
+      "name": "sc_save_pages",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d pagina bewaren"
+        },
+        {
+          "quantity": "other",
+          "value": "%d pagina's bewaren"
+        }
+      ]
+    },
+    {
+      "name": "sc_discard_title",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d gescande pagina weggooien?"
+        },
+        {
+          "quantity": "other",
+          "value": "%d gescande pagina's weggooien?"
+        }
+      ]
+    },
+    {
+      "name": "sc_ocr_done",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Tekst herkend op %d pagina. Zoeken vindt hem nu."
+        },
+        {
+          "quantity": "other",
+          "value": "Tekst herkend op %d pagina's. Zoeken vindt ze nu."
+        }
+      ]
+    }
+  ]
+}

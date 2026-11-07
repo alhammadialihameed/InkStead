@@ -29,6 +29,8 @@ struct PDFReaderView: View {
     @State private var pickingNote = false
     @State private var lookUp: LookUpTerm?
     @State private var flashcard: FlashcardDraft?
+    /// Flow 10: recognizing the text of a scanned PDF.
+    @State private var ocr = DocumentOCR()
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -64,6 +66,7 @@ struct PDFReaderView: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
+            DocumentOCRBar(ocr: ocr)
             HStack(spacing: 0) {
                 if !isCompact, !panelTrails, sidebarVisible || showsStrip {
                     sidePanel
@@ -199,7 +202,9 @@ struct PDFReaderView: View {
                 model.pullRemoteChanges()
             }
         }
+        .inkAnimation(Tokens.Motion.bar, value: ocr.phase)
         .onAppear {
+            ocr.attach(model)
             if splitNote == nil, let saved = UserDefaults.standard.string(forKey: Self.splitKey(model.path)),
                (try? model.library.item(saved)) != nil {
                 splitNote = saved
@@ -595,8 +600,10 @@ struct PDFReaderView: View {
         } else {
             page = L10n.tr("Page \(model.currentPage + 1) of \(model.pageCount)")
         }
-        guard !isCompact, let chapter = model.chapter(forPage: model.currentPage) else { return page }
-        return PDFReaderModel.chapterName(chapter.title) + " · " + page
+        // Flow 10, Result A2: "Page 1 of 4 · Recognizing".
+        let recognizing = ocr.phase == .running ? " · " + ScanL10n.tr("Recognizing") : ""
+        guard !isCompact, let chapter = model.chapter(forPage: model.currentPage) else { return page + recognizing }
+        return PDFReaderModel.chapterName(chapter.title) + " · " + page + recognizing
     }
 
     private var moreMenu: some View {
@@ -621,6 +628,12 @@ struct PDFReaderView: View {
                     Label(splitNote == nil ? "Note side by side" : "Close note", systemImage: "rectangle.split.2x1")
                 }
                 .accessibilityIdentifier("pdf.more.split")
+            }
+            if ocr.canRecognize {
+                Button { withInkAnimation(Tokens.Motion.bar) { ocr.start() } } label: {
+                    Label { Text(scan: "Recognize text") } icon: { Image(systemName: "text.viewfinder") }
+                }
+                .accessibilityIdentifier("pdf.more.recognize")
             }
             Button { model.showsMarginSheet = true } label: { Label("Extra margin", systemImage: "rectangle.righthalf.inset.filled") }
             if !isCompact, model.existingCollectionPath() != nil {

@@ -21,6 +21,10 @@ import { LibraryApi } from '../core/LibraryApi';
 import { SyncCenter } from '../core/SyncCenter';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { Spacing, Motion, Radius } from '../design/Tokens';
+import { isolate, lastSegment } from '../common/Format';
+import { ScanView } from '../scan/ScanView';
+import { SavedScan } from '../scan/ScanSave';
+import { ScanDestination } from '../scan/ScanModel';
 import { centreRect, InkMotion, InkOpen, InkRect, InkScreens, InkThemeSwitch } from '../design/Motion';
 import { isDocPath } from '../document/DocModel';
 import { HandoffBar } from '../sync/HandoffBar';
@@ -121,6 +125,10 @@ struct Index {
   @StorageProp('inkstead.encryptionSheet') @Watch('onEncryptionSheet') encryptionSheet: number = 0;
   @StorageProp('inkstead.encryptionLocked') @Watch('onEncryptionLocked') encryptionLocked: number = 0;
   @State showSwitcher: boolean = false;
+  // Flow 10: a scan over the app, started by New › Scan in the library.
+  @StorageProp('inkstead.scanRequest') @Watch('onScanRequest') scanRequest: number = 0;
+  @State scanOpen: boolean = false;
+  @State scanFolder: string = '';
   /** M9: this device's tabs, as the core last kept them, and whether they cover the library. */
   @State workspace: Workspace = emptyWorkspace();
   @State @Watch('onWorkspaceShown') showWorkspace: boolean = false;
@@ -431,6 +439,16 @@ struct Index {
           },
           onClose: () => {
             this.showSwitcher = false;
+          }
+        })
+      }
+
+      if (this.scanOpen) {
+        ScanView({
+          folder: this.scanFolder,
+          onSaved: (saved: SavedScan, dest: ScanDestination, folder: string) => this.scanSaved(saved, dest, folder),
+          onClose: () => {
+            this.scanOpen = false;
           }
         })
       }
@@ -1221,6 +1239,36 @@ struct Index {
   /** On start and on return to the app: a daily or weekly backup that is due runs (SYN-19). */
   private scheduleBackup(): void {
     setTimeout(() => BackupCenter.runIfDue(getContext(this)), BACKUP_DELAY_MS);
+  }
+
+  private onScanRequest(): void {
+    if (this.scanRequest > 0) {
+      this.scanFolder = AppStorage.get<string>('inkstead.scanFolder') ?? '';
+      this.scanOpen = true;
+    }
+  }
+
+  /** Result A1: the saved PDF opens and says where it went; recognition reports when it is done. */
+  private scanSaved(saved: SavedScan, dest: ScanDestination, folder: string): void {
+    this.scanOpen = false;
+    bumpLibrary();
+    const rm = getContext(this).resourceManager;
+    const where = isolate(folder.length > 0 ? folder : rm.getStringSync($r('app.string.sc_all_notes').id));
+    const name = isolate(dest === 'pdf' ? lastSegment(saved.item.path) : saved.item.name);
+    this.openItem(saved.item, -1);
+    try {
+      this.toast(rm.getStringSync((dest === 'pdf' ? $r('app.string.sc_saved_pdf') : $r('app.string.sc_notebook_created')).id, dest === 'pdf' ? where : name,
+        dest === 'pdf' ? name : where));
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'scan toast failed');
+    }
+    saved.recognized?.then((pages: number) => {
+      if (pages > 0) {
+        this.toast(rm.getPluralStringValueSync($r('app.plural.sc_ocr_done').id, pages));
+      }
+    }).catch(() => {
+      hilog.warn(0x0000, 'Inkstead', 'scan recognition failed');
+    });
   }
 
   private toast(message: ResourceStr): void {

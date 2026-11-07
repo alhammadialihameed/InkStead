@@ -1,0 +1,200 @@
+{
+  "string": [
+    {
+      "name": "sc_scan",
+      "value": "Scan"
+    },
+    {
+      "name": "sc_scan_hint",
+      "value": "Pages from the camera, as a PDF or notebook"
+    },
+    {
+      "name": "sc_review_title",
+      "value": "Review scan"
+    },
+    {
+      "name": "sc_add_pages",
+      "value": "Add pages"
+    },
+    {
+      "name": "sc_drag_to_reorder",
+      "value": "Drag to reorder"
+    },
+    {
+      "name": "sc_sub_pdf",
+      "value": "%s · New PDF in %s"
+    },
+    {
+      "name": "sc_discard_a11y",
+      "value": "Discard scan"
+    },
+    {
+      "name": "sc_pill",
+      "value": "Page %d of %d · %s"
+    },
+    {
+      "name": "sc_whole_state",
+      "value": "Whole photo"
+    },
+    {
+      "name": "sc_hand_state",
+      "value": "Crop set by hand"
+    },
+    {
+      "name": "sc_crop_hint",
+      "value": "Page %d of %d · Drag a corner to fix the crop"
+    },
+    {
+      "name": "sc_crop",
+      "value": "Crop"
+    },
+    {
+      "name": "sc_rotate",
+      "value": "Rotate"
+    },
+    {
+      "name": "sc_original",
+      "value": "Original"
+    },
+    {
+      "name": "sc_grey",
+      "value": "Greyscale"
+    },
+    {
+      "name": "sc_bw",
+      "value": "Black and white"
+    },
+    {
+      "name": "sc_use_for_all",
+      "value": "Use for all pages"
+    },
+    {
+      "name": "sc_retake",
+      "value": "Retake"
+    },
+    {
+      "name": "sc_delete",
+      "value": "Delete"
+    },
+    {
+      "name": "sc_whole_photo",
+      "value": "Whole photo"
+    },
+    {
+      "name": "sc_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "sc_done",
+      "value": "Done"
+    },
+    {
+      "name": "sc_move_up",
+      "value": "Move up"
+    },
+    {
+      "name": "sc_move_down",
+      "value": "Move down"
+    },
+    {
+      "name": "sc_scanned_page",
+      "value": "Scanned page %d"
+    },
+    {
+      "name": "sc_corner",
+      "value": "Corner %d of the crop"
+    },
+    {
+      "name": "sc_crop_unusable",
+      "value": "Those corners cross. Move one back, or use the whole photo."
+    },
+    {
+      "name": "sc_save_title",
+      "value": "Save scan"
+    },
+    {
+      "name": "sc_dest_pdf",
+      "value": "New PDF"
+    },
+    {
+      "name": "sc_dest_pdf_sub",
+      "value": "A file in a folder"
+    },
+    {
+      "name": "sc_dest_notebook",
+      "value": "Notebook pages"
+    },
+    {
+      "name": "sc_dest_notebook_sub",
+      "value": "Write on the scan"
+    },
+    {
+      "name": "sc_name",
+      "value": "Name"
+    },
+    {
+      "name": "sc_folder",
+      "value": "Folder"
+    },
+    {
+      "name": "sc_new_notebook_hint",
+      "value": "A new notebook, with the scan as the paper"
+    },
+    {
+      "name": "sc_recognize",
+      "value": "Recognize text"
+    },
+    {
+      "name": "sc_recognize_sub",
+      "value": "Search and select the words. Runs on this tablet."
+    },
+    {
+      "name": "sc_about_seconds",
+      "value": "About %d s"
+    },
+    {
+      "name": "sc_save_pdf",
+      "value": "Save PDF"
+    },
+    {
+      "name": "sc_create_notebook",
+      "value": "Create notebook"
+    },
+    {
+      "name": "sc_need_name",
+      "value": "Give the scan a name first"
+    },
+    {
+      "name": "sc_save_failed",
+      "value": "The scan could not be saved"
+    },
+    {
+      "name": "sc_discard_body",
+      "value": "They are not saved anywhere yet."
+    },
+    {
+      "name": "sc_keep",
+      "value": "Keep scanning"
+    },
+    {
+      "name": "sc_discard",
+      "value": "Discard"
+    },
+    {
+      "name": "sc_saved_pdf",
+      "value": "Saved to %s as %s"
+    },
+    {
+      "name": "sc_notebook_created",
+      "value": "Notebook %s created in %s"
+    },
+    {
+      "name": "sc_default_name",
+      "value": "Scan %s"
+    },
+    {
+      "name": "sc_all_notes",
+      "value": "All notes"
+    }
+  ]
+}

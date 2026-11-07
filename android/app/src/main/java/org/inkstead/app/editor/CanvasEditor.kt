@@ -289,6 +289,22 @@ fun InsertMenu(screen: CanvasScreenState, pickers: CanvasPickers, expanded: Bool
         }
         HorizontalDivider()
         item(R.string.cv_insert_whiteboard_page) { canvas.addWhiteboardPage() }
+        // Flow 10 (Capture A3): scanned paper as new pages of this notebook.
+        org.inkstead.app.scan.LocalScan.current?.let { scan ->
+            val editor = canvas.editor
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.scan_in_notebook)) },
+                onClick = {
+                    onDismiss()
+                    editor.saveAll()
+                    scan.start(
+                        org.inkstead.app.scan.ScanOrigin.Notebook(editor.notebookId, editor.notebookPath, editor.state.notebookTitle, editor.state.pages.size),
+                        editor,
+                    )
+                },
+                modifier = androidx.compose.ui.Modifier.testTag("insertScan"),
+            )
+        }
     }
 }
 

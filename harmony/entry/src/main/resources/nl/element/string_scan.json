@@ -1,0 +1,200 @@
+{
+  "string": [
+    {
+      "name": "sc_scan",
+      "value": "Scannen"
+    },
+    {
+      "name": "sc_scan_hint",
+      "value": "Pagina's van de camera, als pdf of notitieboek"
+    },
+    {
+      "name": "sc_review_title",
+      "value": "Scan bekijken"
+    },
+    {
+      "name": "sc_add_pages",
+      "value": "Pagina's toevoegen"
+    },
+    {
+      "name": "sc_drag_to_reorder",
+      "value": "Sleep om te ordenen"
+    },
+    {
+      "name": "sc_sub_pdf",
+      "value": "%s · Nieuwe pdf in %s"
+    },
+    {
+      "name": "sc_discard_a11y",
+      "value": "Scan weggooien"
+    },
+    {
+      "name": "sc_pill",
+      "value": "Pagina %d van %d · %s"
+    },
+    {
+      "name": "sc_whole_state",
+      "value": "Hele foto"
+    },
+    {
+      "name": "sc_hand_state",
+      "value": "Zelf bijgesneden"
+    },
+    {
+      "name": "sc_crop_hint",
+      "value": "Pagina %d van %d · Sleep een hoek om bij te snijden"
+    },
+    {
+      "name": "sc_crop",
+      "value": "Bijsnijden"
+    },
+    {
+      "name": "sc_rotate",
+      "value": "Draaien"
+    },
+    {
+      "name": "sc_original",
+      "value": "Origineel"
+    },
+    {
+      "name": "sc_grey",
+      "value": "Grijstinten"
+    },
+    {
+      "name": "sc_bw",
+      "value": "Zwart-wit"
+    },
+    {
+      "name": "sc_use_for_all",
+      "value": "Voor alle pagina's"
+    },
+    {
+      "name": "sc_retake",
+      "value": "Opnieuw"
+    },
+    {
+      "name": "sc_delete",
+      "value": "Verwijderen"
+    },
+    {
+      "name": "sc_whole_photo",
+      "value": "Hele foto"
+    },
+    {
+      "name": "sc_cancel",
+      "value": "Annuleren"
+    },
+    {
+      "name": "sc_done",
+      "value": "Klaar"
+    },
+    {
+      "name": "sc_move_up",
+      "value": "Omhoog"
+    },
+    {
+      "name": "sc_move_down",
+      "value": "Omlaag"
+    },
+    {
+      "name": "sc_scanned_page",
+      "value": "Gescande pagina %d"
+    },
+    {
+      "name": "sc_corner",
+      "value": "Hoek %d van de uitsnede"
+    },
+    {
+      "name": "sc_crop_unusable",
+      "value": "Die hoeken kruisen elkaar. Zet er een terug, of gebruik de hele foto."
+    },
+    {
+      "name": "sc_save_title",
+      "value": "Scan bewaren"
+    },
+    {
+      "name": "sc_dest_pdf",
+      "value": "Nieuwe pdf"
+    },
+    {
+      "name": "sc_dest_pdf_sub",
+      "value": "Een bestand in een map"
+    },
+    {
+      "name": "sc_dest_notebook",
+      "value": "Notitieboekpagina's"
+    },
+    {
+      "name": "sc_dest_notebook_sub",
+      "value": "Schrijf op de scan"
+    },
+    {
+      "name": "sc_name",
+      "value": "Naam"
+    },
+    {
+      "name": "sc_folder",
+      "value": "Map"
+    },
+    {
+      "name": "sc_new_notebook_hint",
+      "value": "Een nieuw notitieboek, met de scan als papier"
+    },
+    {
+      "name": "sc_recognize",
+      "value": "Tekst herkennen"
+    },
+    {
+      "name": "sc_recognize_sub",
+      "value": "Zoek en selecteer de woorden. Werkt op deze tablet."
+    },
+    {
+      "name": "sc_about_seconds",
+      "value": "Ongeveer %d s"
+    },
+    {
+      "name": "sc_save_pdf",
+      "value": "Pdf bewaren"
+    },
+    {
+      "name": "sc_create_notebook",
+      "value": "Notitieboek maken"
+    },
+    {
+      "name": "sc_need_name",
+      "value": "Geef de scan eerst een naam"
+    },
+    {
+      "name": "sc_save_failed",
+      "value": "De scan kon niet worden bewaard"
+    },
+    {
+      "name": "sc_discard_body",
+      "value": "Ze zijn nog nergens bewaard."
+    },
+    {
+      "name": "sc_keep",
+      "value": "Verder scannen"
+    },
+    {
+      "name": "sc_discard",
+      "value": "Weggooien"
+    },
+    {
+      "name": "sc_saved_pdf",
+      "value": "Bewaard in %s als %s"
+    },
+    {
+      "name": "sc_notebook_created",
+      "value": "Notitieboek %s gemaakt in %s"
+    },
+    {
+      "name": "sc_default_name",
+      "value": "Scan %s"
+    },
+    {
+      "name": "sc_all_notes",
+      "value": "Alle notities"
+    }
+  ]
+}

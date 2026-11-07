@@ -95,6 +95,8 @@ final class LibraryStore {
     var importSheet: ImportSheetRequest?
     /// The import the sheet started; it keeps running when the sheet closes.
     var importRun: ImportRun?
+    /// Flow 10: New › Scan, into this folder.
+    var scanRequest: ScanRequest?
 
     // Sync (M2b); the methods are in Sync/LibraryStore+Sync.swift.
 
@@ -274,6 +276,12 @@ final class LibraryStore {
             }
             guard let backend else { return }
             try? backend.purgeTrash(retentionDays: 30)
+            #if DEBUG
+            // The UI test of the background handwriting queue (flow 5).
+            if ProcessInfo.processInfo.arguments.contains("-demo.handwriting") {
+                DemoContent.seedHandwriting(backend)
+            }
+            #endif
             if ProcessInfo.processInfo.arguments.contains("-demo.seed") {
                 DemoContent.seed(backend)
             } else if let sample,
@@ -296,6 +304,7 @@ final class LibraryStore {
     /// Closes the library before its folder is replaced (joining another
     /// device's library). Screens show nothing until `adopt(_:)`.
     func closeLibrary() {
+        HandwritingQueue.shared.stop()
         stopCloudFolder()
         stopSync()
         presented = nil
@@ -925,5 +934,37 @@ extension LibraryStore {
     func open(timeLink link: InkTimeLink, from origin: String? = nil) {
         AudioPlayer.shared.pendingLink = link
         open(path: link.notebook, from: origin)
+    }
+}
+
+/// Flow 10: a scan started from the library, into `folder`.
+struct ScanRequest: Identifiable, Equatable {
+    let id = UUID()
+    var folder: String
+}
+
+extension LibraryStore {
+    /// New › Scan.
+    func startScan(in folder: String) {
+        guard backend != nil else { return }
+        scanRequest = ScanRequest(folder: folder)
+    }
+
+    /// The scan was saved: the PDF or notebook opens (Result A1).
+    func finishScan(_ saved: ScanSaved?, pages: Int) {
+        scanRequest = nil
+        guard let saved else { return }
+        changed()
+        switch saved {
+        case .pdf(let entry):
+            open(entry)
+        case .attachment(let pdf, _):
+            open(pdf)
+        case .notebook(let entry, _):
+            if let toast = ScanResult.notebookToast(saved, pages: pages, title: nil) { show(toast) }
+            open(entry)
+        case .pages:
+            break
+        }
     }
 }

@@ -805,6 +805,16 @@ export struct LibraryView {
         })
       MenuItem({ content: $r('app.string.folder') })
         .onClick(() => this.startPrompt('newFolder', '', this.newFolderName()))
+      // Flow 10: scan paper into this folder (Vision Kit's document scanner), on
+      // devices that have it.
+      if (canIUse('SystemCapability.AI.Component.DocScan')) {
+        MenuItem({ content: $r('app.string.sc_scan'), labelInfo: $r('app.string.sc_scan_hint') })
+          .onClick(() => {
+            AppStorage.setOrCreate<string>('inkstead.scanFolder', this.folderPath);
+            AppStorage.setOrCreate<number>('inkstead.scanRequest', Date.now());
+          })
+          .id('newScan')
+      }
       MenuItem({ content: $r('app.string.web_import'), labelInfo: $r('app.string.web_import_hint') })
         .onClick(() => {
           this.webImportFull = false;

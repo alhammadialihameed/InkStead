@@ -1,0 +1,812 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { DocType, DocumentScanner, DocumentScannerConfig, FilterId, SaveOption, ShootingMode } from '@kit.VisionKit';
+import { fileIo as fs } from '@kit.CoreFileKit';
+import { image } from '@kit.ImageKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { promptAction } from '@kit.ArkUI';
+import { InkIcon } from '../components/InkIcon';
+import { IconPaths } from '../design/IconPaths';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { isolate } from '../common/Format';
+import { pictureSize, PREVIEW_MAX, renderPage } from './ScanImages';
+import {
+  cleanScanName, deletePage, isWhole, moveCorner, movePage, ocrSeconds, rotatedLeft, ScanDestination, ScanFilter,
+  scanPathLine, ScanPage, ScanPoint, SCAN_FILTERS, selectionAfterDelete, usableQuad, wholeQuad
+} from './ScanModel';
+import { saveScan, SavedScan } from './ScanSave';
+
+/** The dark desk the pages lie on, in light and dark theme alike (the prototype's). */
+const DESK = '#262B2C';
+const STRIP_W = 132;
+
+/**
+ * Scanning on HarmonyOS (flow 10): Vision Kit's document scanner (the system scanner) finds the
+ * edges, captures and crops; then Review scan (Review A1) with the pages on the leading side, the
+ * crop with four corners, Rotate, the three filters, Retake and Delete; then Save scan (Save A1).
+ */
+@Component
+export struct ScanView {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @Prop folder: string = '';
+  onSaved: (saved: SavedScan, dest: ScanDestination, folder: string) => void = () => {
+  };
+  onClose: () => void = () => {
+  };
+  @State phase: string = 'scanner';
+  @State pages: ScanPage[] = [];
+  @State sel: number = 0;
+  @State retake: number = -1;
+  @State cropping: boolean = false;
+  @State draft: ScanPoint[] = [];
+  @State preview: image.PixelMap | undefined = undefined;
+  @State stageW: number = 0;
+  @State stageH: number = 0;
+  @State saveOpen: boolean = false;
+  @State discardOpen: boolean = false;
+  @State dest: ScanDestination = 'pdf';
+  @State name: string = '';
+  @State recognize: boolean = true;
+  @State saving: boolean = false;
+  private nextId: number = 1;
+  private dragStart: ScanPoint = new ScanPoint(0, 0);
+  private renderRun: number = 0;
+
+  aboutToAppear(): void {
+    this.name = this.text($r('app.string.sc_default_name'), new Date().toLocaleDateString());
+  }
+
+  aboutToDisappear(): void {
+    this.preview?.release();
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+
+  private text(res: Resource, arg: string): string {
+    try {
+      return getContext(this).resourceManager.getStringSync(res.id, arg);
+    } catch (e) {
+      return arg;
+    }
+  }
+
+  private toast(message: ResourceStr): void {
+    try {
+      promptAction.showToast({ message: message, duration: Motion.toastHold });
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'toast failed');
+    }
+  }
+
+  private config(): DocumentScannerConfig {
+    const config = new DocumentScannerConfig();
+    config.supportType = [DocType.DOC];
+    config.maxShotCount = this.retake >= 0 ? 1 : 20;
+    // Picking pictures from the gallery is part of the system scanner here.
+    config.isGallerySupported = true;
+    config.defaultFilterId = FilterId.ORIGINAL;
+    config.defaultShootingMode = ShootingMode.AUTO;
+    config.isShareable = false;
+    config.saveOptions = [SaveOption.JPG];
+    return config;
+  }
+
+  /** The system scanner's pictures join the scan, or replace the page being retaken. */
+  private async scanned(code: number, uris: string[]): Promise<void> {
+    if (code !== 0 || uris.length === 0) {
+      this.retake = -1;
+      if (this.pages.length === 0) {
+        this.onClose();
+      } else {
+        this.phase = 'review';
+      }
+      return;
+    }
+    const dir = `${getContext(this).cacheDir}/scan`;
+    if (!fs.accessSync(dir)) {
+      fs.mkdirSync(dir);
+    }
+    const added: ScanPage[] = [];
+    for (const uri of uris) {
+      try {
+        const id = this.nextId++;
+        const path = `${dir}/p${id}-${Date.now()}.jpg`;
+        const src = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+        fs.copyFileSync(src.fd, path);
+        fs.closeSync(src);
+        const size = await pictureSize(path);
+        added.push(new ScanPage(id, 'file://' + path, size[0], size[1]));
+      } catch (e) {
+        hilog.warn(0x0000, 'Inkstead', 'scan page could not be read');
+      }
+    }
+    if (this.retake >= 0 && added.length > 0) {
+      const old = this.pages[this.retake];
+      const next = this.pages.slice();
+      added[0].filter = old.filter;
+      next[this.retake] = added[0];
+      this.pages = next;
+      this.sel = this.retake;
+    } else {
+      this.sel = this.pages.length;
+      this.pages = this.pages.concat(added);
+    }
+    this.retake = -1;
+    this.phase = 'review';
+    this.refreshPreview();
+  }
+
+  private selected(): ScanPage | undefined {
+    return this.pages.length > this.sel ? this.pages[this.sel] : undefined;
+  }
+
+  private update(change: (p: ScanPage) => void): void {
+    const page = this.selected();
+    if (page === undefined) {
+      return;
+    }
+    const next = this.pages.slice();
+    const copy = page.copy();
+    change(copy);
+    next[this.sel] = copy;
+    this.pages = next;
+    this.refreshPreview();
+  }
+
+  /** The page as it will be saved, rendered off the build. */
+  private refreshPreview(): void {
+    const page = this.selected();
+    if (page === undefined) {
+      return;
+    }
+    const run = ++this.renderRun;
+    renderPage(page, PREVIEW_MAX).then((pixels: image.PixelMap) => {
+      if (run !== this.renderRun) {
+        pixels.release();
+        return;
+      }
+      const old = this.preview;
+      this.preview = pixels;
+      old?.release();
+    }).catch(() => {
+      hilog.warn(0x0000, 'Inkstead', 'scan preview failed');
+    });
+  }
+
+  private close(): void {
+    if (this.pages.length === 0) {
+      this.onClose();
+    } else {
+      this.discardOpen = true;
+    }
+  }
+
+  private async save(): Promise<void> {
+    if (cleanScanName(this.name).length === 0) {
+      this.toast($r('app.string.sc_need_name'));
+      return;
+    }
+    this.saving = true;
+    try {
+      const saved = await saveScan(getContext(this), this.pages, this.dest, this.name, this.folder, this.recognize);
+      this.saving = false;
+      this.saveOpen = false;
+      this.onSaved(saved, this.dest, this.folder);
+    } catch (e) {
+      this.saving = false;
+      this.toast($r('app.string.sc_save_failed'));
+    }
+  }
+
+  build() {
+    Stack() {
+      if (this.phase === 'scanner') {
+        DocumentScanner({
+          scannerConfig: this.config(),
+          onResult: (code: number, _saveType: SaveOption, uris: string[]) => {
+            this.scanned(code, uris);
+          }
+        })
+          .width('100%')
+          .height('100%')
+      } else {
+        this.review()
+      }
+      if (this.saveOpen) {
+        this.saveSheet()
+      }
+      if (this.discardOpen) {
+        this.discardDialog()
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.c().surface)
+    .id('scanView')
+  }
+
+  @Builder
+  review() {
+    Column() {
+      Row({ space: Spacing.s2 }) {
+        Button({ type: ButtonType.Circle, stateEffect: true }) {
+          InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 22 })
+        }
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        .backgroundColor(Color.Transparent)
+        .accessibilityText($r('app.string.sc_discard_a11y'))
+        .onClick(() => this.close())
+        .id('scanClose')
+        Column() {
+          Text(this.subtitle())
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text($r('app.string.sc_review_title'))
+            .fontSize(TypeSize.headline)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        Button($r('app.string.sc_add_pages'))
+          .height(44)
+          .fontColor(this.c().onSurface)
+          .backgroundColor(this.c().surfaceRaised)
+          .border({ width: 1, color: this.c().outline, radius: 12 })
+          .enabled(!this.cropping)
+          .onClick(() => {
+            this.retake = -1;
+            this.phase = 'scanner';
+          })
+          .id('scanAddPages')
+        Button(this.plural($r('app.plural.sc_save_pages'), this.pages.length))
+          .height(44)
+          .fontColor(this.c().onAccent)
+          .backgroundColor(this.c().accent)
+          .borderRadius(12)
+          .enabled(!this.cropping && this.pages.length > 0)
+          .onClick(() => {
+            this.saveOpen = true;
+          })
+          .id('scanSaveOpen')
+      }
+      .width('100%')
+      .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
+      Divider().color(this.c().outline)
+      Row() {
+        this.strip()
+        Stack() {
+          if (this.cropping) {
+            this.cropEditor()
+          } else {
+            this.pagePreview()
+          }
+        }
+        .layoutWeight(1)
+        .height('100%')
+        .backgroundColor(DESK)
+        .borderRadius(18)
+        .margin(Spacing.s4)
+        .onAreaChange((_o: Area, a: Area) => {
+          this.stageW = Number(a.width);
+          this.stageH = Number(a.height);
+        })
+      }
+      .layoutWeight(1)
+      .width('100%')
+      .backgroundColor(this.c().surfaceSunken)
+      if (this.cropping) {
+        this.cropBar()
+      } else {
+        this.toolBar()
+      }
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  private subtitle(): string {
+    const pages = this.plural($r('app.plural.sc_pages'), this.pages.length);
+    const folder = this.folder.length > 0 ? this.folder : this.text($r('app.string.sc_all_notes'), 'All notes');
+    try {
+      return getContext(this).resourceManager.getStringSync($r('app.string.sc_sub_pdf').id, pages, isolate(folder));
+    } catch (e) {
+      return pages;
+    }
+  }
+
+  private plural(res: Resource, n: number): string {
+    try {
+      return getContext(this).resourceManager.getPluralStringValueSync(res.id, n);
+    } catch (e) {
+      return String(n);
+    }
+  }
+
+  private fmt(res: Resource, a: number, b: number, s?: string): string {
+    try {
+      return s === undefined ? getContext(this).resourceManager.getStringSync(res.id, a, b) :
+        getContext(this).resourceManager.getStringSync(res.id, a, b, s);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  @Builder
+  strip() {
+    Column() {
+      List({ space: Spacing.s3 }) {
+        ForEach(this.pages, (p: ScanPage, i: number) => {
+          ListItem() {
+            Column({ space: Spacing.s1 }) {
+              Image(p.uri)
+                .width(76)
+                .aspectRatio(p.rotation % 180 === 0 ? p.width / p.height : p.height / p.width)
+                .objectFit(ImageFit.Contain)
+                .rotate({ angle: p.rotation })
+                .grayscale(p.filter === 'original' ? 0 : 1)
+                .contrast(p.filter === 'bw' ? 2.5 : 1)
+                .borderRadius(4)
+                .border({ width: i === this.sel ? 2.5 : 1, color: i === this.sel ? this.c().accent : this.c().outline, radius: 4 })
+              Row({ space: 2 }) {
+                if (i === this.sel && i > 0) {
+                  Button({ type: ButtonType.Circle }) {
+                    InkIcon({ path: IconPaths.arrowUp, color: this.c().onSurface, iconSize: 16 })
+                  }
+                  .width(32)
+                  .height(32)
+                  .backgroundColor(Color.Transparent)
+                  .accessibilityText($r('app.string.sc_move_up'))
+                  .onClick(() => this.move(i, i - 1))
+                }
+                Text(String(i + 1))
+                  .fontSize(TypeSize.footnote)
+                  .fontWeight(i === this.sel ? FontWeights.headline : FontWeight.Normal)
+                  .fontColor(i === this.sel ? this.c().accent : this.c().onSurfaceMuted)
+                if (i === this.sel && i < this.pages.length - 1) {
+                  Button({ type: ButtonType.Circle }) {
+                    InkIcon({ path: IconPaths.arrowDown, color: this.c().onSurface, iconSize: 16 })
+                  }
+                  .width(32)
+                  .height(32)
+                  .backgroundColor(Color.Transparent)
+                  .accessibilityText($r('app.string.sc_move_down'))
+                  .onClick(() => this.move(i, i + 1))
+                }
+              }
+            }
+            .padding(Spacing.s2)
+            .borderRadius(12)
+            .backgroundColor(i === this.sel ? this.c().surfaceRaised : Color.Transparent)
+            .accessibilityText(this.fmt($r('app.string.sc_scanned_page'), i + 1, 0))
+            .onClick(() => {
+              this.sel = i;
+              this.cropping = false;
+              this.refreshPreview();
+            })
+          }
+        }, (p: ScanPage) => String(p.id) + ':' + p.rotation + p.filter)
+      }
+      .layoutWeight(1)
+      .width('100%')
+      .alignListItem(ListItemAlign.Center)
+      .padding({ top: 14, bottom: 14 })
+      .onItemDragStart((_e: ItemDragInfo, index: number) => {
+        this.sel = index;
+      })
+      .onItemDrop((_e: ItemDragInfo, from: number, to: number, ok: boolean) => {
+        if (ok) {
+          this.move(from, Math.min(to, this.pages.length - 1));
+        }
+      })
+      .id('scanStrip')
+      Text($r('app.string.sc_drag_to_reorder'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .textAlign(TextAlign.Center)
+        .padding(Spacing.s3)
+    }
+    .width(STRIP_W)
+    .height('100%')
+    .backgroundColor(this.c().surface)
+  }
+
+  private move(from: number, to: number): void {
+    const keep = this.selected()?.id;
+    this.pages = movePage(this.pages, from, to);
+    this.sel = Math.max(0, this.pages.findIndex((p: ScanPage) => p.id === keep));
+  }
+
+  @Builder
+  pagePreview() {
+    if (this.preview !== undefined) {
+      Image(this.preview)
+        .objectFit(ImageFit.Contain)
+        .width('100%')
+        .height('100%')
+        .padding({ left: Spacing.s8, right: Spacing.s8, top: 64, bottom: Spacing.s8 })
+        .accessibilityText(this.fmt($r('app.string.sc_scanned_page'), this.sel + 1, 0))
+        .id('scanPagePreview')
+    }
+    Text(this.pillText())
+      .fontSize(TypeSize.subhead)
+      .fontColor(Color.White)
+      .backgroundColor('#CC0E1415')
+      .borderRadius(Radius.full)
+      .padding({ left: 14, right: 14, top: 7, bottom: 7 })
+      .position({ top: Spacing.s4 })
+      .id('scanPill')
+  }
+
+  private pillText(): string {
+    const page = this.selected();
+    const state = page !== undefined && isWhole(page.quad) ? this.text($r('app.string.sc_whole_state'), '') :
+      this.text($r('app.string.sc_hand_state'), '');
+    return this.fmt($r('app.string.sc_pill'), this.sel + 1, this.pages.length, state);
+  }
+
+  /** The photo with the four corners; drag them, or use Whole photo. Laid out left to right like the photo. */
+  @Builder
+  cropEditor() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      Image(this.selected()?.uri ?? '')
+        .objectFit(ImageFit.Fill)
+        .width(this.fit()[2])
+        .height(this.fit()[3])
+        .position({ x: this.fit()[0], y: this.fit()[1] })
+      Polygon()
+        .points(this.draft.map((q: ScanPoint) => this.toStage(q)))
+        .fill('#00000000')
+        .stroke(this.c().accent)
+        .strokeWidth(3)
+        .width('100%')
+        .height('100%')
+        .hitTestBehavior(HitTestMode.None)
+      ForEach(this.draft, (q: ScanPoint, i: number) => {
+        Column() {
+          Circle({ width: 22, height: 22 })
+            .fill(Color.White)
+            .stroke(this.c().accent)
+            .strokeWidth(2)
+        }
+        .width(44)
+        .height(44)
+        .justifyContent(FlexAlign.Center)
+        .position({ x: this.toStage(q)[0] - 22, y: this.toStage(q)[1] - 22 })
+        .accessibilityText(this.fmt($r('app.string.sc_corner'), i + 1, 0))
+        .gesture(PanGesture({ distance: 1 })
+          .onActionStart(() => {
+            this.dragStart = new ScanPoint(this.draft[i].x, this.draft[i].y);
+          })
+          .onActionUpdate((e: GestureEvent) => {
+            const f = this.fit();
+            this.draft = moveCorner(this.draft, i, this.dragStart.x + e.offsetX / f[2], this.dragStart.y + e.offsetY / f[3]);
+          }))
+        .id('scanCorner' + i)
+      }, (q: ScanPoint, i: number) => i + ':' + q.x + ',' + q.y)
+      Text(this.fmt($r('app.string.sc_crop_hint'), this.sel + 1, this.pages.length))
+        .fontSize(TypeSize.subhead)
+        .fontColor(Color.White)
+        .backgroundColor('#CC0E1415')
+        .borderRadius(Radius.full)
+        .padding({ left: 14, right: 14, top: 7, bottom: 7 })
+        .position({ x: Spacing.s4, y: Spacing.s4 })
+    }
+    .width('100%')
+    .height('100%')
+    .direction(Direction.Ltr)
+  }
+
+  /** Where the photo sits on the stage: x, y, width, height. */
+  private fit(): number[] {
+    const page = this.selected();
+    if (page === undefined || this.stageW <= 0) {
+      return [0, 0, 1, 1];
+    }
+    const pad = 48;
+    const k = Math.min((this.stageW - pad * 2) / page.width, (this.stageH - pad * 2) / page.height);
+    const w = page.width * k;
+    const h = page.height * k;
+    return [(this.stageW - w) / 2, (this.stageH - h) / 2, w, h];
+  }
+
+  private toStage(q: ScanPoint): number[] {
+    const f = this.fit();
+    return [f[0] + q.x * f[2], f[1] + q.y * f[3]];
+  }
+
+  @Builder
+  cropBar() {
+    Row({ space: Spacing.s3 }) {
+      Button($r('app.string.sc_whole_photo'))
+        .height(44)
+        .fontColor(this.c().onSurface)
+        .backgroundColor(this.c().surfaceRaised)
+        .border({ width: 1, color: this.c().outline, radius: 12 })
+        .onClick(() => {
+          this.draft = wholeQuad();
+        })
+        .id('scanCropWhole')
+      Blank()
+      Button($r('app.string.sc_cancel'))
+        .height(44)
+        .fontColor(this.c().onSurface)
+        .backgroundColor(Color.Transparent)
+        .onClick(() => {
+          this.cropping = false;
+        })
+      Button($r('app.string.sc_done'))
+        .height(44)
+        .fontColor(this.c().onAccent)
+        .backgroundColor(this.c().accent)
+        .borderRadius(12)
+        .onClick(() => {
+          if (!usableQuad(this.draft)) {
+            this.toast($r('app.string.sc_crop_unusable'));
+            return;
+          }
+          const quad = this.draft;
+          this.cropping = false;
+          this.update((p: ScanPage) => {
+            p.quad = quad;
+          });
+        })
+        .id('scanCropDone')
+    }
+    .width('100%')
+    .padding({ left: Spacing.s6, right: Spacing.s6, top: Spacing.s3, bottom: Spacing.s3 })
+    .backgroundColor(this.c().surface)
+  }
+
+  @Builder
+  toolButton(icon: string, label: Resource, id: string, action: () => void) {
+    Column({ space: 2 }) {
+      InkIcon({ path: icon, color: this.c().onSurface, iconSize: 20 })
+      Text(label).fontSize(TypeSize.footnote).fontColor(this.c().onSurface).maxLines(1)
+    }
+    .constraintSize({ minWidth: 56, minHeight: 52 })
+    .justifyContent(FlexAlign.Center)
+    .padding({ left: Spacing.s2, right: Spacing.s2 })
+    .borderRadius(12)
+    .accessibilityGroup(true)
+    .onClick(action)
+    .id(id)
+  }
+
+  @Builder
+  toolBar() {
+    Row() {
+      Scroll() {
+        Row({ space: Spacing.s1 }) {
+          this.toolButton(IconPaths.fit, $r('app.string.sc_crop'), 'scanCrop', () => {
+            const page = this.selected();
+            if (page !== undefined) {
+              this.draft = page.quad.map((q: ScanPoint) => new ScanPoint(q.x, q.y));
+              this.cropping = true;
+            }
+          })
+          this.toolButton(IconPaths.undo, $r('app.string.sc_rotate'), 'scanRotate', () => {
+            this.update((p: ScanPage) => {
+              p.rotation = rotatedLeft(p.rotation);
+            });
+          })
+          Row() {
+            ForEach(SCAN_FILTERS, (f: ScanFilter) => {
+              Text(f === 'original' ? $r('app.string.sc_original') : f === 'grey' ? $r('app.string.sc_grey') : $r('app.string.sc_bw'))
+                .fontSize(TypeSize.subhead)
+                .fontWeight(this.selected()?.filter === f ? FontWeights.headline : FontWeight.Medium)
+                .fontColor(this.selected()?.filter === f ? this.c().accent : this.c().onSurface)
+                .backgroundColor(this.selected()?.filter === f ? this.c().surfaceRaised : this.c().surfaceSunken)
+                .borderRadius(10)
+                .padding({ left: Spacing.s3, right: Spacing.s3, top: 10, bottom: 10 })
+                .accessibilityChecked(this.selected()?.filter === f)
+                .onClick(() => this.update((p: ScanPage) => {
+                  p.filter = f;
+                }))
+                .id('scanFilter-' + f)
+            }, (f: ScanFilter) => f)
+          }
+          .padding(3)
+          .borderRadius(12)
+          .backgroundColor(this.c().surfaceSunken)
+          Button($r('app.string.sc_use_for_all'))
+            .height(44)
+            .fontColor(this.c().accent)
+            .backgroundColor(Color.Transparent)
+            .onClick(() => {
+              const f = this.selected()?.filter ?? 'original';
+              this.pages = this.pages.map((p: ScanPage) => {
+                const c = p.copy();
+                c.filter = f;
+                return c;
+              });
+            })
+            .id('scanFilterAll')
+          this.toolButton(IconPaths.scan, $r('app.string.sc_retake'), 'scanRetake', () => {
+            this.retake = this.sel;
+            this.phase = 'scanner';
+          })
+          this.toolButton(IconPaths.trash, $r('app.string.sc_delete'), 'scanDelete', () => {
+            const count = this.pages.length;
+            this.pages = deletePage(this.pages, this.sel);
+            this.sel = selectionAfterDelete(this.sel, count);
+            if (this.pages.length === 0) {
+              this.phase = 'scanner';
+            } else {
+              this.refreshPreview();
+            }
+          })
+        }
+        .padding({ left: Spacing.s2, right: Spacing.s2, top: Spacing.s1, bottom: Spacing.s1 })
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: 1, color: this.c().outline, radius: 18 })
+    }
+    .width('100%')
+    .justifyContent(FlexAlign.Center)
+    .padding({ bottom: Spacing.s3 })
+    .backgroundColor(this.c().surfaceSunken)
+    .id('scanTools')
+  }
+
+  @Builder
+  destination(value: ScanDestination, icon: string, title: Resource, sub: Resource) {
+    Column({ space: Spacing.s1 }) {
+      InkIcon({ path: icon, color: this.dest === value ? this.c().accent : this.c().onSurface, iconSize: 20 })
+      Text(title).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onSurface)
+      Text(sub).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
+    }
+    .layoutWeight(1)
+    .alignItems(HorizontalAlign.Start)
+    .padding(Spacing.s3)
+    .borderRadius(16)
+    .backgroundColor(this.dest === value ? this.c().accentContainer : this.c().surfaceRaised)
+    .border({ width: this.dest === value ? 2 : 1, color: this.dest === value ? this.c().accent : this.c().outline, radius: 16 })
+    .accessibilityGroup(true)
+    .accessibilityChecked(this.dest === value)
+    .onClick(() => {
+      this.dest = value;
+    })
+    .id('scanDest-' + value)
+  }
+
+  /** Save scan (Save A1): New PDF or Notebook pages, the name, Recognize text; the button names the choice. */
+  @Builder
+  saveSheet() {
+    Column() {
+      Column({ space: Spacing.s4 }) {
+        Row() {
+          Column() {
+            Text($r('app.string.sc_save_title')).fontSize(TypeSize.title).fontWeight(FontWeights.headline).fontColor(this.c().onSurface)
+            Text(this.plural($r('app.plural.sc_pages'), this.pages.length)).fontSize(TypeSize.subhead).fontColor(this.c().onSurfaceMuted)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+        }
+        .width('100%')
+        Row({ space: Spacing.s3 }) {
+          this.destination('pdf', IconPaths.importFile, $r('app.string.sc_dest_pdf'), $r('app.string.sc_dest_pdf_sub'))
+          this.destination('notebook', IconPaths.notebook, $r('app.string.sc_dest_notebook'), $r('app.string.sc_dest_notebook_sub'))
+        }
+        .width('100%')
+        TextInput({ text: this.name, placeholder: $r('app.string.sc_name') })
+          .onChange((v: string) => {
+            this.name = v;
+          })
+          .accessibilityText($r('app.string.sc_name'))
+          .id('scanName')
+        Text(this.dest === 'pdf' ? scanPathLine(this.folder, this.name) : this.text($r('app.string.sc_new_notebook_hint'), ''))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .id('scanPathLine')
+        Row() {
+          Column() {
+            Text($r('app.string.sc_recognize')).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onSurface)
+            Text($r('app.string.sc_recognize_sub')).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
+            if (this.recognize) {
+              Text(this.fmt($r('app.string.sc_about_seconds'), ocrSeconds(this.pages.length), 0))
+                .fontSize(TypeSize.footnote)
+                .fontColor(this.c().onSurfaceMuted)
+            }
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          Toggle({ type: ToggleType.Switch, isOn: this.recognize })
+            .selectedColor(this.c().accent)
+            .accessibilityText($r('app.string.sc_recognize'))
+            .onChange((on: boolean) => {
+              this.recognize = on;
+            })
+            .id('scanRecognize')
+        }
+        .width('100%')
+        .padding(Spacing.s4)
+        .border({ width: 1, color: this.c().outline, radius: 16 })
+        Row({ space: Spacing.s3 }) {
+          Button($r('app.string.sc_cancel'))
+            .layoutWeight(1)
+            .height(48)
+            .fontColor(this.c().onSurface)
+            .backgroundColor(this.c().surfaceRaised)
+            .border({ width: 1, color: this.c().outline, radius: 12 })
+            .enabled(!this.saving)
+            .onClick(() => {
+              this.saveOpen = false;
+            })
+          Button(this.dest === 'pdf' ? $r('app.string.sc_save_pdf') : $r('app.string.sc_create_notebook'))
+            .layoutWeight(2)
+            .height(48)
+            .fontColor(this.c().onAccent)
+            .backgroundColor(this.c().accent)
+            .borderRadius(12)
+            .enabled(!this.saving && cleanScanName(this.name).length > 0)
+            .onClick(() => {
+              this.save();
+            })
+            .id('scanSaveGo')
+        }
+        .width('100%')
+      }
+      .width('100%')
+      .constraintSize({ maxWidth: 600 })
+      .padding(Spacing.s6)
+      .backgroundColor(this.c().surfaceRaised)
+      .borderRadius(24)
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .padding(Spacing.s6)
+    .backgroundColor(this.c().scrim)
+    .id('scanSaveSheet')
+  }
+
+  @Builder
+  discardDialog() {
+    Column() {
+      Column({ space: Spacing.s3 }) {
+        Text(this.plural($r('app.plural.sc_discard_title'), this.pages.length))
+          .fontSize(TypeSize.headline)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+        Text($r('app.string.sc_discard_body')).fontSize(TypeSize.body).fontColor(this.c().onSurfaceMuted)
+        Row({ space: Spacing.s3 }) {
+          Blank()
+          Button($r('app.string.sc_keep'))
+            .fontColor(this.c().onSurface)
+            .backgroundColor(Color.Transparent)
+            .onClick(() => {
+              this.discardOpen = false;
+            })
+          Button($r('app.string.sc_discard'))
+            .fontColor(this.c().danger)
+            .backgroundColor(Color.Transparent)
+            .onClick(() => {
+              this.discardOpen = false;
+              this.onClose();
+            })
+            .id('scanDiscardConfirm')
+        }
+        .width('100%')
+      }
+      .width('100%')
+      .constraintSize({ maxWidth: 440 })
+      .padding(Spacing.s6)
+      .backgroundColor(this.c().surfaceRaised)
+      .borderRadius(24)
+      .alignItems(HorizontalAlign.Start)
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(this.c().scrim)
+  }
+}
