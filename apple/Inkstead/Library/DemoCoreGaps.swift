@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+
+#if DEBUG
+extension DemoContent {
+    /// For CoreGapsUITests (`-demo.coreGaps`): a notebook with a handwritten
+    /// task ("Pendulum" beside a checkbox, read for Tasks) and a PDF with
+    /// text on two pages.
+    static func seedCoreGaps(_ backend: LibraryBackend) {
+        if (try? backend.item("Lab book.ink")) == nil,
+           let entry = try? backend.createNotebook(in: "", title: "Lab book"),
+           let id = entry.notebookID,
+           let notebook = try? backend.openNotebook(id: id),
+           let info = try? notebook.pages().first,
+           let page = try? notebook.openPage(id: info.id),
+           let board = page as? CanvasPageBackend {
+            _ = try? board.addObject(json: InkObject.json(type: "checkbox", rect: CGRect(x: 40, y: 146, width: 18, height: 18),
+                                                          extra: ["checked": false, "label": [String]()]))
+            let style = InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 2.2)
+            for line in inkRows("Pendulum", at: CGPoint(x: 72, y: 120)) {
+                _ = try? page.addStroke(style: style, points: line)
+            }
+            try? page.save()
+            _ = try? page.recognizePage()
+        }
+        if (try? backend.item("Mechanics.pdf")) == nil {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("Mechanics.pdf")
+            try? textPDF().write(to: url)
+            _ = try? backend.importFile(at: url.path(percentEncoded: false), into: "")
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    /// Two A4 pages of plain text.
+    static func textPDF() -> Data {
+        let bounds = CGRect(origin: .zero, size: Units.a4)
+        let font = UIFont(name: "Georgia", size: 15) ?? .systemFont(ofSize: 15)
+        let pages = [
+            ("The simple pendulum", "A simple pendulum is a point mass hung from a light string. Pulled aside and released, it swings back and forth about its lowest point. For small angles the motion is very nearly simple harmonic, and that is what makes the pendulum such a good clock."),
+            ("Damped oscillations", "Every real pendulum loses energy to the air and to its pivot. The swing dies out slowly, and the time it takes tells how strong the damping is."),
+        ]
+        return UIGraphicsPDFRenderer(bounds: bounds).pdfData { context in
+            for (title, text) in pages {
+                context.beginPage()
+                (title as NSString).draw(at: CGPoint(x: 72, y: 72), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 20)])
+                (text as NSString).draw(in: CGRect(x: 72, y: 120, width: bounds.width - 144, height: 400), withAttributes: [.font: font])
+            }
+        }
+    }
+}
+#endif
