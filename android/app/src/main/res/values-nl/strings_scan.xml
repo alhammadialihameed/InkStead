@@ -150,4 +150,6 @@
     </plurals>
     <string name="scan_ocr_failed">Tekstherkenning is gestopt. Probeer het opnieuw via Meer.</string>
     <string name="scan_ocr_context">Bezig met herkennen</string>
+    <string name="scan_scanner_fallback">De systeemscanner kon niet starten, dus de camera van Inkstead neemt het over</string>
+    <string name="scan_scanner_waiting">De scanner wordt klaargezet…</string>
 </resources>
