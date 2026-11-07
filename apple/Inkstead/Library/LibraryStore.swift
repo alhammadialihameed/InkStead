@@ -95,6 +95,8 @@ final class LibraryStore {
     var importSheet: ImportSheetRequest?
     /// The import the sheet started; it keeps running when the sheet closes.
     var importRun: ImportRun?
+    /// Flow 10: New › Scan, into this folder.
+    var scanRequest: ScanRequest?
 
     // Sync (M2b); the methods are in Sync/LibraryStore+Sync.swift.
 
@@ -925,5 +927,37 @@ extension LibraryStore {
     func open(timeLink link: InkTimeLink, from origin: String? = nil) {
         AudioPlayer.shared.pendingLink = link
         open(path: link.notebook, from: origin)
+    }
+}
+
+/// Flow 10: a scan started from the library, into `folder`.
+struct ScanRequest: Identifiable, Equatable {
+    let id = UUID()
+    var folder: String
+}
+
+extension LibraryStore {
+    /// New › Scan.
+    func startScan(in folder: String) {
+        guard backend != nil else { return }
+        scanRequest = ScanRequest(folder: folder)
+    }
+
+    /// The scan was saved: the PDF or notebook opens (Result A1).
+    func finishScan(_ saved: ScanSaved?, pages: Int) {
+        scanRequest = nil
+        guard let saved else { return }
+        changed()
+        switch saved {
+        case .pdf(let entry):
+            open(entry)
+        case .attachment(let pdf, _):
+            open(pdf)
+        case .notebook(let entry, _):
+            if let toast = ScanResult.notebookToast(saved, pages: pages, title: nil) { show(toast) }
+            open(entry)
+        case .pages:
+            break
+        }
     }
 }

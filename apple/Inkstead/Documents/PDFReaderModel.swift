@@ -184,6 +184,8 @@ final class PDFReaderModel {
     var toast: String?
 
     @ObservationIgnored weak var display: PDFReaderDisplay?
+    /// Flow 10: text recognized on scanned pages (ScanOCR.swift).
+    @ObservationIgnored weak var ocr: DocumentOCR?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private let queue = DispatchQueue(label: "org.inkstead.document", qos: .userInitiated)
@@ -575,8 +577,15 @@ final class PDFReaderModel {
         searchTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            let hits = await Task.detached(priority: .userInitiated) {
-                (try? backend.search(query, limit: 500)) ?? []
+            let scans = self?.ocrLines()
+            let hits = await Task.detached(priority: .userInitiated) { () -> [DocSearchHit] in
+                let found = (try? backend.search(query, limit: 500)) ?? []
+                // Flow 10: the recognized text of scanned pages.
+                let recognized = scans.map { DocumentOCR.hits(query, in: $0()) } ?? []
+                return found + recognized.enumerated().map { offset, hit in
+                    DocSearchHit(page: hit.page, href: nil, rects: [hit.rect], snippet: ScanSnippet.mark(query, in: hit.snippet),
+                                 index: found.count + offset)
+                }
             }.value
             guard !Task.isCancelled, let self else { return }
             self.searchHits = hits

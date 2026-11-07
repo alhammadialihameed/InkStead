@@ -1,0 +1,655 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import UIKit
+
+/// The scan, full screen: the system's document camera, then Review scan,
+/// the save sheet over it, or the screen that says the camera is off
+/// (flow 10, Main).
+struct ScanFlowView: View {
+    @State var session: ScanSession
+    /// Called once with what was saved, or nil when the scan was dropped.
+    let onFinish: (ScanSaved?) -> Void
+    /// "Import a photo or PDF instead".
+    var onImport: (() -> Void)?
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        ZStack {
+            switch session.screen {
+            case .starting:
+                colors.surfaceSunken.ignoresSafeArea()
+            case .camera:
+                DocumentScannerView { photos in
+                    Task { await session.add(photos, findEdges: false); session.screen = .review }
+                } onCancel: {
+                    session.retaking = nil
+                    if session.pages.isEmpty { onFinish(nil) } else { session.screen = .review }
+                }
+                .ignoresSafeArea()
+            case .review:
+                ScanReviewView(session: session, onClose: close)
+            case .denied:
+                CameraOffView(onImport: onImport.map { action in { onFinish(nil); action() } }, onClose: { onFinish(nil) })
+            case .unavailable:
+                CameraOffView(unavailable: true, onImport: onImport.map { action in { onFinish(nil); action() } }, onClose: { onFinish(nil) })
+            }
+        }
+        .task { await session.begin() }
+        .sheet(isPresented: $session.showsSave) {
+            ScanSaveSheet(session: session) { saved in
+                session.showsSave = false
+                ScanResult.prepare(saved, session: session)
+                onFinish(saved)
+            }
+            .inkThemed()
+        }
+        .alert(
+            Text(verbatim: ScanL10n.format("Discard %lld scanned pages?", session.pages.count)),
+            isPresented: $session.confirmsDiscard
+        ) {
+            Button(role: .cancel) {} label: { Text(scan: "Keep scanning") }
+            Button(role: .destructive) { onFinish(nil) } label: { Text(scan: "Discard") }
+        } message: {
+            Text(scan: "They are not saved anywhere yet.")
+        }
+    }
+
+    private func close() {
+        if session.pages.isEmpty { onFinish(nil) } else { session.confirmsDiscard = true }
+    }
+}
+
+// MARK: - Review scan (Review A1)
+
+struct ScanReviewView: View {
+    @Bindable var session: ScanSession
+    let onClose: () -> Void
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topBar
+            Rectangle().fill(colors.outline).frame(height: 1)
+            HStack(spacing: 0) {
+                if sizeClass != .compact {
+                    ScanPageStrip(session: session)
+                        .frame(width: typeSize.isAccessibilitySize ? 160 : 120)
+                    Rectangle().fill(colors.outline).frame(width: 1)
+                }
+                stage
+            }
+        }
+        .background(colors.surface)
+        .overlay(alignment: .bottom) {
+            if let toast = session.toast {
+                ToastBar(toast: LibraryToast(message: toast)) { session.toast = nil }
+                    .padding(.bottom, 120)
+                    .padding(.horizontal, Tokens.Spacing.s4)
+                    .transition(.inkSlide(.bottom))
+            }
+        }
+        .task(id: session.toast) {
+            guard session.toast != nil else { return }
+            await InkMotion.toastHold()
+            withInkExit(Tokens.Motion.toast) { session.toast = nil }
+        }
+    }
+
+    // MARK: Title bar
+
+    private var topBar: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(scan: "Cancel scan"))
+            .accessibilityIdentifier("scan.cancel")
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: ScanRules.reviewLine(pages: session.pages.count, destination: session.destination,
+                                                    folder: session.folder, notebook: session.targetNotebook?.title))
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .lineLimit(1)
+                    .accessibilityIdentifier("scan.review.line")
+                Text(scan: "Review scan")
+                    .font(.headline)
+                    .foregroundStyle(colors.onSurface)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: Tokens.Spacing.s2)
+            if ScanCamera.isAvailable {
+                Button(action: session.addPages) {
+                    Label { Text(scan: "Add pages") } icon: { Image(systemName: "plus") }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 36)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.surfaceRaised))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(colors.outline))
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("scan.addPages")
+            }
+            Button(action: session.openSave) {
+                Text(verbatim: ScanL10n.format("Save %lld pages", session.pages.count))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.onAccent)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 36)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.accent))
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(session.pages.isEmpty || session.isCropping)
+            .opacity(session.pages.isEmpty || session.isCropping ? 0.5 : 1)
+            .accessibilityIdentifier("scan.save")
+        }
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .frame(minHeight: 60)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+    }
+
+    // MARK: Stage
+
+    private var stage: some View {
+        ZStack(alignment: .bottom) {
+            Color(white: 0.16).ignoresSafeArea(edges: .bottom)
+            if let page = session.current {
+                VStack(spacing: Tokens.Spacing.s3) {
+                    pill(page)
+                    Group {
+                        if let draft = session.cropDraft {
+                            ScanCropStage(photo: page.photo, quad: draft, turns: 0) { corner, point in
+                                session.moveCorner(corner, to: point)
+                            }
+                        } else if let preview = session.previews[page.id] {
+                            Image(uiImage: preview)
+                                .resizable()
+                                .aspectRatio(contentMode: .fit)
+                                .shadow(color: .black.opacity(0.35), radius: 16, y: 8)
+                                .accessibilityLabel(Text(verbatim: ScanL10n.format("Page %lld of %lld", session.selected + 1, session.pages.count)))
+                                .accessibilityIdentifier("scan.page")
+                        } else {
+                            ProgressView().tint(.white)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.horizontal, Tokens.Spacing.s6)
+                }
+                .padding(.top, Tokens.Spacing.s4)
+                .padding(.bottom, 104)
+            } else {
+                Text(scan: "No pages yet")
+                    .foregroundStyle(.white.opacity(0.8))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            if session.current != nil {
+                ScanToolBar(session: session)
+                    .padding(.bottom, Tokens.Spacing.s4)
+                    .padding(.horizontal, Tokens.Spacing.s4)
+            }
+        }
+    }
+
+    /// "Page 2 of 4 · Edges found on their own" over the page.
+    private func pill(_ page: ScanPage) -> some View {
+        let state: String
+        if session.isCropping {
+            state = ScanL10n.tr("Drag a corner to fix the crop")
+        } else {
+            switch page.crop {
+            case .found: state = ScanL10n.tr("Edges found on their own")
+            case .hand: state = ScanL10n.tr("Crop set by hand")
+            case .whole: state = ScanL10n.tr("Whole photo")
+            }
+        }
+        return HStack(spacing: 6) {
+            Image(systemName: "crop").font(.caption.weight(.semibold)).accessibilityHidden(true)
+            Text(verbatim: ScanL10n.format("Page %lld of %lld", session.selected + 1, session.pages.count) + " · " + state)
+                .font(.footnote.weight(.semibold))
+                .lineLimit(2)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 30)
+        .background(Capsule().fill(.black.opacity(0.55)))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("scan.pill")
+    }
+}
+
+// MARK: - The page strip
+
+/// The pages on the leading side, in order; drag one to move it, or use
+/// Move up and Move down.
+struct ScanPageStrip: View {
+    @Bindable var session: ScanSession
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: Tokens.Spacing.s3) {
+                    ForEach(Array(session.pages.enumerated()), id: \.element.id) { index, page in
+                        thumb(page, index: index)
+                    }
+                }
+                .padding(.vertical, Tokens.Spacing.s3)
+                .padding(.horizontal, 10)
+            }
+            Text(scan: "Drag to reorder")
+                .font(.caption)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .multilineTextAlignment(.center)
+                .padding(Tokens.Spacing.s2)
+                .accessibilityHidden(true)
+        }
+        .background(colors.surface)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(scan: "Scanned pages"))
+        .accessibilityIdentifier("scan.strip")
+    }
+
+    private func thumb(_ page: ScanPage, index: Int) -> some View {
+        let on = index == session.selected
+        return Button {
+            session.select(index)
+        } label: {
+            VStack(spacing: 4) {
+                Group {
+                    if let preview = session.previews[page.id] {
+                        Image(uiImage: preview).resizable().aspectRatio(contentMode: .fit)
+                    } else {
+                        Rectangle().fill(colors.surfaceSunken).aspectRatio(0.72, contentMode: .fit)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 112)
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(on ? colors.accent : colors.outline, lineWidth: on ? 2.5 : 1))
+                Text(verbatim: L10n.number(index + 1))
+                    .font(.caption.weight(on ? .semibold : .regular))
+                    .foregroundStyle(on ? colors.accent : colors.onSurfaceMuted)
+            }
+            .padding(6)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(on ? colors.surfaceRaised : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .draggable(page.id.uuidString) {
+            session.previews[page.id].map { Image(uiImage: $0).resizable().aspectRatio(contentMode: .fit).frame(width: 80) }
+        }
+        .dropDestination(for: String.self) { items, _ in
+            guard let id = items.first, let from = session.pages.firstIndex(where: { $0.id.uuidString == id }) else { return false }
+            withInkAnimation(Tokens.Motion.select) { session.move(from: from, to: index) }
+            return true
+        }
+        .accessibilityLabel(Text(verbatim: ScanL10n.format("Page %lld", index + 1)))
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityAction(named: Text(scan: "Move up")) { session.move(from: index, to: index - 1) }
+        .accessibilityAction(named: Text(scan: "Move down")) { session.move(from: index, to: index + 1) }
+        .accessibilityIdentifier("scan.thumb.\(index + 1)")
+        .overlay(alignment: .topTrailing) {
+            // Main's Move up and Move down on the page that is on.
+            if on, session.pages.count > 1 {
+                VStack(spacing: 4) {
+                    moveButton("chevron.up", key: "Move up", id: "scan.thumb.up", enabled: index > 0) {
+                        session.move(from: index, to: index - 1)
+                    }
+                    moveButton("chevron.down", key: "Move down", id: "scan.thumb.down", enabled: index < session.pages.count - 1) {
+                        session.move(from: index, to: index + 1)
+                    }
+                }
+                .padding(2)
+            }
+        }
+    }
+
+    private func moveButton(_ symbol: String, key: String, id: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            withInkAnimation(Tokens.Motion.select, action)
+        } label: {
+            Image(systemName: symbol)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(colors.onSurface)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(colors.surfaceRaised))
+                .overlay(Circle().strokeBorder(colors.outline))
+                .frame(width: 36, height: 36)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.35)
+        .accessibilityLabel(Text(scan: key))
+        .accessibilityIdentifier(id)
+    }
+}
+
+// MARK: - The bottom bar
+
+/// Crop, Rotate | Original, Greyscale, Black and white | Retake, Delete;
+/// while cropping: Find edges, Whole photo, Cancel, Done.
+struct ScanToolBar: View {
+    @Bindable var session: ScanSession
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Tokens.Spacing.s2) { items }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Tokens.Spacing.s2) { items }
+            }
+        }
+        .padding(6)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(colors.surfaceRaised))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(colors.outline))
+        .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: 760)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(scan: "Page tools"))
+    }
+
+    @ViewBuilder
+    private var items: some View {
+        if session.isCropping {
+            tool("Find edges", "viewfinder", id: "scan.crop.find", action: session.findEdges)
+            tool("Whole photo", "arrow.up.left.and.arrow.down.right", id: "scan.crop.whole", action: session.wholePhoto)
+            separator
+            tool("Cancel", "xmark", id: "scan.crop.cancel", action: session.cancelCrop)
+            tool("Done", "checkmark", id: "scan.crop.done", tint: colors.accent, action: session.finishCrop)
+                .disabled(!(session.cropDraft?.isConvex ?? false))
+        } else {
+            tool("Crop", "crop", id: "scan.crop", action: session.startCrop)
+            tool("Rotate", "rotate.left", id: "scan.rotate", action: session.rotate)
+            separator
+            filters
+            Button(action: session.filterAll) {
+                Text(scan: "Use for all pages")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.accent)
+                    .padding(.horizontal, 8)
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("scan.filter.all")
+            separator
+            if ScanCamera.isAvailable {
+                tool("Retake", "camera", id: "scan.retake", action: session.retake)
+            }
+            tool("Delete", "trash", id: "scan.delete", tint: colors.danger, action: session.delete)
+        }
+    }
+
+    private var separator: some View {
+        Rectangle().fill(colors.outline).frame(width: 1, height: 28)
+    }
+
+    /// Original, Greyscale, Black and white on a sunken track, the one on raised.
+    private var filters: some View {
+        HStack(spacing: 2) {
+            ForEach(ScanFilter.allCases) { filter in
+                let on = session.current?.filter == filter
+                Button { session.setFilter(filter) } label: {
+                    Text(verbatim: filter.title)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(on ? colors.accent : colors.onSurface)
+                        .lineLimit(1)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 32)
+                        .background {
+                            if on {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(colors.surfaceRaised)
+                                    .shadow(color: .black.opacity(0.12), radius: 1.5, y: 1)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityIdentifier("scan.filter.\(filter.rawValue)")
+            }
+        }
+        .padding(3)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.surfaceSunken))
+        .fixedSize()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(scan: "Filter"))
+    }
+
+    private func tool(_ key: String, _ symbol: String, id: String, tint: Color? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Image(systemName: symbol).font(.body.weight(.medium))
+                Text(scan: key).font(.caption2.weight(.semibold)).lineLimit(1)
+            }
+            .foregroundStyle(tint ?? colors.onSurface)
+            .padding(.horizontal, 8)
+            .frame(minWidth: 52, minHeight: Tokens.Size.hitTarget + 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+}
+
+// MARK: - Crop
+
+/// The photo with the page's four corners to drag (Review A1, Crop). The
+/// corners straighten the page when saved. Find edges and Whole photo in
+/// the bar set them without dragging.
+struct ScanCropStage: View {
+    let photo: UIImage
+    let quad: ScanQuad
+    let turns: Int
+    let onMove: (Int, CGPoint) -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    private static let cornerNames = ["Top left corner", "Top right corner", "Bottom right corner", "Bottom left corner"]
+
+    var body: some View {
+        GeometryReader { proxy in
+            let fit = ScanCropGeometry.fit(photo.size, in: proxy.size)
+            let points = quad.points.map { ScanCropGeometry.toView($0, in: fit) }
+            ZStack(alignment: .topLeading) {
+                Image(uiImage: photo)
+                    .resizable()
+                    .frame(width: fit.width, height: fit.height)
+                    .offset(x: fit.minX, y: fit.minY)
+                    .accessibilityHidden(true)
+                // Outside the page dimmed, the page outlined.
+                Path { path in
+                    path.addRect(fit)
+                    path.addLines(points)
+                    path.closeSubpath()
+                }
+                .fill(Color.black.opacity(0.45), style: FillStyle(eoFill: true))
+                .accessibilityHidden(true)
+                Path { path in
+                    path.addLines(points)
+                    path.closeSubpath()
+                }
+                .stroke(colors.accent, lineWidth: 2)
+                .accessibilityHidden(true)
+                ForEach(0..<4, id: \.self) { corner in
+                    Circle()
+                        .fill(Color.white)
+                        .overlay(Circle().strokeBorder(colors.accent, lineWidth: 3))
+                        .frame(width: 28, height: 28)
+                        .frame(width: 48, height: 48)
+                        .contentShape(Rectangle())
+                        .position(points[corner])
+                        .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("crop")).onChanged { value in
+                            onMove(corner, ScanCropGeometry.toPhoto(value.location, in: fit))
+                        })
+                        .accessibilityElement()
+                        .accessibilityLabel(Text(scan: Self.cornerNames[corner]))
+                        .accessibilityHint(Text(scan: "Or use Find edges or Whole photo"))
+                        .accessibilityAdjustableAction { direction in
+                            // Up and down move the corner outwards and inwards a little.
+                            let step: CGFloat = direction == .increment ? 0.02 : -0.02
+                            let p = quad.points[corner]
+                            let outX: CGFloat = corner == 0 || corner == 3 ? -1 : 1
+                            let outY: CGFloat = corner < 2 ? -1 : 1
+                            onMove(corner, CGPoint(x: p.x + outX * step, y: p.y + outY * step))
+                        }
+                        .accessibilityIdentifier("scan.corner.\(corner)")
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            .coordinateSpace(name: "crop")
+        }
+    }
+}
+
+/// Where the photo sits in the stage, and points between the two.
+enum ScanCropGeometry {
+    static func fit(_ photo: CGSize, in area: CGSize) -> CGRect {
+        guard photo.width > 0, photo.height > 0, area.width > 0, area.height > 0 else { return .zero }
+        let scale = min(area.width / photo.width, area.height / photo.height)
+        let size = CGSize(width: photo.width * scale, height: photo.height * scale)
+        return CGRect(x: (area.width - size.width) / 2, y: (area.height - size.height) / 2, width: size.width, height: size.height)
+    }
+
+    static func toView(_ point: CGPoint, in fit: CGRect) -> CGPoint {
+        CGPoint(x: fit.minX + point.x * fit.width, y: fit.minY + point.y * fit.height)
+    }
+
+    static func toPhoto(_ point: CGPoint, in fit: CGRect) -> CGPoint {
+        guard fit.width > 0, fit.height > 0 else { return .zero }
+        return CGPoint(x: (point.x - fit.minX) / fit.width, y: (point.y - fit.minY) / fit.height)
+    }
+}
+
+// MARK: - Camera access off (Result A4)
+
+struct CameraOffView: View {
+    /// No camera scanner on this device, rather than access turned off.
+    var unavailable = false
+    let onImport: (() -> Void)?
+    let onClose: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        ZStack {
+            colors.scrim.ignoresSafeArea()
+            ScrollView {
+                VStack(spacing: Tokens.Spacing.s4) {
+                    Image(systemName: unavailable ? "camera.metering.unknown" : "video.slash")
+                        .font(.system(size: 30, weight: .medium))
+                        .foregroundStyle(colors.accent)
+                        .frame(width: 64, height: 64)
+                        .background(Circle().fill(colors.accentContainer))
+                        .accessibilityHidden(true)
+                    Text(scan: unavailable ? "No camera scanner here" : "Camera access is off")
+                        .font(.title3.bold())
+                        .foregroundStyle(colors.onSurface)
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(scan: unavailable
+                         ? "This device has no document camera. Import a photo or PDF of the pages instead."
+                         : "To scan pages, Inkstead needs the camera. Turn it on in Settings › Inkstead › Camera, then come back.")
+                        .font(.body)
+                        .foregroundStyle(colors.onSurface)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !unavailable {
+                        Text(scan: "The camera is only on while you scan. Pages stay on this tablet until you sync them.")
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    VStack(spacing: Tokens.Spacing.s2) {
+                        if !unavailable {
+                            wide("Open Settings", filled: true, id: "scan.denied.settings") { ScanCamera.openSettings() }
+                        }
+                        if let onImport {
+                            wide("Import a photo or PDF instead", filled: unavailable, id: "scan.denied.import", action: onImport)
+                        }
+                        wide("Not now", filled: false, plain: true, id: "scan.denied.notNow", action: onClose)
+                    }
+                    .padding(.top, Tokens.Spacing.s2)
+                }
+                .padding(Tokens.Spacing.s6)
+                .frame(maxWidth: 440)
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous).fill(colors.surfaceRaised))
+                .padding(Tokens.Spacing.s6)
+                .frame(maxWidth: .infinity, minHeight: UIScreen.main.bounds.height * 0.8)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("scan.denied")
+    }
+
+    private func wide(_ key: String, filled: Bool, plain: Bool = false, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(scan: key)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(filled ? colors.onAccent : plain ? colors.onSurfaceMuted : colors.onSurface)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 4)
+                .background {
+                    if filled {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.accent)
+                    } else if !plain {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+}
+
+// MARK: - After saving (Result A1)
+
+enum ScanResult {
+    /// What the saved item says when it opens, and whether its text is
+    /// recognized at once.
+    @MainActor
+    static func prepare(_ saved: ScanSaved, session: ScanSession) {
+        let recognize = session.recognize ? session.languages : nil
+        switch saved {
+        case .pdf(let entry):
+            ScanOpenRequests.pending[entry.path] = ScanOpenRequest(
+                toast: ScanL10n.format("Saved to %@ as %@", ScanRules.folderName(entry.parent), entry.fileName), recognize: recognize)
+        case .attachment(let pdf, let note):
+            ScanOpenRequests.pending[pdf.path] = ScanOpenRequest(
+                toast: ScanL10n.format("Attached to %@ as %@", note.name, pdf.fileName), recognize: recognize)
+        case .notebook, .pages:
+            break
+        }
+    }
+
+    /// The toast for a scan that became notebook pages.
+    static func notebookToast(_ saved: ScanSaved, pages: Int, title: String?) -> String? {
+        switch saved {
+        case .notebook(let entry, _): ScanL10n.format("Notebook %@ created in %@", entry.name, ScanRules.folderName(entry.parent))
+        case .pages: ScanL10n.format("%lld pages added to %@", pages, title ?? "")
+        case .pdf, .attachment: nil
+        }
+    }
+}

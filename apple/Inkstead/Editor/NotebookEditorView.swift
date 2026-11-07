@@ -69,6 +69,8 @@ struct NotebookEditorView: View {
 
     @State private var showsPanel = false
     @State private var paperSheet: PaperSheet?
+    /// Flow 10, Capture A3: scanning pages into this notebook.
+    @State private var scanning = false
     // M5: summaries and questions (AUD-16, AUD-17).
     @State private var aiSheet: AISheet?
     @State private var showsHistory = false
@@ -157,8 +159,24 @@ struct NotebookEditorView: View {
             ShareSheet(items: file.items)
         }
         .sheet(item: $paperSheet) { sheet in
-            TemplatePickerSheet(model: model, sheet: sheet)
+            TemplatePickerSheet(model: model, sheet: sheet, onScan: {
+                paperSheet = nil
+                model.flushSaves()
+                scanning = true
+            })
                 .inkThemed()
+        }
+        .fullScreenCover(isPresented: $scanning) {
+            let session = ScanSession(
+                origin: .notebook(id: model.notebookID, title: model.title, path: model.notebookPath, afterIndex: model.currentIndex),
+                library: model.library
+            )
+            ScanFlowView(session: session) { saved in
+                scanning = false
+                guard let saved else { return }
+                model.scanAdded(saved, pages: session.pages.count)
+            }
+            .inkThemed()
         }
         .sheet(item: $aiSheet) { sheet in
             AISheetHost(sheet: sheet, onOpen: openSource)

@@ -187,6 +187,20 @@ private struct LibraryChrome: ViewModifier {
                     .padding(.bottom, UIDevice.current.userInterfaceIdiom == .phone ? Tokens.Spacing.s12 : 0)
                 }
             }
+            // Flow 10: New › Scan.
+            .background {
+                Color.clear.fullScreenCover(item: $store.scanRequest) { request in
+                    if let backend = store.backend {
+                        let session = ScanSession(origin: .library(folder: request.folder), library: backend)
+                        ScanFlowView(session: session, onFinish: { saved in
+                            store.finishScan(saved, pages: session.pages.count)
+                        }, onImport: { store.openImport(into: request.folder) })
+                        .inkThemed()
+                        // Camera access off (Result A4) sits over the library.
+                        .presentationBackground(.clear)
+                    }
+                }
+            }
             .quickLookPreview(fileURL)
             .sheet(isPresented: $store.showsQuickSwitcher, onDismiss: {
                 if let entry = switcherChoice {
