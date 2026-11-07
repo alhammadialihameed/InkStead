@@ -244,4 +244,181 @@
         <item quantity="many">%d عنصرًا منجزًا</item>
         <item quantity="other">%d عنصر منجز</item>
     </plurals>
+    <!-- Flow 9 recheck: picker, filter menus, saved views, arriving reminders. -->
+    <string name="kb_in_10_minutes">بعد 10 دقائق</string>
+    <string name="kb_in_1_hour">بعد ساعة</string>
+    <string name="kb_tomorrow_9">غدًا، 9:00</string>
+    <string name="kb_tomorrow_9_lower">غدًا، 9:00</string>
+    <string name="kb_missed_body">كان جهازك اللوحي مطفأً حين حان وقتها.</string>
+    <string name="kb_open_tasks">فتح المهام</string>
+    <string name="kb_all_later_hour">كلها لاحقًا، ساعة</string>
+    <string name="kb_reminder">تذكير</string>
+    <string name="kb_reminder_today">تذكير، اليوم %1$s</string>
+    <string name="kb_reminder_at">تذكير، %1$s</string>
+    <string name="kb_opened_at_line">فُتح عند المهمة في السطر %1$d</string>
+    <string name="kb_opened_at_task">فُتح عند المهمة</string>
+    <string name="kb_reminder_moved">نُقل التذكير إلى %1$s</string>
+    <string name="kb_written_to_file">يُكتب في الملف هكذا</string>
+    <string name="kb_written_to_todo">يُكتب في todo.txt هكذا</string>
+    <string name="kb_other">غير ذلك</string>
+    <string name="kb_never">أبدًا</string>
+    <string name="kb_daily_short">يوميًا</string>
+    <string name="kb_weekly_short">أسبوعيًا</string>
+    <string name="kb_monthly_short">شهريًا</string>
+    <string name="kb_custom">مخصّص</string>
+    <string name="kb_fewer">أقل</string>
+    <string name="kb_more">أكثر</string>
+    <string name="kb_saved_views">العروض المحفوظة</string>
+    <string name="kb_all_tasks">كل المهام</string>
+    <string name="kb_view_options">خيارات العرض</string>
+    <string name="kb_rename_view">إعادة تسمية العرض</string>
+    <string name="kb_delete_view">حذف العرض</string>
+    <string name="kb_view_name">الاسم</string>
+    <string name="kb_view_saved_sidebar">حُفظ. أصبح «%1$s» تحت المهام في الشريط الجانبي</string>
+    <string name="kb_view_saved_menu">حُفظ. ستجد «%1$s» في العروض المحفوظة</string>
+    <string name="kb_notifications_off">الإشعارات متوقفة لـ Inkstead</string>
+    <string name="kb_notifications_off_body">مهامك وتواريخها تعمل كما هي. لن ترنّ التذكيرات حتى تسمح بالإشعارات.</string>
+    <string name="kb_open_settings">فتح الإعدادات</string>
+    <string name="kb_source_markdown">Markdown</string>
+    <string name="kb_from_source">من %1$s</string>
+    <string name="kb_show_tasks_from">عرض المهام من</string>
+    <string name="kb_tags_and_projects">الوسوم والمشاريع</string>
+    <string name="kb_priority_named">أولوية %1$s</string>
+    <string name="kb_n_of_m">%1$d من %2$d</string>
+    <string name="kb_change_sort">تغيير الترتيب</string>
+    <string name="kb_remove_filter">إزالة المرشّح</string>
+    <string name="kb_nothing_here">لا شيء هنا بعد</string>
+    <string name="kb_ticked">محدّد</string>
+    <string name="kb_not_ticked">غير محدّد</string>
+    <string name="kb_handwritten_read_as">مكتوبة بخط اليد، قُرئت %1$s</string>
+    <string name="kb_handwritten">مكتوبة بخط اليد</string>
+    <string name="kb_read_as">قُرئت «%1$s»</string>
+    <string name="kb_change_date">تغيير التاريخ</string>
+    <string name="kb_file_page">%1$s، ص %2$d</string>
+    <string name="kb_saved_with_page">يُحفظ مع الصفحة %1$d من %2$s. يبقى الحبر كما كتبته تمامًا.</string>
+    <string name="kb_saved_with_notebook">يُحفظ مع %1$s. يبقى الحبر كما كتبته تمامًا.</string>
+    <string name="kb_date_reminder_at">%1$s، تذكير عند %2$s</string>
+    <string name="kb_saved_in">%1$s. حُفظ في %2$s</string>
+    <string name="kb_what_needs_doing">ما الذي يجب فعله؟</string>
+    <string name="kb_icon">الأيقونة</string>
+    <string name="kb_icon_bookmark">إشارة مرجعية</string>
+    <string name="kb_icon_flag">علم</string>
+    <string name="kb_icon_pen">قلم</string>
+    <string name="kb_icon_home">منزل</string>
+    <string name="kb_icon_book">كتاب</string>
+    <string name="kb_shows">يعرض</string>
+    <string name="kb_open_only">المفتوحة فقط</string>
+    <string name="kb_with_done">مع المهام المنجزة</string>
+    <plurals name="kb_missed_reminders">
+        <item quantity="zero">%d تذكير فائت</item>
+        <item quantity="one">تذكير فائت واحد</item>
+        <item quantity="two">تذكيران فائتان</item>
+        <item quantity="few">%d تذكيرات فائتة</item>
+        <item quantity="many">%d تذكيرًا فائتًا</item>
+        <item quantity="other">%d تذكير فائت</item>
+    </plurals>
+    <plurals name="kb_moved_to_today">
+        <item quantity="zero">نُقلت %d مهمة إلى اليوم</item>
+        <item quantity="one">نُقلت مهمة واحدة إلى اليوم</item>
+        <item quantity="two">نُقلت مهمتان إلى اليوم</item>
+        <item quantity="few">نُقلت %d مهام إلى اليوم</item>
+        <item quantity="many">نُقلت %d مهمة إلى اليوم</item>
+        <item quantity="other">نُقلت %d مهمة إلى اليوم</item>
+    </plurals>
+    <plurals name="kb_n_sources">
+        <item quantity="zero">%d مصدر</item>
+        <item quantity="one">مصدر واحد</item>
+        <item quantity="two">مصدران</item>
+        <item quantity="few">%d مصادر</item>
+        <item quantity="many">%d مصدرًا</item>
+        <item quantity="other">%d مصدر</item>
+    </plurals>
+    <plurals name="kb_n_folders">
+        <item quantity="zero">%d مجلد</item>
+        <item quantity="one">مجلد واحد</item>
+        <item quantity="two">مجلدان</item>
+        <item quantity="few">%d مجلدات</item>
+        <item quantity="many">%d مجلدًا</item>
+        <item quantity="other">%d مجلد</item>
+    </plurals>
+    <plurals name="kb_n_tags">
+        <item quantity="zero">%d وسم</item>
+        <item quantity="one">وسم واحد</item>
+        <item quantity="two">وسمان</item>
+        <item quantity="few">%d وسوم</item>
+        <item quantity="many">%d وسمًا</item>
+        <item quantity="other">%d وسم</item>
+    </plurals>
+    <plurals name="kb_n_priorities">
+        <item quantity="zero">%d أولوية</item>
+        <item quantity="one">أولوية واحدة</item>
+        <item quantity="two">أولويتان</item>
+        <item quantity="few">%d أولويات</item>
+        <item quantity="many">%d أولوية</item>
+        <item quantity="other">%d أولوية</item>
+    </plurals>
+    <plurals name="kb_every_days">
+        <item quantity="zero">كل %d يوم</item>
+        <item quantity="one">كل يوم</item>
+        <item quantity="two">كل يومين</item>
+        <item quantity="few">كل %d أيام</item>
+        <item quantity="many">كل %d يومًا</item>
+        <item quantity="other">كل %d يوم</item>
+    </plurals>
+    <plurals name="kb_every_weeks">
+        <item quantity="zero">كل %d أسبوع</item>
+        <item quantity="one">كل أسبوع</item>
+        <item quantity="two">كل أسبوعين</item>
+        <item quantity="few">كل %d أسابيع</item>
+        <item quantity="many">كل %d أسبوعًا</item>
+        <item quantity="other">كل %d أسبوع</item>
+    </plurals>
+    <plurals name="kb_every_months">
+        <item quantity="zero">كل %d شهر</item>
+        <item quantity="one">كل شهر</item>
+        <item quantity="two">كل شهرين</item>
+        <item quantity="few">كل %d أشهر</item>
+        <item quantity="many">كل %d شهرًا</item>
+        <item quantity="other">كل %d شهر</item>
+    </plurals>
+    <plurals name="kb_every_years">
+        <item quantity="zero">كل %d سنة</item>
+        <item quantity="one">كل سنة</item>
+        <item quantity="two">كل سنتين</item>
+        <item quantity="few">كل %d سنوات</item>
+        <item quantity="many">كل %d سنة</item>
+        <item quantity="other">كل %d سنة</item>
+    </plurals>
+    <plurals name="kb_unit_days">
+        <item quantity="zero">أيام</item>
+        <item quantity="one">يوم</item>
+        <item quantity="two">أيام</item>
+        <item quantity="few">أيام</item>
+        <item quantity="many">أيام</item>
+        <item quantity="other">أيام</item>
+    </plurals>
+    <plurals name="kb_unit_weeks">
+        <item quantity="zero">أسابيع</item>
+        <item quantity="one">أسبوع</item>
+        <item quantity="two">أسابيع</item>
+        <item quantity="few">أسابيع</item>
+        <item quantity="many">أسابيع</item>
+        <item quantity="other">أسابيع</item>
+    </plurals>
+    <plurals name="kb_unit_months">
+        <item quantity="zero">أشهر</item>
+        <item quantity="one">شهر</item>
+        <item quantity="two">أشهر</item>
+        <item quantity="few">أشهر</item>
+        <item quantity="many">أشهر</item>
+        <item quantity="other">أشهر</item>
+    </plurals>
+    <plurals name="kb_unit_years">
+        <item quantity="zero">سنوات</item>
+        <item quantity="one">سنة</item>
+        <item quantity="two">سنوات</item>
+        <item quantity="few">سنوات</item>
+        <item quantity="many">سنوات</item>
+        <item quantity="other">سنوات</item>
+    </plurals>
 </resources>

@@ -159,8 +159,11 @@ fun TodayScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
             }
             tasks.forEach { task ->
                 TaskRow(
+                    repository = repository,
+                    revision = repository.revision,
                     task = task,
                     today = today,
+                    notificationsOn = org.inkstead.app.tasks.Reminders.notificationsOn(context),
                     onToggle = {
                         scope.launch {
                             runCatching { repository.setTaskDone(task, !task.done) }
@@ -170,7 +173,7 @@ fun TodayScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                         }
                     },
                     onOpen = { onOpenPath(task.path, task.line) },
-                    onEdit = null,
+                    onDate = null,
                 )
             }
         }

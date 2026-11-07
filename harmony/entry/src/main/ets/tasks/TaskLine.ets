@@ -371,6 +371,9 @@ export function facetCounts(tasks: TaskItem[], facet: string): FacetCount[] {
   return out;
 }
 
+/** The saved views, per device (flow 9: under Tasks in the sidebar). */
+export const VIEWS_KEY: string = 'tasks.views';
+
 /** The app-side filter of the Tasks screen (sources is not part of the core's TaskFilter). */
 export class TaskView {
   name: string = '';

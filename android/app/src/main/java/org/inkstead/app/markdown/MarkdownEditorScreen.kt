@@ -139,7 +139,7 @@ import org.inkstead.app.study.CardMarkGutter
 import org.inkstead.app.study.CardMarkIcons
 import org.inkstead.app.tasks.ChecklistView
 import org.inkstead.app.tasks.Reminders
-import org.inkstead.app.tasks.TaskFieldsSheet
+import org.inkstead.app.tasks.TaskDatePicker
 import org.inkstead.app.tasks.TaskLine
 import org.inkstead.app.tasks.applyNaturalDate
 import org.inkstead.app.tasks.currentLine
@@ -936,10 +936,16 @@ private fun NoteEditor(
             }
         }
         if (taskSheet && taskLine != null) {
-            TaskFieldsSheet(
-                taskText = taskLine.text,
+            TaskDatePicker(
+                title = taskLine.text,
+                kind = org.inkstead.app.tasks.TaskPickerModel.Kind.Markdown,
                 initial = taskLine.fields,
-                defaultReminderTime = knowledgeSettings[KnowledgeSettings.TASKS_REMINDER_TIME],
+                anchor = null,
+                markedDays = emptySet(),
+                preview = { fields -> TaskLine.write(taskLine, fields, taskSyntaxDataview) },
+                previewLabel = stringResource(R.string.kb_written_to_file),
+                notebookNote = null,
+                otherTime = org.inkstead.app.tasks.TaskDates.parseTime(knowledgeSettings[KnowledgeSettings.TASKS_REMINDER_TIME]) ?: java.time.LocalTime.of(16, 0),
                 onDismiss = { taskSheet = false },
                 onDone = { fields ->
                     taskSheet = false

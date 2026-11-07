@@ -45,8 +45,14 @@ object TaskGroups {
 
     fun tags(tasks: List<TaskItem>): List<String> = tasks.flatMap { it.tags }.distinct().sorted()
 
-    /** A saved view: its name and filter, as JSON for the local settings. */
-    data class SavedView(val name: String, val filter: TaskFilter, val source: String? = null)
+    /**
+     * A saved view (flow 9): its name, filter, the sources it shows (all when empty) and the
+     * icon beside it under Tasks in the sidebar; as JSON for the local settings.
+     */
+    data class SavedView(val name: String, val filter: TaskFilter, val sources: List<String> = emptyList(), val icon: String = ICONS[0])
+
+    /** The icons a saved view can have, as Main's Save view offers them. */
+    val ICONS = listOf("bookmark", "flag", "pen", "home", "book")
 
     fun encode(views: List<SavedView>): String = JSONArray().apply {
         views.forEach { v ->
@@ -60,7 +66,8 @@ object TaskGroups {
                     .put("priorities", JSONArray(v.filter.priorities))
                     .put("includeDone", v.filter.includeDone)
                     .put("query", v.filter.query)
-                    .put("source", v.source ?: ""),
+                    .put("sources", JSONArray(v.sources))
+                    .put("icon", v.icon),
             )
         }
     }.toString()
@@ -81,7 +88,9 @@ object TaskGroups {
                     includeDone = o.optBoolean("includeDone"),
                     query = o.optString("query"),
                 ),
-                source = o.optString("source").ifEmpty { null },
+                // Views saved before flow 9b kept one source.
+                sources = strings("sources").ifEmpty { listOfNotNull(o.optString("source").ifEmpty { null }) },
+                icon = o.optString("icon").takeIf { it in ICONS } ?: ICONS[0],
             )
         }
     }.getOrDefault(emptyList())

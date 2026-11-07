@@ -26,6 +26,22 @@ object NotebookTasks {
         handle.save()
         return true
     }
+
+    /**
+     * Sets or clears the date of the checkbox of [task] on its page (`task.due` of the checkbox,
+     * which the core reads back). False when the page cannot do it.
+     */
+    fun setDue(library: InkLibraryHandle, task: TaskItem, due: String?): Boolean {
+        val pageId = task.pageId ?: return false
+        val objectId = task.objectId ?: return false
+        val notebookId = library.item(task.path).notebookId ?: return false
+        val handle = library.openNotebook(notebookId).openPage(pageId)
+        val page = CanvasBridge.support.page(handle) ?: return false
+        val patch = org.json.JSONObject().put("task", org.json.JSONObject().put("due", due ?: org.json.JSONObject.NULL))
+        page.updateObject(objectId, patch.toString())
+        handle.save()
+        return true
+    }
 }
 
 /**
@@ -39,5 +55,19 @@ suspend fun InkRepository.setTaskDone(task: TaskItem, done: Boolean) {
         check(ok) { "The checkbox could not be changed" }
     } else {
         know { setTaskDone(task.id, done) }
+    }
+}
+
+/**
+ * Sets a task's fields wherever it lives: through the core for notes and todo.txt, on its page
+ * for a notebook checkbox (only the date: the page keeps no reminder, repeat or priority).
+ * Throws when it could not be changed.
+ */
+suspend fun InkRepository.setTaskFields(task: TaskItem, fields: org.inkstead.app.knowledge.TaskFields) {
+    if (task.source == "notebook") {
+        val ok = withContext(Dispatchers.IO) { NotebookTasks.setDue(library, task, fields.due) }
+        check(ok) { "The checkbox could not be changed" }
+    } else {
+        know { setTaskFields(task.id, fields) }
     }
 }

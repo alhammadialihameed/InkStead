@@ -1,0 +1,248 @@
+{
+  "string": [
+    {
+      "name": "t9_new_task",
+      "value": "مهمة جديدة"
+    },
+    {
+      "name": "t9_what",
+      "value": "ما الذي يجب فعله؟"
+    },
+    {
+      "name": "t9_new_hint",
+      "value": "تُضاف إلى todo.txt في مكتبتك. لإضافة مهمة إلى ملاحظة، اكتب مربع اختيار فيها."
+    },
+    {
+      "name": "t9_add_task",
+      "value": "إضافة المهمة"
+    },
+    {
+      "name": "t9_cancel",
+      "value": "إلغاء"
+    },
+    {
+      "name": "t9_today",
+      "value": "اليوم"
+    },
+    {
+      "name": "t9_tomorrow",
+      "value": "غدًا"
+    },
+    {
+      "name": "t9_no_date",
+      "value": "بلا تاريخ"
+    },
+    {
+      "name": "t9_next_week",
+      "value": "الأسبوع القادم"
+    },
+    {
+      "name": "t9_save_view",
+      "value": "حفظ العرض"
+    },
+    {
+      "name": "t9_view_name",
+      "value": "الاسم"
+    },
+    {
+      "name": "t9_saved_sidebar",
+      "value": "حُفظ. أصبح «%s» تحت المهام في الشريط الجانبي"
+    },
+    {
+      "name": "t9_all_sources",
+      "value": "كل المصادر"
+    },
+    {
+      "name": "t9_source_markdown",
+      "value": "Markdown"
+    },
+    {
+      "name": "t9_from",
+      "value": "من %s"
+    },
+    {
+      "name": "t9_n_sources",
+      "value": "%d مصادر"
+    },
+    {
+      "name": "t9_n_folders",
+      "value": "%d مجلدات"
+    },
+    {
+      "name": "t9_n_tags",
+      "value": "%d وسوم"
+    },
+    {
+      "name": "t9_n_priorities",
+      "value": "%d أولويات"
+    },
+    {
+      "name": "t9_priority_named",
+      "value": "أولوية %s"
+    },
+    {
+      "name": "t9_show_from",
+      "value": "عرض المهام من"
+    },
+    {
+      "name": "t9_tags_projects",
+      "value": "الوسوم والمشاريع"
+    },
+    {
+      "name": "t9_clear",
+      "value": "مسح"
+    },
+    {
+      "name": "t9_n_of_m",
+      "value": "%d من %d"
+    },
+    {
+      "name": "t9_remove_filter",
+      "value": "إزالة المرشّح"
+    },
+    {
+      "name": "t9_show_done",
+      "value": "عرض المنجزة"
+    },
+    {
+      "name": "t9_change_sort",
+      "value": "تغيير الترتيب"
+    },
+    {
+      "name": "t9_nothing_here",
+      "value": "لا شيء هنا بعد"
+    },
+    {
+      "name": "t9_notif_title",
+      "value": "الإشعارات متوقفة لـ Inkstead"
+    },
+    {
+      "name": "t9_notif_body",
+      "value": "مهامك وتواريخها تعمل كما هي. لن ترنّ التذكيرات حتى تسمح بالإشعارات."
+    },
+    {
+      "name": "t9_turn_on",
+      "value": "تشغيل"
+    },
+    {
+      "name": "t9_missed_title",
+      "value": "%d تذكيرات فائتة"
+    },
+    {
+      "name": "t9_missed_body",
+      "value": "كان جهازك اللوحي مطفأً حين حان وقتها."
+    },
+    {
+      "name": "t9_all_later",
+      "value": "كلها لاحقًا، ساعة"
+    },
+    {
+      "name": "t9_remind_me",
+      "value": "ذكّرني"
+    },
+    {
+      "name": "t9_other",
+      "value": "غير ذلك"
+    },
+    {
+      "name": "t9_custom",
+      "value": "مخصّص"
+    },
+    {
+      "name": "t9_steps",
+      "value": "بخطوات من 15 دقيقة"
+    },
+    {
+      "name": "t9_written_file",
+      "value": "يُكتب في الملف هكذا"
+    },
+    {
+      "name": "t9_written_todo",
+      "value": "يُكتب في todo.txt هكذا"
+    },
+    {
+      "name": "t9_add_date",
+      "value": "إضافة تاريخ"
+    },
+    {
+      "name": "t9_change_date",
+      "value": "تغيير التاريخ"
+    },
+    {
+      "name": "t9_earlier",
+      "value": "قبل 15 دقيقة"
+    },
+    {
+      "name": "t9_later_time",
+      "value": "بعد 15 دقيقة"
+    },
+    {
+      "name": "t9_fewer",
+      "value": "أقل"
+    },
+    {
+      "name": "t9_more",
+      "value": "أكثر"
+    },
+    {
+      "name": "t9_every_day",
+      "value": "كل يوم"
+    },
+    {
+      "name": "t9_every_week",
+      "value": "كل أسبوع"
+    },
+    {
+      "name": "t9_every_month",
+      "value": "كل شهر"
+    },
+    {
+      "name": "t9_every_year",
+      "value": "كل سنة"
+    },
+    {
+      "name": "t9_every_n_days",
+      "value": "كل %d أيام"
+    },
+    {
+      "name": "t9_every_n_weeks",
+      "value": "كل %d أسابيع"
+    },
+    {
+      "name": "t9_every_n_months",
+      "value": "كل %d أشهر"
+    },
+    {
+      "name": "t9_every_n_years",
+      "value": "كل %d سنوات"
+    },
+    {
+      "name": "t9_unit_day",
+      "value": "أيام"
+    },
+    {
+      "name": "t9_unit_week",
+      "value": "أسابيع"
+    },
+    {
+      "name": "t9_unit_month",
+      "value": "أشهر"
+    },
+    {
+      "name": "t9_unit_year",
+      "value": "سنوات"
+    },
+    {
+      "name": "t9_close",
+      "value": "إغلاق"
+    },
+    {
+      "name": "t9_reminder_at",
+      "value": "تذكير عند %s"
+    },
+    {
+      "name": "t9_handwritten",
+      "value": "مكتوبة بخط اليد، تظهر بنصها المقروء: لا تستطيع القائمة هنا قصّ الحبر من الصفحة."
+    }
+  ]
+}

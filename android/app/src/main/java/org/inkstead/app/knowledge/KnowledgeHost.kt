@@ -93,6 +93,8 @@ class KnowledgeLinkActivity : Activity() {
 
     private fun forward(intent: Intent?) {
         PendingLink.take(intent)
+        // A reminder's notification: the opened task gets the reminder's bar (flow 9, Notify A4).
+        org.inkstead.app.tasks.ArrivedReminder.take(intent)
         val main = Intent().setClassName(this, "org.inkstead.app.MainActivity")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         runCatching { startActivity(main) }
@@ -246,6 +248,6 @@ fun KnowledgePhoneTab(repository: InkRepository, today: Boolean) {
     if (today) {
         TodayScreen(repository, onOpenPath = { p, l -> KnowledgeNav.openPath(p, l) })
     } else {
-        TasksScreen(repository, onOpenPath = { p, l -> KnowledgeNav.openPath(p, l) })
+        TasksScreen(repository, onOpenPath = { p, l -> KnowledgeNav.openPath(p, l) }, sidebarViews = false)
     }
 }

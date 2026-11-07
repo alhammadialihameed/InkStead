@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -799,7 +801,7 @@ private fun AppFrameBody(
         )
     }
     // The library, or the open documents over it (with the open notebook transition between them).
-    val base: @Composable () -> Unit = {
+    val library: @Composable () -> Unit = {
         if (docShown && !workspace.workspace.isEmpty) {
             org.inkstead.app.workspace.WorkspaceScreen(
                 state = workspace,
@@ -840,6 +842,24 @@ private fun AppFrameBody(
             }
             preview?.let { item -> ImagePreview(repository, item, onDismiss = { preview = null }) }
             if (askPairing) PairingRequestDialog(repository, onDismiss = { askPairing = false })
+        }
+    }
+    // Flow 9 (Notify A4): a reminder opened its task; its bar sits over the note.
+    val base: @Composable () -> Unit = {
+        Box(Modifier.fillMaxSize()) {
+            library()
+            if (docShown) {
+                org.inkstead.app.tasks.ArrivedReminderBar(
+                    onTasks = {
+                        workspace.shown = false
+                        go(Place.Tasks)
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)
+                        .padding(top = 132.dp, start = InkTokens.Spacing.s4, end = InkTokens.Spacing.s4),
+                )
+            }
         }
     }
     // Settings and the screens opened from it or the sidebar cover the library and the open
@@ -1001,7 +1021,7 @@ private fun placeTitle(place: Place): String = when (place) {
     Place.Tags -> stringResource(R.string.tags)
     Place.VoiceNotes -> stringResource(R.string.voice_notes)
     Place.Study -> stringResource(R.string.study)
-    Place.Tasks -> stringResource(R.string.tasks)
+    Place.Tasks -> org.inkstead.app.tasks.TaskViews.current ?: stringResource(R.string.tasks)
     Place.Trash -> stringResource(R.string.trash)
     is Place.Knowledge -> org.inkstead.app.knowledge.knowledgePlaceTitle(place)
 }
