@@ -45,6 +45,8 @@ Everything to do with the pen: how ink gets on screen, which pens and tools exis
 | [PEN-28](#pen-28-calligraphy-pen-and-extra-brushes) | Calligraphy pen and extra brushes | M4 |
 | [PEN-29](#pen-29-mirrored-ink) | Mirrored ink | M4 |
 | [PEN-30](#pen-30-stroke-replay) | Stroke replay | M5 |
+| [PEN-31](#pen-31-finger-modifiers-while-writing) | Finger modifiers while writing | M10 |
+| [PEN-32](#pen-32-fill-within-lines) | Fill within lines | M10 |
 
 ---
 
@@ -1218,6 +1220,87 @@ On a 60 Hz display each latency target may be 8 ms higher.
 
 ---
 
+### PEN-31 Finger modifiers while writing
+
+**Goal:** change what the pen does without reaching for the toolbar. A finger held on the screen works like Shift or Alt on a keyboard: hold it and the pen switches to a second behavior, lift it and the pen goes back.
+**Milestone:** M10
+
+**Behavior**
+1. While the pen is on the glass or about to touch it, the user rests one finger anywhere on the page (not on a toolbar or panel). That finger is the modifier.
+2. A small chip appears next to the finger with the name of the second behavior ("Fill", "Straight line", "Whole stroke"), so it is clear what will happen. It fades out when the finger lifts.
+3. The default second behavior per tool:
+
+| Tool | Finger held |
+|---|---|
+| Highlighter | Fill within lines (PEN-32) |
+| Pen, pencil, calligraphy | Straight line, snapping to 15° steps |
+| Eraser | Whole stroke instead of precise (or the other way round, following PEN-10) |
+| Lasso | Add to the current selection |
+| Shape tools | Keep proportions (circle, square) |
+
+4. The finger may land just before the pen or while the pen is already drawing. Landing mid-stroke switches the behavior from that point (for Fill, the whole stroke becomes a fill).
+5. The finger must stay still: if it moves more than 10 pt it becomes a normal gesture (scroll, zoom) and the stroke ends as it was.
+
+**Settings:** finger modifiers: **on**. Per tool, the second behavior can be changed or turned off in Settings → Pen → Finger held. Synced (`gestures.fingerModifier.<tool>`).
+
+**Edge cases:**
+- Palm: a palm never counts (PEN-04). A touch with a contact area above the palm threshold is ignored, also as a modifier.
+- Finger drawing on (Q-PEN-12): finger modifiers are off, because a finger can't be both the pen and the modifier.
+- Two fingers held: reserved; in 1.0 only one finger counts.
+- PEN-05 already uses a held finger to switch off smart alignment while dragging a selection; that stays, it is the same idea.
+- Read mode (PAG-20): no modifiers.
+
+**Data:** nothing new on the page; the result is whatever the second behavior writes. Settings in the synced `settings` document (SYN-10).
+
+**Platform notes**
+- iPad: `UITouch.type` (`.pencil` vs `.direct`) on the same canvas view; the modifier touch is tracked next to the pencil touch.
+- Android: multi-pointer `MotionEvent` with `getToolType(i)` (`TOOL_TYPE_STYLUS` vs `TOOL_TYPE_FINGER`).
+- HarmonyOS: `TouchEvent.touches` with `sourceTool` (`Pen` vs `Finger`).
+- The rule "which behavior for which tool" lives in the core, so all three apps agree.
+
+**Done when:**
+- With a pen and one held finger, the second behavior starts in 98 of 100 attempts and never causes a scroll or zoom.
+- A resting palm never triggers a modifier on the reference tablets.
+
+---
+
+### PEN-32 Fill within lines
+
+**Goal:** color in a shape like in a coloring book. The highlighter paints a wide band, and the paint stays inside the lines on the side where you started.
+**Milestone:** M10
+
+**Behavior**
+1. The user picks the highlighter and holds one finger (PEN-31), or picks "Fill" in the highlighter's menu.
+2. The user puts the pen down inside an area bounded by ink (a cloud, a box, a hand-drawn circle) and moves it. The paint follows the pen as a wide brush, but stops at every line it meets: it fills the part of the brush that is on the starting side of the lines.
+3. Gaps in a line up to 2 mm count as closed, so a sketchy shape still holds the paint.
+4. If the pen starts outside any shape, the fill is bounded by the lines it meets and by nothing else (it paints around shapes, as in "outside the cloud").
+5. After pen-up the fill becomes one object under the ink. It can be selected with the lasso, recolored, moved with its shape and erased like a stroke.
+
+**Settings:** brush width for fill: **12 mm** (follows the highlighter width). Gap closing: **2 mm**, 0 to 5 mm.
+
+**Edge cases:**
+- Lines on another layer (PEN-20): only visible layers count as borders.
+- PDF pages: lines of the PDF itself count as borders too (rendered PDF content), so forms and diagrams can be colored.
+- Text boxes, images and stickers count as borders by their outline.
+- Moving or erasing the lines later doesn't reshape an existing fill in 1.0; the fill stays as drawn.
+- Very large pages and infinite canvas (PAG): only the area around the pen (the visible view plus a margin) is looked at.
+
+**Data:**
+- Fill object in `p-<ULID>.inkj`: `{ "type": "fill", "id": "f_01J…", "color": "#F2B8A8", "opacity": 0.6, "layer": "…", "paths": [[…]], "bbox": [...] }`. `paths` are closed outlines in points (with holes), drawn under the strokes of the same layer.
+- `p-<ULID>.svg` contains the fill as a path, so the page stays readable without Inkstead.
+- Sync: part of the page CRDT, like a stroke.
+
+**Platform notes**
+- All three: the core does the work. It draws the nearby borders into a mask, floods from the pen's starting point, intersects that with the brush sweep, and traces the result back to outlines. Same input, same fill on every platform.
+- The apps only pass pen samples and draw the outlines the core returns (wet fill on the wet-ink layer, PEN-01).
+
+**Done when:**
+- Filling inside a hand-drawn shape with gaps of up to 2 mm never leaks out (visual test set of 50 shapes).
+- The wet fill keeps up with the pen at 60 fps on a page with 2,000 strokes on the typical reference tablets.
+- The same strokes give the same fill on iPad, Android and HarmonyOS (outline comparison in the core).
+
+---
+
 ## Decisions
 
 **Q-PEN-1 One stroke geometry for all platforms, Android included?**
@@ -1268,3 +1351,10 @@ Decision: the reference and high-end tablets from [00-overview.md](00-overview.m
 
 **Q-PEN-15 Keep the set square and Eastern Arabic digits on the ruler in 1.0?**
 Decision: yes. Both are small to build and matter a lot to Dutch students and Arabic users.
+
+**Q-PEN-16 Which second behavior does a held finger give each tool?**
+Options: one fixed modifier for all tools (always "straight line"), or one per tool.
+Decision (proposed, settle in the design round): one per tool, as in PEN-31, and each one can be changed in Settings. The highlighter's "Fill within lines" is the main reason to have modifiers at all.
+
+**Q-PEN-17 Does a fill follow its lines when they move later?**
+Decision (proposed): not in 1.0. A fill is a plain object once drawn. Keeping it tied to its borders means storing which strokes made the border and refilling on every edit, which is slow on big pages and hard to merge in sync.

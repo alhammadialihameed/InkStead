@@ -39,7 +39,8 @@ Reference apps: Notability (audio synced to the pen, chat with notes, math and g
 | [AUD-18](#aud-18-math-recognition) | Math recognition | M5 |
 | [AUD-19](#aud-19-graphs) | Graphs | M5 |
 | [AUD-20](#aud-20-privacy-consent-and-ai-log) | Privacy, consent and AI log | M5 |
-| [Decisions](#decisions) | Q-AUD-1 to Q-AUD-11 | |
+| [AUD-21](#aud-21-live-math-on-the-page) | Live math on the page | M10 |
+| [Decisions](#decisions) | Q-AUD-1 to Q-AUD-12 | |
 
 ## Shared building blocks
 
@@ -961,7 +962,7 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
    - "Evaluate": for an expression without unknowns, for example `\frac{3}{4} + 2^5`.
    - "Solve": for an equation with one unknown. Linear and quadratic exactly; otherwise numerically (Newton and bisection), listing every solution found in a range.
    - "Graph": opens AUD-19 with the formula.
-5. Live mode (optional): write `=` after an expression and wait 1 second. The app writes the answer after the `=` in a light color, in your handwriting style (as Notability does). Tap to confirm.
+5. Live mode (optional): write `=` after an expression and wait 1 second. The app writes the answer after the `=` in a light color, in your handwriting style (as Notability does). Tap to confirm. With variables and answers that update, this grows into AUD-21.
 6. Supported in 1.0: numbers, + − × ÷, fractions, powers, roots, parentheses, sin, cos, tan, log, ln, π, e, absolute value, simple sums and integrals (recognized and rendered only, not evaluated).
 
 **Settings:**
@@ -1100,6 +1101,49 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
 
 ---
 
+### AUD-21 Live math on the page
+
+**Goal:** a page that calculates like a spreadsheet, in your own handwriting. You declare variables, write formulas that use them, and every answer updates when a value changes. No calculator next to your notes.
+**Milestone:** M10
+
+**Behavior**
+1. Live math is turned on per page (page menu → "Live math") or for the whole notebook. Once on, the page is read line by line as you write (AUD-12 and AUD-18).
+2. **Variables:** a line like `S = 1600` or `ISO = 150` declares a variable. The name gets a soft highlight, so you can see it was understood. Names are letters, words and subscripts (`t`, `ISO`, `t_1`).
+3. **Formulas:** a line ending in `=`, like `e = S / (t × n²) =`, gets its answer written after the `=` in a light color and a handwriting-like font, about 1 second after the pen lifts.
+4. Formulas can use variables from anywhere on the page, also from lines further down. The page works out the order, like a spreadsheet.
+5. **Changing a value:** erase and rewrite `p = 7` as `p = 11`, and every answer that depends on `p` updates. The changed variable and the updated answers flash once, and a small note says "p changed, 3 answers updated".
+6. Tap an answer to see how it was read (the formula as LaTeX), keep it as ink, copy it, or hide it.
+7. Without a variable the line works as AUD-18's live mode: `3/4 + 2^5 =` simply gets its answer.
+
+**Settings:**
+- Live math: **off**, per page or notebook.
+- Decimal places, angles and decimal separator: as AUD-18.
+- Answer color: **the page's accent blue**, or the pen color.
+
+**Edge cases:**
+- A variable used before it is declared, or not declared at all: the answer shows "?" and tapping it says which name is missing.
+- Two declarations of the same name: the lowest one on the page wins (reading order), and both are marked.
+- A loop (`a = b + 1`, `b = a + 1`): both answers show "Loop".
+- A misread value: tap the variable and correct it (the existing recognition correction, stored by stroke id), and everything recomputes.
+- Units (`1600 mm`) are out of scope for 1.0; the number is used and the unit is ignored.
+- Arabic notes: formulas are left to right, as in AUD-18. Eastern Arabic digits are read as digits.
+
+**Data:**
+- Nothing new in the strokes. The page stores only `liveMath: true` in its page settings.
+- Answers are computed, not stored: each device recomputes them from the recognized lines, which are already in the page's `.text.json` (with corrections by stroke id). Kept answers (step 6) become normal strokes.
+- `p-<ULID>.svg` includes the answers as text, so an export shows them.
+
+**Platform notes**
+- All three: reading the lines, the variable table, the order of evaluation and the answers live in the core (the parser and evaluator of AUD-18, plus a dependency graph per page). The apps draw the answers and the highlights.
+- Recognition quality depends on AUD-18's math model. Until that model ships, the platform text recognizer is used (Vision on iPad, ML Kit on Android Play); simple lines work, stacked fractions don't reliably.
+
+**Done when:**
+- After a value changes, all dependent answers on a page with 50 formulas update within 50 ms of the new value being read.
+- An answer appears within 1 second after the pen lifts on the typical reference tablets.
+- On a test set of 100 handwritten variable and formula lines, at least 90% give the right answer (with the math model).
+
+---
+
 ## Decisions
 
 **Q-AUD-1 Which audio format do we store: AAC in M4A or Opus?**
@@ -1142,3 +1186,7 @@ Decision: yes, opt-in. Transcription can use your own API key with any OpenAI-co
 **Q-AUD-11 Do we want "export recording as video" (page replay with sound)?**
 Useful for sharing with classmates, but per-platform video encoding takes work.
 Decision: after 1.0. In 1.0, export M4A plus transcript, and share the notebook itself with audio.
+
+**Q-AUD-12 Live math per page or per notebook?**
+Per page keeps every page on its own and is easy to explain. Per notebook lets a variable from page 1 be used on page 5.
+Decision (proposed, settle in the design round): variables count per page in 1.0; the switch can be turned on for a whole notebook, but each page still has its own variables.
