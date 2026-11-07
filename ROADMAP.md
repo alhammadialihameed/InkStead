@@ -4,6 +4,29 @@ Every feature in the [spec](docs/spec/00-overview.md) ships in 1.0. We get there
 
 Order inside a milestone: core first, then iPad, Android and HarmonyOS in parallel. A milestone is done when it works on iPad and Android. HarmonyOS lands in the same milestone or the next one.
 
+## Where we stand (8 November 2026)
+
+M0 to M4, M6 and M7 are done. In M2b, M5, M8 and M9 the code is mostly written; what keeps their items open is
+almost always one of three things:
+
+- **Accounts and keys** (only the owner can do these): Apple Developer team and iCloud container, App Store
+  Connect, OAuth client ids for Google Drive, Dropbox and OneDrive, the AppGallery account and its
+  `FILE_ACCESS_PERSIST` permission, the signed model list with `INKSTEAD_MODEL_MANIFEST_KEY` (speech, language,
+  embedding and speaker models), the GlitchTip server, the Inkstead Sync server with accounts and subscriptions,
+  and the privacy policy and store pages.
+- **Real devices**: pen latency and the 1 second sync target, two tablets on one note, HarmonyOS on any device,
+  phones, an e-ink tablet, a Mac, VoiceOver and TalkBack spoken through, crash reports and motion on devices.
+- **Code still to write before 1.0**: merge round 19's iPad branch (`m9/core-wire-ipad`); app lock's hidden
+  titles with the real core; dragging an image out of a note; saying the tool on iPad and HarmonyOS, "New content
+  from <device>" and the large toolbar label (accessibility); a math model on the device; ink from PDF exports
+  and OneNote sign-in (import); six-word pairing (needs a PAKE) and server storage (sync); headings from
+  handwriting, notebook settings and paper options (editor); the prototype settings the apps lack (pressure
+  curve, Sync Plus, automatic backup); the recent shelf and HarmonyOS tabs animations; folder sync over WebDAV,
+  Nextcloud Login Flow v2 and background backups on HarmonyOS.
+
+After that come the beta, M10 (fill, finger modifiers, live math; not started) and the release. M11, the desktop
+apps, comes after 1.0.
+
 ## M0: Foundation
 
 - [x] Repo layout, license (GPL-3.0-or-later for the apps and core, AGPL-3.0 for the sync server), CI
@@ -53,7 +76,9 @@ Comes early because everything after it has to fit the sync model.
 ## M3: PDF and EPUB
 
 - [x] Import PDFs, annotate with the pen, highlight, export
-- [x] Select and highlight PDF text; outline; extra margin
+- [x] Select, highlight, underline and strike out PDF text; the book's outline and your own; extra margin; your
+  own pages inserted between the PDF's pages (on Android and HarmonyOS; the iPad's underline, own outline and
+  inserted pages are on `m9/core-wire-ipad`, not merged yet)
 - [x] EPUB reader with highlights and notes
 - [x] Annotations stored as Markdown next to the file
 - [x] Excerpt pen: clip part of a PDF into a note with a link back to the source
@@ -101,7 +126,7 @@ panel is read-only.
 - [x] Templates with variables, daily notes
 - [x] KaTeX, Mermaid, highlighted code blocks, callouts, Pandoc columns
 - [x] Table and kanban views over notes
-- [x] Keep-style checklists, tasks with reminders
+- [x] Keep-style checklists, tasks with reminders, also on handwritten checkboxes
 - [x] todo.txt and calendar.txt with highlighting and their own views
 - [x] Slides from Markdown; presenter mode on an external display
 - [x] Planners with calendar data
@@ -109,9 +134,11 @@ panel is read-only.
 
 ## M7: Study
 
-- [ ] Flashcards in Markdown with spaced repetition
-- [ ] Make cards by selecting handwriting
-- [ ] Quizzes, study timer, focus mode
+- [x] Flashcards in Markdown with spaced repetition (FSRS, trained on the device), with a star per card
+- [x] Make cards by selecting handwriting
+- [x] Quizzes, study timer, focus mode
+
+Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tests but hasn't run on a device.
 
 ## M8: Backup, export and collaboration
 
@@ -152,7 +179,7 @@ panel is read-only.
   them). Still to do: sign-in through Microsoft Graph, ink recovered from PDF exports, and the native
   backups of Noteful and StarNote (no public format or samples). See
   [note-app-import.md](docs/formats/note-app-import.md). HarmonyOS screens not tested on a device.
-- [ ] Optional per-file encryption. Markdown notes, notebooks and folders on all three platforms: the age format, one
+- [x] Optional per-file encryption. Markdown notes, notebooks and folders on all three platforms: the age format, one
   password per library with an optional recovery code, auto-lock, unlocking with Face ID, Touch ID or a
   fingerprint, and sealed records so sync, version history, backups and search keep them encrypted. A backup can
   also be encrypted as a whole with the same password or the recovery code: content, file names and manifest, with
@@ -187,7 +214,7 @@ panel is read-only.
   authors, a mount); Android passes its unit tests and HarmonyOS its hypium tests, neither ran on a device.
   HarmonyOS draws other people's carets and selections in Markdown from API 14 on (the editor's text layout); on
   API 18 they follow the scroll, on API 14 to 17 only notes too short to scroll show them. Older versions keep the
-  list of lines. Still to do: joining over the LAN alone, and trying these on devices.
+  list of lines. Still to do: clicking it through on Android, and trying it on devices.
 - [ ] Inkstead Sync (hosted): accounts and subscriptions through the stores and the web, beta
 
 ## M9: Polish for 1.0
@@ -211,7 +238,7 @@ panel is read-only.
   builds and passes its tests but has not run on a device, and no real e-ink device has been tried. Sheets,
   dialogs, menus and pickers on Android and HarmonyOS take the token colors and the eye comfort tint from one
   place per app.
-- [ ] Folder colors, covers, pinned notes. A color and a symbol per folder, a cover per notebook (its first page,
+- [x] Folder colors, covers, pinned notes. A color and a symbol per folder, a cover per notebook (its first page,
   twelve built-in covers or a picture) and pins for notes, notebooks, files and folders, kept as keys of the
   library's manifest so they sync and leave the files alone ([library-format.md](docs/formats/library-format.md)).
   Pinned items come first in their folder and have their own section on the library home and in the sidebar. On
@@ -402,12 +429,18 @@ Steps:
   editor's page strip, insert group, tray objects, pen box panel, lasso bar with its menu, pages panel and Add
   page sheet as in the prototype. Round 4 (flow 3): the Markdown editor's title bar with the views on a track and
   Insert, the floating formatting bar in the prototype's groups, the link picker and Note info as in the
-  prototype. Left: the settings the prototype shows that the apps do not have yet, "Add the Welcome notebook
-  again", the hand and pen step (after UI-06), the empty library's quick actions and checklist and the import
-  sheet (flow 1), the editor's page headings, notebook info and paper options (flow 2), the Markdown template
-  gallery and table and kanban views (flow 3), the task picker, filters and reminders (flow 9), the PDF and ePub
-  reader (flow 4), the recording screens (flow 5), scanning (flow 10, the cameras themselves), and the HarmonyOS screens
-  on a device (see "Still open" in the [platform check](design/platform-check.md))
+  prototype. Rounds 5 to 19 compared every flow with an artifact again and closed most gaps: the PDF and ePub
+  readers (flow 4), recording, transcripts and search (flow 5), the empty library and the import sheet (flow 1),
+  Settings (flow 8), the hand and pen step and the tips (flow 11), sync's first run, Add a device and status (flow
+  7), study's statistics, session summary, quick mode and tape (flow 6), the editor's title bar, notebook info,
+  find and pen box (flow 2), the Markdown template gallery, table and kanban views (flow 3), the task picker,
+  filters, saved views and reminders (flow 9), scanning and the background search queue (flow 10), and in round 19
+  (merged on Android and HarmonyOS; the iPad's part waits on `m9/core-wire-ipad`) the core's flashcard star, dates and Correct on handwritten tasks, "Add the Welcome notebook again", your own PDF
+  outline and inserted pages, underline and strikethrough, and "Last change from …". Left: the settings the
+  prototype shows that the apps do not have yet (pressure curve, Sync Plus, automatic backup), six-word pairing and
+  server storage (flow 7), import options and OneNote sign-in (flow 1), headings from handwriting, notebook
+  settings and paper options (flow 2), the cameras themselves (flow 10), and the HarmonyOS screens on a device
+  (see "Still open" in the [platform check](design/platform-check.md))
 - [ ] Release
 
 ## After 1.0
