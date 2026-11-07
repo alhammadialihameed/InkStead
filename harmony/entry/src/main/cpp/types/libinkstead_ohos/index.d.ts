@@ -128,6 +128,8 @@ export interface InkLibrary {
   moveItem(path: string, newParent: string): LibraryItem;
   /** Copies the file; unique name on a clash. */
   importFile(sourcePath: string, parent: string): LibraryItem;
+  /** "Add the Welcome notebook again": the bundled `inkstead-sample` JSON becomes a notebook in `parent`, with fresh ids and a free name. */
+  addSampleNotebook(parent: string, sampleJson: string): LibraryItem;
   trashItem(path: string): TrashEntry;
   listTrash(): TrashEntry[];
   /** Back to the original folder, or the root when that is gone. */

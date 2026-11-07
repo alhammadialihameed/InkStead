@@ -19,6 +19,26 @@
     {
       "name": "study_star_off",
       "value": "Ster weggehaald"
+    },
+    {
+      "name": "settings_welcome_notebook",
+      "value": "Welkomstnotitieboek opnieuw toevoegen"
+    },
+    {
+      "name": "settings_welcome_notebook_detail",
+      "value": "Een nieuwe kopie naast je notitieboeken. Het boek dat je al hebt blijft zoals het is."
+    },
+    {
+      "name": "settings_welcome_notebook_added",
+      "value": "‘%s’ staat in je bibliotheek"
+    },
+    {
+      "name": "settings_welcome_notebook_failed",
+      "value": "Het welkomstnotitieboek kon niet worden toegevoegd"
+    },
+    {
+      "name": "syn_welcome_notebook",
+      "value": "voorbeeld, begin, welkom, notitieboek, start"
     }
   ]
 }

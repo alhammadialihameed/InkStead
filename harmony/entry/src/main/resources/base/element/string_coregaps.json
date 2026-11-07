@@ -19,6 +19,26 @@
     {
       "name": "study_star_off",
       "value": "Star taken off"
+    },
+    {
+      "name": "settings_welcome_notebook",
+      "value": "Add the Welcome notebook again"
+    },
+    {
+      "name": "settings_welcome_notebook_detail",
+      "value": "A new copy next to your notebooks. The one you have stays as it is."
+    },
+    {
+      "name": "settings_welcome_notebook_added",
+      "value": "“%s” is in your library"
+    },
+    {
+      "name": "settings_welcome_notebook_failed",
+      "value": "The Welcome notebook could not be added"
+    },
+    {
+      "name": "syn_welcome_notebook",
+      "value": "sample, example, starter, welcome, notebook"
     }
   ]
 }

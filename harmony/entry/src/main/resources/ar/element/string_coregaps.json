@@ -19,6 +19,26 @@
     {
       "name": "study_star_off",
       "value": "أُزيلت النجمة"
+    },
+    {
+      "name": "settings_welcome_notebook",
+      "value": "أضف دفتر الترحيب مرة أخرى"
+    },
+    {
+      "name": "settings_welcome_notebook_detail",
+      "value": "نسخة جديدة بجانب دفاترك. يبقى الدفتر الذي لديك كما هو."
+    },
+    {
+      "name": "settings_welcome_notebook_added",
+      "value": "«%s» الآن في مكتبتك"
+    },
+    {
+      "name": "settings_welcome_notebook_failed",
+      "value": "تعذّرت إضافة دفتر الترحيب"
+    },
+    {
+      "name": "syn_welcome_notebook",
+      "value": "عينة، مثال، بداية، ترحيب، دفتر"
     }
   ]
 }

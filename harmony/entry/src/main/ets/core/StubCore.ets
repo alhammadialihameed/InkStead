@@ -2978,6 +2978,11 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     return this.tree.move(path, newParent);
   }
 
+  /** The stub has no sample files to adopt; Settings offers this only with the core. */
+  addSampleNotebook(parent: string, sampleJson: string): LibraryItem {
+    throw new Error('The Welcome notebook needs the core');
+  }
+
   importFile(sourcePath: string, parent: string): LibraryItem {
     const name = baseName(sourcePath);
     const lower = name.toLowerCase();
