@@ -12,8 +12,10 @@ enum ReaderTool: Equatable, Hashable {
     case select
     case pen(InkTool)
     case eraser
-    /// DOC-10: drag a rectangle to clip into a note.
+    /// DOC-10: draw a loop around a part to clip into a note (Margin A3).
     case excerpt
+    /// Circle ink on the page to select it, then drag it (flow 4, Read A1).
+    case lasso
 
     var drawsInk: Bool {
         if case .pen = self { return true }
@@ -42,6 +44,46 @@ struct ExcerptArea: Identifiable, Equatable {
     let id = UUID()
     var page: Int
     var rect: CGRect
+    /// The loop the pen drew around it (Margin A3), in visible page space;
+    /// empty when the area came from a text selection.
+    var loop: [CGPoint] = []
+    /// Shown as a menu by the loop rather than as a sheet.
+    var fromPen: Bool { !loop.isEmpty }
+}
+
+/// The loop of the Excerpt Pen and the lasso: what it closes around.
+enum PenLoop {
+    /// The loop's bounding box, nil when it is too small to mean anything.
+    static func bounds(_ points: [CGPoint], minimum: CGFloat = 8) -> CGRect? {
+        guard points.count >= 4 else { return nil }
+        let xs = points.map(\.x), ys = points.map(\.y)
+        guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max(),
+              maxX - minX >= minimum, maxY - minY >= minimum else { return nil }
+        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+    }
+
+    /// The loop as a closed path.
+    static func path(_ points: [CGPoint]) -> CGPath {
+        let path = CGMutablePath()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        for point in points.dropFirst() { path.addLine(to: point) }
+        path.closeSubpath()
+        return path
+    }
+
+    /// The flat x, y list the core's lasso takes.
+    static func polygon(_ points: [CGPoint]) -> [Float] {
+        points.flatMap { [Float($0.x), Float($0.y)] }
+    }
+}
+
+/// Strokes picked with the lasso on one page.
+struct LassoSelection: Equatable {
+    var page: Int
+    var ids: [String]
+    /// Their bounds in visible page space.
+    var bounds: CGRect
 }
 
 /// What the PDF view shows; the model calls it to move and repaint.
@@ -79,6 +121,8 @@ final class PDFReaderModel {
         didSet {
             guard tool != oldValue else { return }
             if tool != .select { textSelection = nil; display?.clearTextSelection() }
+            if tool != .lasso, lassoSelection != nil { lassoSelection = nil; display?.refreshOverlays(pages: nil) }
+            if tool != .excerpt, excerptArea?.fromPen == true { excerptArea = nil; excerptFrame = nil }
             if case .pen(let pen) = tool { lastPen = pen }
             display?.applyToolMode()
         }
@@ -104,6 +148,17 @@ final class PDFReaderModel {
     var textSelection: PDFTextSelection?
     var activeHighlight: DocHighlight?
     var excerptArea: ExcerptArea?
+    /// Strokes the lasso holds: their page, ids and bounds in visible page space.
+    var lassoSelection: LassoSelection?
+    /// The share of the page while its edge is being pulled (Margin A2).
+    var marginPull: Double?
+    var showsMarginSheet = false
+    /// Where the excerpt loop sits on screen, for the excerpt menu (Margin A3).
+    var excerptFrame: CGRect?
+    /// The toast offers to show the excerpt collection (Margin A4).
+    var toastShowsCollection = false
+    /// Goes up when an excerpt lands in a note, so an open collection reads again.
+    private(set) var excerptRevision = 0
 
     var searchQuery = ""
     private(set) var searchHits: [DocSearchHit] = []
@@ -389,6 +444,7 @@ final class PDFReaderModel {
     /// Unlimited undo per document within the session (DOC-02).
     func undo() {
         guard let page = inkHistory.popLast(), let ink = inkPages[page] else { return updateUndoState() }
+        lassoSelection = nil
         _ = try? ink.undo()
         redoHistory.append(page)
         updateUndoState()
@@ -398,6 +454,7 @@ final class PDFReaderModel {
 
     func redo() {
         guard let page = redoHistory.popLast(), let ink = inkPages[page] else { return updateUndoState() }
+        lassoSelection = nil
         _ = try? ink.redo()
         inkHistory.append(page)
         updateUndoState()
@@ -600,6 +657,27 @@ final class PDFReaderModel {
         toast = share == nil ? L10n.tr("Margin removed") : L10n.tr("Margin added")
     }
 
+    /// The margin of a page as a share of its width.
+    func marginShare(_ page: Int) -> Double {
+        let width = pageWidth(page)
+        return width > 0 ? Double(margin(page) / width) : 0
+    }
+
+    /// The page edge was let go (Margin A2): a margin of that width on every
+    /// page, or none when it was pulled back under a tenth of the page.
+    func finishMarginPull(_ share: Double) {
+        marginPull = nil
+        if let kept = MarginPull.committed(share) {
+            UserDefaults.standard.set(kept, forKey: "margin.share")
+            setMargin(share: kept, pages: Array(0..<pageCount))
+            toast = L10n.tr("Margin added on every page")
+        } else if (0..<pageCount).contains(where: { margin($0) > 0 }) {
+            setMargin(share: nil, pages: Array(0..<pageCount))
+        } else {
+            display?.reloadLayout()
+        }
+    }
+
     private func pageWidth(_ page: Int) -> CGFloat {
         guard let pdfPage = pdf.page(at: page) else { return Units.a4.width }
         return pageSpace(pdfPage).visibleSize.width
@@ -672,6 +750,7 @@ final class PDFReaderModel {
         guard let png = excerptImage(area) else { return nil }
         do {
             let result = try backend.excerpt(page: area.page, rect: area.rect, png: png, notePath: notePath)
+            excerptRevision += 1
             scheduleSave()
             return result
         } catch {
@@ -701,7 +780,74 @@ final class PDFReaderModel {
         let link = sourceLink(page: area.page)
         item["public.utf8-plain-text"] = text.isEmpty ? link : "\(text)\n\(link)"
         UIPasteboard.general.items = [item]
-        toast = L10n.tr("Copied with a link to p. \(area.page + 1)")
+        toast = L10n.tr("Copied as an image with a link to p. \(area.page + 1)")
+    }
+
+    /// The collection note next to the PDF when it exists, without making one.
+    func existingCollectionPath() -> String? {
+        let candidate = LibraryPath.join(LibraryPath.parent(path), L10n.tr("Excerpts - \(LibraryPath.stem(path))") + ".md")
+        return (try? library.item(candidate)) != nil ? candidate : nil
+    }
+
+    /// The excerpts a collection note holds (Margin A4).
+    func collection(at notePath: String) -> ExcerptCollection {
+        guard let note = try? library.openNote(notePath) else { return ExcerptCollection(entries: []) }
+        return ExcerptCollection(markdown: note.text())
+    }
+
+    /// "Quote" when the loop caught text, else "Excerpt": the label by the
+    /// link in the excerpt menu.
+    func excerptLabel(_ area: ExcerptArea) -> String {
+        excerptText(area).isEmpty ? L10n.tr("Excerpt") : L10n.tr("Quote")
+    }
+
+    // MARK: Lasso (flow 4, Read A1)
+
+    /// Picks the strokes inside a loop on a page.
+    func lasso(page: Int, loop: [CGPoint]) {
+        guard let ink = inkPage(page) else { return }
+        let ids = (try? ink.selectLasso(polygon: PenLoop.polygon(loop))) ?? []
+        guard !ids.isEmpty else {
+            lassoSelection = nil
+            toast = L10n.tr("Nothing of your ink inside the loop. Text is selected with the pen off.")
+            return
+        }
+        let strokes = strokes(onPage: page).filter { ids.contains($0.id) }
+        let bounds = strokes.map(\.bbox).reduce(CGRect.null) { $0.union($1) }
+        lassoSelection = LassoSelection(page: page, ids: ids, bounds: bounds)
+        toast = L10n.tr("\(ids.count) strokes selected. Moving them works as in notebooks.")
+    }
+
+    /// Moves the lasso's strokes; returns the change for the page's layer.
+    func moveLasso(by offset: CGSize) -> InkPageChange? {
+        guard let selection = lassoSelection, offset != .zero, let ink = inkPage(selection.page) else { return nil }
+        do {
+            let change = try ink.transform(ids: selection.ids, by: CGAffineTransform(translationX: offset.width, y: offset.height))
+            recordEdit(on: selection.page)
+            let moved = change.added.map(\.id)
+            lassoSelection = LassoSelection(
+                page: selection.page, ids: moved.isEmpty ? selection.ids : moved,
+                bounds: selection.bounds.offsetBy(dx: offset.width, dy: offset.height)
+            )
+            return change
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// Deletes the lasso's strokes.
+    func deleteLasso() -> InkPageChange? {
+        guard let selection = lassoSelection, let ink = inkPage(selection.page) else { return nil }
+        do {
+            let change = try ink.delete(ids: selection.ids)
+            recordEdit(on: selection.page)
+            lassoSelection = nil
+            return change
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
     }
 
     // MARK: Bookmarks (DOC-04, flow 4 Read A1 and Nav A1)
@@ -852,6 +998,22 @@ final class PDFReaderModel {
 final class MarginTable: @unchecked Sendable {
     private let lock = NSLock()
     private var widths: [Int: CGFloat] = [:]
+    /// Each page object's index. PDFKit answers `index(for:)` with 0 for
+    /// every page while it lays a document out again, which left all pages
+    /// but the first without their margin after "All pages".
+    private var indexes: [ObjectIdentifier: Int] = [:]
+
+    func index(of page: ObjectIdentifier) -> Int? {
+        lock.lock()
+        defer { lock.unlock() }
+        return indexes[page]
+    }
+
+    func setIndexes(_ all: [ObjectIdentifier: Int]) {
+        lock.lock()
+        indexes = all
+        lock.unlock()
+    }
 
     func width(_ page: Int) -> CGFloat {
         lock.lock()
@@ -882,6 +1044,11 @@ final class MarginPDFPage: PDFPage {
 
     /// Connects a document to the margins its pages read.
     static func register(_ table: MarginTable, for document: PDFDocument) {
+        var indexes: [ObjectIdentifier: Int] = [:]
+        for index in 0..<document.pageCount {
+            if let page = document.page(at: index) { indexes[ObjectIdentifier(page)] = index }
+        }
+        table.setIndexes(indexes)
         lock.lock()
         tables[ObjectIdentifier(document)] = table
         lock.unlock()
@@ -921,6 +1088,7 @@ final class MarginPDFPage: PDFPage {
         let table = Self.tables[ObjectIdentifier(document)]
         Self.lock.unlock()
         guard let table else { return 0 }
+        if let index = table.index(of: ObjectIdentifier(self)) { return table.width(index) }
         // While PDFKit is still setting pages up, `index(for:)` answers 0 for
         // other pages too, which gave them the first page's margin.
         let index = document.index(for: self)

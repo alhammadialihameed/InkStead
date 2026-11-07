@@ -112,7 +112,55 @@ enum DocumentUnits {
     /// DOC-05: capped at 2,000 points on very large pages.
     static let maxMargin: CGFloat = 2000
 
+    /// A share as "33 %", the way the flow 4 boards write it, in the
+    /// in-app language's digits.
+    static func percentLabel(_ share: Double) -> String {
+        L10n.number(Int((share * 100).rounded())) + " %"
+    }
+
     static func marginWidth(share: Double, pageWidth: CGFloat) -> CGFloat {
         min(maxMargin, (pageWidth * CGFloat(share)).rounded())
+    }
+}
+
+/// Pulling the page edge for a margin (flow 4, Margin A2): the width
+/// follows the finger, as a share of the page, and on release it is kept
+/// when it is at least a tenth of the page.
+enum MarginPull {
+    /// The widest pull: a little over half the page.
+    static let maxShare = 0.55
+    /// Narrower than this on release: no margin.
+    static let minShare = 0.1
+    /// Widths land on steps of a sixtieth of the page (10 points on a
+    /// 600-point page).
+    static let steps = 60.0
+
+    /// The share while dragging: where it started plus how far the finger
+    /// moved, measured against the page's width on screen.
+    static func share(start: Double, translation: CGFloat, pageWidthOnScreen: CGFloat) -> Double {
+        guard pageWidthOnScreen > 0 else { return start }
+        return min(max(0, start + Double(translation / pageWidthOnScreen)), maxShare)
+    }
+
+    /// The share kept on release, nil when the margin goes (or never came).
+    static func committed(_ share: Double) -> Double? {
+        let stepped = (share * steps).rounded() / steps
+        return stepped >= minShare - 0.000_1 ? stepped : nil
+    }
+
+    /// "Margin 40 %": the share as a whole percentage.
+    static func percent(_ share: Double) -> Int {
+        Int((share * 100).rounded())
+    }
+
+    /// "40 %", in the in-app language's digits.
+    static func label(_ share: Double) -> String {
+        DocumentUnits.percentLabel(share)
+    }
+
+    /// Whether letting go now keeps a margin ("Release to add") or not
+    /// ("Pull further").
+    static func willAdd(_ share: Double) -> Bool {
+        committed(share) != nil
     }
 }

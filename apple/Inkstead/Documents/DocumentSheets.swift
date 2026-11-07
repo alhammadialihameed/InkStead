@@ -497,7 +497,7 @@ struct MarginSheet: View {
                 } header: {
                     Text("Apply to")
                 } footer: {
-                    Text("The PDF file is not changed.")
+                    Text("The PDF file is not changed. You can also pull the handle on the page edge.")
                 }
                 Section {
                     Button("Add margin") {

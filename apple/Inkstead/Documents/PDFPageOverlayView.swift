@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import PDFKit
+import SwiftUI
 import UIKit
 
 /// Our layer over one PDF page: highlights (drawn by us, never as PDF
@@ -31,6 +32,8 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
     private let wetLayer = CAShapeLayer()
     private let trailLayer = CAShapeLayer()
     private let excerptLayer = CAShapeLayer()
+    /// The dashed box around the strokes the lasso holds.
+    private let lassoBoxLayer = CAShapeLayer()
 
     private var strokeLayers: [String: CAShapeLayer] = [:]
     private var highlights: [DocHighlight] = []
@@ -47,7 +50,11 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
     private var startTime: TimeInterval = 0
     private var samples: [InkSample] = []
     private var strokeStyle = InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 1.4)
-    private var excerptStart: CGPoint?
+    /// The loop the Excerpt Pen or the lasso is drawing, in visible page space.
+    private var loop: [CGPoint] = []
+    /// Where a drag of the lasso's strokes started, in visible page space.
+    private var moveStart: CGPoint?
+    private var moveOffset: CGSize = .zero
 
     init(model: PDFReaderModel, pdfView: PDFView, page: PDFPage) {
         self.model = model
@@ -73,7 +80,7 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         content.anchorPoint = .zero
         content.position = .zero
         layer.addSublayer(content)
-        for sublayer in [highlightLayer, hitLayer, focusLayer, markerLayer, inkLayer, wetLayer, trailLayer, excerptLayer] as [CALayer] {
+        for sublayer in [highlightLayer, hitLayer, focusLayer, markerLayer, inkLayer, wetLayer, trailLayer, excerptLayer, lassoBoxLayer] as [CALayer] {
             sublayer.anchorPoint = .zero
             sublayer.position = .zero
             sublayer.actions = ["contents": NSNull(), "path": NSNull(), "sublayers": NSNull(), "hidden": NSNull()]
@@ -82,18 +89,30 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         // Highlights sit behind the text (multiply), like a marker on paper.
         highlightLayer.compositingFilter = "multiplyBlendMode"
         highlightLayer.fillRule = .nonZero
-        hitLayer.fillColor = UIColor.systemOrange.withAlphaComponent(0.28).cgColor
-        focusLayer.fillColor = nil
-        focusLayer.strokeColor = UIColor.systemOrange.cgColor
-        focusLayer.lineWidth = 1.5
+        // Search hits on the highlighter's yellow, the one in view deeper and
+        // outlined (flow 4, Nav A3).
+        let yellow = UIColor(Tokens.Ink.hlYellow)
+        hitLayer.fillColor = yellow.withAlphaComponent(0.45).cgColor
+        hitLayer.compositingFilter = "multiplyBlendMode"
+        focusLayer.fillColor = yellow.withAlphaComponent(0.9).cgColor
+        focusLayer.compositingFilter = "multiplyBlendMode"
+        focusLayer.strokeColor = UIColor(red: 0.85, green: 0.64, blue: 0.0, alpha: 1).cgColor
+        focusLayer.lineWidth = 1
         trailLayer.fillColor = nil
         trailLayer.strokeColor = UIColor.systemGray.withAlphaComponent(0.35).cgColor
         trailLayer.lineCap = .round
         trailLayer.lineJoin = .round
-        excerptLayer.fillColor = UIColor.tintColor.withAlphaComponent(0.08).cgColor
-        excerptLayer.strokeColor = UIColor.tintColor.cgColor
-        excerptLayer.lineWidth = 1.5
+        // The loop of Margin A3: a dashed line in the accent over a faint wash.
+        let accent = PDFReaderContainer.accent
+        excerptLayer.fillColor = accent.withAlphaComponent(0.06).cgColor
+        excerptLayer.strokeColor = accent.cgColor
+        excerptLayer.lineWidth = 2
         excerptLayer.lineDashPattern = [6, 5]
+        excerptLayer.lineJoin = .round
+        lassoBoxLayer.fillColor = accent.withAlphaComponent(0.06).cgColor
+        lassoBoxLayer.strokeColor = accent.cgColor
+        lassoBoxLayer.lineWidth = 1.5
+        lassoBoxLayer.lineDashPattern = [6, 5]
         wetLayer.fillRule = .nonZero
 
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
@@ -146,7 +165,7 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         let contentsScale = min(max(screen, screen * scale * max(abs(toLocal.a), 0.01)), 24)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for sublayer in [highlightLayer, hitLayer, focusLayer, wetLayer, trailLayer, excerptLayer] {
+        for sublayer in [highlightLayer, hitLayer, focusLayer, wetLayer, trailLayer, excerptLayer, lassoBoxLayer] {
             sublayer.contentsScale = contentsScale
         }
         for stroke in strokeLayers.values { stroke.contentsScale = contentsScale }
@@ -181,7 +200,14 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         let focusPath = CGMutablePath()
         for rect in focused?.rects ?? [] { focusPath.addRect(rect.insetBy(dx: -2, dy: -2)) }
         focusLayer.path = focusPath
-        if model.excerptArea?.page != pageIndex, activeTouch == nil { excerptLayer.path = nil }
+        if activeTouch == nil {
+            if let area = model.excerptArea, area.page == pageIndex, area.fromPen {
+                excerptLayer.path = PenLoop.path(area.loop)
+            } else if model.excerptArea?.page != pageIndex || model.excerptArea?.fromPen == false {
+                excerptLayer.path = nil
+            }
+        }
+        updateLassoBox()
         CATransaction.commit()
 
         loadInk()
@@ -238,6 +264,7 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         if model.tool != .excerpt {
             excerptLayer.path = nil
         }
+        updateLassoBox()
         if model.tool != .select {
             for view in fieldViews { view.endEditing(true) }
         }
@@ -395,7 +422,8 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
     private func accepts(_ touch: UITouch) -> Bool {
         switch model.tool {
         case .select: return false
-        case .excerpt: return true
+        // The loops take a finger too; the page holds still while they draw.
+        case .excerpt, .lasso: return true
         case .pen, .eraser: return touch.type == .pencil || (touch.type == .direct && model.fingerDraws)
         }
     }
@@ -419,8 +447,18 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
             trailLayer.lineWidth = CGFloat(model.eraserRadius) * 2
             updateTrail()
         case .excerpt:
-            excerptStart = visible(touch)
+            loop = [visible(touch)]
             model.excerptArea = nil
+        case .lasso:
+            let point = visible(touch)
+            if let selection = model.lassoSelection, selection.page == pageIndex,
+               selection.bounds.insetBy(dx: -12, dy: -12).contains(point) {
+                moveStart = point
+                moveOffset = .zero
+            } else {
+                if model.lassoSelection != nil { model.lassoSelection = nil; updateLassoBox() }
+                loop = [point]
+            }
         case .select:
             break
         }
@@ -439,7 +477,17 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         case .eraser:
             updateTrail()
         case .excerpt:
-            updateExcerpt(to: visible(touch))
+            loop.append(visible(touch))
+            updateLoop()
+        case .lasso:
+            if let start = moveStart {
+                let point = visible(touch)
+                moveOffset = CGSize(width: point.x - start.x, height: point.y - start.y)
+                previewMove()
+            } else {
+                loop.append(visible(touch))
+                updateLoop()
+            }
         case .select:
             break
         }
@@ -462,7 +510,10 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         }
         activeTouch = nil
         samples = []
-        excerptStart = nil
+        loop = []
+        moveStart = nil
+        moveOffset = .zero
+        previewMove()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         wetLayer.path = nil
@@ -486,16 +537,35 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
             apply(model.erase(page: pageIndex, path: points))
             trailLayer.path = nil
         case .excerpt:
-            if let start = excerptStart {
-                let rect = CGRect(x: min(start.x, point.x), y: min(start.y, point.y), width: abs(point.x - start.x), height: abs(point.y - start.y))
-                if rect.width >= 8, rect.height >= 8 {
-                    excerptLayer.path = CGPath(rect: rect, transform: nil)
-                    model.excerptArea = ExcerptArea(page: pageIndex, rect: rect)
-                } else {
-                    excerptLayer.path = nil
-                }
+            loop.append(point)
+            if let rect = PenLoop.bounds(loop) {
+                excerptLayer.path = PenLoop.path(loop)
+                model.excerptFrame = screenFrame(of: rect)
+                model.excerptArea = ExcerptArea(page: pageIndex, rect: rect, loop: loop)
+            } else {
+                excerptLayer.path = nil
+                model.toast = L10n.tr("Draw a loop around what you want to clip")
             }
-            excerptStart = nil
+            loop = []
+        case .lasso:
+            if moveStart != nil {
+                let offset = moveOffset
+                moveStart = nil
+                moveOffset = .zero
+                previewMove()
+                if let change = model.moveLasso(by: offset) { apply(change) }
+                updateLassoBox()
+            } else {
+                loop.append(point)
+                excerptLayer.path = nil
+                if PenLoop.bounds(loop, minimum: 4) != nil {
+                    model.lasso(page: pageIndex, loop: loop)
+                } else {
+                    model.lassoSelection = nil
+                }
+                loop = []
+                updateLassoBox()
+            }
         case .select:
             break
         }
@@ -561,13 +631,48 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         CATransaction.commit()
     }
 
-    private func updateExcerpt(to point: CGPoint) {
-        guard let start = excerptStart else { return }
-        let rect = CGRect(x: min(start.x, point.x), y: min(start.y, point.y), width: abs(point.x - start.x), height: abs(point.y - start.y))
+    /// The loop so far, open until the pen lifts.
+    private func updateLoop() {
+        let path = CGMutablePath()
+        if let first = loop.first {
+            path.move(to: first)
+            for point in loop.dropFirst() { path.addLine(to: point) }
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        excerptLayer.path = CGPath(rect: rect, transform: nil)
+        excerptLayer.path = path
         CATransaction.commit()
+    }
+
+    /// The dashed box around the lasso's strokes on this page.
+    private func updateLassoBox() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if model.tool == .lasso, let selection = model.lassoSelection, selection.page == pageIndex, !selection.bounds.isNull {
+            let box = selection.bounds.insetBy(dx: -6, dy: -6).offsetBy(dx: moveOffset.width, dy: moveOffset.height)
+            lassoBoxLayer.path = CGPath(roundedRect: box, cornerWidth: 4, cornerHeight: 4, transform: nil)
+        } else {
+            lassoBoxLayer.path = nil
+        }
+        CATransaction.commit()
+    }
+
+    /// The lasso's strokes follow the finger until it lifts.
+    private func previewMove() {
+        let ids = model.lassoSelection?.ids ?? []
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let shift = CGAffineTransform(translationX: moveOffset.width, y: moveOffset.height)
+        for id in ids { strokeLayers[id]?.setAffineTransform(shift) }
+        CATransaction.commit()
+        updateLassoBox()
+    }
+
+    /// A rectangle in visible page space, in the coordinates of the view
+    /// that holds the PDF view (where the reader's menus are placed).
+    private func screenFrame(of rect: CGRect) -> CGRect? {
+        guard let host = pdfView?.superview else { return nil }
+        return convert(rect.applying(toLocal), to: host)
     }
 }
 
