@@ -329,6 +329,22 @@ and the arriving reminder compared for the first time.
 | Date and reminder picker (flow 9, Reminder A1) | A sheet with a date. | A popover at the date (a sheet on HarmonyOS): the month, Today / Tomorrow / the day after / Next week, Remind me (None, 9:00, 13:00, 18:00, Other), Repeat (Never, Daily, Weekly, Monthly, Custom), Priority, Clear and Done, and the line as it will be written to the file. |
 | Arriving reminder (flow 9, Notify A1, A2, A4) | A plain notification; on the iPad Done or Later closed the app. | Done and Later (In 10 minutes, In 1 hour, Tomorrow 9:00) write into the file (iPad and Android); several missed come as one "N missed reminders" with All later and Open Tasks (iPad with Done per task); opening lands on the line with "Reminder, today 16:00 · Opened at the task on line 9" and Done, Later and Tasks; with notifications off, Tasks says so with Open Settings. HarmonyOS has a New task button and Main's wording for its banner and missed card. |
 
+## Made the same in round 16 (flow 10 and search)
+
+Scanning existed in no app, so flow 10 is built here for the first time from its prototype (Main, with the
+Capture, Review, Save and Result boards for detail). The same round gave all three apps a background queue that
+reads handwriting for search.
+
+| Area | Was | Now |
+|---|---|---|
+| Starting a scan (flow 10) | No scanning. | New › Scan in the library (into the open folder) and Scan in a notebook's Add page / Insert (Capture A3), where the device can scan. |
+| Capture (flow 10, Capture A1, A4) | — | The system scanner where there is one: VisionKit on the iPad, the ML Kit document scanner on Android's Play build (falling back to Inkstead's camera when its module can't be had), the system DocScan on HarmonyOS. Inkstead's own camera (Capture A4: manual capture, flash, filter, grid, "Page N", "Review N") on Android's F-Droid build, which stays free of Google code. |
+| Review (flow 10, Main, Review A1) | — | "Review scan" with "N pages · New PDF in <folder>", Add pages and "Save N pages"; the page strip with "Drag to reorder" (and Move up / Move down for screen readers); four crop corners with perspective correction and "Whole photo" / "Find edges" as non-drag ways; Rotate, Original / Greyscale / Black and white, Use for all pages, Retake, Delete and a discard check. |
+| Save as (flow 10, Save A1–A3) | — | "Save scan" with New PDF (through the core's import), Notebook pages (each scan a locked picture to write on, in a new notebook or before/after a page of the open one) and Note attachment (`![[file.pdf]]` added to the note); name, folder, the path line, Recognize text with an estimate; the button names the choice. |
+| Result (flow 10, Result A1–A3) | — | The PDF opens with "Saved to <folder> as <name>.pdf"; recognition runs through the core's OCR with "Recognizing text · page N of M"; the words are then found by search and selectable; any PDF without a text layer offers "This looks like a scan. Recognize text?" with Not now and Recognize. |
+| Camera access off (flow 10, Result A4) | — | A screen with Open Settings and "Import a photo or PDF instead" (iPad and Android; HarmonyOS's system scanner asks for the camera itself). |
+| Handwriting search (flow 5) | Handwriting was found only on pages read when their notebook was open. | A queue reads every notebook's unread pages in the background, open notebooks first, one page at a time; it pauses while writing or recording, in Low Power Mode / Battery Saver and when the device is hot, and skips locked notebooks. Search's "N pages are still being recognized" counts down with the reason when paused, and results fill in. Android's Play build and HarmonyOS; iPad. |
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -434,8 +450,7 @@ one can take them flow by flow.
 - **Recording and search** (flow 5): the transcript with real words is unseen until the signed model list is
   published (the `speech-models` release returns 404, so no model can be downloaded), so the spoken search marks,
   "Said at" with passages and the transcript flags are checked by unit tests only; global search finds handwriting
-  only on pages that were read (the iPad reads a notebook's pages when its find bar opens; a background queue for
-  the whole library is not built); Android boxes a word only when the core can give it its own strokes, which ML
+  once the background queue has read the page (see the queue below); Android boxes a word only when the core can give it its own strokes, which ML
   Kit's whole-page reading rarely allows; Android shows the "waiting for a speech model" card beside a finished
   transcript while a job is queued; HarmonyOS has no find bar, ink hits or "Said at", and none of its new player,
   panel or dialog was seen on a device.
@@ -448,6 +463,15 @@ one can take them flow by flow.
   ("Figure 4.3"); ink notes beside ePub text (ePub A4) need the core; HarmonyOS has no page-edge pull (its pages
   share one canvas) and none of its new reader screens were seen on a device; the iPad ePub outer margin is
   narrower than the board's, because Readium uses one gutter for the margin and the column gap.
-- **Scan** (flow 10): no app can scan paper yet (New › Scan, the camera screen, crop, Save as and the scan
-  bar); the whole flow waits for the feature (DOC-01, DOC-13).
+- **Scan** (flow 10): the cameras themselves were not seen (the simulator has no document camera, the emulator's
+  ML Kit module would not download, and there is no HarmonyOS device), so capture was checked with sample photos fed
+  into Review; HarmonyOS has not run at all. Android's F-Droid build has no edge finding (manual corners) and no
+  text recognition, so it offers no Recognize text; ML Kit reads Latin script only, so Arabic is not recognized on
+  Android; HarmonyOS's Core Vision Kit takes no language choice. Recognized words cannot be corrected (the core has
+  no call to store a correction); scanned notebook pages are not read for search (no queue for notebook pictures),
+  and their thumbnails stay blank; the iPad has no "Add to a notebook" picker from the library; HarmonyOS's note
+  attachment always goes at the end of the note.
+- **Background handwriting queue**: the core's count of pages to read includes locked notebooks, so with one the
+  search note never fully goes away; ink on PDF pages (`File.pdf.ink`) is not read, because the core has no list of
+  those pages; Android's F-Droid build has no handwriting recognizer, so no queue runs there.
 - **HarmonyOS** screens were not seen running (no emulator here); check them on a device.
