@@ -605,6 +605,8 @@ export interface OutlineEntry {
 
 export interface Highlight {
   id: string;
+  /** `highlight`, `underline`, `strikethrough` or `note`. */
+  kind: string;
   page: number | null;
   rects: DocRect[];
   cfi: string | null;
@@ -673,6 +675,8 @@ export class InkDocument {
     quote: string, color: string, note: string): Highlight;
   /** An empty color keeps it. */
   updateHighlight(id: string, color: string, note: string): void;
+  /** Turns a highlight into `underline` or `strikethrough`, or back to `highlight`. Notes keep their kind. */
+  setHighlightKind(id: string, kind: string): void;
   deleteHighlight(id: string): void;
   formFields(page: number): FormField[];
   setFormValue(fieldId: string, value: string): void;
@@ -692,6 +696,8 @@ export class InkDocument {
   insertPageAfter(page: number, paper: string): string;
   /** PDF pages and inserted pages in reading order. */
   readingOrder(): ReadingPage[];
+  /** The ink of a page made by `insertPageAfter`, to write on it. */
+  openInsertedPage(inkPage: string): InkPage;
   deleteInsertedPage(inkPage: string): void;
   epubPosition(): EpubLocation | null;
   setEpubPosition(loc: EpubLocation): void;

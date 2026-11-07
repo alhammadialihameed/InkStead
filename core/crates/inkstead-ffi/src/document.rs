@@ -67,6 +67,8 @@ impl From<DocRect> for doc::DocRect {
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct Highlight {
     pub id: String,
+    /// `highlight`, `underline`, `strikethrough` or `note`.
+    pub kind: String,
     pub page: Option<u32>,
     pub rects: Vec<DocRect>,
     pub cfi: Option<String>,
@@ -81,6 +83,7 @@ impl From<doc::Highlight> for Highlight {
     fn from(h: doc::Highlight) -> Self {
         Highlight {
             id: h.id,
+            kind: h.kind.as_str().to_owned(),
             page: h.page,
             rects: h.rects.into_iter().map(Into::into).collect(),
             cfi: h.cfi,
@@ -417,6 +420,11 @@ impl InkDocument {
         Ok(self.inner.update_highlight(&id, &color, &note)?)
     }
 
+    /// Turns a highlight into `underline` or `strikethrough`, or back to `highlight`.
+    pub fn set_highlight_kind(&self, id: String, kind: String) -> Result<(), InksteadError> {
+        Ok(self.inner.set_highlight_kind(&id, kind_of(&kind))?)
+    }
+
     pub fn delete_highlight(&self, id: String) -> Result<(), InksteadError> {
         Ok(self.inner.delete_highlight(&id)?)
     }
@@ -556,6 +564,14 @@ impl InkDocument {
                 ink_page: r.ink_page.map(|p| p.as_str().to_owned()),
             })
             .collect()
+    }
+
+    /// The ink of a page made by `insert_page_after`, to write on it.
+    pub fn open_inserted_page(&self, ink_page: String) -> Result<Arc<InkPage>, InksteadError> {
+        let id = core::PageId::parse(&ink_page)
+            .map_err(|e| InksteadError::InvalidArgument { detail: e.to_string() })?;
+        let (book, id) = self.inner.inserted_ink_page(&id)?;
+        InkPage::for_document(id, book)
     }
 
     pub fn delete_inserted_page(&self, ink_page: String) -> Result<(), InksteadError> {
