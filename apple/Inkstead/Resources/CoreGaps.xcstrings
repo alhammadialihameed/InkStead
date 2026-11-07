@@ -244,6 +244,28 @@
         }
       }
     },
+    "Highlight" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markeren"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تظليل"
+          }
+        }
+      }
+    },
     "Ink strokes: %lld" : {
       "localizations" : {
         "en" : {
@@ -460,6 +482,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "اجعله عنوانًا فرعيًا"
+          }
+        }
+      }
+    },
+    "Mark as" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markeren als"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمييز كـ"
           }
         }
       }
@@ -768,6 +812,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "عليها نجمة"
+          }
+        }
+      }
+    },
+    "Strike" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strike"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doorhalen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شطب"
           }
         }
       }

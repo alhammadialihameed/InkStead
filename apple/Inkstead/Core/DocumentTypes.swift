@@ -59,8 +59,7 @@ struct DocHighlight: Identifiable, Hashable {
     var color: String
     var note: String
     var createdMs: Int64
-    /// Highlight, underline or strikethrough. The core's records do not
-    /// carry it; the reader reads it from the anchors in `File.pdf.md`.
+    /// Highlight, underline, strikethrough or a standalone note.
     var kind: DocMarkKind = .highlight
 
     /// The area to hit test and scroll to.
@@ -273,6 +272,9 @@ protocol DocumentBackend: AnyObject {
     func addAnnotation(kind: DocMarkKind, page: Int?, rects: [CGRect], cfi: String?, quote: String, color: String,
                        note: String) throws -> DocHighlight
     func updateHighlight(id: String, color: String, note: String) throws
+    /// Switches a mark between highlight, underline and strikethrough
+    /// (flow 4, Mark A2); a note keeps its kind.
+    func setHighlightKind(id: String, kind: DocMarkKind) throws
     func deleteHighlight(id: String) throws
     /// "Your outline": the reader's own headings, in page order.
     func ownOutline() -> [DocOwnOutlineEntry]

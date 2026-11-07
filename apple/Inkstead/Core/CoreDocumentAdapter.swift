@@ -38,7 +38,8 @@ extension DocHighlight {
     init(_ h: Highlight) {
         self.init(
             id: h.id, page: h.page.map { Int($0) }, rects: h.rects.map(CGRect.init), cfi: h.cfi,
-            quote: h.quote, color: h.color, note: h.note, createdMs: h.createdMs
+            quote: h.quote, color: h.color, note: h.note, createdMs: h.createdMs,
+            kind: DocMarkKind(rawValue: h.kind) ?? .highlight
         )
     }
 }
@@ -166,16 +167,18 @@ final class CoreDocumentBackend: DocumentBackend {
 
     func addAnnotation(kind: DocMarkKind, page: Int?, rects: [CGRect], cfi: String?, quote: String, color: String,
                        note: String) throws -> DocHighlight {
-        var mark = try DocHighlight(document.addAnnotation(
+        try DocHighlight(document.addAnnotation(
             kind: kind.rawValue, page: page.map { u32($0) }, rects: rects.map(\.docRect), cfi: cfi, quote: quote,
             color: color, note: note
         ))
-        mark.kind = kind
-        return mark
     }
 
     func updateHighlight(id: String, color: String, note: String) throws {
         try document.updateHighlight(id: id, color: color, note: note)
+    }
+
+    func setHighlightKind(id: String, kind: DocMarkKind) throws {
+        try document.setHighlightKind(id: id, kind: kind.rawValue)
     }
 
     func ownOutline() -> [DocOwnOutlineEntry] {

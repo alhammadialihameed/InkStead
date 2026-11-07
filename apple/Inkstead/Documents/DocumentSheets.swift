@@ -69,6 +69,20 @@ struct HighlightEditorSheet: View {
                         }
                     }
                 }
+                // Mark A2: the same words as a highlight, an underline or struck through.
+                if current.kind != .note {
+                    Section {
+                        Picker(selection: Binding(get: { current.kind }, set: { model.setKind(current, $0) })) {
+                            Text(verbatim: CG.tr("Highlight")).tag(DocMarkKind.highlight)
+                            Text(verbatim: CG.tr("Underline")).tag(DocMarkKind.underline)
+                            Text(verbatim: CG.tr("Strike")).tag(DocMarkKind.strikethrough)
+                        } label: {
+                            Text(verbatim: CG.tr("Mark as"))
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("pdf.highlight.kind")
+                    }
+                }
                 Section {
                     if model.allowsCopying, !current.quote.isEmpty {
                         Button {

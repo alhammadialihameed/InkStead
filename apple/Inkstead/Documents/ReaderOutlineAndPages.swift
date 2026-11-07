@@ -39,40 +39,33 @@ enum DocMarkStyle {
         }
     }
 
-    /// The line's color: the mark's own, at full strength.
-    static func stroke(for hex: String) -> CGColor {
+    /// The underline's ink for each highlighter color (Mark A2: a highlight
+    /// turned into an underline keeps its color, drawn deeper).
+    static let underlineInk: [String: String] = [
+        "Yellow": "#E0B400FF", "Green": "#5FAE4DFF", "Blue": "#3B7DD8FF", "Pink": "#D9568AFF", "Orange": "#E07B1FFF",
+    ]
+
+    /// The line's color: a strikethrough is always red; an underline is the
+    /// deeper ink of its highlighter color, or its own color.
+    static func stroke(for hex: String, kind: DocMarkKind) -> CGColor {
+        var hex = hex
+        if kind == .strikethrough {
+            hex = strikethroughHex
+        } else if let entry = HighlightPalette.entry(for: hex), let ink = underlineInk[entry.name] {
+            hex = ink
+        }
         let c = InkColor(hex: hex) ?? InkColor(red: 0.23, green: 0.49, blue: 0.85)
         return CGColor(srgbRed: c.red, green: c.green, blue: c.blue, alpha: 0.95)
     }
-}
 
-/// The kind of each mark, read from `File.pdf.md`: every annotation there
-/// starts with `<!-- inkstead:anchor {JSON} -->`, whose `kind` is
-/// `highlight`, `underline`, `strikethrough` or `note`
-/// (docs/formats/annotation-format.md). The core's records leave it out.
-enum DocMarkKinds {
-    static let anchorStart = "<!-- inkstead:anchor "
-
-    static func parse(_ markdown: String) -> [String: DocMarkKind] {
-        var kinds: [String: DocMarkKind] = [:]
-        for line in markdown.split(whereSeparator: \.isNewline) {
-            let text = line.trimmingCharacters(in: .whitespaces)
-            guard text.hasPrefix(anchorStart), text.hasSuffix("-->") else { continue }
-            let json = text.dropFirst(anchorStart.count).dropLast(3).trimmingCharacters(in: .whitespaces)
-            guard let data = json.data(using: .utf8),
-                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let id = object["id"] as? String, let kind = (object["kind"] as? String).flatMap(DocMarkKind.init(rawValue:))
-            else { continue }
-            kinds[id] = kind
+    /// The color a mark gets when it becomes `kind`: a highlight needs a
+    /// highlighter color to be read through.
+    static func color(_ hex: String, becoming kind: DocMarkKind) -> String? {
+        guard kind == .highlight, HighlightPalette.entry(for: hex) == nil else { return nil }
+        if InkColor.normalized(hex) == InkColor.normalized(underlineHex) {
+            return HighlightPalette.all.first { $0.name == "Blue" }?.hex ?? HighlightPalette.defaultHex
         }
-        return kinds
-    }
-
-    /// The kinds in the notes file next to the document; empty without one.
-    static func read(library: LibraryBackend, documentPath: String) -> [String: DocMarkKind] {
-        guard let url = library.fileURL(for: documentPath + ".md"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else { return [:] }
-        return parse(text)
+        return HighlightPalette.defaultHex
     }
 }
 
@@ -83,9 +76,8 @@ extension PDFReaderModel {
         for part in selection.parts where !part.rects.isEmpty {
             do {
                 let quote = allowsCopying ? part.text : ""
-                let mark = try backend.addAnnotation(kind: kind, page: part.page, rects: part.rects, cfi: nil, quote: quote,
-                                                     color: DocMarkStyle.color(for: kind), note: "")
-                markKinds[mark.id] = kind
+                _ = try backend.addAnnotation(kind: kind, page: part.page, rects: part.rects, cfi: nil, quote: quote,
+                                              color: DocMarkStyle.color(for: kind), note: "")
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -93,6 +85,24 @@ extension PDFReaderModel {
         textSelection = nil
         display?.clearTextSelection()
         reloadHighlights(pages: Set(selection.parts.map(\.page)))
+    }
+
+    /// Mark A2: the mark becomes a highlight, an underline or a
+    /// strikethrough; notes keep their kind.
+    func setKind(_ mark: DocHighlight, _ kind: DocMarkKind) {
+        guard mark.kind != kind, mark.kind != .note, kind != .note else { return }
+        do {
+            try backend.setHighlightKind(id: mark.id, kind: kind)
+            if let color = DocMarkStyle.color(mark.color, becoming: kind) {
+                try backend.updateHighlight(id: mark.id, color: color, note: nil, fallback: mark)
+            }
+            reloadHighlights(pages: mark.page.map { [$0] })
+            if activeHighlight?.id == mark.id {
+                activeHighlight = highlights.first { $0.id == mark.id }
+            }
+        } catch {
+            errorMessage = error.userMessage
+        }
     }
 }
 

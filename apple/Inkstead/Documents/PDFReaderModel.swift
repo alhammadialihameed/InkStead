@@ -145,10 +145,6 @@ final class PDFReaderModel {
     private(set) var bookmarks: [DocumentBookmark] = []
     private(set) var bookmarkedPages: Set<Int> = []
     private(set) var highlightsByPage: [Int: [DocHighlight]] = [:]
-    /// Underline and strikethrough by annotation id (Mark A1): the core's
-    /// records leave the kind out, so it is read from the anchors in
-    /// `File.pdf.md` and kept for the marks made here.
-    @ObservationIgnored var markKinds: [String: DocMarkKind] = [:]
     /// "Your outline" (Nav A1): the reader's own headings, in page order.
     var ownOutline: [DocOwnOutlineEntry] = []
     /// PDF pages and the pages inserted after them (Nav A2), in reading order.
@@ -234,13 +230,11 @@ final class PDFReaderModel {
         let backend = backend
         let pageCount = pageCount
         let margins = self.marginTable
-        let library = UncheckedSendable(library)
         Task.detached(priority: .userInitiated) { [weak self] in
             let outline = (try? backend.outline()) ?? []
             let highlights = (try? backend.highlights()) ?? []
             let own = backend.ownOutline()
             let order = backend.readingOrder()
-            let kinds = DocMarkKinds.read(library: library.value, documentPath: backend.path)
             var widths: [Int: CGFloat] = [:]
             for page in 0..<pageCount {
                 let width = backend.margin(page)
@@ -256,7 +250,6 @@ final class PDFReaderModel {
             await MainActor.run {
                 guard let self else { return }
                 self.outline = outline.isEmpty ? self.pdfKitOutline() : outline
-                self.markKinds.merge(kinds) { _, read in read }
                 self.ownOutline = own
                 self.readingOrder = order
                 self.setHighlights(highlights)
@@ -285,12 +278,7 @@ final class PDFReaderModel {
         return items
     }
 
-    func setHighlights(_ list: [DocHighlight]) {
-        let list = list.map { mark in
-            var mark = mark
-            if let kind = markKinds[mark.id] { mark.kind = kind }
-            return mark
-        }
+    private func setHighlights(_ list: [DocHighlight]) {
         highlights = list.sorted { ($0.page ?? 0, $0.bounds.minY, $0.bounds.minX) < ($1.page ?? 0, $1.bounds.minY, $1.bounds.minX) }
         highlightsByPage = Dictionary(grouping: highlights.filter { $0.page != nil }) { $0.page ?? 0 }
     }
@@ -1048,7 +1036,7 @@ final class PDFReaderModel {
     /// Picks up strokes, highlights and values another device changed (M2b sync).
     func pullRemoteChanges() {
         for ink in inkPages.values { _ = ink.takeRemoteChange() }
-        markKinds.merge(DocMarkKinds.read(library: library, documentPath: path)) { _, read in read }
+        insertedInkRevision += 1
         setHighlights((try? backend.highlights()) ?? highlights)
         ownOutline = backend.ownOutline()
         readingOrder = backend.readingOrder()

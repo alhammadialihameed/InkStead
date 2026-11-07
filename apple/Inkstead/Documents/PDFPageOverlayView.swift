@@ -189,7 +189,7 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
             case .underline, .strikethrough:
                 // Mark A1: a line under or through each line of the words.
                 for rect in highlight.rects { path.addRect(DocMarkStyle.line(for: rect, kind: highlight.kind)) }
-                shape.fillColor = DocMarkStyle.stroke(for: highlight.color)
+                shape.fillColor = DocMarkStyle.stroke(for: highlight.color, kind: highlight.kind)
             case .highlight, .note:
                 for rect in highlight.rects { path.addRect(rect) }
                 shape.fillColor = HighlightPalette.fill(for: highlight.color)
