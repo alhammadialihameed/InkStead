@@ -6,7 +6,7 @@ import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { util } from '@kit.ArkTS';
 import { webview } from '@kit.ArkWeb';
-import { DocBookmark, DocHit, Highlight, OutlineEntry } from 'libinkstead_ohos.so';
+import { DocBookmark, DocHit, Highlight, OutlineEntry, OwnOutlineEntry } from 'libinkstead_ohos.so';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { snippetRuns, SnippetRun } from '../common/TextUtil';
 import { InkIcon } from '../components/InkIcon';
@@ -205,6 +205,7 @@ export struct EpubReader {
   /** ePub A2: "Tap the middle of the page for controls", for a moment after the bars hide. */
   @State controlsHint: boolean = false;
   @State bookmarks: DocBookmark[] = [];
+  @State ownOutline: OwnOutlineEntry[] = [];
   @State landscape: boolean = false;
 
   private session: EpubSession | undefined = undefined;
@@ -227,6 +228,7 @@ export struct EpubReader {
       this.title = s.title;
       this.highlights = s.highlights;
       this.bookmarks = s.bookmarks();
+      this.ownOutline = s.ownOutline();
       this.settings = s.loadSettings();
       this.loaded = s.pkg.spine.length > 0;
       if (!this.loaded) {
@@ -532,6 +534,32 @@ export struct EpubReader {
       pageCount: 0,
       showPages: false,
       bookmarks: this.bookmarks,
+      // Nav A1: "Your outline", by chapter.
+      own: this.ownOutline,
+      ownAddLabel: $r('app.string.reader_outline_add_chapter'),
+      ownSuggested: () => this.chapterTitleNow(),
+      ownPlace: (e: OwnOutlineEntry) => '',
+      onAddOwn: (title: string) => {
+        const href = this.session?.pkg.spine[this.chapter]?.href ?? '';
+        if (href.length > 0 && this.session?.setOwnOutline('', title, 1, href) === true) {
+          this.toast($r('app.string.reader_outline_added'));
+        }
+        this.ownOutline = this.session?.ownOutline() ?? [];
+      },
+      onUpdateOwn: (e: OwnOutlineEntry, title: string, level: number) => {
+        this.session?.setOwnOutline(e.id, title, level, e.href ?? '');
+        this.ownOutline = this.session?.ownOutline() ?? [];
+      },
+      onRemoveOwn: (e: OwnOutlineEntry) => {
+        if (this.session?.removeOwnOutline(e.id) === true) {
+          this.toast($r('app.string.reader_outline_removed'));
+        }
+        this.ownOutline = this.session?.ownOutline() ?? [];
+      },
+      onOpenOwn: (e: OwnOutlineEntry) => {
+        this.openHref(e.href ?? '', undefined);
+        this.sidebarSheet = false;
+      },
       onOpenBookmark: (b: DocBookmark) => {
         this.openHref(b.href ?? '', undefined);
         this.sidebarSheet = false;
@@ -1378,6 +1406,14 @@ export struct EpubReader {
   private close(): void {
     this.session?.save();
     this.onClose();
+  }
+
+  /** The chapter on screen, for a new heading's title. */
+  private chapterTitleNow(): string {
+    const href = (this.session?.pkg.spine[this.chapter]?.href ?? '').split('#')[0];
+    const toc = this.session?.toc ?? [];
+    const e = toc.find((x: OutlineEntry) => (x.href ?? '').split('#')[0] === href);
+    return e !== undefined ? e.title : this.title;
   }
 
   private toast(message: ResourceStr): void {

@@ -191,3 +191,43 @@ export function flashcardAddition(existing: string, deck: string, front: string,
   add += `${cleanCardSide(front)}::${cleanCardSide(back)}\n${source}\n\n`;
   return add;
 }
+
+// Pulling the page edge out for the margin (flow 4, Margin A1 and A2), as on Android: the grip on
+// the right edge of the page on screen widens the margin while it is dragged, in 5 % steps;
+// letting go adds it to every page, and pulling it back removes it. The pages share one canvas
+// here, so the grip follows the page on screen rather than sitting on each page.
+
+export const MARGIN_MIN_FRACTION = 0.1;
+export const MARGIN_MAX_FRACTION = 1;
+
+/** The fraction while pulling: where the pull started plus the finger's travel (vp) over the page's width (vp). */
+export function marginPullFraction(start: number, dragVp: number, pageWidthVp: number): number {
+  if (pageWidthVp <= 0) {
+    return Math.max(0, Math.min(MARGIN_MAX_FRACTION, start));
+  }
+  return Math.max(0, Math.min(MARGIN_MAX_FRACTION, start + dragVp / pageWidthVp));
+}
+
+/** The width the pull ends on: 5 % steps, as the margin panel's slider. */
+export function marginPullSnapped(fraction: number): number {
+  return Math.max(0, Math.min(MARGIN_MAX_FRACTION, Math.round(fraction * 20) / 20));
+}
+
+/** True when letting go now adds (or keeps) a margin: "Release to add" rather than "Pull further". */
+export function marginPullAdds(fraction: number): boolean {
+  return marginPullSnapped(fraction) >= MARGIN_MIN_FRACTION - 1e-4;
+}
+
+/** What letting go does: the fraction to add, 0 to remove the margin, -1 for nothing. */
+export function marginPullOutcome(fraction: number, hadMargin: boolean): number {
+  if (marginPullAdds(fraction)) {
+    return Math.max(MARGIN_MIN_FRACTION, marginPullSnapped(fraction));
+  }
+  return hadMargin ? 0 : -1;
+}
+
+/** The label over the pull: "Margin 40 %". */
+export function marginPullPercent(fraction: number): number {
+  return Math.round(marginPullSnapped(fraction) * 100);
+}
+

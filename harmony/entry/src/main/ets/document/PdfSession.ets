@@ -16,7 +16,9 @@ import {
   InkPage,
   InkPoint,
   OutlineEntry,
+  OwnOutlineEntry,
   PageChange,
+  ReadingPage,
   StrokeStyle,
   StrokeView,
   TextRun
@@ -44,6 +46,7 @@ import { PkOverlay } from './PdfKitDuck';
 import { PdfKitEngine } from './PdfKitEngine';
 import { findInRuns, snippetFor, TextSelection } from './PdfText';
 import { recognizedRuns } from '../scan/ScanOcr';
+import { INSERTED_PAPER, markColorFor, markColorOf, markKindOf } from './MarkKinds';
 
 // An open PDF (DOC-01 to DOC-06, DOC-10, DOC-14, DOC-15): the core's InkDocument for
 // annotations, ink, margins, forms and export, and a renderer for page bitmaps. The core renders
@@ -90,6 +93,8 @@ export class PdfSession {
   sizes: DocSize[] = [];
   margins: number[] = [];
   highlights: Highlight[] = [];
+  /** The ink of inserted pages opened here, by their ink page id. */
+  private insertedInk: Map<string, InkPage> = new Map<string, InkPage>();
   /** Set when a core call failed in a way the user should hear about. */
   onError: (message: string) => void = () => {
   };
@@ -746,9 +751,136 @@ export class PdfSession {
 
   reloadHighlights(): void {
     try {
-      this.highlights = this.doc.highlights().map((h: Highlight) => normHighlight(h));
+      this.highlights = this.doc.highlights().map((h: Highlight) => {
+        const n = normHighlight(h);
+        n.kind = markKindOf(n);
+        return n;
+      });
     } catch (e) {
       this.highlights = [];
+    }
+  }
+
+  /**
+   * Mark A2: turns a mark into a highlight, an underline or a strikethrough; a line takes its own
+   * color, a highlight the yellow marker.
+   */
+  setMarkKind(h: Highlight, kind: string): void {
+    try {
+      this.doc.setHighlightKind(h.id, kind);
+      const color = markColorFor(kind, h.color);
+      if (color !== h.color) {
+        this.doc.updateHighlight(h.id, color, h.note);
+      }
+      this.reloadHighlights();
+      this.saveSoon();
+    } catch (e) {
+      this.fail('setHighlightKind', e);
+    }
+  }
+
+  /** The ink of an inserted page, to write on (flow 4, Main). */
+  openInsertedInk(id: string): InkPage | undefined {
+    const known = this.insertedInk.get(id);
+    if (known !== undefined) {
+      return known;
+    }
+    try {
+      const page = this.doc.openInsertedPage(id);
+      this.insertedInk.set(id, page);
+      return page;
+    } catch (e) {
+      this.fail('openInsertedPage', e);
+      return undefined;
+    }
+  }
+
+  /** Underline or Strikethrough on the selection (flow 4, Mark A1), in its line color. */
+  addMark(kind: string, page: number, rects: DocRect[], quote: string): Highlight | undefined {
+    try {
+      const h = normHighlight(this.doc.addAnnotation(kind, toCorePage(page), rects.map((r: DocRect) => normRect(r)), null,
+        quote, markColorOf(kind), ''));
+      this.reloadHighlights();
+      this.saveSoon();
+      return h;
+    } catch (e) {
+      this.fail('addAnnotation', e);
+      return undefined;
+    }
+  }
+
+  // "Your outline" (flow 4, Nav A1) and "Insert page after" (Main, Nav A2)
+
+  /** The reader's own headings, in page order. */
+  ownOutline(): OwnOutlineEntry[] {
+    try {
+      return this.doc.ownOutline().map((e: OwnOutlineEntry): OwnOutlineEntry => {
+        const page = fromCorePage(e.page);
+        return {
+          id: e.id, title: e.title, level: Number(e.level), page: page >= 0 ? page : null,
+          href: e.href ?? null, createdMs: Number(e.createdMs)
+        };
+      });
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** Adds a heading at [page] (id ''), or renames it or makes it a (sub)heading. False when it failed. */
+  setOwnOutline(id: string, title: string, level: number, page: number): boolean {
+    try {
+      this.doc.setOwnOutlineEntry(id.length > 0 ? id : null, title, level, page >= 0 ? toCorePage(page) : null, null);
+      this.saveSoon();
+      return true;
+    } catch (e) {
+      this.fail('ownOutline', e);
+      return false;
+    }
+  }
+
+  removeOwnOutline(id: string): boolean {
+    try {
+      this.doc.removeOwnOutlineEntry(id);
+      this.saveSoon();
+      return true;
+    } catch (e) {
+      this.fail('ownOutline', e);
+      return false;
+    }
+  }
+
+  /** PDF pages and inserted pages in reading order. */
+  readingOrder(): ReadingPage[] {
+    try {
+      return this.doc.readingOrder().map((r: ReadingPage): ReadingPage => {
+        const page = fromCorePage(r.pdfPage);
+        return { pdfPage: page >= 0 ? page : null, inkPage: r.inkPage ?? null };
+      });
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** "Insert page after": a lined page after PDF page [page]; its ink page id, or '' when it failed. */
+  insertPageAfter(page: number): string {
+    try {
+      const id = this.doc.insertPageAfter(toCorePage(page), INSERTED_PAPER);
+      this.saveSoon();
+      return id;
+    } catch (e) {
+      this.fail('insertPageAfter', e);
+      return '';
+    }
+  }
+
+  deleteInsertedPage(id: string): boolean {
+    try {
+      this.doc.deleteInsertedPage(id);
+      this.saveSoon();
+      return true;
+    } catch (e) {
+      this.fail('deleteInsertedPage', e);
+      return false;
     }
   }
 

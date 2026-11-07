@@ -79,6 +79,122 @@
     {
       "name": "cg_correct_save",
       "value": "حفظ"
+    },
+    {
+      "name": "reader_your_outline",
+      "value": "فهرسك"
+    },
+    {
+      "name": "reader_outline_add_page",
+      "value": "أضف هذه الصفحة"
+    },
+    {
+      "name": "reader_outline_add_chapter",
+      "value": "أضف هذا الفصل"
+    },
+    {
+      "name": "reader_outline_add_title",
+      "value": "أضف إلى فهرسك"
+    },
+    {
+      "name": "reader_outline_title",
+      "value": "العنوان"
+    },
+    {
+      "name": "reader_outline_added",
+      "value": "أُضيف إلى فهرسك"
+    },
+    {
+      "name": "reader_outline_removed",
+      "value": "أُزيل من فهرسك"
+    },
+    {
+      "name": "reader_outline_rename",
+      "value": "إعادة التسمية"
+    },
+    {
+      "name": "reader_outline_subheading",
+      "value": "اجعله عنوانًا فرعيًا"
+    },
+    {
+      "name": "reader_outline_heading",
+      "value": "اجعله عنوانًا"
+    },
+    {
+      "name": "reader_outline_remove",
+      "value": "أزل من فهرسك"
+    },
+    {
+      "name": "reader_outline_hint",
+      "value": "عناوينك الخاصة بجانب فهرس الكتاب، وتُزامَن مع الملف."
+    },
+    {
+      "name": "reader_insert_page_after",
+      "value": "أدرج صفحة بعدها"
+    },
+    {
+      "name": "reader_insert_after_this",
+      "value": "أدرج صفحة بعد هذه"
+    },
+    {
+      "name": "reader_inserted_toast",
+      "value": "أُدرجت صفحة بعد %d. يبقى ملف PDF كما هو."
+    },
+    {
+      "name": "reader_inserted_caption",
+      "value": "مُدرجة بعد الصفحة %d · يبقى ملف PDF كما هو"
+    },
+    {
+      "name": "reader_inserted_page",
+      "value": "الصفحة المُدرجة %s"
+    },
+    {
+      "name": "reader_page_inserted_after",
+      "value": "صفحة مُدرجة بعد %d"
+    },
+    {
+      "name": "reader_delete_page",
+      "value": "احذف الصفحة"
+    },
+    {
+      "name": "reader_delete_inserted_title",
+      "value": "أتحذف هذه الصفحة المُدرجة؟"
+    },
+    {
+      "name": "reader_pdf_stays",
+      "value": "يبقى ملف PDF كما هو."
+    },
+    {
+      "name": "reader_inserted_deleted",
+      "value": "حُذفت الصفحة المُدرجة"
+    },
+    {
+      "name": "reader_underline",
+      "value": "تسطير"
+    },
+    {
+      "name": "reader_strikethrough",
+      "value": "شطب"
+    },
+    {
+      "name": "cg_margin_pull",
+      "value": "اسحب لإضافة هامش"
+    },
+    {
+      "name": "cg_margin_percent",
+      "value": "الهامش %d %"
+    },
+    {
+      "name": "cg_margin_release",
+      "value": "أفلت للإضافة"
+    },
+    {
+      "name": "cg_margin_further",
+      "value": "اسحب أكثر"
+    },
+    {
+      "name": "reader_mark_highlight",
+      "value": "تظليل"
     }
   ]
 }

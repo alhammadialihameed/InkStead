@@ -3,7 +3,9 @@
 import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { DocBookmark, DocHit, DocRect, FormField, Highlight, NoteVersion, OutlineEntry, PenPreset } from 'libinkstead_ohos.so';
+import {
+  DocBookmark, DocHit, DocRect, FormField, Highlight, NoteVersion, OutlineEntry, OwnOutlineEntry, PenPreset, ReadingPage
+} from 'libinkstead_ohos.so';
 import { HistoryPanel } from '../history/HistoryPanel';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
@@ -38,6 +40,10 @@ import {
 } from './DocModel';
 import { DocSidebar } from './DocSidebar';
 import { PdfCanvas } from './PdfCanvas';
+import {
+  insertedAfter, insertedLabel, isLineMark, MARK_HIGHLIGHT, MARK_STRIKETHROUGH, MARK_UNDERLINE, markKindOf, SWITCHABLE_KINDS
+} from './MarkKinds';
+import { InsertedInk } from './InsertedInk';
 import { PdfSession, selectionRects } from './PdfSession';
 import { TextSelection } from './PdfText';
 import { PdfViewController } from './PdfViewController';
@@ -56,8 +62,13 @@ import {
   flashcardDeckName,
   flashcardDeckPath,
   flashcardSource,
+  marginPullAdds,
+  marginPullFraction,
+  marginPullOutcome,
+  marginPullPercent,
   parseExcerptCollection
 } from './ReaderFlow4b';
+import { KIcons } from '../knowledge/KnowledgeIcons';
 
 const SIDEBAR_WIDTH = 300;
 const SEARCH_LIMIT = 500;
@@ -136,6 +147,18 @@ export struct PdfReader {
   @State exportFlatten: boolean = true;
   @State exporting: boolean = false;
   @State bookmarks: DocBookmark[] = [];
+  /** Flow 4, Nav A1: "Your outline". */
+  @State ownOutline: OwnOutlineEntry[] = [];
+  /** Flow 4, Main and Nav A2: PDF and inserted pages in reading order, and the inserted page on screen. */
+  @State readingOrder: ReadingPage[] = [];
+  @State insertedShown: string = '';
+  @State insertedDelete: boolean = false;
+  /** Margin A2: bumped when the view moved, so the grip follows the page edge. */
+  @State edgeTick: number = 0;
+  @State pulling: boolean = false;
+  @State pullFraction: number = 0;
+  private pullStart: number = 0;
+  private edgeTimer: number = -1;
   /** Search scope (Nav A3): 0 whole book, 1 this chapter, 2 my notes. */
   @State searchScope: number = 0;
   // Margin A3 and A4: how the excerpt pen catches, and the collection of excerpts.
@@ -159,12 +182,15 @@ export struct PdfReader {
   private excerptPage: number = -1;
   private excerptRect: DocRect | undefined = undefined;
   private editing: Highlight | undefined = undefined;
+  /** Mark A2: the kind of the mark being edited. */
+  @State editKind: string = MARK_HIGHLIGHT;
   private cancelSearch: () => void = () => {
   };
   private remoteListener: number = -1;
   private reportedPage: number = -1;
 
   aboutToAppear(): void {
+    this.view.viewMoved = () => this.viewMoved();
     try {
       const s = PdfSession.open(getContext(this), this.docPath);
       s.onError = (message: string) => this.toast(message);
@@ -176,6 +202,7 @@ export struct PdfReader {
       this.highlights = sortHighlights(s.highlights, false);
       this.bookmarks = s.bookmarks();
       this.outlineEntries = s.outline();
+      this.reloadOwnPages();
       this.hasForm = s.hasForm();
       this.loaded = s.pageCount > 0;
       if (!this.loaded) {
@@ -277,6 +304,17 @@ export struct PdfReader {
             })
           } else {
             this.failure()
+          }
+
+          // Margin A2: the grip on the page edge, while writing or selecting text.
+          if (this.loaded && this.insertedShown.length === 0 && this.popup === Popup.None &&
+            (this.tool !== 'excerpt') && this.edgeVisible()) {
+            this.marginHandle()
+          }
+
+          // Main, Nav A2: an inserted page shows over the PDF page it follows.
+          if (this.loaded && this.insertedShown.length > 0) {
+            this.insertedPage()
           }
 
           if (this.popup !== Popup.None) {
@@ -650,6 +688,42 @@ export struct PdfReader {
       pageCount: this.pageCount,
       showPages: true,
       bookmarks: this.bookmarks,
+      own: this.ownOutline,
+      ownAddLabel: $r('app.string.reader_outline_add_page'),
+      ownSuggested: () => this.suggestedOutlineTitle(),
+      ownPlace: (e: OwnOutlineEntry) => e.page !== null && e.page !== undefined ? `${Number(e.page) + 1}` : '',
+      onAddOwn: (title: string) => {
+        const s = this.session;
+        if (s !== undefined && s.setOwnOutline('', title, 1, this.outlinePage())) {
+          this.toast($r('app.string.reader_outline_added'));
+        }
+        this.reloadOwnPages();
+      },
+      onUpdateOwn: (e: OwnOutlineEntry, title: string, level: number) => {
+        this.session?.setOwnOutline(e.id, title, level, e.page ?? -1);
+        this.reloadOwnPages();
+      },
+      onRemoveOwn: (e: OwnOutlineEntry) => {
+        if (this.session?.removeOwnOutline(e.id) === true) {
+          this.toast($r('app.string.reader_outline_removed'));
+        }
+        this.reloadOwnPages();
+      },
+      onOpenOwn: (e: OwnOutlineEntry) => {
+        if (e.page !== undefined && e.page !== null) {
+          this.insertedShown = '';
+          this.view.goToPage(Number(e.page), 0);
+        }
+        this.sidebarSheet = false;
+      },
+      readingOrder: this.readingOrder,
+      insertedShown: this.insertedShown,
+      onInsertAfter: (page: number) => this.insertPageAfter(page),
+      onOpenInserted: (id: string) => {
+        this.insertedShown = id;
+        this.sidebarSheet = false;
+      },
+      onDeleteInserted: (id: string) => this.deleteInserted(id),
       onOpenBookmark: (b: DocBookmark) => {
         const p = fromCorePage(b.page);
         if (p >= 0) {
@@ -664,6 +738,7 @@ export struct PdfReader {
         this.sidebarSheet = false;
       },
       onOpenPage: (p: number) => {
+        this.insertedShown = '';
         this.view.goToPage(p, 0);
         this.sidebarSheet = false;
       },
@@ -762,8 +837,15 @@ export struct PdfReader {
   popupMenu() {
     Column({ space: Spacing.s2 }) {
       if (this.popup === Popup.Selection) {
-        // Mark A1: the colors over a rule, then Copy, Add note and Clip to note.
-        this.colorRow((color: string) => this.highlightSelection(color, ''))
+        // Mark A1: the colors and Underline and Strikethrough over a rule, then Copy, Add note
+        // and Clip to note.
+        Row({ space: Spacing.s2 }) {
+          this.colorRow((color: string) => this.highlightSelection(color, ''))
+          Divider().vertical(true).height(24).color(this.c().outline)
+          this.markButton(IconPaths.underline, $r('app.string.reader_underline'), 'selUnderline', MARK_UNDERLINE)
+          this.markButton(IconPaths.strikethrough, $r('app.string.reader_strikethrough'), 'selStrikethrough',
+            MARK_STRIKETHROUGH)
+        }
         Divider().color(this.c().outline)
         Row({ space: Spacing.s1 }) {
           this.menuButton($r('app.string.doc_copy'), 'selCopy', () => this.copySelection())
@@ -796,9 +878,30 @@ export struct PdfReader {
         }
         .width(360)
       } else if (this.popup === Popup.Highlight) {
-        this.colorRow((color: string) => {
-          this.editColor = color;
-        })
+        // Mark A2: Highlight, Underline and Strikethrough; a line has no marker colors.
+        Row({ space: 2 }) {
+          ForEach(SWITCHABLE_KINDS, (kind: string) => {
+            Text(kind === MARK_UNDERLINE ? $r('app.string.reader_underline') : kind === MARK_STRIKETHROUGH ?
+              $r('app.string.reader_strikethrough') : $r('app.string.reader_mark_highlight'))
+              .fontSize(TypeSize.footnote)
+              .fontWeight(this.editKind === kind ? FontWeights.headline : FontWeights.footnote)
+              .fontColor(this.editKind === kind ? this.c().accent : this.c().onSurface)
+              .backgroundColor(this.editKind === kind ? this.c().surfaceRaised : Color.Transparent)
+              .borderRadius(Radius.s)
+              .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
+              .accessibilitySelected(this.editKind === kind)
+              .onClick(() => this.switchKind(kind))
+              .id(`markKind-${kind}`)
+          }, (kind: string) => kind)
+        }
+        .padding(3)
+        .borderRadius(Radius.m)
+        .backgroundColor(this.c().surfaceSunken)
+        if (!isLineMark(this.editKind)) {
+          this.colorRow((color: string) => {
+            this.editColor = color;
+          })
+        }
         TextArea({ text: this.noteText, placeholder: $r('app.string.doc_note_placeholder') })
           .width(280)
           .height(88)
@@ -1039,6 +1142,49 @@ export struct PdfReader {
           .accessibilityText($r('app.string.doc_highlight_color', i + 1))
       }, (color: string) => color)
     }
+  }
+
+  /** Underline or Strikethrough beside the colors (Mark A1). */
+  @Builder
+  markButton(icon: string, label: Resource, id: string, kind: string) {
+    Button({ type: ButtonType.Circle, stateEffect: true }) {
+      InkIcon({ path: icon, iconSize: 22, color: this.c().onSurface })
+    }
+    .width(Size.hitTarget)
+    .height(Size.hitTarget)
+    .backgroundColor(Color.Transparent)
+    .accessibilityText(label)
+    .id(id)
+    .onClick(() => this.markSelection(kind))
+  }
+
+  /** Mark A2: turns the mark being edited into a highlight, an underline or a strikethrough. */
+  private switchKind(kind: string): void {
+    const s = this.session;
+    const h = this.editing;
+    if (s === undefined || h === undefined || kind === this.editKind) {
+      return;
+    }
+    s.setMarkKind(h, kind);
+    this.editKind = kind;
+    const fresh = s.highlights.find((x: Highlight) => x.id === h.id);
+    if (fresh !== undefined) {
+      this.editing = fresh;
+      this.editColor = fresh.color;
+    }
+    this.refreshAnnotations();
+  }
+
+  /** Underlines or strikes through the selection. */
+  private markSelection(kind: string): void {
+    const s = this.session;
+    const sel = this.selection;
+    if (s === undefined || sel === undefined || this.selectionPage < 0) {
+      return;
+    }
+    s.addMark(kind, this.selectionPage, selectionRects(sel), sel.quote);
+    this.dismissPopup(true);
+    this.refreshAnnotations();
   }
 
   @Builder
@@ -1330,12 +1476,272 @@ export struct PdfReader {
     }
   }
 
+  // Margin A2: pulling the page edge out
+
+  /** The page on screen's right edge, with its margin, in view vp; -1 when unknown. */
+  private edgeX(): number {
+    const tick = this.edgeTick;
+    const s = this.session;
+    const l = this.view.layout;
+    if (s === undefined || tick < 0 || this.page >= s.sizes.length) {
+      return -1;
+    }
+    const width = s.sizes[this.page].width;
+    const margin = this.page < s.margins.length ? s.margins[this.page] : 0;
+    const box = l.boxes[this.page];
+    if (box === undefined) {
+      return -1;
+    }
+    return l.toViewX(box.x + width + (this.pulling ? width * this.pullFraction : margin));
+  }
+
+  private edgeVisible(): boolean {
+    const x = this.edgeX();
+    return x >= 0 && x <= this.view.layout.viewW + 1;
+  }
+
+  /** The margin the page has now, as a fraction of its width. */
+  private currentFraction(): number {
+    const s = this.session;
+    if (s === undefined || this.page >= s.sizes.length) {
+      return 0;
+    }
+    const margin = this.page < s.margins.length ? s.margins[this.page] : 0;
+    return margin / Math.max(1, s.sizes[this.page].width);
+  }
+
+  @Builder
+  marginHandle() {
+    Stack() {
+      Column() {
+        InkIcon({ path: KIcons.grip, color: this.c().accent, iconSize: 16 })
+      }
+      .width(18)
+      .height(72)
+      .justifyContent(FlexAlign.Center)
+      .borderRadius(9)
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: 2, color: this.c().accent })
+      .accessibilityText($r('app.string.cg_margin_pull'))
+      .onClick(() => this.openMargin())
+      .gesture(PanGesture({ direction: PanDirection.Horizontal })
+        .onActionStart(() => {
+          this.pullStart = this.currentFraction();
+          this.pullFraction = this.pullStart;
+          this.pulling = true;
+        })
+        .onActionUpdate((e: GestureEvent) => {
+          const s = this.session;
+          const width = s !== undefined && this.page < s.sizes.length ? s.sizes[this.page].width : 1;
+          // The page edge is on the right in every language: the canvas is not mirrored.
+          this.pullFraction = marginPullFraction(this.pullStart, e.offsetX, width * this.view.layout.scale());
+        })
+        .onActionEnd(() => this.pullReleased())
+        .onActionCancel(() => {
+          this.pulling = false;
+        }))
+      .id('marginHandle')
+      if (this.pulling) {
+        Column({ space: 2 }) {
+          Text($r('app.string.cg_margin_percent', marginPullPercent(this.pullFraction)))
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().surface)
+          Text(marginPullAdds(this.pullFraction) ? $r('app.string.cg_margin_release') : $r('app.string.cg_margin_further'))
+            .fontSize(TypeSize.caption)
+            .fontColor(this.c().surface)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width(132)
+        .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+        .borderRadius(10)
+        .backgroundColor(this.c().onSurface)
+        .position({ x: -150, y: -64 })
+        .id('marginPullLabel')
+      }
+    }
+    .position({ x: Math.min(this.view.layout.viewW - 18, Math.max(0, this.edgeX() - 9)), y: '50%' })
+    .markAnchor({ x: 0, y: 36 })
+    .zIndex(2)
+  }
+
+  private pullReleased(): void {
+    this.pulling = false;
+    const s = this.session;
+    if (s === undefined) {
+      return;
+    }
+    const outcome = marginPullOutcome(this.pullFraction, this.currentFraction() > 0);
+    if (outcome < 0) {
+      return;
+    }
+    // It goes on every page, each relative to its own width.
+    for (let p = 0; p < s.pageCount; p++) {
+      s.setMargin([p], outcome === 0 ? 0 : marginFor(s.sizes[p].width, outcome));
+    }
+    if (outcome === 0) {
+      this.toast($r('app.string.doc_margin_removed'));
+    }
+    this.view.relayout();
+    this.version++;
+  }
+
+  /** The grip follows the view at most every 100 ms. */
+  private viewMoved(): void {
+    if (this.edgeTimer >= 0) {
+      return;
+    }
+    this.edgeTimer = setTimeout(() => {
+      this.edgeTimer = -1;
+      this.edgeTick++;
+    }, 100);
+  }
+
+  // "Your outline" and inserted pages (flow 4, PR #137)
+
+  private reloadOwnPages(): void {
+    const s = this.session;
+    if (s === undefined) {
+      return;
+    }
+    this.ownOutline = s.ownOutline();
+    this.readingOrder = s.readingOrder();
+    if (this.insertedShown.length > 0 && insertedAfter(this.readingOrder, this.insertedShown) < 0) {
+      this.insertedShown = '';
+    }
+  }
+
+  /** The page a new heading goes to: the page on screen, or the one an inserted page follows. */
+  private outlinePage(): number {
+    const after = this.insertedShown.length > 0 ? insertedAfter(this.readingOrder, this.insertedShown) : -1;
+    return after >= 0 ? after : this.page;
+  }
+
+  /** The section on screen, for a new heading's title. */
+  private suggestedOutlineTitle(): string {
+    const page = this.outlinePage();
+    let title = '';
+    for (const e of this.outlineEntries) {
+      if (e.page !== undefined && e.page !== null && Number(e.page) <= page) {
+        title = e.title;
+      }
+    }
+    return title.length > 0 ? title :
+      getContext(this).resourceManager.getStringByNameSync('a11y_page', page + 1);
+  }
+
+  /** "Insert page after": a lined page after [page], shown at once. */
+  private insertPageAfter(page: number): void {
+    const id = this.session?.insertPageAfter(page) ?? '';
+    this.reloadOwnPages();
+    if (id.length > 0) {
+      this.insertedShown = id;
+      this.sidebarSheet = false;
+      this.toast(getContext(this).resourceManager.getStringByNameSync('reader_inserted_toast', page + 1));
+    }
+  }
+
+  private deleteInserted(id: string): void {
+    if (this.session?.deleteInsertedPage(id) === true) {
+      this.toast($r('app.string.reader_inserted_deleted'));
+    }
+    if (this.insertedShown === id) {
+      this.insertedShown = '';
+    }
+    this.reloadOwnPages();
+  }
+
+  /**
+   * An inserted page over the PDF (Main): Back to the PDF page and Delete page above its lined
+   * paper, written on like a PDF page, and "Inserted after page 112 · the PDF file stays the same"
+   * under it.
+   */
+  @Builder
+  insertedPage() {
+    Column({ space: Spacing.s3 }) {
+      Row({ space: Spacing.s2 }) {
+        Button($r('app.string.canvas_back_to_page', Math.max(0, insertedAfter(this.readingOrder, this.insertedShown)) + 1),
+          { type: ButtonType.Normal })
+          .height(Size.hitTarget)
+          .borderRadius(Radius.m)
+          .fontColor(this.c().onSurface)
+          .backgroundColor(this.c().surfaceRaised)
+          .border({ width: 1, color: this.c().outline })
+          .onClick(() => {
+            this.insertedShown = '';
+          })
+          .id('insertedBack')
+        Blank()
+        Button($r('app.string.reader_delete_page'), { type: ButtonType.Normal })
+          .height(Size.hitTarget)
+          .borderRadius(Radius.m)
+          .fontColor(this.c().danger)
+          .backgroundColor(this.c().surfaceRaised)
+          .border({ width: 1, color: this.c().outline })
+          .onClick(() => this.confirmDeleteInserted())
+          .id('insertedDelete')
+      }
+      .width('100%')
+      Column() {
+        // Written on with the reader's pens and eraser; a new page id makes a new canvas.
+        ForEach([this.insertedShown], (id: string) => {
+          InsertedInk({
+            page: this.session?.openInsertedInk(id),
+            pageWidth: this.session?.sizes[Math.max(0, insertedAfter(this.readingOrder, id))]?.width ?? 595,
+            pageHeight: this.session?.sizes[Math.max(0, insertedAfter(this.readingOrder, id))]?.height ?? 842,
+            tool: this.tool,
+            color: this.currentColor(),
+            penWidth: this.currentWidth(),
+            eraserRadius: this.eraserRadius,
+            eraserPartial: this.eraserPartial
+          })
+            .constraintSize({ maxWidth: 720 })
+            .shadow({ radius: 8, color: '#1F000000', offsetY: 2 })
+            .accessibilityText($r('app.string.reader_inserted_page', insertedLabel(this.readingOrder, id)))
+        }, (id: string) => id)
+      }
+      .layoutWeight(1)
+      .width('100%')
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+      .clip(true)
+      Text($r('app.string.reader_inserted_caption', Math.max(0, insertedAfter(this.readingOrder, this.insertedShown)) + 1))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .id('insertedCaption')
+    }
+    .width('100%')
+    .height('100%')
+    .padding(Spacing.s4)
+    .backgroundColor(this.c().surfaceSunken)
+    .id('insertedPage')
+  }
+
+  private confirmDeleteInserted(): void {
+    const id = this.insertedShown;
+    promptAction.showDialog(inkDialog({
+      title: getContext(this).resourceManager.getStringByNameSync('reader_delete_inserted_title'),
+      message: getContext(this).resourceManager.getStringByNameSync('reader_pdf_stays'),
+      buttons: [
+        { text: $r('app.string.reader_delete_page'), color: this.c().danger },
+        { text: $r('app.string.cancel'), color: this.c().onSurface }
+      ]
+    })).then((result: promptAction.ShowDialogSuccessResponse) => {
+      if (result.index === 0) {
+        this.deleteInserted(id);
+      }
+    }).catch(() => {
+      // Dismissed.
+    });
+  }
+
   private refreshAnnotations(): void {
     const s = this.session;
     if (s === undefined) {
       return;
     }
     this.highlights = sortHighlights(s.highlights, false);
+    this.reloadOwnPages();
     this.canUndo = s.canUndo();
     this.canRedo = s.canRedo();
     this.version++;
@@ -1537,6 +1943,7 @@ export struct PdfReader {
     this.editing = h;
     this.noteText = h.note;
     this.editColor = h.color;
+    this.editKind = markKindOf(h);
     this.popupX = x;
     this.popupY = y;
     this.popup = Popup.Highlight;

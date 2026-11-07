@@ -2,7 +2,12 @@
 
 import { image } from '@kit.ImageKit';
 import { LengthMetrics } from '@kit.ArkUI';
-import { DocBookmark, Highlight, OutlineEntry } from 'libinkstead_ohos.so';
+import { DocBookmark, Highlight, OutlineEntry, OwnOutlineEntry, ReadingPage } from 'libinkstead_ohos.so';
+import { inkContextMenu, inkSheet } from '../design/SheetStyle';
+import { InkIcon } from '../components/InkIcon';
+import { IconPaths } from '../design/IconPaths';
+import { drawTemplate } from '../editor/TemplateRenderer';
+import { INSERTED_PAPER, isLineMark, MARK_STRIKETHROUGH, ReaderPageEntry, readerPageEntries } from './MarkKinds';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { arkColor, currentOutlineIndex, fromCorePage, hasChildren, highlightPage, visibleOutline } from './DocModel';
@@ -38,6 +43,38 @@ export struct DocSidebar {
   onOpenHighlight: (h: Highlight) => void = () => {
   };
   onOpenBookmark: (b: DocBookmark) => void = () => {
+  };
+
+  // "Your outline" (flow 4, Nav A1): your own headings under the book's contents.
+  @Prop own: OwnOutlineEntry[] = [];
+  /** "Add this page" or "Add this chapter". */
+  @Prop ownAddLabel: ResourceStr = '';
+  /** What a new heading is called at first: the section on screen. */
+  ownSuggested: () => string = () => '';
+  /** The page beside a heading; '' where there is none (ePub). */
+  ownPlace: (e: OwnOutlineEntry) => string = () => '';
+  onAddOwn: (title: string) => void = () => {
+  };
+  onUpdateOwn: (e: OwnOutlineEntry, title: string, level: number) => void = () => {
+  };
+  onRemoveOwn: (e: OwnOutlineEntry) => void = () => {
+  };
+  onOpenOwn: (e: OwnOutlineEntry) => void = () => {
+  };
+  @State naming: boolean = false;
+  @State namingId: string = '';
+  @State namingDraft: string = '';
+  @State namingLevel: number = 1;
+
+  // "Insert page after" (flow 4, Main and Nav A2): the pages in reading order.
+  @Prop readingOrder: ReadingPage[] = [];
+  /** The inserted page on screen, '' for the PDF. */
+  @Prop insertedShown: string = '';
+  onInsertAfter: (page: number) => void = () => {
+  };
+  onOpenInserted: (id: string) => void = () => {
+  };
+  onDeleteInserted: (id: string) => void = () => {
   };
 
   build() {
@@ -159,18 +196,155 @@ export struct DocSidebar {
 
   @Builder
   contents() {
-    if (this.entries.length === 0) {
-      this.empty($r('app.string.doc_no_outline'))
-    } else {
-      List() {
-        ForEach(visibleOutline(this.entries, new Set<number>(this.collapsed)), (i: number) => {
-          ListItem() {
-            this.outlineRow(i)
-          }
-        }, (i: number) => `${i}-${this.isCollapsed(i)}`)
+    List() {
+      if (this.entries.length === 0) {
+        ListItem() {
+          this.empty($r('app.string.doc_no_outline'))
+        }
       }
-      .layoutWeight(1)
+      ForEach(visibleOutline(this.entries, new Set<number>(this.collapsed)), (i: number) => {
+        ListItem() {
+          this.outlineRow(i)
+        }
+      }, (i: number) => `${i}-${this.isCollapsed(i)}`)
+      ListItem() {
+        this.ownOutline()
+      }
+    }
+    .layoutWeight(1)
+    .width('100%')
+    .bindSheet($$this.naming, this.namingContent(), inkSheet({
+      height: SheetSize.FIT_CONTENT,
+      title: { title: this.namingId.length === 0 ? $r('app.string.reader_outline_add_title') : $r('app.string.reader_outline_rename') },
+      onDisappear: () => {
+        this.naming = false;
+      }
+    }))
+  }
+
+  /** "Your outline" (Nav A1): the add button, your headings with their menus, and the note. */
+  @Builder
+  ownOutline() {
+    Column({ space: Spacing.s1 }) {
+      Row() {
+        Text($r('app.string.reader_your_outline'))
+          .fontSize(TypeSize.caption)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurfaceMuted)
+          .layoutWeight(1)
+          .accessibilityRole(AccessibilityRoleType.TITLE_BAR)
+        Button(this.ownAddLabel, { type: ButtonType.Normal })
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().accent)
+          .backgroundColor(Color.Transparent)
+          .height(Size.hitTarget)
+          .onClick(() => this.startNaming('', this.ownSuggested(), 1))
+          .id('ownOutlineAdd')
+      }
       .width('100%')
+      .padding({ left: Spacing.s4, right: Spacing.s2 })
+      ForEach(this.own, (e: OwnOutlineEntry) => {
+        Row({ space: Spacing.s2 }) {
+          Text(e.title)
+            .fontSize(e.level <= 1 ? TypeSize.subhead : TypeSize.footnote)
+            .fontWeight(e.level <= 1 ? FontWeights.headline : FontWeights.subhead)
+            .fontColor(this.c().onSurface)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+          if (this.ownPlace(e).length > 0) {
+            Text(this.ownPlace(e))
+              .fontSize(TypeSize.caption)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+        }
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
+        .padding({
+          start: LengthMetrics.vp(Spacing.s4 + (Math.min(5, Math.max(1, e.level)) - 1) * Spacing.s4),
+          end: LengthMetrics.vp(Spacing.s3)
+        })
+        .onClick(() => this.onOpenOwn(e))
+        .bindContextMenu(this.ownMenu(e), ResponseType.LongPress, inkContextMenu())
+        .id('ownOutlineEntry')
+      }, (e: OwnOutlineEntry) => `${e.id}-${e.title}-${e.level}`)
+      Text($r('app.string.reader_outline_hint'))
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+        .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s1, bottom: Spacing.s3 })
+    }
+    .width('100%')
+    .padding({ top: Spacing.s3 })
+    .id('ownOutline')
+  }
+
+  @Builder
+  ownMenu(e: OwnOutlineEntry) {
+    Menu() {
+      MenuItem({ content: $r('app.string.reader_outline_rename') })
+        .onClick(() => this.startNaming(e.id, e.title, e.level))
+      if (e.level <= 1) {
+        MenuItem({ content: $r('app.string.reader_outline_subheading') })
+          .onClick(() => this.onUpdateOwn(e, e.title, 2))
+      } else {
+        MenuItem({ content: $r('app.string.reader_outline_heading') })
+          .onClick(() => this.onUpdateOwn(e, e.title, 1))
+      }
+      MenuItem({ content: $r('app.string.reader_outline_remove') })
+        .onClick(() => this.onRemoveOwn(e))
+    }
+  }
+
+  @Builder
+  namingContent() {
+    Column({ space: Spacing.s3 }) {
+      TextInput({ text: this.namingDraft, placeholder: $r('app.string.reader_outline_title') })
+        .width('100%')
+        .onChange((v: string) => {
+          this.namingDraft = v;
+        })
+        .id('ownOutlineTitle')
+      Row({ space: Spacing.s2 }) {
+        Blank()
+        Button($r('app.string.cancel'))
+          .fontColor(this.c().onSurface)
+          .backgroundColor(Color.Transparent)
+          .onClick(() => {
+            this.naming = false;
+          })
+        Button($r('app.string.cg_correct_save'))
+          .enabled(this.namingDraft.trim().length > 0)
+          .backgroundColor(this.c().accent)
+          .fontColor(this.c().onAccent)
+          .onClick(() => this.finishNaming())
+          .id('ownOutlineSave')
+      }
+      .width('100%')
+    }
+    .padding(Spacing.s4)
+    .width('100%')
+  }
+
+  private startNaming(id: string, title: string, level: number): void {
+    this.namingId = id;
+    this.namingDraft = title;
+    this.namingLevel = level;
+    this.naming = true;
+  }
+
+  private finishNaming(): void {
+    const title = this.namingDraft.trim();
+    this.naming = false;
+    if (title.length === 0) {
+      return;
+    }
+    if (this.namingId.length === 0) {
+      this.onAddOwn(title);
+      return;
+    }
+    const e = this.own.find((x: OwnOutlineEntry) => x.id === this.namingId);
+    if (e !== undefined) {
+      this.onUpdateOwn(e, title, this.namingLevel);
     }
   }
 
@@ -223,18 +397,42 @@ export struct DocSidebar {
   @Builder
   pages() {
     Grid() {
-      ForEach(this.pageNumbers(), (page: number) => {
+      ForEach(this.pageEntries(), (e: ReaderPageEntry) => {
         GridItem() {
-          DocThumbnail({
-            session: this.session,
-            page: page,
-            current: page === this.currentPage,
-            marked: this.highlights.some((h: Highlight) => highlightPage(h) === page),
-            bookmarked: this.bookmarks.some((b: DocBookmark) => fromCorePage(b.page) === page)
-          })
-            .onClick(() => this.onOpenPage(page))
+          if (e.inserted.length > 0) {
+            // Nav A2: an inserted page after the PDF page it follows, "112 +1".
+            InsertedThumbnail({ session: this.session, entry: e, current: e.inserted === this.insertedShown })
+              .onClick(() => this.onOpenInserted(e.inserted))
+              .bindContextMenu(this.insertedMenu(e.inserted), ResponseType.LongPress, inkContextMenu())
+          } else {
+            DocThumbnail({
+              session: this.session,
+              page: e.pdfPage,
+              current: e.pdfPage === this.currentPage && this.insertedShown.length === 0,
+              marked: this.highlights.some((h: Highlight) => highlightPage(h) === e.pdfPage),
+              bookmarked: this.bookmarks.some((b: DocBookmark) => fromCorePage(b.page) === e.pdfPage)
+            })
+              .onClick(() => this.onOpenPage(e.pdfPage))
+              .bindContextMenu(this.pageMenu(e.pdfPage), ResponseType.LongPress, inkContextMenu())
+          }
         }
-      }, (page: number) => `${page}`)
+      }, (e: ReaderPageEntry) => e.key())
+      if (this.pageFilter === 0) {
+        GridItem() {
+          // Main: a page of your own after the page on screen.
+          Column() {
+            InkIcon({ path: IconPaths.plus, iconSize: 22, color: this.c().onSurfaceMuted })
+          }
+          .width('100%')
+          .aspectRatio(0.7)
+          .justifyContent(FlexAlign.Center)
+          .borderRadius(Radius.s)
+          .border({ width: 1, color: this.c().outline })
+          .accessibilityText($r('app.string.reader_insert_after_this'))
+          .onClick(() => this.onInsertAfter(this.currentPage))
+          .id('insertPage')
+        }
+      }
     }
     .columnsTemplate('1fr 1fr')
     .columnsGap(Spacing.s3)
@@ -268,6 +466,11 @@ export struct DocSidebar {
                 Text(h.quote)
                   .fontSize(TypeSize.subhead)
                   .fontColor(this.c().onSurface)
+                  // Mark A1: an underline or strikethrough reads as one here too.
+                  .decoration({
+                    type: isLineMark(h.kind ?? '') ? (h.kind === MARK_STRIKETHROUGH ? TextDecorationType.LineThrough :
+                      TextDecorationType.Underline) : TextDecorationType.None
+                  })
                   .maxLines(3)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
                 if (h.note.length > 0) {
@@ -285,7 +488,7 @@ export struct DocSidebar {
             .padding(Spacing.s3)
             .onClick(() => this.onOpenHighlight(h))
           }
-        }, (h: Highlight) => `${h.id}-${h.color}-${h.note.length}`)
+        }, (h: Highlight) => `${h.id}-${h.color}-${h.note.length}-${h.kind ?? ''}`)
       }
       .layoutWeight(1)
       .width('100%')
@@ -300,6 +503,35 @@ export struct DocSidebar {
       .padding(Spacing.s6)
       .textAlign(TextAlign.Center)
       .width('100%')
+  }
+
+  @Builder
+  pageMenu(page: number) {
+    Menu() {
+      MenuItem({ content: $r('app.string.reader_insert_page_after') })
+        .onClick(() => this.onInsertAfter(page))
+        .id('insertPageAfter')
+    }
+  }
+
+  @Builder
+  insertedMenu(id: string) {
+    Menu() {
+      MenuItem({ content: $r('app.string.reader_delete_page') })
+        .onClick(() => this.onDeleteInserted(id))
+    }
+  }
+
+  /** All pages in reading order with the inserted ones; the filters show PDF pages only. */
+  private pageEntries(): ReaderPageEntry[] {
+    if (this.pageFilter === 0 && this.readingOrder.length > 0) {
+      return readerPageEntries(this.readingOrder, this.pageCount);
+    }
+    return this.pageNumbers().map((p: number) => {
+      const e = new ReaderPageEntry();
+      e.pdfPage = p;
+      return e;
+    });
   }
 
   private pageNumbers(): number[] {
@@ -403,6 +635,69 @@ struct DocThumbnail {
   private aspect(): number {
     const size = this.session?.sizes[this.page];
     return size === undefined ? 0.7 : size.width / Math.max(1, size.height);
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+/** The lined paper of an inserted page, drawn at the shape of the PDF page it follows. */
+@Component
+export struct InsertedPaper {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @Prop pageWidth: number = 595;
+  @Prop pageHeight: number = 842;
+  private settings: RenderingContextSettings = new RenderingContextSettings(true);
+  private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
+
+  build() {
+    Canvas(this.ctx)
+      .width('100%')
+      .aspectRatio(Math.min(3, Math.max(0.3, this.pageWidth / Math.max(1, this.pageHeight))))
+      .backgroundColor('#FFFFFF')
+      .onReady(() => this.draw())
+      .onAreaChange(() => this.draw())
+      .accessibilityLevel('no')
+  }
+
+  private draw(): void {
+    const w = this.ctx.width;
+    if (w <= 0) {
+      return;
+    }
+    const k = w / Math.max(1, this.pageWidth);
+    this.ctx.clearRect(0, 0, w, this.ctx.height);
+    this.ctx.save();
+    this.ctx.scale(k, k);
+    drawTemplate(this.ctx, INSERTED_PAPER, this.pageWidth, this.pageHeight, inkColors(this.colorMode).templateLine, 1 / k);
+    this.ctx.restore();
+  }
+}
+
+@Component
+struct InsertedThumbnail {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  session: PdfSession | undefined = undefined;
+  entry: ReaderPageEntry = new ReaderPageEntry();
+  @Prop current: boolean = false;
+
+  build() {
+    Column({ space: Spacing.s1 }) {
+      InsertedPaper({
+        pageWidth: this.session?.sizes[this.entry.after]?.width ?? 595,
+        pageHeight: this.session?.sizes[this.entry.after]?.height ?? 842
+      })
+        .border({ width: this.current ? 2.5 : 1, color: this.current ? this.c().accent : this.c().outline })
+        .borderRadius(Radius.s)
+        .clip(true)
+      Text(this.entry.label())
+        .fontSize(TypeSize.caption)
+        .fontColor(this.current ? this.c().accent : this.c().onSurfaceMuted)
+    }
+    .accessibilityText($r('app.string.reader_page_inserted_after', this.entry.after + 1))
+    .accessibilitySelected(this.current)
+    .id('insertedTile')
   }
 
   private c(): ThemeColors {

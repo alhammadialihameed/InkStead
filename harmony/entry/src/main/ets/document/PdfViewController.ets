@@ -46,6 +46,9 @@ export class PdfViewController {
   /** Set by the canvas. */
   redraw: () => void = () => {
   };
+  /** Called by the canvas after it drew the view again (scrolled, zoomed, turned a page). */
+  viewMoved: () => void = () => {
+  };
   /** Set by the canvas: clears a text selection or excerpt area. */
   clearSelection: () => void = () => {
   };

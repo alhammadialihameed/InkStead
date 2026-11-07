@@ -11,6 +11,7 @@ import { predictTail, rectContains, tiltToAngles, translation } from '../editor/
 import { drawTemplate } from '../editor/TemplateRenderer';
 import { clipToPage, highlightFill, rectFromPoints, rectHit } from './DocModel';
 import { PageBox, PagePoint } from './PdfLayout';
+import { isLineMark, MARK_HIGHLIGHT, markLine } from './MarkKinds';
 import { MAX_PAGE_PX, PageBitmap, PdfSession } from './PdfSession';
 import { charAt, posAt, select, TextPos, TextSelection, wordAt } from './PdfText';
 import { FieldBox, PdfViewController } from './PdfViewController';
@@ -209,6 +210,7 @@ export struct PdfCanvas {
       this.shownPage = page;
       this.onPageChanged(page);
     }
+    this.controller.viewMoved();
   }
 
   onToolChange(): void {
@@ -291,9 +293,12 @@ export struct PdfCanvas {
     // Highlights under the ink, then search hits.
     ctx.setTransform(k, 0, 0, k, vx, vy);
     for (const h of s.highlightsOn(b.page)) {
-      ctx.fillStyle = highlightFill(h.color, 0.38);
+      const kind = h.kind ?? MARK_HIGHLIGHT;
+      // Mark A1: an underline or strikethrough is a line in its own color, at full strength.
+      ctx.fillStyle = isLineMark(kind) ? highlightFill(h.color, 0.95) : highlightFill(h.color, 0.38);
       for (const r of h.rects) {
-        ctx.fillRect(r.x, r.y, r.width, r.height);
+        const d = isLineMark(kind) ? markLine(r, kind) : r;
+        ctx.fillRect(d.x, d.y, d.width, d.height);
       }
       if (h.note.length > 0 && h.rects.length > 0) {
         this.drawNoteMark(ctx, b, h.rects[0], k, colors);

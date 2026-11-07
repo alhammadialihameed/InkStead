@@ -79,6 +79,122 @@
     {
       "name": "cg_correct_save",
       "value": "Save"
+    },
+    {
+      "name": "reader_your_outline",
+      "value": "Your outline"
+    },
+    {
+      "name": "reader_outline_add_page",
+      "value": "Add this page"
+    },
+    {
+      "name": "reader_outline_add_chapter",
+      "value": "Add this chapter"
+    },
+    {
+      "name": "reader_outline_add_title",
+      "value": "Add to your outline"
+    },
+    {
+      "name": "reader_outline_title",
+      "value": "Title"
+    },
+    {
+      "name": "reader_outline_added",
+      "value": "Added to your outline"
+    },
+    {
+      "name": "reader_outline_removed",
+      "value": "Removed from your outline"
+    },
+    {
+      "name": "reader_outline_rename",
+      "value": "Rename"
+    },
+    {
+      "name": "reader_outline_subheading",
+      "value": "Make it a subheading"
+    },
+    {
+      "name": "reader_outline_heading",
+      "value": "Make it a heading"
+    },
+    {
+      "name": "reader_outline_remove",
+      "value": "Remove from your outline"
+    },
+    {
+      "name": "reader_outline_hint",
+      "value": "Your own entries sit next to the book's contents and sync with the file."
+    },
+    {
+      "name": "reader_insert_page_after",
+      "value": "Insert page after"
+    },
+    {
+      "name": "reader_insert_after_this",
+      "value": "Insert a page after this one"
+    },
+    {
+      "name": "reader_inserted_toast",
+      "value": "Page inserted after %d. The PDF file stays the same."
+    },
+    {
+      "name": "reader_inserted_caption",
+      "value": "Inserted after page %d · the PDF file stays the same"
+    },
+    {
+      "name": "reader_inserted_page",
+      "value": "Inserted page %s"
+    },
+    {
+      "name": "reader_page_inserted_after",
+      "value": "Page inserted after %d"
+    },
+    {
+      "name": "reader_delete_page",
+      "value": "Delete page"
+    },
+    {
+      "name": "reader_delete_inserted_title",
+      "value": "Delete this inserted page?"
+    },
+    {
+      "name": "reader_pdf_stays",
+      "value": "The PDF file stays the same."
+    },
+    {
+      "name": "reader_inserted_deleted",
+      "value": "Inserted page deleted"
+    },
+    {
+      "name": "reader_underline",
+      "value": "Underline"
+    },
+    {
+      "name": "reader_strikethrough",
+      "value": "Strikethrough"
+    },
+    {
+      "name": "cg_margin_pull",
+      "value": "Pull to add a margin"
+    },
+    {
+      "name": "cg_margin_percent",
+      "value": "Margin %d %"
+    },
+    {
+      "name": "cg_margin_release",
+      "value": "Release to add"
+    },
+    {
+      "name": "cg_margin_further",
+      "value": "Pull further"
+    },
+    {
+      "name": "reader_mark_highlight",
+      "value": "Highlight"
     }
   ]
 }
