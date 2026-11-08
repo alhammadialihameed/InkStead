@@ -10,7 +10,9 @@ import { appTasks } from '@ohos/hvigor-ohos-plugin';
 const overrides: Record<string, object> = {};
 const signingFile = process.env.INKSTEAD_HARMONY_SIGNING;
 if (signingFile) {
-  overrides.signingConfig = JSON.parse(fs.readFileSync(signingFile, 'utf-8'));
+  // The override takes only `type` and `material`; DevEco's config also carries a `name`.
+  const config = JSON.parse(fs.readFileSync(signingFile, 'utf-8'));
+  overrides.signingConfig = { type: config.type, material: config.material };
 }
 const versionCode = process.env.INKSTEAD_HARMONY_VERSION_CODE;
 if (versionCode) {
