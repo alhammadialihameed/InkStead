@@ -52,7 +52,8 @@ export class DeviceSettings {
   private static dismissedHandoff: number = 0;
   private static lan: boolean = true;
 
-  static init(context: common.UIAbilityContext): void {
+  /** Any context will do: the WorkScheduler extension (SYN-19) reads the library's place too. */
+  static init(context: common.Context): void {
     try {
       const store = preferences.getPreferencesSync(context, { name: 'device' });
       DeviceSettings.store = store;
@@ -265,6 +266,15 @@ export class DeviceSettings {
 
   static finishFirstNotebookHint(): void {
     DeviceSettings.write('ui.hint.firstNotebook', 'done');
+  }
+
+  /** SYN-19: the picked backup folder's URI, for its permission; '' when backups go elsewhere. */
+  static backupFolderUri(): string {
+    return DeviceSettings.readString('backup.folderUri');
+  }
+
+  static setBackupFolderUri(uri: string): void {
+    DeviceSettings.write('backup.folderUri', uri);
   }
 
   static readString(key: string): string {

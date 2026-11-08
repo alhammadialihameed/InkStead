@@ -24,7 +24,7 @@ function norm(value: string): string {
 export function normTransport(value: string): string {
   const t = norm(value);
   return t === 'server' || t === 'lan' || t === 'onedrive' || t === 'dropbox' || t === 'googledrive' ||
-    t === 'icloud' ? t : '';
+    t === 'icloud' || t === 'webdav' ? t : '';
 }
 
 /** The transports in a status, normalized, known ones only, each once, in a fixed order. */
@@ -33,7 +33,7 @@ export function transportsFrom(list: Transport[] | null | undefined): string[] {
     return [];
   }
   const seen: string[] = list.map((t: Transport) => normTransport(`${t}`));
-  return ['server', 'lan', 'onedrive', 'dropbox', 'googledrive', 'icloud'].filter((t: string) => seen.indexOf(t) >= 0);
+  return ['server', 'lan', 'onedrive', 'dropbox', 'googledrive', 'icloud', 'webdav'].filter((t: string) => seen.indexOf(t) >= 0);
 }
 
 export function normPeer(p: LanPeer): LanPeer {
@@ -75,10 +75,13 @@ export function cloudOption(provider: string): CloudOption | undefined {
   return cloudOptions().find((o: CloudOption) => o.provider === p);
 }
 
-/** "OneDrive", "Dropbox", "Google Drive", "iCloud"; product names are not translated. */
+/** "OneDrive", "Dropbox", "Google Drive", "iCloud", "WebDAV"; product names are not translated. */
 export function providerName(provider: string): string {
   if (normTransport(provider) === 'icloud') {
     return 'iCloud';
+  }
+  if (normTransport(provider) === 'webdav') {
+    return 'WebDAV';
   }
   const o = cloudOption(provider);
   return o === undefined ? provider : o.name;

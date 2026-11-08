@@ -6,14 +6,20 @@ import { util } from '@kit.ArkTS';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BackupEntry, BackupSchedule, InkLibrary } from 'libinkstead_ohos.so';
+import { DeviceSettings } from '../common/DeviceSettings';
 import {
   appLibrary,
   checkInkBackupPassword,
+  checkInkFolderBackupPassword,
   errorText,
   isLibraryOpen,
   libraryHasBackup,
-  restoreInkBackup
+  libraryHasBackupFolder,
+  listInkFolderBackups,
+  restoreInkBackup,
+  restoreInkFolderBackup
 } from '../core/CoreBridge';
+import { BackupWork } from './BackupWork';
 import {
   BACKUP_VERSION_KEY,
   backupErrorText,
@@ -23,9 +29,11 @@ import {
   PASSWORD_NOT_KEPT
 } from './BackupModel';
 
-// Backups to WebDAV and Nextcloud (SYN-19) and restoring them (SYN-22) for the app's library.
-// The core keeps the address, the user and the schedule; the app password stays in the Asset
-// Store, as the AI keys do (AiDevice.ets), and is handed to each call. It is never logged.
+// Backups to WebDAV, Nextcloud or a folder (SYN-19) and restoring them (SYN-22) for the app's
+// library. The core keeps the address and user or the folder, and the schedule; the app password
+// stays in the Asset Store, as the AI keys do (AiDevice.ets), and is handed to each call. It is
+// never logged. Scheduled backups run in the background through WorkScheduler (BackupWork) and
+// when the app comes to the foreground.
 
 function bump(): void {
   AppStorage.setOrCreate<number>(BACKUP_VERSION_KEY, (AppStorage.get<number>(BACKUP_VERSION_KEY) ?? 0) + 1);
@@ -99,7 +107,7 @@ export class BackupPasswords {
 
 /**
  * The calls the Backup page makes, and the scheduled backup when the app comes to the
- * foreground (HarmonyOS has no background work for it yet). Screens watch BACKUP_VERSION_KEY.
+ * foreground. Screens watch BACKUP_VERSION_KEY.
  */
 export class BackupCenter {
   /** A backup of the app's library is running (from the page or the schedule). */
@@ -122,10 +130,49 @@ export class BackupCenter {
     }
   }
 
-  /** Whether this device has the app password for the library's server. */
+  /** Whether this device has the app password for the library's server; a folder needs none. */
   static hasPassword(lib: InkLibrary): boolean {
+    if (BackupCenter.view(lib).isFolder()) {
+      return true;
+    }
     const p = BackupPasswords.get(lib.id());
     return p !== null && p.length > 0;
+  }
+
+  /** The core can back up to a folder (SYN-19). */
+  static canUseFolder(lib: InkLibrary | undefined): boolean {
+    return lib !== undefined && libraryHasBackupFolder(lib);
+  }
+
+  /**
+   * Makes a picked folder the backup place instead of a server: `uri` for its permission, `path`
+   * for the core, `label` as the page shows it. The server's password is forgotten.
+   */
+  static chooseFolder(context: common.Context, lib: InkLibrary, uri: string, path: string,
+    label: string): BackupView {
+    if (lib.setBackupFolder === undefined) {
+      throw new Error('This build of the core cannot back up to a folder.');
+    }
+    try {
+      lib.setBackupFolder(path, label);
+    } catch (e) {
+      throw new Error(backupErrorText(errorText(e)));
+    }
+    BackupPasswords.remove(lib.id());
+    DeviceSettings.setBackupFolderUri(uri);
+    bump();
+    const v = BackupCenter.view(lib);
+    BackupWork.update(context, v, true);
+    return v;
+  }
+
+  /** The password to hand the core: the server's app password, or '' for a folder. */
+  private static passwordFor(lib: InkLibrary): string | null {
+    if (BackupCenter.view(lib).isFolder()) {
+      return '';
+    }
+    const password = BackupPasswords.get(lib.id());
+    return password === null || password.length === 0 ? null : password;
   }
 
   /**
@@ -143,19 +190,25 @@ export class BackupCenter {
       BackupCenter.forget(lib);
       throw new Error(PASSWORD_NOT_KEPT);
     }
+    DeviceSettings.setBackupFolderUri('');
     bump();
-    return BackupCenter.view(lib);
+    const v = BackupCenter.view(lib);
+    BackupWork.update(getContextOrUndefined(), v, true);
+    return v;
   }
 
   /** Forgets the server and the password; the backups on the server stay. */
   static disconnect(lib: InkLibrary): void {
     BackupCenter.forget(lib);
+    DeviceSettings.setBackupFolderUri('');
     bump();
+    BackupWork.update(getContextOrUndefined(), BackupCenter.view(lib), true);
   }
 
   static setSchedule(lib: InkLibrary, schedule: BackupSchedule): void {
     lib.setBackupSchedule(schedule);
     bump();
+    BackupWork.update(getContextOrUndefined(), BackupCenter.view(lib), true);
   }
 
   /** The core has "Encrypt backup" (M8 and later). */
@@ -180,12 +233,16 @@ export class BackupCenter {
    */
   static async checkPassword(lib: InkLibrary, entry: BackupEntry, backupPassword: string): Promise<void> {
     const v = BackupCenter.view(lib);
-    const password = BackupPasswords.get(lib.id());
-    if (!v.connected() || password === null || password.length === 0) {
+    const password = BackupCenter.passwordFor(lib);
+    if (!v.connected() || password === null) {
       throw new Error(MISSING_PASSWORD);
     }
     try {
-      await checkInkBackupPassword(v.url, v.user, password, entry.name, backupPassword);
+      if (v.isFolder()) {
+        await checkInkFolderBackupPassword(v.folder, entry.name, backupPassword);
+      } else {
+        await checkInkBackupPassword(v.url, v.user, password, entry.name, backupPassword);
+      }
     } catch (e) {
       throw new Error(backupErrorText(errorText(e)));
     }
@@ -193,8 +250,8 @@ export class BackupCenter {
 
   /** Makes a backup now. The core keeps the result (last backup, last error) in its setup. */
   static async backUpNow(lib: InkLibrary): Promise<BackupEntry> {
-    const password = BackupPasswords.get(lib.id());
-    if (password === null || password.length === 0) {
+    const password = BackupCenter.passwordFor(lib);
+    if (password === null) {
       throw new Error(MISSING_PASSWORD);
     }
     BackupCenter.running = true;
@@ -209,13 +266,17 @@ export class BackupCenter {
     }
   }
 
-  /** The backups on the server, newest first. */
+  /** The backups on the server or in the folder, newest first. */
   static async list(lib: InkLibrary): Promise<BackupEntry[]> {
-    const password = BackupPasswords.get(lib.id());
-    if (password === null || password.length === 0) {
+    const password = BackupCenter.passwordFor(lib);
+    if (password === null) {
       throw new Error(MISSING_PASSWORD);
     }
     try {
+      const v = BackupCenter.view(lib);
+      if (v.isFolder()) {
+        return await listInkFolderBackups(lib, v.folder);
+      }
       return await lib.listBackups(password);
     } catch (e) {
       throw new Error(backupErrorText(errorText(e)));
@@ -230,12 +291,14 @@ export class BackupCenter {
   static async restore(context: common.Context, lib: InkLibrary, entry: BackupEntry,
     backupPassword: string | null): Promise<InkLibrary> {
     const v = BackupCenter.view(lib);
-    const password = BackupPasswords.get(lib.id());
-    if (!v.connected() || password === null || password.length === 0) {
+    const password = BackupCenter.passwordFor(lib);
+    if (!v.connected() || password === null) {
       throw new Error(MISSING_PASSWORD);
     }
     try {
-      const restored = await restoreInkBackup(context, v.url, v.user, password, entry.name, backupPassword);
+      const restored = v.isFolder() ?
+        await restoreInkFolderBackup(context, v.folder, entry.name, backupPassword) :
+        await restoreInkBackup(context, v.url, v.user, password, entry.name, backupPassword);
       bump();
       return restored;
     } catch (e) {
@@ -252,6 +315,9 @@ export class BackupCenter {
     if (!libraryHasBackup(lib)) {
       return;
     }
+    BackupCenter.context = context;
+    // The background work follows the setup (made by an older version, or lost).
+    BackupWork.update(context, BackupCenter.view(lib), false);
     let due = false;
     try {
       due = lib.backupDue();
@@ -270,6 +336,9 @@ export class BackupCenter {
     });
   }
 
+  /** Set on the first foreground run, for the calls the Backup page makes without one. */
+  static context: common.Context | undefined = undefined;
+
   private static forget(lib: InkLibrary): void {
     try {
       lib.disconnectWebdav();
@@ -278,4 +347,8 @@ export class BackupCenter {
     }
     BackupPasswords.remove(lib.id());
   }
+}
+
+function getContextOrUndefined(): common.Context | undefined {
+  return BackupCenter.context;
 }

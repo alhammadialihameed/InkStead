@@ -83,7 +83,7 @@ export function wayOf(v: SyncView): string {
   if (v.server.length > 0 && v.server !== 'lan') {
     return 'server';
   }
-  if (v.uses('googledrive') || v.uses('onedrive') || v.uses('dropbox')) {
+  if (v.uses('googledrive') || v.uses('onedrive') || v.uses('dropbox') || v.uses('webdav')) {
     return 'cloud';
   }
   return 'lan';

@@ -19,7 +19,8 @@ import { Announcer } from '../common/Accessibility';
 import { AppSettings, SettingsRemote } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
 import { DeviceSettings } from '../common/DeviceSettings';
-import { appLibrary, errorText, libraryHasCloud, libraryHasLan, librarySyncs } from './CoreBridge';
+import { appLibrary, errorText, libraryHasCloud, libraryHasLan, libraryHasWebdavSync, librarySyncs } from './CoreBridge';
+import { serverLine } from '../backup/BackupModel';
 import { MdnsLanAdapter } from './LanMdns';
 import { normPeer } from './LanModel';
 import {
@@ -301,6 +302,46 @@ export class SyncCenter {
       SyncCenter.pushSettings();
     }
     return SyncCenter.view;
+  }
+
+  /** Folder sync over WebDAV or Nextcloud (SYN-19) is in this build. */
+  static hasWebdav(): boolean {
+    return SyncCenter.lib !== undefined && libraryHasWebdavSync(SyncCenter.lib);
+  }
+
+  /**
+   * Starts folder sync over WebDAV or Nextcloud, or signs in again with a new app password.
+   * Turns sync on when it was off. The app password goes to the core, which keeps it with the
+   * other providers' tokens.
+   */
+  static async enableWebdavSync(url: string, user: string, password: string): Promise<SyncView> {
+    const lib = SyncCenter.required();
+    if (!libraryHasWebdavSync(lib) || lib.enableWebdavSync === undefined) {
+      throw new Error('This build of the core cannot sync through WebDAV.');
+    }
+    const wasOn = SyncCenter.view.isOn();
+    const status: SyncStatus = await lib.enableWebdavSync(url.trim(), user.trim(), password,
+      SyncCenter.deviceName(), PLATFORM);
+    SyncCenter.view = SyncView.from(status);
+    bump(SYNC_VERSION_KEY);
+    if (!wasOn) {
+      SyncCenter.pushSettings();
+    }
+    return SyncCenter.view;
+  }
+
+  /** "cloud.example.org · ali" of the WebDAV folder sync goes through; '' when none. */
+  static webdavLine(): string {
+    const lib = SyncCenter.lib;
+    if (lib === undefined || !libraryHasWebdavSync(lib) || lib.webdavSyncAccount === undefined) {
+      return '';
+    }
+    try {
+      const a = lib.webdavSyncAccount();
+      return a === null ? '' : serverLine(a.url, a.user);
+    } catch (e) {
+      return '';
+    }
   }
 
   static disableCloud(provider: CloudProvider): void {

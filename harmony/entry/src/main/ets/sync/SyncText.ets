@@ -151,6 +151,7 @@ export function transportLabel(transport: string): ResourceStr {
 export function transportIcon(transport: string): string {
   switch (transport) {
     case 'server':
+    case 'webdav':
       return IconPaths.server;
     case 'lan':
       return IconPaths.wifi;
