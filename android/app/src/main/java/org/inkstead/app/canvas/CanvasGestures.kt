@@ -54,6 +54,13 @@ class CanvasGestures(private val canvas: CanvasController) {
 
     val laser = LaserTrail()
 
+    /**
+     * The second behavior a held finger gives the shape tool (PEN-31): `keepProportions`,
+     * `fromCenter` or `nothing`. The surface view sets it while the finger is held; it stays until
+     * pen-up, and pen-down starts without it.
+     */
+    var shapeBehavior: String = org.inkstead.app.inktools.FingerModifiers.NOTHING
+
     /** A tap on an object with the Text tool, or tap to type: the box to open for typing. */
     var onEditText: (String) -> Unit = {}
 
@@ -67,6 +74,7 @@ class CanvasGestures(private val canvas: CanvasController) {
         startMs = tMs
         points += InkPoint(x, y, 0.5f, Float.NaN, Float.NaN, 0)
         fromObject = null
+        shapeBehavior = org.inkstead.app.inktools.FingerModifiers.NOTHING
         if (tool == EditorTool.Shapes && canvas.state.shapeKind == "connector") {
             nearestAnchor(x, y)?.let { (id, a) -> fromObject = id; fromAnchor = a.name; x0 = a.x; y0 = a.y }
         }
@@ -110,7 +118,11 @@ class CanvasGestures(private val canvas: CanvasController) {
     fun cancel() {
         tool = null
         points.clear()
+        shapeBehavior = org.inkstead.app.inktools.FingerModifiers.NOTHING
     }
+
+    /** The preview again, after [shapeBehavior] changed while the pen is down. */
+    fun refresh(nowMs: Long): Overlay = if (tool == null) Overlay.Empty else preview(nowMs)
 
     /** The laser keeps fading after pen-up; the view asks for frames until this is empty. */
     fun laserOverlay(nowMs: Long): Overlay {
@@ -140,7 +152,8 @@ class CanvasGestures(private val canvas: CanvasController) {
         else -> Overlay.Empty
     }
 
-    private fun dragRect(): InkRect = InkRect(min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0))
+    private fun dragRect(): InkRect =
+        if (canvas.state.shapeKind in LINE_KINDS) plainRect(x0, y0, x1, y1) else shapeRect(x0, y0, x1, y1, shapeBehavior)
 
     private fun shapeFit(): ShapeFit? {
         val g = geometry ?: return null
@@ -476,6 +489,30 @@ class CanvasGestures(private val canvas: CanvasController) {
 
     companion object {
         val OWN_TOOLS = setOf(EditorTool.Shapes, EditorTool.Tape, EditorTool.Laser, EditorTool.Measure, EditorTool.Space, EditorTool.Text)
+
+        /** Panel shapes that run from where the pen went down to where it is; a held finger leaves them alone. */
+        val LINE_KINDS = setOf("line", "arrow", "doubleArrow", "curvedArrow")
+
+        private fun plainRect(x0: Float, y0: Float, x1: Float, y1: Float) = InkRect(min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0))
+
+        /**
+         * The box a panel shape is drawn in, from pen-down ([x0], [y0]) to the pen ([x1], [y1]), with
+         * the held finger's behavior (PEN-31): `keepProportions` makes it square on the longer side,
+         * towards the pen (circle, square); `fromCenter` grows it around the pen-down point.
+         */
+        fun shapeRect(x0: Float, y0: Float, x1: Float, y1: Float, behavior: String): InkRect = when (behavior) {
+            org.inkstead.app.inktools.FingerModifiers.KEEP_PROPORTIONS -> {
+                val side = max(abs(x1 - x0), abs(y1 - y0))
+                InkRect(if (x1 < x0) x0 - side else x0, if (y1 < y0) y0 - side else y0, side, side)
+            }
+            org.inkstead.app.inktools.FingerModifiers.FROM_CENTER -> {
+                val dx = abs(x1 - x0)
+                val dy = abs(y1 - y0)
+                InkRect(x0 - dx, y0 - dy, 2 * dx, 2 * dy)
+            }
+            else -> plainRect(x0, y0, x1, y1)
+        }
+
         const val TAP_SLOP_PX = 10f
         const val TOUCH_PX = 16f
         const val ANCHOR_REACH_PX = 24f

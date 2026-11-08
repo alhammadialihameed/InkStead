@@ -195,6 +195,31 @@ export function dragRect(ax: number, ay: number, bx: number, by: number, square:
   return { x: Math.min(ax, ax + w), y: Math.min(ay, ay + h), width: Math.abs(w), height: Math.abs(h) };
 }
 
+/** Panel shapes drawn from pen-down to the pen; a held finger leaves them alone (PEN-31). */
+export function isLineShape(kind: string): boolean {
+  return kind === 'line' || kind === 'arrow' || kind === 'doubleArrow' || kind === 'curvedArrow';
+}
+
+/**
+ * The box a panel shape is drawn in, from pen-down (ax, ay) to the pen (bx, by), with the held
+ * finger's behavior (PEN-31): `keepProportions` makes it square on the longer side, towards the pen
+ * (circle, square); `fromCenter` grows it around the pen-down point. Lines keep their own box.
+ */
+export function shapeDragRect(kind: string, ax: number, ay: number, bx: number, by: number, behavior: string): Rect {
+  if (isLineShape(kind)) {
+    return dragRect(ax, ay, bx, by, false);
+  }
+  if (behavior === 'keepProportions') {
+    return dragRect(ax, ay, bx, by, true);
+  }
+  if (behavior === 'fromCenter') {
+    const dx = Math.abs(bx - ax);
+    const dy = Math.abs(by - ay);
+    return { x: ax - dx, y: ay - dy, width: 2 * dx, height: 2 * dy };
+  }
+  return dragRect(ax, ay, bx, by, false);
+}
+
 /** A shape's panel icon as an InkIcon path on the 24-unit grid (M, L and Z, one space between tokens). */
 export function shapeIconPath(kind: string): string {
   const pts = shapeOutline(kind, { x: 3.5, y: 4.5, width: 17, height: 15 });

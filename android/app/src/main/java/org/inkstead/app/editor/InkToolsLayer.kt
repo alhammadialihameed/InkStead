@@ -102,6 +102,8 @@ private fun behaviorIcon(behavior: String): Int = when (behavior) {
     FingerModifiers.FILL -> R.drawable.ic_highlighter_fill
     FingerModifiers.OTHER_ERASER -> R.drawable.ic_eraser_other
     FingerModifiers.ADD_TO_SELECTION, FingerModifiers.REMOVE_FROM_SELECTION -> R.drawable.ic_lasso_plus
+    FingerModifiers.KEEP_PROPORTIONS -> R.drawable.ic_keep_proportions
+    FingerModifiers.FROM_CENTER -> R.drawable.ic_from_center
     else -> R.drawable.ic_straight_line
 }
 

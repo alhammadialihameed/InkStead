@@ -45,7 +45,7 @@ import {
   selectionBounds,
   transformRect
 } from './SelectionMath';
-import { dragRect } from './ShapeCatalog';
+import { isLineShape, shapeDragRect } from './ShapeCatalog';
 import { ALL_PENS, ToolSettings } from './ToolSettings';
 import { alongRuler, LaserTrail, mirrorPoints, rulerCorners, spaceDelta, TapeState } from './ToolsMath';
 
@@ -224,6 +224,9 @@ export class CanvasInput {
 
   // M10: the second behavior of the stroke in progress (PEN-31) and its fill (PEN-32).
   behavior: string = NOTHING;
+  // Where the pen is while a panel shape is dragged (pt), so a finger landing mid-drag can refit it.
+  private panelX: number | undefined = undefined;
+  private panelY: number | undefined = undefined;
   /** Where the straight line starts in [points]; -1 for none. */
   straightFrom: number = -1;
   fill: FillStroke | undefined = undefined;
@@ -318,6 +321,8 @@ export class CanvasInput {
     this.points.push(p);
     if (this.tool === 'shape' && this.settings.shapeKind !== 'auto') {
       this.mode = 'panel';
+      this.panelX = undefined;
+      this.panelY = undefined;
       this.fit = panelShape(this.settings.shapeKind, rectOf(p.x, p.y, p.x, p.y));
       return;
     }
@@ -342,7 +347,24 @@ export class CanvasInput {
     } else if (this.mode === 'erase' && b === OTHER_ERASER && !this.eraserFlipped) {
       this.eraserPartial = !this.eraserPartial;
       this.eraserFlipped = true;
+    } else if (this.mode === 'panel') {
+      // Keep proportions or grow from the center, from now on (PEN-31).
+      this.fitPanel();
     }
+  }
+
+  /** Whether a held finger changes the stroke in progress: panel shapes take it, lines don't. */
+  takesFinger(): boolean {
+    return this.mode !== 'panel' || !isLineShape(this.settings.shapeKind);
+  }
+
+  /** The panel shape from pen-down to the pen, in the box the held finger asks for. */
+  private fitPanel(): void {
+    if (this.panelX === undefined || this.panelY === undefined) {
+      return;
+    }
+    this.fit = panelShape(this.settings.shapeKind,
+      shapeDragRect(this.settings.shapeKind, this.downX, this.downY, this.panelX, this.panelY, this.behavior));
   }
 
   /** The finger moved off: the stroke goes on as it was, without its second behavior. */
@@ -351,6 +373,9 @@ export class CanvasInput {
     this.fill = undefined;
     this.fillOutline = [];
     this.straightFrom = -1;
+    if (this.mode === 'panel') {
+      this.fitPanel();
+    }
   }
 
   private startFill(): void {
@@ -412,7 +437,9 @@ export class CanvasInput {
         this.moveInk(p, nowMs);
         break;
       case 'panel':
-        this.fit = panelShape(this.settings.shapeKind, dragRect(this.downX, this.downY, p.x, p.y, false));
+        this.panelX = p.x;
+        this.panelY = p.y;
+        this.fitPanel();
         break;
       case 'erase':
         this.addErasePoint(p);

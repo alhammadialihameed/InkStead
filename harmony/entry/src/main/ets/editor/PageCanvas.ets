@@ -1966,9 +1966,10 @@ export struct PageCanvas {
     if (input === undefined || this.drawId < 0) {
       return;
     }
+    // The shape panel keeps proportions or grows from the center; its lines don't take the finger.
     const tool = input.mode === 'erase' ? 'eraser' : input.mode === 'lasso' ? 'lasso' :
-      input.mode === 'ink' ? this.tool : '';
-    if (tool.length === 0) {
+      input.mode === 'ink' ? this.tool : input.mode === 'panel' ? 'shapes' : '';
+    if (tool.length === 0 || !input.takesFinger()) {
       return;
     }
     const reading = this.controller?.canvas.readMode === true;

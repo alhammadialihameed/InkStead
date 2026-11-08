@@ -400,6 +400,12 @@ and for the notebook in `book.json`; `1+1=` gives 2; `X=7` and `X+1=` give 8 wit
 ink, "X isn't on this page" for `X=T`, and "X changed, 1 answer updated" after undo and redo; Settings shows Finger
 held. HarmonyOS was built and tested with hypium only (574 tests).
 
+Shapes with a held finger, the last part of PEN-31 there, came later in their own PR:
+
+| Area | Was | Now |
+|---|---|---|
+| Shape panel with a held finger (PEN-31) | Shapes kept their own handling; a held finger did nothing. | The synced `gestures.fingerModifier.shapes` applies while a panel shape is dragged, as on the iPad: Keep proportions makes the box square on its longer side, towards the pen (square, circle); From the center grows it around the pen-down point; Nothing leaves it. A finger landing mid-drag changes the preview at once and the behavior holds until pen-up. Lines and arrows still run from pen-down to the pen, and free drawing and connectors don't take the finger. The chip shows a square or a circle with its center. Android: `CanvasGestures.shapeRect`, hooked in `InkSurfaceView`; HarmonyOS: `shapeDragRect` in `ShapeCatalog.ets`, hooked in `CanvasInput` and `PageCanvas`. |
+
 ## M10 on the iPad (flow 12)
 
 Built against the chosen boards of flow 12 ("Chosen design") and PEN-31, PEN-32 and AUD-21, on the core of #150 and
@@ -443,8 +449,7 @@ Against the prototypes, these parts still differ. They are larger than this pass
 one can take them flow by flow.
 
 - **Ink tools and live math** (flow 12): the finger modifier and its chip were not seen working on a device (an
-  emulator can't hold a finger while a pen writes). Shapes don't take the held finger yet (keep proportions, grow
-  from the center). HarmonyOS reads no contact size before API 15, so a palm is kept out only by the guard after
+  emulator can't hold a finger while a pen writes). HarmonyOS reads no contact size before API 15, so a palm is kept out only by the guard after
   the pen lifts, and its answers use the system font instead of a handwriting-like one. HarmonyOS screens were not
   seen on a device.
 

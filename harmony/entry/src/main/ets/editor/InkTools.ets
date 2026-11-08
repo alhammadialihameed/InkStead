@@ -242,6 +242,10 @@ export function behaviorIcon(b: string): string {
     case ADD_TO_SELECTION:
     case REMOVE_FROM_SELECTION:
       return 'M12 5c5 0 8 2.2 8 5s-3 5-8 5-8-2.2-8-5 3-5 8-5zM8 14.5c-1 2-1 4 1 5.5M18 16v6M15 19h6';
+    case 'keepProportions':
+      return 'M5 5h14v14h-14zM5 19L19 5';
+    case 'fromCenter':
+      return 'M12 3a9 9 0 1 0 0.01 0zM12 10.5a1.5 1.5 0 1 0 0.01 0z';
     default:
       return 'M4 20L20 4M4 20h6M4 20a6 6 0 0 1 1.8-4.2';
   }
