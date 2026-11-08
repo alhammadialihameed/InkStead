@@ -1227,7 +1227,7 @@ On a 60 Hz display each latency target may be 8 ms higher.
 
 **Behavior**
 1. While the pen is on the glass or about to touch it, the user rests one finger anywhere on the page (not on a toolbar or panel). That finger is the modifier.
-2. A small chip appears next to the finger with the name of the second behavior ("Fill", "Straight line", "Whole stroke"), so it is clear what will happen. It fades out when the finger lifts.
+2. A small chip appears just above the finger: a pill on the raised surface with the behavior's icon in the accent color and its name ("Fill", "Straight line", "Whole stroke"), so it is clear what will happen. It fades out when the finger lifts. Near the screen edge it shifts inward so it stays whole.
 3. The default second behavior per tool:
 
 | Tool | Finger held |
@@ -1241,7 +1241,7 @@ On a 60 Hz display each latency target may be 8 ms higher.
 4. The finger may land just before the pen or while the pen is already drawing. Landing mid-stroke switches the behavior from that point (for Fill, the whole stroke becomes a fill).
 5. The finger must stay still: if it moves more than 10 pt it becomes a normal gesture (scroll, zoom) and the stroke ends as it was.
 
-**Settings:** finger modifiers: **on**. Per tool, the second behavior can be changed or turned off in Settings → Pen → Finger held. Synced (`gestures.fingerModifier.<tool>`).
+**Settings:** finger modifiers: **on**. Per tool, the second behavior can be changed or turned off in Settings → Pen and handwriting → Finger held: one switch for the feature, then one row per tool showing its second behavior; tapping a row lists what that tool can do, with Nothing last. Synced (`gestures.fingerModifier.<tool>`).
 
 **Edge cases:**
 - Palm: a palm never counts (PEN-04). A touch with a contact area above the palm threshold is ignored, also as a modifier.
@@ -1270,8 +1270,8 @@ On a 60 Hz display each latency target may be 8 ms higher.
 **Milestone:** M10
 
 **Behavior**
-1. The user picks the highlighter and holds one finger (PEN-31), or picks "Fill" in the highlighter's menu.
-2. The user puts the pen down inside an area bounded by ink (a cloud, a box, a hand-drawn circle) and moves it. The paint follows the pen as a wide brush, but stops at every line it meets: it fills the part of the brush that is on the starting side of the lines.
+1. The user picks the highlighter and holds one finger (PEN-31), or switches the highlighter's panel (the panel above the tool tray) from "Stroke" to "Fill within lines". The same panel holds the fill width and gap closing.
+2. The user puts the pen down inside an area bounded by ink (a cloud, a box, a hand-drawn circle) and moves it. The paint follows the pen as a wide brush, but stops at every line it meets: it fills the part of the brush that is on the starting side of the lines. While filling, a dashed ring at the pen tip shows the brush width, so you can see what the lines hold back.
 3. Gaps in a line up to 2 mm count as closed, so a sketchy shape still holds the paint.
 4. If the pen starts outside any shape, the fill is bounded by the lines it meets and by nothing else (it paints around shapes, as in "outside the cloud").
 5. After pen-up the fill becomes one object under the ink. It can be selected with the lasso, recolored, moved with its shape and erased like a stroke.
@@ -1354,7 +1354,7 @@ Decision: yes. Both are small to build and matter a lot to Dutch students and Ar
 
 **Q-PEN-16 Which second behavior does a held finger give each tool?**
 Options: one fixed modifier for all tools (always "straight line"), or one per tool.
-Decision (proposed, settle in the design round): one per tool, as in PEN-31, and each one can be changed in Settings. The highlighter's "Fill within lines" is the main reason to have modifiers at all.
+Decision: one per tool, as in PEN-31, and each one can be changed or turned off in Settings. The highlighter's "Fill within lines" is the main reason to have modifiers at all. Settled in the design round for M10 (flow 12, November 2026).
 
 **Q-PEN-17 Does a fill follow its lines when they move later?**
-Decision (proposed): not in 1.0. A fill is a plain object once drawn. Keeping it tied to its borders means storing which strokes made the border and refilling on every edit, which is slow on big pages and hard to merge in sync.
+Decision: not in 1.0 (settled in flow 12, November 2026). A fill is a plain object once drawn; to move it with its shape, lasso both. Keeping it tied to its borders means storing which strokes made the border and refilling on every edit, which is slow on big pages and hard to merge in sync.
