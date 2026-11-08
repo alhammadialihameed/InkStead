@@ -2751,6 +2751,134 @@
     {
       "name": "syn_tips",
       "value": "تلميحات، مساعدة، نصائح، جولة"
+    },
+    {
+      "name": "import_opt_folders",
+      "value": "الاحتفاظ ببنية المجلدات"
+    },
+    {
+      "name": "import_opt_folders_meta",
+      "value": "تصبح المجلدات والمواد مجلدات في مكتبتك."
+    },
+    {
+      "name": "import_opt_ink",
+      "value": "الاحتفاظ بخط اليد كحبر"
+    },
+    {
+      "name": "import_opt_ink_meta",
+      "value": "تبقى الخطوط قابلة للتعديل. أوقفه لنقل الصفحات كصور مسطحة."
+    },
+    {
+      "name": "import_opt_audio",
+      "value": "إحضار التسجيلات معها"
+    },
+    {
+      "name": "import_opt_audio_meta",
+      "value": "يبقى الصوت مرتبطًا بلحظة الكتابة."
+    },
+    {
+      "name": "import_opt_search",
+      "value": "التعرف على خط اليد الآن"
+    },
+    {
+      "name": "import_opt_search_meta",
+      "value": "يجعل كل شيء قابلًا للبحث فورًا. يستغرق وقتًا أطول ويستهلك بطارية أكثر."
+    },
+    {
+      "name": "import_options_title",
+      "value": "٣. الخيارات"
+    },
+    {
+      "name": "import_connect_title",
+      "value": "٢. اربط حسابك"
+    },
+    {
+      "name": "import_onenote_sign_in",
+      "value": "تسجيل الدخول باستخدام Microsoft"
+    },
+    {
+      "name": "import_onenote_read_only",
+      "value": "للقراءة فقط: يقرأ Inkstead دفاترك مرة واحدة ثم ينسى تسجيل الدخول."
+    },
+    {
+      "name": "import_onenote_use_file",
+      "value": "أو اختر ملف OneNote ‏(.one، .onepkg، .mht)"
+    },
+    {
+      "name": "import_onenote_use_account",
+      "value": "تسجيل الدخول باستخدام Microsoft بدلًا من ذلك"
+    },
+    {
+      "name": "import_onenote_signed_in",
+      "value": "تم تسجيل الدخول إلى Microsoft"
+    },
+    {
+      "name": "import_onenote_sign_out",
+      "value": "تسجيل الخروج"
+    },
+    {
+      "name": "import_onenote_none",
+      "value": "لا يحتوي هذا الحساب على دفاتر."
+    },
+    {
+      "name": "import_onenote_step1",
+      "value": "سجّل الدخول بحساب Microsoft الذي يحتوي على دفاترك."
+    },
+    {
+      "name": "import_onenote_step2",
+      "value": "اختر الدفاتر التي تريد نقلها. لا يتغير شيء في OneNote."
+    },
+    {
+      "name": "import_accepts_pdf_backup",
+      "value": "ملفات PDF أو مجلد ملفات PDF أو نسخة احتياطية (.zip، .nbk)"
+    },
+    {
+      "name": "import_finding_open",
+      "value": "فتح الصفحات"
+    },
+    {
+      "name": "import_finding_unlock",
+      "value": "كيفية إلغاء القفل"
+    },
+    {
+      "name": "import_unlock_onenote",
+      "value": "في OneNote، افتح القسم واختر مراجعة ثم كلمة المرور، وأزل كلمة المرور. ثم استورده مرة أخرى."
+    },
+    {
+      "name": "import_unlock_evernote",
+      "value": "في Evernote، افتح الملاحظة وفك تشفير النص بعبارة المرور واختر فك التشفير نهائيًا. ثم صدّرها مرة أخرى."
+    },
+    {
+      "name": "import_unlock_other",
+      "value": "افتح الملاحظات في %s وأزل كلمة المرور هناك ثم صدّرها مرة أخرى."
+    },
+    {
+      "name": "import_how_to",
+      "value": "كيفية التصدير من كل تطبيق"
+    },
+    {
+      "name": "import_how_to_onenote",
+      "value": "أو سجّل الدخول باستخدام Microsoft في نافذة الاستيراد واختر الدفاتر."
+    },
+    {
+      "name": "import_how_to_takes",
+      "value": "يقبل Inkstead:‏ %s"
+    },
+    {
+      "name": "import_onenote_sections",
+      "value": "%d أقسام"
+    },
+    {
+      "name": "import_onenote_page_of",
+      "value": "الصفحة %d من %d"
+    },
+    {
+      "name": "import_not_configured",
+      "value": "غير مُعد في هذا الإصدار"
+    },
+    {
+      "name": "import_choose_folder",
+      "value": "أو اختر مجلد نسخة احتياطية كاملًا"
     }
   ]
 }

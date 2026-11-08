@@ -22,6 +22,7 @@ import handwritingQueueTest from './HandwritingQueue.test';
 import aiTest from './Ai.test';
 import notebookImportTest from './NotebookImport.test';
 import importFlowTest from './ImportFlow.test';
+import importOptionsTest from './ImportOptions.test';
 import officeTest from './Office.test';
 import backupTest from './Backup.test';
 import historyTest from './History.test';
@@ -85,6 +86,7 @@ export default function testsuite() {
   aiTest();
   notebookImportTest();
   importFlowTest();
+  importOptionsTest();
   officeTest();
   backupTest();
   historyTest();

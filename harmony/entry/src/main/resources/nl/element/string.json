@@ -2751,6 +2751,134 @@
     {
       "name": "syn_tips",
       "value": "hints, hulp, tips, rondleiding"
+    },
+    {
+      "name": "import_opt_folders",
+      "value": "Mappenstructuur behouden"
+    },
+    {
+      "name": "import_opt_folders_meta",
+      "value": "Mappen en vakken worden mappen in je bibliotheek."
+    },
+    {
+      "name": "import_opt_ink",
+      "value": "Handschrift als inkt behouden"
+    },
+    {
+      "name": "import_opt_ink_meta",
+      "value": "Streken blijven bewerkbaar. Zet uit om pagina's als platte afbeeldingen over te nemen."
+    },
+    {
+      "name": "import_opt_audio",
+      "value": "Opnames meenemen"
+    },
+    {
+      "name": "import_opt_audio_meta",
+      "value": "Audio blijft gekoppeld aan het moment waarop geschreven werd."
+    },
+    {
+      "name": "import_opt_search",
+      "value": "Handschrift nu herkennen"
+    },
+    {
+      "name": "import_opt_search_meta",
+      "value": "Maakt alles meteen doorzoekbaar. Duurt langer en kost meer batterij."
+    },
+    {
+      "name": "import_options_title",
+      "value": "3. Opties"
+    },
+    {
+      "name": "import_connect_title",
+      "value": "2. Verbind je account"
+    },
+    {
+      "name": "import_onenote_sign_in",
+      "value": "Inloggen met Microsoft"
+    },
+    {
+      "name": "import_onenote_read_only",
+      "value": "Alleen lezen: Inkstead leest je notitieblokken één keer en vergeet de aanmelding daarna."
+    },
+    {
+      "name": "import_onenote_use_file",
+      "value": "Of kies een OneNote-bestand (.one, .onepkg, .mht)"
+    },
+    {
+      "name": "import_onenote_use_account",
+      "value": "Toch inloggen met Microsoft"
+    },
+    {
+      "name": "import_onenote_signed_in",
+      "value": "Ingelogd bij Microsoft"
+    },
+    {
+      "name": "import_onenote_sign_out",
+      "value": "Afmelden"
+    },
+    {
+      "name": "import_onenote_none",
+      "value": "Dit account heeft geen notitieblokken."
+    },
+    {
+      "name": "import_onenote_step1",
+      "value": "Log in met het Microsoft-account waarin je notitieblokken staan."
+    },
+    {
+      "name": "import_onenote_step2",
+      "value": "Kies de notitieblokken die je wilt overnemen. Er verandert niets in OneNote."
+    },
+    {
+      "name": "import_accepts_pdf_backup",
+      "value": "Pdf-bestanden, een map met pdf's of een back-up (.zip, .nbk)"
+    },
+    {
+      "name": "import_finding_open",
+      "value": "Pagina's openen"
+    },
+    {
+      "name": "import_finding_unlock",
+      "value": "Zo ontgrendel je"
+    },
+    {
+      "name": "import_unlock_onenote",
+      "value": "Open in OneNote de sectie, kies Controleren en dan Wachtwoord, en verwijder het wachtwoord. Importeer daarna opnieuw."
+    },
+    {
+      "name": "import_unlock_evernote",
+      "value": "Open in Evernote de notitie, ontsleutel de tekst met de wachtzin en kies Permanent ontsleutelen. Exporteer daarna opnieuw."
+    },
+    {
+      "name": "import_unlock_other",
+      "value": "Open de notities in %s, verwijder daar het wachtwoord en exporteer ze opnieuw."
+    },
+    {
+      "name": "import_how_to",
+      "value": "Zo exporteer je uit elke app"
+    },
+    {
+      "name": "import_how_to_onenote",
+      "value": "Of log in met Microsoft in het importvenster en kies de notitieblokken."
+    },
+    {
+      "name": "import_how_to_takes",
+      "value": "Inkstead neemt: %s"
+    },
+    {
+      "name": "import_onenote_sections",
+      "value": "%d secties"
+    },
+    {
+      "name": "import_onenote_page_of",
+      "value": "Pagina %d van %d"
+    },
+    {
+      "name": "import_not_configured",
+      "value": "Niet ingesteld in deze build"
+    },
+    {
+      "name": "import_choose_folder",
+      "value": "Of kies een hele back-upmap"
     }
   ]
 }

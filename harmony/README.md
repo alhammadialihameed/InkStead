@@ -228,6 +228,10 @@ The client ids are not in the repository. Until they are set, the providers show
 configured in this build". To set them, edit `entry/src/main/ets/common/BuildConfig.ets`
 (keep your changes out of commits, or patch the file in the release pipeline):
 
+- OneNote import (ORG-19): Import › OneNote › Sign in with Microsoft uses `BuildConfig.ONENOTE_CLIENT_ID`, else
+  the OneDrive id. The Entra app needs the delegated permission `Notes.Read` and the redirect URI
+  `org.inkstead.app:/onenote` under "Mobile and desktop applications"; EntryAbility hands that path to the import
+  sheet (`inkstead.onenoteRedirect`). See `docs/formats/note-app-import.md`.
 - OneDrive: in the Microsoft Entra admin center (App registrations) register an app for
   "personal Microsoft accounts" (or any account type), add the public client redirect URI
   `org.inkstead.app:/oauth` under "Mobile and desktop applications", add the delegated Microsoft

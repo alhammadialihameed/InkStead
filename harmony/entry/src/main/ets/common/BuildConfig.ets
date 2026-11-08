@@ -12,6 +12,12 @@ export class BuildConfig {
   /** Microsoft Entra application (client) id for OneDrive (the app folder). */
   static readonly ONEDRIVE_CLIENT_ID: string = '';
   /**
+   * Microsoft Entra application (client) id for importing OneNote through a Microsoft account
+   * (ORG-19): a public client with the delegated permission Notes.Read and the redirect
+   * org.inkstead.app:/onenote. Empty uses the OneDrive id; both empty dims "Sign in with Microsoft".
+   */
+  static readonly ONENOTE_CLIENT_ID: string = '';
+  /**
    * Where the provider sends the browser after sign-in. module.json5 routes the scheme to
    * EntryAbility; register the same URI with every provider.
    */
