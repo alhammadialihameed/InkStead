@@ -1,0 +1,176 @@
+{
+  "string": [
+    {
+      "name": "finger_fill",
+      "value": "Fill"
+    },
+    {
+      "name": "finger_straight_line",
+      "value": "Straight line"
+    },
+    {
+      "name": "finger_other_eraser",
+      "value": "Other eraser"
+    },
+    {
+      "name": "finger_add_selection",
+      "value": "Add to selection"
+    },
+    {
+      "name": "finger_remove_selection",
+      "value": "Take away from selection"
+    },
+    {
+      "name": "finger_keep_proportions",
+      "value": "Keep proportions"
+    },
+    {
+      "name": "finger_from_center",
+      "value": "From the center"
+    },
+    {
+      "name": "finger_nothing",
+      "value": "Nothing"
+    },
+    {
+      "name": "fill_mode_stroke",
+      "value": "Stroke"
+    },
+    {
+      "name": "fill_mode_fill",
+      "value": "Fill within lines"
+    },
+    {
+      "name": "fill_close_gaps",
+      "value": "Close gaps"
+    },
+    {
+      "name": "fill_gap_mm",
+      "value": "%1$s mm"
+    },
+    {
+      "name": "fill_under_ink",
+      "value": "Paints inside the lines, under the ink."
+    },
+    {
+      "name": "fill_tip_finger",
+      "value": "Hold one finger on the page while you draw to fill without opening this panel."
+    },
+    {
+      "name": "live_math",
+      "value": "Live math"
+    },
+    {
+      "name": "live_math_hint",
+      "value": "Answers after =, using values on this page"
+    },
+    {
+      "name": "live_math_off",
+      "value": "Off"
+    },
+    {
+      "name": "live_math_page",
+      "value": "This page"
+    },
+    {
+      "name": "live_math_notebook",
+      "value": "Notebook"
+    },
+    {
+      "name": "live_math_scope",
+      "value": "Each page keeps its own variables, also when it is on for the notebook."
+    },
+    {
+      "name": "live_math_read_as",
+      "value": "Read as"
+    },
+    {
+      "name": "live_math_uses",
+      "value": "Uses %1$s"
+    },
+    {
+      "name": "live_math_keep",
+      "value": "Keep as ink"
+    },
+    {
+      "name": "live_math_copy",
+      "value": "Copy"
+    },
+    {
+      "name": "live_math_hide",
+      "value": "Hide"
+    },
+    {
+      "name": "live_math_missing_title",
+      "value": "%1$s isn’t on this page"
+    },
+    {
+      "name": "live_math_missing_body",
+      "value": "Write %1$s = … anywhere on this page and the answer fills in."
+    },
+    {
+      "name": "live_math_loop_title",
+      "value": "These lines depend on each other"
+    },
+    {
+      "name": "live_math_loop_body",
+      "value": "Lines %1$s use each other. Give one of them a value."
+    },
+    {
+      "name": "live_math_undefined_title",
+      "value": "Undefined"
+    },
+    {
+      "name": "live_math_undefined_body",
+      "value": "This divides by zero or goes outside what the formula allows."
+    },
+    {
+      "name": "live_math_syntax_title",
+      "value": "This line can’t be read"
+    },
+    {
+      "name": "live_math_syntax_body",
+      "value": "Write it again, or correct how it was read."
+    },
+    {
+      "name": "live_math_and_word",
+      "value": "and"
+    },
+    {
+      "name": "settings_finger_held",
+      "value": "Finger held"
+    },
+    {
+      "name": "settings_finger_master",
+      "value": "Finger modifiers"
+    },
+    {
+      "name": "settings_finger_master_hint",
+      "value": "Hold one finger on the page and the pen does something else until you lift it."
+    },
+    {
+      "name": "settings_finger_footer",
+      "value": "Off while fingers draw (Settings → Pen and handwriting → Draw with finger). Your choices sync."
+    },
+    {
+      "name": "settings_finger_highlighter",
+      "value": "Highlighter"
+    },
+    {
+      "name": "settings_finger_pen",
+      "value": "Pen, pencil, calligraphy"
+    },
+    {
+      "name": "settings_finger_eraser",
+      "value": "Eraser"
+    },
+    {
+      "name": "settings_finger_lasso",
+      "value": "Lasso"
+    },
+    {
+      "name": "settings_finger_shapes",
+      "value": "Shapes"
+    }
+  ]
+}

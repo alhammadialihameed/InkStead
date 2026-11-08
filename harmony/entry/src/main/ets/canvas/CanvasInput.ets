@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { Affine, InkPoint, PenTool, Rect, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
+import { Affine, FillStroke, InkPoint, PenTool, Rect, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
+import {
+  ADD_TO_SELECTION,
+  FILL,
+  NOTHING,
+  OTHER_ERASER,
+  REMOVE_FROM_SELECTION,
+  snapStraight,
+  STRAIGHT_LINE
+} from '../editor/InkTools';
 import { adjustShape, panelShape, recognizeShape } from './CanvasBridge';
 import {
   CanvasObject,
@@ -213,6 +222,24 @@ export class CanvasInput {
   private stillSince: number = 0;
   private holdTried: boolean = false;
 
+  // M10: the second behavior of the stroke in progress (PEN-31) and its fill (PEN-32).
+  behavior: string = NOTHING;
+  /** Where the straight line starts in [points]; -1 for none. */
+  straightFrom: number = -1;
+  fill: FillStroke | undefined = undefined;
+  /** The wet fill's outline: rings separated by NaN, NaN. */
+  fillOutline: number[] = [];
+  private fillSent: number = 0;
+  private eraserFlipped: boolean = false;
+  private lassoBefore: Selection = emptySelection();
+  /** "Fill within lines" in the highlighter panel (fill A1). */
+  fillMode: boolean = false;
+  /** Starts a fill at the stroke's first point; the canvas asks the core's page. */
+  startFillAt: (x: number, y: number) => FillStroke | undefined = () => undefined;
+  /** Keeps a fill as one object under the ink; the canvas hands it to the core. */
+  keepFill: (fill: FillStroke) => void = () => {
+  };
+
   constructor(host: InkHost, settings: ToolSettings) {
     this.host = host;
     this.settings = settings;
@@ -235,6 +262,7 @@ export class CanvasInput {
 
   down(p: InkPoint, nowMs: number): void {
     this.reset();
+    this.lassoBefore = this.selection;
     this.downX = p.x;
     this.downY = p.y;
     this.downAt = nowMs;
@@ -294,6 +322,85 @@ export class CanvasInput {
       return;
     }
     this.mode = 'ink';
+    if (this.tool === 'highlighter' && this.fillMode) {
+      this.applyBehavior(FILL);
+    }
+  }
+
+  /**
+   * A held finger switched the stroke to [b] (PEN-31). A fill turns the whole stroke into a fill;
+   * a straight line starts where the finger landed; the eraser and the lasso change for this stroke.
+   */
+  applyBehavior(b: string): void {
+    this.behavior = b;
+    if (this.mode === 'ink') {
+      if (b === FILL) {
+        this.startFill();
+      } else if (b === STRAIGHT_LINE) {
+        this.straightFrom = Math.max(0, this.points.length - 1);
+      }
+    } else if (this.mode === 'erase' && b === OTHER_ERASER && !this.eraserFlipped) {
+      this.eraserPartial = !this.eraserPartial;
+      this.eraserFlipped = true;
+    }
+  }
+
+  /** The finger moved off: the stroke goes on as it was, without its second behavior. */
+  dropBehavior(): void {
+    this.behavior = NOTHING;
+    this.fill = undefined;
+    this.fillOutline = [];
+    this.straightFrom = -1;
+  }
+
+  private startFill(): void {
+    const first = this.points[0];
+    if (first === undefined) {
+      return;
+    }
+    const f = this.startFillAt(first.x, first.y);
+    if (f === undefined || !f.canPaint()) {
+      this.behavior = NOTHING;
+      return;
+    }
+    this.fill = f;
+    this.fillSent = 0;
+    this.feedFill();
+  }
+
+  private feedFill(): void {
+    const f = this.fill;
+    if (f === undefined || this.points.length <= this.fillSent) {
+      return;
+    }
+    this.fillOutline = f.addPoints(this.points.slice(this.fillSent));
+    this.fillSent = this.points.length;
+  }
+
+  /** The stroke's points with its straight part, snapped to 15 degree steps. */
+  private straightened(pts: InkPoint[]): InkPoint[] {
+    const from = this.straightFrom;
+    if (from < 0 || pts.length < 2 || from >= pts.length - 1) {
+      return pts;
+    }
+    const a = pts[from];
+    const b = pts[pts.length - 1];
+    const end = snapStraight(a.x, a.y, b.x, b.y);
+    const n = Math.max(2, Math.floor(Math.hypot(end[0] - a.x, end[1] - a.y) / 2));
+    const out: InkPoint[] = pts.slice(0, from + 1);
+    for (let k = 1; k <= n; k++) {
+      const t = k / n;
+      const p: InkPoint = {
+        x: a.x + (end[0] - a.x) * t,
+        y: a.y + (end[1] - a.y) * t,
+        pressure: b.pressure,
+        altitude: b.altitude,
+        azimuth: b.azimuth,
+        tMs: Math.round(a.tMs + (b.tMs - a.tMs) * t)
+      };
+      out.push(p);
+    }
+    return out;
   }
 
   move(p: InkPoint, nowMs: number): void {
@@ -596,6 +703,9 @@ export class CanvasInput {
 
   /** The live stroke points: ruled along the ruler when drawn against it. */
   livePoints(): InkPoint[] {
+    if (this.straightFrom >= 0) {
+      return this.straightened(this.points);
+    }
     const ruler = this.settings.ruler;
     if (ruler !== undefined && this.points.length > 1) {
       const ruled = alongRuler(this.points, ruler);
@@ -674,6 +784,9 @@ export class CanvasInput {
     } else {
       this.points.push(p);
     }
+    if (this.fill !== undefined) {
+      this.feedFill();
+    }
     if (Math.hypot(p.x - this.stillX, p.y - this.stillY) > HOLD_STILL_PT) {
       this.stillX = p.x;
       this.stillY = p.y;
@@ -686,6 +799,16 @@ export class CanvasInput {
     const s = this.session;
     if (this.points.length === 0) {
       return;
+    }
+    const fill = this.fill;
+    if (fill !== undefined) {
+      // The fill becomes one object under the ink (PEN-32).
+      this.feedFill();
+      this.keepFill(fill);
+      return;
+    }
+    if (this.straightFrom >= 0) {
+      this.points = this.straightened(this.points);
     }
     if (this.fit !== undefined) {
       s.addShape(this.style, this.fit);
@@ -763,6 +886,10 @@ export class CanvasInput {
       s.erase(this.points, this.eraserRadius, this.eraserPartial, this.settings.eraseFilter);
     } else {
       this.host.erase(this.points, this.eraserRadius, this.eraserPartial);
+    }
+    if (this.eraserFlipped) {
+      this.eraserPartial = !this.eraserPartial;
+      this.eraserFlipped = false;
     }
   }
 
@@ -855,6 +982,17 @@ export class CanvasInput {
         return;
       }
       sel = s.available ? s.select(this.lassoPoly, this.settings.lassoKinds) : this.legacyLasso(this.lassoPoly);
+    }
+    const before = this.lassoBefore;
+    if (this.behavior === ADD_TO_SELECTION || this.behavior === REMOVE_FROM_SELECTION) {
+      // The lasso's finger modifier (PEN-31): add to, or take away from, what was selected.
+      const add = this.behavior === ADD_TO_SELECTION;
+      const strokes = add ? before.strokes.concat(sel.strokes.filter((id: string) => before.strokes.indexOf(id) < 0)) :
+        before.strokes.filter((id: string) => sel.strokes.indexOf(id) < 0);
+      const objects = add ? before.objects.concat(sel.objects.filter((id: string) => before.objects.indexOf(id) < 0)) :
+        before.objects.filter((id: string) => sel.objects.indexOf(id) < 0);
+      const combined: Selection = { strokes: strokes, objects: objects, lockedSkipped: sel.lockedSkipped };
+      sel = combined;
     }
     this.setSelection(sel);
   }
@@ -1051,6 +1189,7 @@ export class CanvasInput {
     const hadHidden = this.hidden.size > 0;
     this.mode = 'none';
     this.points = [];
+    this.dropBehavior();
     this.fit = undefined;
     this.lassoPoly = [];
     this.lassoRect = undefined;
@@ -1069,6 +1208,7 @@ export class CanvasInput {
   private reset(): void {
     this.mode = 'none';
     this.points = [];
+    this.dropBehavior();
     this.fit = undefined;
     this.lassoPoly = [];
     this.lassoRect = undefined;

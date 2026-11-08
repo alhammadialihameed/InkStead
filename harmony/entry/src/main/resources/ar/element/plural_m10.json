@@ -1,0 +1,33 @@
+{
+  "plural": [
+    {
+      "name": "live_math_changed",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "تغيّر %1$s، ولم تتحدّث أي إجابة"
+        },
+        {
+          "quantity": "one",
+          "value": "تغيّر %1$s، وتحدّثت إجابة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "تغيّر %1$s، وتحدّثت إجابتان"
+        },
+        {
+          "quantity": "few",
+          "value": "تغيّر %1$s، وتحدّثت %2$d إجابات"
+        },
+        {
+          "quantity": "many",
+          "value": "تغيّر %1$s، وتحدّثت %2$d إجابة"
+        },
+        {
+          "quantity": "other",
+          "value": "تغيّر %1$s، وتحدّثت %2$d إجابة"
+        }
+      ]
+    }
+  ]
+}

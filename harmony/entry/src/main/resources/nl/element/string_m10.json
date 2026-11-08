@@ -1,0 +1,176 @@
+{
+  "string": [
+    {
+      "name": "finger_fill",
+      "value": "Vullen"
+    },
+    {
+      "name": "finger_straight_line",
+      "value": "Rechte lijn"
+    },
+    {
+      "name": "finger_other_eraser",
+      "value": "Andere gum"
+    },
+    {
+      "name": "finger_add_selection",
+      "value": "Aan selectie toevoegen"
+    },
+    {
+      "name": "finger_remove_selection",
+      "value": "Uit selectie halen"
+    },
+    {
+      "name": "finger_keep_proportions",
+      "value": "Verhoudingen behouden"
+    },
+    {
+      "name": "finger_from_center",
+      "value": "Vanuit het midden"
+    },
+    {
+      "name": "finger_nothing",
+      "value": "Niets"
+    },
+    {
+      "name": "fill_mode_stroke",
+      "value": "Lijn"
+    },
+    {
+      "name": "fill_mode_fill",
+      "value": "Vullen binnen lijnen"
+    },
+    {
+      "name": "fill_close_gaps",
+      "value": "Gaten dichten"
+    },
+    {
+      "name": "fill_gap_mm",
+      "value": "%1$s mm"
+    },
+    {
+      "name": "fill_under_ink",
+      "value": "Kleurt binnen de lijnen, onder de inkt."
+    },
+    {
+      "name": "fill_tip_finger",
+      "value": "Houd één vinger op de pagina terwijl je tekent om te vullen zonder dit paneel te openen."
+    },
+    {
+      "name": "live_math",
+      "value": "Live rekenen"
+    },
+    {
+      "name": "live_math_hint",
+      "value": "Antwoorden na =, met waarden van deze pagina"
+    },
+    {
+      "name": "live_math_off",
+      "value": "Uit"
+    },
+    {
+      "name": "live_math_page",
+      "value": "Deze pagina"
+    },
+    {
+      "name": "live_math_notebook",
+      "value": "Notitieboek"
+    },
+    {
+      "name": "live_math_scope",
+      "value": "Elke pagina houdt haar eigen variabelen, ook als het voor het hele notitieboek aan staat."
+    },
+    {
+      "name": "live_math_read_as",
+      "value": "Gelezen als"
+    },
+    {
+      "name": "live_math_uses",
+      "value": "Gebruikt %1$s"
+    },
+    {
+      "name": "live_math_keep",
+      "value": "Bewaren als inkt"
+    },
+    {
+      "name": "live_math_copy",
+      "value": "Kopiëren"
+    },
+    {
+      "name": "live_math_hide",
+      "value": "Verbergen"
+    },
+    {
+      "name": "live_math_missing_title",
+      "value": "%1$s staat niet op deze pagina"
+    },
+    {
+      "name": "live_math_missing_body",
+      "value": "Schrijf %1$s = … ergens op deze pagina en het antwoord verschijnt."
+    },
+    {
+      "name": "live_math_loop_title",
+      "value": "Deze regels hangen van elkaar af"
+    },
+    {
+      "name": "live_math_loop_body",
+      "value": "Regels %1$s gebruiken elkaar. Geef een van hen een waarde."
+    },
+    {
+      "name": "live_math_undefined_title",
+      "value": "Onbepaald"
+    },
+    {
+      "name": "live_math_undefined_body",
+      "value": "Hier wordt door nul gedeeld of komt de formule buiten wat mag."
+    },
+    {
+      "name": "live_math_syntax_title",
+      "value": "Deze regel is niet te lezen"
+    },
+    {
+      "name": "live_math_syntax_body",
+      "value": "Schrijf hem opnieuw, of verbeter hoe hij gelezen is."
+    },
+    {
+      "name": "live_math_and_word",
+      "value": "en"
+    },
+    {
+      "name": "settings_finger_held",
+      "value": "Vinger vasthouden"
+    },
+    {
+      "name": "settings_finger_master",
+      "value": "Vinger als modifier"
+    },
+    {
+      "name": "settings_finger_master_hint",
+      "value": "Houd één vinger op de pagina en de pen doet iets anders tot je hem optilt."
+    },
+    {
+      "name": "settings_finger_footer",
+      "value": "Uit zolang vingers tekenen (Instellingen → Pen en handschrift → Tekenen met vinger). Je keuzes synchroniseren."
+    },
+    {
+      "name": "settings_finger_highlighter",
+      "value": "Markeerstift"
+    },
+    {
+      "name": "settings_finger_pen",
+      "value": "Pen, potlood, kalligrafie"
+    },
+    {
+      "name": "settings_finger_eraser",
+      "value": "Gum"
+    },
+    {
+      "name": "settings_finger_lasso",
+      "value": "Lasso"
+    },
+    {
+      "name": "settings_finger_shapes",
+      "value": "Vormen"
+    }
+  ]
+}

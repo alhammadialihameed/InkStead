@@ -91,6 +91,7 @@ import {
 } from './PenState';
 import { DisplaySettings } from '../common/DisplaySettings';
 import { EraserPanel, PenBox, ToolTray } from './ToolTray';
+import { hasNativeInkTools } from './InkTools';
 import { AudioRecorder } from '../audio/AudioRecorder';
 import { convertToAac, hasAudioDecoder, peaksLoader } from '../audio/AudioDecoder';
 import { convertedPath, keptAsIs, placeholderBars } from '../audio/AudioDecodeModel';
@@ -194,6 +195,11 @@ export struct NotebookEditor {
   @State presets: PenPreset[] = [];
   @State activePreset: string = '';
   @State penBoxOpen: boolean = false;
+  // M10: the highlighter's "Fill within lines" (PEN-32) and the page menu's live math switch (AUD-21).
+  @State fillMode: boolean = false;
+  @State fillGapMm: number = 2;
+  @State liveMathMode: string = 'off';
+  @State liveMathRevision: number = 0;
   @State eraserOpen: boolean = false;
   /** shapes, tape, laser or tools: the M4 panel above the tray. */
   @State toolPanel: string = '';
@@ -1199,6 +1205,8 @@ export struct NotebookEditor {
                 penWidth: this.currentWidth(),
                 eraserPartial: this.eraserPartial,
                 eraserRadius: this.eraserRadius,
+                fillMode: this.fillMode && this.tool === 'highlighter',
+                liveMathRevision: this.liveMathRevision,
                 revision: this.canvasRev,
                 editingId: this.editingId,
                 onToast: (message: ResourceStr) => this.toast(message),
@@ -2484,6 +2492,13 @@ export struct NotebookEditor {
       MenuItem({ content: $r('app.string.delete_page') })
         .contentFontColor(this.c().danger)
         .onClick(() => this.controller?.deletePage(this.currentPageId()))
+      if (this.canvasTools && hasNativeInkTools()) {
+        // M10: Off, This page, Notebook (flow 12, switch A2).
+        MenuItemGroup() {
+          MenuItem(this.liveMathSwitch)
+            .id('liveMathItem')
+        }
+      }
       if (this.canvasTools) {
         MenuItem({ content: $r('app.string.canvas_lock_page') })
           .selected(this.pageLocked)
@@ -2772,6 +2787,75 @@ export struct NotebookEditor {
     this.otherToolPanels()
   }
 
+  /** The page's live math mode, as the page menu shows it. */
+  private readLiveMathMode(): string {
+    const book = this.controller?.notebook;
+    try {
+      return book !== undefined && typeof book.liveMathMode === 'function' ? book.liveMathMode(this.currentPageId()) :
+        'off';
+    } catch (e) {
+      return 'off';
+    }
+  }
+
+  private setLiveMathMode(mode: string): void {
+    const book = this.controller?.notebook;
+    try {
+      if (book !== undefined && typeof book.setLiveMathMode === 'function') {
+        book.setLiveMathMode(this.currentPageId(), mode);
+      }
+    } catch (e) {
+      this.toast($r('app.string.toast_failed'));
+    }
+    this.liveMathMode = this.readLiveMathMode();
+    this.liveMathRevision++;
+  }
+
+  /** Live math in the page menu: a segmented switch and the line that each page keeps its variables. */
+  @Builder
+  liveMathSwitch() {
+    Column({ space: Spacing.s2 }) {
+      Row({ space: Spacing.s3 }) {
+        InkIcon({ path: 'M18 5H6l6 7-6 7h12', iconSize: 20, color: this.c().onSurface })
+        Column() {
+          Text($r('app.string.live_math')).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+          Text($r('app.string.live_math_hint')).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+        }
+        .alignItems(HorizontalAlign.Start)
+      }
+      Row({ space: 2 }) {
+        ForEach(['off', 'page', 'notebook'], (m: string) => {
+          Text(m === 'off' ? $r('app.string.live_math_off') : m === 'page' ? $r('app.string.live_math_page') :
+            $r('app.string.live_math_notebook'))
+            .fontSize(TypeSize.footnote)
+            .fontWeight(this.liveMathMode === m ? FontWeights.headline : FontWeights.body)
+            .fontColor(this.c().onSurface)
+            .textAlign(TextAlign.Center)
+            .layoutWeight(1)
+            .height(36)
+            .borderRadius(8)
+            .backgroundColor(this.liveMathMode === m ? this.c().surfaceRaised : Color.Transparent)
+            .accessibilityRole(AccessibilityRoleType.RADIO)
+            .accessibilitySelected(this.liveMathMode === m)
+            .onClick(() => this.setLiveMathMode(m))
+            .id(`liveMath_${m}`)
+        }, (m: string) => m)
+      }
+      .padding(2)
+      .borderRadius(10)
+      .backgroundColor(this.c().surfaceSunken)
+      .width('100%')
+      Text($r('app.string.live_math_scope')).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+    }
+    .alignItems(HorizontalAlign.Start)
+    .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
+    .width(300)
+    .onAppear(() => {
+      this.liveMathMode = this.readLiveMathMode();
+    })
+  }
+
   @Builder
   penBox() {
     Column() {
@@ -2786,6 +2870,23 @@ export struct NotebookEditor {
         nibAngle: this.nibAngle,
         ratio: this.nibRatio,
         lineStyle: this.lineStyle,
+        canFill: this.canvasTools && hasNativeInkTools(),
+        fillMode: this.fillMode,
+        fillGapMm: this.fillGapMm,
+        onFillMode: (fill: boolean) => {
+          this.fillMode = fill;
+        },
+        onFillGapMm: (mm: number) => {
+          this.fillGapMm = mm;
+          const lib = this.controller?.libraryHandle;
+          try {
+            if (lib !== undefined && typeof lib.setFillGapMm === 'function') {
+              lib.setFillGapMm(mm);
+            }
+          } catch (e) {
+            // Kept for this session.
+          }
+        },
         onPreset: (p: PenPreset) => this.applyPreset(p),
         onTool: (t: string) => {
           this.tool = t;

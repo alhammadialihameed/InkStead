@@ -1,0 +1,17 @@
+{
+  "plural": [
+    {
+      "name": "live_math_changed",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%1$s changed, %2$d answer updated"
+        },
+        {
+          "quantity": "other",
+          "value": "%1$s changed, %2$d answers updated"
+        }
+      ]
+    }
+  ]
+}
