@@ -1,0 +1,491 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.editor
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.inkstead.app.R
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.ink.EditorController
+import org.inkstead.app.ink.InkPoint
+import org.inkstead.app.ink.StrokeInput
+import org.inkstead.app.ink.ViewTransform
+import org.inkstead.app.inktools.FingerModifiers
+import org.inkstead.app.inktools.LiveMathLine
+import org.inkstead.app.inktools.LiveMathMode
+import org.inkstead.app.inktools.LiveMathPage
+import kotlin.math.roundToInt
+
+// M10 on the notebook page: the chip next to a held finger (PEN-31, flow 12 chip A1) and live math
+// (AUD-21, flow 12: page A1, card A1, errors A1, page-menu switch A2).
+
+/** The behavior a held finger gives, and where the finger is (view px). */
+data class FingerChip(val behavior: String, val x: Float, val y: Float)
+
+/** The chip's label for a behavior. */
+@Composable
+fun behaviorLabel(behavior: String): String = stringResource(
+    when (behavior) {
+        FingerModifiers.FILL -> R.string.finger_fill
+        FingerModifiers.STRAIGHT_LINE -> R.string.finger_straight_line
+        FingerModifiers.OTHER_ERASER -> R.string.finger_other_eraser
+        FingerModifiers.ADD_TO_SELECTION -> R.string.finger_add_selection
+        FingerModifiers.REMOVE_FROM_SELECTION -> R.string.finger_remove_selection
+        FingerModifiers.KEEP_PROPORTIONS -> R.string.finger_keep_proportions
+        FingerModifiers.FROM_CENTER -> R.string.finger_from_center
+        else -> R.string.finger_nothing
+    },
+)
+
+private fun behaviorIcon(behavior: String): Int = when (behavior) {
+    FingerModifiers.FILL -> R.drawable.ic_highlighter_fill
+    FingerModifiers.OTHER_ERASER -> R.drawable.ic_eraser_other
+    FingerModifiers.ADD_TO_SELECTION, FingerModifiers.REMOVE_FROM_SELECTION -> R.drawable.ic_lasso_plus
+    else -> R.drawable.ic_straight_line
+}
+
+/**
+ * A pill on the raised surface just above the held finger, with the behavior's icon in the accent
+ * color and its name. Shifts inward near the edges; fades when the finger lifts.
+ */
+@Composable
+fun FingerChipLayer(chip: FingerChip?, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    var last by remember { mutableStateOf<FingerChip?>(null) }
+    if (chip != null) last = chip
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val shown = last ?: return@BoxWithConstraints
+        val widthPx = with(density) { maxWidth.toPx() }
+        val chipW = with(density) { 180.dp.toPx() }
+        val above = with(density) { 64.dp.toPx() }
+        val margin = with(density) { 8.dp.toPx() }
+        val x = (shown.x - chipW / 2).coerceIn(margin, (widthPx - chipW - margin).coerceAtLeast(margin))
+        val y = (shown.y - above).coerceAtLeast(margin)
+        AnimatedVisibility(
+            visible = chip != null,
+            enter = fadeIn(tween(120)),
+            exit = fadeOut(tween(200)),
+            modifier = Modifier.absoluteOffset { IntOffset(x.roundToInt(), y.roundToInt()) }.width(180.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Surface(
+                    color = ink.surfaceRaised,
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, ink.outline),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.testTag("fingerChip"),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    ) {
+                        Icon(painterResource(behaviorIcon(shown.behavior)), contentDescription = null, tint = ink.accent, modifier = Modifier.size(18.dp))
+                        Text(behaviorLabel(shown.behavior), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = ink.onSurface)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The "Live math" item in the page menu: Off, This page, Notebook (flow 12, switch A2). */
+@Composable
+fun LiveMathMenuItem(controller: EditorController, close: () -> Unit) {
+    val ink = LocalInkColors.current
+    var mode by remember(controller, controller.state.currentPage.id) { mutableStateOf(controller.liveMathMode()) }
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).widthIn(max = 320.dp).testTag("liveMathItem"),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(painterResource(R.drawable.ic_sigma), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(20.dp))
+            Column {
+                Text(stringResource(R.string.live_math), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = ink.onSurface)
+                Text(stringResource(R.string.live_math_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(ink.surfaceSunken).padding(2.dp),
+        ) {
+            listOf(LiveMathMode.Off to R.string.live_math_off, LiveMathMode.Page to R.string.live_math_page, LiveMathMode.Notebook to R.string.live_math_notebook)
+                .forEach { (m, label) ->
+                    val on = m == mode
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (on) ink.surfaceRaised else Color.Transparent)
+                            .clickable {
+                                controller.setLiveMathMode(m)
+                                mode = controller.liveMathMode()
+                            }
+                            .semantics { role = Role.RadioButton; selected = on }
+                            .padding(vertical = 8.dp)
+                            .testTag("liveMath_${m.key}"),
+                    ) {
+                        Text(stringResource(label), style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = ink.onSurface)
+                    }
+                }
+        }
+        Text(stringResource(R.string.live_math_scope), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+    }
+}
+
+/** What live math shows on the page on screen, shared by the layer and the page's tap handler. */
+@Stable
+class LiveMathUi {
+    var page by mutableStateOf(LiveMathPage())
+    /** The answer whose card is open. */
+    var card by mutableStateOf<LiveMathLine?>(null)
+    /** Answers hidden with "Hide", by their strokes, while the notebook is open. */
+    var hidden by mutableStateOf(setOf<String>())
+    /** The flash after a change: lines and names, and when it started. */
+    var flashLines by mutableStateOf(setOf<Int>())
+    var flashNames by mutableStateOf(setOf<String>())
+    var flashSerial by mutableStateOf(0)
+
+    fun key(l: LiveMathLine): String = l.strokes.joinToString(",").ifEmpty { "text:${l.text}" }
+
+    fun visible(l: LiveMathLine): Boolean = l.answer.isNotEmpty() && key(l) !in hidden
+
+    /** The answer at page point ([x], [y]), for a tap. */
+    fun answerAt(x: Float, y: Float): LiveMathLine? = page.lines.firstOrNull { l ->
+        if (!visible(l)) return@firstOrNull false
+        val h = l.bbox.height.coerceAtLeast(12f)
+        val w = (l.answer.length * h * 0.55f).coerceAtLeast(h)
+        x >= l.answerX - 4f && x <= l.answerX + w + 4f && y >= l.answerY - 4f && y <= l.answerY + h + 4f
+    }
+}
+
+/** A tap on the page: opens or closes an answer's card. True when it was used. */
+fun liveMathTap(ui: LiveMathUi, x: Float, y: Float): Boolean {
+    val hit = ui.answerAt(x, y)
+    if (hit == null) {
+        if (ui.card != null) { ui.card = null; return true }
+        return false
+    }
+    ui.card = if (ui.card?.line == hit.line) null else hit
+    return true
+}
+
+private val ANSWER_BLUE = Color(0xFF2F6FC4)
+private val FLASH = Color(0xFFFFD633)
+
+/**
+ * The answers after `=`, the soft highlight on declared names, the warm flash after a change, the
+ * card under a tapped answer, and the toast. Answers are drawn, never written into the page.
+ */
+@Composable
+fun LiveMathLayer(controller: EditorController, ui: LiveMathUi, transform: ViewTransform?, onToast: (String) -> Unit) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    DisposableEffect(controller) {
+        val l: (LiveMathPage) -> Unit = { p ->
+            ui.page = p
+            ui.card = ui.card?.let { open -> p.line(open.line) }
+            if (p.changed.isNotEmpty() && p.updated.isNotEmpty()) {
+                ui.flashLines = p.updated.toSet()
+                ui.flashNames = p.changed.toSet()
+                ui.flashSerial++
+                onToast(
+                    context.resources.getQuantityString(
+                        R.plurals.live_math_changed,
+                        p.updated.size,
+                        p.changed.joinToString(", "),
+                        p.updated.size,
+                    ),
+                )
+            }
+        }
+        ui.page = controller.liveMath
+        controller.addLiveMathListener(l)
+        // The page on screen when the notebook opens.
+        controller.refreshLiveMath(recognize = true)
+        onDispose { controller.removeLiveMathListener(l) }
+    }
+    val t = transform ?: return
+    val page = ui.page
+    if (!page.on || page.lines.isEmpty()) return
+    val flash = remember { Animatable(0f) }
+    LaunchedEffect(ui.flashSerial) {
+        if (ui.flashSerial == 0) return@LaunchedEffect
+        flash.snapTo(1f)
+        flash.animateTo(0f, tween(1400))
+    }
+    val accentTint = ink.accent.copy(alpha = 0.13f)
+    val warning = ink.warning
+    Canvas(Modifier.fillMaxSize().testTag("liveMathLayer")) {
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = android.graphics.Typeface.create("casual", android.graphics.Typeface.NORMAL)
+        }
+        for (l in page.lines) {
+            val nameRect = l.nameSpan
+            if (nameRect != null && l.active) {
+                val pad = 3f * t.scale
+                val tl = Offset(t.toScreenX(nameRect.x) - pad, t.toScreenY(nameRect.y) - pad / 2)
+                val size = Size(nameRect.width * t.scale + 2 * pad, nameRect.height * t.scale + pad)
+                val f = if (l.name in ui.flashNames) flash.value else 0f
+                drawRoundRect(accentTint, tl, size, CornerRadius(4f * t.scale))
+                if (f > 0f) drawRoundRect(FLASH.copy(alpha = 0.55f * f), tl, size, CornerRadius(4f * t.scale))
+            }
+            if (!ui.visible(l)) continue
+            val h = l.bbox.height.coerceAtLeast(12f) * t.scale
+            val textSize = h * 0.8f
+            val x = t.toScreenX(l.answerX)
+            val baseline = t.toScreenY(l.answerY) + h * 0.8f
+            paint.textSize = textSize
+            paint.isFakeBoldText = l.isError
+            val color = if (l.isError) warning else ANSWER_BLUE.copy(alpha = 0.8f)
+            paint.color = android.graphics.Color.argb((color.alpha * 255).toInt(), (color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt())
+            val w = paint.measureText(l.answer)
+            val f = if (l.line in ui.flashLines) flash.value else 0f
+            if (f > 0f) drawRoundRect(FLASH.copy(alpha = 0.35f * f), Offset(x - 4f, baseline - textSize), Size(w + 8f, textSize * 1.3f), CornerRadius(6f))
+            if (ui.card?.line == l.line) {
+                drawRoundRect(ink.accent.copy(alpha = 0.10f), Offset(x - 6f, baseline - textSize - 2f), Size(w + 12f, textSize * 1.35f), CornerRadius(6f))
+                drawRoundRect(ink.accent, Offset(x - 6f, baseline - textSize - 2f), Size(w + 12f, textSize * 1.35f), CornerRadius(6f), style = Stroke(2.dp.toPx()))
+            }
+            drawContext.canvas.nativeCanvas.drawText(l.answer, x, baseline, paint)
+            if (l.isError) {
+                // Errors A1: a dotted underline in the warning color.
+                drawLine(warning, Offset(x, baseline + 4f), Offset(x + w, baseline + 4f), strokeWidth = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 4f)))
+            }
+        }
+    }
+}
+
+/** The card of a tapped answer, drawn above the tool tray (call it after the tray). */
+@Composable
+fun LiveMathCardLayer(controller: EditorController, ui: LiveMathUi, transform: ViewTransform?) {
+    val t = transform ?: return
+    val open = ui.card ?: return
+    if (!ui.page.on) return
+    LiveMathCard(controller, ui, open, t)
+}
+
+/** The card under a tapped answer (card A1), or what is wrong with it (errors A1). */
+@Composable
+private fun LiveMathCard(controller: EditorController, ui: LiveMathUi, line: LiveMathLine, t: ViewTransform) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val answerX = t.toScreenX(line.answerX)
+    val lineTop = t.toScreenY(line.bbox.y)
+    val lineBottom = t.toScreenY(line.bbox.y) + line.bbox.height * t.scale
+    // Under the answer (card A1); above the line when the tray or the edge leaves no room below.
+    val gap = with(density) { 8.dp.toPx() }
+    val trayRoom = with(density) { 120.dp.toPx() }
+    androidx.compose.ui.layout.Layout(
+        content = {
+        Surface(
+            color = ink.surfaceRaised,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, ink.outline),
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .widthIn(max = 360.dp)
+                .semantics { contentDescription = context.getString(R.string.live_math_read_as) }
+                .testTag("liveMathCard"),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (line.isError) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                        Icon(painterResource(R.drawable.ic_help_circle), contentDescription = null, tint = ink.warning, modifier = Modifier.size(22.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(errorTitle(line), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+                            Text(errorBody(line), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                        }
+                    }
+                } else {
+                    val filled = line.filled.removeSuffix(" =") + " = " + line.answer
+                    Text(filled, style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Ltr), color = ink.onSurface)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.live_math_read_as), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+                        Text(line.latex, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr, fontSize = 13.sp), color = ink.onSurface)
+                    }
+                    if (line.uses.isNotEmpty()) {
+                        Text(stringResource(R.string.live_math_uses, joinNames(context, line.uses)), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { keepAsInk(controller, line); ui.card = null }, modifier = Modifier.testTag("liveMathKeep")) {
+                            Text(stringResource(R.string.live_math_keep))
+                        }
+                        TextButton(onClick = { copy(context, line.answer); ui.card = null }, modifier = Modifier.testTag("liveMathCopy")) {
+                            Text(stringResource(R.string.live_math_copy))
+                        }
+                        TextButton(onClick = { ui.hidden = ui.hidden + ui.key(line); ui.card = null }, modifier = Modifier.testTag("liveMathHide")) {
+                            Text(stringResource(R.string.live_math_hide))
+                        }
+                    }
+                }
+            }
+        }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { measurables, constraints ->
+        val card = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val x = answerX.roundToInt().coerceIn(8, (constraints.maxWidth - card.width - 8).coerceAtLeast(8))
+        val below = lineBottom + gap
+        val y = if (below + card.height > constraints.maxHeight - trayRoom) {
+            (lineTop - gap - card.height).coerceAtLeast(gap)
+        } else {
+            below
+        }
+        layout(constraints.maxWidth, constraints.maxHeight) { card.place(x, y.roundToInt()) }
+    }
+}
+
+@Composable
+private fun errorTitle(l: LiveMathLine): String {
+    val context = LocalContext.current
+    return when (l.status) {
+        "missing" -> stringResource(R.string.live_math_missing_title, joinNames(context, l.missing))
+        "loop" -> stringResource(R.string.live_math_loop_title)
+        "undefined" -> stringResource(R.string.live_math_undefined_title)
+        else -> stringResource(R.string.live_math_syntax_title)
+    }
+}
+
+@Composable
+private fun errorBody(l: LiveMathLine): String {
+    val context = LocalContext.current
+    return when (l.status) {
+        "missing" -> stringResource(R.string.live_math_missing_body, l.missing.firstOrNull().orEmpty())
+        "loop" -> stringResource(R.string.live_math_loop_body, joinNames(context, l.loopLines.map { (it + 1).toString() }))
+        "undefined" -> stringResource(R.string.live_math_undefined_body)
+        else -> l.detail.ifEmpty { stringResource(R.string.live_math_syntax_body) }
+    }
+}
+
+/** "a", "a and b", "a, b and c" in the app's language. */
+private fun joinNames(context: Context, names: List<String>): String = when (names.size) {
+    0 -> ""
+    1 -> names[0]
+    else -> context.getString(R.string.live_math_and, names.dropLast(1).joinToString(", "), names.last())
+}
+
+private fun copy(context: Context, text: String) {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    cm.setPrimaryClip(ClipData.newPlainText("answer", text))
+}
+
+/** "Keep as ink": the answer becomes normal strokes in the current pen, after the `=` (AUD-21). */
+private fun keepAsInk(controller: EditorController, l: LiveMathLine) {
+    val h = l.bbox.height.coerceAtLeast(12f) * 0.7f
+    val top = l.answerY + l.bbox.height * 0.15f
+    for (stroke in AnswerInk.strokes(l.answer, l.answerX, top, h)) controller.commitStroke(stroke)
+}
+
+/**
+ * A simple single-stroke hand for answers kept as ink: digits, the separators and a minus sign,
+ * each glyph a few polylines in a box one unit wide and two high.
+ */
+object AnswerInk {
+    private val glyphs: Map<Char, List<FloatArray>> = mapOf(
+        '0' to listOf(floatArrayOf(0.5f, 0f, 0.1f, 0.3f, 0f, 1f, 0.1f, 1.7f, 0.5f, 2f, 0.9f, 1.7f, 1f, 1f, 0.9f, 0.3f, 0.5f, 0f)),
+        '1' to listOf(floatArrayOf(0.2f, 0.4f, 0.6f, 0f, 0.6f, 2f)),
+        '2' to listOf(floatArrayOf(0.05f, 0.45f, 0.4f, 0f, 0.9f, 0.3f, 0.85f, 0.8f, 0f, 2f, 1f, 2f)),
+        '3' to listOf(floatArrayOf(0.05f, 0.2f, 0.5f, 0f, 0.9f, 0.4f, 0.4f, 0.95f, 0.95f, 1.4f, 0.55f, 2f, 0.05f, 1.8f)),
+        '4' to listOf(floatArrayOf(0.75f, 2f, 0.75f, 0f, 0f, 1.4f, 1f, 1.4f)),
+        '5' to listOf(floatArrayOf(0.95f, 0f, 0.15f, 0f, 0.1f, 0.9f, 0.6f, 0.8f, 0.95f, 1.35f, 0.55f, 2f, 0.05f, 1.8f)),
+        '6' to listOf(floatArrayOf(0.85f, 0.1f, 0.35f, 0.3f, 0.05f, 1.3f, 0.4f, 2f, 0.9f, 1.6f, 0.6f, 1f, 0.1f, 1.2f)),
+        '7' to listOf(floatArrayOf(0f, 0f, 1f, 0f, 0.35f, 2f)),
+        '8' to listOf(floatArrayOf(0.5f, 1f, 0.1f, 0.5f, 0.5f, 0f, 0.9f, 0.5f, 0.5f, 1f, 0.05f, 1.5f, 0.5f, 2f, 0.95f, 1.5f, 0.5f, 1f)),
+        '9' to listOf(floatArrayOf(0.9f, 0.8f, 0.4f, 1f, 0.1f, 0.5f, 0.5f, 0f, 0.9f, 0.5f, 0.75f, 2f)),
+        '-' to listOf(floatArrayOf(0.1f, 1.1f, 0.9f, 1.1f)),
+        '.' to listOf(floatArrayOf(0.4f, 1.9f, 0.45f, 2f)),
+        ',' to listOf(floatArrayOf(0.5f, 1.85f, 0.3f, 2.3f)),
+        '٫' to listOf(floatArrayOf(0.55f, 1.6f, 0.35f, 2.1f)),
+        '?' to listOf(floatArrayOf(0.1f, 0.4f, 0.5f, 0f, 0.9f, 0.4f, 0.5f, 1f, 0.5f, 1.4f), floatArrayOf(0.5f, 1.9f, 0.52f, 2f)),
+        'e' to listOf(floatArrayOf(0.1f, 1.4f, 0.9f, 1.4f, 0.6f, 1f, 0.1f, 1.3f, 0.3f, 2f, 0.9f, 1.85f)),
+    )
+
+    /** The strokes of [text], starting at ([x], [top]) with glyphs [height] high. */
+    fun strokes(text: String, x: Float, top: Float, height: Float): List<List<InkPoint>> {
+        val unit = height / 2f
+        var cx = x
+        var t = 0
+        val out = ArrayList<List<InkPoint>>()
+        for (ch in text) {
+            val glyph = glyphs[ch]
+            if (glyph != null) {
+                for (line in glyph) {
+                    val pts = ArrayList<InkPoint>()
+                    var k = 0
+                    while (k + 1 < line.size) {
+                        pts += InkPoint(cx + line[k] * unit, top + line[k + 1] * unit, 0.5f, StrokeInput.UNKNOWN, StrokeInput.UNKNOWN, t)
+                        t += 16
+                        k += 2
+                    }
+                    out += pts
+                }
+            }
+            cx += unit * if (ch == '.' || ch == ',' || ch == '٫') 0.7f else 1.35f
+        }
+        return out
+    }
+}

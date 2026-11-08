@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M10: finger modifiers (PEN-31), fill within lines (PEN-32) and live math (AUD-21), flow 12. -->
+<resources>
+    <string name="finger_fill">تعبئة</string>
+    <string name="finger_straight_line">خط مستقيم</string>
+    <string name="finger_other_eraser">الممحاة الأخرى</string>
+    <string name="finger_add_selection">إضافة إلى التحديد</string>
+    <string name="finger_remove_selection">إزالة من التحديد</string>
+    <string name="finger_keep_proportions">الحفاظ على النِسب</string>
+    <string name="finger_from_center">من المركز</string>
+    <string name="finger_nothing">لا شيء</string>
+    <string name="fill_mode_stroke">خط</string>
+    <string name="fill_mode_fill">تعبئة داخل الخطوط</string>
+    <string name="fill_close_gaps">سدّ الفجوات</string>
+    <string name="fill_gap_mm">%1$s مم</string>
+    <string name="fill_under_ink">يلوّن داخل الخطوط، تحت الحبر.</string>
+    <string name="fill_tip_finger">اضغط بإصبع واحد أثناء الكتابة لتعبئة دون فتح هذه اللوحة.</string>
+    <string name="live_math">حساب مباشر</string>
+    <string name="live_math_hint">إجابات بعد =، بقيم من هذه الصفحة</string>
+    <string name="live_math_off">إيقاف</string>
+    <string name="live_math_page">هذه الصفحة</string>
+    <string name="live_math_notebook">الدفتر كله</string>
+    <string name="live_math_scope">لكل صفحة متغيراتها، حتى عند تشغيله للدفتر كله.</string>
+    <string name="live_math_read_as">قُرئ هكذا</string>
+    <string name="live_math_uses">يستخدم %1$s</string>
+    <string name="live_math_keep">إبقاء كحبر</string>
+    <string name="live_math_copy">نسخ</string>
+    <string name="live_math_hide">إخفاء</string>
+    <string name="live_math_missing_title">%1$s غير موجود في هذه الصفحة</string>
+    <string name="live_math_missing_body">اكتب %1$s = … في أي مكان من الصفحة وستظهر الإجابة.</string>
+    <string name="live_math_loop_title">هذه الأسطر يعتمد كل منها على الآخر</string>
+    <string name="live_math_loop_body">الأسطر %1$s يستخدم كل منها الآخر. أعطِ أحدها قيمة.</string>
+    <string name="live_math_undefined_title">غير معرّف</string>
+    <string name="live_math_undefined_body">هنا قسمة على صفر أو خروج عمّا تسمح به الصيغة.</string>
+    <string name="live_math_syntax_title">لا يمكن قراءة هذا السطر</string>
+    <string name="live_math_syntax_body">اكتبه من جديد، أو صحّح طريقة قراءته.</string>
+    <string name="live_math_and">%1$s و%2$s</string>
+    <string name="settings_finger_held">إصبع ثابت</string>
+    <string name="settings_finger_held_detail">الإصبع الثابت يمنح القلم عملًا ثانيًا</string>
+    <string name="settings_finger_master">التعديل بالإصبع</string>
+    <string name="settings_finger_master_hint">اضغط بإصبع واحد على الصفحة، فيقوم القلم بعمل آخر حتى ترفع الإصبع.</string>
+    <string name="settings_finger_per_tool">لكل أداة</string>
+    <string name="settings_finger_footer">يتوقف عندما يرسم الإصبع (الإعدادات ← القلم والكتابة اليدوية ← الرسم بالإصبع). تتم مزامنة الاختيارات.</string>
+    <string name="settings_finger_highlighter">قلم التظليل</string>
+    <string name="settings_finger_pen">القلم والرصاص والخط</string>
+    <string name="settings_finger_eraser">الممحاة</string>
+    <string name="settings_finger_lasso">التحديد الحر</string>
+    <string name="settings_finger_shapes">الأشكال</string>
+    <plurals name="live_math_changed">
+        <item quantity="zero">تغيّر %1$s، ولم تتحدّث أي إجابة</item>
+        <item quantity="one">تغيّر %1$s، وتحدّثت إجابة واحدة</item>
+        <item quantity="two">تغيّر %1$s، وتحدّثت إجابتان</item>
+        <item quantity="few">تغيّر %1$s، وتحدّثت %2$d إجابات</item>
+        <item quantity="many">تغيّر %1$s، وتحدّثت %2$d إجابة</item>
+        <item quantity="other">تغيّر %1$s، وتحدّثت %2$d إجابة</item>
+    </plurals>
+</resources>

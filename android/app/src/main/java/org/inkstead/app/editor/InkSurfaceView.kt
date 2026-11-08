@@ -40,7 +40,9 @@ import org.inkstead.app.ink.EditorState
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.EraserMode
 import org.inkstead.app.ink.InkColor
+import org.inkstead.app.ink.InkPoint
 import org.inkstead.app.ink.InkRect
+import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.StrokeInput
 import org.inkstead.app.ink.StrokeView
@@ -229,6 +231,23 @@ class InkSurfaceView(
     private var presenceStroke = false
     private var presenceSent = 0
 
+    // M10 finger modifiers (PEN-31) and fill within lines (PEN-32)
+    private var tracker: org.inkstead.app.inktools.ModifierTracker? = null
+    private var modifierFinger = NO_POINTER
+    /** The second behavior of the stroke in progress (`nothing`, `fill`, `straightLine`, ...). */
+    private var behavior = org.inkstead.app.inktools.FingerModifiers.NOTHING
+    /** Where the straight line starts in the stroke's points; -1 for none. */
+    private var straightFrom = -1
+    private var fill: org.inkstead.app.inktools.FillSession? = null
+    private var fillSent = 0
+    private var fillPath: Path? = null
+
+    /**
+     * Shows or hides the chip next to the held finger: the behavior's id and the finger's place in
+     * view pixels, or null when the finger lifted (flow 12, chip A1).
+     */
+    var onModifierChip: ((behavior: String?, x: Float, y: Float) -> Unit)? = null
+
     private var hover: Overlay? = null
     private var sideButtonDownAt = 0L
     private var rulerDrag = false
@@ -252,6 +271,8 @@ class InkSurfaceView(
         controller?.addSceneListener(sceneListener)
         controller?.addStateListener(stateListener)
         controller?.addRecognitionListener(recognitionListener)
+        tracker = controller?.let { runCatching { it.inkTools.newTracker() }.getOrNull() }
+        modifierFinger = NO_POINTER
         fittedFor = null
         pathCache.clear()
         builtVersion = -1
@@ -820,14 +841,30 @@ class InkSurfaceView(
                             settings.penSeen = true
                             settings.onFirstPen()
                         }
+                        // A finger that rests on the page as the pen lands is the modifier (PEN-31).
+                        val restingFinger = fingers.keys.singleOrNull()?.takeIf { !gestureMoved && tracker?.isHeld == true }
                         // A pen down stops any finger scroll (PEN-04).
                         endFingerGesture(cancelled = true)
                         requestUnbufferedDispatch(e)
                         penDown(c, e, i, type, isFinger = false)
+                        if (restingFinger != null) {
+                            modifierFinger = restingFinger
+                            startModifier(c, e)
+                        } else {
+                            tracker?.reset()
+                        }
                     }
                 } else if (type == MotionEvent.TOOL_TYPE_FINGER) {
                     if (isPalm(e, i)) return true
-                    if (penPointerId != NO_POINTER && !penIsFinger) return true
+                    if (penPointerId != NO_POINTER && !penIsFinger) {
+                        // A finger landing while the pen writes may be the modifier (PEN-31).
+                        val v = tracker?.fingerDown(e.getPointerId(i).toLong(), pageX(e.getX(i)), pageY(e.getY(i)), radiusPt(e, i), onPage = true)
+                        if (v == org.inkstead.app.inktools.FingerVerdict.Modifier && modifierFinger == NO_POINTER) {
+                            modifierFinger = e.getPointerId(i)
+                            startModifier(c, e)
+                        }
+                        return true
+                    }
                     if (SystemClock.uptimeMillis() - penUpAt < PEN_GRACE_MS) return true
                     val selection = c.state.selection
                     val g = gestures
@@ -855,11 +892,17 @@ class InkSurfaceView(
                             requestUnbufferedDispatch(e)
                             penDown(c, e, i, type, isFinger = true)
                         }
-                        else -> fingerDown(e, i)
+                        else -> {
+                            if (fingers.isEmpty()) tracker?.reset()
+                            // The first finger may turn out to be a modifier when the pen lands.
+                            tracker?.fingerDown(e.getPointerId(i).toLong(), pageX(e.getX(i)), pageY(e.getY(i)), radiusPt(e, i), onPage = true)
+                            fingerDown(e, i)
+                        }
                     }
                 }
             }
             MotionEvent.ACTION_MOVE -> {
+                trackFingers(c, e)
                 if (rulerDrag) {
                     for (k in 0 until e.pointerCount) fingers[e.getPointerId(k)]?.let { it[0] = e.getX(k); it[1] = e.getY(k) }
                     gestures?.rulerDrag(rulerFingers())
@@ -885,11 +928,17 @@ class InkSurfaceView(
                     }
                 } else if (id == penPointerId) {
                     if (canceled && penIsFinger) abandonPen() else penUp(c, e, i)
+                } else if (id == modifierFinger) {
+                    tracker?.fingerUp(id.toLong())
+                    endModifier()
                 } else if (fingers.containsKey(id)) {
+                    tracker?.fingerUp(id.toLong())
                     if (canceled) endFingerGesture(cancelled = true) else fingerUp(c, e, id)
                 }
             }
             MotionEvent.ACTION_CANCEL -> {
+                tracker?.reset()
+                endModifier()
                 if (rulerDrag) { rulerDrag = false; gestures?.rulerDragEnd() }
                 // The stroke so far is kept as a normal stroke (PEN-01). Finger work is dropped.
                 if (penPointerId != NO_POINTER && !penIsFinger) penUp(c, e, e.findPointerIndex(penPointerId).coerceAtLeast(0)) else abandonPen()
@@ -903,6 +952,117 @@ class InkSurfaceView(
     }
 
     private fun rulerFingers(): List<Pair<Float, Float>> = fingers.values.map { pageX(it[0]) to pageY(it[1]) }
+
+    /** A touch's contact radius in pt, for the palm rule of the modifier; null when unknown. */
+    private fun radiusPt(e: MotionEvent, i: Int): Float? = e.getTouchMajor(i).takeIf { it > 0f }?.let { it / 2f / transform.scale }
+
+    /** Follows resting fingers: past 10 pt the modifier finger becomes a normal gesture (PEN-31). */
+    private fun trackFingers(c: EditorController, e: MotionEvent) {
+        val t = tracker ?: return
+        for (k in 0 until e.pointerCount) {
+            if (e.getToolType(k) != MotionEvent.TOOL_TYPE_FINGER) continue
+            val id = e.getPointerId(k)
+            val v = t.fingerMove(id.toLong(), pageX(e.getX(k)), pageY(e.getY(k)))
+            if (id == modifierFinger && v == org.inkstead.app.inktools.FingerVerdict.Gesture) {
+                // The finger moved off: the stroke goes on as it was, without the second behavior.
+                endModifier(cancelFill = true)
+            }
+        }
+    }
+
+    /** The modifier finger is held: the pen switches to the tool's second behavior (PEN-31). */
+    private fun startModifier(c: EditorController, e: MotionEvent) {
+        val reading = canvasController?.state?.readMode == true
+        val tool = when (mode) {
+            Mode.Erase -> EditorTool.Eraser
+            Mode.Lasso -> EditorTool.Lasso
+            Mode.Ink -> c.state.tool.takeIf { it.pen != null } ?: return
+            else -> return
+        }
+        val b = c.modifierFor(tool, settings.fingerWrites, reading)
+        if (b == org.inkstead.app.inktools.FingerModifiers.NOTHING) return
+        behavior = b
+        when (b) {
+            org.inkstead.app.inktools.FingerModifiers.FILL -> startFill(c, wholeStroke = true)
+            org.inkstead.app.inktools.FingerModifiers.STRAIGHT_LINE -> straightFrom = (input.points.size - 1).coerceAtLeast(0)
+        }
+        val at = tracker?.heldAt()
+        val k = e.findPointerIndex(modifierFinger)
+        val sx = if (k >= 0) e.getX(k) else at?.first?.let { transform.toScreenX(it) } ?: 0f
+        val sy = if (k >= 0) e.getY(k) else at?.second?.let { transform.toScreenY(it) } ?: 0f
+        onModifierChip?.invoke(b, sx, sy)
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        updateWet(c)
+    }
+
+    /** The modifier finger lifted: the pen goes back for the next stroke; the chip fades. */
+    private fun endModifier(cancelFill: Boolean = false) {
+        modifierFinger = NO_POINTER
+        onModifierChip?.invoke(null, 0f, 0f)
+        if (cancelFill && fill != null && penPointerId != NO_POINTER) {
+            fill = null
+            fillPath = null
+            behavior = org.inkstead.app.inktools.FingerModifiers.NOTHING
+            controller?.let { updateWet(it) }
+        }
+    }
+
+    /** Starts the wet fill with the stroke's points so far (the whole stroke becomes a fill). */
+    private fun startFill(c: EditorController, wholeStroke: Boolean) {
+        val pts = input.points
+        val first = pts.firstOrNull() ?: return
+        val view = InkRect(pageX(0f), pageY(0f), width / transform.scale, height / transform.scale)
+        val session = c.beginFill(first.x, first.y, view)
+        if (session == null || !session.canPaint) {
+            behavior = org.inkstead.app.inktools.FingerModifiers.NOTHING
+            return
+        }
+        fill = session
+        fillSent = 0
+        if (wholeStroke) feedFill()
+    }
+
+    private fun feedFill() {
+        val f = fill ?: return
+        val pts = input.points
+        if (pts.size <= fillSent) return
+        val outline = f.addPoints(pts.subList(fillSent, pts.size).toList())
+        fillSent = pts.size
+        fillPath = ringsPath(outline)
+    }
+
+    private fun ringsPath(flat: FloatArray): Path = Path().apply {
+        fillType = Path.FillType.WINDING
+        for (r in org.inkstead.app.inktools.outlineRings(flat)) {
+            moveTo(r[0], r[1])
+            var k = 2
+            while (k + 1 < r.size) { lineTo(r[k], r[k + 1]); k += 2 }
+            close()
+        }
+    }
+
+    /** The stroke with its straight part: from [straightFrom] to the last point, snapped to 15° steps. */
+    private fun straightened(c: EditorController, pts: List<InkPoint>): List<InkPoint> {
+        if (straightFrom < 0 || pts.size < 2 || straightFrom >= pts.size - 1) return pts
+        val a = pts[straightFrom]
+        val b = pts.last()
+        val (ex, ey) = runCatching { c.inkTools.snap(a.x, a.y, b.x, b.y) }.getOrDefault(b.x to b.y)
+        val len = hypot(ex - a.x, ey - a.y)
+        val n = maxOf(2, (len / 2f).toInt())
+        val line = (1..n).map { k ->
+            val t = k.toFloat() / n
+            InkPoint(a.x + (ex - a.x) * t, a.y + (ey - a.y) * t, b.pressure.takeIf { it >= 0f } ?: a.pressure, b.altitude, b.azimuth, (a.tMs + ((b.tMs - a.tMs) * t)).toInt())
+        }
+        return pts.subList(0, straightFrom + 1) + line
+    }
+
+    private fun resetBehavior() {
+        behavior = org.inkstead.app.inktools.FingerModifiers.NOTHING
+        straightFrom = -1
+        fill = null
+        fillPath = null
+        fillSent = 0
+    }
 
     private fun isPen(type: Int) = type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER
 
@@ -969,6 +1129,7 @@ class InkSurfaceView(
     private fun penDown(c: EditorController, e: MotionEvent, i: Int, type: Int, isFinger: Boolean) {
         penPointerId = e.getPointerId(i)
         penIsFinger = isFinger
+        resetBehavior()
         // Inside a scrolling note (a handwriting block) the scroll took the stroke over after
         // the touch slop, so only its first few points were drawn. The pen keeps this view.
         parent?.requestDisallowInterceptTouchEvent(true)
@@ -1010,6 +1171,14 @@ class InkSurfaceView(
                 eraseHidden = HashSet()
                 eraseTrail = null
                 addSample(e, i, -1)
+                if (mode == Mode.Ink && tool == EditorTool.Highlighter && c.state.highlighterFill) {
+                    // "Fill within lines" in the highlighter panel (PEN-32).
+                    behavior = org.inkstead.app.inktools.FingerModifiers.FILL
+                    startFill(c, wholeStroke = true)
+                } else if (modifierFinger != NO_POINTER && !isFinger) {
+                    // The finger is still held from the last stroke.
+                    startModifier(c, e)
+                }
                 if (mode == Mode.Ink) {
                     presence?.let { p ->
                         val style = c.state.penStyle
@@ -1087,6 +1256,7 @@ class InkSurfaceView(
             Mode.Ink, Mode.Erase, Mode.Lasso -> {
                 for (h in 0 until e.historySize) addSample(e, i, h)
                 addSample(e, i, -1)
+                if (fill != null) feedFill()
                 reportPresence(c)
                 updateWet(c)
             }
@@ -1148,7 +1318,11 @@ class InkSurfaceView(
                 addSample(e, i, -1)
             }
         }
-        val points = input.snapshot()
+        if (fill != null) feedFill()
+        val points = if (mode == Mode.Ink) straightened(c, input.snapshot()) else input.snapshot()
+        val usedFill = fill
+        val usedBehavior = behavior
+        resetBehavior()
         reportPresence(c)
         endPresenceStroke()
         val finished = mode
@@ -1160,6 +1334,24 @@ class InkSurfaceView(
         penIsFinger = false
         try {
             when (finished) {
+                Mode.Ink if usedFill != null -> {
+                    // The fill becomes one object under the ink (PEN-32).
+                    c.commitFill(usedFill)
+                    clearWet()
+                    rebuildDry(force = true)
+                }
+                Mode.Erase if usedBehavior == org.inkstead.app.inktools.FingerModifiers.OTHER_ERASER -> {
+                    c.eraseOther(points)
+                    eraseHidden = HashSet()
+                    eraseTrail = null
+                    clearWet()
+                    rebuildDry(force = true)
+                }
+                Mode.Lasso if usedBehavior == org.inkstead.app.inktools.FingerModifiers.ADD_TO_SELECTION ||
+                    usedBehavior == org.inkstead.app.inktools.FingerModifiers.REMOVE_FROM_SELECTION -> {
+                    clearWet()
+                    c.lassoModify(input.toPolygon(), add = usedBehavior == org.inkstead.app.inktools.FingerModifiers.ADD_TO_SELECTION)
+                }
                 Mode.Ink -> {
                     // The scene listener rebuilds the dry snapshot with the new stroke; the
                     // commit then draws it and clears the wet layer in one step, so nothing
@@ -1269,7 +1461,29 @@ class InkSurfaceView(
         if (pts.isEmpty()) return
         when (mode) {
             Mode.Ink -> {
-                val withTail = if (settings.penSeen && !penIsFinger) pts + input.predict() else pts
+                val fillNow = fillPath
+                if (fill != null && fillNow != null) {
+                    // The wet fill, with a dashed ring at the pen tip that shows the brush (PEN-32).
+                    val style = c.state.styles[PenTool.Highlighter] ?: c.state.penStyle
+                    val argb = InkColor.toArgb(style.color)
+                    val last = pts.last()
+                    renderWet(
+                        WetFrame(
+                            transform,
+                            ink = fillNow,
+                            inkArgb = ((FILL_WET_ALPHA * 255).toInt() shl 24) or (argb and 0xFFFFFF),
+                            eraserX = last.x,
+                            eraserY = last.y,
+                            eraserRadius = style.width / 2f,
+                            ringDashed = true,
+                            colors = colors,
+                            density = density,
+                        ),
+                    )
+                    return
+                }
+                val shaped = if (straightFrom >= 0) straightened(c, pts) else pts
+                val withTail = if (settings.penSeen && !penIsFinger && straightFrom < 0) shaped + input.predict() else shaped
                 val outline = c.liveOutline(withTail)
                 val style = c.state.penStyle
                 val argb = InkColor.toArgb(style.color)
@@ -1477,6 +1691,8 @@ class InkSurfaceView(
         private const val NO_POINTER = -1
         private const val NO_OBJECT = -1
         private const val PEN_GRACE_MS = 300L
+        /** The wet fill's opacity, close to the dry fill's (PEN-32). */
+        private const val FILL_WET_ALPHA = 0.45f
         private const val DRY_TIMEOUT_MS = 1000L
         const val TAP_TIMEOUT_MS = 250L
         private const val TAP_SLOP_DP = 10f

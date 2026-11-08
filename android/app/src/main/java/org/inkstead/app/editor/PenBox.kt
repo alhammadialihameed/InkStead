@@ -75,6 +75,7 @@ import org.inkstead.app.ink.PenPreset
 import org.inkstead.app.ink.PenTool
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Actions of the pen box; the screen passes the controller's methods. */
 class PenBoxActions(
@@ -94,6 +95,13 @@ class PenBoxActions(
     /** The pen's opacity; null where strokes cannot carry one (the PDF reader, notebooks without the canvas). */
     val opacity: Float? = null,
     val onOpacity: ((Float) -> Unit)? = null,
+    /**
+     * Fill within lines for the highlighter (PEN-32, flow 12 fill A1): "Stroke" or "Fill within
+     * lines" and the gap closing in mm. Null where the core can't fill (the PDF reader, the stub).
+     */
+    val onHighlighterFill: ((Boolean) -> Unit)? = null,
+    val fillGapMm: Float = 2f,
+    val onFillGapMm: ((Float) -> Unit)? = null,
 )
 
 /** Width in pt shown in mm with one or two decimals. */
@@ -305,6 +313,8 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
             }
         }
     }
+    val onFill = actions.onHighlighterFill
+    if (pen == PenTool.Highlighter && onFill != null) HighlighterFill(state, actions, onFill)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         val palette = PenDefaults.paletteFor(pen)
         palette.forEach { c ->
@@ -320,6 +330,38 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
         }
     }
 }
+
+/** Stroke | Fill within lines, then Close gaps 0 to 5 mm (flow 12, fill A1). */
+@Composable
+private fun HighlighterFill(state: EditorState, actions: PenBoxActions, onFill: (Boolean) -> Unit) {
+    val ink = LocalInkColors.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("highlighterMode")) {
+        Chip(stringResource(R.string.fill_mode_stroke), !state.highlighterFill) { onFill(false) }
+        Chip(stringResource(R.string.fill_mode_fill), state.highlighterFill) { onFill(true) }
+    }
+    if (state.highlighterFill) {
+        val onGap = actions.onFillGapMm
+        if (onGap != null) {
+            val label = stringResource(R.string.fill_close_gaps)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(label, style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
+                Slider(
+                    value = actions.fillGapMm,
+                    onValueChange = { onGap((it * 2).roundToInt() / 2f) },
+                    valueRange = 0f..5f,
+                    colors = SliderDefaults.colors(thumbColor = ink.accent, activeTrackColor = ink.accent, inactiveTrackColor = ink.surfaceSunken),
+                    modifier = Modifier.weight(1f).semantics { contentDescription = label }.testTag("fillGapSlider"),
+                )
+                Text(stringResource(R.string.fill_gap_mm, mmText(actions.fillGapMm)), style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
+            }
+        }
+        Text(stringResource(R.string.fill_under_ink), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+    } else {
+        Text(stringResource(R.string.fill_tip_finger), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+    }
+}
+
+private fun mmText(mm: Float): String = String.format(Locale.ROOT, "%.1f", mm).trimEnd('0').trimEnd('.')
 
 @Composable
 private fun EraserSettings(state: EditorState, actions: PenBoxActions) {

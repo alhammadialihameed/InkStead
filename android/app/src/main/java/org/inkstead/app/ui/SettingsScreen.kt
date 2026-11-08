@@ -465,6 +465,8 @@ private fun GroupContent(
                     )
                 }
             }
+            // M10: a held finger gives the pen a second behavior (PEN-31, flow 12 settings A1).
+            Column(mark(SettingsTarget.FingerHeld)) { FingerHeldSection() }
             SettingsSectionHeader(stringResource(R.string.settings_check_pen))
             var testing by remember { mutableStateOf(false) }
             Card(mark(SettingsTarget.PenTest)) {
