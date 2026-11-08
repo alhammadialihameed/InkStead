@@ -6,11 +6,11 @@ Legend: **ready** means the components exist, **prototype** means the screen is 
 
 | Area | Ready | Still to design |
 |---|---|---|
-| Pen and ink (01) | Toolbar, ToolTray, ToolButton, Swatch, WidthPicker, WidthSlider, Popover, Menu (lasso edit bar) | new: lasso handles and transform box, layers panel, ruler and protractor overlay, shape tool options, pen box presets, zoom window, laser pointer trail, finger modifier chip and fill (flow 12) |
+| Pen and ink (01) | Toolbar, ToolTray, ToolButton, Swatch, WidthPicker, WidthSlider, Popover, Menu (lasso edit bar) | prototype: finger modifier chip, fill within lines and Settings → Finger held (flow 12, chosen A1). new: lasso handles and transform box, layers panel, ruler and protractor overlay, shape tool options, pen box presets, zoom window, laser pointer trail |
 | Pages and canvas (02) | NotebookTile, PageThumbnail, Sheet, SegmentedControl | new: template picker, cover picker, outline tree, text box, table editor, sticker picker, link chip, whiteboard minimap, connector handles, lock badge |
 | Markdown (03) | TextField, Checkbox, Tag, type styles `md-*`, `ar-*`, `code` | new: editor surface (headings, callouts, code, quotes, tasks), wikilink and backlink panel, properties panel, template variables, local graph, table and kanban views |
 | PDF and ePub (04) | Toolbar, PageThumbnail, Popover, Banner | new: PDF text selection and highlight menu, outline panel, extra margin, ePub reader settings, excerpt pen, form fields |
-| Audio and recognition (05) | Toast, Banner, SyncStatus pattern | new: recording bar, audio player with speed, waveform scrubber, transcript view, voice chat bubbles, AI panel, consent sheet, AI log, live math answers and variables (flow 12) |
+| Audio and recognition (05) | Toast, Banner, SyncStatus pattern | new: recording bar, audio player with speed, waveform scrubber, transcript view, voice chat bubbles, AI panel, consent sheet, AI log. prototype: live math variables, answers, answer card, “?” and “Loop”, Live math in the page menu (flow 12) |
 | Study and tasks (06) | Checkbox, Motion (counts, streak) | new: flashcard, review buttons, study statistics, streak calendar, timer, focus mode, todo.txt and calendar.txt screens |
 | Library and search (07) | ListRow, NotebookTile, SearchField, Tag, EmptyState, Tabs, import report (flow 1, Report A2) | new: search results with snippets and filters, quick switcher, version history, trash, quick capture |
 | Sync (08) | SyncStatus, Banner, Sheet, Switch | new: pairing with QR code, recovery code, device list, sharing and roles, presence cursors, plan and payment sheet |

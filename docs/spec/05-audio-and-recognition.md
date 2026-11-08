@@ -1107,12 +1107,12 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
 **Milestone:** M10
 
 **Behavior**
-1. Live math is turned on per page (page menu → "Live math") or for the whole notebook. Once on, the page is read line by line as you write (AUD-12 and AUD-18).
-2. **Variables:** a line like `S = 1600` or `ISO = 150` declares a variable. The name gets a soft highlight, so you can see it was understood. Names are letters, words and subscripts (`t`, `ISO`, `t_1`).
-3. **Formulas:** a line ending in `=`, like `e = S / (t × n²) =`, gets its answer written after the `=` in a light color and a handwriting-like font, about 1 second after the pen lifts.
+1. Live math is turned on in the page menu: "Live math" with the choices Off, This page and Notebook, and a line saying that each page keeps its own variables (Q-AUD-12). On a phone the page menu is a bottom sheet. Once on, the page is read line by line as you write (AUD-12 and AUD-18).
+2. **Variables:** a line like `S = 1600` or `ISO = 150` declares a variable. The name gets a soft highlight in the accent tint, so you can see it was understood. Names are letters, words and subscripts (`t`, `ISO`, `t_1`).
+3. **Formulas:** a line ending in `=`, like `e = S / (t × n²) =`, gets its answer written after the `=` in a light blue and a handwriting-like font, about 1 second after the pen lifts.
 4. Formulas can use variables from anywhere on the page, also from lines further down. The page works out the order, like a spreadsheet.
-5. **Changing a value:** erase and rewrite `p = 7` as `p = 11`, and every answer that depends on `p` updates. The changed variable and the updated answers flash once, and a small note says "p changed, 3 answers updated".
-6. Tap an answer to see how it was read (the formula as LaTeX), keep it as ink, copy it, or hide it.
+5. **Changing a value:** erase and rewrite `p = 7` as `p = 11`, and every answer that depends on `p` updates. The changed variable and the updated answers flash once in a warm tint, and a toast above the tool tray says "p changed, 3 answers updated".
+6. Tap an answer to see how it was read: the answer gets a ring and a card opens below it with the line as a formula with the values filled in, the LaTeX it was read as and the names it uses, and three buttons: Keep as ink, Copy and Hide.
 7. Without a variable the line works as AUD-18's live mode: `3/4 + 2^5 =` simply gets its answer.
 
 **Settings:**
@@ -1121,15 +1121,15 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
 - Answer color: **the page's accent blue**, or the pen color.
 
 **Edge cases:**
-- A variable used before it is declared, or not declared at all: the answer shows "?" and tapping it says which name is missing.
+- A variable used before it is declared, or not declared at all: the answer shows "?" in the warning color with a dotted underline, and tapping it opens a card with an icon that says which name is missing and what to write ("w isn't on this page. Write w = … anywhere on this page and the answer fills in.").
 - Two declarations of the same name: the lowest one on the page wins (reading order), and both are marked.
-- A loop (`a = b + 1`, `b = a + 1`): both answers show "Loop".
+- A loop (`a = b + 1`, `b = a + 1`): both answers show "Loop", styled like "?"; tapping it names the lines that depend on each other.
 - A misread value: tap the variable and correct it (the existing recognition correction, stored by stroke id), and everything recomputes.
 - Units (`1600 mm`) are out of scope for 1.0; the number is used and the unit is ignored.
 - Arabic notes: formulas are left to right, as in AUD-18. Eastern Arabic digits are read as digits.
 
 **Data:**
-- Nothing new in the strokes. The page stores only `liveMath: true` in its page settings.
+- Nothing new in the strokes. "This page" stores `liveMath: true` in the page settings; "Notebook" stores it in the notebook settings (`book.json`) and every page follows it unless the page has its own value.
 - Answers are computed, not stored: each device recomputes them from the recognized lines, which are already in the page's `.text.json` (with corrections by stroke id). Kept answers (step 6) become normal strokes.
 - `p-<ULID>.svg` includes the answers as text, so an export shows them.
 
@@ -1189,4 +1189,4 @@ Decision: after 1.0. In 1.0, export M4A plus transcript, and share the notebook 
 
 **Q-AUD-12 Live math per page or per notebook?**
 Per page keeps every page on its own and is easy to explain. Per notebook lets a variable from page 1 be used on page 5.
-Decision (proposed, settle in the design round): variables count per page in 1.0; the switch can be turned on for a whole notebook, but each page still has its own variables.
+Decision: variables count per page in 1.0; the switch can be turned on for a whole notebook, but each page still has its own variables. Settled in the design round for M10 (flow 12, November 2026); a shared "constants" page can come after 1.0.
