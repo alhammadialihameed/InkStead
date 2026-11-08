@@ -112,6 +112,7 @@ import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.EditorMessage
 import org.inkstead.app.ink.EditorState
 import org.inkstead.app.ink.EditorTool
+import org.inkstead.app.ink.PagePaper
 import org.inkstead.app.ui.KeyNavigation
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.WidthClass
@@ -121,7 +122,7 @@ import org.inkstead.app.workspace.findActivity
 import org.inkstead.app.workspace.notebookDropTarget
 
 /** What the paper sheet is open for. */
-private data class PaperRequest(val forNewPage: Boolean, val pageIndex: Int)
+private data class PaperRequest(val forNewPage: Boolean, val pageIndex: Int, val defaults: Boolean = false)
 
 /**
  * The notebook editor: title bar, the page with the low-latency ink surface, the pen tray, the
@@ -170,6 +171,7 @@ fun NotebookEditorScreen(
         onDispose { controller.removeRecognitionListener(l) }
     }
     var paper by remember { mutableStateOf<PaperRequest?>(null) }
+    var notebookSettings by remember { mutableStateOf(false) }
     var showsHistory by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<String?>(null) }
     var toastSerial by remember { mutableStateOf(0) }
@@ -448,7 +450,8 @@ fun NotebookEditorScreen(
         lasso = ink.lasso.toArgb(),
         accent = ink.accent.toArgb(),
         handleFill = ink.surfaceRaised.toArgb(),
-    )
+        rtl = state.direction == "rtl",
+    ).onPaper(state.papers[state.currentPage.id]?.color.orEmpty())
 
     val pageActions = PageActions(
         onOpen = { i -> guarded { controller.goToPage(i) } },
@@ -552,6 +555,7 @@ fun NotebookEditorScreen(
                     null
                 },
                 onExport = cv?.let { screen -> { screen.dialog = CanvasDialog.Export } },
+                onNotebookSettings = { notebookSettings = true },
                 canvasActions = cv?.let { screen -> { CanvasTitleActions(screen, compact) } },
                 cardsButton = cards?.let { c ->
                     {
@@ -675,11 +679,17 @@ fun NotebookEditorScreen(
                             actions = pageActions,
                             modifier = panelModifier,
                             outline = cv?.let { screen ->
-                                PanelExtra(R.string.cv_tab_outline, onShow = { screen.canvas.refreshOutline() }) {
-                                    org.inkstead.app.canvas.OutlinePanel(screen.canvas, screen.state, onAddHere = {
-                                        val (_, y) = screen.viewCentre()
-                                        guarded { screen.canvas.addOutline(context.getString(R.string.cv_outline_new_heading, state.currentIndex + 1), y) }
-                                    })
+                                PanelExtra(R.string.cv_tab_outline, onShow = { screen.canvas.refreshOutline(); controller.refreshHeadings() }) {
+                                    org.inkstead.app.canvas.OutlinePanel(
+                                        screen.canvas, screen.state,
+                                        onAddHere = {
+                                            val (_, y) = screen.viewCentre()
+                                            guarded { screen.canvas.addOutline(context.getString(R.string.cv_outline_new_heading, state.currentIndex + 1), y) }
+                                        },
+                                        found = state.headings,
+                                        currentPageId = state.currentPage.id,
+                                        onFound = { h -> guarded { screen.canvas.openOutline(PageGroups.asOutline(h)) } },
+                                    )
                                 }
                             },
                             layers = cv?.let { screen ->
@@ -687,9 +697,12 @@ fun NotebookEditorScreen(
                                     org.inkstead.app.canvas.LayersPanel(screen.canvas, screen.state)
                                 }
                             },
-                            headings = cv?.state?.outline.orEmpty(),
+                            headings = PageGroups.withHandwriting(cv?.state?.outline.orEmpty(), state.headings),
                         )
-                        LaunchedEffect(Unit) { cv?.canvas?.refreshOutline() }
+                        LaunchedEffect(Unit) {
+                            cv?.canvas?.refreshOutline()
+                            controller.refreshHeadings()
+                        }
                         if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     }
                     // The page strip stands in for the closed panel on a tablet (flow 2, Writing A3).
@@ -1106,19 +1119,41 @@ fun NotebookEditorScreen(
         }
         paper?.let { req ->
             val page = state.pages.getOrNull(req.pageIndex)
+            val mode = when {
+                req.defaults -> PaperMode.Defaults
+                req.forNewPage -> PaperMode.Add
+                else -> PaperMode.Change
+            }
             TemplatePicker(
                 templates = state.templates,
-                initial = page?.template ?: "lined",
-                forNewPage = req.forNewPage,
+                initial = when (mode) {
+                    PaperMode.Add -> controller.newPagePaper()
+                    PaperMode.Change -> page?.let { controller.paperOf(it.id) } ?: PagePaper()
+                    PaperMode.Defaults -> controller.pageDefaults() ?: controller.newPagePaper()
+                },
+                mode = mode,
                 pageWidth = page?.width ?: org.inkstead.app.ink.PenDefaults.A4_WIDTH,
                 pageHeight = page?.height ?: org.inkstead.app.ink.PenDefaults.A4_HEIGHT,
+                initialPosition = { controller.newPagePaper(it) },
                 onDismiss = { paper = null },
-                onConfirm = { template, position ->
+                onConfirm = { chosen, position, useForNew ->
                     paper = null
                     guarded {
-                        if (req.forNewPage) controller.addPage(template, position) else controller.setTemplate(req.pageIndex, template)
+                        when (mode) {
+                            PaperMode.Add -> controller.addPage(chosen, position, useForNew)
+                            PaperMode.Change -> controller.setPaper(req.pageIndex, chosen.template, chosen.color)
+                            PaperMode.Defaults -> controller.setPageDefaults(chosen)
+                        }
                     }
                 },
+            )
+        }
+        if (notebookSettings) {
+            NotebookSettingsDialog(
+                controller = controller,
+                hasLiveMath = controller.inkTools.isNative,
+                onChoosePaper = { paper = PaperRequest(forNewPage = false, pageIndex = state.currentIndex, defaults = true) },
+                onDismiss = { notebookSettings = false },
             )
         }
         val history = controller.versionHistory
@@ -1190,6 +1225,8 @@ private fun TitleBar(
     onFind: (() -> Unit)? = null,
     /** Export as PDF with its choices; null without the canvas. */
     onExport: (() -> Unit)? = null,
+    /** More → Notebook settings: paper for new pages, reading direction, live math (flow 2). */
+    onNotebookSettings: (() -> Unit)? = null,
     /** Whether the find bar is open: the Find button beside the transcript is pressed (flow 5, Main). */
     findOpen: Boolean = false,
 ) {
@@ -1316,6 +1353,14 @@ private fun TitleBar(
                         leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
                         onClick = { more = false; export() },
                         modifier = Modifier.testTag("exportPdf"),
+                    )
+                }
+                onNotebookSettings?.let { settings ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.notebook_settings)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_settings), contentDescription = null) },
+                        onClick = { more = false; settings() },
+                        modifier = Modifier.testTag("notebookSettings"),
                     )
                 }
                 HorizontalDivider()

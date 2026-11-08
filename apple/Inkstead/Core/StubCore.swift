@@ -156,6 +156,8 @@ final class StubNotebookBackend: NotebookBackend {
     var order: [StubPageStore] = []
     /// M4: the notebook's layers, outline and settings (StubCanvas.swift).
     var canvas = StubNotebookCanvas()
+    /// Paper for new pages, direction and headings (StubPaper.swift).
+    let paperState = StubNotebookPaper()
 
     init(id: String, title: String) {
         self.id = id
@@ -284,6 +286,11 @@ final class StubPageStore {
     var activeLayer = StubNotebookCanvas.firstLayerID
     /// Whether the demo text box and shape were added (StubCanvas.swift).
     var seeded = false
+    /// Paper options (StubPaper.swift).
+    var size = Units.a4
+    var sizeName = "A4"
+    var orientation = "portrait"
+    var paperColor = ""
 
     init(template: String) {
         id = newID("p")
@@ -298,7 +305,7 @@ final class StubPageStore {
     func info(index: Int) -> InkPageInfo {
         InkPageInfo(
             id: id, index: index, template: template,
-            width: Units.a4.width, height: Units.a4.height,
+            width: size.width, height: size.height,
             bookmarked: bookmarked, modifiedMs: modifiedMs,
             kind: kind, locked: locked, plannerDate: plannerDate
         )
@@ -306,6 +313,10 @@ final class StubPageStore {
 
     func copy() -> StubPageStore {
         let copy = StubPageStore(template: template)
+        copy.size = size
+        copy.sizeName = sizeName
+        copy.orientation = orientation
+        copy.paperColor = paperColor
         copy.strokes = strokes.map { stroke in
             var stroke = stroke
             stroke.id = newID("s")

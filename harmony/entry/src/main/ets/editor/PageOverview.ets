@@ -11,6 +11,9 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { EditorController } from './EditorController';
 import { drawTemplate, templateLabel } from './TemplateRenderer';
+import { PagePaper } from 'libinkstead_ohos.so';
+import { arkColor, DARK_LINE, ENDLESS, isDarkPaper, normalizedPaperColor, PAPER_COLOR_NAMES, PAPER_SIZES,
+  paperColorHex, paperColorName } from './Paper';
 import { inkContextMenu } from '../design/SheetStyle';
 
 /** A cell of the pages grid: a heading over its group, or a page. */
@@ -419,8 +422,10 @@ export struct PageStrip {
 @Component
 export struct TemplatePreview {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @Prop template: string = 'blank';
+  @Prop @Watch('redraw') template: string = 'blank';
   @Prop previewWidth: number = 88;
+  /** '#RRGGBBAA' paper color, '' for the theme's page (flow 2, Templates A1). */
+  @Prop @Watch('redraw') paperColor: string = '';
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private readonly pageW: number = 595.28;
   private readonly pageH: number = 841.89;
@@ -429,16 +434,20 @@ export struct TemplatePreview {
     Canvas(this.ctx)
       .width(this.previewWidth)
       .height(this.previewWidth * this.pageH / this.pageW)
-      .backgroundColor(inkColors(this.colorMode).page)
+      .backgroundColor(this.paperColor.length > 0 ? arkColor(this.paperColor) : inkColors(this.colorMode).page)
       .onReady(() => this.draw())
+  }
+
+  redraw(): void {
+    this.draw();
   }
 
   private draw(): void {
     const k = this.previewWidth / this.pageW;
     this.ctx.setTransform(k, 0, 0, k, 0, 0);
     this.ctx.clearRect(0, 0, this.pageW, this.pageH);
-    drawTemplate(this.ctx, this.template, this.pageW, this.pageH, inkColors(this.colorMode).templateLine,
-      px2vp(1) / k);
+    drawTemplate(this.ctx, this.template, this.pageW, this.pageH,
+      isDarkPaper(this.paperColor) ? DARK_LINE : inkColors(this.colorMode).templateLine, px2vp(1) / k);
   }
 }
 
@@ -451,8 +460,21 @@ export struct PaperSheet {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop templates: string[] = [];
   @Prop selected: string = 'lined';
-  /** True for "Add page", false for "Change paper". */
+  /** True for "Add page", false for "Change paper" and the paper for new pages. */
   @Prop adding: boolean = true;
+  /** The notebook's paper for new pages (Notebook settings): no Where, Save. */
+  @Prop defaults: boolean = false;
+  /** The paper the sheet starts with: color, size and orientation (flow 2, Templates A1). */
+  @Prop startColor: string = '';
+  @Prop startSize: string = 'A4';
+  @Prop startOrientation: string = 'portrait';
+  @State chosenColor: string = '';
+  @State chosenSize: string = 'A4';
+  @State chosenOrientation: string = 'portrait';
+  @State useForNew: boolean = false;
+  /** Called with the chosen paper, where it goes and "Use for new pages". */
+  onConfirmPaper: (paper: PagePaper, atEnd: boolean, useForNew: boolean) => void = () => {
+  };
   /** The page the new one takes its size from, for the summary ("Lined, A4 portrait"). */
   @Prop pageWidth: number = 595.28;
   @Prop pageHeight: number = 841.89;
@@ -469,6 +491,26 @@ export struct PaperSheet {
   onCancel: () => void = () => {
   };
 
+  aboutToAppear(): void {
+    this.chosenColor = normalizedPaperColor(this.startColor);
+    this.chosenSize = PAPER_SIZES.indexOf(this.startSize) >= 0 ? this.startSize : 'A4';
+    this.chosenOrientation = this.startOrientation === 'landscape' ? 'landscape' : 'portrait';
+  }
+
+  private choosesSize(): boolean {
+    return this.adding || this.defaults;
+  }
+
+  private chosen(): PagePaper {
+    const p: PagePaper = {
+      template: this.selected,
+      size: this.chosenSize,
+      orientation: this.chosenSize === ENDLESS ? 'portrait' : this.chosenOrientation,
+      color: this.chosenColor
+    };
+    return p;
+  }
+
   build() {
     // Laid out as flow 2's Templates A1: the close button and the title, the papers with the
     // options beside them (under them when narrow), and the summary with the buttons at the foot.
@@ -484,7 +526,8 @@ export struct PaperSheet {
         .backgroundColor(this.c().surface)
         .accessibilityText($r('app.string.cancel'))
         .onClick(() => this.onCancel())
-        Text(this.adding ? $r('app.string.add_page') : $r('app.string.change_paper'))
+        Text(this.defaults ? $r('app.string.paper_for_new_pages') : this.adding ? $r('app.string.add_page') :
+          $r('app.string.change_paper'))
           .fontSize(TypeSize.headline)
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
@@ -576,7 +619,8 @@ export struct PaperSheet {
           .constraintSize({ minHeight: 52 })
           .padding({ left: 22, right: 22 })
           .onClick(() => this.onCancel())
-        Button(this.adding ? $r('app.string.add_page') : $r('app.string.apply'))
+        Button(this.defaults ? $r('app.string.paper_save') : this.adding ? $r('app.string.add_page') :
+          $r('app.string.apply'))
           .fontSize(TypeSize.headline)
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onAccent)
@@ -585,7 +629,10 @@ export struct PaperSheet {
           .constraintSize({ minHeight: 52 })
           .padding({ left: 26, right: 26 })
           .id('confirmPaper')
-          .onClick(() => this.onConfirm(this.selected, this.atEnd))
+          .onClick(() => {
+            this.onConfirm(this.selected, this.atEnd);
+            this.onConfirmPaper(this.chosen(), this.atEnd, this.useForNew);
+          })
       }
       .width('100%')
       .padding({ left: Spacing.s6, right: Spacing.s6, top: 14, bottom: 14 })
@@ -604,7 +651,7 @@ export struct PaperSheet {
       ForEach(orderTemplates(this.templates), (t: string) => {
         GridItem() {
           Column({ space: Spacing.s2 }) {
-            TemplatePreview({ template: t, previewWidth: 104 })
+            TemplatePreview({ template: t, previewWidth: 104, paperColor: this.chosenColor })
               .borderRadius(6)
               .padding(this.selected === t ? 3 : 0)
               .border({ width: this.selected === t ? 3 : 1, color: this.selected === t ? this.c().accent : this.c().outline })
@@ -628,6 +675,57 @@ export struct PaperSheet {
   @Builder
   options() {
     Column({ space: Spacing.s4 }) {
+      Column({ space: Spacing.s2 }) {
+        Text($r('app.string.paper_color'))
+          .fontSize(TypeSize.footnote)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurfaceMuted)
+        Row({ space: Spacing.s1 }) {
+          ForEach(PAPER_COLOR_NAMES, (name: string) => {
+            this.swatch(name)
+          }, (name: string) => name)
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .width('100%')
+      if (this.choosesSize()) {
+        Column({ space: Spacing.s2 }) {
+          Text($r('app.string.paper_size'))
+            .fontSize(TypeSize.footnote)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurfaceMuted)
+          Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(6), cross: LengthMetrics.vp(6) } }) {
+            ForEach(PAPER_SIZES, (size: string) => {
+              this.chip(size === ENDLESS ? this.text($r('app.string.paper_size_endless')) : size, this.chosenSize === size,
+                `paperSize-${size}`, () => {
+                  this.chosenSize = size;
+                })
+            }, (size: string) => size)
+          }
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width('100%')
+        if (this.chosenSize !== ENDLESS) {
+          Column({ space: Spacing.s2 }) {
+            Text($r('app.string.paper_orientation'))
+              .fontSize(TypeSize.footnote)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.c().onSurfaceMuted)
+            Row({ space: 6 }) {
+              this.chip(this.text($r('app.string.paper_portrait_chip')), this.chosenOrientation === 'portrait',
+                'paperOrientation-portrait', () => {
+                  this.chosenOrientation = 'portrait';
+                })
+              this.chip(this.text($r('app.string.paper_landscape_chip')), this.chosenOrientation === 'landscape',
+                'paperOrientation-landscape', () => {
+                  this.chosenOrientation = 'landscape';
+                })
+            }
+          }
+          .alignItems(HorizontalAlign.Start)
+          .width('100%')
+        }
+      }
       if (this.adding) {
         Column({ space: Spacing.s1 }) {
           Text($r('app.string.paper_where'))
@@ -640,7 +738,28 @@ export struct PaperSheet {
         .alignItems(HorizontalAlign.Start)
         .width('100%')
       }
-      Text($r('app.string.paper_note'))
+      if (this.adding) {
+        Row() {
+          Text($r('app.string.use_for_new_pages'))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurface)
+            .layoutWeight(1)
+          Toggle({ type: ToggleType.Switch, isOn: this.useForNew })
+            .selectedColor(this.c().accent)
+            .hitTestBehavior(HitTestMode.None)
+        }
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
+        .accessibilityGroup(true)
+        .accessibilityText($r('app.string.use_for_new_pages'))
+        .accessibilityChecked(this.useForNew)
+        .onClick(() => {
+          this.useForNew = !this.useForNew;
+        })
+        .id('useForNewPages')
+      }
+      Text(this.defaults ? $r('app.string.paper_defaults_hint') :
+        this.choosesSize() && this.chosenSize === ENDLESS ? $r('app.string.paper_endless_hint') : $r('app.string.paper_note'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
         .width('100%')
@@ -649,14 +768,71 @@ export struct PaperSheet {
     .width('100%')
   }
 
-  /** "Lined, A4 portrait": the paper, then the size and orientation the core gives the new page. */
+  @Builder
+  swatch(name: string) {
+    Column() {
+      Column()
+        .width(30)
+        .height(30)
+        .borderRadius(15)
+        .backgroundColor(arkColor(paperColorHex(name)))
+        .border({ width: 1, color: (paperColorName(this.chosenColor) || 'white') === name ? Color.Transparent : this.c().outlineStrong })
+    }
+    .justifyContent(FlexAlign.Center)
+    .width(Size.hitTarget)
+    .height(Size.hitTarget)
+    .borderRadius(Size.hitTarget / 2)
+    .border({ width: 2, color: (paperColorName(this.chosenColor) || 'white') === name ? this.c().accent : Color.Transparent })
+    .accessibilityText(this.text(name === 'cream' ? $r('app.string.paper_cream') : name === 'gray' ?
+      $r('app.string.paper_gray') : name === 'dark' ? $r('app.string.paper_dark') : $r('app.string.paper_white')))
+    .accessibilitySelected((paperColorName(this.chosenColor) || 'white') === name)
+    .onClick(() => {
+      this.chosenColor = normalizedPaperColor(name);
+    })
+    .id(`paperColor-${name}`)
+  }
+
+  @Builder
+  chip(label: string, on: boolean, id: string, pick: () => void) {
+    Text(label)
+      .fontSize(TypeSize.subhead)
+      .fontWeight(FontWeights.callout)
+      .fontColor(on ? this.c().surface : this.c().onSurface)
+      .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+      .constraintSize({ minHeight: 36 })
+      .borderRadius(Radius.full)
+      .backgroundColor(on ? this.c().onSurface : this.c().surfaceRaised)
+      .border({ width: 1, color: on ? Color.Transparent : this.c().outline, radius: Radius.full })
+      .accessibilitySelected(on)
+      .onClick(() => pick())
+      .id(id)
+  }
+
+  private text(r: Resource): string {
+    try {
+      return getContext(this).resourceManager.getStringSync(r.id);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /** "Lined, cream, A4 portrait": the paper, its color, then the size and orientation. */
   private summary(): string {
     const rm = getContext(this).resourceManager;
+    const name = paperColorName(this.chosenColor);
+    const color = this.text(name === 'cream' ? $r('app.string.paper_color_cream') : name === 'gray' ?
+      $r('app.string.paper_color_gray') : name === 'dark' ? $r('app.string.paper_color_dark') :
+      $r('app.string.paper_color_white'));
+    if (this.choosesSize()) {
+      const size = this.chosenSize === ENDLESS ? this.text($r('app.string.paper_size_endless')) :
+        `${this.chosenSize} ${this.text(this.chosenOrientation === 'landscape' ? $r('app.string.paper_landscape') : $r('app.string.paper_portrait'))}`;
+      return rm.getStringSync($r('app.string.paper_summary_full').id, templateLabel(this.selected), color, size);
+    }
     const orientation = rm.getStringSync(this.pageHeight >= this.pageWidth ? $r('app.string.paper_portrait').id :
       $r('app.string.paper_landscape').id);
     const size = paperSizeName(this.pageWidth, this.pageHeight);
-    return size.length > 0 ? rm.getStringSync($r('app.string.paper_summary').id, templateLabel(this.selected), size, orientation) :
-      rm.getStringSync($r('app.string.paper_summary_no_size').id, templateLabel(this.selected), orientation);
+    return rm.getStringSync($r('app.string.paper_summary_full').id, templateLabel(this.selected), color,
+      size.length > 0 ? `${size} ${orientation}` : orientation);
   }
 
   @Builder

@@ -202,6 +202,19 @@ val hasGraphBindings: Boolean = hasCoreBindings && providers
     .asText.orNull?.let { bindings -> bindings.contains(Regex("fun `?localGraph`?\\(")) } == true
 
 /**
+ * True when the bindings also carry paper options, the notebook settings and the headings found
+ * in the handwriting (flow 2). NativePaper then compiles; without it PaperBridge gives templates
+ * only.
+ */
+val hasPaperBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("addPageWith", "pagePapers", "fitEndlessPage", "handwritingHeadings").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * True when the bindings also carry the M10 ink tools: finger modifiers (PEN-31), fill within lines
  * (PEN-32) and live math (AUD-21). NativeInkTools then compiles; without it InkToolsBridge gives
  * the stub (straight lines and the eraser and lasso modifiers, no fill or live math).
@@ -493,6 +506,8 @@ android {
             if (hasGraphBindings) kotlin.directories += "src/nativegraph/kotlin"
             // NativeInkTools adapts the M10 ink tools and live math (InkToolsBridge loads it by name).
             if (hasInkToolsBindings) kotlin.directories += "src/nativeinktools/kotlin"
+            // NativePaper adapts paper options, notebook settings and handwriting headings (PaperBridge).
+            if (hasPaperBindings) kotlin.directories += "src/nativepaper/kotlin"
             // NativeDisplay adapts the M9 display API (DisplayBridge loads it by name).
             if (hasDisplayBindings) kotlin.directories += "src/nativedisplay/kotlin"
             // NativeLooks adapts the M9 looks API (LooksBridge loads it by name). Older bindings get

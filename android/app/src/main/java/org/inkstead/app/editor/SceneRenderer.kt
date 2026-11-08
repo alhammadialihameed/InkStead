@@ -29,7 +29,25 @@ data class CanvasColors(
     val lasso: Int,
     val accent: Int,
     val handleFill: Int,
-)
+    /** The notebook reads right to left: lined paper has its margin on the right (PAG-03). */
+    val rtl: Boolean = false,
+) {
+    /**
+     * These colors on a page of [paperColor] (`#RRGGBBAA`, empty for white): light paper colors
+     * show on light pages, dark paper is dark with light lines in every theme (flow 2, Templates A1).
+     */
+    fun onPaper(paperColor: String): CanvasColors {
+        if (paperColor.isEmpty()) return this
+        if (org.inkstead.app.ink.PaperColors.isDark(paperColor)) {
+            return copy(page = org.inkstead.app.ink.PaperColors.argb(paperColor), templateLine = org.inkstead.app.ink.PaperColors.lineArgb())
+        }
+        val r = (page shr 16) and 0xFF
+        val g = (page shr 8) and 0xFF
+        val b = page and 0xFF
+        val lightPage = 0.2126 * r + 0.7152 * g + 0.0722 * b > 128
+        return if (lightPage) copy(page = org.inkstead.app.ink.PaperColors.argb(paperColor)) else this
+    }
+}
 
 /**
  * How the page looks at a moment of playback (AUD-03): per item visibility, opacity and

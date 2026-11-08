@@ -69,6 +69,7 @@ struct NotebookEditorView: View {
 
     @State private var showsPanel = false
     @State private var paperSheet: PaperSheet?
+    @State private var showsNotebookSettings = false
     /// Flow 10, Capture A3: scanning pages into this notebook.
     @State private var scanning = false
     // M5: summaries and questions (AUD-16, AUD-17).
@@ -125,7 +126,8 @@ struct NotebookEditorView: View {
                 },
                 onLockNow: lockNow,
                 onShare: shareNotebook,
-                onFind: { withInkAnimation(Tokens.Motion.bar) { model.toggleFind() } }
+                onFind: { withInkAnimation(Tokens.Motion.bar) { model.toggleFind() } },
+                onNotebookSettings: { showsNotebookSettings = true }
             )
             }
             // Flow 5: search inside this notebook, under the title bar (Search A3).
@@ -169,6 +171,10 @@ struct NotebookEditorView: View {
         }
         .sheet(item: $sharedFile) { file in
             ShareSheet(items: file.items)
+        }
+        .sheet(isPresented: $showsNotebookSettings) {
+            NotebookSettingsSheet(model: model)
+                .inkThemed()
         }
         .sheet(item: $paperSheet) { sheet in
             TemplatePickerSheet(model: model, sheet: sheet, onScan: {
@@ -522,11 +528,14 @@ struct NotebookEditorView: View {
 enum PaperSheet: Identifiable, Hashable {
     case add
     case change(String)
+    /// The notebook's paper for new pages (Notebook settings).
+    case defaults
 
     var id: String {
         switch self {
         case .add: "add"
         case .change(let page): "change-\(page)"
+        case .defaults: "defaults"
         }
     }
 }
@@ -584,6 +593,7 @@ private struct EditorTitleBar: View {
     // Flow 2: Share and Find in notebook.
     let onShare: () -> Void
     let onFind: () -> Void
+    let onNotebookSettings: () -> Void
 
     @State private var showsInfo = false
     /// The bar's width. Narrow (beside the transcript, in portrait, side by
@@ -825,6 +835,10 @@ private struct EditorTitleBar: View {
                         model.canvasSheet = .export
                     }
                     .accessibilityIdentifier("editor.exportPDF")
+                    if model.hasPaperOptions {
+                        Button("Notebook settings", systemImage: "gearshape", action: onNotebookSettings)
+                            .accessibilityIdentifier("editor.more.settings")
+                    }
                     if isCompact || narrow {
                         Button("Share", systemImage: "square.and.arrow.up.on.square", action: onShare)
                             .accessibilityIdentifier("editor.share")

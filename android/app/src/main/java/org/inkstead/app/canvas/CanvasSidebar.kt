@@ -44,6 +44,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -274,14 +275,22 @@ private fun LayerRow(canvas: CanvasController, layer: LayerInfo, active: Boolean
  * side, so from the right in Arabic; Compose mirrors the padding for right-to-left layouts.
  */
 @Composable
-fun OutlinePanel(canvas: CanvasController, state: CanvasState, onAddHere: () -> Unit) {
+fun OutlinePanel(
+    canvas: CanvasController,
+    state: CanvasState,
+    onAddHere: () -> Unit,
+    /** Headings found in the handwriting (flow 2, Pages A4), under the outline's own. */
+    found: List<org.inkstead.app.ink.HandwritingHeading> = emptyList(),
+    currentPageId: String? = null,
+    onFound: (org.inkstead.app.ink.HandwritingHeading) -> Unit = {},
+) {
     val ink = LocalInkColors.current
     var collapsed by rememberSaveable { mutableStateOf(setOf<String>()) }
     var opened by rememberSaveable { mutableStateOf(setOf<String>()) }
     var renaming by remember { mutableStateOf<org.inkstead.app.ink.OutlineItem?>(null) }
     val rows = OutlineTree.rows(state.outline, collapsed, opened, state.prefs.outlineLevels)
     Column(Modifier.padding(Spacing.s3)) {
-        if (rows.isEmpty()) {
+        if (rows.isEmpty() && found.isEmpty()) {
             Text(
                 stringResource(R.string.cv_outline_empty),
                 style = MaterialTheme.typography.bodyMedium,
@@ -289,7 +298,7 @@ fun OutlinePanel(canvas: CanvasController, state: CanvasState, onAddHere: () -> 
                 modifier = Modifier.weight(1f).padding(Spacing.s2),
             )
         } else {
-            LazyColumn(Modifier.weight(1f)) {
+            LazyColumn(Modifier.weight(1f).testTag("outlineList")) {
                 items(rows, key = { it.item.id }) { row ->
                     var menu by remember { mutableStateOf(false) }
                     Row(
@@ -336,6 +345,20 @@ fun OutlinePanel(canvas: CanvasController, state: CanvasState, onAddHere: () -> 
                             }
                         }
                     }
+                }
+                if (found.isNotEmpty()) {
+                    if (rows.isNotEmpty()) {
+                        item(key = "found-title") {
+                            Text(
+                                stringResource(R.string.outline_in_handwriting),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = ink.onSurfaceMuted,
+                                modifier = Modifier.padding(top = Spacing.s4, bottom = Spacing.s2).semantics { heading() },
+                            )
+                        }
+                    }
+                    item(key = "found-hint") { FoundHint() }
+                    items(found, key = { "found-${it.pageId}-${it.y}" }) { h -> FoundRow(h, current = h.level == 0 && h.pageId == currentPageId) { onFound(h) } }
                 }
             }
         }
@@ -399,5 +422,58 @@ fun CvSwatch(argb: Int?, selected: Boolean, label: String, onClick: () -> Unit) 
                 .background(if (argb != null) androidx.compose.ui.graphics.Color(argb) else ink.surface)
                 .border(1.dp, ink.outline, RoundedCornerShape(999.dp)),
         )
+    }
+}
+
+/** "Headings found in your handwriting. Tap one to jump there." on the accent container (flow 2, Pages A4). */
+@Composable
+private fun FoundHint() {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = Spacing.s2)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+            .background(ink.accentContainer)
+            .padding(horizontal = 10.dp, vertical = Spacing.s2)
+            .testTag("foundHint"),
+    ) {
+        Icon(painterResource(R.drawable.ic_sym_pencil), contentDescription = null, tint = ink.onAccentContainer, modifier = Modifier.size(16.dp))
+        Text(stringResource(R.string.outline_found_hint), style = MaterialTheme.typography.bodySmall, color = ink.onAccentContainer)
+    }
+}
+
+/** A heading found in the handwriting, in Caveat as on the board, indented by level, with its page. */
+@Composable
+private fun FoundRow(h: org.inkstead.app.ink.HandwritingHeading, current: Boolean, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    val label = stringResource(R.string.outline_found_row, h.title, h.pageIndex + 1)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+            .background(if (current) ink.surfaceRaised else androidx.compose.ui.graphics.Color.Transparent)
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = label; heading() }
+            .padding(start = (12 + h.level * 20).dp, end = 12.dp)
+            .testTag("foundHeading"),
+    ) {
+        Text(
+            h.title,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.caveat_medium)),
+                fontSize = if (h.level == 0) 22.sp else 20.sp,
+                lineHeight = 24.sp,
+            ),
+            color = if (current) ink.accent else ink.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text("${h.pageIndex + 1}", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
     }
 }

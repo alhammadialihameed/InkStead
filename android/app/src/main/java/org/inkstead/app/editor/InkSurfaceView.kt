@@ -732,7 +732,7 @@ class InkSurfaceView(
             transform = transform,
             pageWidth = page.width,
             pageHeight = page.height,
-            pattern = Templates.pattern(page.template, page.width, page.height),
+            pattern = Templates.pattern(page.template, page.width, page.height, colors.rtl),
             strokes = strokes,
             colors = colors,
             hidden = if (mode == Mode.Erase) HashSet(eraseHidden) else emptySet(),

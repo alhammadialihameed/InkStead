@@ -6,6 +6,7 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { CanvasNotebook, LayerInfo, OutlineItem } from './CanvasApi';
+import { HandwritingHeading } from 'libinkstead_ohos.so';
 import { CanvasIcons } from './CanvasIcons';
 import { CanvasSession } from './CanvasSession';
 import {
@@ -314,6 +315,11 @@ export struct OutlinePanel {
   };
   onRename: (item: OutlineItem) => void = () => {
   };
+  /** Headings found in the handwriting (flow 2, Pages A4), under the outline's own. */
+  @Prop found: HandwritingHeading[] = [];
+  @Prop currentPageId: string = '';
+  onFound: (h: HandwritingHeading) => void = () => {
+  };
   @State private rows: OutlineRow[] = [];
   private toggled: Set<string> = new Set();
 
@@ -346,7 +352,7 @@ export struct OutlinePanel {
       .width('100%')
       .padding({ left: Spacing.s4, right: Spacing.s2 })
 
-      if (this.rows.length === 0) {
+      if (this.rows.length === 0 && this.found.length === 0) {
         Text($r('app.string.outline_empty'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
@@ -358,12 +364,72 @@ export struct OutlinePanel {
             this.outlineRow(row)
           }
         }, (row: OutlineRow) => `${row.item.id}-${row.item.title}-${row.level}-${row.collapsed}-${row.item.order}`)
+        if (this.found.length > 0) {
+          if (this.rows.length > 0) {
+            ListItem() {
+              Text($r('app.string.outline_in_handwriting'))
+                .fontSize(TypeSize.footnote)
+                .fontWeight(FontWeights.headline)
+                .fontColor(this.c().onSurfaceMuted)
+                .accessibilityRole(AccessibilityRoleType.TITLE_BAR)
+                .padding({ left: Spacing.s4, top: Spacing.s4, bottom: Spacing.s2 })
+            }
+          }
+          ListItem() {
+            Row({ space: Spacing.s2 }) {
+              InkIcon({ path: IconPaths.pencil, color: this.c().onAccentContainer, iconSize: 16 })
+              Text($r('app.string.outline_found_hint'))
+                .fontSize(TypeSize.caption)
+                .fontColor(this.c().onAccentContainer)
+                .layoutWeight(1)
+            }
+            .width('100%')
+            .padding({ left: 10, right: 10, top: Spacing.s2, bottom: Spacing.s2 })
+            .borderRadius(10)
+            .backgroundColor(this.c().accentContainer)
+            .margin({ left: Spacing.s3, right: Spacing.s3, bottom: Spacing.s2 })
+            .id('foundHint')
+          }
+          ForEach(this.found, (h: HandwritingHeading) => {
+            ListItem() {
+              this.foundRow(h)
+            }
+          }, (h: HandwritingHeading) => `${h.pageId}-${h.y}-${h.title}-${h.pageIndex}`)
+        }
       }
       .layoutWeight(1)
       .width('100%')
     }
     .width('100%')
     .height('100%')
+  }
+
+  /** A heading found in the handwriting, in Caveat as on the board, indented by level, with its page. */
+  @Builder
+  foundRow(h: HandwritingHeading) {
+    Row({ space: Spacing.s2 }) {
+      Text(h.title)
+        .fontSize(h.level === 0 ? 22 : 20)
+        .fontFamily('Caveat')
+        .lineHeight(24)
+        .fontColor(h.level === 0 && h.pageId === this.currentPageId ? this.c().accent : this.c().onSurface)
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+      Text(`${h.pageIndex + 1}`)
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding({ start: LengthMetrics.vp(12 + h.level * 20 + Spacing.s3), end: LengthMetrics.vp(Spacing.s4) })
+    .borderRadius(10)
+    .backgroundColor(h.level === 0 && h.pageId === this.currentPageId ? this.c().surfaceRaised : Color.Transparent)
+    .accessibilityGroup(true)
+    .accessibilityText(getContext(this).resourceManager.getStringSync($r('app.string.outline_found_row').id, h.title,
+      h.pageIndex + 1))
+    .onClick(() => this.onFound(h))
+    .id('foundHeading')
   }
 
   @Builder

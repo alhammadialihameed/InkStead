@@ -66,6 +66,16 @@ import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.AddPosition
+import org.inkstead.app.ink.PagePaper
+import org.inkstead.app.ink.PaperColors
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.Templates
 
@@ -79,28 +89,59 @@ fun templateName(name: String): String = when (name) {
     else -> name.replaceFirstChar { it.uppercase() }
 }
 
+/** What the paper sheet is for. */
+enum class PaperMode { Add, Change, Defaults }
+
+/** "cream", "white": a paper color's name in a summary line. */
+@Composable
+fun paperColorName(color: String): String = when (PaperColors.name(color)) {
+    "cream" -> stringResource(R.string.paper_color_cream)
+    "gray" -> stringResource(R.string.paper_color_gray)
+    "dark" -> stringResource(R.string.paper_color_dark)
+    else -> stringResource(R.string.paper_color_white)
+}
+
+/** "Lined, cream, A4 portrait" (flow 2, Templates A1). */
+@Composable
+fun paperSummary(paper: PagePaper): String {
+    val size = if (paper.isEndless) {
+        stringResource(R.string.paper_size_endless)
+    } else {
+        "${paper.size} " + stringResource(if (paper.isLandscape) R.string.paper_landscape else R.string.paper_portrait)
+    }
+    return stringResource(R.string.paper_summary_full, templateName(paper.template), paperColorName(paper.color), size)
+}
+
 /**
- * The paper sheet (PAG-03, PAG-04, PAG-07), laid out as flow 2's Templates A1: the close button and
- * the title, the papers in a grid with the options beside them (under them when narrow or with very
- * large text), and the summary with Cancel and Add page at the foot. For "Change paper" it only
- * picks the template.
+ * The paper sheet (PAG-02, PAG-03, PAG-04, PAG-07), laid out as flow 2's Templates A1: the close
+ * button and the title, the papers in a grid with the options beside them (under them when narrow
+ * or with very large text): paper color, size, orientation, where and "Use for new pages"; then the
+ * summary with Cancel and Add page at the foot. "Change paper" picks the template and color; the
+ * notebook's paper for new pages (Notebook settings) leaves out where.
  */
 @Composable
 fun TemplatePicker(
     templates: List<String>,
-    initial: String,
-    forNewPage: Boolean,
+    initial: PagePaper,
+    mode: PaperMode,
     onDismiss: () -> Unit,
-    onConfirm: (template: String, position: AddPosition) -> Unit,
-    /** The page the new one takes its size from (the core copies its neighbor's), for the summary. */
+    onConfirm: (paper: PagePaper, position: AddPosition, useForNewPages: Boolean) -> Unit,
+    /** The page whose paper changes keeps its size, for the summary. */
     pageWidth: Float = PenDefaults.A4_WIDTH,
     pageHeight: Float = PenDefaults.A4_HEIGHT,
+    /** The paper a new page gets at a place, to follow the Where choice until a paper is picked. */
+    initialPosition: (AddPosition) -> PagePaper = { initial },
 ) {
     val ink = LocalInkColors.current
+    val forNewPage = mode == PaperMode.Add
+    val choosesSize = mode != PaperMode.Change
     // The prototype's order: Blank, Lined, Grid, Dotted, then any paper a newer core adds.
     val ordered = remember(templates) { TemplateOrder.sort(templates) }
-    var chosen by remember { mutableStateOf(templates.firstOrNull { it == initial } ?: templates.firstOrNull() ?: "blank") }
+    var chosen by remember { mutableStateOf(initial.copy(template = templates.firstOrNull { it == initial.template } ?: templates.firstOrNull() ?: "blank")) }
+    var touched by remember { mutableStateOf(false) }
     var position by remember { mutableStateOf(AddPosition.AfterCurrent) }
+    var useForNew by remember { mutableStateOf(false) }
+    val pick: (PagePaper) -> Unit = { chosen = it; touched = true }
     // As wide as the prototype's sheet (840), not the platform's narrow dialog.
     InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -113,6 +154,21 @@ fun TemplatePicker(
         ) {
             BoxWithConstraints {
                 val stacked = maxWidth < 600.dp || LocalDensity.current.fontScale > 1.4f
+                val options: @Composable () -> Unit = {
+                    PaperOptions(
+                        mode = mode,
+                        paper = chosen,
+                        choosesSize = choosesSize,
+                        position = position,
+                        useForNew = useForNew,
+                        onPaper = pick,
+                        onPosition = {
+                            position = it
+                            if (!touched) chosen = initialPosition(it)
+                        },
+                        onUseForNew = { useForNew = it },
+                    )
+                }
                 Column {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -132,7 +188,13 @@ fun TemplatePicker(
                             Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = ink.onSurface)
                         }
                         Text(
-                            stringResource(if (forNewPage) R.string.add_page else R.string.change_paper),
+                            stringResource(
+                                when (mode) {
+                                    PaperMode.Add -> R.string.add_page
+                                    PaperMode.Change -> R.string.change_paper
+                                    PaperMode.Defaults -> R.string.paper_for_new_pages
+                                },
+                            ),
                             style = MaterialTheme.typography.titleMedium,
                             color = ink.onSurface,
                             textAlign = TextAlign.Center,
@@ -166,18 +228,21 @@ fun TemplatePicker(
                                 .verticalScroll(rememberScrollState())
                                 .padding(horizontal = Spacing.s6, vertical = Spacing.s4),
                         ) {
-                            PaperGrid(ordered, chosen, columns = 3) { chosen = it }
-                            PaperOptions(forNewPage, position) { position = it }
+                            PaperGrid(ordered, chosen, columns = 3) { pick(chosen.copy(template = it)) }
+                            options()
                         }
                     } else {
                         Row(Modifier.weight(1f, fill = false).height(IntrinsicSize.Min)) {
                             Box(Modifier.weight(1f).padding(horizontal = Spacing.s6, vertical = Spacing.s4)) {
-                                PaperGrid(ordered, chosen, columns = 5) { chosen = it }
+                                PaperGrid(ordered, chosen, columns = 5) { pick(chosen.copy(template = it)) }
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(ink.surfaceSunken))
-                            Box(Modifier.width(240.dp).padding(horizontal = 20.dp, vertical = Spacing.s4)) {
-                                PaperOptions(forNewPage, position) { position = it }
-                            }
+                            Box(
+                                Modifier
+                                    .width(260.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 20.dp, vertical = Spacing.s4),
+                            ) { options() }
                         }
                     }
                     HorizontalDivider(color = ink.surfaceSunken)
@@ -186,14 +251,14 @@ fun TemplatePicker(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
                         modifier = Modifier.padding(horizontal = Spacing.s6, vertical = 14.dp),
                     ) {
-                        val (size, portrait) = PaperSize.of(pageWidth, pageHeight)
-                        val orientation = stringResource(if (portrait) R.string.paper_portrait else R.string.paper_landscape)
-                        val summary = if (size != null) {
-                            stringResource(R.string.paper_summary, templateName(chosen), size.label, orientation)
+                        // A page whose paper changes keeps its size and orientation.
+                        val shown = if (choosesSize) {
+                            chosen
                         } else {
-                            stringResource(R.string.paper_summary_no_size, templateName(chosen), orientation)
+                            val (size, portrait) = PaperSize.of(pageWidth, pageHeight)
+                            chosen.copy(size = size?.label ?: chosen.size, orientation = if (portrait) PagePaper.PORTRAIT else PagePaper.LANDSCAPE)
                         }
-                        Text(summary, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f).testTag("paperSummary"))
+                        Text(paperSummary(shown), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f).testTag("paperSummary"))
                         OutlinedButton(
                             onClick = onDismiss,
                             shape = RoundedCornerShape(14.dp),
@@ -202,11 +267,22 @@ fun TemplatePicker(
                             modifier = Modifier.heightIn(min = 52.dp),
                         ) { Text(stringResource(R.string.cancel), style = MaterialTheme.typography.titleSmall) }
                         Button(
-                            onClick = { onConfirm(chosen, position) },
+                            onClick = { onConfirm(chosen, position, useForNew) },
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
                             modifier = Modifier.heightIn(min = 52.dp).testTag("templateConfirm"),
-                        ) { Text(stringResource(if (forNewPage) R.string.add_page else R.string.apply), style = MaterialTheme.typography.titleMedium) }
+                        ) {
+                            Text(
+                                stringResource(
+                                    when (mode) {
+                                        PaperMode.Add -> R.string.add_page
+                                        PaperMode.Change -> R.string.apply
+                                        PaperMode.Defaults -> R.string.paper_save
+                                    },
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
                     }
                 }
             }
@@ -215,7 +291,8 @@ fun TemplatePicker(
 }
 
 @Composable
-private fun PaperGrid(templates: List<String>, chosen: String, columns: Int, onPick: (String) -> Unit) {
+private fun PaperGrid(templates: List<String>, paper: PagePaper, columns: Int, onPick: (String) -> Unit) {
+    val chosen = paper.template
     val ink = LocalInkColors.current
     // A plain grid of rows: the dialog scrolls as a whole when it has to.
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -236,10 +313,11 @@ private fun PaperGrid(templates: List<String>, chosen: String, columns: Int, onP
                             Modifier
                                 .widthIn(max = 104.dp)
                                 .fillMaxWidth()
-                                .aspectRatio(PenDefaults.A4_WIDTH / PenDefaults.A4_HEIGHT)
+                                .aspectRatio(paper.pointSize.first / paper.pointSize.second)
                                 .border(if (on) 3.dp else 1.dp, if (on) ink.accent else ink.outline, RoundedCornerShape(6.dp))
                                 .padding(if (on) 3.dp else 1.dp)
                                 .clip(RoundedCornerShape(4.dp)),
+                            paperColor = paper.color,
                         )
                         Text(
                             templateName(name),
@@ -258,17 +336,76 @@ private fun PaperGrid(templates: List<String>, chosen: String, columns: Int, onP
 }
 
 @Composable
-private fun PaperOptions(forNewPage: Boolean, position: AddPosition, onPosition: (AddPosition) -> Unit) {
+private fun PaperOptions(
+    mode: PaperMode,
+    paper: PagePaper,
+    choosesSize: Boolean,
+    position: AddPosition,
+    useForNew: Boolean,
+    onPaper: (PagePaper) -> Unit,
+    onPosition: (AddPosition) -> Unit,
+    onUseForNew: (Boolean) -> Unit,
+) {
     val ink = LocalInkColors.current
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
-        if (forNewPage) {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
-                Text(
-                    stringResource(R.string.where),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = ink.onSurfaceMuted,
-                    modifier = Modifier.semantics { heading() },
-                )
+        OptionGroup(R.string.paper_color) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                PaperColors.PRESETS.forEach { (name, hex) ->
+                    val on = (PaperColors.name(paper.color) ?: "white") == name
+                    val label = stringResource(
+                        when (name) {
+                            "cream" -> R.string.paper_cream
+                            "gray" -> R.string.paper_gray
+                            "dark" -> R.string.paper_dark
+                            else -> R.string.paper_white
+                        },
+                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .selectable(selected = on, role = Role.RadioButton, onClick = { onPaper(paper.copy(color = PaperColors.normalized(name))) })
+                            .semantics { contentDescription = label }
+                            .testTag("paperColor-$name"),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(38.dp)
+                                .border(2.dp, if (on) ink.accent else Color.Transparent, CircleShape)
+                                .padding(4.dp)
+                                .clip(CircleShape)
+                                .background(Color(PaperColors.argb(hex)))
+                                .border(1.dp, if (on) Color.Transparent else ink.outlineStrong.copy(alpha = 0.6f), CircleShape),
+                        )
+                    }
+                }
+            }
+        }
+        if (choosesSize) {
+            OptionGroup(R.string.paper_size) {
+                Chips(
+                    items = PagePaper.SIZES,
+                    selected = paper.size,
+                    label = { if (it == PagePaper.ENDLESS) stringResource(R.string.paper_size_endless) else it },
+                    tag = { "paperSize-$it" },
+                ) { size ->
+                    onPaper(paper.copy(size = size, orientation = if (size == PagePaper.ENDLESS) PagePaper.PORTRAIT else paper.orientation))
+                }
+            }
+            if (!paper.isEndless) {
+                OptionGroup(R.string.paper_orientation) {
+                    Chips(
+                        items = listOf(PagePaper.PORTRAIT, PagePaper.LANDSCAPE),
+                        selected = paper.orientation,
+                        label = { stringResource(if (it == PagePaper.LANDSCAPE) R.string.paper_landscape_chip else R.string.paper_portrait_chip) },
+                        tag = { "paperOrientation-$it" },
+                    ) { onPaper(paper.copy(orientation = it)) }
+                }
+            }
+        }
+        if (mode == PaperMode.Add) {
+            OptionGroup(R.string.where) {
                 listOf(
                     AddPosition.AfterCurrent to R.string.position_after,
                     AddPosition.BeforeCurrent to R.string.position_before,
@@ -290,22 +427,86 @@ private fun PaperOptions(forNewPage: Boolean, position: AddPosition, onPosition:
                     }
                 }
             }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 44.dp)
+                    .toggleable(value = useForNew, role = Role.Switch, onValueChange = onUseForNew)
+                    .testTag("useForNewPages"),
+            ) {
+                Text(stringResource(R.string.use_for_new_pages), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
+                Switch(checked = useForNew, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent))
+            }
         }
-        Text(stringResource(R.string.paper_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        Text(
+            stringResource(
+                when {
+                    mode == PaperMode.Defaults -> R.string.paper_defaults_hint
+                    paper.isEndless && choosesSize -> R.string.paper_endless_hint
+                    else -> R.string.paper_hint
+                },
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.onSurfaceMuted,
+        )
     }
 }
 
 @Composable
-fun TemplatePreview(name: String, modifier: Modifier = Modifier) {
+private fun OptionGroup(title: Int, content: @Composable () -> Unit) {
+    val ink = LocalInkColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        Text(
+            stringResource(title),
+            style = MaterialTheme.typography.labelLarge,
+            color = ink.onSurfaceMuted,
+            modifier = Modifier.semantics { heading() },
+        )
+        content()
+    }
+}
+
+/** Pill chips in rows, the chosen one dark (flow 2, Templates A1). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun Chips(items: List<String>, selected: String, label: @Composable (String) -> String, tag: (String) -> String, onPick: (String) -> Unit) {
+    val ink = LocalInkColors.current
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        items.forEach { item ->
+            val on = item == selected
+            Text(
+                label(item),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = if (on) ink.surface else ink.onSurface,
+                maxLines = 1,
+                modifier = Modifier
+                    .heightIn(min = 36.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (on) ink.onSurface else ink.surfaceRaised)
+                    .border(1.dp, if (on) Color.Transparent else ink.outline, RoundedCornerShape(999.dp))
+                    .selectable(selected = on, role = Role.RadioButton, onClick = { onPick(item) })
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .testTag(tag(item)),
+            )
+        }
+    }
+}
+
+@Composable
+fun TemplatePreview(name: String, modifier: Modifier = Modifier, paperColor: String = "") {
     val ink = LocalInkColors.current
     val pattern = remember(name) { Templates.pattern(name, PenDefaults.A4_WIDTH, PenDefaults.A4_HEIGHT) }
+    val look = CanvasColors(0, ink.page.toArgb(), 0, ink.templateLine.toArgb(), 0, 0, 0).onPaper(paperColor)
+    val line = Color(look.templateLine)
     Canvas(modifier) {
-        drawRect(ink.page)
+        drawRect(Color(look.page))
         val k = size.width / PenDefaults.A4_WIDTH
         withTransform({ scale(k, k, pivot = Offset.Zero) }) {
             val w = maxOf(Templates.LINE_WIDTH, 1f / k)
-            for (l in pattern.lines) drawLine(ink.templateLine, Offset(l.x1, l.y1), Offset(l.x2, l.y2), strokeWidth = w)
-            for ((x, y) in pattern.dots) drawCircle(ink.templateLine, radius = maxOf(pattern.dotRadius * 1.5f, w), center = Offset(x, y))
+            for (l in pattern.lines) drawLine(line, Offset(l.x1, l.y1), Offset(l.x2, l.y2), strokeWidth = w)
+            for ((x, y) in pattern.dots) drawCircle(line, radius = maxOf(pattern.dotRadius * 1.5f, w), center = Offset(x, y))
         }
     }
 }

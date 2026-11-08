@@ -20,10 +20,11 @@ falls into three groups:
   phones, an e-ink tablet, a Mac, VoiceOver and TalkBack spoken through, crash reports and motion on devices.
 - **Code still to write before 1.0**: app lock's hidden
   titles with the real core; saying the tool on iPad and HarmonyOS, "New content
-  from <device>" and the large toolbar label (accessibility); server storage (sync); headings from
-  handwriting, notebook settings and paper options (editor); the prototype settings the apps lack (Sync Plus);
-  the recent shelf and HarmonyOS tabs animations. Automatic backup with its location, folder sync over WebDAV,
-  Nextcloud Login Flow v2 and background backups are built on all three apps (8 November).
+  from <device>" and the large toolbar label (accessibility); server storage (sync); the prototype settings the
+  apps lack (Sync Plus); the recent shelf and HarmonyOS tabs animations. Automatic backup with its location, folder
+  sync over WebDAV, Nextcloud Login Flow v2 and background backups are built on all three apps (8 November), and so
+  are the editor's headings found in the handwriting, Notebook settings (paper for new pages, reading direction,
+  live math) and the Add page sheet's paper colors, sizes (Endless too), orientation and "Use for new pages".
 
 After that come the beta, M10 (fill, finger modifiers, live math; built and tested on all three apps, left: the device checks under
 [Before release](#before-release)) and the release. M11,
@@ -488,11 +489,11 @@ Steps:
   find and pen box (flow 2), the Markdown template gallery, table and kanban views (flow 3), the task picker,
   filters, saved views and reminders (flow 9), scanning and the background search queue (flow 10), and in round 19
   the core's flashcard star, dates and Correct on handwritten tasks, "Add the Welcome notebook again", your own PDF
-  outline and inserted pages, underline and strikethrough, and "Last change from …". Left: the settings the
-  prototype shows that the apps do not have yet (Sync Plus), server storage
-  (flow 7), import options and OneNote sign-in (flow 1), headings from handwriting, notebook
-  settings and paper options (flow 2), the cameras themselves (flow 10), and the HarmonyOS screens on a device
-  (see "Still open" in the [platform check](design/platform-check.md))
+  outline and inserted pages, underline and strikethrough, and "Last change from …"; before 1.0 the editor's
+  headings found in the handwriting, Notebook settings and the paper options of Add page (flow 2). Left: the
+  settings the prototype shows that the apps do not have yet (Sync Plus), server storage
+  (flow 7), import options and OneNote sign-in (flow 1), the cameras themselves (flow 10), and the HarmonyOS
+  screens on a device (see "Still open" in the [platform check](design/platform-check.md))
 - [ ] Release
 
 ## After 1.0

@@ -446,6 +446,24 @@ on a device, and the math model's download through a published list (tried with 
 Not seen yet: these screens were built and unit tested, not photographed; on HarmonyOS they were built and
 tested with hypium only.
 
+## Before 1.0: headings from the handwriting, notebook settings, paper options (flow 2)
+
+Laid next to flow 2's chosen boards (Templates A1, Pages A1 + A4 tabs) and the prototype's More menu.
+
+| Screen or behavior | Was | Now |
+|---|---|---|
+| Add page (Templates A1) | Papers and Where only; a new page took the size of the page before. | Beside the papers: Paper color (white, cream, gray, dark swatches), Size (A4, Letter, A5, Endless chips), Orientation (Portrait, Landscape; not for Endless), Where, "Use for new pages", and the foot line "Lined, cream, A4 portrait". The previews take the color and the size. The sheet starts with the notebook's paper for new pages, or the paper of the page before (the core's `new_page_paper`). Change paper picks the template and color; the page keeps its size. |
+| Paper on the page | White (or the tinted page of the dark theme) on every page. | Each page shows its color: cream and gray on light pages (a tinted dark page stays tinted), dark paper with light lines in every theme. The SVG previews and thumbnails carry the color (core `paperColor`). |
+| Endless pages (PAG-02) | Not offered. | An endless page is A4 wide and grows by half a page whenever ink comes within half a page of its foot; leaving the page trims it back to its ink (never under A4). |
+| Notebook settings (More) | "Not part of this prototype yet"; no sheet. | More → Notebook settings, built from the Add page sheet's parts because no board draws it: "New pages get" the paper of the page before or this notebook's paper (with the paper's line, Change, and the Add page sheet as "Paper for new pages" with Save), Reading direction (Left to right, Right to left; lined paper's margin moves), and "Live math on every page" where live math exists. |
+| Headings (Pages A4, Outline tab) | The outline's own headings only. | Under the outline's items: "Headings found in your handwriting. Tap one to jump there." on the accent container, then the found headings in Caveat (22 pt, level 1 at 20 pt and indented), the page number at the end, the open page's top heading raised; a tap opens the page at the line. Without items of its own the pages panel groups the pages under the found top-level headings ("48 pages, grouped by your headings"). |
+| The margin's side | The iPad put lined paper's margin on the right in Arabic, Android and HarmonyOS always on the left. | All three follow the notebook's reading direction (PAG-03 asks for the notebook's direction, not the app's language). |
+
+Not seen yet: these screens were built and unit tested (core, iPad with the real core, Android with the stub,
+HarmonyOS hypium and assembleHap), not photographed. New notebooks still start left to right, also in Arabic, so an
+Arabic notebook needs Right to left once in Notebook settings. Ink on dark paper keeps its stored color (the tinted
+page's ink adjustment is not applied to dark paper).
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -525,11 +543,10 @@ one can take them flow by flow.
   content is shorter and the toolbar shows icons only at the largest text sizes. HarmonyOS keeps its plain
   notebook tile under a core-drawn cover, other notebooks show their cover, not their first page, and no Arabic
   screenshot of the new screens was taken on the iPad.
-- **Editor** (flow 2): headings come from the outline only, not from recognised handwriting, and the iPad
-  draws them in the reading face; bookmark ribbons are always red because the core keeps no bookmark color.
-  The Add page sheet's other categories (Planners, Study, Music, My templates), paper colors, sizes,
-  orientation, "Use for new pages" and "Import PDF page" wait for templates and for an insert-page call that
-  takes a size and color. There is no notebook settings sheet. Saved pens keep no opacity (Android), and
+- **Editor** (flow 2): bookmark ribbons are always red because the core keeps no bookmark color. The Add page
+  sheet's other categories (Planners, Study, Music, My templates) and "Import PDF page" wait for templates; Before
+  this page is missing on HarmonyOS (After this page and At the end only). Headings are found from the recognized
+  text the search queue writes, so a page that was never read has none. Saved pens keep no opacity (Android), and
   Android and HarmonyOS have no "Convert to text" for a selection, because recognition there reads a whole
   page without word positions. HarmonyOS has no Share, Find in notebook, opacity, color wheel, Share as image,
   pages list or "Before this page", and keeps its More menu as a system menu and its sheets as half-sheets.

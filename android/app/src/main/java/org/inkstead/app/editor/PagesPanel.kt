@@ -204,6 +204,7 @@ fun PageStrip(state: EditorState, actions: PageActions, modifier: Modifier = Mod
                     PageThumbnail(
                         page = page,
                         version = state.savedVersions[page.id] ?: 0,
+                        paperColor = state.papers[page.id]?.color.orEmpty(),
                         loadSvg = actions.loadSvg,
                         assetFile = actions.assetFile,
                         modifier = Modifier
@@ -348,6 +349,7 @@ private fun PageList(state: EditorState, actions: PageActions, pages: List<PageS
                     PageThumbnail(
                         page = page,
                         version = state.savedVersions[page.id] ?: 0,
+                        paperColor = state.papers[page.id]?.color.orEmpty(),
                         loadSvg = actions.loadSvg,
                         assetFile = actions.assetFile,
                         modifier = Modifier
@@ -398,6 +400,7 @@ private fun PageTile(index: Int, page: PageSummary, state: EditorState, actions:
             PageThumbnail(
                 page = page,
                 version = state.savedVersions[page.id] ?: 0,
+                paperColor = state.papers[page.id]?.color.orEmpty(),
                 loadSvg = actions.loadSvg,
                         assetFile = actions.assetFile,
                 modifier = Modifier

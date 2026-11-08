@@ -11,6 +11,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -91,14 +92,17 @@ fun PageThumbnail(
     loadSvg: (String) -> String,
     modifier: Modifier = Modifier,
     assetFile: ((String) -> File?)? = null,
+    /** The page's paper color (`#RRGGBBAA`), empty for the theme's page. */
+    paperColor: String = "",
 ) {
     val ink = LocalInkColors.current
+    val look = org.inkstead.app.editor.CanvasColors(0, ink.page.toArgb(), 0, ink.templateLine.toArgb(), 0, 0, 0).onPaper(paperColor)
     val thumb by produceState<Thumbnail?>(initialValue = null, page.id, version) {
         value = withContext(Dispatchers.IO) { runCatching { loadThumbnail(loadSvg(page.id), assetFile) }.getOrNull() }
     }
     val pattern = Templates.pattern(page.template, page.width, page.height)
     Canvas(modifier) {
-        drawRect(ink.page)
+        drawRect(Color(look.page))
         val k = size.width / page.width
         val t = thumb
         if (t != null) {
@@ -112,12 +116,12 @@ fun PageThumbnail(
                 }) {
                     // Ink is filled; template lines are stroked. Without any stroked shape the preview has
                     // no template, so draw the paper pattern under the ink.
-                    if (img.shapes.none { it.stroke != null }) drawPattern(pattern, ink.templateLine, 1f / sx)
+                    if (img.shapes.none { it.stroke != null }) drawPattern(pattern, Color(look.templateLine), 1f / sx)
                     drawThumbnail(t)
                 }
             }
         } else {
-            withTransform({ scale(k, k, pivot = Offset.Zero) }) { drawPattern(pattern, ink.templateLine, 1f / k) }
+            withTransform({ scale(k, k, pivot = Offset.Zero) }) { drawPattern(pattern, Color(look.templateLine), 1f / k) }
         }
     }
 }

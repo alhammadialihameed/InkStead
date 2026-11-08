@@ -24,8 +24,11 @@ import {
   ReplaySettings,
   StampedItem,
   AiPassage,
-  NoteVersion
+  NoteVersion,
+  HandwritingHeading,
+  PagePaper
 } from 'libinkstead_ohos.so';
+import { paperColorName, plainPaper, withHandwriting } from './Paper';
 import { HistoryPanel } from '../history/HistoryPanel';
 import { PartVersion } from '../history/HistoryLogic';
 import {
@@ -215,6 +218,14 @@ export struct NotebookEditor {
   // Document
   @State title: string = '';
   @State pages: PageSummary[] = [];
+  /** Flow 2: headings found in the handwriting, the paper the sheet starts with, Notebook settings. */
+  @State headings: HandwritingHeading[] = [];
+  @State paperDefaultsMode: boolean = false;
+  @State paperStart: PagePaper = plainPaper();
+  @State notebookSettingsSheet: boolean = false;
+  @State settingsDefaults: PagePaper | null = null;
+  @State settingsDirection: string = 'ltr';
+  @State settingsLiveMath: boolean = false;
   @State pageIndex: number = 0;
   @State canUndo: boolean = false;
   @State canRedo: boolean = false;
@@ -392,6 +403,8 @@ export struct NotebookEditor {
       // The headings group the pages in the panel (flow 2, Pages A1).
       c.canvas.reloadOutline();
     }
+    // Without an outline, headings found in the handwriting group them (flow 2, Pages A4).
+    c.refreshHeadings();
     this.syncState();
     this.reloadPresets();
     this.initAudio();
@@ -1419,6 +1432,14 @@ export struct NotebookEditor {
         dragBar: true,
         onDisappear: () => {
           this.paperSheet = false;
+        }
+      }))
+      .bindSheet($$this.notebookSettingsSheet, this.notebookSettingsContent(), inkSheet({
+        height: SheetSize.MEDIUM,
+        dragBar: true,
+        title: { title: $r('app.string.notebook_settings') },
+        onDisappear: () => {
+          this.notebookSettingsSheet = false;
         }
       }))
       .bindSheet($$this.infoSheet, this.infoSheetContent(), inkSheet({
@@ -2468,6 +2489,11 @@ export struct NotebookEditor {
             .onClick(() => this.openSheet('pdf'))
             .id('exportPdf')
         }
+        if (this.controller !== undefined && this.controller.hasPaper) {
+          MenuItem({ content: $r('app.string.notebook_settings') })
+            .onClick(() => this.openNotebookSettings())
+            .id('notebookSettings')
+        }
       }
       MenuItem({ content: $r('app.string.history_menu') })
         .onClick(() => {
@@ -2601,6 +2627,7 @@ export struct NotebookEditor {
           selected: this.sideTab,
           onSelect: (tab: string) => {
             this.sideTab = tab;
+            this.controller?.refreshHeadings();
           }
         })
       }
@@ -2620,6 +2647,14 @@ export struct NotebookEditor {
           onRename: (item: OutlineItem) => {
             this.promptOutline = item;
             this.startPrompt('outline', item.title);
+          },
+          found: this.headings,
+          currentPageId: this.pages[this.pageIndex] !== undefined ? this.pages[this.pageIndex].id : '',
+          onFound: (h: HandwritingHeading) => {
+            this.controller?.openPageById(h.pageId);
+            if (!this.usesPanel()) {
+              this.overviewSheet = false;
+            }
           }
         })
       } else if (this.controller !== undefined) {
@@ -2645,7 +2680,8 @@ export struct NotebookEditor {
       pages: this.pages,
       currentIndex: this.pageIndex,
       columns: columns,
-      headings: this.canvasTools && this.canvasRev >= 0 && this.controller !== undefined ? this.controller.canvas.outline : [],
+      headings: withHandwriting(this.canvasTools && this.canvasRev >= 0 && this.controller !== undefined ?
+        this.controller.canvas.outline : [], this.headings),
       onOpen: (i: number) => {
         this.controller?.openPageAt(i);
         if (!this.usesPanel()) {
@@ -2668,6 +2704,154 @@ export struct NotebookEditor {
     }
     .width('100%')
     .height('100%')
+  }
+
+  /**
+   * Notebook settings (flow 2, More → Notebook settings): the paper new pages get, the reading
+   * direction and live math for every page. The boards have no drawing of it; it is built from the
+   * Add page sheet's parts (group titles, radios, chips, switch).
+   */
+  @Builder
+  notebookSettingsContent() {
+    Scroll() {
+      Column({ space: Spacing.s6 }) {
+        Column({ space: Spacing.s2 }) {
+          Text($r('app.string.new_pages_get'))
+            .fontSize(TypeSize.footnote)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurfaceMuted)
+          this.settingsRadio($r('app.string.paper_of_page_before'), this.settingsDefaults === null, 'newPagesBefore', () => {
+            this.controller?.setPageDefaults(null);
+            this.settingsDefaults = null;
+          })
+          this.settingsRadio($r('app.string.this_notebooks_paper'), this.settingsDefaults !== null, 'newPagesNotebook',
+            () => this.openPaperDefaults())
+          if (this.settingsDefaults !== null) {
+            Row({ space: Spacing.s3 }) {
+              Text(this.paperLine(this.settingsDefaults))
+                .fontSize(TypeSize.subhead)
+                .fontColor(this.c().onSurface)
+                .layoutWeight(1)
+                .id('notebookPaperSummary')
+              Button($r('app.string.paper_change'))
+                .fontColor(this.c().accent)
+                .backgroundColor(Color.Transparent)
+                .constraintSize({ minHeight: Size.hitTarget })
+                .onClick(() => this.openPaperDefaults())
+                .id('notebookPaperChange')
+            }
+            .width('100%')
+            .padding({ start: LengthMetrics.vp(28) })
+          }
+          Text($r('app.string.notebook_paper_hint'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width('100%')
+        Column({ space: Spacing.s2 }) {
+          Text($r('app.string.reading_direction'))
+            .fontSize(TypeSize.footnote)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurfaceMuted)
+          Row({ space: 6 }) {
+            this.settingsChip($r('app.string.left_to_right'), this.settingsDirection === 'ltr', 'direction-ltr', 'ltr')
+            this.settingsChip($r('app.string.right_to_left'), this.settingsDirection === 'rtl', 'direction-rtl', 'rtl')
+          }
+          Text($r('app.string.reading_direction_hint'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width('100%')
+        if (this.canvasTools && hasNativeInkTools()) {
+          Column({ space: Spacing.s2 }) {
+            Text($r('app.string.live_math_group'))
+              .fontSize(TypeSize.footnote)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.c().onSurfaceMuted)
+            Row() {
+              Text($r('app.string.live_math_every_page'))
+                .fontSize(TypeSize.subhead)
+                .fontColor(this.c().onSurface)
+                .layoutWeight(1)
+              Toggle({ type: ToggleType.Switch, isOn: this.settingsLiveMath })
+                .selectedColor(this.c().accent)
+                .hitTestBehavior(HitTestMode.None)
+            }
+            .width('100%')
+            .constraintSize({ minHeight: Size.hitTarget })
+            .accessibilityGroup(true)
+            .accessibilityText($r('app.string.live_math_every_page'))
+            .accessibilityChecked(this.settingsLiveMath)
+            .onClick(() => {
+              this.setLiveMathMode(this.settingsLiveMath ? 'off' : 'notebook');
+              this.settingsLiveMath = this.readLiveMathMode() === 'notebook';
+            })
+            .id('notebookLiveMath')
+          }
+          .alignItems(HorizontalAlign.Start)
+          .width('100%')
+        }
+      }
+      .padding({ left: Spacing.s6, right: Spacing.s6, top: Spacing.s4, bottom: Spacing.s6 })
+      .width('100%')
+    }
+    .backgroundColor(this.c().surfaceRaised)
+  }
+
+  @Builder
+  settingsRadio(label: Resource, on: boolean, id: string, pick: () => void) {
+    Row({ space: Spacing.s2 }) {
+      Radio({ value: id, group: 'newPages' })
+        .checked(on)
+        .radioStyle({ checkedBackgroundColor: this.c().accent, uncheckedBorderColor: this.c().outlineStrong })
+        .width(20)
+        .height(20)
+        .hitTestBehavior(HitTestMode.None)
+      Text(label)
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurface)
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .accessibilityGroup(true)
+    .accessibilityText(label)
+    .accessibilitySelected(on)
+    .onClick(() => pick())
+    .id(id)
+  }
+
+  @Builder
+  settingsChip(label: Resource, on: boolean, id: string, direction: string) {
+    Text(label)
+      .fontSize(TypeSize.subhead)
+      .fontColor(on ? this.c().surface : this.c().onSurface)
+      .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+      .constraintSize({ minHeight: 36 })
+      .borderRadius(Radius.full)
+      .backgroundColor(on ? this.c().onSurface : this.c().surfaceRaised)
+      .border({ width: 1, color: on ? Color.Transparent : this.c().outline, radius: Radius.full })
+      .accessibilitySelected(on)
+      .onClick(() => {
+        this.controller?.setRightToLeft(direction === 'rtl');
+        this.settingsDirection = this.controller !== undefined ? this.controller.direction : direction;
+      })
+      .id(id)
+  }
+
+  /** "Lined, cream, A4 portrait". */
+  private paperLine(p: PagePaper): string {
+    const rm = getContext(this).resourceManager;
+    const tpl = templateLabel(p.template);
+    const name = paperColorName(p.color);
+    const color = rm.getStringSync((name === 'cream' ? $r('app.string.paper_color_cream') : name === 'gray' ?
+      $r('app.string.paper_color_gray') : name === 'dark' ? $r('app.string.paper_color_dark') :
+      $r('app.string.paper_color_white')).id);
+    const size = p.size === 'endless-v' ? rm.getStringSync($r('app.string.paper_size_endless').id) :
+      `${p.size} ${rm.getStringSync((p.orientation === 'landscape' ? $r('app.string.paper_landscape') :
+        $r('app.string.paper_portrait')).id)}`;
+    return rm.getStringSync($r('app.string.paper_summary_full').id, tpl, color, size);
   }
 
   /** Notebook info (flow 2, Writing): what the app knows about the notebook. */
@@ -2755,12 +2939,17 @@ export struct NotebookEditor {
       templates: this.templates,
       selected: this.paperTemplate,
       adding: this.paperAdding,
+      defaults: this.paperDefaultsMode,
+      startColor: this.paperStart.color,
+      startSize: this.paperStart.size,
+      startOrientation: this.paperStart.orientation,
+      onConfirmPaper: (paper: PagePaper, atEnd: boolean, useForNew: boolean) => this.confirmPaperWith(paper, atEnd,
+        useForNew),
       pageWidth: this.pages[this.pageIndex] !== undefined ? this.pages[this.pageIndex].width : 595.28,
       pageHeight: this.pages[this.pageIndex] !== undefined ? this.pages[this.pageIndex].height : 841.89,
       onPick: (t: string) => {
         this.paperTemplate = t;
       },
-      onConfirm: (t: string, atEnd: boolean) => this.confirmPaper(t, atEnd),
       canScan: this.paperAdding && canScan(),
       onScan: () => this.startScan(),
       onCancel: () => {
@@ -3799,8 +3988,12 @@ export struct NotebookEditor {
 
   private openAddPage(): void {
     const page = this.pages[this.pageIndex];
-    this.paperTemplate = page === undefined ? 'lined' : page.template;
+    // New pages get the notebook's paper, or the page before (PAG-04).
+    this.paperStart = this.controller !== undefined ? this.controller.newPagePaper(this.pageIndex + 1) :
+      plainPaper(page === undefined ? 'lined' : page.template);
+    this.paperTemplate = this.paperStart.template;
     this.paperAdding = true;
+    this.paperDefaultsMode = false;
     this.overviewSheet = false;
     this.paperSheet = true;
   }
@@ -3808,24 +4001,51 @@ export struct NotebookEditor {
   private openChangePaper(pageId: string): void {
     const page = this.pages.find((p: PageSummary) => p.id === pageId);
     this.paperPageId = pageId;
-    this.paperTemplate = page === undefined ? 'lined' : page.template;
+    this.paperStart = this.controller !== undefined ? this.controller.paperOf(pageId) :
+      plainPaper(page === undefined ? 'lined' : page.template);
+    this.paperTemplate = this.paperStart.template;
     this.paperAdding = false;
+    this.paperDefaultsMode = false;
     this.overviewSheet = false;
     this.paperSheet = true;
   }
 
-  private confirmPaper(template: string, atEnd: boolean): void {
+  /** Notebook settings → This notebook's paper: the sheet sets the paper for new pages. */
+  private openPaperDefaults(): void {
+    const c = this.controller;
+    this.paperStart = c === undefined ? plainPaper() : (c.pageDefaults() ?? c.newPagePaper(this.pageIndex + 1));
+    this.paperTemplate = this.paperStart.template;
+    this.paperAdding = false;
+    this.paperDefaultsMode = true;
+    this.notebookSettingsSheet = false;
+    this.paperSheet = true;
+  }
+
+  private confirmPaperWith(paper: PagePaper, atEnd: boolean, useForNew: boolean): void {
     this.paperSheet = false;
     const c = this.controller;
     if (c === undefined) {
       return;
     }
-    if (this.paperAdding) {
-      c.addPage(atEnd ? this.pages.length : this.pageIndex + 1, template);
+    if (this.paperDefaultsMode) {
+      c.setPageDefaults(paper);
+    } else if (this.paperAdding) {
+      c.addPageWith(atEnd ? this.pages.length : this.pageIndex + 1, paper, useForNew);
       this.toast($r('app.string.toast_page_added', c.pageIndex + 1));
     } else if (this.paperPageId.length > 0) {
-      c.setTemplate(this.paperPageId, template);
+      c.setPaper(this.paperPageId, paper.template, paper.color);
     }
+  }
+
+  private openNotebookSettings(): void {
+    const c = this.controller;
+    if (c === undefined) {
+      return;
+    }
+    this.settingsDefaults = c.pageDefaults();
+    this.settingsDirection = c.direction;
+    this.settingsLiveMath = this.readLiveMathMode() === 'notebook';
+    this.notebookSettingsSheet = true;
   }
 
   private toggleBookmark(): void {
@@ -4104,6 +4324,7 @@ export struct NotebookEditor {
       return;
     }
     this.pages = c.pages.slice();
+    this.headings = c.headings.slice();
     const turned = this.pageIndex !== c.pageIndex;
     this.pageIndex = c.pageIndex;
     if (turned && this.findOpen) {

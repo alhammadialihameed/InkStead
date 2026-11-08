@@ -154,6 +154,8 @@ struct CanvasPageContent {
     var layers: [InkLayer] = []
     var art: InkTemplateArt?
     var render = CanvasRenderContext()
+    /// The notebook reads right to left: lined paper has its margin on the right (PAG-03).
+    var rtl = false
     /// Where a whiteboard opens: the middle of its content.
     var focus: CGPoint?
 }
@@ -728,6 +730,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private var nextSequence = 0
     private var layers: [InkLayer] = []
     private var art: InkTemplateArt?
+    private var rtl = false
     private(set) var renderContext = CanvasRenderContext()
     private var hiddenIDs: Set<String> = []
     private(set) var events: [PlannerEventChip] = []
@@ -1042,6 +1045,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
         layers = content.layers
         art = content.art
+        rtl = content.rtl
         var render = content.render
         render.openTape = []
         render.editingObject = nil
@@ -1361,7 +1365,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         if whiteboard {
             CanvasRenderer.drawWhiteboardBackground(template, in: ctx, rect: rect, zoom: zoom, color: line)
         } else {
-            PaperTemplate.draw(template, in: ctx, size: pageSize, line: line, rtl: AppSettings.shared.isRightToLeft)
+            PaperTemplate.draw(template, in: ctx, size: pageSize, line: line, rtl: rtl)
         }
         if let art { CanvasRenderer.drawArt(art, in: ctx) }
         let shown = authorColors.isEmpty ? strokes : strokes.mapValues { stroke in

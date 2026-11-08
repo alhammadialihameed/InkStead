@@ -207,6 +207,11 @@ final class NotebookEditorModel {
     var layers: [InkLayer] = []
     var activeLayerID = ""
     var outline: [InkOutlineItem] = []
+    /// Paper of each page and headings found in the handwriting
+    /// (NotebookEditorModel+Paper.swift).
+    var pagePapers: [String: PagePaperInfo] = [:]
+    var handwritingHeadings: [HandwritingHeadingInfo] = []
+    var notebookDirection = "ltr"
     var templateArt: InkTemplateArt?
     var linkedFrom: [Mention] = []
     var readMode = false
@@ -251,7 +256,7 @@ final class NotebookEditorModel {
     @ObservationIgnored let notebook: NotebookBackend
     @ObservationIgnored var page: PageBackend?
     @ObservationIgnored weak var canvas: InkCanvasView?
-    @ObservationIgnored private var appearance: CanvasAppearance?
+    @ObservationIgnored private(set) var appearance: CanvasAppearance?
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     @ObservationIgnored private var dirty = false
     @ObservationIgnored let thumbnails = ThumbnailCache()
@@ -333,7 +338,7 @@ final class NotebookEditorModel {
     func updateAppearance(_ appearance: CanvasAppearance) {
         guard appearance != self.appearance else { return }
         self.appearance = appearance
-        canvas?.updateAppearance(appearance)
+        canvas?.updateAppearance(paperAppearance(appearance, for: currentPage))
     }
 
     func showCurrentPage() {
@@ -344,7 +349,7 @@ final class NotebookEditorModel {
         strokeCount = strokes.count
         refreshUndoState()
         if let canvas, let appearance {
-            canvas.show(page: info, strokes: strokes, appearance: appearance, content: content)
+            canvas.show(page: info, strokes: strokes, appearance: paperAppearance(appearance, for: info), content: content)
             canvas.updateFingerMode()
             canvas.pageView.describe(number: currentIndex + 1, count: pages.count, recognized: page?.recognizedText())
         }
@@ -516,12 +521,17 @@ final class NotebookEditorModel {
 
     func reloadPages() throws {
         pages = try notebook.pages().sorted { $0.index < $1.index }
+        refreshPapers()
     }
 
     private func open(index: Int) throws {
         guard !pages.isEmpty else { return }
         canvas?.endTextEditing()
         saveNow()
+        // Leaving an endless page trims it back to its ink.
+        if page != nil, let leaving = currentPage, min(max(0, index), pages.count - 1) != currentIndex {
+            trimEndlessPage(leaving.id)
+        }
         clearSelection()
         currentIndex = min(max(0, index), pages.count - 1)
         page = try notebook.openPage(id: pages[currentIndex].id)
@@ -644,6 +654,7 @@ final class NotebookEditorModel {
     func markEdited() {
         if !hasEdits { hasEdits = true }
         dirty = true
+        fitEndlessPage()
         scheduleSave()
         scheduleLiveMath()
         shareWithOtherWindows()
@@ -971,8 +982,18 @@ final class ThumbnailCache {
         generation[pageID, default: 0] += 1
     }
 
+    /// Every thumbnail is drawn again (the notebook's direction changed).
+    func invalidateAll() {
+        cache.removeAllObjects()
+        for key in generation.keys { generation[key, default: 0] += 1 }
+        epoch += 1
+    }
+
+    /// Bumped by `invalidateAll`, for pages never invalidated one by one.
+    private var epoch = 0
+
     private func key(_ page: InkPageInfo) -> NSString {
-        "\(page.id)-\(page.modifiedMs)-\(generation[page.id] ?? 0)" as NSString
+        "\(page.id)-\(page.modifiedMs)-\(generation[page.id] ?? 0)-\(epoch)" as NSString
     }
 
     func cached(_ page: InkPageInfo) -> UIImage? {
