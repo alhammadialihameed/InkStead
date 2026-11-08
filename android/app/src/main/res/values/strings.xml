@@ -336,9 +336,13 @@
     <string name="pair_expires">Works once, for the next %1$s</string>
     <string name="pair_expired">This code is no longer valid. Make a new one.</string>
     <string name="pair_new_code">New code</string>
-    <string name="pair_cant_scan">Can’t scan? Type a code instead</string>
+    <string name="pair_cant_scan">Can’t scan? Use six words instead</string>
     <string name="pair_show_qr">Show the QR code</string>
-    <string name="pair_type_this">Type this code on the new device. It also asks for the server address: %1$s</string>
+    <string name="pair_step3_words_detail">Under Can’t scan? Enter six words. Then check that both screens show the same six digits.</string>
+    <string name="pair_step3_words">Type these six words on it</string>
+    <string name="pair_words_description">Six words: %1$s</string>
+    <string name="pair_words_server">Type this server address with them: %1$s</string>
+    <string name="pair_words_note">For a tablet without a camera: type these words on the new device. They work once, for 5 minutes.</string>
     <string name="pair_qr_description">Pairing code for your other device</string>
     <string name="pair_waiting">Waiting for your other device…</string>
     <string name="pair_request_title">%1$s wants to join</string>
@@ -357,9 +361,14 @@
     <string name="join_camera_only">The camera is only used to read the code</string>
     <string name="join_camera_denied">Inkstead cannot use the camera. Allow it, or type the code instead.</string>
     <string name="join_allow_camera">Allow camera</string>
-    <string name="join_type_instead">Can’t scan? Type the code</string>
+    <string name="join_type_instead">Can’t scan? Enter six words</string>
     <string name="join_scan_instead">Scan the code instead</string>
-    <string name="join_code_label">Code from your other device</string>
+    <string name="join_words_none">No device shows these words. Check the first two words, or show a new code on your other tablet.</string>
+    <string name="join_words_wrong">These words do not match. Check them on your other tablet and try again.</string>
+    <string name="join_step2_words_detail">With the server address shown under them.</string>
+    <string name="join_step2_words">Type the six words from your other tablet</string>
+    <string name="join_word_label">Word %1$d</string>
+    <string name="join_words_hint">On your other tablet, tap Use six words under the code. Type them here in the same order.</string>
     <!-- A pairing code that expired, was used or never existed (same text as iOS). -->
     <string name="join_code_expired">This code is no longer valid. Show a new code.</string>
     <string name="join_button">Pair</string>

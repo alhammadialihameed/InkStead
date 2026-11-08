@@ -993,10 +993,6 @@
       "value": "Nieuwe code"
     },
     {
-      "name": "pair_typed_code",
-      "value": "Lukt scannen niet? Typ deze code"
-    },
-    {
       "name": "pair_failed",
       "value": "Koppelcode maken lukte niet: %s"
     },
@@ -1030,11 +1026,7 @@
     },
     {
       "name": "join_type",
-      "value": "Of typ de code"
-    },
-    {
-      "name": "join_code_placeholder",
-      "value": "Code van de andere tablet"
+      "value": "Lukt scannen niet? Typ zes woorden"
     },
     {
       "name": "join_server_label",

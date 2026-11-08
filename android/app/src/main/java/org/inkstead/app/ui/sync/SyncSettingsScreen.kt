@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,18 +59,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
-import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -82,14 +85,14 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.CloudProvider
 import org.inkstead.app.library.DeviceInfo
 import org.inkstead.app.library.SYNC_PLATFORM
-import org.inkstead.app.library.SyncText
-import org.inkstead.app.library.SyncWays
 import org.inkstead.app.library.SyncMethod
 import org.inkstead.app.library.SyncPick
-import org.inkstead.app.ui.ConfirmDialog
-import org.inkstead.app.ui.isolate
+import org.inkstead.app.library.SyncText
+import org.inkstead.app.library.SyncWays
 import org.inkstead.app.sync.CloudConfig
 import org.inkstead.app.sync.DeviceAuth
+import org.inkstead.app.ui.ConfirmDialog
+import org.inkstead.app.ui.isolate
 
 /** The pages of Settings › Sync and devices. */
 enum class SyncPage { Main, Join, Recover }
@@ -497,7 +500,8 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
     var typing by rememberSaveable { mutableStateOf(!camera) }
     var permitted by remember { mutableStateOf(hasCameraPermission(context)) }
     var denied by remember { mutableStateOf(false) }
-    var code by rememberSaveable { mutableStateOf("") }
+    // The six words, typed into numbered fields (SYN-06 step 10).
+    var words by rememberSaveable { mutableStateOf(List(6) { "" }) }
     var server by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf(repository.defaultDeviceName) }
     // startJoin is running: this device's keys go over.
@@ -586,6 +590,8 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
             if (failure != null && !connecting && !added && waiting == null) {
                 val text = when (org.inkstead.app.library.SyncErrors.kind(failure.message)) {
                     org.inkstead.app.library.SyncErrors.Kind.CodeExpired -> stringResource(R.string.join_code_expired)
+                    org.inkstead.app.library.SyncErrors.Kind.WrongWords -> stringResource(R.string.join_words_wrong)
+                    org.inkstead.app.library.SyncErrors.Kind.NoSuchWords -> stringResource(R.string.join_words_none)
                     org.inkstead.app.library.SyncErrors.Kind.Other ->
                         org.inkstead.app.library.SyncErrors.clean(failure.message)?.let { stringResource(R.string.sync_failed, it) }
                             ?: stringResource(R.string.sync_failed_unknown)
@@ -686,33 +692,49 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
                 }
                 else -> Card {
                     Column(Modifier.padding(Spacing.s4)) {
-                        val normalized = SyncText.normalizeCode(code)
-                        val needsServer = !SyncText.isQrPayload(normalized)
                         val url = SyncText.normalizeServer(server)
-                        OutlinedTextField(
-                            value = code,
-                            onValueChange = { code = it },
-                            label = { Text(stringResource(R.string.join_code_label)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
-                            modifier = Modifier.fillMaxWidth().testTag("joinCode"),
-                        )
-                        if (needsServer) {
-                            Spacer(Modifier.height(Spacing.s2))
-                            OutlinedTextField(
-                                value = server,
-                                onValueChange = { server = it },
-                                label = { Text(stringResource(R.string.sync_server_label)) },
-                                placeholder = { Text(stringResource(R.string.sync_server_placeholder)) },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                                modifier = Modifier.fillMaxWidth().testTag("joinServer"),
-                            )
+                        val valid = words.map { repository.isPairingWord(it) }
+                        Text(stringResource(R.string.join_words_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                        Spacer(Modifier.height(Spacing.s3))
+                        // Numbered in two columns, left to right as the other device shows them.
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                                for (column in 0 until 2) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                                        for (row in 0 until 3) {
+                                            val index = column * 3 + row
+                                            OutlinedTextField(
+                                                value = words[index],
+                                                onValueChange = { typed -> words = SyncText.typeWord(words, index, typed) },
+                                                label = { Text(stringResource(R.string.join_word_label, index + 1)) },
+                                                isError = words[index].isNotBlank() && !valid[index],
+                                                singleLine = true,
+                                                keyboardOptions = KeyboardOptions(
+                                                    capitalization = KeyboardCapitalization.None,
+                                                    autoCorrectEnabled = false,
+                                                    imeAction = ImeAction.Next,
+                                                ),
+                                                modifier = Modifier.fillMaxWidth().testTag("joinWord${index + 1}"),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
+                        Spacer(Modifier.height(Spacing.s2))
+                        OutlinedTextField(
+                            value = server,
+                            onValueChange = { server = it },
+                            label = { Text(stringResource(R.string.sync_server_label)) },
+                            placeholder = { Text(stringResource(R.string.sync_server_placeholder)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                            modifier = Modifier.fillMaxWidth().testTag("joinServer"),
+                        )
                         Spacer(Modifier.height(Spacing.s3))
                         Button(
-                            onClick = { join(normalized, if (needsServer) url else null) },
-                            enabled = normalized.isNotEmpty() && (!needsServer || url != null),
+                            onClick = { join(SyncText.joinedWords(words), url) },
+                            enabled = valid.all { it } && url != null,
                             colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
                             modifier = Modifier.testTag("joinPair"),
                         ) { Text(stringResource(R.string.join_button)) }
@@ -736,7 +758,11 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
             Spacer(Modifier.height(Spacing.s4))
             val read = connecting || waiting != null || added
             TickStep(1, stringResource(R.string.join_step1), stringResource(R.string.join_step1_detail), done = true)
-            TickStep(2, stringResource(R.string.join_step2), stringResource(R.string.join_step2_detail), done = read)
+            if (typing) {
+                TickStep(2, stringResource(R.string.join_step2_words), stringResource(R.string.join_step2_words_detail), done = read)
+            } else {
+                TickStep(2, stringResource(R.string.join_step2), stringResource(R.string.join_step2_detail), done = read)
+            }
             TickStep(3, stringResource(R.string.join_step3), stringResource(R.string.join_step3_detail), done = added)
             Spacer(Modifier.height(Spacing.s3))
             DeviceNameField(name, { name = it }, "joinDeviceName")

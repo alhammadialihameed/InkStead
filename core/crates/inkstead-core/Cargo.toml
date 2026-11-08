@@ -27,6 +27,7 @@ rustls.workspace = true
 reqwest.workspace = true
 futures-util.workspace = true
 snow.workspace = true
+spake2.workspace = true
 pdfium-render = { workspace = true, optional = true }
 png = { workspace = true, optional = true }
 zip.workspace = true

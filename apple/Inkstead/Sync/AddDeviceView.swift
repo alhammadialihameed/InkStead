@@ -7,8 +7,8 @@ import UIKit
 
 /// "Add a device" (SYN-06, flow 7 Pair A1 and A2): the QR code with the
 /// mark in its middle, which works once for five minutes (the ring counts
-/// down), the same offer as a typed code for devices without a camera, and
-/// the three steps. When a new device answers, its request shows beside the
+/// down), the same offer as six words for devices without a camera (Pair
+/// A3), and the three steps. When a new device answers, its request shows beside the
 /// code with the six digits to compare, and the person adds it or not; only
 /// an added device gets the keys.
 struct AddDeviceView: View {
@@ -22,7 +22,7 @@ struct AddDeviceView: View {
 
     @State private var offer: PairingInfo?
     @State private var failure: String?
-    @State private var showsCode = false
+    @State private var showsWords = false
     @State private var knownDevices: Set<String> = []
     @State private var joined: SyncDevice?
     /// The request being answered; the store's goes away once answered.
@@ -135,19 +135,22 @@ struct AddDeviceView: View {
         VStack(spacing: 0) {
             Divider()
             HStack(spacing: Tokens.Spacing.s4) {
-                Button {
-                    withInkAnimation(Tokens.Motion.disclosure) { showsCode.toggle() }
-                } label: {
-                    Label(
-                        showsCode ? LocalizedStringKey("Hide the typed code") : LocalizedStringKey("Can't scan? Use a typed code instead"),
-                        systemImage: "key"
-                    )
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(colors.accent)
+                // Over the LAN only the QR code works: no words there.
+                if offer?.words.isEmpty != true {
+                    Button {
+                        withInkAnimation(Tokens.Motion.crossfade) { showsWords.toggle() }
+                    } label: {
+                        Label(
+                            showsWords ? LocalizedStringKey("Show the QR code") : LocalizedStringKey("Can't scan? Use six words instead"),
+                            systemImage: showsWords ? "qrcode" : "textformat.abc"
+                        )
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.accent)
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(offer == nil)
+                    .accessibilityIdentifier("sync.showWords")
                 }
-                .buttonStyle(.borderless)
-                .disabled(offer == nil)
-                .accessibilityIdentifier("sync.showTypedCode")
                 Spacer(minLength: Tokens.Spacing.s2)
                 Button("Done") { dismiss() }
                     .buttonStyle(InkBarButtonStyle())
@@ -168,13 +171,22 @@ struct AddDeviceView: View {
                 let left = max(0, offer.expires.timeIntervalSince(context.date))
                 VStack(spacing: Tokens.Spacing.s4) {
                     ZStack {
-                        QRCodeImage(payload: offer.qrPayload)
-                            .opacity(left > 0 ? 1 : 0.15)
-                            .accessibilityLabel(Text("Pairing code to scan"))
-                            .accessibilityIdentifier("sync.qrCode")
+                        if showsWords {
+                            PairingWords(words: offer.words)
+                                .opacity(left > 0 ? 1 : 0.15)
+                                .transition(.inkFade)
+                        } else {
+                            QRCodeImage(payload: offer.qrPayload)
+                                .opacity(left > 0 ? 1 : 0.15)
+                                .accessibilityLabel(Text("Pairing code to scan"))
+                                .accessibilityIdentifier("sync.qrCode")
+                                .transition(.inkFade)
+                        }
                         if left > 0 {
-                            QRMark()
-                                .frame(width: 48, height: 48)
+                            if !showsWords {
+                                QRMark()
+                                    .frame(width: 48, height: 48)
+                            }
                         } else {
                             Button {
                                 Task { await refresh() }
@@ -186,16 +198,18 @@ struct AddDeviceView: View {
                     }
                     .frame(width: 220, height: 220)
                     .padding(Tokens.Spacing.s4)
-                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(Color.white))
+                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(showsWords ? colors.surfaceRaised : Color.white))
                     .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
                     .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
 
                     if left > 0 {
                         HStack(spacing: Tokens.Spacing.s3) {
                             CountdownRing(left: left, total: PairingCountdown.lifetime)
-                            Text(request == nil
-                                 ? LocalizedStringKey("Works once, for the next 5 minutes · waiting for a scan…")
-                                 : LocalizedStringKey("Works once, for the next 5 minutes"))
+                            Text(request != nil
+                                 ? LocalizedStringKey("Works once, for the next 5 minutes")
+                                 : showsWords
+                                 ? LocalizedStringKey("Works once, for the next 5 minutes · waiting for the words…")
+                                 : LocalizedStringKey("Works once, for the next 5 minutes · waiting for a scan…"))
                                 .font(.footnote)
                                 .foregroundStyle(colors.onSurfaceMuted)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -208,8 +222,8 @@ struct AddDeviceView: View {
                             .foregroundStyle(colors.danger)
                     }
 
-                    if showsCode {
-                        typedCode(offer.code, valid: left > 0)
+                    if showsWords {
+                        wordsNote
                     }
                 }
             }
@@ -227,16 +241,15 @@ struct AddDeviceView: View {
         }
     }
 
-    private func typedCode(_ code: String, valid: Bool) -> some View {
+    /// Under the six words: what they are for, and the server address the
+    /// new device types with them (the words do not carry it).
+    private var wordsNote: some View {
         VStack(spacing: Tokens.Spacing.s2) {
-            Text(verbatim: code)
-                .font(.system(.body, design: .monospaced).weight(.medium))
+            Text("For a tablet without a camera: type these words on the new device. They work once, for 5 minutes.")
+                .font(.footnote)
+                .foregroundStyle(colors.onSurface)
                 .multilineTextAlignment(.center)
-                .textSelection(.enabled)
-                .foregroundStyle(valid ? colors.onSurface : colors.onSurfaceMuted)
-                .environment(\.layoutDirection, .leftToRight)
-                .accessibilityIdentifier("sync.typedCode")
-            Text("Type it on the new device under Join a library, together with this server's address.")
+            Text("Type this server address with them:")
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .multilineTextAlignment(.center)
@@ -265,7 +278,11 @@ struct AddDeviceView: View {
                 .foregroundStyle(colors.onSurfaceMuted)
             PairingStep(number: 1, title: "Open Inkstead on the new tablet", detail: "iPad, Android or Huawei. A phone works too.")
             PairingStep(number: 2, title: "Tap “Join a library from another device”", detail: "In Settings › Sync and devices, or From another device on its welcome screen.")
-            PairingStep(number: 3, title: "Point the camera at this code", detail: "Then check that both screens show the same six digits.")
+            if showsWords {
+                PairingStep(number: 3, title: "Type these six words on it", detail: "Under Can't scan? Enter six words. Then check that both screens show the same six digits.")
+            } else {
+                PairingStep(number: 3, title: "Point the camera at this code", detail: "Then check that both screens show the same six digits.")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -280,7 +297,7 @@ struct AddDeviceView: View {
                 if !answersOnly {
                     progressLine(Text("Code shown"), done: true)
                 }
-                progressLine(Text(verbatim: L10n.tr("\(request.deviceName) scanned it")), done: true)
+                progressLine(Text(verbatim: showsWords ? L10n.tr("\(request.deviceName) typed the words") : L10n.tr("\(request.deviceName) scanned it")), done: true)
                 progressLine(Text("Waiting for you to confirm"), done: false)
             }
 
@@ -605,6 +622,51 @@ struct PairingStep: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityValue(isDone ? Text("Done") : Text(verbatim: ""))
+    }
+}
+
+/// The six words of a pairing offer (flow 7 Pair A3), numbered in two
+/// columns and always left to right, as the new device asks for them.
+struct PairingWords: View {
+    let words: [String]
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Grid(horizontalSpacing: Tokens.Spacing.s2, verticalSpacing: Tokens.Spacing.s2) {
+            ForEach(0..<3, id: \.self) { row in
+                GridRow {
+                    ForEach(0..<2, id: \.self) { column in
+                        let index = column * 3 + row
+                        if index < words.count {
+                            tile(number: index + 1, word: words[index])
+                        }
+                    }
+                }
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Six words"))
+        .accessibilityValue(Text(verbatim: words.enumerated().map { "\($0.offset + 1) \($0.element)" }.joined(separator: ", ")))
+        .accessibilityIdentifier("sync.words")
+    }
+
+    private func tile(number: Int, word: String) -> some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            Text(verbatim: "\(number)")
+                .font(.caption.monospacedDigit().weight(.semibold))
+                .foregroundStyle(colors.onSurfaceMuted)
+                .frame(width: 14, alignment: .trailing)
+            Text(verbatim: word)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Tokens.Spacing.s2)
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
     }
 }
 

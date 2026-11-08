@@ -993,10 +993,6 @@
       "value": "رمز جديد"
     },
     {
-      "name": "pair_typed_code",
-      "value": "لا يمكنك المسح؟ اكتب هذا الرمز"
-    },
-    {
       "name": "pair_failed",
       "value": "تعذّر إنشاء رمز الإقران: %s"
     },
@@ -1030,11 +1026,7 @@
     },
     {
       "name": "join_type",
-      "value": "أو اكتب الرمز"
-    },
-    {
-      "name": "join_code_placeholder",
-      "value": "الرمز من الجهاز اللوحي الآخر"
+      "value": "لا يمكنك المسح؟ أدخل ست كلمات"
     },
     {
       "name": "join_server_label",

@@ -70,6 +70,18 @@ enum CoreBridge {
     /// `path` (SYN-06). `offer` is the QR payload or the typed code. Waits for
     /// the network: call it off the main thread. The join is done once the
     /// other device added this one and `finish` returned.
+    /// Whether `word` is one of the six pairing words (SYN-06 step 10). The
+    /// stub takes any word of 3 to 5 letters.
+    static func isPairingWord(_ word: String) -> Bool {
+        let trimmed = word.trimmingCharacters(in: .whitespacesAndNewlines)
+        #if canImport(InksteadCore)
+        return InksteadCore.isPairingWord(word: trimmed)
+        #else
+        let letters = trimmed.filter(\.isLetter)
+        return (3...5).contains(letters.count) && letters.count == trimmed.filter { $0 != "-" }.count
+        #endif
+    }
+
     static func startJoin(offer: String, serverURL: String?, path: String, deviceName: String) throws -> PendingJoin {
         #if canImport(InksteadCore)
         let pending = try CoreSync.startJoin(
@@ -78,7 +90,7 @@ enum CoreBridge {
         )
         return RegisteringJoin(pending, path: path)
         #else
-        return StubLibraryBackend.startJoin(serverURL: serverURL, deviceName: deviceName, platform: SyncIdentity.platform)
+        return try StubLibraryBackend.startJoin(offer: offer, serverURL: serverURL, deviceName: deviceName, platform: SyncIdentity.platform)
         #endif
     }
 

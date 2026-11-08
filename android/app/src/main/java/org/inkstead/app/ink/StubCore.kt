@@ -57,6 +57,11 @@ class StubCore(
     override fun startJoin(offer: String, serverUrl: String?, targetDir: String, appDataDir: String, deviceName: String, platform: String): PendingJoin {
         require(offer.isNotBlank()) { "This code is no longer valid. Show a new code on your other device." }
         require(deviceName.isNotBlank()) { "Give this device a name." }
+        val typed = org.inkstead.app.library.SyncText.splitWords(offer)
+        val shown = StubSync.lastOfferWords
+        require(org.inkstead.app.library.SyncText.isQrPayload(offer) || typed.size != 6 || shown.isEmpty() || typed == shown) {
+            StubSync.WRONG_WORDS
+        }
         val server = serverUrl ?: org.inkstead.app.library.SyncText.serverOf(offer) ?: "https://stub.invalid"
         return StubPendingJoin(StubSync.randomDigits(6), joinDelayMs) { newSyncingLibrary(targetDir, server, deviceName.trim(), platform) }
     }

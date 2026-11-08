@@ -441,6 +441,30 @@ Channel key: `crypto_kdf_derive_from_key(32, subkey_id = 1, context = "inkpair1"
    `PairAccept { person_id, server_url, keys, extra }`. On cancel it sends `PairReject`.
 4. The joiner authenticates on `/v1/sync` with its own key and subscribes from seq 0.
 
+### 7.4 Six words (client side)
+
+The same offer also carries six words (SYN-06 step 10) from the EFF short word list (CC BY 3.0 US, kept in the
+core as `sync/eff_short_wordlist_1.txt`). Words are matched on their lowercase letters, so the list's `yo-yo` and
+`yoyo` are one word (shown as `yoyo`): 1,295 words in list order, six of them 62 bits. Let `w[0..6]` be their
+indices in that deduplicated list. Numbering, punctuation and case do not matter.
+
+- Slots. Try `t` (0, 1, 2) uses `pair_id = BLAKE3-derive-key("inkstead pair words id v1", u16be(w[0]) ‖
+  u16be(w[1]) ‖ u8(t))[0..16]`. Only the first two words reach the server. The offerer opens slot 0; whenever a
+  try ends without a `PairRequest` it opens the next one; after three tries it gives up ("Wrong words were typed
+  too often"). The joiner probes slots 0, 1, 2 (up to three rounds, 750 ms apart) and takes the first that
+  accepts it.
+- Exchange. SPAKE2 over Ed25519 (`spake2` crate, RustCrypto) with password `"inkstead pair words v1:" ‖
+  u16be(w[0..6])`, identity A `"inkstead offer " ‖ pair_id` (offerer) and B `"inkstead join " ‖ pair_id`. Frames
+  are plain binary: the joiner sends `"ikw1" ‖ msg_B(33)`; the offerer answers `"ikw1" ‖ msg_A(33) ‖
+  tag(16)`.
+- Secret. `secret = BLAKE3-derive-key("inkstead pair words secret v1", K ‖ pair_id)`, with `K` the SPAKE2 key, and
+  `tag = BLAKE3-keyed(secret, "inkstead pair words offer")[0..16]`. A joiner whose tag does not match typed
+  other words; it closes the slot and says so. Otherwise it continues exactly as in [7.3](#73-channel-client-side)
+  with this `secret`: same channel key, frames and 6-digit code.
+
+Neither the server nor anyone reading the frames can test words offline; each guess costs one of the offer's three
+tries, within its 5 minutes. A library without a server has no relay to meet on, so its offer has no words.
+
 ## 8. Recovery
 
 The client derives `rid` and the recovery key from the recovery code (SYN-08) and stores the encrypted bundle with
@@ -545,8 +569,8 @@ Differences from [08-sync.md](spec/08-sync.md), by the server track:
 3. **Additions to the API.** `GET /v1/persons/{pid}/devices`, `GET /v1/spaces/{sid}`, keybox listing and a batch
    keybox `PUT`, `DELETE /v1/recovery/{rid}`, identity-key tokens (needed for recovery before a device is
    registered), and the `role` query parameter on `/v1/pair/{pairId}`.
-4. **Typed pairing code.** 8 groups of 4 characters (160 bits) instead of a 6-word `spake2` code, as decided in
-   the app contract. With 160 bits a PAKE is not needed.
+4. **Typed pairing code.** Besides the six `spake2` words ([7.4](#74-six-words-client-side)) an offer keeps the
+   typed code of 8 groups of 4 characters (160 bits, no PAKE needed). Both need the server URL typed with them.
 5. **Auth time.** The signed time and server URL are not enforced by the server (the single-use challenge already
    prevents replay); the server returns its time so the app can warn about a wrong clock.
 6. **Storage and dependencies (M2b).** SQLite only, behind a storage trait so PostgreSQL can follow; blobs in a

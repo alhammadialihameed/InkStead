@@ -23,6 +23,8 @@ struct StubSyncState {
     var request: PairingRequestInfo?
     /// Counts offers, so a late answer to an earlier one is dropped.
     var offerNumber = 0
+    /// The words of the latest offer; a join with other words is refused.
+    var offerWords: [String] = []
     /// How long after an offer the made-up device answers; nil never.
     var requestDelay: TimeInterval? = 2
     // Same Wi-Fi and own cloud (StubTransports.swift).
@@ -98,8 +100,11 @@ extension StubLibraryBackend {
             let offer = PairingInfo(
                 qrPayload: "inkstead://pair?v=1&s=\(encoded)&p=\(pair)&k=\(secret)&f=\(fingerprint)",
                 code: Self.makeCode(groups: 8),
+                // Over the LAN only the QR code works, as in the core.
+                words: syncState.server == nil ? [] : Self.makeWords(),
                 expiresMs: nowMs() + 5 * 60 * 1000
             )
+            syncState.offerWords = offer.words
             // A new offer replaces the old one, and whoever answered it.
             let hadRequest = syncState.request != nil
             syncState.request = nil
@@ -148,9 +153,19 @@ extension StubLibraryBackend {
     }
 
     /// Joins the stub's one library as this device: the made-up other device
-    /// adds it after `delay` seconds.
-    static func startJoin(serverURL: String?, deviceName: String, platform: String, delay: TimeInterval = 3) -> StubPendingJoin {
-        StubPendingJoin(
+    /// adds it after `delay` seconds. Six typed words must be those of the
+    /// latest offer, when there is one.
+    static func startJoin(
+        offer: String = "", serverURL: String?, deviceName: String, platform: String, delay: TimeInterval = 3
+    ) throws -> StubPendingJoin {
+        let typed = SyncCodes.splitWords(offer)
+        if typed.count == 6, !SyncCodes.isPairingPayload(offer) {
+            let shown = locked { shared.syncState.offerWords }
+            if !shown.isEmpty, typed != shown {
+                throw StubError.invalid(Self.wrongWords)
+            }
+        }
+        return StubPendingJoin(
             library: .shared, serverURL: serverURL ?? "https://sync.example.org",
             deviceName: deviceName, platform: platform, delay: delay
         )
@@ -231,6 +246,16 @@ extension StubLibraryBackend {
     }
 
     /// Groups of four Crockford base32 characters, like the core's codes.
+    /// The core's sentence for words that do not match.
+    static let wrongWords = "These words do not match. Check them on your other device and try again."
+
+    /// Six words like the core's (all from its list).
+    static func makeWords() -> [String] {
+        let list = ["acid", "bacon", "cider", "donut", "elbow", "fable", "gecko", "hula", "icing", "jolly",
+                    "kiwi", "lunar", "mango", "oasis", "quiet", "seven", "tulip", "oval", "yoyo", "zoom"]
+        return (0..<6).map { _ in list.randomElement() ?? "acid" }
+    }
+
     static func makeCode(groups: Int) -> String {
         let alphabet = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
         return (0..<groups).map { _ in

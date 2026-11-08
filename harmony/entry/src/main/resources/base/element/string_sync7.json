@@ -99,6 +99,50 @@
     {
       "name": "join_step3_body",
       "value": "Both screens show the same code. Tap Add on the other tablet."
+    },
+    {
+      "name": "pair_cant_scan",
+      "value": "Can't scan? Use six words instead"
+    },
+    {
+      "name": "pair_show_qr",
+      "value": "Show the QR code"
+    },
+    {
+      "name": "pair_words_note",
+      "value": "For a tablet without a camera: type these words on the new device. They work once, for 5 minutes."
+    },
+    {
+      "name": "pair_words_server",
+      "value": "Type this server address with them: %s"
+    },
+    {
+      "name": "pair_words_description",
+      "value": "Six words: %s"
+    },
+    {
+      "name": "pair_step3_words",
+      "value": "Type these six words on it"
+    },
+    {
+      "name": "pair_step3_words_body",
+      "value": "Under Can't scan? Enter six words. Then check that both screens show the same six digits."
+    },
+    {
+      "name": "pair_typed_words",
+      "value": "%s typed the words"
+    },
+    {
+      "name": "join_words_hint",
+      "value": "On your other tablet, tap Use six words under the code. Type them here in the same order."
+    },
+    {
+      "name": "join_word_label",
+      "value": "Word %d"
+    },
+    {
+      "name": "pair_works_once_words",
+      "value": "Works once, for the next 5 minutes · waiting for the words…"
     }
   ]
 }

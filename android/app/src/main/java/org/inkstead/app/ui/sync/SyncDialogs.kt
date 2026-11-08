@@ -4,18 +4,16 @@ package org.inkstead.app.ui.sync
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.IconButton
-import androidx.compose.ui.semantics.heading
-import org.inkstead.app.library.SyncTiming
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,12 +25,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,16 +48,21 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import java.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.inkstead.app.BuildConfig
@@ -70,10 +75,10 @@ import org.inkstead.app.library.PairingOffer
 import org.inkstead.app.library.PairingRequest
 import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.SyncText
+import org.inkstead.app.library.SyncTiming
 import org.inkstead.app.sync.DeviceAuth
 import org.inkstead.app.sync.QrCodes
 import org.inkstead.app.ui.isolate
-import java.time.Instant
 
 /** A QR code drawn module by module: black on white with a quiet zone, in every theme. */
 @Composable
@@ -143,7 +148,7 @@ private fun DialogCard(onDismiss: () -> Unit, wide: Boolean = false, content: @C
 private enum class Answer { None, Sending, Added, TurnedAway }
 
 /**
- * "Add a device" (SYN-06): the QR code and, for a device without a camera, the typed code.
+ * "Add a device" (SYN-06): the QR code and, for a device without a camera, six words (step 10).
  * Valid for five minutes and once. When a new device answers, it asks "Add <name>?" with the
  * code both screens show; the device is added only after Add. Closes by itself when the new
  * device has joined. Closing it while a device waits turns that device away.
@@ -155,7 +160,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
     var offer by remember { mutableStateOf<PairingOffer?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    var showCode by remember { mutableStateOf(false) }
+    var showWords by remember { mutableStateOf(false) }
     // The request the user answered; the core forgets it once it has the answer.
     var answered by remember { mutableStateOf<PairingRequest?>(null) }
     var answer by remember { mutableStateOf(Answer.None) }
@@ -239,20 +244,28 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                                     Spacer(Modifier.height(Spacing.s3))
                                     Button(onClick = { attempt++ }) { Text(stringResource(R.string.pair_new_code)) }
                                 }
-                                showCode -> {
-                                    CodeText(o.code)
+                                showWords && o.words.isNotEmpty() -> {
+                                    PairingWords(o.words, Modifier.fillMaxWidth().widthIn(max = 300.dp))
                                     Spacer(Modifier.height(Spacing.s3))
                                     Text(
-                                        stringResource(R.string.pair_type_this, "\u2066${repository.syncStatus.server.orEmpty()}\u2069"),
+                                        stringResource(R.string.pair_words_note),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ink.onSurface,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Spacer(Modifier.height(Spacing.s1))
+                                    Text(
+                                        stringResource(R.string.pair_words_server, "\u2066${repository.syncStatus.server.orEmpty()}\u2069"),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = ink.onSurfaceMuted,
                                         textAlign = TextAlign.Center,
+                                        modifier = Modifier.testTag("pairWordsServer"),
                                     )
                                 }
                                 else -> QrCard(o.qrPayload, Modifier.fillMaxWidth().widthIn(max = 260.dp))
                             }
                             if (o != null && secondsLeft > 0) {
-                                if (request != null) {
+                                if (request != null && !showWords) {
                                     Spacer(Modifier.height(Spacing.s3))
                                     Text(stringResource(R.string.pair_scan_with_new), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
                                 }
@@ -263,7 +276,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                                         if (request != null) {
                                             stringResource(R.string.pair_single_use, "\u2066${SyncText.countdown(secondsLeft)}\u2069")
                                         } else {
-                                            stringResource(R.string.pair_works_once)
+                                            stringResource(if (showWords) R.string.pair_works_once_words else R.string.pair_works_once)
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = ink.onSurfaceMuted,
@@ -276,7 +289,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                     val side: @Composable (Modifier) -> Unit = { m ->
                         Column(m) {
                             if (request != null) {
-                                PairChecklist(request.deviceName)
+                                PairChecklist(request.deviceName, typedWords = showWords)
                                 Spacer(Modifier.height(Spacing.s3))
                                 PairingRequestBody(
                                     request = request,
@@ -292,7 +305,11 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                                 Spacer(Modifier.height(Spacing.s4))
                                 Step(1, stringResource(R.string.pair_step1), stringResource(R.string.pair_step1_detail))
                                 Step(2, stringResource(R.string.pair_step2), stringResource(R.string.pair_step2_detail))
-                                Step(3, stringResource(R.string.pair_step3), stringResource(R.string.pair_step3_detail))
+                                if (showWords) {
+                                    Step(3, stringResource(R.string.pair_step3_words), stringResource(R.string.pair_step3_words_detail))
+                                } else {
+                                    Step(3, stringResource(R.string.pair_step3), stringResource(R.string.pair_step3_detail))
+                                }
                             }
                         }
                     }
@@ -312,15 +329,47 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s2),
                 ) {
-                    if (offer != null && request == null) {
-                        TextButton(onClick = { showCode = !showCode }, modifier = Modifier.testTag("pairToggle")) {
-                            Icon(painterResource(if (showCode) R.drawable.ic_qr else R.drawable.ic_kb_keyboard), contentDescription = null, modifier = Modifier.size(16.dp))
+                    // Over the LAN only the QR code works: no words there.
+                    if (offer?.words?.isNotEmpty() == true && request == null) {
+                        TextButton(onClick = { showWords = !showWords }, modifier = Modifier.testTag("pairToggle")) {
+                            Icon(painterResource(if (showWords) R.drawable.ic_qr else R.drawable.ic_kb_keyboard), contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(Spacing.s2))
-                            Text(stringResource(if (showCode) R.string.pair_show_qr else R.string.pair_cant_scan))
+                            Text(stringResource(if (showWords) R.string.pair_show_qr else R.string.pair_cant_scan))
                         }
                     }
                     Spacer(Modifier.weight(1f))
                     OutlinedButton(onClick = ::close, modifier = Modifier.testTag("pairDone")) { Text(stringResource(R.string.done)) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The six words of an offer (flow 7 Pair A3), numbered in two columns and always left to right,
+ * in the order the new device asks for them.
+ */
+@Composable
+private fun PairingWords(words: List<String>, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val description = stringResource(R.string.pair_words_description, words.withIndex().joinToString(", ") { "${it.index + 1} ${it.value}" })
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+            modifier = modifier.testTag("pairWords").clearAndSetSemantics { contentDescription = description },
+        ) {
+            for (column in 0 until 2) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                    for (row in 0 until 3) {
+                        val index = column * 3 + row
+                        val word = words.getOrNull(index) ?: continue
+                        Surface(color = ink.surfaceSunken, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 52.dp).padding(horizontal = Spacing.s3)) {
+                                Text("${index + 1}", style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.width(16.dp))
+                                Text(word, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 1)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -373,9 +422,9 @@ private fun CountdownRing(secondsLeft: Long) {
 
 /** Pair A2: what has happened so far, ticked, and what waits for the user. */
 @Composable
-private fun PairChecklist(deviceName: String) {
+private fun PairChecklist(deviceName: String, typedWords: Boolean = false) {
     CheckLine(stringResource(R.string.pair_code_shown), done = true)
-    CheckLine(stringResource(R.string.pair_scanned, isolate(deviceName)), done = true)
+    CheckLine(stringResource(if (typedWords) R.string.pair_typed_words else R.string.pair_scanned, isolate(deviceName)), done = true)
     CheckLine(stringResource(R.string.pair_waiting_confirm), done = false)
 }
 

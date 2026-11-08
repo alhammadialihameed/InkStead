@@ -12,6 +12,12 @@ object SyncErrors {
         /** The pairing code expired, was used, or never existed (SYN-06). */
         CodeExpired,
 
+        /** Six words that are not the other device's (SYN-06 step 10). */
+        WrongWords,
+
+        /** No device shows these six words (the first two are off, or the tries ran out). */
+        NoSuchWords,
+
         /** Anything else: show [clean] text. */
         Other,
     }
@@ -20,6 +26,8 @@ object SyncErrors {
         val m = message?.lowercase() ?: return Kind.Other
         return when {
             "no longer valid" in m -> Kind.CodeExpired
+            "words do not match" in m -> Kind.WrongWords
+            "no device shows these words" in m -> Kind.NoSuchWords
             else -> Kind.Other
         }
     }

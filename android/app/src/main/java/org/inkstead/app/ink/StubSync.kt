@@ -120,7 +120,10 @@ class StubSync(
                 "&f=" + randomCode(2).replace("-", "")
             // A new offer replaces the old one, and with it a device still waiting on it.
             request = null
-            PairingOffer(qrPayload = payload, code = randomCode(8), expiresMs = clock() + PAIRING_LIFETIME_MS) to ++offerRound
+            // Over the LAN only the QR code works, as in the core.
+            val words = if (server.isEmpty()) emptyList() else randomWords()
+            lastOfferWords = words
+            PairingOffer(qrPayload = payload, code = randomCode(8), expiresMs = clock() + PAIRING_LIFETIME_MS, words = words) to ++offerRound
         }
         schedule(pairingDelayMs) { answerOffer(round) }
         return offer
@@ -304,6 +307,21 @@ class StubSync(
          */
         @Volatile
         var pairingDelayMs = PAIRING_DELAY_MS
+
+        /** The words of the latest offer; the stub's join refuses other words. */
+        @Volatile
+        var lastOfferWords: List<String> = emptyList()
+
+        /** The core's sentence for words that do not match. */
+        const val WRONG_WORDS = "These words do not match. Check them on your other device and try again."
+
+        private val WORDS = listOf(
+            "acid", "bacon", "cider", "donut", "elbow", "fable", "gecko", "hula", "icing", "jolly",
+            "kiwi", "lunar", "mango", "oasis", "quiet", "seven", "tulip", "oval", "yoyo", "zoom",
+        )
+
+        /** Six words like the core's (all from its list). */
+        fun randomWords(): List<String> = List(6) { WORDS[random.nextInt(WORDS.size)] }
 
         /** The name of the made-up new device. */
         const val STUB_NEW_DEVICE = "Galaxy Tab S9"

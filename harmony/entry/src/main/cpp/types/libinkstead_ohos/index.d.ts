@@ -406,6 +406,8 @@ export interface PairingOffer {
   qrPayload: string;
   /** The typed code for devices without a camera (SYN-06). */
   code: string;
+  /** Six words for a device without a camera (SYN-06 step 10), in order; empty without a server. */
+  words: string[];
   expiresMs: number;
 }
 
@@ -700,8 +702,11 @@ export interface CloudFolderStatus {
   /** Items that changed outside and wait to settle. */
   waiting: string[];
 }
+/** Whether `word` is one of the six-word pairing words, to check a field while it is typed. */
+export const isPairingWord: (word: string) => boolean;
 /**
- * New device: starts joining with a QR payload or the typed code (with `serverUrl`). The device
+ * New device: starts joining with a QR payload, the typed code or the six words (with `serverUrl`);
+ * wrong words reject with a message saying so. The device
  * keys go to `appDataDir`, as with openLibraryWith. Resolves once this device's keys are sent;
  * the other device then has to add it (JoinPending.finish).
  */

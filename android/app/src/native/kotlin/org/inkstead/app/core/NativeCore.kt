@@ -62,6 +62,7 @@ import org.inkstead.core.openLibrary as ffiOpenLibrary
 import org.inkstead.core.openLibraryAsDevice as ffiOpenLibraryAsDevice
 import org.inkstead.core.openLibraryWith as ffiOpenLibraryWith
 import org.inkstead.core.recoverLibrary as ffiRecoverLibrary
+import org.inkstead.core.isPairingWord as ffiIsPairingWord
 import org.inkstead.core.startJoin as ffiStartJoin
 import org.inkstead.core.startJoinFromCloud as ffiStartJoinFromCloud
 import org.inkstead.core.strokeOutline as ffiStrokeOutline
@@ -117,6 +118,8 @@ object NativeCore : InkCore {
 
     override fun openLibraryWith(path: String, appDataDir: String, deviceId: String?): InkLibraryHandle =
         NativeLibrary(ffiOpenLibraryWith(path, appDataDir, deviceId ?: ffiNewDeviceId()))
+
+    override fun isPairingWord(word: String): Boolean = ffiIsPairingWord(word.trim())
 
     override fun startJoin(
         offer: String,
@@ -606,7 +609,7 @@ private fun FfiDeviceInfo.toApp() = DeviceInfo(
     thisDevice = thisDevice,
 )
 
-private fun FfiPairingOffer.toApp() = PairingOffer(qrPayload = qrPayload, code = code, expiresMs = expiresMs)
+private fun FfiPairingOffer.toApp() = PairingOffer(qrPayload = qrPayload, code = code, expiresMs = expiresMs, words = words)
 
 private fun FfiPairingRequest.toApp() = PairingRequest(deviceName = deviceName, platform = platform, confirmCode = confirmCode)
 

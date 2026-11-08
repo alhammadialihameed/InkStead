@@ -726,7 +726,7 @@ extension CoreLibraryBackend {
 
     func pairingOffer() throws -> PairingInfo {
         let offer = try library.pairingOffer()
-        return PairingInfo(qrPayload: offer.qrPayload, code: offer.code, expiresMs: offer.expiresMs)
+        return PairingInfo(qrPayload: offer.qrPayload, code: offer.code, words: offer.words, expiresMs: offer.expiresMs)
     }
 
     func pairingRequest() -> PairingRequestInfo? {

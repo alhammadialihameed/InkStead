@@ -32,6 +32,7 @@ pub(crate) mod roster;
 pub(crate) mod store;
 pub(crate) mod trace;
 pub(crate) mod transport;
+pub(crate) mod words;
 
 pub use authors::{AuthorSpan, StrokeAuthor};
 pub use collab::{
@@ -41,6 +42,7 @@ pub use collab::{
 pub use follow::FollowTarget;
 pub use mount::{Mount, MountKind, resolve_mount};
 pub use presence::{CursorRange, LiveStroke, PagePoint, PageRect, Peer};
+pub use words::is_pairing_word;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -111,6 +113,10 @@ pub struct PairingOffer {
     pub qr_payload: String,
     /// The typed code: 8 groups of 4 characters.
     pub code: String,
+    /// Six words for a device without a camera (SYN-06 step 10), shown in
+    /// this order; empty where the library has no server (over the LAN
+    /// only the QR code works).
+    pub words: Vec<String>,
     pub expires_ms: i64,
 }
 
@@ -934,8 +940,10 @@ enum Joined {
 }
 
 /// Starts joining a library from another device (SYN-06), with the QR
-/// payload or the typed code (then `server_url` is needed). Sends this
-/// device's keys and returns the code to compare; see [`JoinPending`].
+/// payload, the typed code or the six words (then `server_url` is
+/// needed). Sends this device's keys and returns the code to compare; see
+/// [`JoinPending`]. Wrong words fail with a message saying so; the person
+/// can type them again while the other device has tries left.
 /// Waits for the network: call it off the main thread.
 pub fn start_join(
     offer: &str,
@@ -967,6 +975,15 @@ pub fn start_join(
             name,
             platform,
         ))?)
+    } else if let Some(words) = &parsed.words {
+        Joining::Server(Box::new(runtime().block_on(pairing::start_join_words(
+            words,
+            &parsed.server_url,
+            &device,
+            &boxes,
+            name,
+            platform,
+        ))?))
     } else {
         Joining::Server(Box::new(runtime().block_on(pairing::start_join(
             &parsed, &device, &boxes, name, platform,

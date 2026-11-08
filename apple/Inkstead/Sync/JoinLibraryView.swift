@@ -6,7 +6,8 @@ import UIKit
 /// "Pair with your other tablet" (SYN-06, flow 7) on the new device: the
 /// camera frame on one side, "Set up this tablet" and the three steps that
 /// tick as they happen on the other. Without a camera, or after "Can't
-/// scan?", the code from Add a device is typed with the server address.
+/// scan?", the six words from Add a device are typed with the server
+/// address (SYN-06 step 10).
 /// Once the code is read, the six digits to compare show under the steps.
 struct JoinLibraryView: View {
     @Environment(LibraryStore.self) private var store
@@ -14,7 +15,7 @@ struct JoinLibraryView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var typing = !CameraAccess.hasCamera
-    @State private var typedCode = ""
+    @State private var words = Array(repeating: "", count: 6)
     @State private var server = ""
     @State private var scanned: String?
     @State private var deviceName = SyncIdentity.deviceName
@@ -22,12 +23,13 @@ struct JoinLibraryView: View {
     @State private var width: CGFloat = 0
     @FocusState private var focus: Field?
 
-    private enum Field { case code, server, name }
+    private enum Field: Hashable { case word(Int), server, name }
 
     private var typedServerURL: String { SyncCodes.serverURL(server) }
     private var trimmedName: String { deviceName.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canJoinTyped: Bool {
-        SyncCodes.looksComplete(typedCode) && SyncCodes.isValidServerURL(typedServerURL) && !trimmedName.isEmpty && !flow.isRunning
+        words.allSatisfy(CoreBridge.isPairingWord) && SyncCodes.isValidServerURL(typedServerURL)
+            && !trimmedName.isEmpty && !flow.isRunning
     }
     private var isWide: Bool { width >= 700 && !typeSize.isAccessibilitySize }
     /// The other device has the request and shows the same digits.
@@ -107,8 +109,8 @@ struct JoinLibraryView: View {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
                 PairingStep(number: 1, title: "On your other tablet, open Settings › Sync and devices",
                             detail: "Tap Add a device. A code appears there.", isDone: true)
-                PairingStep(number: 2, title: typing ? "Type the code from your other tablet" : "Point this camera at the code",
-                            detail: typing ? "With the server address shown under it." : "Hold the tablets about 30 cm apart.",
+                PairingStep(number: 2, title: typing ? "Type the six words from your other tablet" : "Point this camera at the code",
+                            detail: typing ? "With the server address shown under them." : "Hold the tablets about 30 cm apart.",
                             isDone: waitingCode != nil, isCurrent: waitingCode == nil)
                 PairingStep(number: 3, title: "Check the six digits",
                             detail: "Both screens show the same code. Tap Add on the other tablet.",
@@ -210,28 +212,23 @@ struct JoinLibraryView: View {
         .allowsHitTesting(false)
     }
 
+    /// Pair A3 on the new device: six numbered fields in the order the other
+    /// device shows them, then the server address.
     private var typedForm: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-            Text("On your other device, tap Can't scan under the code. Type the code here, with the server address shown there.")
+            Text("On your other tablet, tap Use six words under the code. Type them here in the same order.")
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
-                Text("Code")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(colors.onSurfaceMuted)
-                TextField(text: $typedCode, prompt: Text(verbatim: "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"), axis: .vertical) {
-                    Text("Code")
+                .fixedSize(horizontal: false, vertical: true)
+            Grid(horizontalSpacing: Tokens.Spacing.s3, verticalSpacing: Tokens.Spacing.s3) {
+                ForEach(0..<3, id: \.self) { row in
+                    GridRow {
+                        wordField(row)
+                        wordField(row + 3)
+                    }
                 }
-                .font(.system(.body, design: .monospaced))
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled()
-                .environment(\.layoutDirection, .leftToRight)
-                .focused($focus, equals: .code)
-                .lineLimit(2...4)
-                .padding(Tokens.Spacing.s3)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
-                .accessibilityIdentifier("sync.typedCodeField")
             }
+            .environment(\.layoutDirection, .leftToRight)
             VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
                 Text("Server address")
                     .font(.caption.weight(.semibold))
@@ -245,25 +242,68 @@ struct JoinLibraryView: View {
                 .autocorrectionDisabled()
                 .environment(\.layoutDirection, .leftToRight)
                 .focused($focus, equals: .server)
+                .submitLabel(.go)
+                .onSubmit { if canJoinTyped { pair() } }
                 .padding(Tokens.Spacing.s3)
                 .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
                 .accessibilityIdentifier("sync.joinServer")
             }
-            Button {
-                focus = nil
-                let code = SyncCodes.cleaned(typedCode)
-                // A pasted QR payload carries its own server.
-                let serverURL = SyncCodes.isPairingPayload(code) ? nil : typedServerURL
-                flow.request(.pairing(offer: code, serverURL: serverURL, deviceName: trimmedName), store: store)
-            } label: {
+            Button { pair() } label: {
                 Text("Pair")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.inkProminent)
             .controlSize(.large)
-            .disabled(!(canJoinTyped || (SyncCodes.isPairingPayload(typedCode) && !trimmedName.isEmpty && !flow.isRunning)))
+            .disabled(!canJoinTyped)
             .accessibilityIdentifier("sync.pair")
         }
+    }
+
+    /// One numbered word. Pasting or typing several words fills the next
+    /// fields too; space and return move on.
+    private func wordField(_ index: Int) -> some View {
+        let word = words[index]
+        let isWrong = !word.isEmpty && focus != .word(index) && !CoreBridge.isPairingWord(word)
+        return HStack(spacing: Tokens.Spacing.s2) {
+            Text(verbatim: "\(index + 1)")
+                .font(.caption.monospacedDigit().weight(.semibold))
+                .foregroundStyle(colors.onSurfaceMuted)
+                .frame(width: 14, alignment: .trailing)
+                .accessibilityHidden(true)
+            TextField(text: Binding(get: { words[index] }, set: { setWord($0, at: index) })) {
+                Text(verbatim: L10n.tr("Word \(index + 1)"))
+            }
+            .font(.title3.weight(.medium))
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .focused($focus, equals: .word(index))
+            .submitLabel(index < 5 ? .next : .done)
+            .onSubmit { focus = index < 5 ? .word(index + 1) : .server }
+            .accessibilityIdentifier("sync.word.\(index + 1)")
+        }
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .frame(minHeight: 48)
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
+        .overlay(
+            RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                .strokeBorder(isWrong ? colors.danger : .clear, lineWidth: 1.5)
+        )
+        .accessibilityValue(isWrong ? Text("Not one of the words") : Text(verbatim: word))
+    }
+
+    private func setWord(_ value: String, at index: Int) {
+        let (typed, next) = SyncCodes.typeWord(words, at: index, typed: value)
+        words = typed
+        // Several words at once: on to the field after them.
+        if let next { focus = next < words.count ? .word(next) : .server }
+    }
+
+    private func pair() {
+        focus = nil
+        flow.request(
+            .pairing(offer: SyncCodes.joinedWords(words), serverURL: typedServerURL, deviceName: trimmedName),
+            store: store
+        )
     }
 
     @ViewBuilder
@@ -275,7 +315,7 @@ struct JoinLibraryView: View {
                     scanned = nil
                 }
             } label: {
-                Label(typing ? LocalizedStringKey("Scan the code instead") : LocalizedStringKey("Can't scan? Enter the code"),
+                Label(typing ? LocalizedStringKey("Scan the code instead") : LocalizedStringKey("Can't scan? Enter six words"),
                       systemImage: typing ? "qrcode.viewfinder" : "key")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.accent)

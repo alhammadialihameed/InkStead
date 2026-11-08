@@ -239,7 +239,7 @@ Sync and devices page with sync on. A way or option this build cannot offer stay
 | Area | Was | Now |
 |---|---|---|
 | First run, Step 3 of 3 (flow 7, Choose A4) | "Sync your notes?" with Set up sync and Later. | "Choose how to sync" with Not now at the top: the four ways inline with their speed and price, the promise line, and one button that names the choice ("Continue with …", "Connect a server", "Use same Wi-Fi only"), opening that way in Sync and devices. Inkstead Sync ("Not available yet") and Your own cloud ("Not configured in this build") are dimmed and cannot be picked. |
-| Add a device (flow 7, Pair A1 and A2) | The code with a line of text. | The QR code with the mark in its middle, the five-minute countdown ring ("Works once, for the next 5 minutes · waiting for a scan…"), "Scan this code with your other tablet" and three numbered steps; when a device answers, the request beside the code: the ticks, "… wants to join", the six digits in boxes, "Add …" and "Not mine". |
+| Add a device (flow 7, Pair A1 to A3) | The code with a line of text. | The QR code with the mark in its middle, the five-minute countdown ring ("Works once, for the next 5 minutes · waiting for a scan…"), "Scan this code with your other tablet" and three numbered steps; "Can't scan? Use six words instead" swaps the code for the six numbered words (Pair A3); when a device answers, the request beside the code: the ticks, "… wants to join", the six digits in boxes, "Add …" and "Not mine". |
 | Joining (flow 7) | A scanner and a field. | "Set up this tablet", "Pair with your other tablet", three steps that tick as they happen, the camera frame with "Point at the code on your other tablet" and "The camera is only used to read the code" (iPad and Android; HarmonyOS keeps Scan Kit's own camera screen). |
 | Status popover (flow 7, Status A1) | The sidebar card opened Settings. | The card opens a popover: the state and its line, Sync, Connection and Waiting to send, your devices with last seen, Add device and Sync settings. |
 | Sync and devices, sync on (flow 7) | Status, ways and devices in one list. | The status card ("Your N devices are in step", the last sync, the ways, end-to-end encrypted, Sync now, the devices diagram by platform), Devices (this device first, then by last seen, Revoke, Add a device) and Options with "Tell me when sync stops": one notification after a day offline with unsent changes (off by default on the iPad, which asks for permission; on by default on Android and HarmonyOS, while the app runs). |
@@ -468,8 +468,10 @@ one can take them flow by flow.
   indexing percentage (its reindex runs in one call, `refreshIndex`). The palm guess was not seen on a device
   (simulator and emulator touches are never palm-sized). Opening a folder of new Markdown files blocks the iPad
   for minutes while the core adopts them (seen with 30,000 notes; in the core's open, there before this round).
-- **Sync** (flow 7): "Can't scan? Use six words instead" is a typed code (the core's pairing offer has no word
-  list); Storage in the popover (the core does not report it), and "Last change from …" shows on the status card only, not in the sidebar card or the popover; the
+- **Sync** (flow 7): Six words (Pair A3) come from the core (EFF short word list, `spake2`) on all three apps. Unlike
+  the prototype, the new device asks for the server address under the six fields and the old device shows it under
+  its words, because the words do not carry it; over the same Wi-Fi without a server there are no words, only the
+  QR code (the new device cannot find the old one by words alone). Storage in the popover (the core does not report it), and "Last change from …" shows on the status card only, not in the sidebar card or the popover; the
   options Attachments and audio Wi-Fi only / Always (no network rule for attachments in the core) and Keep
   everything offline (every notebook is already a file on the device); Your own cloud has no provider client ids
   in this build, so it stays dimmed, and the server screens of Own A1–A4 (invites, the server test) are not

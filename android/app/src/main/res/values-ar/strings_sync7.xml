@@ -16,10 +16,12 @@
     <string name="sync_stop_channel">المزامنة</string>
     <string name="sync_stop_title">توقفت المزامنة</string>
     <string name="pair_works_once">يعمل مرة واحدة، خلال الدقائق الخمس القادمة · بانتظار المسح…</string>
+    <string name="pair_works_once_words">يعمل مرة واحدة، خلال الدقائق الخمس القادمة · بانتظار الكلمات…</string>
     <string name="pair_single_use">لمرة واحدة · ينتهي بعد %1$s</string>
     <string name="pair_scan_with_new">امسحه بجهازك اللوحي الجديد</string>
     <string name="pair_code_shown">عُرض الرمز</string>
     <string name="pair_scanned">مسحه %1$s</string>
+    <string name="pair_typed_words">كتب %1$s الكلمات</string>
     <string name="pair_waiting_confirm">بانتظار تأكيدك</string>
     <string name="pair_request_note">لا يُشارَك شيء حتى تضغط إضافة. إن صوّر أحدٌ الرمز فسترى جهازه اللوحي هنا ويمكنك رفضه.</string>
     <string name="pair_step3_detail">ثم تحقّق من أن الشاشتين تعرضان الأرقام الستة نفسها.</string>

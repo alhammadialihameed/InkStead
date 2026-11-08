@@ -16,10 +16,12 @@
     <string name="sync_stop_channel">Sync</string>
     <string name="sync_stop_title">Sync stopped</string>
     <string name="pair_works_once">Works once, for the next 5 minutes · waiting for a scan…</string>
+    <string name="pair_works_once_words">Works once, for the next 5 minutes · waiting for the words…</string>
     <string name="pair_single_use">Single use · expires in %1$s</string>
     <string name="pair_scan_with_new">Scan with your new tablet</string>
     <string name="pair_code_shown">Code shown</string>
     <string name="pair_scanned">%1$s scanned it</string>
+    <string name="pair_typed_words">%1$s typed the words</string>
     <string name="pair_waiting_confirm">Waiting for you to confirm</string>
     <string name="pair_request_note">Nothing is shared until you tap Add. If someone photographs the code, you will see their tablet here and can refuse it.</string>
     <string name="pair_step3_detail">Then check that both screens show the same six digits.</string>

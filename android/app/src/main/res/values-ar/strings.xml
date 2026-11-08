@@ -357,9 +357,13 @@
     <string name="pair_expires">يعمل مرة واحدة، خلال %1$s القادمة</string>
     <string name="pair_expired">لم يعد هذا الرمز صالحًا. أنشئ رمزًا جديدًا.</string>
     <string name="pair_new_code">رمز جديد</string>
-    <string name="pair_cant_scan">لا يمكنك المسح؟ اكتب رمزًا بدلًا من ذلك</string>
+    <string name="pair_cant_scan">لا يمكنك المسح؟ استخدم ست كلمات بدلًا من ذلك</string>
     <string name="pair_show_qr">عرض رمز QR</string>
-    <string name="pair_type_this">اكتب هذا الرمز على الجهاز الجديد. سيطلب أيضًا عنوان الخادم: %1$s</string>
+    <string name="pair_step3_words_detail">ضمن «لا يمكنك المسح؟ أدخل ست كلمات». ثم تأكد من أن الشاشتين تعرضان الأرقام الستة نفسها.</string>
+    <string name="pair_step3_words">اكتب هذه الكلمات الست عليه</string>
+    <string name="pair_words_description">ست كلمات: %1$s</string>
+    <string name="pair_words_server">اكتب عنوان الخادم هذا معها: %1$s</string>
+    <string name="pair_words_note">لجهاز لوحي بلا كاميرا: اكتب هذه الكلمات على الجهاز الجديد. تعمل مرة واحدة لمدة 5 دقائق.</string>
     <string name="pair_qr_description">رمز الاقتران لجهازك الآخر</string>
     <string name="pair_waiting">بانتظار جهازك الآخر…</string>
     <string name="pair_request_title">يريد %1$s الانضمام</string>
@@ -378,9 +382,14 @@
     <string name="join_camera_only">تُستخدم الكاميرا لقراءة الرمز فقط</string>
     <string name="join_camera_denied">لا يستطيع Inkstead استخدام الكاميرا. اسمح بذلك، أو اكتب الرمز بدلًا منه.</string>
     <string name="join_allow_camera">السماح بالكاميرا</string>
-    <string name="join_type_instead">لا يمكنك المسح؟ اكتب الرمز</string>
+    <string name="join_type_instead">لا يمكنك المسح؟ أدخل ست كلمات</string>
     <string name="join_scan_instead">امسح الرمز بدلًا من ذلك</string>
-    <string name="join_code_label">الرمز من جهازك الآخر</string>
+    <string name="join_words_none">لا يعرض أي جهاز هذه الكلمات. تحقّق من أول كلمتين، أو اعرض رمزًا جديدًا على جهازك اللوحي الآخر.</string>
+    <string name="join_words_wrong">هذه الكلمات غير مطابقة. تحقّق منها على جهازك اللوحي الآخر وحاول مجددًا.</string>
+    <string name="join_step2_words_detail">مع عنوان الخادم الظاهر تحتها.</string>
+    <string name="join_step2_words">اكتب الكلمات الست من جهازك اللوحي الآخر</string>
+    <string name="join_word_label">الكلمة %1$d</string>
+    <string name="join_words_hint">على جهازك اللوحي الآخر، اضغط «استخدم ست كلمات» أسفل الرمز. اكتبها هنا بالترتيب نفسه.</string>
     <!-- A pairing code that expired, was used or never existed (same text as iOS). -->
     <string name="join_code_expired">لم يعد هذا الرمز صالحًا. اعرض رمزًا جديدًا.</string>
     <string name="join_button">اقتران</string>

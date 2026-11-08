@@ -49,6 +49,9 @@ interface InkCore {
      */
     fun startJoin(offer: String, serverUrl: String?, targetDir: String, appDataDir: String, deviceName: String, platform: String): PendingJoin
 
+    /** Whether [word] is one of the six pairing words (SYN-06 step 10), to check a field while it is typed. */
+    fun isPairingWord(word: String): Boolean = org.inkstead.app.library.SyncText.looksLikePairingWord(word)
+
     /** Restores the library from the server with the recovery code (SYN-08). Blocks like [startJoin]. */
     fun recoverLibrary(recoveryCode: String, serverUrl: String, targetDir: String, appDataDir: String, deviceName: String, platform: String): InkLibraryHandle
 
