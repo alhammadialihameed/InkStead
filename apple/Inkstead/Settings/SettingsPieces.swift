@@ -86,6 +86,8 @@ enum SettingsRestore {
         case .accessibility:
             DisplaySettings.shared.setIncreaseContrast(false)
             settings.setFlag(SyncedSetting.reduceMotion, false)
+            settings.setFlag(SyncedSetting.announceToolChanges, true)
+            settings.setFlag(SyncedSetting.announceRemoteChanges, true)
             settings.setTextScale(TextScale.default)
             settings.setTapTimeout(.normal)
         default:

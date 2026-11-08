@@ -410,5 +410,6 @@ object InkTokens {
         val swipeAction = Named(300, easeOut, easeOut, springSnappy)
         val stickyNote = Named(400, easeOut, easeOut, springBouncy)
         val streak = Named(400, easeOut, easeOut, springBouncy)
+        val recentShelf = Named(450, easeOut, easeOut, springSmooth)
     }
 }

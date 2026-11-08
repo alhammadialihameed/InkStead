@@ -1227,17 +1227,19 @@ private fun NoteTitleBar(
 @Composable
 private fun BarButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean = false, tag: String? = null, onClick: () -> Unit) {
     val ink = LocalInkColors.current
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        colors = IconButtonDefaults.iconButtonColors(
-            containerColor = if (pressed) ink.accentContainer else Color.Transparent,
-            contentColor = if (pressed) ink.onAccentContainer else ink.onSurface,
-            disabledContentColor = ink.onSurfaceMuted.copy(alpha = 0.5f),
-        ),
-        modifier = if (tag != null) Modifier.testTag(tag) else Modifier,
-    ) {
-        Icon(painterResource(icon), contentDescription = stringResource(label))
+    org.inkstead.app.a11y.LargeToolbarLabel(stringResource(label)) {
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            colors = IconButtonDefaults.iconButtonColors(
+                containerColor = if (pressed) ink.accentContainer else Color.Transparent,
+                contentColor = if (pressed) ink.onAccentContainer else ink.onSurface,
+                disabledContentColor = ink.onSurfaceMuted.copy(alpha = 0.5f),
+            ),
+            modifier = if (tag != null) Modifier.testTag(tag) else Modifier,
+        ) {
+            Icon(painterResource(icon), contentDescription = stringResource(label))
+        }
     }
 }
 

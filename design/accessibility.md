@@ -75,6 +75,11 @@ layout that reads right is the better fix.
   `constraintSize({ minHeight })`), never a fixed height.
 - Bars that can't grow (the navigation bar, the tool tray) cap the size of what is in them
   (`.dynamicTypeSize(...)`); the controls in them keep their labels for the screen reader.
+- **Large toolbar label** (UI-21 item 3): past 1.5 times the text size a long press on a toolbar button shows its
+  name large: the system's Large Content Viewer on iPad (`.largeToolbarLabel`, on the tool tray, the editors'
+  title bars and the formatting bar), a tooltip on Android (`LargeToolbarLabel`, on the tray, the title bar
+  buttons and the insert group) and a popup on HarmonyOS (the tool tray). Below that size a long press does what it
+  did.
 
 ## Ink pages
 
@@ -111,7 +116,14 @@ Spoken without moving focus, and only when a screen reader is on:
 - **Locked**: "Notebook locked" (Lock now in a locked notebook), "Encrypted notes locked", and the app lock's
   "Inkstead is locked" when the lock screen comes up (VoiceOver moves into it; TalkBack reads its pane title).
 - **Tool**: the tool's name when it changes, also from a pen button or a shortcut, not when the editor opens
-  (Android; UI-20 item 11).
+  (UI-20 item 11), on all three.
+- **New content**: "New content from Galaxy Tab" when another device's strokes land on the page on screen, at
+  most once per 30 seconds, never per stroke. The name is the device whose change arrived last in sync's device
+  list; "New content from another device" when the list doesn't know it. A page restored from version history is
+  this device's own change and says nothing.
+
+Both can be turned off in Settings › Accessibility (`a11y.announceToolChanges`, `a11y.announceRemoteChanges`,
+on by default, synced like Reduce motion).
 - **Sync**: only trouble and its end: "Sync: offline", "Sync needs attention: …" (with the core's message), and
   "Sync: up to date" after one of those. The Syncing that every edit starts is not announced.
 

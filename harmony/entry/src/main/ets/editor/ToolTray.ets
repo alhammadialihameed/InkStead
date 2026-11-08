@@ -29,6 +29,8 @@ import {
   widthStep
 } from './PenState';
 import { colorLabel } from '../common/Accessibility';
+import { showsLargeToolbarLabel } from '../common/A11yRules';
+import { AppSettings } from '../common/AppSettings';
 import { hasTrayObject, TrayObject } from './TrayObject';
 
 /** E-ink mode draws the tray without a shadow. */
@@ -55,6 +57,8 @@ export struct ToolTray {
   @Prop canvasTools: boolean = false;
   @Prop artPen: string = 'calligraphy';
   @Prop rulerOn: boolean = false;
+  /** The tool whose name a long press shows large, at the largest text sizes (UI-21 item 3). */
+  @State largeLabel: string = '';
   onPick: (tool: string) => void = () => {
   };
   onColor: (color: string) => void = () => {
@@ -157,6 +161,32 @@ export struct ToolTray {
     return !this.vertical && !this.eink;
   }
 
+  /**
+   * UI-21 item 3: the tray's buttons don't grow with the text, so at the largest sizes a long
+   * press shows the tool's name large above it, as a tooltip.
+   */
+  private largeLabelPress(tool: string): LongPressGestureInterface {
+    return LongPressGesture().onAction(() => {
+      if (showsLargeToolbarLabel(AppSettings.fontScale())) {
+        this.largeLabel = tool;
+      }
+    });
+  }
+
+  private largeLabelPopup(tool: string): PopupOptions {
+    return {
+      message: getContext(this).resourceManager.getStringSync(toolLabel(tool).id),
+      messageOptions: { font: { size: TypeSize.largeTitle, weight: FontWeight.Medium } },
+      placementOnTop: !this.vertical,
+      placement: this.vertical ? Placement.Right : Placement.Top,
+      onStateChange: (e) => {
+        if (!e.isVisible && this.largeLabel === tool) {
+          this.largeLabel = '';
+        }
+      }
+    };
+  }
+
   /** Tool buttons grow in e-ink mode. */
   private side(): number {
     return this.eink ? Size.hitTargetEink : Size.toolButton;
@@ -177,6 +207,8 @@ export struct ToolTray {
       .borderRadius({ topLeft: 4, topRight: 4 })
       .accessibilityText(toolLabel(id))
       .id(`tool-${id}`)
+      .gesture(this.largeLabelPress(id))
+      .bindPopup(this.largeLabel === id, this.largeLabelPopup(id))
       .onClick(() => this.onRuler())
     } else {
       this.toggleIcon(id)
@@ -196,6 +228,8 @@ export struct ToolTray {
     .alignSelf(ItemAlign.Center)
     .accessibilityText(toolLabel(id))
     .id(`tool-${id}`)
+      .gesture(this.largeLabelPress(id))
+      .bindPopup(this.largeLabel === id, this.largeLabelPopup(id))
     .onClick(() => {
       if (id === 'ruler') {
         this.onRuler();
@@ -245,6 +279,8 @@ export struct ToolTray {
       .borderRadius({ topLeft: 4, topRight: 4 })
       .accessibilityText(toolLabel(tool))
       .id(`tool-${tool}`)
+      .gesture(this.largeLabelPress(tool))
+      .bindPopup(this.largeLabel === tool, this.largeLabelPopup(tool))
       .onClick(() => this.onPick(tool))
     } else {
       this.iconButton(tool)
@@ -277,6 +313,8 @@ export struct ToolTray {
     .animation(InkMotion.param(Motion.select))
     .accessibilityText(toolLabel(tool))
     .id(`tool-${tool}`)
+      .gesture(this.largeLabelPress(tool))
+      .bindPopup(this.largeLabel === tool, this.largeLabelPopup(tool))
     .onClick(() => this.onPick(tool))
   }
 

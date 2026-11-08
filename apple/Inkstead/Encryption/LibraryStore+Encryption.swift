@@ -155,7 +155,9 @@ extension LibraryStore {
     ) {
         guard let backend else { return }
         Task {
-            guard await SystemAuth.check(reason: EL.tr("Open “\(entry.name)”")) else { return }
+            // The system's sheet shows the reason before anyone is checked: no hidden title in it.
+            let name = encryption.showLockedTitles ? entry.name : EL.tr("Locked notebook")
+            guard await SystemAuth.check(reason: EL.tr("Open “\(name)”")) else { return }
             do {
                 try backend.grantNotebook(entry.path)
             } catch {

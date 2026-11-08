@@ -191,9 +191,13 @@ class EditorControllerTest {
         assertEquals(1, c.scene.size)
         assertEquals(1, c.state.savedVersions[first])
 
+        // TalkBack hears "New content from …" once per arrival (UI-20).
+        assertEquals(1, c.state.remoteArrivals)
+
         // Nothing new: nothing changes.
         c.remoteChanged()
         assertEquals(1, c.scene.size)
+        assertEquals(1, c.state.remoteArrivals)
 
         // A page added on the other device shows up, and can be opened by id.
         val added = nb.addPage(1, "grid")
@@ -202,6 +206,20 @@ class EditorControllerTest {
         assertTrue(c.goToPageId(added.id))
         assertEquals(added.id, shown.last())
         assertFalse(c.goToPageId("missing"))
+    }
+
+    @Test
+    fun aRestoredPageIsNotNewsFromAnotherDevice() {
+        val core = StubCore()
+        val lib = core.openLibrary("v", null)
+        val nb = RemoteNotebook(lib.openNotebook(lib.createNotebook("Shared").id))
+        val c = EditorController(core, lib, nb, ManualSaver(), { it.run() })
+        val first = c.state.currentPage.id
+        // Version history writes the page and the core queues it like any change.
+        nb.remoteStroke(first, line(40f))
+        c.pageRestored(first)
+        assertEquals(1, c.scene.size)
+        assertEquals(0, c.state.remoteArrivals)
     }
 
     @Test

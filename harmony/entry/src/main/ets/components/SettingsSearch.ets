@@ -112,6 +112,10 @@ export function settingsIndex(): SettingsEntry[] {
     new SettingsEntry($r('app.string.crash_settings'), privacy, $r('app.string.syn_crash'), 'privacy/crash'),
     new SettingsEntry($r('app.string.a11y_text_size'), access, $r('app.string.syn_text_size'), 'accessibility'),
     new SettingsEntry($r('app.string.a11y_reduce_motion'), access, $r('app.string.syn_motion'), 'accessibility/motion'),
+    new SettingsEntry($r('app.string.a11y_announce_tool'), access, $r('app.string.syn_announce_tool'),
+      'accessibility/announceTool'),
+    new SettingsEntry($r('app.string.a11y_announce_remote'), access, $r('app.string.syn_announce_remote'),
+      'accessibility/announceRemote'),
     new SettingsEntry($r('app.string.about_app_version'), about, $r('app.string.syn_about'), 'about'),
     new SettingsEntry($r('app.string.about_license'), about, $r('app.string.syn_about'), 'about'),
     new SettingsEntry($r('app.string.about_licenses'), about, $r('app.string.syn_licenses'), 'about/licenses')

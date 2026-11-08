@@ -1,0 +1,36 @@
+{
+  "string": [
+    {
+      "name": "a11y_new_content_from",
+      "value": "New content from %s"
+    },
+    {
+      "name": "a11y_new_content_other",
+      "value": "New content from another device"
+    },
+    {
+      "name": "a11y_announce_tool",
+      "value": "Say the tool when it changes"
+    },
+    {
+      "name": "a11y_announce_remote",
+      "value": "Say when another device adds to the page"
+    },
+    {
+      "name": "a11y_announce_remote_detail",
+      "value": "\"New content from …\", at most every 30 seconds"
+    },
+    {
+      "name": "a11y_screen_reader",
+      "value": "Screen reader"
+    },
+    {
+      "name": "syn_announce_tool",
+      "value": "screen reader, pen, announce"
+    },
+    {
+      "name": "syn_announce_remote",
+      "value": "screen reader, sync, new content, announce"
+    }
+  ]
+}

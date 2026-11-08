@@ -33,7 +33,8 @@ enum class CheckPurpose { OpenNotebook, RemoveLock }
 
 /** Shows the system's check; true when it passed. Set by the screens, which own the prompt. */
 fun interface SystemCheck {
-    suspend fun check(purpose: CheckPurpose, name: String): Boolean
+    /** [name] is null while the notebook's title is hidden: the prompt shows before anyone is checked. */
+    suspend fun check(purpose: CheckPurpose, name: String?): Boolean
 }
 
 /** The dialog or sheet on screen, if any. */
@@ -218,7 +219,8 @@ class EncryptionModel(
     /** Asks the system for the person, then lets the locked notebook open. */
     private suspend fun checkAndGrant(purpose: CheckPurpose, item: LibraryItem): Boolean {
         val check = systemCheck ?: return false
-        if (!check.check(purpose, item.name)) return false
+        val shown = item.name.takeIf { withContext(io) { locks()?.showsTitles() } == true }
+        if (!check.check(purpose, shown)) return false
         return grant(item)
     }
 

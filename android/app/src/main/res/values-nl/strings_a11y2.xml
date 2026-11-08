@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- TalkBack announcements and their settings (UI-20). -->
+<resources>
+    <string name="a11y_new_content_from">Nieuwe inhoud van %1$s</string>
+    <string name="a11y_new_content_other">Nieuwe inhoud van een ander apparaat</string>
+    <string name="a11y_announce_tool">Het gereedschap noemen als het verandert</string>
+    <string name="a11y_announce_remote">Melden als een ander apparaat iets op de pagina zet</string>
+    <string name="a11y_announce_remote_detail">\"Nieuwe inhoud van …\", hooguit elke 30 seconden</string>
+    <string name="syn_announce_tool">schermlezer, pen, uitspreken</string>
+    <string name="syn_announce_remote">schermlezer, synchronisatie, nieuwe inhoud, uitspreken</string>
+</resources>

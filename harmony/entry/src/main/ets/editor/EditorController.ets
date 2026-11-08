@@ -335,10 +335,10 @@ export class EditorController implements InkHost, QueueEditor {
    * nothing is marked unsaved; the canvas and the page list just catch up. When the open page
    * was deleted elsewhere, the nearest page opens.
    */
-  pullRemote(): void {
+  pullRemote(): number {
     const book = this.notebook;
     if (book === undefined) {
-      return;
+      return 0;
     }
     const currentId = this.currentPageId();
     try {
@@ -346,29 +346,30 @@ export class EditorController implements InkHost, QueueEditor {
       this.reloadPages();
     } catch (e) {
       this.fail('reload pages', e as Error);
-      return;
+      return 0;
     }
     const index = this.pages.findIndex((p: PageSummary) => p.id === currentId);
     if (index < 0) {
       this.page = undefined;
       this.dirty = false;
       this.openPageAt(Math.min(this.pageIndex, this.pages.length - 1));
-      return;
+      return 0;
     }
     this.pageIndex = index;
-    this.pullRemoteStrokes();
+    const arrived = this.pullRemoteStrokes();
     this.onStateChanged();
+    return arrived;
   }
 
   /**
    * Strokes and objects other devices changed on the open page, if any arrived. Cheap when nothing
    * did, so the editor also calls it on a timer while sync is on, in case a document event was
-   * missed.
+   * missed. Returns how many strokes and objects arrived, for "New content from …".
    */
-  pullRemoteStrokes(): void {
+  pullRemoteStrokes(): number {
     const page = this.page;
     if (page === undefined || typeof page.takeRemoteChange !== 'function') {
-      return;
+      return 0;
     }
     try {
       const change = page.takeRemoteChange();
@@ -381,8 +382,10 @@ export class EditorController implements InkHost, QueueEditor {
         // The core gave the strokes to this window only; the others follow (M9).
         WindowSync.post(windowKey(this.notebookId), this.token);
       }
+      return change.added.length + m4.addedObjects.length;
     } catch (e) {
       this.fail('apply remote strokes', e as Error);
+      return 0;
     }
   }
 

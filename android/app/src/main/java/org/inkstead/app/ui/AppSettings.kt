@@ -157,6 +157,8 @@ class AppSettings(private val prefs: SharedPreferences?) {
         applySyncedChoice(read, KEY_TAP_TIMEOUT_SYNCED, tapTimeout.ms.toString()) { v -> v.toIntOrNull()?.let { applyTapTimeout(TapTimeout.fromMs(it)) } }
         applySyncedChoice(read, KEY_REDUCE_MOTION_SYNCED, reduceMotion.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyReduceMotion) }
         applySyncedChoice(read, KEY_STREAK_SYNCED, showStreak.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyShowStreak) }
+        applySyncedChoice(read, KEY_ANNOUNCE_TOOL, announceToolChanges.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyAnnounceTool) }
+        applySyncedChoice(read, KEY_ANNOUNCE_REMOTE, announceRemoteChanges.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyAnnounceRemote) }
         applySyncedChoice(read, KEY_REMINDER_SYNCED, StudyReminderTime.encode(studyReminder)) { v -> applyStudyReminder(StudyReminderTime.decode(v)) }
     }
 
@@ -363,6 +365,34 @@ class AppSettings(private val prefs: SharedPreferences?) {
         write(KEY_REDUCE_MOTION, on.toString())
     }
 
+    /** Settings › Accessibility › TalkBack: say the tool when it changes (UI-20 item 11). Follows you. */
+    var announceToolChanges: Boolean by mutableStateOf(read(KEY_ANNOUNCE_TOOL) != "false")
+        private set
+
+    fun updateAnnounceToolChanges(on: Boolean) {
+        applyAnnounceTool(on)
+        writeSynced(KEY_ANNOUNCE_TOOL, on.toString())
+    }
+
+    private fun applyAnnounceTool(on: Boolean) {
+        announceToolChanges = on
+        write(KEY_ANNOUNCE_TOOL, on.toString())
+    }
+
+    /** Settings › Accessibility › TalkBack: "New content from …" (UI-20). Follows you. */
+    var announceRemoteChanges: Boolean by mutableStateOf(read(KEY_ANNOUNCE_REMOTE) != "false")
+        private set
+
+    fun updateAnnounceRemoteChanges(on: Boolean) {
+        applyAnnounceRemote(on)
+        writeSynced(KEY_ANNOUNCE_REMOTE, on.toString())
+    }
+
+    private fun applyAnnounceRemote(on: Boolean) {
+        announceRemoteChanges = on
+        write(KEY_ANNOUNCE_REMOTE, on.toString())
+    }
+
     /** Settings › Study › Show streak: in Study and after a review. Follows you. */
     var showStreak: Boolean by mutableStateOf(read(KEY_STREAK) != "false")
         private set
@@ -428,6 +458,8 @@ class AppSettings(private val prefs: SharedPreferences?) {
             SettingsGroup.Accessibility -> {
                 updateContrast(false)
                 updateReduceMotion(false)
+                updateAnnounceToolChanges(true)
+                updateAnnounceRemoteChanges(true)
             }
             else -> return false
         }
@@ -522,6 +554,12 @@ class AppSettings(private val prefs: SharedPreferences?) {
         const val KEY_REDUCE_MOTION_SYNCED = "a11y.reduceMotion"
         const val KEY_STREAK_SYNCED = "study.showStreak"
 
+        /** true or false, as on the iPad (docs/spec UI-20 `a11y.announceToolChanges`); the same key on this device. */
+        const val KEY_ANNOUNCE_TOOL = "a11y.announceToolChanges"
+
+        /** true or false: TalkBack's "New content from …" (UI-20); the same key on this device. */
+        const val KEY_ANNOUNCE_REMOTE = "a11y.announceRemoteChanges"
+
         /** "19:00", or "off" (docs/spec LRN-05: off, or a daily time). */
         const val KEY_REMINDER_SYNCED = "study.dailyReminder"
 
@@ -529,6 +567,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
         val SYNCED_KEYS = listOf(
             KEY_STARTUP_SYNCED, KEY_RESUME_SYNCED, KEY_TWO_TAP_SYNCED, KEY_THREE_TAP_SYNCED,
             KEY_TEXT_SCALE_SYNCED, KEY_TAP_TIMEOUT_SYNCED, KEY_REDUCE_MOTION_SYNCED, KEY_STREAK_SYNCED, KEY_REMINDER_SYNCED,
+            KEY_ANNOUNCE_TOOL, KEY_ANNOUNCE_REMOTE,
         )
 
         /** This device's settings file, for readers outside Compose such as the page's touch input. */

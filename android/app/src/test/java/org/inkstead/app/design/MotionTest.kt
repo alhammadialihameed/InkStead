@@ -33,6 +33,8 @@ class MotionTest {
         assertEquals(Motion.easeEmphasized, Motion.openNotebook.easing)
         assertEquals(Motion.springSmooth, Motion.sheet.spring)
         assertEquals(Motion.springSmooth, Motion.panel.spring)
+        // The Recent shelf settles on a card and reorders with spring-smooth (design/motion.md).
+        assertEquals(Motion.springSmooth, Motion.recentShelf.spring)
         assertEquals(Motion.springSnappy, Motion.select.spring)
         assertNull(Motion.crossfade.spring)
         assertEquals(0.94f, Motion.scaleEnter)
