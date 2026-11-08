@@ -126,14 +126,26 @@ class Step {
   }
 }
 
+// The six words sit on the QR code's white card in every theme.
+const WORD_TILE: string = '#EEF2F2';
+const WORD_TEXT: string = '#152022';
+const WORD_NUMBER: string = '#5B6B6E';
+
 const PAIR_STEPS: Step[] = [
   new Step(1, $r('app.string.pair_step1'), $r('app.string.pair_step1_body')),
   new Step(2, $r('app.string.pair_step2'), $r('app.string.pair_step2_body')),
   new Step(3, $r('app.string.pair_step3'), $r('app.string.pair_step3_body'))
 ];
 
+/** The steps while the six words show instead of the QR code (flow 7 Pair A3). */
+const PAIR_STEPS_WORDS: Step[] = [
+  PAIR_STEPS[0],
+  PAIR_STEPS[1],
+  new Step(3, $r('app.string.pair_step3_words'), $r('app.string.pair_step3_words_body'))
+];
+
 /**
- * "Add a device" (SYN-06): a QR code and the typed code from the core's pairing offer, valid for
+ * "Add a device" (SYN-06): a QR code, or six words for a tablet without a camera (step 10), valid for
  * five minutes and once. When it runs out, "Get a new code" asks the core for another. When a new
  * device answers, "Add <name>?" shows the code both screens have (step 7); only "Add" sends it
  * the keys, "Don't add" ends the offer.
@@ -147,6 +159,9 @@ export struct PairingPanel {
   @StorageProp('inkstead.syncVersion') @Watch('checkRequest') syncVersion: number = 0;
   @State qr: image.PixelMap | undefined = undefined;
   @State code: string = '';
+  /** The offer's six words; empty without a server (over the LAN only the QR code works). */
+  @State words: string[] = [];
+  @State showWords: boolean = false;
   @State remainingMs: number = 0;
   @State failure: string = '';
   /** The new device waiting for "Add" or "Don't add". */
@@ -238,7 +253,7 @@ export struct PairingPanel {
         Text($r('app.string.pair_scan_sub'))
           .fontSize(TypeSize.callout)
           .fontColor(this.c().onSurfaceMuted)
-        ForEach(PAIR_STEPS, (step: Step) => {
+        ForEach(this.showWords ? PAIR_STEPS_WORDS : PAIR_STEPS, (step: Step) => {
           Row({ space: Spacing.s3 }) {
             Text(`${step.n}`)
               .fontSize(TypeSize.footnote)
@@ -264,7 +279,7 @@ export struct PairingPanel {
           .width('100%')
           .alignItems(VerticalAlign.Top)
           .accessibilityGroup(true)
-        }, (step: Step) => `${step.n}`)
+        }, (step: Step) => `${step.n}-${this.showWords}`)
       }
       .constraintSize({ minWidth: 280 })
       .flexGrow(1)
@@ -275,7 +290,44 @@ export struct PairingPanel {
     .width('100%')
   }
 
-  /** The QR code on white with the mark, the ring with "Works once…", and the typed code. */
+  /** Flow 7 Pair A3: the six words, numbered in two columns, always left to right. */
+  @Builder
+  wordsGrid() {
+    Row({ space: Spacing.s2 }) {
+      ForEach([0, 1], (column: number) => {
+        Column({ space: Spacing.s2 }) {
+          ForEach([0, 1, 2], (row: number) => {
+            Row({ space: Spacing.s2 }) {
+              Text(`${column * 3 + row + 1}`)
+                .fontSize(TypeSize.caption)
+                .fontColor(WORD_NUMBER)
+                .width(14)
+                .textAlign(TextAlign.End)
+              Text(this.words[column * 3 + row] ?? '')
+                .fontSize(TypeSize.headline)
+                .fontWeight(FontWeights.headline)
+                .fontColor(WORD_TEXT)
+                .maxLines(1)
+            }
+            .width('100%')
+            .height(52)
+            .padding({ left: Spacing.s2, right: Spacing.s2 })
+            .borderRadius(Radius.m)
+            .backgroundColor(WORD_TILE)
+          }, (row: number) => `${column}-${row}`)
+        }
+        .layoutWeight(1)
+      }, (column: number) => `${column}`)
+    }
+    .width(QR_VP)
+    .direction(Direction.Ltr)
+    .accessibilityGroup(true)
+    .accessibilityText($r('app.string.pair_words_description',
+      this.words.map((w: string, i: number) => `${i + 1} ${w}`).join(', ')))
+    .id('pairWords')
+  }
+
+  /** The QR code on white with the mark (or the six words), and the ring with "Works once…". */
   @Builder
   codeColumn() {
     Stack() {
@@ -294,6 +346,8 @@ export struct PairingPanel {
           this.newCodeButton()
         }
         .padding(Spacing.s4)
+      } else if (this.showWords && this.words.length > 0) {
+        this.wordsGrid()
       } else if (this.qr !== undefined) {
         Image(this.qr as image.PixelMap)
           .width(QR_VP)
@@ -336,7 +390,7 @@ export struct PairingPanel {
             .fontColor(this.c().onSurface)
         }
         Text(this.request !== undefined ? $r('app.string.pair_expires', countdown(this.remainingMs)) :
-          $r('app.string.pair_works_once'))
+          (this.showWords ? $r('app.string.pair_works_once_words') : $r('app.string.pair_works_once')))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .layoutWeight(1)
@@ -344,23 +398,36 @@ export struct PairingPanel {
       .width('100%')
       .accessibilityGroup(true)
       .id('pairCountdown')
-      if (this.request === undefined) {
-        Column({ space: Spacing.s1 }) {
-          Text($r('app.string.pair_typed_code'))
-            .fontSize(TypeSize.footnote)
-            .fontColor(this.c().onSurfaceMuted)
-          Text(ltr(this.code))
-            .fontSize(TypeSize.headline)
-            .fontFamily('monospace')
-            .fontColor(this.c().onSurface)
-            .copyOption(CopyOptions.LocalDevice)
-            .id('pairCode')
+      if (this.request === undefined && this.words.length > 0) {
+        if (this.showWords) {
+          Column({ space: Spacing.s1 }) {
+            Text($r('app.string.pair_words_note'))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurface)
+              .textAlign(TextAlign.Center)
+            Text($r('app.string.pair_words_server', ltr(SyncCenter.status().server)))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+              .textAlign(TextAlign.Center)
+              .copyOption(CopyOptions.LocalDevice)
+              .id('pairWordsServer')
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Center)
+          .padding(Spacing.s3)
+          .borderRadius(Radius.m)
+          .backgroundColor(this.c().surfaceSunken)
         }
-        .width('100%')
-        .alignItems(HorizontalAlign.Center)
-        .padding(Spacing.s3)
-        .borderRadius(Radius.m)
-        .backgroundColor(this.c().surfaceSunken)
+        Button(this.showWords ? $r('app.string.pair_show_qr') : $r('app.string.pair_cant_scan'))
+          .fontColor(this.c().accent)
+          .fontSize(TypeSize.subhead)
+          .backgroundColor(Color.Transparent)
+          .height(Size.hitTarget)
+          .alignSelf(ItemAlign.Center)
+          .onClick(() => {
+            this.showWords = !this.showWords;
+          })
+          .id('pairToggle')
       }
     }
   }
@@ -404,7 +471,8 @@ export struct PairingPanel {
       Column({ space: Spacing.s3 }) {
         if (!this.answersOnly) {
           this.checkLine($r('app.string.pair_code_shown'), true)
-          this.checkLine($r('app.string.pair_scanned', isolate(this.requestName())), true)
+          this.checkLine(this.showWords ? $r('app.string.pair_typed_words', isolate(this.requestName())) :
+            $r('app.string.pair_scanned', isolate(this.requestName())), true)
           this.checkLine($r('app.string.pair_waiting_confirm'), false)
         }
         Column({ space: Spacing.s3 }) {
@@ -562,6 +630,8 @@ export struct PairingPanel {
     this.addedName = '';
     this.declinedName = '';
     this.code = '';
+    this.words = [];
+    this.showWords = false;
     const lib = SyncCenter.library();
     if (lib === undefined) {
       return;
@@ -574,6 +644,8 @@ export struct PairingPanel {
       return;
     }
     this.code = offer.code;
+    // An older core has no words; then only the QR code shows.
+    this.words = offer.words ?? [];
     this.expiresMs = Number(offer.expiresMs);
     this.tick();
     this.timer = setInterval(() => this.tick(), 1000);

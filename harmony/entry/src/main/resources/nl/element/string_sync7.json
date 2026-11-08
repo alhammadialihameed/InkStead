@@ -99,6 +99,50 @@
     {
       "name": "join_step3_body",
       "value": "Beide schermen tonen dezelfde code. Tik op Toevoegen op de andere tablet."
+    },
+    {
+      "name": "pair_cant_scan",
+      "value": "Lukt scannen niet? Gebruik zes woorden"
+    },
+    {
+      "name": "pair_show_qr",
+      "value": "Toon de QR-code"
+    },
+    {
+      "name": "pair_words_note",
+      "value": "Voor een tablet zonder camera: typ deze woorden op het nieuwe apparaat. Ze werken één keer, 5 minuten lang."
+    },
+    {
+      "name": "pair_words_server",
+      "value": "Typ dit serveradres erbij: %s"
+    },
+    {
+      "name": "pair_words_description",
+      "value": "Zes woorden: %s"
+    },
+    {
+      "name": "pair_step3_words",
+      "value": "Typ daar deze zes woorden"
+    },
+    {
+      "name": "pair_step3_words_body",
+      "value": "Onder Lukt scannen niet? Typ zes woorden. Controleer daarna of beide schermen dezelfde zes cijfers tonen."
+    },
+    {
+      "name": "pair_typed_words",
+      "value": "%s heeft de woorden getypt"
+    },
+    {
+      "name": "join_words_hint",
+      "value": "Tik op je andere tablet op Gebruik zes woorden onder de code. Typ ze hier in dezelfde volgorde."
+    },
+    {
+      "name": "join_word_label",
+      "value": "Woord %d"
+    },
+    {
+      "name": "pair_works_once_words",
+      "value": "Werkt één keer, de komende 5 minuten · wacht op de woorden…"
     }
   ]
 }

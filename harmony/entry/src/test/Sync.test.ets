@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import { Handoff, InkLibrary, LibraryChange, PairingRequest, TextEdit } from 'libinkstead_ohos.so';
-import { StubJoinPending, StubLibrary } from '../main/ets/core/StubCore';
+import { StubJoinPending, StubLibrary, StubPairingWords } from '../main/ets/core/StubCore';
 import {
   applyEdits,
   changeFrom,
@@ -11,14 +11,18 @@ import {
   concerns,
   friendlyDeviceName,
   isPairingPayload,
+  joinedWords,
   jsonString,
+  looksLikePairingWord,
   normPairingRequest,
   offersHandoff,
   serverAddress,
   shiftCaret,
   spacedCode,
+  splitWords,
   statusKind,
-  SyncView
+  SyncView,
+  typeWord
 } from '../main/ets/core/SyncModel';
 
 function edit(start: number, len: number, text: string): TextEdit {
@@ -154,6 +158,31 @@ export default function syncTest() {
       expect(SyncView.from(lib.syncStatus()).state).assertEqual('offline');
       lib.disableSync();
       expect(SyncView.from(lib.syncStatus()).state).assertEqual('off');
+    });
+
+    it('readsSixTypedWords', 0, () => {
+      expect(splitWords('1. Bacon, 2. cider\n3 yo-yo  ').join(' ')).assertEqual('bacon cider yo-yo');
+      expect(splitWords('  ').length).assertEqual(0);
+      expect(joinedWords([' Bacon', 'cider ', 'QUIET'])).assertEqual('bacon cider quiet');
+      const empty: string[] = ['', '', '', '', '', ''];
+      // One word replaces the field; a pasted list fills it and the next ones.
+      expect(typeWord(empty, 1, 'Bacon ').join(',')).assertEqual(',Bacon,,,,');
+      expect(typeWord(empty, 4, 'bacon cider quiet').join(',')).assertEqual(',,,,bacon,cider');
+      expect(typeWord(empty, 0, 'bacon cider quiet lunar seven oasis').join(' '))
+        .assertEqual('bacon cider quiet lunar seven oasis');
+      expect(looksLikePairingWord('Bacon')).assertTrue();
+      expect(looksLikePairingWord('inkstead')).assertFalse();
+      expect(looksLikePairingWord('x1')).assertFalse();
+    });
+
+    it('offersSixWordsOnlyWithAServer', 0, () => {
+      const lib = new StubLibrary();
+      lib.enableSync('https://sync.example.com', 'MatePad', 'harmonyos');
+      const offer = lib.pairingOffer();
+      expect(offer.words.length).assertEqual(6);
+      expect(offer.words.every((w: string) => looksLikePairingWord(w))).assertTrue();
+      expect(StubPairingWords.latest.join(' ')).assertEqual(offer.words.join(' '));
+      lib.disableSync();
     });
 
     it('addsADeviceOnlyWhenAnswered', 0, () => {

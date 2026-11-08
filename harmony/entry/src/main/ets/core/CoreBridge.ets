@@ -24,7 +24,8 @@ import { DeviceSettings } from '../common/DeviceSettings';
 import { installSampleNotebook } from './SampleNotebook';
 import { StubInviteJoin } from './StubCollab';
 import { indexDirName } from '../location/LocationModel';
-import { StubJoinPending, StubLibrary, stubOutline } from './StubCore';
+import { StubJoinPending, StubLibrary, StubPairingWords, stubOutline } from './StubCore';
+import { isPairingPayload, looksLikePairingWord, splitWords } from './SyncModel';
 import { stubPasswordStrength } from './StubEncryption';
 import { AppLockRules, PlainAppLockRules } from '../encryption/AppLockModel';
 import { stubMarkdownHtml, stubMarkdownSpans, stubNoteProperties } from './StubMarkdown';
@@ -458,6 +459,17 @@ export class PendingJoin {
  * Resolves once this device's keys are sent; the other device then has to add it. The stub
  * waits a moment and then brings a sample library with sync on.
  */
+/** Whether `word` is one of the six pairing words (SYN-06 step 10); the stub takes 3 to 5 letters. */
+export function isPairingWord(word: string): boolean {
+  if (hasNativeSync() && typeof inkstead.isPairingWord === 'function') {
+    return inkstead.isPairingWord(word.trim());
+  }
+  return looksLikePairingWord(word);
+}
+
+/** The core's sentence for words that do not match. */
+export const WRONG_WORDS = 'These words do not match. Check them on your other device and try again.';
+
 export async function startInkJoin(context: common.Context, offer: string, serverUrl: string,
   deviceName: string, platform: string): Promise<PendingJoin> {
   if (hasNativeSync()) {
@@ -468,6 +480,12 @@ export async function startInkJoin(context: common.Context, offer: string, serve
     const server: string | null = serverUrl.trim().length > 0 ? serverUrl.trim() : null;
     const pending: JoinPending = await inkstead.startJoin(offer.trim(), server, dir, keys, deviceName, platform);
     return new PendingJoin(pending, dir, true);
+  }
+  const typed = splitWords(offer);
+  // The stub's latest offer; its join refuses other words, as the core does.
+  const shown = StubPairingWords.latest;
+  if (!isPairingPayload(offer) && typed.length === 6 && shown.length > 0 && typed.join(' ') !== shown.join(' ')) {
+    throw new Error(WRONG_WORDS);
   }
   const server = serverUrl.trim().length > 0 ? serverUrl.trim() : 'https://sync.example.com';
   return new PendingJoin(new StubJoinPending(server, deviceName, platform), '', false);

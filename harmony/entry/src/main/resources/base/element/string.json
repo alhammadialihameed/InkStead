@@ -993,10 +993,6 @@
       "value": "Get a new code"
     },
     {
-      "name": "pair_typed_code",
-      "value": "Can't scan? Type this code"
-    },
-    {
       "name": "pair_failed",
       "value": "Could not make a pairing code: %s"
     },
@@ -1030,11 +1026,7 @@
     },
     {
       "name": "join_type",
-      "value": "Or type the code"
-    },
-    {
-      "name": "join_code_placeholder",
-      "value": "Code from the other tablet"
+      "value": "Can't scan? Enter six words"
     },
     {
       "name": "join_server_label",

@@ -3365,6 +3365,9 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
       this.notify('status');
     }
     const code = stubCode(8);
+    // Over the LAN only the QR code works, as in the core.
+    const words = this.syncServer.length > 0 ? stubWords() : [];
+    StubPairingWords.latest = words;
     this.requestTimer = setTimeout(() => {
       this.requestTimer = -1;
       this.simulatePairingRequest('Galaxy Tab S9', 'android');
@@ -3372,6 +3375,7 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     return {
       qrPayload: `inkstead://pair?v=1&s=${encodeURIComponent(this.syncServer)}&p=${code.replace(/-/g, '')}`,
       code: code,
+      words: words,
       expiresMs: Date.now() + PAIRING_VALID_MS
     };
   }
@@ -4976,4 +4980,21 @@ export function defaultPresets(): PenPreset[] {
     { id: 'sketch', name: 'Sketch', style: { tool: 'pencil', color: '#6B6B6BFF', width: 2.6 } },
     { id: 'mark', name: 'Mark', style: { tool: 'highlighter', color: '#FFE14DFF', width: 16 } }
   ];
+}
+
+/** The words of the stub's latest pairing offer; the stub's join refuses other words. */
+export class StubPairingWords {
+  static latest: string[] = [];
+}
+
+const STUB_WORDS: string[] = ['acid', 'bacon', 'cider', 'donut', 'elbow', 'fable', 'gecko', 'hula', 'icing', 'jolly',
+  'kiwi', 'lunar', 'mango', 'oasis', 'quiet', 'seven', 'tulip', 'oval', 'yoyo', 'zoom'];
+
+/** Six words like the core's (all from its list). */
+export function stubWords(): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    out.push(STUB_WORDS[Math.floor(Math.random() * STUB_WORDS.length)]);
+  }
+  return out;
 }

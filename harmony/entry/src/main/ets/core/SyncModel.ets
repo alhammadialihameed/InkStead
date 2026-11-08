@@ -279,6 +279,42 @@ export function isPairingPayload(value: string): boolean {
   return value.trim().toLowerCase().startsWith('inkstead://pair');
 }
 
+/** The words of pasted or typed text, without numbering and punctuation ("1. Bacon, 2. cider" is [bacon, cider]). */
+export function splitWords(text: string): string[] {
+  return text.split(/[^\p{L}-]+/u)
+    .map((w: string) => w.replace(/^-+|-+$/g, '').toLowerCase())
+    .filter((w: string) => w.length > 0);
+}
+
+/** The six words as the core takes them, one space apart. */
+export function joinedWords(words: string[]): string {
+  return words.map((w: string) => w.trim().toLowerCase()).join(' ');
+}
+
+/**
+ * The words after `typed` went into field `index`: several words at once (pasted, or a word and
+ * a space) fill this field and the next ones; one word replaces the field.
+ */
+export function typeWord(words: string[], index: number, typed: string): string[] {
+  const parts = splitWords(typed);
+  const out = words.slice();
+  if (parts.length > 1) {
+    parts.slice(0, words.length - index).forEach((w: string, i: number) => {
+      out[index + i] = w;
+    });
+  } else {
+    out[index] = typed.trim();
+  }
+  return out;
+}
+
+/** Whether a word could be a pairing word: what the stub accepts (3 to 5 letters). */
+export function looksLikePairingWord(word: string): boolean {
+  const w = word.trim();
+  const letters = w.replace(/[^\p{L}]/gu, '').length;
+  return letters >= 3 && letters <= 5 && /^[\p{L}-]+$/u.test(w);
+}
+
 /** Groups of a code for display, one per line pair, e.g. a recovery code in rows of three groups. */
 export function codeRows(code: string, perRow: number): string[] {
   const groups = code.split('-').filter((g: string) => g.length > 0);

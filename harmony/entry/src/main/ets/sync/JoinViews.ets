@@ -7,10 +7,10 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { scanBarcode, scanCore } from '@kit.ScanKit';
 import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
-import { errorText, PendingJoin, recoverInkLibrary, startInkJoin } from '../core/CoreBridge';
+import { errorText, isPairingWord, PendingJoin, recoverInkLibrary, startInkJoin } from '../core/CoreBridge';
 import { CloudAuth } from '../core/CloudAuth';
 import { SyncCenter } from '../core/SyncCenter';
-import { isPairingPayload, PLATFORM, serverAddress } from '../core/SyncModel';
+import { isPairingPayload, joinedWords, PLATFORM, serverAddress, typeWord } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
@@ -69,6 +69,8 @@ export struct JoinView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.cloudAuthVersion') @Watch('cloudJoinStarted') cloudAuthVersion: number = 0;
   @State code: string = '';
+  /** The six words, typed into numbered fields (SYN-06 step 10). */
+  @State words: string[] = ['', '', '', '', '', ''];
   @State server: string = '';
   @State deviceName: string = SyncCenter.deviceName();
   @State busy: boolean = false;
@@ -187,27 +189,32 @@ export struct JoinView {
           .fontSize(TypeSize.headline)
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
+        Text($r('app.string.join_words_hint'))
+          .fontSize(TypeSize.callout)
+          .fontColor(this.c().onSurfaceMuted)
+        // Numbered in two columns, left to right as the other device shows them.
+        Row({ space: Spacing.s2 }) {
+          ForEach([0, 1], (column: number) => {
+            Column({ space: Spacing.s2 }) {
+              ForEach([0, 1, 2], (row: number) => {
+                this.wordField(column * 3 + row)
+              }, (row: number) => `${column}-${row}`)
+            }
+            .layoutWeight(1)
+          }, (column: number) => `${column}`)
+        }
+        .width('100%')
+        .direction(Direction.Ltr)
         SyncField({
-          label: $r('app.string.join_code_placeholder'),
-          value: this.code,
-          fieldId: 'joinCode',
-          monospace: true,
+          label: $r('app.string.join_server_label'),
+          placeholder: $r('app.string.sync_server_placeholder'),
+          value: this.server,
+          fieldId: 'joinServer',
+          inputType: InputType.URL,
           onValue: (v: string) => {
-            this.code = v;
+            this.server = v;
           }
         })
-        if (!isPairingPayload(this.code)) {
-          SyncField({
-            label: $r('app.string.join_server_label'),
-            placeholder: $r('app.string.sync_server_placeholder'),
-            value: this.server,
-            fieldId: 'joinServer',
-            inputType: InputType.URL,
-            onValue: (v: string) => {
-              this.server = v;
-            }
-          })
-        }
         SyncField({
           label: $r('app.string.sync_device_name_label'),
           value: this.deviceName,
@@ -240,8 +247,9 @@ export struct JoinView {
         .width('100%')
         .height(Size.hitTarget + 4)
         .backgroundColor(this.c().accent)
-        .enabled(!this.busy && this.code.trim().length > 0 && this.deviceName.trim().length > 0)
-        .onClick(() => this.join(this.code))
+        .enabled(!this.busy && this.wordsReady() && serverAddress(this.server).length > 0 &&
+          this.deviceName.trim().length > 0)
+        .onClick(() => this.join(joinedWords(this.words)))
         .id('joinPair')
       }
       .width('100%')
@@ -289,6 +297,43 @@ export struct JoinView {
     .width('100%')
     .alignItems(VerticalAlign.Top)
     .accessibilityGroup(true)
+  }
+
+  /** One numbered word; pasting several words fills the next fields too. */
+  @Builder
+  wordField(index: number) {
+    Row({ space: Spacing.s2 }) {
+      Text(`${index + 1}`)
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+        .width(14)
+        .textAlign(TextAlign.End)
+        .accessibilityLevel('no')
+      TextInput({ text: this.words[index], placeholder: $r('app.string.join_word_label', index + 1) })
+        .layoutWeight(1)
+        .height(Size.hitTarget + 4)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurface)
+        .placeholderColor(this.c().onSurfaceMuted)
+        .backgroundColor(Color.Transparent)
+        .enterKeyType(EnterKeyType.Next)
+        .onChange((v: string) => {
+          this.words = typeWord(this.words, index, v);
+        })
+        .id(`joinWord${index + 1}`)
+    }
+    .width('100%')
+    .padding({ left: Spacing.s2 })
+    .borderRadius(Radius.m)
+    .backgroundColor(this.c().surfaceSunken)
+    .border({
+      width: 1.5,
+      color: this.words[index].trim().length > 0 && !isPairingWord(this.words[index]) ? this.c().danger : Color.Transparent
+    })
+  }
+
+  private wordsReady(): boolean {
+    return this.words.every((w: string) => isPairingWord(w));
   }
 
   /** Scan Kit's own camera screen; it needs no camera permission in the app. */

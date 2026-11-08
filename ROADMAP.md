@@ -22,7 +22,7 @@ falls into three groups:
 - **Code still to write before 1.0**: app lock's hidden
   titles with the real core; dragging an image out of a note; saying the tool on iPad and HarmonyOS, "New content
   from <device>" and the large toolbar label (accessibility); a math model on the device; ink from PDF exports
-  and OneNote sign-in (import); six-word pairing (needs a PAKE) and server storage (sync); headings from
+  and OneNote sign-in (import); server storage (sync); headings from
   handwriting, notebook settings and paper options (editor); the prototype settings the apps lack (pressure
   curve, Sync Plus, automatic backup); the recent shelf and HarmonyOS tabs animations; folder sync over WebDAV,
   Nextcloud Login Flow v2 and background backups on HarmonyOS.
@@ -65,7 +65,8 @@ Comes early because everything after it has to fit the sync model.
 
 - [x] `inkstead-sync` server (Rust, WebSocket, Docker)
 - [x] End-to-end encryption per library
-- [x] Device pairing with a QR code
+- [x] Device pairing with a QR code, or with six typed words on a device without a camera (`spake2`; core, iPad,
+  Android and HarmonyOS)
 - [x] Live sync of ink, Markdown and folders across iPad, Android and HarmonyOS (target: under 1 second). Works on
   iPad and Android; the 1 second target still needs measuring on devices, and HarmonyOS hasn't run on one yet.
 - [x] Offline editing with automatic merge
@@ -449,8 +450,8 @@ Steps:
   filters, saved views and reminders (flow 9), scanning and the background search queue (flow 10), and in round 19
   the core's flashcard star, dates and Correct on handwritten tasks, "Add the Welcome notebook again", your own PDF
   outline and inserted pages, underline and strikethrough, and "Last change from …". Left: the settings the
-  prototype shows that the apps do not have yet (pressure curve, Sync Plus, automatic backup), six-word pairing and
-  server storage (flow 7), import options and OneNote sign-in (flow 1), headings from handwriting, notebook
+  prototype shows that the apps do not have yet (pressure curve, Sync Plus, automatic backup), server storage
+  (flow 7), import options and OneNote sign-in (flow 1), headings from handwriting, notebook
   settings and paper options (flow 2), the cameras themselves (flow 10), and the HarmonyOS screens on a device
   (see "Still open" in the [platform check](design/platform-check.md))
 - [ ] Release

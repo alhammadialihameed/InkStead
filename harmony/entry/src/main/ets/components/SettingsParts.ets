@@ -351,13 +351,15 @@ export class ThirdParty {
 
 /**
  * What the HarmonyOS app ships besides its own code: it has no third-party ArkTS packages
- * (oh-package.json5), only the fonts of design/fonts.
+ * (oh-package.json5), only the fonts of design/fonts and the core's pairing word list.
  */
 export function thirdParties(): ThirdParty[] {
   return [
     new ThirdParty('Literata (font)', 'OFL-1.1'),
     new ThirdParty('Markazi Text (font)', 'OFL-1.1'),
-    new ThirdParty('Caveat (font)', 'OFL-1.1')
+    new ThirdParty('Caveat (font)', 'OFL-1.1'),
+    // The six pairing words (SYN-06), kept in the core.
+    new ThirdParty('EFF short word list', 'CC-BY-3.0-US')
   ];
 }
 
