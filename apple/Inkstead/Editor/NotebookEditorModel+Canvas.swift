@@ -80,6 +80,7 @@ extension NotebookEditorModel {
         content.layers = layers
         templateArt = notebookCanvas?.templateArt(pageID: info.id)
         content.art = templateArt
+        content.rtl = isRightToLeft
         content.render = renderContext
         if info.isWhiteboard, let box = try? board?.contentBounds(), !box.isNull, !box.isEmpty {
             content.focus = CGPoint(x: box.midX, y: box.midY)

@@ -73,12 +73,17 @@ fn num(v: f64) -> String {
 /// SVG elements drawing the template on a page of the given size (pt).
 /// `rtl` puts the margin of `lined` on the right.
 pub fn svg_pattern(name: &str, width: f64, height: f64, rtl: bool) -> String {
+    svg_pattern_colored(name, width, height, rtl, SVG_LINE_COLOR)
+}
+
+/// [`svg_pattern`] with the lines in `line` (`#RRGGBB`), for colored paper.
+pub fn svg_pattern_colored(name: &str, width: f64, height: f64, rtl: bool, line: &str) -> String {
     let mut out = String::new();
     match normalize(name) {
         "lined" => {
             let _ = write!(
                 out,
-                "<g stroke=\"{SVG_LINE_COLOR}\" stroke-width=\"{}\" fill=\"none\">",
+                "<g stroke=\"{line}\" stroke-width=\"{}\" fill=\"none\">",
                 num(LINE_WIDTH)
             );
             let mut d = String::new();
@@ -92,7 +97,7 @@ pub fn svg_pattern(name: &str, width: f64, height: f64, rtl: bool) -> String {
         "grid" => {
             let _ = write!(
                 out,
-                "<g stroke=\"{SVG_LINE_COLOR}\" stroke-width=\"{}\" fill=\"none\">",
+                "<g stroke=\"{line}\" stroke-width=\"{}\" fill=\"none\">",
                 num(LINE_WIDTH)
             );
             let mut d = String::new();
@@ -108,7 +113,7 @@ pub fn svg_pattern(name: &str, width: f64, height: f64, rtl: bool) -> String {
             // Zero-length lines with round caps draw the dots compactly.
             let _ = write!(
                 out,
-                "<g stroke=\"{SVG_LINE_COLOR}\" stroke-width=\"{}\" stroke-linecap=\"round\" fill=\"none\">",
+                "<g stroke=\"{line}\" stroke-width=\"{}\" stroke-linecap=\"round\" fill=\"none\">",
                 num(DOT_DIAMETER)
             );
             let mut d = String::new();

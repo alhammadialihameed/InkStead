@@ -1,0 +1,144 @@
+{
+  "string": [
+    {
+      "name": "paper_color_white",
+      "value": "white"
+    },
+    {
+      "name": "paper_color_cream",
+      "value": "cream"
+    },
+    {
+      "name": "paper_color_gray",
+      "value": "gray"
+    },
+    {
+      "name": "paper_color_dark",
+      "value": "dark"
+    },
+    {
+      "name": "paper_size_endless",
+      "value": "Endless"
+    },
+    {
+      "name": "paper_summary_full",
+      "value": "%s, %s, %s"
+    },
+    {
+      "name": "paper_for_new_pages",
+      "value": "Paper for new pages"
+    },
+    {
+      "name": "paper_color",
+      "value": "Paper color"
+    },
+    {
+      "name": "paper_size",
+      "value": "Size"
+    },
+    {
+      "name": "paper_orientation",
+      "value": "Orientation"
+    },
+    {
+      "name": "paper_portrait_chip",
+      "value": "Portrait"
+    },
+    {
+      "name": "paper_landscape_chip",
+      "value": "Landscape"
+    },
+    {
+      "name": "paper_white",
+      "value": "White paper"
+    },
+    {
+      "name": "paper_cream",
+      "value": "Cream paper"
+    },
+    {
+      "name": "paper_gray",
+      "value": "Gray paper"
+    },
+    {
+      "name": "paper_dark",
+      "value": "Dark paper"
+    },
+    {
+      "name": "use_for_new_pages",
+      "value": "Use for new pages"
+    },
+    {
+      "name": "paper_defaults_hint",
+      "value": "New pages start with this paper. You can still pick another one for each page."
+    },
+    {
+      "name": "paper_endless_hint",
+      "value": "An endless page grows while you write at its foot."
+    },
+    {
+      "name": "paper_save",
+      "value": "Save"
+    },
+    {
+      "name": "paper_change",
+      "value": "Change"
+    },
+    {
+      "name": "notebook_settings",
+      "value": "Notebook settings"
+    },
+    {
+      "name": "new_pages_get",
+      "value": "New pages get"
+    },
+    {
+      "name": "paper_of_page_before",
+      "value": "The paper of the page before"
+    },
+    {
+      "name": "this_notebooks_paper",
+      "value": "This notebook's paper"
+    },
+    {
+      "name": "notebook_paper_hint",
+      "value": "“Use for new pages” in Add page sets this paper too."
+    },
+    {
+      "name": "reading_direction",
+      "value": "Reading direction"
+    },
+    {
+      "name": "left_to_right",
+      "value": "Left to right"
+    },
+    {
+      "name": "right_to_left",
+      "value": "Right to left"
+    },
+    {
+      "name": "reading_direction_hint",
+      "value": "Lined paper has its margin on the side you start from."
+    },
+    {
+      "name": "live_math_group",
+      "value": "Live math"
+    },
+    {
+      "name": "live_math_every_page",
+      "value": "Live math on every page"
+    },
+    {
+      "name": "outline_in_handwriting",
+      "value": "In your handwriting"
+    },
+    {
+      "name": "outline_found_hint",
+      "value": "Headings found in your handwriting. Tap one to jump there."
+    },
+    {
+      "name": "outline_found_row",
+      "value": "%s, page %d"
+    }
+  ]
+}

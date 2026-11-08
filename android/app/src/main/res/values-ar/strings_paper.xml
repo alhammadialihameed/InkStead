@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Paper options, notebook settings and headings found in the handwriting (flow 2). -->
+<resources>
+    <string name="paper_color_white">أبيض</string>
+    <string name="paper_color_cream">كريمي</string>
+    <string name="paper_color_gray">رمادي</string>
+    <string name="paper_color_dark">داكن</string>
+    <string name="paper_size_endless">لا نهائية</string>
+    <string name="paper_summary_full">%1$s، %2$s، %3$s</string>
+    <string name="paper_for_new_pages">ورق الصفحات الجديدة</string>
+    <string name="paper_color">لون الورق</string>
+    <string name="paper_size">الحجم</string>
+    <string name="paper_orientation">الاتجاه</string>
+    <string name="paper_portrait_chip">عمودي</string>
+    <string name="paper_landscape_chip">أفقي</string>
+    <string name="paper_white">ورق أبيض</string>
+    <string name="paper_cream">ورق كريمي</string>
+    <string name="paper_gray">ورق رمادي</string>
+    <string name="paper_dark">ورق داكن</string>
+    <string name="use_for_new_pages">استخدامه للصفحات الجديدة</string>
+    <string name="paper_defaults_hint">تبدأ الصفحات الجديدة بهذا الورق. لا يزال بإمكانك اختيار ورق آخر لكل صفحة.</string>
+    <string name="paper_endless_hint">تكبر الصفحة اللانهائية كلما كتبت في أسفلها.</string>
+    <string name="paper_save">حفظ</string>
+    <string name="paper_change">تغيير</string>
+    <string name="notebook_settings">إعدادات الدفتر</string>
+    <string name="new_pages_get">تحصل الصفحات الجديدة على</string>
+    <string name="paper_of_page_before">ورق الصفحة السابقة</string>
+    <string name="this_notebooks_paper">ورق هذا الدفتر</string>
+    <string name="notebook_paper_hint">خيار «استخدامه للصفحات الجديدة» في إضافة صفحة يضبط هذا الورق أيضًا.</string>
+    <string name="reading_direction">اتجاه القراءة</string>
+    <string name="left_to_right">من اليسار إلى اليمين</string>
+    <string name="right_to_left">من اليمين إلى اليسار</string>
+    <string name="reading_direction_hint">يكون هامش الورق المسطّر في الجهة التي تبدأ منها.</string>
+    <string name="live_math_group">حساب مباشر</string>
+    <string name="live_math_every_page">حساب مباشر في كل صفحة</string>
+    <string name="outline_in_handwriting">في خط يدك</string>
+    <string name="outline_found_hint">عناوين وُجدت في خط يدك. اضغط على أحدها للانتقال إليه.</string>
+    <string name="outline_found_row">%1$s، صفحة %2$d</string>
+</resources>

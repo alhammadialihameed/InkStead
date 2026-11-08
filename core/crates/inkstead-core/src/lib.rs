@@ -56,6 +56,7 @@ pub mod objects;
 pub mod order;
 pub mod outline;
 pub mod paths;
+pub mod paper;
 pub mod pdf;
 pub mod penbox;
 pub mod planner;

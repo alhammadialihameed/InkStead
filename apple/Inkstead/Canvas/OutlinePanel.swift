@@ -52,7 +52,7 @@ struct CanvasOutlinePanel: View {
             .frame(maxHeight: .infinity)
         } else {
             VStack(spacing: 0) {
-                if model.outline.isEmpty {
+                if model.outline.isEmpty && model.handwritingHeadings.isEmpty {
                     ContentUnavailableView {
                         Label { Text(canvas: "No headings yet") } icon: { InkIconView(icon: .outline, size: 28) }
                     } description: {
@@ -61,8 +61,24 @@ struct CanvasOutlinePanel: View {
                     .frame(maxHeight: .infinity)
                 } else {
                     List {
-                        ForEach(rows) { row in
-                            rowView(row)
+                        if !model.outline.isEmpty {
+                            Section {
+                                ForEach(rows) { row in
+                                    rowView(row)
+                                }
+                            } header: {
+                                if !model.handwritingHeadings.isEmpty { sectionTitle(L10n.tr("Your outline")) }
+                            }
+                        }
+                        if !model.handwritingHeadings.isEmpty {
+                            Section {
+                                foundHint
+                                ForEach(model.handwritingHeadings) { heading in
+                                    foundRow(heading)
+                                }
+                            } header: {
+                                if !model.outline.isEmpty { sectionTitle(L10n.tr("In your handwriting")) }
+                            }
                         }
                     }
                     .listStyle(.plain)
@@ -95,7 +111,10 @@ struct CanvasOutlinePanel: View {
                 }
                 .padding(Tokens.Spacing.s3)
             }
-            .onAppear(perform: applyLevels)
+            .onAppear {
+                applyLevels()
+                model.refreshHandwritingHeadings()
+            }
             .alert(CanvasL10n.tr("Add heading"), isPresented: $adding) {
                 TextField(CanvasL10n.tr("Title"), text: $title)
                 Button(CanvasL10n.tr("Add")) {
@@ -183,6 +202,67 @@ struct CanvasOutlinePanel: View {
             Button(CanvasL10n.tr("Delete heading"), systemImage: "trash", role: .destructive) { model.deleteOutlineItem(item.id) }
         }
         .accessibilityIdentifier("outline.row")
+    }
+
+    private func sectionTitle(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(colors.onSurfaceMuted)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// "Headings found in your handwriting. Tap one to jump there." on the
+    /// accent container (flow 2, Pages A4).
+    private var foundHint: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            Image(systemName: "pencil")
+                .font(.footnote.weight(.semibold))
+                .accessibilityHidden(true)
+            Text(verbatim: L10n.tr("Headings found in your handwriting. Tap one to jump there."))
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(colors.onAccentContainer)
+        .padding(.horizontal, 10)
+        .padding(.vertical, Tokens.Spacing.s2)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.accentContainer))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .accessibilityIdentifier("outline.found.hint")
+    }
+
+    /// A heading found in the handwriting: its text in Caveat as on the
+    /// board, indented by level, with its page number. The open page's top
+    /// heading is raised in the accent.
+    private func foundRow(_ heading: HandwritingHeadingInfo) -> some View {
+        let current = heading.level == 0 && model.currentPage?.id == heading.pageID
+        return Button {
+            model.open(heading)
+        } label: {
+            HStack(spacing: Tokens.Spacing.s2) {
+                Text(verbatim: heading.title)
+                    .font(.custom("Caveat-Medium", size: heading.level == 0 ? 22 : 20, relativeTo: .body))
+                    .foregroundStyle(current ? colors.accent : colors.onSurface)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(verbatim: L10n.number(heading.pageIndex + 1))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+            .padding(.leading, 12 + CGFloat(heading.level) * 20)
+            .padding(.trailing, 12)
+            .frame(minHeight: 40)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(current ? colors.surfaceRaised : Color.clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 1, leading: Tokens.Spacing.s3, bottom: 1, trailing: Tokens.Spacing.s3))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .accessibilityLabel(Text(verbatim: L10n.tr("\(heading.title), page \(heading.pageIndex + 1)")))
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("outline.found")
     }
 
     private func previousSibling(of item: InkOutlineItem) -> InkOutlineItem? {

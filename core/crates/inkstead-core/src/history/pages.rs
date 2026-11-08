@@ -189,6 +189,7 @@ impl Notebook {
             self.is_rtl(),
         );
         editor.set_layers(self.layer_states(id));
+        editor.set_paper_color(crate::paper::color_of(&entry));
         Ok(editor.svg())
     }
 

@@ -211,6 +211,8 @@ Top level:
 
 M5 adds `audioReplay` (object): the stroke replay setting during playback (AUD-03), see [audio-format.md](audio-format.md#in-the-notebook-document). It is a key of `meta` in the CRDT document.
 
+Paper options (flow 2, before 1.0): a page has `paperColor` (`#RRGGBBAA`) when its paper is not white (the Add page sheet offers cream `#FBF6EAFF`, gray `#EEF1F1FF` and dark `#1E2526FF`; any color is read); the SVG preview fills the page with it, and dark paper (relative luminance under 0.25) gets template lines in `#46575A`. A page of the size `endless-v` is A4 wide and grows: the core keeps half an A4 page (420.95 pt) of room under its lowest ink and stores the current height as `width` and `height`, as for a page that grew by Insert space; leaving the page trims it back, never under A4's height. The top level may have `defaults`, the paper for new pages ("Use for new pages", Notebook settings): `{ "template", "size", "orientation", "paperColor" }`; without it a new page gets the paper of the page before it. The notebook's `direction` (`ltr`, `rtl`) can be changed in Notebook settings; it moves the margin of lined paper. In the CRDT document `paperColor` is a key of the page's map and `defaults` a key of `meta`.
+
 M10 adds `liveMath` (boolean, live math on the page, AUD-21) in two places: on a page ("This page") and at the top level ("Notebook"). A page without its own value follows the notebook; `false` on a page keeps it off while the notebook is on. Each page keeps its own variables (Q-AUD-12). Answers are not stored anywhere: every device works them out from the page's `.text.json`, and the page's SVG preview shows them as text. In the CRDT document `liveMath` is a key of the page's map and of `meta`.
 
 In the notebook's CRDT document, `outline` is a map of item id to a nested map, layers keep `deletedAt` and `hiddenOn` as their own keys, pages keep `locked` and `plannerDate` as their own keys, and `view` and `planner` are keys of `meta`. Two devices can rename and move the same item or layer at once; a delete beats a concurrent rename (a deleted layer keeps the new name and its content, ready to restore).
@@ -248,14 +250,14 @@ The `link` field of an object is written like the inside of a wikilink and resol
 
 ### Page operations
 
-- Inserting a page gives it an `order` key between its neighbors among the pages that are not deleted, the paper size of the page before it (or after it, at the start), and an empty `.inkj` and `.svg`.
+- Inserting a page gives it an `order` key between its neighbors among the pages that are not deleted, the paper size of the page before it (or after it, at the start), and an empty `.inkj` and `.svg`. Inserting with a paper (Add page) uses that paper's template, size, orientation and color instead.
 - Moving a page changes only its `order`. When two pages share a key (inserted on two devices at the same moment) the visible pages are first renumbered after the highest key in use.
 - Duplicating a page makes a new page right after it with the same size, orientation and template, and a copy of every stroke (new stroke ids, everything else the same) and object. The bookmark is not copied.
 - Deleting a page sets `deletedAt`. When no page is left, a new empty page with the same size and template is added.
 
 ### Templates
 
-A page's `template` names its paper pattern. The apps draw it from the name with the theme's `template-line` color; the SVG preview uses `#BCD0E2` on `#FFFFFF`. Built in (PAG-03):
+A page's `template` names its paper pattern. The apps draw it from the name with the theme's `template-line` color; the SVG preview uses `#BCD0E2` on `#FFFFFF` (on the page's `paperColor` when it has one, with `#46575A` lines on dark paper). Built in (PAG-03):
 
 | Name | Pattern (pt; 1 mm = 2.8346 pt) |
 |---|---|

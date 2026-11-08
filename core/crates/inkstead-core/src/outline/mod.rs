@@ -15,6 +15,8 @@
 //! An item whose page was deleted stays, marked `page_deleted`, so the
 //! outline can show it greyed out and restoring the page brings it back.
 
+pub mod handwriting;
+
 use serde_json::{Value, json};
 use yrs::{Any, In, Map, MapPrelim, MapRef, Out, ReadTxn, Transact, TransactionMut};
 

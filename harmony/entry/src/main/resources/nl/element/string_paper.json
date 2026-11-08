@@ -1,0 +1,144 @@
+{
+  "string": [
+    {
+      "name": "paper_color_white",
+      "value": "wit"
+    },
+    {
+      "name": "paper_color_cream",
+      "value": "crème"
+    },
+    {
+      "name": "paper_color_gray",
+      "value": "grijs"
+    },
+    {
+      "name": "paper_color_dark",
+      "value": "donker"
+    },
+    {
+      "name": "paper_size_endless",
+      "value": "Eindeloos"
+    },
+    {
+      "name": "paper_summary_full",
+      "value": "%s, %s, %s"
+    },
+    {
+      "name": "paper_for_new_pages",
+      "value": "Papier voor nieuwe pagina's"
+    },
+    {
+      "name": "paper_color",
+      "value": "Papierkleur"
+    },
+    {
+      "name": "paper_size",
+      "value": "Formaat"
+    },
+    {
+      "name": "paper_orientation",
+      "value": "Stand"
+    },
+    {
+      "name": "paper_portrait_chip",
+      "value": "Staand"
+    },
+    {
+      "name": "paper_landscape_chip",
+      "value": "Liggend"
+    },
+    {
+      "name": "paper_white",
+      "value": "Wit papier"
+    },
+    {
+      "name": "paper_cream",
+      "value": "Crèmekleurig papier"
+    },
+    {
+      "name": "paper_gray",
+      "value": "Grijs papier"
+    },
+    {
+      "name": "paper_dark",
+      "value": "Donker papier"
+    },
+    {
+      "name": "use_for_new_pages",
+      "value": "Gebruiken voor nieuwe pagina's"
+    },
+    {
+      "name": "paper_defaults_hint",
+      "value": "Nieuwe pagina's beginnen met dit papier. Je kunt per pagina nog ander papier kiezen."
+    },
+    {
+      "name": "paper_endless_hint",
+      "value": "Een eindeloze pagina groeit mee als je onderaan schrijft."
+    },
+    {
+      "name": "paper_save",
+      "value": "Bewaren"
+    },
+    {
+      "name": "paper_change",
+      "value": "Wijzigen"
+    },
+    {
+      "name": "notebook_settings",
+      "value": "Instellingen van notitieboek"
+    },
+    {
+      "name": "new_pages_get",
+      "value": "Nieuwe pagina's krijgen"
+    },
+    {
+      "name": "paper_of_page_before",
+      "value": "Het papier van de pagina ervoor"
+    },
+    {
+      "name": "this_notebooks_paper",
+      "value": "Het papier van dit notitieboek"
+    },
+    {
+      "name": "notebook_paper_hint",
+      "value": "„Gebruiken voor nieuwe pagina's” in Pagina toevoegen stelt dit papier ook in."
+    },
+    {
+      "name": "reading_direction",
+      "value": "Leesrichting"
+    },
+    {
+      "name": "left_to_right",
+      "value": "Van links naar rechts"
+    },
+    {
+      "name": "right_to_left",
+      "value": "Van rechts naar links"
+    },
+    {
+      "name": "reading_direction_hint",
+      "value": "Gelinieerd papier heeft de kantlijn aan de kant waar je begint."
+    },
+    {
+      "name": "live_math_group",
+      "value": "Live rekenen"
+    },
+    {
+      "name": "live_math_every_page",
+      "value": "Live rekenen op elke pagina"
+    },
+    {
+      "name": "outline_in_handwriting",
+      "value": "In je handschrift"
+    },
+    {
+      "name": "outline_found_hint",
+      "value": "Koppen gevonden in je handschrift. Tik op een kop om erheen te gaan."
+    },
+    {
+      "name": "outline_found_row",
+      "value": "%s, pagina %d"
+    }
+  ]
+}

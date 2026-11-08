@@ -1,0 +1,144 @@
+{
+  "string": [
+    {
+      "name": "paper_color_white",
+      "value": "أبيض"
+    },
+    {
+      "name": "paper_color_cream",
+      "value": "كريمي"
+    },
+    {
+      "name": "paper_color_gray",
+      "value": "رمادي"
+    },
+    {
+      "name": "paper_color_dark",
+      "value": "داكن"
+    },
+    {
+      "name": "paper_size_endless",
+      "value": "لا نهائية"
+    },
+    {
+      "name": "paper_summary_full",
+      "value": "%s، %s، %s"
+    },
+    {
+      "name": "paper_for_new_pages",
+      "value": "ورق الصفحات الجديدة"
+    },
+    {
+      "name": "paper_color",
+      "value": "لون الورق"
+    },
+    {
+      "name": "paper_size",
+      "value": "الحجم"
+    },
+    {
+      "name": "paper_orientation",
+      "value": "الاتجاه"
+    },
+    {
+      "name": "paper_portrait_chip",
+      "value": "عمودي"
+    },
+    {
+      "name": "paper_landscape_chip",
+      "value": "أفقي"
+    },
+    {
+      "name": "paper_white",
+      "value": "ورق أبيض"
+    },
+    {
+      "name": "paper_cream",
+      "value": "ورق كريمي"
+    },
+    {
+      "name": "paper_gray",
+      "value": "ورق رمادي"
+    },
+    {
+      "name": "paper_dark",
+      "value": "ورق داكن"
+    },
+    {
+      "name": "use_for_new_pages",
+      "value": "استخدامه للصفحات الجديدة"
+    },
+    {
+      "name": "paper_defaults_hint",
+      "value": "تبدأ الصفحات الجديدة بهذا الورق. لا يزال بإمكانك اختيار ورق آخر لكل صفحة."
+    },
+    {
+      "name": "paper_endless_hint",
+      "value": "تكبر الصفحة اللانهائية كلما كتبت في أسفلها."
+    },
+    {
+      "name": "paper_save",
+      "value": "حفظ"
+    },
+    {
+      "name": "paper_change",
+      "value": "تغيير"
+    },
+    {
+      "name": "notebook_settings",
+      "value": "إعدادات الدفتر"
+    },
+    {
+      "name": "new_pages_get",
+      "value": "تحصل الصفحات الجديدة على"
+    },
+    {
+      "name": "paper_of_page_before",
+      "value": "ورق الصفحة السابقة"
+    },
+    {
+      "name": "this_notebooks_paper",
+      "value": "ورق هذا الدفتر"
+    },
+    {
+      "name": "notebook_paper_hint",
+      "value": "خيار «استخدامه للصفحات الجديدة» في إضافة صفحة يضبط هذا الورق أيضًا."
+    },
+    {
+      "name": "reading_direction",
+      "value": "اتجاه القراءة"
+    },
+    {
+      "name": "left_to_right",
+      "value": "من اليسار إلى اليمين"
+    },
+    {
+      "name": "right_to_left",
+      "value": "من اليمين إلى اليسار"
+    },
+    {
+      "name": "reading_direction_hint",
+      "value": "يكون هامش الورق المسطّر في الجهة التي تبدأ منها."
+    },
+    {
+      "name": "live_math_group",
+      "value": "حساب مباشر"
+    },
+    {
+      "name": "live_math_every_page",
+      "value": "حساب مباشر في كل صفحة"
+    },
+    {
+      "name": "outline_in_handwriting",
+      "value": "في خط يدك"
+    },
+    {
+      "name": "outline_found_hint",
+      "value": "عناوين وُجدت في خط يدك. اضغط على أحدها للانتقال إليه."
+    },
+    {
+      "name": "outline_found_row",
+      "value": "%s، صفحة %d"
+    }
+  ]
+}

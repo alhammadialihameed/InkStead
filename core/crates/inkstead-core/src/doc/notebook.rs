@@ -19,8 +19,9 @@
 //! - layers: `deletedAt` (Unix ms) and `hiddenOn` (a nested map of page id
 //!   to `true`; an array of page ids in `book.json`);
 //! - pages: `locked`, `plannerDate` (a whiteboard page has the size
-//!   `whiteboard`);
-//! - `meta`: `view` (`{ "openIn": "read" }`) and `planner`;
+//!   `whiteboard`), `liveMath` and `paperColor` (see [`crate::paper`]);
+//! - `meta`: `view` (`{ "openIn": "read" }`), `planner` and `defaults`
+//!   (the paper for new pages);
 //! - `outline` (map): outline item id to a nested map with `title`,
 //!   `page`, `y`, `parent` and `order` (an array in `book.json`).
 //!
@@ -446,6 +447,31 @@ impl Notebook {
         orientation: Orientation,
         template: Option<&str>,
     ) -> Result<PageId> {
+        let paper = crate::paper::Paper {
+            template: template.unwrap_or("").to_owned(),
+            size: size.as_str().to_owned(),
+            orientation,
+            color: String::new(),
+        };
+        self.insert_entry(at, &paper, template)
+    }
+
+    /// Inserts a page of `paper` (already normalized) without saving the
+    /// notebook.
+    pub(crate) fn insert_paper_entry(
+        &self,
+        at: usize,
+        paper: &crate::paper::Paper,
+    ) -> Result<PageId> {
+        self.insert_entry(at, paper, Some(paper.template.as_str()))
+    }
+
+    fn insert_entry(
+        &self,
+        at: usize,
+        paper: &crate::paper::Paper,
+        template: Option<&str>,
+    ) -> Result<PageId> {
         let live = self.pages();
         let order = self.key_at(&live, at)?;
         let id = PageId::generate();
@@ -454,7 +480,7 @@ impl Notebook {
         if vault.is_sealed(&book_doc_id(&self.id)) {
             vault.add_sealed_book_key(id.as_str());
         }
-        let (width, height) = size.dimensions(orientation);
+        let (width, height) = crate::paper::dimensions(paper);
         let page = Page::create(
             Arc::clone(&self.log),
             id.clone(),
@@ -462,21 +488,46 @@ impl Notebook {
             Some(width),
             Some(height),
         )?;
-        let editor = PageEditor::new(page, template.unwrap_or(""), self.is_rtl());
+        let color = crate::paper::normalize_color(&paper.color)?;
+        let mut editor = PageEditor::new(page, template.unwrap_or(""), self.is_rtl());
+        editor.set_paper_color(color.clone());
         editor.save()?;
+        let mut extra = serde_json::Map::new();
+        if let Some(c) = color {
+            extra.insert(crate::paper::PAPER_COLOR_KEY.into(), serde_json::json!(c));
+        }
+        if paper.is_endless() {
+            extra.insert("width".into(), serde_json::json!(width));
+            extra.insert("height".into(), serde_json::json!(height));
+        }
         let entry = PageEntry {
             id: id.clone(),
             order,
-            size: size.as_str().to_owned(),
-            orientation,
+            size: paper.size.clone(),
+            orientation: paper.orientation,
             template: template.map(str::to_owned),
             bookmark: None,
             deleted_at: None,
-            extra: serde_json::Map::new(),
+            extra,
         };
         let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
         insert_page(&self.pages, &mut txn, &entry);
         Ok(id)
+    }
+
+    /// A fresh editor for a page entry, with its template, paper color and
+    /// the notebook's direction.
+    pub(crate) fn page_editor_for(&self, entry: &PageEntry) -> Result<PageEditor> {
+        let page = Page::open(
+            Arc::clone(&self.log),
+            entry.id.clone(),
+            self.page_path(&entry.id),
+        )?;
+        let mut editor =
+            PageEditor::new(page, entry.template.as_deref().unwrap_or(""), self.is_rtl());
+        editor.set_paper_color(crate::paper::color_of(entry));
+        editor.set_layers(self.layer_states(&entry.id));
+        Ok(editor)
     }
 
     pub(crate) fn is_rtl(&self) -> bool {
@@ -558,7 +609,9 @@ impl Notebook {
             source.height(),
         )?;
         page.copy_content_from(&source);
-        let editor = PageEditor::new(page, entry.template.as_deref().unwrap_or(""), self.is_rtl());
+        let mut editor =
+            PageEditor::new(page, entry.template.as_deref().unwrap_or(""), self.is_rtl());
+        editor.set_paper_color(crate::paper::color_of(&entry));
         editor.save()?;
         let copy = PageEntry {
             id: new_id.clone(),
@@ -664,6 +717,9 @@ impl Notebook {
         let page = Page::open(Arc::clone(&self.log), id.clone(), self.page_path(id))?;
         let mut editor = PageEditor::new(page, template, self.is_rtl());
         editor.set_layers(self.layer_states(id));
+        if let Ok((_, entry)) = self.live_entry(id) {
+            editor.set_paper_color(crate::paper::color_of(&entry));
+        }
         Ok(editor)
     }
 
@@ -680,6 +736,7 @@ impl Notebook {
         let mut new_editor =
             PageEditor::new(page, entry.template.as_deref().unwrap_or(""), self.is_rtl());
         new_editor.set_layers(self.layer_states(id));
+        new_editor.set_paper_color(crate::paper::color_of(&entry));
         new_editor.set_locked(self.page_locked(id));
         if let Some(recorder) = &self.recorder {
             new_editor.set_audio_source(recorder.clone(), self.id.clone());
@@ -968,7 +1025,12 @@ fn read_layer_m4<T: yrs::ReadTxn>(
 }
 
 /// Page fields with their own keys since M4.
-const PAGE_M4: [&str; 3] = ["locked", "plannerDate", crate::math::live::KEY];
+const PAGE_M4: [&str; 4] = [
+    "locked",
+    "plannerDate",
+    crate::math::live::KEY,
+    crate::paper::PAPER_COLOR_KEY,
+];
 
 fn read_page_m4<T: yrs::ReadTxn>(
     m: &MapRef,
@@ -994,6 +1056,7 @@ fn import_top_level(
         "planner",
         crate::audio::store::REPLAY_KEY,
         crate::math::live::KEY,
+        crate::paper::DEFAULTS_KEY,
     ] {
         match extra.remove(key) {
             Some(v) => {
@@ -1037,6 +1100,7 @@ fn read_top_level<T: yrs::ReadTxn>(
         "planner",
         crate::audio::store::REPLAY_KEY,
         crate::math::live::KEY,
+        crate::paper::DEFAULTS_KEY,
     ] {
         if let Some(any) = get_any(meta, txn, key) {
             extra.insert(key.into(), any_to_json(&any));

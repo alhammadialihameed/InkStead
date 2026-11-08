@@ -2311,6 +2311,71 @@ export interface InkPage {
 }
 // --- end M10 live math ---
 
+// --- flow 2 paper ---
+// Paper options (flow 2, Templates A1), the notebook settings (paper for new pages, reading
+// direction), endless pages and the headings found in the handwriting (flow 2, Pages A4).
+
+/** The paper of a page, or the paper a new page gets. */
+export interface PagePaper {
+  /** 'blank' | 'lined' | 'dotted' | 'grid' */
+  template: string;
+  /** 'A4' | 'Letter' | 'A5' | 'endless-v' */
+  size: string;
+  /** 'portrait' | 'landscape' */
+  orientation: string;
+  /** '#RRGGBBAA', '' for white; a preset name ('cream') is accepted. */
+  color: string;
+}
+
+export interface PaperOfPage {
+  pageId: string;
+  paper: PagePaper;
+}
+
+export interface PaperColorPreset {
+  /** 'white' | 'cream' | 'gray' | 'dark' */
+  name: string;
+  color: string;
+}
+
+export interface HandwritingHeading {
+  pageId: string;
+  pageIndex: number;
+  /** Top of the line, pt. */
+  y: number;
+  title: string;
+  /** 0 for the largest headings, 1 for the others. */
+  level: number;
+}
+
+/** The paper colors of the Add page sheet, white first. */
+export const paperColors: () => PaperColorPreset[];
+/** Dark paper takes light template lines and ink. */
+export const paperIsDark: (color: string) => boolean;
+/** The template line color ('#RRGGBB') on a paper of `color`. */
+export const paperLineColor: (color: string) => string;
+
+export interface InkNotebook {
+  pagePaper(pageId: string): PagePaper;
+  /** In page order. */
+  pagePapers(): PaperOfPage[];
+  /** "Use for new pages", if set. */
+  pageDefaults(): PagePaper | null;
+  setPageDefaults(paper: PagePaper | null): void;
+  /** The paper a page added at `at` gets with one tap. */
+  newPagePaper(at: number): PagePaper;
+  addPageWith(at: number, paper: PagePaper): PageSummary;
+  /** "Change paper": template and color. */
+  setPagePaper(pageId: string, template: string, color: string): void;
+  /** 'ltr' | 'rtl' */
+  direction(): string;
+  setDirection(direction: string): void;
+  /** Fits an endless page to its ink; the new summary when its height changed. */
+  fitEndlessPage(pageId: string, trim: boolean): PageSummary | null;
+  handwritingHeadings(): HandwritingHeading[];
+}
+// --- end flow 2 paper ---
+
 // --- M5 speech ---
 // Voice notes (AUD-07), transcription on the device (AUD-08), speech models (AUD-09), speakers
 // (AUD-10) and transcripts (AUD-11). Recordings are named by their library path:

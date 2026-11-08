@@ -49,6 +49,19 @@ pub fn page_svg_items(
     rtl: bool,
     items: &[Drawable],
 ) -> String {
+    page_svg_on_paper(width, height, template_name, rtl, None, items)
+}
+
+/// [`page_svg_items`] on a colored paper (`#RRGGBBAA`, `None` for white).
+/// Dark paper gets light template lines.
+pub fn page_svg_on_paper(
+    width: f64,
+    height: f64,
+    template_name: &str,
+    rtl: bool,
+    paper_color: Option<&str>,
+    items: &[Drawable],
+) -> String {
     let mut out = String::new();
     let (w, h) = (num(width), num(height));
     let _ = writeln!(
@@ -58,9 +71,10 @@ pub fn page_svg_items(
     let _ = writeln!(
         out,
         "<rect width=\"{w}\" height=\"{h}\" fill=\"{}\"/>",
-        template::SVG_PAPER_COLOR
+        paper_color.map_or(template::SVG_PAPER_COLOR, |c| split_color(c).0)
     );
-    let pattern = template::svg_pattern(template_name, width, height, rtl);
+    let line = paper_color.map_or(template::SVG_LINE_COLOR, crate::paper::line_color);
+    let pattern = template::svg_pattern_colored(template_name, width, height, rtl, line);
     if !pattern.is_empty() {
         out.push_str(&pattern);
         out.push('\n');

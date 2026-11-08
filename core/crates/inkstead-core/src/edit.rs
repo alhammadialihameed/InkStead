@@ -269,6 +269,8 @@ pub struct PageEditor {
     page: Page,
     template: String,
     rtl: bool,
+    /// Paper color `#RRGGBBAA` when it is not white (flow 2, Templates A1).
+    paper_color: Option<String>,
     pub(crate) entries: HashMap<StrokeId, Entry>,
     pub(crate) objects: HashMap<String, ObjEntry>,
     index: RTree<Item>,
@@ -310,6 +312,7 @@ impl PageEditor {
             page,
             template: template.to_owned(),
             rtl,
+            paper_color: None,
             entries: HashMap::new(),
             objects: HashMap::new(),
             index: RTree::new(),
@@ -375,6 +378,32 @@ impl PageEditor {
 
     pub fn set_template(&mut self, template: &str) {
         self.template = template.to_owned();
+    }
+
+    /// The lowest point of the visible content, pt from the top; `None`
+    /// on an empty page.
+    pub fn content_bottom(&self) -> Option<f64> {
+        let strokes = self.entries.values().map(|e| e.view.bbox[3]);
+        let objects = self.objects().into_iter().map(|o| view_bbox(&o)[3]);
+        strokes
+            .chain(objects)
+            .filter(|v| v.is_finite())
+            .reduce(f64::max)
+    }
+
+    /// The paper color, `None` for white paper.
+    pub fn paper_color(&self) -> Option<&str> {
+        self.paper_color.as_deref()
+    }
+
+    /// Sets the paper color used by the SVG preview (`None`: white).
+    pub fn set_paper_color(&mut self, color: Option<String>) {
+        self.paper_color = color;
+    }
+
+    /// Sets the reading direction used by the SVG preview (the margin side).
+    pub fn set_rtl(&mut self, rtl: bool) {
+        self.rtl = rtl;
     }
 
     pub fn is_rtl(&self) -> bool {
@@ -1180,7 +1209,14 @@ impl PageEditor {
             }
         };
         let items = self.draw_order(&views, &objects);
-        let page = svg::page_svg_items(width, height, &self.template, self.rtl, &items);
+        let page = svg::page_svg_on_paper(
+            width,
+            height,
+            &self.template,
+            self.rtl,
+            self.paper_color.as_deref(),
+            &items,
+        );
         crate::math::live::with_overlay(page, &self.live_math.svg)
     }
 

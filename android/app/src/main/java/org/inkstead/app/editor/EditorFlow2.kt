@@ -2,6 +2,7 @@
 
 package org.inkstead.app.editor
 
+import org.inkstead.app.ink.HandwritingHeading
 import org.inkstead.app.ink.OutlineItem
 import org.inkstead.app.ink.PageSummary
 import org.inkstead.app.ink.PenPreset
@@ -37,6 +38,17 @@ object PageGroups {
         }
         return groups
     }
+
+    /**
+     * The headings that group the pages: the outline's top-level ones, or, without them, the
+     * largest headings found in the handwriting (flow 2, Pages A4).
+     */
+    fun withHandwriting(outline: List<OutlineItem>, found: List<HandwritingHeading>): List<OutlineItem> =
+        if (outline.any { it.parent.isEmpty() && !it.pageDeleted }) outline
+        else found.filter { it.level == 0 }.map(::asOutline)
+
+    /** A found heading as an outline item, to open it like one. */
+    fun asOutline(h: HandwritingHeading) = OutlineItem("hw-${h.pageId}-${h.y.toInt()}", h.title, h.pageId, h.y, "", "", false)
 
     /** The heading a page sits under, or null. */
     fun headingOf(index: Int, pages: List<PageSummary>, outline: List<OutlineItem>): String? =

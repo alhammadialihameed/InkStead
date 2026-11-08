@@ -101,6 +101,12 @@ data class EditorState(
     val savedVersions: Map<String, Int>,
     /** The highlighter panel's "Fill within lines" instead of "Stroke" (PEN-32). */
     val highlighterFill: Boolean = false,
+    /** The paper of each page by id (flow 2, Templates A1); white lined A4 when missing. */
+    val papers: Map<String, PagePaper> = emptyMap(),
+    /** Headings found in the handwriting (flow 2, Pages A4), read when the pages panel opens. */
+    val headings: List<HandwritingHeading> = emptyList(),
+    /** The notebook's reading direction, `ltr` or `rtl` (Notebook settings). */
+    val direction: String = "ltr",
     /**
      * Bumped each time another device's strokes or objects land on the page on screen, for
      * TalkBack's "New content from …" (UI-20).
@@ -266,6 +272,10 @@ class EditorController(
             templates = Templates.pickerList(runCatching { core.builtinTemplates() }.getOrDefault(listOf("blank", "lined", "dotted", "grid"))),
             savedVersions = emptyMap(),
         )
+        state = state.copy(
+            papers = runCatching { paper.pagePapers() }.getOrDefault(emptyMap()),
+            direction = runCatching { paper.direction() }.getOrDefault("ltr"),
+        )
         loadPage(0)
     }
 
@@ -285,6 +295,9 @@ class EditorController(
     private fun sceneChanged() = sceneListeners.toList().forEach { it() }
 
     private val page: InkPageHandle get() = pageHandle(state.currentPage.id)
+
+    /** Paper options, notebook settings and handwriting headings (Paper.kt). */
+    val paper: NotebookPaper by lazy { PaperBridge.of(notebook) }
 
     private fun pageHandle(id: String): InkPageHandle = openPages.getOrPut(id) { notebook.openPage(id) }
 
@@ -583,7 +596,10 @@ class EditorController(
             )
         }
         sceneChanged()
-        if (!change.isEmpty) scheduleSave(state.currentPage.id)
+        if (!change.isEmpty) {
+            scheduleSave(state.currentPage.id)
+            fitEndlessPage()
+        }
     }
 
     /** Reads the pages again, for example after a lock, a planner jump or a whiteboard page (M4). */
@@ -605,6 +621,7 @@ class EditorController(
     fun goToPage(index: Int) {
         if (index !in state.pages.indices || index == state.currentIndex) return
         scheduleSave(state.currentPage.id, now = true, edited = false)
+        trimEndlessPage(state.currentPage.id)
         loadPage(index)
     }
 
@@ -651,6 +668,93 @@ class EditorController(
         refreshPages(selectId = state.currentPage.id)
     }
 
+    // Paper options and notebook settings (flow 2)
+
+    private fun insertAt(position: AddPosition): Int = when (position) {
+        AddPosition.BeforeCurrent -> state.currentIndex
+        AddPosition.AfterCurrent -> state.currentIndex + 1
+        AddPosition.AtEnd -> state.pages.size
+    }
+
+    /** The paper a page added at [position] gets: the notebook's paper, or the page before. */
+    fun newPagePaper(position: AddPosition = AddPosition.AfterCurrent): PagePaper =
+        runCatching { paper.newPagePaper(insertAt(position)) }
+            .getOrDefault(PagePaper(template = state.currentPage.template))
+
+    /** Adds a page of [chosen]; with [useForNewPages] it also becomes the paper for new pages. */
+    fun addPage(chosen: PagePaper, position: AddPosition = AddPosition.AfterCurrent, useForNewPages: Boolean = false) {
+        if (useForNewPages) paper.setPageDefaults(chosen)
+        val added = paper.addPage(insertAt(position), chosen)
+        refreshPages(selectId = added.id)
+        onMessage(EditorMessage.PageAdded)
+    }
+
+    /** "Change paper": the template and color of one page; ink stays where it is (PAG-04). */
+    fun setPaper(index: Int, template: String, color: String) {
+        val id = state.pages.getOrNull(index)?.id ?: return
+        paper.setPagePaper(id, template, color)
+        bumpSaved(id)
+        refreshPages(selectId = state.currentPage.id)
+        sceneChanged()
+    }
+
+    fun paperOf(pageId: String): PagePaper =
+        state.papers[pageId] ?: PagePaper(template = state.pages.firstOrNull { it.id == pageId }?.template ?: "blank")
+
+    fun pageDefaults(): PagePaper? = runCatching { paper.pageDefaults() }.getOrNull()
+
+    fun setPageDefaults(chosen: PagePaper?) = paper.setPageDefaults(chosen)
+
+    val isRightToLeft: Boolean get() = state.direction == "rtl"
+
+    fun setRightToLeft(rtl: Boolean) {
+        if (rtl == isRightToLeft) return
+        scheduleSave(state.currentPage.id, now = true, edited = false)
+        paper.setDirection(if (rtl) "rtl" else "ltr")
+        update { it.copy(direction = paper.direction()) }
+        state.pages.forEach { bumpSaved(it.id) }
+        sceneChanged()
+    }
+
+    private fun bumpSaved(id: String) =
+        update { it.copy(savedVersions = it.savedVersions + (id to (it.savedVersions[id] ?: 0) + 1)) }
+
+    /** Reads the headings in the handwriting again (the pages panel opens). */
+    fun refreshHeadings() {
+        val found = runCatching { paper.handwritingHeadings() }.getOrDefault(emptyList())
+        update { it.copy(headings = found) }
+    }
+
+    /** The pages panel's groups: the outline's headings, or else the largest handwritten ones. */
+    fun groupHeadings(outline: List<Pair<String, String>>): List<Pair<String, String>> =
+        outline.ifEmpty { state.headings.filter { it.level == 0 }.map { it.pageId to it.title } }
+
+    /** Grows the open endless page under its ink (after each edit). */
+    private fun fitEndlessPage() {
+        val id = state.currentPage.id
+        if (state.papers[id]?.isEndless != true) return
+        val grown = runCatching { paper.fitEndlessPage(id, trim = false) }.getOrNull() ?: return
+        replaceSummary(grown)
+    }
+
+    /** Trims an endless page back to its ink when it is left. */
+    private fun trimEndlessPage(id: String) {
+        if (state.papers[id]?.isEndless != true) return
+        val trimmed = runCatching { paper.fitEndlessPage(id, trim = true) }.getOrNull() ?: return
+        replaceSummary(trimmed)
+    }
+
+    private fun replaceSummary(summary: PageSummary) {
+        val at = state.pages.indexOfFirst { it.id == summary.id }
+        if (at < 0) return
+        update { it.copy(pages = it.pages.toMutableList().also { list -> list[at] = it.pages[at].copy(width = summary.width, height = summary.height) }) }
+        bumpSaved(summary.id)
+        if (summary.id == state.currentPage.id) {
+            scene.updateSummary(state.currentPage)
+            sceneChanged()
+        }
+    }
+
     fun toggleBookmark(index: Int = state.currentIndex) {
         val p = state.pages.getOrNull(index) ?: return
         notebook.setBookmark(p.id, !p.bookmarked)
@@ -663,7 +767,8 @@ class EditorController(
         val index = pages.indexOfFirst { it.id == selectId }.takeIf { it >= 0 }
             ?: state.currentIndex.coerceAtMost(pages.lastIndex)
         val pageChanged = pages[index].id != state.currentPage.id
-        update { it.copy(pages = pages, currentIndex = index) }
+        val papers = runCatching { paper.pagePapers() }.getOrDefault(state.papers)
+        update { it.copy(pages = pages, currentIndex = index, papers = papers) }
         if (pageChanged) {
             loadPage(index)
         } else {

@@ -3,6 +3,9 @@
 import {
   Affine,
   AuthorSpan,
+  HandwritingHeading,
+  PagePaper,
+  PaperOfPage,
   CursorRange,
   FollowTarget,
   Mount,
@@ -524,6 +527,10 @@ class StubPageData {
   plannerDate: string | undefined = undefined;
   width: number = A4_WIDTH;
   height: number = A4_HEIGHT;
+  /** Paper options (flow 2): size name, orientation and color ('' for white). */
+  sizeName: string = 'A4';
+  orientation: string = 'portrait';
+  paperColor: string = '';
 
   constructor(id: string, template: string) {
     this.id = id;
@@ -2150,9 +2157,160 @@ class StubLayer {
   }
 }
 
+/** A paper color as the core stores it: '#RRGGBBAA', '' for white. */
+function stubPaperColor(color: string): string {
+  const presets: string[][] = [['white', '#FFFFFFFF'], ['cream', '#FBF6EAFF'], ['gray', '#EEF1F1FF'], ['dark', '#1E2526FF']];
+  const c = color.trim();
+  for (const p of presets) {
+    if (p[0] === c.toLowerCase()) {
+      return p[0] === 'white' ? '' : p[1];
+    }
+  }
+  let hex = c.toUpperCase();
+  if (!hex.startsWith('#')) {
+    hex = '#' + hex;
+  }
+  if (hex.length === 7) {
+    hex += 'FF';
+  }
+  return hex.length !== 9 || hex === '#FFFFFFFF' ? '' : hex;
+}
+
 class StubNotebook implements InkNotebook, CanvasNotebook {
   pagesToRecognize(ignoreMarks: boolean): string[] {
     return [];
+  }
+
+  // Paper options, notebook settings and headings (flow 2): the core's rules, kept in memory.
+  private paperDefaults: PagePaper | null = null;
+  private readingDirection: string = 'ltr';
+  /** Headings the tests give the notebook; the core reads them from recognized text. */
+  stubHeadings: HandwritingHeading[] = [];
+
+  private paperOf(p: StubPageData): PagePaper {
+    const paper: PagePaper = { template: p.template, size: p.sizeName, orientation: p.orientation, color: p.paperColor };
+    return paper;
+  }
+
+  pagePaper(pageId: string): PagePaper {
+    return this.paperOf(this.list[this.indexOf(pageId)]);
+  }
+
+  pagePapers(): PaperOfPage[] {
+    return this.list.map((p: StubPageData) => {
+      const of: PaperOfPage = { pageId: p.id, paper: this.paperOf(p) };
+      return of;
+    });
+  }
+
+  pageDefaults(): PagePaper | null {
+    return this.paperDefaults;
+  }
+
+  setPageDefaults(paper: PagePaper | null): void {
+    if (paper === null) {
+      this.paperDefaults = null;
+      return;
+    }
+    const endless = paper.size === 'endless-v';
+    const kept: PagePaper = {
+      template: paper.template,
+      size: paper.size,
+      orientation: endless ? 'portrait' : paper.orientation,
+      color: stubPaperColor(paper.color)
+    };
+    this.paperDefaults = kept;
+  }
+
+  newPagePaper(at: number): PagePaper {
+    if (this.paperDefaults !== null) {
+      return this.paperDefaults;
+    }
+    const i = Math.max(0, Math.min(this.list.length, at));
+    const near = i > 0 ? this.list[i - 1] : this.list[0];
+    if (near === undefined) {
+      const plain: PagePaper = { template: 'lined', size: 'A4', orientation: 'portrait', color: '' };
+      return plain;
+    }
+    return this.paperOf(near);
+  }
+
+  addPageWith(at: number, paper: PagePaper): PageSummary {
+    if (['A4', 'Letter', 'A5', 'endless-v'].indexOf(paper.size) < 0) {
+      throw new Error(`unknown paper size ${paper.size}`);
+    }
+    const page = this.newPage(paper.template);
+    const endless = paper.size === 'endless-v';
+    page.sizeName = paper.size;
+    page.orientation = endless ? 'portrait' : paper.orientation;
+    page.paperColor = stubPaperColor(paper.color);
+    let w = A4_WIDTH;
+    let h = A4_HEIGHT;
+    if (paper.size === 'Letter') {
+      w = 612;
+      h = 792;
+    } else if (paper.size === 'A5') {
+      w = 419.53;
+      h = 595.28;
+    }
+    const landscape = !endless && paper.orientation === 'landscape';
+    page.width = landscape ? h : w;
+    page.height = landscape ? w : h;
+    const index = Math.max(0, Math.min(this.list.length, at));
+    this.list.splice(index, 0, page);
+    return this.summaryOf(page);
+  }
+
+  setPagePaper(pageId: string, template: string, color: string): void {
+    const page = this.list[this.indexOf(pageId)];
+    page.template = template;
+    page.paperColor = stubPaperColor(color);
+    page.modifiedMs = Date.now();
+  }
+
+  direction(): string {
+    return this.readingDirection;
+  }
+
+  setDirection(direction: string): void {
+    if (direction !== 'ltr' && direction !== 'rtl') {
+      throw new Error(`unknown direction ${direction}`);
+    }
+    this.readingDirection = direction;
+  }
+
+  fitEndlessPage(pageId: string, trim: boolean): PageSummary | null {
+    const page = this.list[this.indexOf(pageId)];
+    if (page.sizeName !== 'endless-v') {
+      return null;
+    }
+    const room = A4_HEIGHT / 2;
+    let bottom = 0;
+    for (const s of page.strokes) {
+      const b = boundsOf(s.points);
+      bottom = Math.max(bottom, b.y + b.height);
+    }
+    const want = Math.max(A4_HEIGHT, bottom + room);
+    if (want > page.height + 0.5) {
+      page.height = page.height + Math.max(1, Math.ceil((want - page.height) / room)) * room;
+    } else if (trim && want < page.height - 0.5) {
+      page.height = want;
+    } else {
+      return null;
+    }
+    return this.summaryOf(page);
+  }
+
+  handwritingHeadings(): HandwritingHeading[] {
+    const found: HandwritingHeading[] = [];
+    for (const h of this.stubHeadings) {
+      const at = this.list.findIndex((p: StubPageData) => p.id === h.pageId);
+      if (at >= 0) {
+        const moved: HandwritingHeading = { pageId: h.pageId, pageIndex: at, y: h.y, title: h.title, level: h.level };
+        found.push(moved);
+      }
+    }
+    return found;
   }
 
   // Live math switch (AUD-21): the core's rules, kept in memory.
@@ -2240,6 +2398,11 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
     const source = this.list[index];
     const copy = new StubPageData(newId('p'), source.template);
     copy.kind = source.kind;
+    copy.sizeName = source.sizeName;
+    copy.orientation = source.orientation;
+    copy.paperColor = source.paperColor;
+    copy.width = source.width;
+    copy.height = source.height;
     copy.strokes = source.strokes.map((s: StubStroke) => s.derive(newId('s'), s.points.slice(), s.style));
     copy.objects = source.objects.map((o: StubObject) => {
       const patch: Json = {};

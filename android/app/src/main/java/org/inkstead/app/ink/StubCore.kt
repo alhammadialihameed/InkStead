@@ -421,6 +421,11 @@ internal class StubNotebook(override val id: String, title: String) : InkNoteboo
     internal val pages = ArrayList<StubPage>()
     private var modified = System.currentTimeMillis()
 
+    /** Paper options (Paper.kt): the paper for new pages, the direction, headings for tests. */
+    internal var paperDefaults: PagePaper? = null
+    internal var direction = "ltr"
+    internal var headings: List<HandwritingHeading> = emptyList()
+
     init {
         pages += StubPage(StubCore.newId("p"), "lined")
     }
@@ -459,6 +464,11 @@ internal class StubNotebook(override val id: String, title: String) : InkNoteboo
         val source = find(pageId)
         val copy = StubPage(StubCore.newId("p"), source.template)
         copy.bookmarked = source.bookmarked
+        copy.sizeName = source.sizeName
+        copy.orientation = source.orientation
+        copy.paperColor = source.paperColor
+        copy.width = source.width
+        copy.height = source.height
         copy.copyStrokesFrom(source)
         val index = pages.indexOf(source) + 1
         pages.add(index, copy)
@@ -511,6 +521,11 @@ internal class StubPage(val id: String, var template: String) : InkPageHandle {
     internal var kind = "paper"
     internal var locked = false
     internal var plannerDate: String? = null
+
+    /** Paper options (Paper.kt). */
+    internal var sizeName = "A4"
+    internal var orientation = PagePaper.PORTRAIT
+    internal var paperColor = ""
 
     /** One undo step: what it removed and what it added. */
     internal class Step(

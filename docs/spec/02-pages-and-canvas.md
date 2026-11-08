@@ -191,7 +191,7 @@ What you write on: notebooks and pages, paper sizes and templates, the infinite 
 4. Ink and objects stay where they are; only the background changes.
 5. The notebook's default template (for new pages) is set separately.
 
-**Settings:** "New page gets": current page's template (default) or the notebook's default template.
+**Settings:** "New page gets": current page's template (default) or the notebook's default template. In the apps this is Notebook settings → "New pages get": the paper of the page before, or this notebook's paper (`defaults`, also set by "Use for new pages" in Add page).
 
 **Edge cases:**
 - Template with a different size (a Letter PDF template in an A4 book): the page takes the template's size, after a notice.
@@ -448,6 +448,7 @@ What you write on: notebooks and pages, paper sizes and templates, the infinite 
 4. Drag left or right (or use indent/outdent) to change the level. Up to six levels; three visible by default.
 5. Sort manually (drag) or "by page order" (button).
 6. Tap an item to go to its page and position, briefly highlighting the spot.
+7. Headings found in the handwriting (flow 2, Pages A4): under the user's own items the Outline tab lists the recognized lines that look like headings, "Headings found in your handwriting. Tap one to jump there." A short line (at most eight words, no `=`) is a heading when it is written at least 1.4 times as tall as the notebook's usual line, or when a straight stroke underlines it; the tallest ones are level 0, the others level 1. Nothing is stored: the list follows the ink and its recognition. Without items of its own the pages panel groups the pages under the level 0 headings.
 
 **Settings:** "Outline levels expanded by default": 1, 2 (default), all.
 

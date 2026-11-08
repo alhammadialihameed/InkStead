@@ -63,6 +63,7 @@ import { InkMotion, InkPen } from '../design/Motion';
 import { hasNativeMath } from '../math/MathModel';
 import { drawSearchMarks } from '../search/SearchModel';
 import { inkDisplayColor, PagePaint, pagePaint } from './DarkPages';
+import { paintOnPaper } from './Paper';
 import { EditorController } from './EditorController';
 import { applyAffine, coreColor, predictTail, tiltToAngles } from './InkGeometry';
 import { PANEL_COLORS } from './PenState';
@@ -1294,7 +1295,8 @@ export struct PageCanvas {
       ctx.beginPath();
       ctx.rect(0, 0, this.pageW, this.pageH);
       ctx.clip();
-      drawTemplate(ctx, this.template, this.pageW, this.pageH, paint.templateLine, hair);
+      drawTemplate(ctx, this.template, this.pageW, this.pageH, paint.templateLine, hair,
+        this.controller?.direction === 'rtl');
     } else {
       ctx.save();
       const v = this.visibleRect();
@@ -2674,7 +2676,11 @@ export struct PageCanvas {
 
   /** Page, template lines and edge; dark gray with Tinted pages in the dark theme (PAG-23). */
   private paint(): PagePaint {
-    return pagePaint(this.c(), this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK, this.tintedPages);
+    const base = pagePaint(this.c(), this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK, this.tintedPages);
+    // The page's own paper color (flow 2, Templates A1).
+    const c = this.controller;
+    const page = c?.currentPage;
+    return c === undefined || page === undefined ? base : paintOnPaper(base, c.paperOf(page.id).color);
   }
 
   private c(): ThemeColors {

@@ -20,6 +20,8 @@ import { CanvasSession } from '../canvas/CanvasSession';
 import { WindowSync } from '../common/WindowSync';
 import { HandwritingEdits, QueueEditor } from '../common/HandwritingEdits';
 import { inlinePictures } from '../search/NotebookPictures';
+import { HandwritingHeading, PagePaper } from 'libinkstead_ohos.so';
+import { copyPaper, hasPaperCalls, plainPaper, readDirection, readHeadings, readPapers } from './Paper';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
@@ -48,6 +50,10 @@ export class EditorController implements InkHost, QueueEditor {
   /** M9: tells this editor's edits from those of the same notebook in another window. */
   readonly token: number = WindowSync.token();
   notebookId: string = '';
+  /** Paper of each page by id, the reading direction and the headings in the handwriting (flow 2). */
+  papers: Map<string, PagePaper> = new Map();
+  direction: string = 'ltr';
+  headings: HandwritingHeading[] = [];
 
   /** Strokes changed; the canvas redraws its dry layer. */
   onStrokesChanged: () => void = () => {
@@ -94,6 +100,8 @@ export class EditorController implements InkHost, QueueEditor {
         this.notebook.addPage(0, 'lined');
         this.pages = this.notebook.pages();
       }
+      this.papers = readPapers(this.notebook);
+      this.direction = readDirection(this.notebook);
       this.openPageAt(pageId === undefined ? 0 : this.indexOfPage(pageId, 0));
       HandwritingEdits.editors.add(this);
       return true;
@@ -131,6 +139,9 @@ export class EditorController implements InkHost, QueueEditor {
     }
     this.saveNow();
     const target = Math.max(0, Math.min(this.pages.length - 1, index));
+    if (this.page !== undefined && target !== this.pageIndex) {
+      this.trimEndless(this.currentPageId());
+    }
     try {
       this.page = this.notebook.openPage(this.pages[target].id);
       this.pageIndex = target;
@@ -590,6 +601,7 @@ export class EditorController implements InkHost, QueueEditor {
   }
 
   private edited(): void {
+    this.fitEndless();
     WindowSync.post(windowKey(this.notebookId), this.token);
     // The page's handwriting is read for search again once writing stops (flow 5).
     HandwritingEdits.edited(this.notebookId);
@@ -608,6 +620,164 @@ export class EditorController implements InkHost, QueueEditor {
   private reloadPages(): void {
     if (this.notebook !== undefined) {
       this.pages = this.notebook.pages();
+      try {
+        this.papers = readPapers(this.notebook);
+        this.direction = readDirection(this.notebook);
+      } catch (e) {
+        this.fail('read paper', e as Error);
+      }
+    }
+  }
+
+  // Paper options and notebook settings (flow 2)
+
+  get hasPaper(): boolean {
+    return hasPaperCalls(this.notebook);
+  }
+
+  paperOf(pageId: string): PagePaper {
+    const p = this.papers.get(pageId);
+    if (p !== undefined) {
+      return p;
+    }
+    const page = this.pages.find((s: PageSummary) => s.id === pageId);
+    return plainPaper(page === undefined ? 'blank' : page.template);
+  }
+
+  /** The paper a page added at `at` gets: the notebook's paper, or the page before. */
+  newPagePaper(at: number): PagePaper {
+    const book = this.notebook;
+    if (book !== undefined && hasPaperCalls(book)) {
+      try {
+        return book.newPagePaper(at);
+      } catch (e) {
+        this.fail('read paper', e as Error);
+      }
+    }
+    const near = this.pages[Math.max(0, Math.min(this.pages.length, at) - 1)];
+    return plainPaper(near === undefined ? 'lined' : near.template);
+  }
+
+  /** Adds a page of `paper`; with `useForNew` it also becomes the paper for new pages. */
+  addPageWith(at: number, paper: PagePaper, useForNew: boolean): void {
+    const book = this.notebook;
+    if (book === undefined) {
+      return;
+    }
+    if (!hasPaperCalls(book)) {
+      this.addPage(at, paper.template);
+      return;
+    }
+    this.saveNow();
+    try {
+      if (useForNew) {
+        book.setPageDefaults(copyPaper(paper));
+      }
+      const added = book.addPageWith(at, copyPaper(paper));
+      this.reloadPages();
+      this.openPageAt(this.indexOfPage(added.id, at));
+    } catch (e) {
+      this.fail('add page', e as Error);
+    }
+  }
+
+  /** "Change paper": template and color; the ink stays where it is. */
+  setPaper(pageId: string, template: string, color: string): void {
+    const book = this.notebook;
+    if (book === undefined) {
+      return;
+    }
+    if (!hasPaperCalls(book)) {
+      this.setTemplate(pageId, template);
+      return;
+    }
+    try {
+      book.setPagePaper(pageId, template, color);
+      this.reloadPages();
+      this.bumpThumb(pageId);
+    } catch (e) {
+      this.fail('change paper', e as Error);
+    }
+    this.onStrokesChanged();
+    this.onStateChanged();
+  }
+
+  pageDefaults(): PagePaper | null {
+    const book = this.notebook;
+    return book !== undefined && hasPaperCalls(book) ? book.pageDefaults() : null;
+  }
+
+  setPageDefaults(paper: PagePaper | null): void {
+    try {
+      const book = this.notebook;
+      if (book !== undefined && hasPaperCalls(book)) {
+        book.setPageDefaults(paper === null ? null : copyPaper(paper));
+      }
+    } catch (e) {
+      this.fail('set paper for new pages', e as Error);
+    }
+    this.onStateChanged();
+  }
+
+  setRightToLeft(rtl: boolean): void {
+    const book = this.notebook;
+    if (book === undefined || typeof book.setDirection !== 'function' || (this.direction === 'rtl') === rtl) {
+      return;
+    }
+    this.saveNow();
+    try {
+      book.setDirection(rtl ? 'rtl' : 'ltr');
+      this.reloadPages();
+      this.pages.forEach((p: PageSummary) => this.bumpThumb(p.id));
+    } catch (e) {
+      this.fail('set direction', e as Error);
+    }
+    this.onStrokesChanged();
+    this.onStateChanged();
+  }
+
+  /** Reads the headings in the handwriting again (the pages panel opens). */
+  refreshHeadings(): void {
+    try {
+      this.saveNow();
+      this.headings = readHeadings(this.notebook);
+    } catch (e) {
+      this.fail('read headings', e as Error);
+    }
+    this.onStateChanged();
+  }
+
+  /** Grows the open endless page under its ink (after each edit). */
+  private fitEndless(): void {
+    const id = this.currentPageId();
+    const book = this.notebook;
+    const p = this.papers.get(id);
+    if (book === undefined || p === undefined || p.size !== 'endless-v') {
+      return;
+    }
+    try {
+      if (book.fitEndlessPage(id, false) !== null) {
+        this.pagesChanged([id]);
+      }
+    } catch (e) {
+      this.fail('grow page', e as Error);
+    }
+  }
+
+  /** Trims an endless page back to its ink when it is left. */
+  private trimEndless(id: string): void {
+    const book = this.notebook;
+    const p = this.papers.get(id);
+    if (book === undefined || p === undefined || p.size !== 'endless-v') {
+      return;
+    }
+    try {
+      if (book.fitEndlessPage(id, true) !== null) {
+        this.reloadPages();
+        this.bumpThumb(id);
+      }
+    } catch (e) {
+      this.fail('trim page', e as Error);
     }
   }
 

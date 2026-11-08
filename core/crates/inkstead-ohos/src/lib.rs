@@ -39,6 +39,7 @@ mod inkblock;
 mod knowledge;
 mod library;
 mod livemath;
+mod paper;
 mod looks;
 mod math;
 mod media;

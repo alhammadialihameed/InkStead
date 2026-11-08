@@ -84,19 +84,27 @@ enum PaperTemplate {
 struct TemplatePreview: View {
     let name: String
     var pageSize: CGSize = Units.a4
+    /// `#RRGGBBAA`; empty for the theme's page.
+    var paperColor: String = ""
 
     @Environment(\.inkColors) private var colors
 
+    private var background: Color {
+        paperColor.isEmpty ? colors.page : Color(uiColor: PaperColors.uiColor(paperColor))
+    }
+
     var body: some View {
         Canvas { context, size in
-            let line = InkColor(colors.templateLine).cgColor
+            let line = PaperColors.isDark(paperColor)
+                ? PaperColors.uiColor(PaperColors.darkLine).cgColor
+                : InkColor(colors.templateLine).cgColor
             context.withCGContext { cg in
                 let scale = min(size.width / pageSize.width, size.height / pageSize.height)
                 cg.scaleBy(x: scale, y: scale)
                 PaperTemplate.draw(name, in: cg, size: pageSize, line: line)
             }
         }
-        .background(colors.page)
+        .background(background)
         .aspectRatio(pageSize.width / pageSize.height, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous))
         .overlay(

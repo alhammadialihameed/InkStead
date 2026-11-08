@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { describe, expect, it } from '@ohos/hypium';
+import { HandwritingHeading, InkNotebook, InkPoint, PagePaper, PageSummary, StrokeStyle } from 'libinkstead_ohos.so';
+import { OutlineItem } from '../main/ets/canvas/CanvasApi';
+import { StubLibrary } from '../main/ets/core/StubCore';
+import { PagePaint } from '../main/ets/editor/DarkPages';
+import { groupPages } from '../main/ets/editor/EditorFlow2';
+import { EditorController } from '../main/ets/editor/EditorController';
+import {
+  arkColor,
+  DARK_LINE,
+  isDarkPaper,
+  normalizedPaperColor,
+  paintOnPaper,
+  paperColorName,
+  paperSize,
+  withHandwriting
+} from '../main/ets/editor/Paper';
+
+const PEN: StrokeStyle = { tool: 'ballpoint', color: '#1A1A1AFF', width: 2 };
+
+function line(y: number): InkPoint[] {
+  const pts: InkPoint[] = [];
+  for (let i = 0; i < 10; i++) {
+    pts.push({ x: 100 + i * 10, y: y, pressure: 0.5, altitude: Math.PI / 2, azimuth: 0, tMs: i * 8 });
+  }
+  return pts;
+}
+
+function paper(template: string, size: string, orientation: string, color: string): PagePaper {
+  const p: PagePaper = { template: template, size: size, orientation: orientation, color: color };
+  return p;
+}
+
+function heading(pageId: string, y: number, title: string, level: number): HandwritingHeading {
+  const h: HandwritingHeading = { pageId: pageId, pageIndex: 0, y: y, title: title, level: level };
+  return h;
+}
+
+function notebook(): InkNotebook {
+  const library = new StubLibrary();
+  return library.openNotebook(library.createNotebook('Physics lab').id);
+}
+
+/** Paper options, notebook settings and headings found in the handwriting (flow 2). */
+export default function paperTest() {
+  describe('PaperColors', () => {
+    it('followTheCoresTable', 0, () => {
+      expect(normalizedPaperColor('white')).assertEqual('');
+      expect(normalizedPaperColor('Cream')).assertEqual('#FBF6EAFF');
+      expect(normalizedPaperColor('#eef1f1')).assertEqual('#EEF1F1FF');
+      expect(normalizedPaperColor('#12345')).assertEqual('');
+      expect(paperColorName('#1E2526FF')).assertEqual('dark');
+      expect(paperColorName('')).assertEqual('white');
+      expect(isDarkPaper('dark')).assertTrue();
+      expect(isDarkPaper('cream')).assertFalse();
+      expect(arkColor('#FBF6EAFF')).assertEqual('#FFFBF6EA');
+      expect(paperSize(paper('lined', 'Letter', 'landscape', ''))[0]).assertEqual(792);
+      expect(paperSize(paper('lined', 'endless-v', 'landscape', ''))[0]).assertEqual(595.28);
+    });
+
+    it('paintThePage', 0, () => {
+      const light = new PagePaint('#FFFFFF', '#DCE6E8', '#00000014', false);
+      expect(paintOnPaper(light, '').page).assertEqual('#FFFFFF');
+      expect(paintOnPaper(light, 'cream').page).assertEqual('#FFFBF6EA');
+      expect(paintOnPaper(light, 'cream').templateLine).assertEqual('#DCE6E8');
+      const dark = paintOnPaper(light, 'dark');
+      expect(dark.page).assertEqual('#FF1E2526');
+      expect(dark.templateLine).assertEqual(DARK_LINE);
+      // A tinted page in the dark theme keeps its color for light paper.
+      const tinted = new PagePaint('#25292A', '#434A4E', '#FFFFFF14', true);
+      expect(paintOnPaper(tinted, 'cream').page).assertEqual('#25292A');
+    });
+  });
+
+  describe('StubPaper', () => {
+    it('addsAPageWithColorSizeAndOrientation', 0, () => {
+      const book = notebook();
+      const added = book.addPageWith(1, paper('dotted', 'Letter', 'landscape', 'cream'));
+      expect(added.width).assertEqual(792);
+      expect(added.height).assertEqual(612);
+      const p = book.pagePaper(added.id);
+      expect(p.color).assertEqual('#FBF6EAFF');
+      expect(p.template).assertEqual('dotted');
+      expect(book.pagePapers().length).assertEqual(2);
+      let threw = false;
+      try {
+        book.addPageWith(0, paper('lined', 'B5', 'portrait', ''));
+      } catch (e) {
+        threw = true;
+      }
+      expect(threw).assertTrue();
+    });
+
+    it('newPagesTakeThePageBeforeUnlessTheNotebookHasAPaper', 0, () => {
+      const book = notebook();
+      const first = book.pages()[0].id;
+      book.setPagePaper(first, 'grid', 'gray');
+      expect(book.newPagePaper(1).template).assertEqual('grid');
+      expect(book.newPagePaper(1).color).assertEqual('#EEF1F1FF');
+      book.setPageDefaults(paper('blank', 'A5', 'landscape', 'dark'));
+      const d = book.pageDefaults();
+      expect(d !== null && d.color === '#1E2526FF' && d.size === 'A5').assertTrue();
+      expect(book.newPagePaper(1).template).assertEqual('blank');
+      book.setPageDefaults(null);
+      expect(book.pageDefaults() === null).assertTrue();
+    });
+
+    it('keepsTheDirection', 0, () => {
+      const book = notebook();
+      expect(book.direction()).assertEqual('ltr');
+      book.setDirection('rtl');
+      expect(book.direction()).assertEqual('rtl');
+    });
+
+    it('growsAnEndlessPageAndTrimsIt', 0, () => {
+      const book = notebook();
+      const added = book.addPageWith(1, paper('lined', 'endless-v', 'portrait', ''));
+      expect(book.fitEndlessPage(added.id, false) === null).assertTrue();
+      const page = book.openPage(added.id);
+      page.addStroke(PEN, line(800));
+      const grown = book.fitEndlessPage(added.id, false);
+      expect(grown !== null && Math.abs(grown.height - (841.89 + 841.89 / 2)) < 0.01).assertTrue();
+      page.undo();
+      const trimmed = book.fitEndlessPage(added.id, true);
+      expect(trimmed !== null && Math.abs(trimmed.height - 841.89) < 0.01).assertTrue();
+      expect(book.fitEndlessPage(book.pages()[0].id, true) === null).assertTrue();
+    });
+  });
+
+  describe('HandwritingHeadings', () => {
+    it('groupThePagesWithoutAnOutline', 0, () => {
+      const pages: PageSummary[] = [];
+      for (let i = 0; i < 3; i++) {
+        pages.push({ id: `p${i}`, index: i, template: 'lined', width: 595.28, height: 841.89, bookmarked: false, modifiedMs: i, kind: 'paper', locked: false });
+      }
+      const found = [heading('p0', 60, 'Lab 3: springs', 0), heading('p0', 200, 'Results', 1),
+        heading('p2', 60, 'Lab 4: the pendulum', 0)];
+      const groups = groupPages(pages, withHandwriting([], found));
+      expect(groups.length).assertEqual(2);
+      expect(groups[0].title).assertEqual('Lab 3: springs');
+      expect(groups[0].indices.length).assertEqual(2);
+      expect(groups[1].title).assertEqual('Lab 4: the pendulum');
+      const own: OutlineItem[] = [{ id: 'u-1', title: 'Chapter', pageId: 'p1', y: 0, parent: '', order: 'a0', pageDeleted: false }];
+      expect(withHandwriting(own, found)[0].id).assertEqual('u-1');
+    });
+
+    it('comeFromTheNotebook', 0, () => {
+      const library = new StubLibrary();
+      const controller = new EditorController(library, '/data/storage/el2/base/cache');
+      expect(controller.open(library.createNotebook('Lab').id)).assertTrue();
+      controller.addPageWith(1, paper('grid', 'A4', 'portrait', 'cream'), true);
+      expect(controller.pages.length).assertEqual(2);
+      expect(controller.paperOf(controller.pages[1].id).color).assertEqual('#FBF6EAFF');
+      const d = controller.pageDefaults();
+      expect(d !== null && d.template === 'grid').assertTrue();
+      controller.setRightToLeft(true);
+      expect(controller.direction).assertEqual('rtl');
+      controller.refreshHeadings();
+      expect(controller.headings.length).assertEqual(0);
+    });
+  });
+}

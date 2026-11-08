@@ -70,7 +70,10 @@ struct PagePanel: View {
             }
         }
         .background(colors.surface)
-        .onAppear { model.saveNow() }
+        .onAppear {
+            model.saveNow()
+            model.refreshHandwritingHeadings()
+        }
     }
 
     /// The tabs on a sunken track, the open one raised in the accent.
@@ -106,7 +109,7 @@ struct PagePanel: View {
     }
 
     /// The pages under the outline's headings; empty without headings.
-    private var groups: [PageGroup] { PageGrouping.groups(pages: model.pages, outline: model.outline) }
+    private var groups: [PageGroup] { PageGrouping.groups(pages: model.pages, outline: model.pageGroupHeadings) }
 
     /// "48 pages, grouped by your headings" (or "48 pages"), and the grid or
     /// list switch at its end.
@@ -515,7 +518,7 @@ struct PageThumbnail: View {
         }
         .aspectRatio(page.width / max(page.height, 1), contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 4))
-        .task(id: "\(page.id)-\(page.modifiedMs)-\(page.template)") {
+        .task(id: "\(page.id)-\(page.modifiedMs)-\(page.template)-\(model.pagePapers[page.id]?.color ?? "")-\(model.notebookDirection)") {
             load()
         }
     }
@@ -532,269 +535,5 @@ struct PageThumbnail: View {
             pictures: { [model] in model.thumbnailPicture($0) },
             done: { image = $0 }
         )
-    }
-}
-
-/// Picks the paper for a new page, or changes the paper of a page (PAG-03,
-/// PAG-04, PAG-07), laid out as flow 2's Templates A1: the papers in a grid, the
-/// options beside them, and the summary with the buttons at the foot.
-struct TemplatePickerSheet: View {
-    let model: NotebookEditorModel
-    let sheet: PaperSheet
-    /// Flow 10, Capture A3: scan paper into new pages instead.
-    var onScan: (() -> Void)?
-
-    @State private var template: String = "lined"
-    @State private var position: PagePosition = .afterCurrent
-
-    @Environment(\.inkColors) private var colors
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    private var isAdding: Bool { sheet == .add }
-    /// At the accessibility sizes the options go under the papers.
-    private var stacked: Bool { typeSize.isAccessibilitySize }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            header
-            Rectangle().fill(colors.surfaceSunken).frame(height: 1)
-            categories
-            if stacked {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-                        grid
-                        options
-                    }
-                    .padding(.horizontal, Tokens.Spacing.s6)
-                    .padding(.vertical, Tokens.Spacing.s4)
-                }
-            } else {
-                HStack(spacing: 0) {
-                    ScrollView {
-                        grid
-                            .padding(.horizontal, Tokens.Spacing.s6)
-                            .padding(.vertical, Tokens.Spacing.s4)
-                    }
-                    Rectangle().fill(colors.surfaceSunken).frame(width: 1)
-                    ScrollView {
-                        options
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, Tokens.Spacing.s4)
-                    }
-                    .frame(width: 240)
-                }
-            }
-            Rectangle().fill(colors.surfaceSunken).frame(height: 1)
-            footer
-        }
-        .background(colors.surfaceRaised)
-        .presentationSizing(.page)
-        .onAppear {
-            // New pages get the current page's paper by default (PAG-04).
-            switch sheet {
-            case .add:
-                template = model.currentPage?.template ?? model.templates.first ?? "blank"
-            case .change(let id):
-                template = model.pages.first { $0.id == id }?.template ?? "blank"
-            }
-        }
-    }
-
-    private var header: some View {
-        HStack(spacing: Tokens.Spacing.s3) {
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surface))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close")
-            .accessibilityIdentifier("template.close")
-            Text(isAdding ? "Add page" : "Change paper")
-                .font(.headline)
-                .foregroundStyle(colors.onSurface)
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
-            if isAdding, let onScan {
-                Button(action: onScan) {
-                    Label { Text(scan: "Scan") } icon: { Image(systemName: "doc.viewfinder") }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(colors.onSurface)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: Tokens.Size.hitTarget)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surface))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(Text(scan: "Scan paper into new pages after this one"))
-                .accessibilityIdentifier("template.scan")
-            } else {
-                Color.clear.frame(width: Tokens.Size.hitTarget, height: 1)
-            }
-        }
-        .padding(.horizontal, Tokens.Spacing.s4)
-        .frame(minHeight: 64)
-    }
-
-    /// The template categories (flow 2, Templates A1). Only Paper has
-    /// templates in the core today, so it is the one chip.
-    private var categories: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            Text("Paper")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(colors.surface)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 32)
-                .background(Capsule().fill(colors.onSurface))
-                .accessibilityAddTraits([.isHeader, .isSelected])
-                .accessibilityIdentifier("template.category.paper")
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, Tokens.Spacing.s6)
-        .padding(.top, Tokens.Spacing.s3)
-    }
-
-    /// The core's papers in the prototype's order: Blank, Lined, Grid, Dotted.
-    private var papers: [String] {
-        let order = ["blank", "lined", "grid", "dotted"]
-        return model.templates.sorted { (order.firstIndex(of: $0) ?? order.count) < (order.firstIndex(of: $1) ?? order.count) }
-    }
-
-    /// "Lined, A4 portrait": the paper and the size the page will have.
-    private var summary: String {
-        switch sheet {
-        case .add:
-            return model.paperSummary(template: template, position: position)
-        case .change(let id):
-            let name = PaperTemplate.title(template)
-            guard let page = model.pages.first(where: { $0.id == id }), let size = PaperSizeName.describe(page.size) else { return name }
-            return "\(name), \(size)"
-        }
-    }
-
-    private var grid: some View {
-        // Five papers to a row as in the prototype; at the accessibility sizes as many as fit.
-        LazyVGrid(columns: stacked
-                  ? [GridItem(.adaptive(minimum: 110), spacing: Tokens.Spacing.s3)]
-                  : Array(repeating: GridItem(.flexible(minimum: 110), spacing: Tokens.Spacing.s3), count: 5),
-                  spacing: 20) {
-            ForEach(papers, id: \.self) { name in
-                let selected = template == name
-                Button {
-                    template = name
-                } label: {
-                    VStack(spacing: Tokens.Spacing.s2) {
-                        TemplatePreview(name: name)
-                            .frame(width: 104, height: 138)
-                            .padding(3)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .strokeBorder(selected ? colors.accent : Color.clear, lineWidth: 3)
-                            )
-                        Text(PaperTemplate.title(name))
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(selected ? colors.accent : colors.onSurface)
-                            .multilineTextAlignment(.center)
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(PaperTemplate.title(name))
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityIdentifier("template.\(name)")
-            }
-        }
-    }
-
-    private var options: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-            if isAdding {
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                    Text("Where")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .accessibilityAddTraits(.isHeader)
-                    ForEach(PagePosition.allCases) { place in
-                        radio(place)
-                    }
-                }
-            }
-            Text("Every page can have its own paper. You can change it later from the page menu.")
-                .font(.footnote)
-                .foregroundStyle(colors.onSurfaceMuted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func radio(_ place: PagePosition) -> some View {
-        let selected = position == place
-        return Button {
-            position = place
-        } label: {
-            HStack(spacing: Tokens.Spacing.s2) {
-                ZStack {
-                    Circle().strokeBorder(selected ? colors.accent : colors.outlineStrong, lineWidth: 1.5)
-                    if selected { Circle().fill(colors.accent).padding(5) }
-                }
-                .frame(width: 20, height: 20)
-                Text(verbatim: place.title)
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurface)
-                Spacer(minLength: 0)
-            }
-            .frame(minHeight: 32)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("template.where.\(place.rawValue)")
-    }
-
-    private var footer: some View {
-        HStack(spacing: Tokens.Spacing.s3) {
-            Text(verbatim: summary)
-                .font(.footnote)
-                .foregroundStyle(colors.onSurfaceMuted)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                dismiss()
-            } label: {
-                Text("Cancel")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .padding(.horizontal, 22)
-                    .frame(minHeight: 52)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(colors.outline, lineWidth: 1)
-                    )
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            Button {
-                switch sheet {
-                case .add: model.addPage(template: template, position: position)
-                case .change(let id): model.setTemplate(template, for: id)
-                }
-                dismiss()
-            } label: {
-                Text(isAdding ? "Add page" : "Apply")
-                    .font(.headline)
-                    .foregroundStyle(colors.onAccent)
-                    .padding(.horizontal, 26)
-                    .frame(minHeight: 52)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.accent))
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("template.confirm")
-        }
-        .padding(.horizontal, Tokens.Spacing.s6)
-        .padding(.vertical, 14)
     }
 }

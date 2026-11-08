@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Paper options, notebook settings and headings found in the handwriting (flow 2). -->
+<resources>
+    <string name="paper_color_white">wit</string>
+    <string name="paper_color_cream">crème</string>
+    <string name="paper_color_gray">grijs</string>
+    <string name="paper_color_dark">donker</string>
+    <string name="paper_size_endless">Eindeloos</string>
+    <string name="paper_summary_full">%1$s, %2$s, %3$s</string>
+    <string name="paper_for_new_pages">Papier voor nieuwe pagina\'s</string>
+    <string name="paper_color">Papierkleur</string>
+    <string name="paper_size">Formaat</string>
+    <string name="paper_orientation">Stand</string>
+    <string name="paper_portrait_chip">Staand</string>
+    <string name="paper_landscape_chip">Liggend</string>
+    <string name="paper_white">Wit papier</string>
+    <string name="paper_cream">Crèmekleurig papier</string>
+    <string name="paper_gray">Grijs papier</string>
+    <string name="paper_dark">Donker papier</string>
+    <string name="use_for_new_pages">Gebruiken voor nieuwe pagina\'s</string>
+    <string name="paper_defaults_hint">Nieuwe pagina\'s beginnen met dit papier. Je kunt per pagina nog ander papier kiezen.</string>
+    <string name="paper_endless_hint">Een eindeloze pagina groeit mee als je onderaan schrijft.</string>
+    <string name="paper_save">Bewaren</string>
+    <string name="paper_change">Wijzigen</string>
+    <string name="notebook_settings">Instellingen van notitieboek</string>
+    <string name="new_pages_get">Nieuwe pagina\'s krijgen</string>
+    <string name="paper_of_page_before">Het papier van de pagina ervoor</string>
+    <string name="this_notebooks_paper">Het papier van dit notitieboek</string>
+    <string name="notebook_paper_hint">„Gebruiken voor nieuwe pagina\'s” in Pagina toevoegen stelt dit papier ook in.</string>
+    <string name="reading_direction">Leesrichting</string>
+    <string name="left_to_right">Van links naar rechts</string>
+    <string name="right_to_left">Van rechts naar links</string>
+    <string name="reading_direction_hint">Gelinieerd papier heeft de kantlijn aan de kant waar je begint.</string>
+    <string name="live_math_group">Live rekenen</string>
+    <string name="live_math_every_page">Live rekenen op elke pagina</string>
+    <string name="outline_in_handwriting">In je handschrift</string>
+    <string name="outline_found_hint">Koppen gevonden in je handschrift. Tik op een kop om erheen te gaan.</string>
+    <string name="outline_found_row">%1$s, pagina %2$d</string>
+</resources>

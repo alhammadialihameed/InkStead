@@ -65,7 +65,7 @@ function vLines(ctx: CanvasRenderingContext2D, x0: number, x1: number, y0: numbe
  * canvas; `hairline` is the line width in pt that comes out at about one device pixel.
  */
 export function drawTemplate(ctx: CanvasRenderingContext2D, id: string, w: number, h: number, color: string,
-  hairline: number): void {
+  hairline: number, rtl: boolean = false): void {
   ctx.save();
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
@@ -74,7 +74,8 @@ export function drawTemplate(ctx: CanvasRenderingContext2D, id: string, w: numbe
     const step = id === 'cornell' ? 7.1 * MM : lineSpacing(id);
     const top = 25 * MM;
     hLines(ctx, 0, w, top, h - (id === 'cornell' ? 50 * MM : step), step);
-    const margin = id === 'cornell' ? 64 * MM : 25 * MM;
+    // The margin sits on the side the notebook is read from (PAG-03, Notebook settings).
+    const margin = rtl ? w - (id === 'cornell' ? 64 * MM : 25 * MM) : (id === 'cornell' ? 64 * MM : 25 * MM);
     ctx.beginPath();
     ctx.moveTo(margin, id === 'cornell' ? top - step : 0);
     ctx.lineTo(margin, id === 'cornell' ? h - 50 * MM : h);

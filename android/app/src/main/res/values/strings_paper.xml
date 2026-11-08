@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Paper options, notebook settings and headings found in the handwriting (flow 2). -->
+<resources>
+    <string name="paper_color_white">white</string>
+    <string name="paper_color_cream">cream</string>
+    <string name="paper_color_gray">gray</string>
+    <string name="paper_color_dark">dark</string>
+    <string name="paper_size_endless">Endless</string>
+    <string name="paper_summary_full">%1$s, %2$s, %3$s</string>
+    <string name="paper_for_new_pages">Paper for new pages</string>
+    <string name="paper_color">Paper color</string>
+    <string name="paper_size">Size</string>
+    <string name="paper_orientation">Orientation</string>
+    <string name="paper_portrait_chip">Portrait</string>
+    <string name="paper_landscape_chip">Landscape</string>
+    <string name="paper_white">White paper</string>
+    <string name="paper_cream">Cream paper</string>
+    <string name="paper_gray">Gray paper</string>
+    <string name="paper_dark">Dark paper</string>
+    <string name="use_for_new_pages">Use for new pages</string>
+    <string name="paper_defaults_hint">New pages start with this paper. You can still pick another one for each page.</string>
+    <string name="paper_endless_hint">An endless page grows while you write at its foot.</string>
+    <string name="paper_save">Save</string>
+    <string name="paper_change">Change</string>
+    <string name="notebook_settings">Notebook settings</string>
+    <string name="new_pages_get">New pages get</string>
+    <string name="paper_of_page_before">The paper of the page before</string>
+    <string name="this_notebooks_paper">This notebook\'s paper</string>
+    <string name="notebook_paper_hint">“Use for new pages” in Add page sets this paper too.</string>
+    <string name="reading_direction">Reading direction</string>
+    <string name="left_to_right">Left to right</string>
+    <string name="right_to_left">Right to left</string>
+    <string name="reading_direction_hint">Lined paper has its margin on the side you start from.</string>
+    <string name="live_math_group">Live math</string>
+    <string name="live_math_every_page">Live math on every page</string>
+    <string name="outline_in_handwriting">In your handwriting</string>
+    <string name="outline_found_hint">Headings found in your handwriting. Tap one to jump there.</string>
+    <string name="outline_found_row">%1$s, page %2$d</string>
+</resources>
