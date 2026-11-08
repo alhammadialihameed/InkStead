@@ -50,6 +50,9 @@ enum class EditorTool(val pen: PenTool?) {
 /** How far a lasso tap reaches, and how small a loop still counts as a tap, in pt. */
 private const val LASSO_TAP_PT = 6f
 
+/** A fill keeps this much of the highlighter's color (the format's example, PEN-32). */
+private const val FILL_OPACITY = 0.6f
+
 enum class EraserMode { Precise, WholeStroke }
 
 /** Where a new page goes (PAG-07). */
@@ -96,6 +99,8 @@ data class EditorState(
     val templates: List<String>,
     /** Bumped for a page each time it is saved, so its thumbnail reloads. */
     val savedVersions: Map<String, Int>,
+    /** The highlighter panel's "Fill within lines" instead of "Stroke" (PEN-32). */
+    val highlighterFill: Boolean = false,
 ) {
     val currentPage: PageSummary get() = pages[currentIndex]
     val penStyle: StrokeStyle get() = styles.getValue(lastPen)
@@ -307,6 +312,8 @@ class EditorController(
         sceneChanged()
         onPageShown(summary.id)
         onPageTurned(summary.id)
+        // Null while the constructor runs; set once the live math fields exist (see below).
+        liveMathHook?.invoke()
     }
 
     // Tools and pens
@@ -778,6 +785,147 @@ class EditorController(
         }
     }
 
+    // M10: finger modifiers (PEN-31), fill within lines (PEN-32) and live math (AUD-21)
+
+    /** The core's ink tools for this library; the stub without the M10 core. */
+    val inkTools: org.inkstead.app.inktools.InkToolsApi by lazy { org.inkstead.app.inktools.InkToolsBridge.of(library) }
+
+    /** The synced finger modifier settings, read when the editor opens and after Settings. */
+    var fingerModifiers: org.inkstead.app.inktools.FingerModifiers = org.inkstead.app.inktools.FingerModifiers()
+        private set
+
+    /** Gap closing for fills, mm (synced `pen.fillGapMm`). */
+    var fillGapMm: Float = 2f
+        private set
+
+    fun reloadInkToolSettings() {
+        fingerModifiers = runCatching { inkTools.fingerModifiers() }.getOrDefault(org.inkstead.app.inktools.FingerModifiers())
+        fillGapMm = runCatching { inkTools.fillGapMm() }.getOrDefault(2f)
+    }
+
+    fun setFillGapMm(mm: Float) {
+        fillGapMm = mm.coerceIn(0f, 5f)
+        runCatching { inkTools.setFillGapMm(fillGapMm) }
+    }
+
+    /** "Stroke" or "Fill within lines" in the highlighter panel. */
+    fun setHighlighterFill(fill: Boolean) = update { it.copy(highlighterFill = fill) }
+
+    /** The second behavior a held finger gives [tool] now, `nothing` when there is none. */
+    fun modifierFor(tool: EditorTool, fingerDrawing: Boolean, readMode: Boolean): String =
+        runCatching { inkTools.behaviorFor(fingerModifiers, tool.name.lowercase(), fingerDrawing, readMode) }
+            .getOrDefault(org.inkstead.app.inktools.FingerModifiers.NOTHING)
+
+    /** Starts a fill at the pen's first point (pt), looking at [view]; null when the core can't fill. */
+    fun beginFill(x: Float, y: Float, view: InkRect): org.inkstead.app.inktools.FillSession? {
+        val widthMm = state.styles[PenTool.Highlighter]?.width?.let { it / PenDefaults.PT_PER_MM } ?: 12f
+        return runCatching { inkTools.beginFill(page, x, y, view, widthMm.coerceAtLeast(1f), fillGapMm) }.getOrNull()
+    }
+
+    /** Keeps a fill under the ink of the active layer, in the highlighter's color. One undo step. */
+    fun commitFill(fill: org.inkstead.app.inktools.FillSession): Boolean {
+        if (refuseLocked()) return false
+        val style = state.styles[PenTool.Highlighter] ?: return false
+        val color = style.color.take(7)
+        val opacity = (InkColor.toArgb(style.color) ushr 24 and 0xFF) / 255f * FILL_OPACITY
+        val ok = runCatching { inkTools.commitFill(page, fill, color, opacity) }.getOrDefault(false)
+        if (ok) {
+            val id = state.currentPage.id
+            val c = canvasOf(id)
+            val h = pageHandle(id)
+            scene.reset(state.currentPage.takeIf { c != null } ?: h.summary(), c?.strokes() ?: h.strokes(), c?.objects().orEmpty())
+            update { it.copy(selection = null, canUndo = canUndoNow(), canRedo = canRedoNow()) }
+            sceneChanged()
+            scheduleSave(id)
+        }
+        return ok
+    }
+
+    /** An eraser motion with the other mode (the eraser's finger modifier). */
+    fun eraseOther(path: List<InkPoint>) {
+        val mode = state.eraserMode
+        state = state.copy(eraserMode = if (mode == EraserMode.Precise) EraserMode.WholeStroke else EraserMode.Precise)
+        try {
+            erase(path)
+        } finally {
+            state = state.copy(eraserMode = mode)
+        }
+    }
+
+    /** A lasso loop that adds to ([add]) or takes away from the current selection (the lasso's finger modifier). */
+    fun lassoModify(polygon: FloatArray, add: Boolean): Boolean {
+        val before = state.selection
+        lasso(polygon)
+        val picked = state.selection
+        if (before == null) {
+            if (!add) clearSelection()
+            return add && picked != null
+        }
+        val strokes = LinkedHashSet(before.ids)
+        val objects = LinkedHashSet(before.objects)
+        if (picked != null) {
+            if (add) { strokes += picked.ids; objects += picked.objects } else { strokes -= picked.ids.toSet(); objects -= picked.objects.toSet() }
+        }
+        return select(CanvasSelection(strokes.toList(), objects.toList()))
+    }
+
+    private val liveMathListeners = ArrayList<(org.inkstead.app.inktools.LiveMathPage) -> Unit>()
+    fun addLiveMathListener(l: (org.inkstead.app.inktools.LiveMathPage) -> Unit) { liveMathListeners += l }
+    fun removeLiveMathListener(l: (org.inkstead.app.inktools.LiveMathPage) -> Unit) { liveMathListeners -= l }
+
+    /** The live math of the page on screen; empty while it is off. */
+    var liveMath: org.inkstead.app.inktools.LiveMathPage = org.inkstead.app.inktools.LiveMathPage()
+        private set
+    private var liveMathPage: String? = null
+    private var liveMathRun = 0
+
+    /** The page menu's switch for the page on screen. */
+    fun liveMathMode(): org.inkstead.app.inktools.LiveMathMode =
+        runCatching { inkTools.liveMathMode(notebook, state.currentPage.id) }.getOrDefault(org.inkstead.app.inktools.LiveMathMode.Off)
+
+    fun setLiveMathMode(mode: org.inkstead.app.inktools.LiveMathMode) {
+        runCatching { inkTools.setLiveMathMode(notebook, state.currentPage.id, mode) }
+        refreshLiveMath(recognize = true)
+    }
+
+    /**
+     * Reads the live math of the page on screen again, off the main thread: when [recognize] is
+     * set and the page has a recognizer, its handwriting is read first (AUD-21: about a second
+     * after the pen lifts). Listeners hear the result on the main thread.
+     */
+    fun refreshLiveMath(recognize: Boolean = false, settings: org.inkstead.app.inktools.LiveMathSettings = liveMathSettings()) {
+        val id = state.currentPage.id
+        val handle = page
+        val run = ++liveMathRun
+        background.execute {
+            val on = runCatching { inkTools.liveMathMode(notebook, id) != org.inkstead.app.inktools.LiveMathMode.Off }.getOrDefault(false)
+            if (on && recognize && runCatching { handle.canRecognize }.getOrDefault(false)) {
+                runCatching { handle.save(); handle.recognizePage() }
+            }
+            val result = runCatching { inkTools.liveMath(handle, settings) }.getOrDefault(org.inkstead.app.inktools.LiveMathPage())
+            callbackExecutor.execute {
+                if (run != liveMathRun || id != state.currentPage.id) return@execute
+                // A page turn starts afresh: no "changed" toast for the page that came on screen.
+                liveMath = if (liveMathPage == id) result else result.copy(changed = emptyList(), updated = emptyList())
+                liveMathPage = id
+                liveMathListeners.toList().forEach { it(liveMath) }
+            }
+        }
+    }
+
+    private var liveMathHook: (() -> Unit)? = null
+
+    init {
+        reloadInkToolSettings()
+        liveMathHook = { refreshLiveMath(recognize = true) }
+    }
+
+    /** AUD-18's decimals, angle unit and separator, as the math sheets keep them. */
+    var liveMathSettings: () -> org.inkstead.app.inktools.LiveMathSettings = {
+        val m = org.inkstead.app.math.MathPrefs.settings
+        org.inkstead.app.inktools.LiveMathSettings(m.decimals, m.degrees, m.separator)
+    }
+
     // Saving
 
     private fun scheduleSave(pageId: String, now: Boolean = false, edited: Boolean = true) {
@@ -789,6 +937,8 @@ class EditorController(
             callbackExecutor.execute {
                 if (ok) {
                     update { it.copy(savedVersions = it.savedVersions + (pageId to (it.savedVersions[pageId] ?: 0) + 1)) }
+                    // Live math reads the page again once writing stops (AUD-21).
+                    if (edited && pageId == state.currentPage.id && liveMath.on) refreshLiveMath(recognize = true)
                 } else {
                     onMessage(EditorMessage.SaveFailed)
                 }

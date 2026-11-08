@@ -94,6 +94,8 @@ class WetFrame(
     val density: Float = 1f,
     /** What the M4 tools draw while the pen moves (a held shape, tape, the laser, the hover tip). */
     val overlay: org.inkstead.app.canvas.Overlay? = null,
+    /** The circle at [eraserX], [eraserY] is dashed: the brush ring while filling (PEN-32). */
+    val ringDashed: Boolean = false,
 )
 
 /** Draws snapshots onto any Canvas: the front-buffered layers or a plain surface. */
@@ -278,7 +280,12 @@ object SceneRenderer {
         if (!w.eraserX.isNaN() && colors != null) {
             p.dash.color = colors.accent
             p.dash.strokeWidth = 1.5f * w.density / w.transform.scale
+            if (w.ringDashed) {
+                val dashLen = 4f * w.density / w.transform.scale
+                p.dash.pathEffect = DashPathEffect(floatArrayOf(dashLen, dashLen), 0f)
+            }
             canvas.drawCircle(w.eraserX, w.eraserY, w.eraserRadius, p.dash)
+            p.dash.pathEffect = null
         }
         w.overlay?.let { CanvasPainter.drawOverlay(canvas, it, w.transform.scale, w.density, 0xFF1A1A1A.toInt(), 0xF2FFFFFF.toInt()) }
         canvas.restore()

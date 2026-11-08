@@ -442,6 +442,12 @@ object CanvasPainter {
 
     fun drawObject(canvas: Canvas, o: CanvasObject, c: CanvasLayer, scale: Float, density: Float) {
         val m = runCatching { Json.obj(o.json) }.getOrDefault(emptyMap())
+        if (m["type"] == "fill") {
+            // Fill within lines (PEN-32): the core gives the outline where the fill is now.
+            drawFill(canvas, o, m)
+            if (o.locked) drawLockBadge(canvas, o, scale, density)
+            return
+        }
         val rotated = o.rot != 0f && o.kind != ObjectKind.Connector
         if (rotated) {
             canvas.save()
@@ -701,6 +707,26 @@ object CanvasPainter {
     }
 
     /** An object kind from a newer version: a gray box, so it is seen and kept (compatibility). */
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+
+    /** A fill object: its rings (nonzero rule) in its color and opacity, under the ink. */
+    private fun drawFill(canvas: Canvas, o: CanvasObject, m: Map<String, Any?>) {
+        val rings = org.inkstead.app.inktools.outlineRings(o.path)
+        if (rings.isEmpty()) return
+        val path = android.graphics.Path().apply { fillType = android.graphics.Path.FillType.WINDING }
+        for (r in rings) {
+            path.moveTo(r[0], r[1])
+            var i = 2
+            while (i + 1 < r.size) { path.lineTo(r[i], r[i + 1]); i += 2 }
+            path.close()
+        }
+        val color = runCatching { android.graphics.Color.parseColor((m["color"] as? String)?.take(7) ?: "#FFD633") }.getOrDefault(0xFFFFD633.toInt())
+        val opacity = ((m["opacity"] as? Number)?.toFloat() ?: 0.6f).coerceIn(0f, 1f)
+        fillPaint.color = color
+        fillPaint.alpha = (opacity * 255).toInt()
+        canvas.drawPath(path, fillPaint)
+    }
+
     private fun drawUnknown(canvas: Canvas, o: CanvasObject, scale: Float) {
         val p = paints.get()!!
         val r = RectF(o.x, o.y, o.x + maxOf(o.w, 24f), o.y + maxOf(o.h, 24f))

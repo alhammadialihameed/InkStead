@@ -93,3 +93,32 @@ object InkLines {
 
     private fun String.split(): List<String> = trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
 }
+
+/**
+ * Places for the words of a line of handwriting, for readers that give none (ML Kit Digital Ink):
+ * the line's box, shared among its words by their length. Live math writes answers after a line
+ * (AUD-21), so the core needs to know where each line is.
+ */
+object InkLineBoxes {
+    /** x, y, width and height of [line]'s strokes. */
+    fun of(line: List<List<TracePoint>>): FloatArray {
+        val pts = line.flatten()
+        if (pts.isEmpty()) return floatArrayOf(0f, 0f, 0f, 0f)
+        val left = pts.minOf { it.x }
+        val top = pts.minOf { it.y }
+        return floatArrayOf(left, top, pts.maxOf { it.x } - left, pts.maxOf { it.y } - top)
+    }
+
+    /** Shares [box]'s width among [words] by their length, right to left for Arabic. */
+    fun share(box: FloatArray, words: List<String>): List<FloatArray> {
+        val total = words.sumOf { it.length + 1 }.coerceAtLeast(1).toFloat()
+        val rtl = words.any { w -> w.any { it in '\u0600'..'\u06FF' } }
+        var x = if (rtl) box[0] + box[2] else box[0]
+        return words.map { w ->
+            val part = box[2] * (w.length + 1) / total
+            val left = if (rtl) x - part else x
+            x = if (rtl) x - part else x + part
+            floatArrayOf(left, box[1], part, box[3])
+        }
+    }
+}

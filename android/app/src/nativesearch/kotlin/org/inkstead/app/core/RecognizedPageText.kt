@@ -80,15 +80,18 @@ internal class ReaderAdapter(private val reader: HandwritingReader) : TextRecogn
 
     override fun recognizeInk(traces: List<RecognizerTrace>, langs: List<String>, context: String?): RecognizerOutput =
         try {
-            val words = reader.read(
-                traces.map { t -> t.points.map { TracePoint(it.x.toFloat(), it.y.toFloat(), it.tMs) } },
-                langs,
-                context,
-            )
-            RecognizerOutput(
-                words = words.map { RecognizerWord(text = it.text, alt = it.alt, conf = it.conf, rect = null, line = it.line?.toUInt()) },
-                error = null,
-            )
+            // The reader gives words without places: read the page line by line, so every word gets
+            // its line's place (live math writes answers after a line, AUD-21).
+            val all = traces.map { t -> t.points.map { TracePoint(it.x.toFloat(), it.y.toFloat(), it.tMs) } }
+            val out = ArrayList<RecognizerWord>()
+            for ((n, line) in org.inkstead.app.recognize.InkLines.group(all).withIndex()) {
+                val words = reader.read(line, langs, context)
+                val boxes = org.inkstead.app.recognize.InkLineBoxes.share(org.inkstead.app.recognize.InkLineBoxes.of(line), words.map { it.text })
+                for ((w, b) in words.zip(boxes)) {
+                    out += RecognizerWord(text = w.text, alt = w.alt, conf = w.conf, rect = org.inkstead.core.Rect(b[0], b[1], b[2], b[3]), line = n.toUInt())
+                }
+            }
+            RecognizerOutput(words = out, error = null)
         } catch (e: Exception) {
             RecognizerOutput(words = emptyList(), error = e.message ?: e.javaClass.simpleName)
         }
