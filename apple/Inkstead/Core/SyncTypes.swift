@@ -118,6 +118,9 @@ struct PairingInfo: Equatable {
     var qrPayload: String
     /// Eight groups, for devices without a camera.
     var code: String
+    /// Six words for a device without a camera (SYN-06 step 10), in this
+    /// order; empty for a library without a server.
+    var words: [String] = []
     var expiresMs: Int64
 
     var expires: Date { Date(timeIntervalSince1970: Double(expiresMs) / 1000) }
@@ -333,6 +336,37 @@ enum SyncCodes {
         let digits = code.filter(\.isNumber)
         guard digits.count == 6 else { return code }
         return "\(digits.prefix(3)) \(digits.suffix(3))"
+    }
+
+    /// The words of pasted or typed text, without numbering and punctuation
+    /// ("1. bacon, 2. cider" is ["bacon", "cider"]).
+    static func splitWords(_ text: String) -> [String] {
+        text.split(whereSeparator: { !($0.isLetter || $0 == "-") })
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "-")).lowercased() }
+            .filter { !$0.isEmpty }
+    }
+
+    /// `words` after `typed` went into field `index`, and the field to go
+    /// on to (nil: stay). Several words at once (pasted, or a word and a
+    /// space) fill this field and the next ones; one word replaces the field.
+    static func typeWord(_ words: [String], at index: Int, typed: String) -> (words: [String], next: Int?) {
+        var out = words
+        let parts = splitWords(typed)
+        let endsWithSpace = typed.last.map { $0.isWhitespace || $0 == "," } ?? false
+        guard parts.count > 1 || (endsWithSpace && parts.count == 1) else {
+            out[index] = typed.trimmingCharacters(in: .whitespaces)
+            return (out, nil)
+        }
+        let fits = parts.prefix(words.count - index)
+        for (offset, part) in fits.enumerated() {
+            out[index + offset] = part
+        }
+        return (out, index + fits.count)
+    }
+
+    /// The six words as the core takes them, one space apart.
+    static func joinedWords(_ words: [String]) -> String {
+        words.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.joined(separator: " ")
     }
 
     /// True for something the camera read that is an Inkstead pairing offer.

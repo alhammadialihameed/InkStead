@@ -162,6 +162,29 @@
         }
       }
     },
+    "%@ typed the words" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ typed the words"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ heeft de woorden getypt"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كتب %@ الكلمات"
+          }
+        }
+      }
+    },
     "%@ was not added" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2398,48 +2421,48 @@
         }
       }
     },
-    "Can't scan? Enter the code" : {
+    "Can't scan? Enter six words" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can't scan? Enter the code"
+            "value" : "Can't scan? Enter six words"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scannen lukt niet? Typ de code"
+            "value" : "Scannen lukt niet? Typ zes woorden"
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا يمكنك المسح؟ أدخل الرمز"
+            "value" : "لا يمكنك المسح؟ أدخل ست كلمات"
           }
         }
       }
     },
-    "Can't scan? Use a typed code instead" : {
+    "Can't scan? Use six words instead" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can't scan? Use a typed code instead"
+            "value" : "Can't scan? Use six words instead"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scannen lukt niet? Gebruik een code om te typen"
+            "value" : "Scannen lukt niet? Gebruik zes woorden"
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا يمكنك المسح؟ استخدم رمزًا مكتوبًا بدلًا من ذلك"
+            "value" : "لا يمكنك المسح؟ استخدم ست كلمات بدلًا من ذلك"
           }
         }
       }
@@ -5173,6 +5196,29 @@
         }
       }
     },
+    "For a tablet without a camera: type these words on the new device. They work once, for 5 minutes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For a tablet without a camera: type these words on the new device. They work once, for 5 minutes."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voor een tablet zonder camera: typ deze woorden op het nieuwe apparaat. Ze werken één keer, 5 minuten lang."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لجهاز لوحي بلا كاميرا: اكتب هذه الكلمات على الجهاز الجديد. تعمل مرة واحدة لمدة 5 دقائق."
+          }
+        }
+      }
+    },
     "Formatting" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5764,29 +5810,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إخفاء الوسوم"
-          }
-        }
-      }
-    },
-    "Hide the typed code" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hide the typed code"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Code om te typen verbergen"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إخفاء الرمز المكتوب"
           }
         }
       }
@@ -8262,6 +8285,29 @@
         }
       }
     },
+    "Not one of the words" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not one of the words"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen van de woorden"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ليست من الكلمات"
+          }
+        }
+      }
+    },
     "Note" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8828,25 +8874,25 @@
         }
       }
     },
-    "On your other device, tap Can't scan under the code. Type the code here, with the server address shown there." : {
+    "On your other tablet, tap Use six words under the code. Type them here in the same order." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "On your other device, tap Can't scan under the code. Type the code here, with the server address shown there."
+            "value" : "On your other tablet, tap Use six words under the code. Type them here in the same order."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tik op je andere apparaat op Scannen lukt niet onder de code. Typ de code hier, met het serveradres dat daar staat."
+            "value" : "Tik op je andere tablet op Gebruik zes woorden onder de code. Typ ze hier in dezelfde volgorde."
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "على جهازك الآخر، اضغط «لا يمكنك المسح؟» أسفل الرمز. اكتب الرمز هنا مع عنوان الخادم الظاهر هناك."
+            "value" : "على جهازك اللوحي الآخر، اضغط «استخدم ست كلمات» أسفل الرمز. اكتبها هنا بالترتيب نفسه."
           }
         }
       }
@@ -11653,6 +11699,29 @@
         }
       }
     },
+    "Show the QR code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the QR code"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toon de QR-code"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اعرض رمز QR"
+          }
+        }
+      }
+    },
     "Show the recovery code" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11787,6 +11856,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أُلغي تسجيل الدخول."
+          }
+        }
+      }
+    },
+    "Six words" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Six words"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zes woorden"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ست كلمات"
           }
         }
       }
@@ -14044,25 +14136,71 @@
         }
       }
     },
-    "Type it on the new device under Join a library, together with this server's address." : {
+    "Type the six words from your other tablet" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Type it on the new device under Join a library, together with this server's address."
+            "value" : "Type the six words from your other tablet"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Typ hem op het nieuwe apparaat onder Bibliotheek koppelen, samen met het adres van deze server."
+            "value" : "Typ de zes woorden van je andere tablet"
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "اكتبه على الجهاز الجديد ضمن «الانضمام إلى مكتبة» مع عنوان هذا الخادم."
+            "value" : "اكتب الكلمات الست من جهازك اللوحي الآخر"
+          }
+        }
+      }
+    },
+    "Type these six words on it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type these six words on it"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ daar deze zes woorden"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب هذه الكلمات الست عليه"
+          }
+        }
+      }
+    },
+    "Type this server address with them:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type this server address with them:"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ dit serveradres erbij:"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب عنوان الخادم هذا معها:"
           }
         }
       }
@@ -14109,6 +14247,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أقل من ثانية · غير متاح بعد"
+          }
+        }
+      }
+    },
+    "Under Can't scan? Enter six words. Then check that both screens show the same six digits." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under Can't scan? Enter six words. Then check that both screens show the same six digits."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onder Scannen lukt niet? Typ zes woorden. Controleer daarna of beide schermen dezelfde zes cijfers tonen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ضمن «لا يمكنك المسح؟ أدخل ست كلمات». ثم تأكد من أن الشاشتين تعرضان الأرقام الستة نفسها."
           }
         }
       }
@@ -14851,6 +15012,52 @@
         }
       }
     },
+    "With the server address shown under them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With the server address shown under them."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met het serveradres dat eronder staat."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مع عنوان الخادم الظاهر تحتها."
+          }
+        }
+      }
+    },
+    "Word %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Word %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woord %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الكلمة %lld"
+          }
+        }
+      }
+    },
     "Words" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14887,6 +15094,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "يعمل مرة واحدة خلال الدقائق الخمس القادمة · بانتظار المسح…"
+          }
+        }
+      }
+    },
+    "Works once, for the next 5 minutes · waiting for the words…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Works once, for the next 5 minutes · waiting for the words…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkt één keer, de komende 5 minuten · wacht op de woorden…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعمل مرة واحدة خلال الدقائق الخمس القادمة · بانتظار الكلمات…"
           }
         }
       }
@@ -27200,52 +27430,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open op je andere tablet Instellingen › Synchronisatie en apparaten"
-          }
-        }
-      }
-    },
-    "Type the code from your other tablet" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اكتب الرمز من جهازك اللوحي الآخر"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Type the code from your other tablet"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Typ de code van je andere tablet"
-          }
-        }
-      }
-    },
-    "With the server address shown under it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مع عنوان الخادم الظاهر تحته."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "With the server address shown under it."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Met het serveradres dat eronder staat."
           }
         }
       }

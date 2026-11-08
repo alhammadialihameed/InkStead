@@ -251,6 +251,67 @@ final class SyncTests: XCTestCase {
         XCTAssertEqual(try library.devices().first?.name, "New iPad")
     }
 
+    // MARK: Six words (SYN-06 step 10)
+
+    func testTypedWordsAreSplitAndJoined() {
+        XCTAssertEqual(SyncCodes.splitWords("1. Bacon, 2. cider\n3 yo-yo  "), ["bacon", "cider", "yo-yo"])
+        XCTAssertEqual(SyncCodes.splitWords("  "), [])
+        XCTAssertEqual(SyncCodes.joinedWords([" Bacon", "cider ", "QUIET"]), "bacon cider quiet")
+        let empty = Array(repeating: "", count: 6)
+        // One word replaces the field and stays; a word and a space move on.
+        XCTAssertEqual(SyncCodes.typeWord(empty, at: 1, typed: "Baco").words[1], "Baco")
+        XCTAssertNil(SyncCodes.typeWord(empty, at: 1, typed: "Baco").next)
+        let spaced = SyncCodes.typeWord(empty, at: 1, typed: "bacon ")
+        XCTAssertEqual(spaced.words[1], "bacon")
+        XCTAssertEqual(spaced.next, 2)
+        // A pasted list fills this field and the next ones, as far as they go.
+        let pasted = SyncCodes.typeWord(empty, at: 0, typed: "1. acid 2. bacon 3. cider 4. quiet 5. lunar 6. seven")
+        XCTAssertEqual(pasted.words, ["acid", "bacon", "cider", "quiet", "lunar", "seven"])
+        XCTAssertEqual(pasted.next, 6)
+        let tail = SyncCodes.typeWord(empty, at: 4, typed: "lunar seven quiet")
+        XCTAssertEqual(tail.words, ["", "", "", "", "lunar", "seven"])
+        XCTAssertEqual(tail.next, 6)
+    }
+
+    func testPairingWordsAreChecked() {
+        for word in ["bacon", "Cider", "quiet", "zoom"] {
+            XCTAssertTrue(CoreBridge.isPairingWord(word), word)
+        }
+        for word in ["", "x1", "inkstead", "bacon cider"] {
+            XCTAssertFalse(CoreBridge.isPairingWord(word), word)
+        }
+    }
+
+    func testAnOfferWithAServerHasSixWords() throws {
+        let library = try syncingStub()
+        locked { library.syncState.requestDelay = nil }
+        let offer = try library.pairingOffer()
+        XCTAssertEqual(offer.words.count, 6)
+        XCTAssertTrue(offer.words.allSatisfy(CoreBridge.isPairingWord), "\(offer.words)")
+        // Over the LAN only the QR code works.
+        locked { library.syncState.server = nil }
+        XCTAssertEqual(try library.pairingOffer().words, [])
+    }
+
+    func testTheStubRefusesOtherWords() throws {
+        let shown = ["bacon", "cider", "quiet", "lunar", "seven", "oasis"]
+        let before = locked { StubLibraryBackend.shared.syncState.offerWords }
+        locked { StubLibraryBackend.shared.syncState.offerWords = shown }
+        defer { locked { StubLibraryBackend.shared.syncState.offerWords = before } }
+        XCTAssertThrowsError(try StubLibraryBackend.startJoin(
+            offer: "bacon cider quiet lunar seven oval", serverURL: "https://sync.example.org",
+            deviceName: "New iPad", platform: "ipados", delay: 60
+        )) { error in
+            XCTAssertTrue(error.userMessage.contains(StubLibraryBackend.wrongWords), error.userMessage)
+        }
+        let join = try StubLibraryBackend.startJoin(
+            offer: SyncCodes.joinedWords(shown), serverURL: "https://sync.example.org",
+            deviceName: "New iPad", platform: "ipados", delay: 60
+        )
+        XCTAssertEqual(join.confirmCode.count, 6)
+        join.cancel()
+    }
+
     func testStubJoinCancelStopsTheWait() {
         let library = StubLibraryBackend()
         let join = StubPendingJoin(
