@@ -1732,8 +1732,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         // altitude -1, azimuth NaN.
         let pressure: Float
         if touch.type == .pencil, touch.maximumPossibleForce > 0 {
-            // A gentle curve: light writing still gives a visible line.
-            pressure = Float(min(1, pow(touch.force / touch.maximumPossibleForce, 0.7)))
+            // A gentle base curve, then this device's pressure curve (PEN-03).
+            pressure = PenPressure.pencil(force: touch.force, maximum: touch.maximumPossibleForce)
         } else if touch.force > 0, touch.maximumPossibleForce > 0 {
             pressure = Float(min(1, touch.force / touch.maximumPossibleForce))
         } else {

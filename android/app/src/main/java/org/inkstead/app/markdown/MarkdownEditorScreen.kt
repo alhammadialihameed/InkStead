@@ -267,6 +267,16 @@ private fun NoteEditor(
             naturalDateIn(cursorLine.first, cursorLine.second)
         }
     }
+    // M9: the image embedded at the caret, as a file to drag out of the note.
+    var imageFile by remember(session) { mutableStateOf<java.io.File?>(null) }
+    LaunchedEffect(value.text, value.selection) {
+        val at = minOf(value.selection.start, value.selection.end)
+        val embed = withContext(Dispatchers.Default) { runCatching { repository.core.imageEmbedAt(value.text, at) }.getOrNull() }
+        imageFile = embed?.let { e ->
+            runCatching { repository.io { resolveLink(e.target, path) } }.getOrNull()
+                ?.let { java.io.File(repository.libraryRoot, it) }?.takeIf { it.isFile }
+        }
+    }
     val blockEnv = rememberBlockEnv(repository, path, dark, value.text) { navigation.onOpenPath(it, null) }
     val cardMarks = org.inkstead.app.study.rememberCardMarks(repository, path, value.text)
     val focus = remember { FocusRequester() }
@@ -862,6 +872,8 @@ private fun NoteEditor(
                             modifier = Modifier.imePadding(),
                             extra = {
                                 org.inkstead.app.workspace.TextDragHandle(value.text.substring(minOf(value.selection.start, value.selection.end), maxOf(value.selection.start, value.selection.end)))
+                                // M9: an image embedded at the caret drags out as the image itself.
+                                org.inkstead.app.workspace.ImageDragHandle(imageFile, imageFile?.let { org.inkstead.app.ink.NoteImages.mimeType(it.name) })
                                 natural?.let { nd -> NaturalDateChip(nd) { apply(applyNaturalDate(current(), nd, taskSyntaxDataview)) } }
                                 RichFormatButtons(
                                     env = blockEnv,

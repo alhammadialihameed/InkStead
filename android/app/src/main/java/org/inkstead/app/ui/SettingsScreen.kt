@@ -67,6 +67,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.BuildConfig
 import org.inkstead.app.R
+import org.inkstead.app.ink.PenPressure
+import org.inkstead.app.ink.PressureCurveChoice
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
@@ -438,6 +440,11 @@ private fun GroupContent(
             Card(mark(SettingsTarget.WritingHand)) {
                 WritingHandCards(settings.writingHand) { settings.updateWritingHand(it) }
             }
+            // PEN-03 (flow 8): the pressure curve, under the hand as in the prototype.
+            SettingsSectionHeader(stringResource(R.string.settings_pressure), SettingScope.ThisDevice)
+            Card(mark(SettingsTarget.Pressure)) {
+                PressureCurveCards(PenPressure.choice(settings.pressureCurve)) { settings.updatePressureCurve(it) }
+            }
             SettingsSectionHeader(stringResource(R.string.settings_pen_and_touch))
             Card {
                 Column(mark(SettingsTarget.Finger)) {
@@ -474,7 +481,12 @@ private fun GroupContent(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
                 ) {
-                    SettingTitle(stringResource(R.string.settings_pen_test), Modifier.weight(1f).padding(end = Spacing.s3), detail = stringResource(R.string.settings_pen_test_detail))
+                    val curveName = stringResource(pressureCurveTitle(PenPressure.choice(settings.pressureCurve) ?: PressureCurveChoice.Default))
+                    SettingTitle(
+                        stringResource(R.string.settings_pen_test),
+                        Modifier.weight(1f).padding(end = Spacing.s3),
+                        detail = stringResource(R.string.settings_pen_test_detail) + " " + stringResource(R.string.settings_pressure_now, curveName),
+                    )
                     RowButton(stringResource(R.string.settings_pen_test_open), { testing = true }, "settingsPenTest")
                 }
             }

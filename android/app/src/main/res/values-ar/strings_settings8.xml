@@ -111,4 +111,16 @@
         <item quantity="many">%d مكتبة</item>
         <item quantity="other">%d مكتبة</item>
     </plurals>
+    <!-- PEN-03: the pressure curve -->
+    <string name="settings_pressure">الضغط</string>
+    <string name="settings_pressure_curve">منحنى الضغط</string>
+    <string name="pressure_light">خفيف</string>
+    <string name="pressure_default">افتراضي</string>
+    <string name="pressure_firm">قوي</string>
+    <string name="pressure_light_detail">لمسة خفيفة تعطي خطًا كاملًا</string>
+    <string name="pressure_default_detail">يتبع الخط القلم كما يقيس</string>
+    <string name="pressure_firm_detail">اضغط أقوى لخط أعرض</string>
+    <string name="settings_pressure_footer">يغيّر الخطوط الجديدة فقط، ويعرضها كل جهاز كما كتبتها.</string>
+    <string name="settings_pressure_now">الضغط الآن: %1$s</string>
+    <string name="syn_pressure">ضغط، خفيف، قوي، حساسية، منحنى</string>
 </resources>

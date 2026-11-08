@@ -283,6 +283,14 @@ private class NativeSpeechLibrary(private val lib: InkLibrary) : SpeechLibrary {
     override fun downloadSpeakerModel(id: String, baseUrl: String?) = lib.downloadSpeakerModel(id, baseUrl)
     override fun deleteSpeakerModel(id: String) = lib.deleteSpeakerModel(id)
     override val speakerLabelsAvailable: Boolean get() = lib.speakerLabelsAvailable()
+
+    override fun mathModels(): List<SpeakerModel> =
+        lib.mathModels().map {
+            SpeakerModel(it.id, it.available, it.installed, it.downloadBytes.toLong(), it.version, it.newerVersion, it.license)
+        }
+
+    override fun downloadMathModel(id: String, baseUrl: String?) = lib.downloadMathModel(id, baseUrl)
+    override fun deleteMathModel(id: String) = lib.deleteMathModel(id)
     override fun startLiveTranscript(lang: String, rate: Int): String = lib.startLiveTranscript(lang, rate.toUInt())
     override fun pushLiveAudio(samples: FloatArray, rate: Int) = lib.pushLiveAudio(samples.asList(), rate.toUInt())
     override fun stepLiveTranscript(): LiveTranscript? = lib.stepLiveTranscript()?.toApp()

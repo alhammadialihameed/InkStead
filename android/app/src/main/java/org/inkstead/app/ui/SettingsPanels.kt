@@ -51,7 +51,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalDensity
@@ -78,6 +81,8 @@ import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.ink.PenPressure
+import org.inkstead.app.ink.PressureCurveChoice
 import kotlin.math.roundToInt
 
 /*
@@ -442,7 +447,9 @@ internal fun PenTestDialog(onDismiss: () -> Unit) {
                             when (e.actionMasked) {
                                 MotionEvent.ACTION_DOWN -> last = at
                                 MotionEvent.ACTION_MOVE -> {
-                                    last?.let { segments += Triple(it, at, (1f + 5f * p) * density) }
+                                    // The line follows this device's pressure curve, as new strokes do.
+                                    val q = if (isPen) PenPressure.map(p) else p
+                                    last?.let { segments += Triple(it, at, (1f + 5f * q) * density) }
                                     last = at
                                 }
                                 else -> last = null
@@ -656,6 +663,85 @@ internal fun licensesCount(n: Int): String = pluralStringResource(R.plurals.lice
 internal fun RowButton(label: String, onClick: () -> Unit, tag: String) {
     OutlinedButton(onClick = onClick, modifier = Modifier.heightIn(min = Size.hitTarget).testTag(tag)) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = LocalInkColors.current.onSurface)
+    }
+}
+
+/** The card title of a pressure curve. */
+internal fun pressureCurveTitle(c: PressureCurveChoice): Int = when (c) {
+    PressureCurveChoice.Light -> R.string.pressure_light
+    PressureCurveChoice.Default -> R.string.pressure_default
+    PressureCurveChoice.Firm -> R.string.pressure_firm
+}
+
+private fun pressureCurveDetail(c: PressureCurveChoice): Int = when (c) {
+    PressureCurveChoice.Light -> R.string.pressure_light_detail
+    PressureCurveChoice.Default -> R.string.pressure_default_detail
+    PressureCurveChoice.Firm -> R.string.pressure_firm_detail
+}
+
+/**
+ * Settings › Pen and handwriting › Pressure (PEN-03, flow 8): three cards with the curve drawn on
+ * each, as in the prototype. The graph reads left to right in every language. A custom curve
+ * (none of the three) leaves every card unselected.
+ */
+@Composable
+internal fun PressureCurveCards(selected: PressureCurveChoice?, onPick: (PressureCurveChoice) -> Unit) {
+    val ink = LocalInkColors.current
+    val direction = LocalLayoutDirection.current
+    Column(Modifier.padding(Spacing.s3)) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.fillMaxWidth().selectableGroup()) {
+                PressureCurveChoice.entries.forEach { c ->
+                    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                        val on = c == selected
+                        val shape = RoundedCornerShape(Radius.m)
+                        val detail = stringResource(pressureCurveDetail(c))
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(shape)
+                                .background(if (on) ink.accentContainer else ink.surface)
+                                .border(if (on) 2.dp else 1.dp, if (on) ink.accent else ink.outline, shape)
+                                .selectable(selected = on, role = Role.RadioButton) { onPick(c) }
+                                .semantics { stateDescription = detail }
+                                .padding(Spacing.s3)
+                                .testTag("pressure-${c.stored}"),
+                        ) {
+                            val table = remember(c) { PenPressure.table(c.stored) }
+                            val line = if (on) ink.accent else ink.onSurfaceMuted
+                            val axis = ink.outline
+                            Canvas(Modifier.size(width = 64.dp, height = 60.dp)) {
+                                val inset = 6.dp.toPx()
+                                val w = size.width - 2 * inset
+                                val h = size.height - 2 * inset
+                                drawLine(axis, Offset(inset, inset), Offset(inset, inset + h), 1.2.dp.toPx())
+                                drawLine(axis, Offset(inset, inset + h), Offset(inset + w, inset + h), 1.2.dp.toPx())
+                                val path = Path()
+                                table.forEachIndexed { i, v ->
+                                    val x = inset + w * i / (table.size - 1)
+                                    val y = inset + h * (1f - v)
+                                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                }
+                                drawPath(path, line, style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                            }
+                            Text(
+                                stringResource(pressureCurveTitle(c)),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
+                                color = if (on) ink.onAccentContainer else ink.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Text(
+            stringResource(R.string.settings_pressure_footer),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.onSurfaceMuted,
+            modifier = Modifier.padding(start = Spacing.s1, top = Spacing.s2),
+        )
     }
 }
 

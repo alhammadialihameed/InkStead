@@ -10,7 +10,7 @@ use inkstead_core::math::{self, graph, recognize as mrec};
 
 use crate::ink::InkPage;
 use crate::recognize::{Adapter, RecognizeSettings, TextRecognizerAdapter, engine};
-use crate::{InksteadError, core};
+use crate::{InkLibrary, InksteadError, core};
 
 /// The AUD-18 settings.
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -140,9 +140,9 @@ pub fn math_format_number(value: f64, settings: MathSettings) -> String {
     math::format_number(value, &settings.core())
 }
 
-/// Whether a math engine reads handwritten formulas. False for now: no
-/// on-device model is available, so `InkPage.recognize_math` goes through
-/// the text recognizer.
+/// Whether a math engine reads handwritten formulas: a math model is
+/// installed (see `InkLibrary.math_models`). Otherwise
+/// `InkPage.recognize_math` goes through the text recognizer.
 #[uniffi::export]
 pub fn math_engine_available() -> bool {
     mrec::math_engine_available()
@@ -153,6 +153,71 @@ pub fn math_engine_available() -> bool {
 #[uniffi::export]
 pub fn math_object_json(latex: String, x: f64, y: f64, from_strokes: Vec<String>) -> String {
     math::math_object_json(&latex, x, y, &from_strokes)
+}
+
+/// The math model (AUD-18) for the recognition settings.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct MathModelInfo {
+    pub id: String,
+    /// In the verified model list, so it can be downloaded.
+    pub available: bool,
+    pub installed: bool,
+    /// Exact size from the model list, 0 when not known.
+    pub download_bytes: u64,
+    pub version: Option<String>,
+    pub newer_version: Option<String>,
+    pub license: String,
+}
+
+impl From<math::model::MathModelState> for MathModelInfo {
+    fn from(m: math::model::MathModelState) -> Self {
+        MathModelInfo {
+            id: m.id,
+            available: m.manifest.is_some(),
+            installed: m.installed.is_some(),
+            download_bytes: m.manifest.as_ref().map_or(0, |x| x.size),
+            version: m.installed.as_ref().map(|i| i.version.clone()),
+            newer_version: m.newer_version,
+            license: m.manifest.map(|x| x.license).unwrap_or_default(),
+        }
+    }
+}
+
+/// The id of the math model the settings offer.
+#[uniffi::export]
+pub fn default_math_model() -> String {
+    math::model::DEFAULT_MATH_MODEL.to_owned()
+}
+
+#[uniffi::export]
+impl InkLibrary {
+    /// Math models in the signed model list and the ones installed.
+    pub fn math_models(&self) -> Vec<MathModelInfo> {
+        self.with(|lib| lib.math_models())
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// Downloads a math model (blocking; progress through
+    /// `speech_model_download` with the model's id).
+    pub fn download_math_model(
+        &self,
+        id: String,
+        base_url: Option<String>,
+    ) -> Result<(), InksteadError> {
+        self.with(|lib| lib.download_math_model(&id, base_url.as_deref()))?;
+        Ok(())
+    }
+
+    pub fn delete_math_model(&self, id: String) -> Result<(), InksteadError> {
+        Ok(self.with(|lib| lib.delete_math_model(&id))?)
+    }
+
+    /// A math model is installed, so "Math" reads handwriting itself.
+    pub fn math_model_installed(&self) -> bool {
+        self.with(|lib| lib.math_model_installed())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -172,6 +237,46 @@ pub struct MathRecognition {
 
 #[uniffi::export]
 impl InkPage {
+    /// "Math" with the downloaded math model alone (AUD-18): `None` when no
+    /// model is installed. For a build without a platform recognizer (the
+    /// F-Droid one). Call off the main thread.
+    pub fn recognize_math_with_model(
+        &self,
+        ids: Vec<String>,
+        math_settings: MathSettings,
+    ) -> Result<Option<MathRecognition>, InksteadError> {
+        if !mrec::math_engine_available() {
+            return Ok(None);
+        }
+        let wanted: BTreeSet<String> = ids.into_iter().collect();
+        let strokes: Vec<core::ink::Stroke> = self
+            .editor()
+            .page()
+            .strokes()
+            .into_iter()
+            .filter(|s| wanted.contains(s.id.as_str()))
+            .collect();
+        let r = mrec::recognize_math(
+            &strokes,
+            None,
+            None,
+            &inkstead_core::recognize::RecognizeOptions::default(),
+            &math_settings.core(),
+        )?;
+        Ok(Some(MathRecognition {
+            candidates: r
+                .candidates
+                .into_iter()
+                .map(|c| MathCandidate {
+                    latex: c.latex,
+                    conf: c.conf,
+                })
+                .collect(),
+            engine: r.engine,
+            from_text: r.from_text,
+        }))
+    }
+
     /// "Math" on a lasso selection (AUD-18): reads the strokes `ids` as a
     /// formula. Without a math engine the platform's text recognizer reads
     /// them and the core turns the words into LaTeX. Call off the main

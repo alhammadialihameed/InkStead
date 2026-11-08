@@ -133,6 +133,7 @@ enum SettingsSearch {
             entry(L10n.tr("Writing hand"), .pen, L10n.tr("left-handed, right-handed, left, right, menus, side"), .row("settings.hand")),
             entry(L10n.tr("Draw with finger"), .pen, L10n.tr("touch, stylus, pencil, finger"), .row("settings.finger")),
             entry(L10n.tr("Palm sensitivity"), .pen, L10n.tr("hand, rejection, resting"), .row("settings.palm")),
+            entry(L10n.tr("Pressure curve"), .pen, L10n.tr("pressure, light, firm, sensitivity, curve"), .row("settings.pressure")),
             entry(L10n.tr("Test page and pressure"), .pen, L10n.tr("pressure, tilt, test, check your pen"), .row("settings.penTest")),
             entry(CanvasL10n.tr("Hold for shape"), .pen),
             entry(CanvasL10n.tr("Scribble to erase"), .pen),

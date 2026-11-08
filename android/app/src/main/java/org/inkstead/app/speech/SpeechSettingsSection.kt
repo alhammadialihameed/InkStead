@@ -253,6 +253,58 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
         if (speakerModels.isEmpty()) Note(stringResource(R.string.speech_speakers_none))
         Note(stringResource(R.string.speech_speakers_footer))
     }
+    // AUD-18: the math model that reads handwritten formulas on this device (F-Droid build too).
+    var mathModels by remember { mutableStateOf<List<SpeakerModel>>(emptyList()) }
+    suspend fun reloadMath() {
+        mathModels = withContext(Dispatchers.IO) { runCatching { lib.mathModels() }.getOrDefault(emptyList()) }
+    }
+    LaunchedEffect(lib, models) { reloadMath() }
+    fun downloadMath(m: SpeakerModel) {
+        if (s.wifiOnly && onMeteredNetwork(context)) {
+            message = context.getString(R.string.speech_wifi_needed)
+            return
+        }
+        downloads = downloads + (m.id to ModelDownload(m.id, 0, m.downloadBytes, ModelDownloadState.Downloading, ""))
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { lib.downloadMathModel(m.id, null) } }
+            downloads = downloads - m.id
+            result.onFailure { message = downloadFailure(it) }
+            reloadMath()
+        }
+    }
+    Group(stringResource(R.string.speech_settings_math)) {
+        mathModels.forEach { m ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Size.hitTarget)
+                    .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                    .testTag("mathModel-${m.id}"),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.speech_math_model), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+                    Text(speakerDetail(context, m), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                    downloads[m.id]?.let { d ->
+                        LinearProgressIndicator(progress = { if (d.total > 0) (d.bytes.toFloat() / d.total).coerceIn(0f, 1f) else 0f }, color = ink.accent, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1))
+                    }
+                }
+                when {
+                    downloads.containsKey(m.id) -> TextButton(onClick = { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }) { Text(stringResource(R.string.audio_stop)) }
+                    m.installed -> TextButton(onClick = {
+                        scope.launch {
+                            withContext(Dispatchers.IO) { runCatching { lib.deleteMathModel(m.id) } }
+                            reloadMath()
+                        }
+                    }) { Text(stringResource(R.string.voice_delete), color = ink.danger) }
+                    else -> TextButton(onClick = { downloadMath(m) }, enabled = m.available, modifier = Modifier.testTag("mathDownload")) { Text(stringResource(R.string.speech_download)) }
+                }
+            }
+            HorizontalDivider(color = ink.outline)
+        }
+        if (mathModels.isEmpty()) Note(stringResource(R.string.speech_math_none))
+        Note(stringResource(R.string.speech_math_footer))
+    }
 }
 
 private fun speakerDetail(context: Context, m: SpeakerModel): String = buildList {

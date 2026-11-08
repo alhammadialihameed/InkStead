@@ -172,3 +172,46 @@ impl InkLibrary {
         self.inner.set_eye_comfort(&comfort(c)).map_err(to_js_error)
     }
 }
+
+// The pressure curve (PEN-03), a setting of this device. Stored as the
+// core's short string: `light`, `default`, `firm` or `custom:x1,y1,x2,y2`.
+
+/// The settings key the apps store the curve under, `pen.pressureCurve`.
+#[napi]
+pub fn pressure_curve_key() -> String {
+    inkstead_core::PRESSURE_CURVE_KEY.to_owned()
+}
+
+/// The stored value cleaned up: unknown values become `default`.
+#[napi]
+pub fn pressure_curve_normalize(curve: Option<String>) -> String {
+    inkstead_core::PressureCurve::parse(curve.as_deref()).to_stored()
+}
+
+/// `light`, `default`, `firm` or `custom`: which card is chosen.
+#[napi]
+pub fn pressure_curve_name(curve: Option<String>) -> String {
+    inkstead_core::PressureCurve::parse(curve.as_deref())
+        .name()
+        .to_owned()
+}
+
+/// The pressure to hand the core for a measured pressure in 0..1. Negative
+/// or NaN (no pressure) comes back unchanged.
+#[napi]
+pub fn pressure_curve_apply(curve: Option<String>, pressure: f64) -> f64 {
+    if !(pressure.is_finite() && pressure >= 0.0) {
+        return pressure;
+    }
+    inkstead_core::PressureCurve::parse(curve.as_deref()).apply(pressure)
+}
+
+/// `n` points along the curve as x, y pairs from 0 to 1, to draw it.
+#[napi]
+pub fn pressure_curve_samples(curve: Option<String>, n: u32) -> Vec<f64> {
+    inkstead_core::PressureCurve::parse(curve.as_deref())
+        .samples(n.min(1024) as usize)
+        .into_iter()
+        .flat_map(|(x, y)| [x, y])
+        .collect()
+}

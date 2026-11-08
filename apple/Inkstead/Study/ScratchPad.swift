@@ -126,7 +126,9 @@ final class ScratchPadView: UIView {
         var pressure: Float = -1
         if touch.maximumPossibleForce > 0, touch.force > 0 {
             let ratio = touch.force / touch.maximumPossibleForce
-            pressure = Float(min(1, isPencil ? pow(ratio, 0.7) : ratio))
+            pressure = isPencil
+                ? PenPressure.pencil(force: touch.force, maximum: touch.maximumPossibleForce)
+                : Float(min(1, ratio))
         }
         let elapsed = max(0, touch.timestamp - start)
         return InkSample(

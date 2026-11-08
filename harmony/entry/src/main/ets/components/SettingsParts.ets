@@ -11,6 +11,7 @@ import { dark, FontWeights, light, paper, Radius, Size, Spacing, ThemeColors, Ty
 import { util } from '@kit.ArkTS';
 import { relativeTime } from '../sync/SyncText';
 import { InkIcon } from './InkIcon';
+import { PenPressure } from '../common/PenPressure';
 
 /*
  * Parts of the settings groups of flow 8: the theme cards, the pen test page, the shortcuts and
@@ -237,7 +238,8 @@ export struct PenTestPage {
       this.lastX = t.x;
       this.lastY = t.y;
     } else if (e.type === TouchType.Move && this.lastX >= 0) {
-      const width = 1 + 5 * (pen ? p : 0.5);
+      // The line follows this tablet's pressure curve, as new strokes do.
+      const width = 1 + 5 * (pen ? PenPressure.map(p) : 0.5);
       this.segments.push(new Segment(this.lastX, this.lastY, t.x, t.y, width));
       this.ctx.lineCap = 'round';
       this.ctx.strokeStyle = '#1A1A1A';

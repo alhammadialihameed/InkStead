@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -57,7 +58,8 @@ import org.inkstead.app.library.LibraryPaths
 
 /*
  * Dragging between the two sides of the workspace (M9): selected text from a note, a lasso
- * selection from a notebook page, and images (from other apps too). The clip carries
+ * selection from a notebook page, an image embedded in a note (to other apps too), and images
+ * (from other apps too). The clip carries
  * `application/x-inkstead-inkj` (the `.inkj` fragment) and `text/plain`; inside the app the drag
  * also carries a [PaneDragData] with the fragment's SVG.
  *
@@ -80,6 +82,21 @@ sealed interface PaneDragData {
 /** A drag of plain text, also readable by other apps. */
 fun textTransfer(text: String): DragAndDropTransferData =
     DragAndDropTransferData(ClipData.newPlainText("text", text), flags = View.DRAG_FLAG_GLOBAL)
+
+/**
+ * A drag of an image embedded in a note (M9): a copy of the file in the export cache, shared by
+ * content URI, so other apps can read it as well as the other side of a split.
+ */
+fun imageTransfer(context: Context, file: File, mime: String): DragAndDropTransferData {
+    val dir = File(context.cacheDir, "export/drag").apply { deleteRecursively(); mkdirs() }
+    val copy = File(dir, file.name)
+    file.copyTo(copy, overwrite = true)
+    val uri = FileProvider.getUriForFile(context, context.packageName + ".files", copy)
+    return DragAndDropTransferData(
+        ClipData(ClipDescription(file.name, arrayOf(mime)), ClipData.Item(uri)),
+        flags = View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ,
+    )
+}
 
 /** A drag of a lasso selection: the fragment as `.inkj` and as text, and its SVG inside the app. */
 fun fragmentTransfer(fragment: String, svg: String): DragAndDropTransferData =
@@ -241,14 +258,29 @@ fun TextDragHandle(text: String, modifier: Modifier = Modifier) {
     DragChip(modifier.dragAndDropSource { _ -> textTransfer(current) }.testTag("wsDragText"))
 }
 
+/**
+ * The handle that drags the image embedded at the caret out of a note (M9): to another app or to the
+ * other side of a split, where a page makes it an image object and a note embeds a copy.
+ */
 @Composable
-private fun DragChip(modifier: Modifier) {
+fun ImageDragHandle(file: File?, mime: String?, modifier: Modifier = Modifier) {
+    if (file == null || mime == null) return
+    val context = LocalContext.current
+    val current by rememberUpdatedState(file to mime)
+    DragChip(
+        modifier.dragAndDropSource { _ -> runCatching { imageTransfer(context, current.first, current.second) }.getOrNull() }.testTag("wsDragImage"),
+        label = R.string.ws_drag_image,
+    )
+}
+
+@Composable
+private fun DragChip(modifier: Modifier, label: Int = R.string.ws_drag) {
     val ink = LocalInkColors.current
     Surface(shape = RoundedCornerShape(16.dp), color = ink.accentContainer, shadowElevation = 2.dp, modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s3, vertical = 6.dp)) {
             Icon(painterResource(R.drawable.ic_kb_drag_handle), contentDescription = null, tint = ink.onAccentContainer, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.ws_drag), style = MaterialTheme.typography.labelLarge, color = ink.onAccentContainer)
+            Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = ink.onAccentContainer)
         }
     }
 }

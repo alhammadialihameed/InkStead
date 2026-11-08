@@ -2,14 +2,13 @@
 
 //! Math recognition (AUD-18 step 2) behind an adapter.
 //!
-//! The spec's engine is an image-to-LaTeX model run through ONNX Runtime,
-//! downloaded on demand like the speech models (AUD-09). That model is not
-//! available yet, so [`core_engine`] returns `None`. Until it is, a lasso
-//! selection is read by the text recognizer (AUD-12) and the words are
-//! turned into LaTeX by our own parser; that handles single-line formulas
-//! such as `3/4 + 2^5` or `x^2 - 4 = 0`, not stacked fractions or roots
-//! drawn as such. A platform or downloaded model plugs in through
-//! [`MathRecognizer`] without changing the apps.
+//! The engine is an image-to-LaTeX model, downloaded on demand like the
+//! speech models (AUD-09) and run in the core with tract (see
+//! [`super::model`]). Without it a lasso selection is read by the text
+//! recognizer (AUD-12) and the words are turned into LaTeX by our own
+//! parser; that handles single-line formulas such as `3/4 + 2^5` or
+//! `x^2 - 4 = 0`, not stacked fractions or roots drawn as such. Another
+//! engine plugs in through [`MathRecognizer`] without changing the apps.
 
 use super::{MathSettings, normalize_latex};
 use crate::error::{Error, Result};
@@ -31,16 +30,16 @@ pub trait MathRecognizer: Send + Sync {
     fn recognize(&self, image: &GrayImage) -> std::result::Result<Vec<MathCandidate>, String>;
 }
 
-/// The core's own math engine. None yet: no on-device model can be
-/// bundled or downloaded at this point (see the module notes).
-pub fn core_engine() -> Option<&'static dyn MathRecognizer> {
-    None
+/// The core's own math engine: the downloaded model (see
+/// [`super::model`]), when one is installed and loads.
+pub fn core_engine() -> Option<std::sync::Arc<super::model::MathModel>> {
+    super::model::installed_engine().ok().flatten()
 }
 
 /// Whether handwritten formulas can be read by a math engine, rather than
-/// through the text recognizer.
+/// through the text recognizer: a math model is installed.
 pub fn math_engine_available() -> bool {
-    core_engine().is_some()
+    super::model::installed()
 }
 
 /// What "Math" on a lasso selection found.
@@ -115,7 +114,8 @@ pub fn recognize_math(
     options: &RecognizeOptions,
     settings: &MathSettings,
 ) -> Result<MathRecognition> {
-    if let Some(engine) = math.or(core_engine()) {
+    let own = if math.is_none() { core_engine() } else { None };
+    if let Some(engine) = math.or(own.as_deref().map(|m| m as &dyn MathRecognizer)) {
         let kept: Vec<&Stroke> = strokes
             .iter()
             .filter(|s| rec::recognizable(s, options.ignore_marks))
