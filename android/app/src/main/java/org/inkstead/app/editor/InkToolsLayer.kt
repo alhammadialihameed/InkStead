@@ -7,9 +7,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -66,7 +63,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.inkFadeIn
+import org.inkstead.app.design.inkFadeOut
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.InkPoint
 import org.inkstead.app.ink.StrokeInput
@@ -125,8 +125,8 @@ fun FingerChipLayer(chip: FingerChip?, modifier: Modifier = Modifier) {
         val y = (shown.y - above).coerceAtLeast(margin)
         AnimatedVisibility(
             visible = chip != null,
-            enter = fadeIn(tween(120)),
-            exit = fadeOut(tween(200)),
+            enter = inkFadeIn(Motion.crossfade),
+            exit = inkFadeOut(Motion.crossfade),
             modifier = Modifier.absoluteOffset { IntOffset(x.roundToInt(), y.roundToInt()) }.width(180.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -275,7 +275,8 @@ fun LiveMathLayer(controller: EditorController, ui: LiveMathUi, transform: ViewT
     LaunchedEffect(ui.flashSerial) {
         if (ui.flashSerial == 0) return@LaunchedEffect
         flash.snapTo(1f)
-        flash.animateTo(0f, tween(1400))
+        // Flashes once in a warm tint (AUD-21).
+        flash.animateTo(0f, Motion.reminder.spec())
     }
     val accentTint = ink.accent.copy(alpha = 0.13f)
     val warning = ink.warning
