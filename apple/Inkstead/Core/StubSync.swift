@@ -30,6 +30,8 @@ struct StubSyncState {
     // Same Wi-Fi and own cloud (StubTransports.swift).
     var lanEnabled = LanPreference.isEnabled
     var clouds: Set<CloudService> = []
+    /// Folder sync over WebDAV (SYN-19): the server and user, nil when off.
+    var webDav: (url: String, user: String)?
     var cloudAuth: [String: CloudService] = [:]
     /// Tests: how long a status read takes, as the core's can while sync
     /// holds its database, and how many reads ran on the main thread.
@@ -84,6 +86,7 @@ extension StubLibraryBackend {
             syncState.devices = []
             syncState.request = nil
             syncState.clouds = []
+            syncState.webDav = nil
         }
         events.post(LibraryEvent(kind: .status, path: nil))
     }

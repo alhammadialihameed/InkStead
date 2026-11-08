@@ -9,8 +9,8 @@ import org.inkstead.app.encryption.EncryptionFailure
 import org.inkstead.app.ink.InkLibraryHandle
 
 /*
- * Backups to the person's own WebDAV server or Nextcloud (SYN-19) and restoring them (SYN-22),
- * as in docs/formats/webdav-backup.md. The app's copy of the core's types, like SyncTypes:
+ * Backups to the person's own WebDAV server, Nextcloud or a folder (SYN-19) and restoring them
+ * (SYN-22), as in docs/formats/webdav-backup.md. The app's copy of the core's types, like SyncTypes:
  * NativeBackup maps them to the bindings. No Android imports, so the logic is tested on the JVM.
  */
 
@@ -27,8 +27,15 @@ data class BackupSettings(
     val lastError: String,
     /** "Encrypt backup": backups are encrypted with the password for encrypted notes. */
     val encrypt: Boolean = false,
+    /** The backup folder (a document tree URI) when backups go to a folder; empty otherwise. */
+    val folder: String = "",
+    /** The folder's name as Settings shows it. */
+    val folderLabel: String = "",
 ) {
-    val isSetUp: Boolean get() = url.isNotBlank()
+    val isSetUp: Boolean get() = url.isNotBlank() || folder.isNotBlank()
+
+    /** Backups go to a folder: no app password, nothing to sign in to. */
+    val isFolder: Boolean get() = url.isBlank() && folder.isNotBlank()
 
     companion object {
         val NONE = BackupSettings(url = "", user = "", schedule = BackupSchedule.Daily, lastBackupMs = 0, lastError = "")
@@ -75,7 +82,33 @@ interface BackupService {
 
     /** The backups on the server, newest first. */
     fun listBackups(password: String): List<BackupEntry>
+
+    /**
+     * Backs up to the document tree [treeUri] instead of a server; [label] is its name in
+     * Settings. The app copies the files there ([FolderBackup]).
+     */
+    fun setFolder(treeUri: String, label: String): BackupSettings =
+        throw UnsupportedOperationException("Backups to a folder are not in this build.")
+
+    /** Writes the next backup's files into the app's folder [dir]; the zip comes last. */
+    fun makeBackupIn(dir: String): BackupMade =
+        throw UnsupportedOperationException("Backups to a folder are not in this build.")
+
+    /**
+     * Ends a backup the app copied: [error] is empty after a good copy. [present] are the names
+     * in the folder now; returns the old ones to delete there.
+     */
+    fun finishBackup(newest: String, error: String, present: List<String>): List<String> = emptyList()
 }
+
+/** A backup [BackupService.makeBackupIn] wrote: the entry and its files, the zip last. */
+data class BackupMade(val entry: BackupEntry, val files: List<String>)
+
+/** A WebDAV folder and the app password for it. */
+data class WebDavCredentials(val url: String, val user: String, val password: String)
+
+/** A started Nextcloud Login Flow v2: the page to open and what to poll. */
+data class NextcloudStep(val loginUrl: String, val endpoint: String, val token: String)
 
 /** The backup side of the core. */
 interface BackupSupport {
@@ -95,6 +128,100 @@ interface BackupSupport {
      * typo is caught before the library is switched. Fails like [restore]. Blocks on the network.
      */
     fun checkPassword(url: String, user: String, password: String, name: String, backupPassword: String)
+
+    /** Restores the backup [name] from the app's local copy [folder] (see [FolderBackup.fetch]). */
+    fun restoreFromFolder(folder: String, name: String, backupPassword: String?, targetDir: String): String =
+        throw UnsupportedOperationException("Backups to a folder are not in this build.")
+
+    fun checkFolderPassword(folder: String, name: String, backupPassword: String): Unit =
+        throw UnsupportedOperationException("Backups to a folder are not in this build.")
+
+    /** Nextcloud Login Flow v2: the page to open. Blocks on the network. */
+    fun nextcloudStart(server: String): NextcloudStep =
+        throw UnsupportedOperationException("The Nextcloud sign-in is not in this build.")
+
+    /** Null while the person is still signing in. Blocks on the network. */
+    fun nextcloudPoll(step: NextcloudStep): WebDavCredentials? = null
+}
+
+/**
+ * A document tree the app copies backups into (Android's Storage Access Framework). Names are
+ * file names right in the tree; nothing below it.
+ */
+interface TreeStore {
+    /** The file names in the tree. Fails when the tree is out of reach. */
+    fun list(tree: String): List<String>
+
+    /** Copies the local [file] in as [name], replacing one with that name. */
+    fun copyIn(tree: String, file: java.io.File, name: String)
+
+    /** Copies [name] out to the local [dest]; false when it is not there. */
+    fun copyOut(tree: String, name: String, dest: java.io.File): Boolean
+
+    fun delete(tree: String, name: String)
+}
+
+/** Backup file names: `Inkstead-<library>-<YYYY-MM-DDTHHMM>.zip`, `.zip.age` when encrypted. */
+object BackupNames {
+    private val PATTERN = Regex("""^Inkstead-(.+)-(\d{4})-(\d{2})-(\d{2})T(\d{2})(\d{2})\.zip(\.age)?$""")
+
+    /** The entry for a file name, or null when it is not a backup. */
+    fun parse(name: String, size: Long = 0): BackupEntry? {
+        val m = PATTERN.matchEntire(name) ?: return null
+        val g = m.groupValues
+        val ms = runCatching {
+            java.time.LocalDateTime.of(g[2].toInt(), g[3].toInt(), g[4].toInt(), g[5].toInt(), g[6].toInt())
+                .toInstant(java.time.ZoneOffset.UTC).toEpochMilli()
+        }.getOrNull() ?: return null
+        return BackupEntry(name = name, library = g[1], size = size, createdMs = ms, encrypted = g[7].isNotEmpty())
+    }
+
+    /** The key files next to an encrypted backup, which a restore needs too. */
+    fun keyFiles(name: String): List<String> {
+        if (!name.endsWith(".zip.age")) return emptyList()
+        val stem = name.removeSuffix(".zip.age")
+        return listOf("$stem.identity.age", "$stem.recovery.age")
+    }
+}
+
+/**
+ * Backups to a document tree (SYN-19): the core writes the backup into a folder of the app's,
+ * this copies it into the tree (key files first, the zip last), and the core says which old
+ * backups to delete there. Restoring copies the backup out again for the core.
+ */
+object FolderBackup {
+    /** Makes a backup and copies it into the tree. The core keeps the result either way. */
+    fun backUp(service: BackupService, store: TreeStore, tree: String, staging: java.io.File): BackupEntry {
+        staging.deleteRecursively()
+        val made = service.makeBackupIn(staging.path)
+        try {
+            for (name in made.files) store.copyIn(tree, java.io.File(staging, name), name)
+            val present = store.list(tree)
+            for (old in service.finishBackup(made.entry.name, "", present)) runCatching { store.delete(tree, old) }
+            return made.entry
+        } catch (e: Exception) {
+            val reason = e.message?.takeIf { it.isNotBlank() } ?: "The backup could not be copied to the folder."
+            runCatching { service.finishBackup(made.entry.name, reason, emptyList()) }
+            throw IllegalStateException("sync: $reason", e)
+        } finally {
+            staging.deleteRecursively()
+        }
+    }
+
+    /** The backups in the tree, newest first. */
+    fun list(store: TreeStore, tree: String): List<BackupEntry> =
+        store.list(tree).mapNotNull { BackupNames.parse(it) }.sortedByDescending { it.createdMs }
+
+    /** Copies the backup [name] and its key files out to [into] for the core to restore. */
+    fun fetch(store: TreeStore, tree: String, name: String, into: java.io.File): java.io.File {
+        into.deleteRecursively()
+        into.mkdirs()
+        if (!store.copyOut(tree, name, java.io.File(into, name))) {
+            throw IllegalStateException("sync: The backup $name is no longer in the folder.")
+        }
+        for (key in BackupNames.keyFiles(name)) store.copyOut(tree, key, java.io.File(into, key))
+        return into
+    }
 }
 
 /** Where the app passwords are kept, one per library id. Android Keystore in the app. */
@@ -176,6 +303,34 @@ class StubBackup(
             if (backups.firstOrNull { it.name == name }?.encrypted == true) checkEncrypted(backupPassword)
         }
 
+    override fun restoreFromFolder(folder: String, name: String, backupPassword: String?, targetDir: String): String =
+        synchronized(this) {
+            val entry = BackupNames.parse(name) ?: throw IllegalStateException("sync: There is no backup named $name.")
+            if (!java.io.File(folder, name).isFile) throw IllegalStateException("sync: There is no backup named $name.")
+            if (entry.encrypted) checkEncrypted(backupPassword)
+            entry.library
+        }
+
+    override fun checkFolderPassword(folder: String, name: String, backupPassword: String) =
+        synchronized(this) { if (name.endsWith(".zip.age")) checkEncrypted(backupPassword) }
+
+    private var polls = 0
+
+    /** A pretend Nextcloud: an address with a dot, and access on the second poll. */
+    override fun nextcloudStart(server: String): NextcloudStep = synchronized(this) {
+        val host = server.trim().substringAfter("://").substringBefore('/')
+        if ('.' !in host) throw IllegalStateException("sync: The server could not be reached.")
+        polls = 0
+        NextcloudStep("https://$host/index.php/login/v2/flow/stub", "https://$host/index.php/login/v2/poll", "stub-token")
+    }
+
+    override fun nextcloudPoll(step: NextcloudStep): WebDavCredentials? = synchronized(this) {
+        polls++
+        if (polls < 2) return@synchronized null
+        val server = step.endpoint.removeSuffix("index.php/login/v2/poll")
+        WebDavCredentials("${server}remote.php/dav/files/ali/", "ali", "stub-app-password")
+    }
+
     private fun checkEncrypted(backupPassword: String?) {
         if (backupPassword == null) throw EncryptionException(EncryptionFailure.Locked)
         if (backupPassword != encryptionPassword()) throw EncryptionException(EncryptionFailure.WrongPassword)
@@ -224,8 +379,52 @@ class StubBackup(
             s.isSetUp && clock() - s.lastBackupMs >= period - HOUR_MS
         }
 
+        override fun setFolder(treeUri: String, label: String): BackupSettings = synchronized(this@StubBackup) {
+            if (treeUri.isBlank()) throw IllegalStateException("invalid argument: no backup folder is chosen")
+            val changed = settings.folder != treeUri || settings.url.isNotBlank()
+            settings = settings.copy(
+                url = "", user = "", folder = treeUri, folderLabel = label,
+                lastBackupMs = if (changed) 0 else settings.lastBackupMs, lastError = if (changed) "" else settings.lastError,
+            )
+            settings
+        }
+
+        override fun makeBackupIn(dir: String): BackupMade = synchronized(this@StubBackup) {
+            val now = clock()
+            val stamp = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC)
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HHmm"))
+            val encrypted = settings.encrypt
+            val name = "Inkstead-Library-$stamp.zip" + if (encrypted) ".age" else ""
+            val folder = java.io.File(dir).apply { mkdirs() }
+            val files = ArrayList<String>()
+            if (encrypted) {
+                val key = name.removeSuffix(".zip.age") + ".identity.age"
+                java.io.File(folder, key).writeText("key")
+                files.add(key)
+            }
+            java.io.File(folder, name).writeBytes(ByteArray(4096))
+            files.add(name)
+            BackupMade(BackupEntry(name, "Library", 4096, now, encrypted), files)
+        }
+
+        override fun finishBackup(newest: String, error: String, present: List<String>): List<String> =
+            synchronized(this@StubBackup) {
+                if (error.isNotBlank()) {
+                    settings = settings.copy(lastError = error)
+                    return@synchronized emptyList()
+                }
+                settings = settings.copy(lastBackupMs = BackupNames.parse(newest)?.createdMs?.coerceAtLeast(clock()) ?: clock(), lastError = "")
+                // Like the core's pruning, kept short: this library's backups beyond the newest 7.
+                present.mapNotNull { BackupNames.parse(it) }
+                    .filter { it.library == "Library" && it.name != newest }
+                    .sortedByDescending { it.createdMs }
+                    .drop(6)
+                    .map { it.name }
+            }
+
         override fun backUpNow(password: String): BackupEntry = synchronized(this@StubBackup) {
             val now = clock()
+            if (settings.isFolder) throw IllegalStateException("invalid argument: the app copies the backups to this folder")
             try {
                 signIn(settings.url, password)
             } catch (e: IllegalStateException) {

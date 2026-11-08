@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BackupEntry, BackupSchedule, InkLibrary } from 'libinkstead_ohos.so';
@@ -15,12 +16,13 @@ import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { encryptionErrorKind } from '../encryption/EncryptionModel';
 import { ltr } from '../sync/SyncPanels';
 import { relativeTime } from '../sync/SyncText';
+import { LibraryLocation, NOT_A_FOLDER, PickedFolder } from '../location/LibraryLocation';
+import { folderName, providerOf } from '../location/LocationModel';
 import { BackupCenter } from './BackupCenter';
+import { WebDavSignIn } from './WebDavSignIn';
 import {
   BACKUP_SCHEDULES,
-  BACKUP_SERVER_PLACEHOLDER,
   BackupView,
-  canConnect,
   isEncryptedBackup,
   MISSING_PASSWORD,
   newestFirst,
@@ -56,11 +58,12 @@ function errorLabel(message: string): ResourceStr {
 }
 
 /**
- * Settings › Backup (SYN-19, SYN-22): connect this library to a WebDAV server or Nextcloud,
- * back up now or on a schedule, encrypt the backups with the password for encrypted notes,
- * restore a backup as a new library (asking for that password when it is encrypted), or
- * disconnect. The app password lives in the Asset Store (BackupCenter); scheduled backups run
- * when the app comes to the foreground.
+ * Settings › Backup (SYN-19, SYN-22): back this library up to Nextcloud (Login Flow v2), another
+ * WebDAV server or a folder, back up now or on a schedule, encrypt the backups with the password
+ * for encrypted notes, restore a backup as a new library (asking for that password when it is
+ * encrypted), or disconnect. The app password lives in the Asset Store (BackupCenter); scheduled
+ * backups run in the background while the tablet charges (BackupWork) and when the app comes to
+ * the foreground.
  */
 @Component
 export struct BackupSettingsView {
@@ -72,11 +75,10 @@ export struct BackupSettingsView {
   @State view: BackupView = new BackupView();
   @State running: boolean = false;
   @State hasPassword: boolean = false;
-  // The connect form
-  @State url: string = '';
-  @State user: string = '';
-  @State password: string = '';
+  // The sign-in (WebDavSignIn) and the folder
   @State connecting: boolean = false;
+  @State canUseFolder: boolean = false;
+  @State picking: boolean = false;
   @State connectError: string = '';
   /** The last Back up now failure the core did not keep (a missing password). */
   @State actionError: string = '';
@@ -118,6 +120,7 @@ export struct BackupSettingsView {
     this.hasPassword = this.available && this.view.connected() && BackupCenter.hasPassword(lib);
     this.canEncrypt = this.available && BackupCenter.canEncrypt(lib) && EncryptionCenter.available();
     this.encryptionSetUp = this.canEncrypt && EncryptionCenter.view().setUp;
+    this.canUseFolder = this.available && BackupCenter.canUseFolder(lib);
   }
 
   build() {
@@ -181,48 +184,46 @@ export struct BackupSettingsView {
       .fontColor(this.c().onSurfaceMuted)
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s4))
 
+    Column() {
+      WebDavSignIn({
+        busy: this.connecting,
+        error: this.connectError,
+        idPrefix: 'backup',
+        onSignedIn: (url: string, user: string, password: string) => this.connect(url, user, password)
+      })
+    }
+    .width('100%')
+    .padding(Spacing.s4)
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+
+    if (this.canUseFolder) {
+      this.groupTitle($r('app.string.backup_folder_title'))
+      this.folderCard()
+    }
+  }
+
+  /** "Back up to a folder": a folder on this tablet, or one a cloud app keeps in step. */
+  @Builder
+  folderCard() {
     Column({ space: Spacing.s3 }) {
-      this.field($r('app.string.backup_server_label'), BACKUP_SERVER_PLACEHOLDER, this.url, InputType.URL,
-        'backupServer', (v: string) => {
-          this.url = v;
-        })
-      this.field($r('app.string.backup_user_label'), '', this.user, InputType.Normal, 'backupUser',
-        (v: string) => {
-          this.user = v;
-        })
-      this.field($r('app.string.backup_password_label'), '', this.password, InputType.Password, 'backupPassword',
-        (v: string) => {
-          this.password = v;
-        })
-      Text($r('app.string.backup_password_footer'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-      if (this.connectError.length > 0) {
-        Text(errorLabel(this.connectError))
+      Row({ space: Spacing.s3 }) {
+        InkIcon({ path: IconPaths.folder, color: this.c().onSurface })
+        Text($r('app.string.backup_folder_body'))
           .fontSize(TypeSize.subhead)
-          .fontColor(this.c().danger)
-          .id('backupConnectError')
-      }
-      Button() {
-        if (this.connecting) {
-          Row({ space: Spacing.s2 }) {
-            LoadingProgress().width(24).height(24).color(this.c().onAccent)
-            Text($r('app.string.backup_connecting')).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
-          }
-        } else {
-          Text($r('app.string.backup_connect'))
-            .fontColor(this.c().onAccent)
-            .fontSize(TypeSize.callout)
-            .fontWeight(FontWeights.callout)
-        }
+          .fontColor(this.c().onSurfaceMuted)
+          .layoutWeight(1)
       }
       .width('100%')
-      .height(Size.hitTarget + 4)
-      .backgroundColor(this.c().accent)
-      .enabled(!this.connecting && canConnect(this.url, this.user, this.password))
-      .opacity(!this.connecting && !canConnect(this.url, this.user, this.password) ? 0.5 : 1)
-      .onClick(() => this.connect())
-      .id('backupConnect')
+      Button(this.view.isFolder() ? $r('app.string.backup_folder_change') : $r('app.string.backup_folder_choose'))
+        .width('100%')
+        .height(Size.hitTarget + 4)
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().accent)
+        .backgroundColor(this.c().accentContainer)
+        .enabled(!this.picking && !this.running && !this.connecting)
+        .onClick(() => this.pickFolder())
+        .id('backupChooseFolder')
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -231,37 +232,14 @@ export struct BackupSettingsView {
     .backgroundColor(this.c().surfaceRaised)
   }
 
-  @Builder
-  field(label: Resource, placeholder: ResourceStr, value: string, type: InputType, fieldId: string,
-    onValue: (v: string) => void) {
-    Column({ space: Spacing.s1 }) {
-      Text(label)
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-      TextInput({ text: value, placeholder: placeholder })
-        .type(type)
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .placeholderColor(this.c().onSurfaceMuted)
-        .backgroundColor(this.c().surfaceSunken)
-        .borderRadius(Radius.m)
-        .enabled(!this.connecting)
-        .onChange((v: string) => onValue(v))
-        .id(fieldId)
-    }
-    .width('100%')
-    .alignItems(HorizontalAlign.Start)
-  }
-
   // Set up: server, back up now, schedule, restore, disconnect
 
   @Builder
   connectedContent() {
-    this.groupTitle($r('app.string.backup_server_section'))
+    this.groupTitle(this.view.isFolder() ? $r('app.string.backup_location') : $r('app.string.backup_server_section'))
     Column({ space: Spacing.s3 }) {
       Row({ space: Spacing.s3 }) {
-        InkIcon({ path: IconPaths.server, color: this.c().onSurface })
+        InkIcon({ path: this.view.isFolder() ? IconPaths.folder : IconPaths.server, color: this.c().onSurface })
         Text(ltr(this.view.server()))
           .fontSize(TypeSize.body)
           .fontColor(this.c().onSurface)
@@ -348,6 +326,11 @@ export struct BackupSettingsView {
 
     if (this.canEncrypt) {
       this.encryptSection()
+    }
+
+    if (this.view.isFolder() && this.canUseFolder) {
+      this.groupTitle($r('app.string.backup_folder_title'))
+      this.folderCard()
     }
 
     this.groupTitle($r('app.string.backup_restore_section'))
@@ -599,22 +582,48 @@ export struct BackupSettingsView {
 
   // Actions
 
-  private connect(): void {
-    if (this.connecting || !canConnect(this.url, this.user, this.password)) {
+  private connect(url: string, user: string, password: string): void {
+    if (this.connecting) {
       return;
     }
     const lib = this.lib();
     this.connecting = true;
     this.connectError = '';
-    BackupCenter.connect(lib, this.url, this.user, this.password).then(() => {
+    BackupCenter.connect(lib, url, user, password).then(() => {
       this.connecting = false;
-      this.password = '';
       this.actionError = '';
       this.reload();
     }).catch((e: Error) => {
       this.connecting = false;
       this.connectError = e.message;
       hilog.warn(0x0000, 'Inkstead', 'backup: connect failed: %{public}s', e.message);
+    });
+  }
+
+  /** Picks a folder, keeps its permission when the app may, and makes it the backup place. */
+  private pickFolder(): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    this.picking = true;
+    LibraryLocation.pick(context).then(async (folder: PickedFolder | undefined) => {
+      if (folder === undefined) {
+        this.picking = false;
+        return;
+      }
+      const kept = await LibraryLocation.keep(folder.uri);
+      const provider = providerOf(folder.path);
+      const label = provider.length > 0 ? `${provider} › ${folderName(folder.path)}` : folderName(folder.path);
+      BackupCenter.chooseFolder(context, this.lib(), folder.uri, folder.path, label);
+      this.picking = false;
+      this.actionError = '';
+      this.reload();
+      if (!kept) {
+        this.toast($r('app.string.backup_folder_not_kept'));
+      }
+    }).catch((e: Error) => {
+      this.picking = false;
+      hilog.warn(0x0000, 'Inkstead', 'backup: choosing a folder failed: %{public}s', e.message);
+      this.toast(e.message === NOT_A_FOLDER ? $r('app.string.backup_folder_not_a_folder') :
+        $r('app.string.backup_folder_failed', e.message));
     });
   }
 
@@ -768,9 +777,6 @@ export struct BackupSettingsView {
         return;
       }
       BackupCenter.disconnect(this.lib());
-      this.url = '';
-      this.user = '';
-      this.password = '';
       this.connectError = '';
       this.actionError = '';
       this.reload();

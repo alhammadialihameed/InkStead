@@ -136,8 +136,16 @@
         "exported": false
       }
     ],
-    // M6: the quick capture service card (ORG-14, Q-ORG-6).
+    // M6: the quick capture service card (ORG-14, Q-ORG-6). SYN-19: scheduled backups in the
+    // background through WorkScheduler (backup/BackupWork.ets).
     "extensionAbilities": [
+      {
+        "name": "BackupWorkAbility",
+        "srcEntry": "./ets/backupwork/BackupWorkAbility.ets",
+        "description": "$string:backup_work_description",
+        "type": "workScheduler",
+        "exported": false
+      },
       {
         "name": "CaptureFormAbility",
         "srcEntry": "./ets/widget/CaptureFormAbility.ets",

@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Backups to WebDAV and Nextcloud (SYN-19) and restoring them (SYN-22).
+//! Backups to WebDAV and Nextcloud or to a folder (SYN-19), and restoring
+//! them (SYN-22).
 //!
 //! A backup is a snapshot of the whole library as one zip,
-//! `<folder>/Inkstead/Inkstead-<library>-<YYYY-MM-DDTHHMM>.zip` (UTC):
+//! `Inkstead-<library>-<YYYY-MM-DDTHHMM>.zip` (UTC), in the server's
+//! `Inkstead` folder or right in the chosen backup folder:
 //! the readable files and `.inkstead/` with the CRDT logs, so a restore
 //! keeps the full history. `.inkstead/local/` belongs to one copy of the
 //! library and stays out. Old backups are pruned to the last 7 daily, 4
 //! weekly and 12 monthly ones.
 //!
-//! The core keeps the server address, the user name, the schedule and the
-//! last result in `<app-data>/libraries/<id>/backup.json`. The password is
+//! The core keeps the server address and user name, or the folder, the
+//! schedule and the last result in `<app-data>/libraries/<id>/backup.json`.
+//! A folder the core can't write itself (an Android document tree) is
+//! filled by the app: [`Library::make_backup_in`] writes the files to a
+//! folder of the app's, the app copies them and
+//! [`Library::finish_backup`] says which old ones to delete. The password is
 //! never written by the core: the app keeps it in the Keychain or Keystore
 //! and passes it to each call. The calls that reach the server block;
 //! call them off the main thread.
@@ -23,7 +29,9 @@
 //! password for encrypted notes or the recovery code. See
 //! `docs/formats/backup-encryption.md`.
 
-mod webdav;
+pub(crate) mod nextcloud;
+mod place;
+pub(crate) mod webdav;
 
 use std::collections::HashSet;
 use std::fs;
@@ -34,6 +42,7 @@ use std::sync::{Mutex, OnceLock};
 use chrono::{DateTime, Datelike, NaiveDateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use self::place::Place;
 use self::webdav::Dav;
 pub use self::webdav::set_webdav_chunk_for_test;
 use crate::error::{Error, IoContext, Result};
@@ -71,6 +80,15 @@ pub struct BackupSettings {
     /// The WebDAV folder; empty when no server is set up.
     pub url: String,
     pub user: String,
+    /// The backup folder when backups go to a folder instead of a server:
+    /// a path, or what the app uses to find it again (an Android tree
+    /// URI); empty otherwise.
+    pub folder: String,
+    /// The folder's name as the app shows it ("iCloud Drive", "Backups").
+    pub folder_label: String,
+    /// The core writes into `folder` itself; false when the app copies
+    /// the files ([`Library::make_backup_in`]).
+    pub folder_direct: bool,
     pub schedule: BackupSchedule,
     /// When the last backup finished, Unix milliseconds; 0 for never.
     pub last_backup_ms: i64,
@@ -80,7 +98,15 @@ pub struct BackupSettings {
     pub encrypt: bool,
 }
 
-/// One backup on the server.
+/// A backup [`Library::make_backup_in`] wrote for the app to copy.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BackupMade {
+    pub entry: BackupEntry,
+    /// The file names written, the backup's zip last.
+    pub files: Vec<String>,
+}
+
+/// One backup on the server or in the folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BackupEntry {
     /// The file name, `Inkstead-<library>-<time>.zip`, or `.zip.age` when
@@ -111,6 +137,40 @@ struct Stored {
     last_attempt_ms: i64,
     #[serde(default)]
     encrypt: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    folder: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    folder_label: String,
+    #[serde(default)]
+    folder_direct: bool,
+    /// The library's age recipient for encrypted backups, kept so a
+    /// background job in another process can encrypt without opening the
+    /// library ([`back_up_closed_library`]).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    recipient: String,
+}
+
+impl Stored {
+    /// A server or a folder is set up.
+    fn has_place(&self) -> bool {
+        !self.url.is_empty() || !self.folder.is_empty()
+    }
+
+    /// Where the core writes backups itself.
+    fn place(&self, password: &str) -> Result<Place> {
+        if !self.url.is_empty() {
+            return Dav::new(&self.url, &self.user, password).map(Place::Dav);
+        }
+        if self.folder.is_empty() {
+            return Err(Error::InvalidArgument("no backup place is set up".into()));
+        }
+        if !self.folder_direct {
+            return Err(Error::InvalidArgument(
+                "the app copies the backups to this folder".into(),
+            ));
+        }
+        Place::dir(&self.folder)
+    }
 }
 
 impl From<Stored> for BackupSettings {
@@ -118,6 +178,9 @@ impl From<Stored> for BackupSettings {
         BackupSettings {
             url: s.url,
             user: s.user,
+            folder: s.folder,
+            folder_label: s.folder_label,
+            folder_direct: s.folder_direct,
             schedule: s.schedule,
             last_backup_ms: s.last_backup_ms,
             last_error: s.last_error,
@@ -132,15 +195,255 @@ fn running() -> &'static Mutex<HashSet<String>> {
     R.get_or_init(Default::default)
 }
 
-struct RunGuard(String);
+/// A running backup: the library id in [`running`], and the lock file that
+/// keeps another process (HarmonyOS runs background work in its own) from
+/// backing up the same library at the same time.
+struct RunGuard {
+    id: String,
+    lock: Option<PathBuf>,
+}
 
 impl Drop for RunGuard {
     fn drop(&mut self) {
         running()
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .remove(&self.0);
+            .remove(&self.id);
+        if let Some(lock) = &self.lock {
+            let _ = fs::remove_file(lock);
+        }
     }
+}
+
+/// A lock file older than this is from a backup that died.
+const LOCK_STALE_MS: i64 = 2 * 3600 * 1000;
+
+fn start_run(id: &str, data_dir: &Path) -> Result<RunGuard> {
+    let busy = || Error::Sync("A backup is running already.".into());
+    if !running()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(id.to_owned())
+    {
+        return Err(busy());
+    }
+    let mut guard = RunGuard {
+        id: id.to_owned(),
+        lock: None,
+    };
+    let lock = data_dir.join("backup.lock");
+    let _ = fs::create_dir_all(data_dir);
+    let take = || {
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&lock)
+    };
+    match take() {
+        Ok(_) => guard.lock = Some(lock),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            let age = fs::metadata(&lock)
+                .ok()
+                .map(|m| now_ms() - crate::util::mtime_ms(&m))
+                .unwrap_or(0);
+            if age < LOCK_STALE_MS {
+                return Err(busy());
+            }
+            let _ = fs::remove_file(&lock);
+            if take().is_ok() {
+                guard.lock = Some(lock);
+            }
+        }
+        // A folder that takes no lock file: run without one.
+        Err(_) => {}
+    }
+    Ok(guard)
+}
+
+fn read_stored(path: &Path) -> Option<Stored> {
+    serde_json::from_slice(&fs::read(path).ok()?).ok()
+}
+
+fn save_stored(path: &Path, s: &Stored) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).at(parent)?;
+    }
+    let json = serde_json::to_vec_pretty(s).unwrap_or_default();
+    write_atomic(path, &json)
+}
+
+/// A scheduled backup is due: a place is set up, the schedule is on and
+/// the last backup is old enough. A failed attempt waits an hour.
+fn due(s: &Stored) -> bool {
+    let every = match s.schedule {
+        BackupSchedule::Off => return false,
+        BackupSchedule::Daily => DAY_MS,
+        BackupSchedule::Weekly => 7 * DAY_MS,
+    };
+    // An hour of slack, so a daily backup does not drift later each day.
+    let due = now_ms() - s.last_backup_ms >= every - 3600 * 1000;
+    let resting = !s.last_error.is_empty() && now_ms() - s.last_attempt_ms < 3600 * 1000;
+    s.has_place() && due && !resting
+}
+
+/// Keeps the result of an attempt in `backup.json` at `path`. Settings
+/// changed in the meantime (the schedule) win.
+fn record_to(
+    path: &Path,
+    mut s: Stored,
+    made_ms: Option<i64>,
+    error: Option<String>,
+) -> Result<()> {
+    match error {
+        None => {
+            s.last_backup_ms = made_ms.unwrap_or(0).max(now_ms());
+            s.last_error.clear();
+        }
+        Some(e) => s.last_error = e,
+    }
+    s.last_attempt_ms = now_ms();
+    if let Some(now) = read_stored(path) {
+        s.schedule = now.schedule;
+        s.encrypt = now.encrypt;
+        if !now.recipient.is_empty() {
+            s.recipient = now.recipient;
+        }
+    }
+    save_stored(path, &s)
+}
+
+/// The recipient, the wrapped identity and the wrapped recovery identity.
+type Keys = (age::x25519::Recipient, String, Option<String>);
+
+/// Zips the library at `root` (through `tmp`), puts it in `place` with the
+/// key files first when `keys` encrypt it, and prunes old backups.
+fn run_backup(
+    root: &Path,
+    tmp: &Path,
+    library: &str,
+    keys: Option<&Keys>,
+    place: &Place,
+    prune: bool,
+) -> Result<BackupEntry> {
+    let made = now_ms();
+    let name = match keys {
+        Some(_) => encrypted_backup_name(library, made),
+        None => backup_name(library, made),
+    };
+    let stem = backup_stem(&name).to_owned();
+    let result = (|| {
+        snapshot(root, tmp, keys.map(|k| &k.0))?;
+        let size = fs::metadata(tmp).at(tmp)?.len();
+        runtime().block_on(async {
+            place.prepare().await?;
+            // The key files go first: an encrypted backup in the place can
+            // always be opened.
+            if let Some((_, identity, recovery)) = keys {
+                place
+                    .put(
+                        &format!("{stem}{IDENTITY_SUFFIX}"),
+                        identity.clone().into_bytes(),
+                    )
+                    .await?;
+                if let Some(recovery) = recovery {
+                    place
+                        .put(
+                            &format!("{stem}{RECOVERY_SUFFIX}"),
+                            recovery.clone().into_bytes(),
+                        )
+                        .await?;
+                }
+            }
+            place.put_file(&name, tmp).await?;
+            if prune {
+                let present: Vec<String> =
+                    place.list().await?.into_iter().map(|(n, _)| n).collect();
+                // Pruning is only for this library's backups.
+                for old in backups_to_remove(&present, library, &name) {
+                    place.delete(&old).await?;
+                }
+            }
+            Ok::<_, Error>(())
+        })?;
+        Ok(BackupEntry {
+            encrypted: keys.is_some(),
+            name: name.clone(),
+            library: safe_file_stem(library),
+            size,
+            created_ms: parse_backup_name(&name).map(|p| p.1).unwrap_or(made),
+        })
+    })();
+    let _ = fs::remove_file(tmp);
+    result
+}
+
+/// For background work that runs in another process than the app
+/// (HarmonyOS WorkScheduler): makes the library's backup when one is due,
+/// without opening the library, so its sync and log stay with the app.
+/// `root` is the library folder, `app_data_dir` the folder the app opens
+/// libraries with. Returns `None` when no backup was due. Notes still
+/// open in the app with unsaved changes are in the next backup. An
+/// encrypted backup needs the library to have been backed up once in the
+/// app since "Encrypt backup" was turned on.
+pub fn back_up_closed_library(
+    root: &str,
+    app_data_dir: &str,
+    password: &str,
+) -> Result<Option<BackupEntry>> {
+    let root = PathBuf::from(root);
+    let info_path = root.join(INKSTEAD_DIR).join(LIBRARY_FILE);
+    let info: LibraryInfo =
+        serde_json::from_slice(&fs::read(&info_path).at(&info_path)?).map_err(|source| {
+            Error::Json {
+                path: info_path.clone(),
+                source,
+            }
+        })?;
+    let data = PathBuf::from(app_data_dir).join("libraries").join(&info.id);
+    let file = data.join(SETTINGS_FILE);
+    let Some(s) = read_stored(&file) else {
+        return Ok(None);
+    };
+    if !due(&s) {
+        return Ok(None);
+    }
+    let place = s.place(password)?;
+    let _guard = start_run(&info.id, &data)?;
+    let keys = if s.encrypt {
+        closed_keys(&root, &s).map(Some)
+    } else {
+        Ok(None)
+    };
+    let result = keys.and_then(|keys| {
+        run_backup(
+            &root,
+            &data.join("backup-upload.zip"),
+            &info.name,
+            keys.as_ref(),
+            &place,
+            true,
+        )
+    });
+    let error = result.as_ref().err().map(message);
+    let made = result.as_ref().ok().map(|e| e.created_ms);
+    record_to(&file, s, made, error)?;
+    result.map(Some)
+}
+
+/// The keys for an encrypted backup of a closed library: the recipient the
+/// app kept, the wrapped identities from `.inkstead/keys/`.
+fn closed_keys(root: &Path, s: &Stored) -> Result<Keys> {
+    let missing =
+        || Error::Sync("Open Inkstead once to make encrypted backups in the background.".into());
+    let recipient = s
+        .recipient
+        .parse::<age::x25519::Recipient>()
+        .map_err(|_| missing())?;
+    let dir = root.join(INKSTEAD_DIR).join(crate::vault::KEYS_DIR);
+    let identity =
+        fs::read_to_string(dir.join(crate::vault::IDENTITY_FILE)).map_err(|_| missing())?;
+    let recovery = fs::read_to_string(dir.join(crate::vault::RECOVERY_FILE)).ok();
+    Ok((recipient, identity, recovery))
 }
 
 /// The name of a backup made at `ms`.
@@ -349,26 +652,61 @@ fn unpack(zip_path: &Path, target: &Path) -> Result<String> {
     Ok(info.name)
 }
 
-async fn list_on(dav: &Dav) -> Result<Vec<BackupEntry>> {
-    let mut out: Vec<BackupEntry> = dav
-        .list(BACKUP_FOLDER)
-        .await?
-        .unwrap_or_default()
+async fn list_on(place: &Place) -> Result<Vec<BackupEntry>> {
+    let mut out: Vec<BackupEntry> = entries(place.list().await?);
+    out.sort_by_key(|b| std::cmp::Reverse(b.created_ms));
+    Ok(out)
+}
+
+/// The backups among file names and sizes, in the order given.
+fn entries(files: Vec<(String, u64)>) -> Vec<BackupEntry> {
+    files
         .into_iter()
-        .filter(|e| !e.is_folder)
-        .filter_map(|e| {
-            let (library, created_ms) = parse_backup_name(&e.name)?;
+        .filter_map(|(name, size)| {
+            let (library, created_ms) = parse_backup_name(&name)?;
             Some(BackupEntry {
-                encrypted: e.name.ends_with(ZIP_AGE),
-                name: e.name,
+                encrypted: name.ends_with(ZIP_AGE),
+                name,
                 library,
-                size: e.size,
+                size,
                 created_ms,
             })
         })
+        .collect()
+}
+
+/// Of the files `present` in a backup place, the ones to delete after a
+/// backup of the library `library` (its name as in the file names): its
+/// backups beyond the 7 daily, 4 weekly and 12 monthly ones to keep, with
+/// their key files. `newest` is never deleted. Other libraries' backups
+/// and other files stay.
+pub fn backups_to_remove(present: &[String], library: &str, newest: &str) -> Vec<String> {
+    let mine = safe_file_stem(library);
+    let ours: Vec<(String, i64)> = present
+        .iter()
+        .filter_map(|n| {
+            let (lib, ms) = parse_backup_name(n)?;
+            (lib == mine).then(|| (n.clone(), ms))
+        })
         .collect();
-    out.sort_by_key(|b| std::cmp::Reverse(b.created_ms));
-    Ok(out)
+    let keep = to_keep(&ours);
+    let mut out = Vec::new();
+    for (old, _) in ours {
+        if keep.contains(&old) || old == newest {
+            continue;
+        }
+        if old.ends_with(ZIP_AGE) {
+            let stem = backup_stem(&old).to_owned();
+            for suffix in [IDENTITY_SUFFIX, RECOVERY_SUFFIX] {
+                let key = format!("{stem}{suffix}");
+                if present.contains(&key) {
+                    out.push(key);
+                }
+            }
+        }
+        out.push(old);
+    }
+    out
 }
 
 /// Checks the address, user name and app password and returns the WebDAV
@@ -383,7 +721,31 @@ pub fn webdav_check(url: &str, user: &str, password: &str) -> Result<String> {
 /// Every backup in the server's `Inkstead` folder, newest first.
 pub fn list_webdav_backups(url: &str, user: &str, password: &str) -> Result<Vec<BackupEntry>> {
     let dav = Dav::new(url, user, password)?;
-    runtime().block_on(list_on(&dav))
+    runtime().block_on(list_on(&Place::Dav(dav)))
+}
+
+/// Every backup in a folder on the device, newest first.
+pub fn list_folder_backups(folder: &str) -> Result<Vec<BackupEntry>> {
+    runtime().block_on(list_on(&Place::dir(folder)?))
+}
+
+/// Unpacks the backup `name` from a folder on the device into
+/// `target_dir`, like [`restore_webdav_backup_with_password`]. An
+/// encrypted backup needs its key files next to it and `backup_password`
+/// (pass an empty one for a backup that isn't encrypted).
+pub fn restore_folder_backup(
+    folder: &str,
+    name: &str,
+    backup_password: &str,
+    target_dir: &str,
+) -> Result<String> {
+    let pw = (!backup_password.is_empty()).then_some(backup_password);
+    restore(&Place::dir(folder)?, name, pw, target_dir)
+}
+
+/// [`check_webdav_backup_password`] for a backup in a folder.
+pub fn check_folder_backup_password(folder: &str, name: &str, backup_password: &str) -> Result<()> {
+    check_password(&Place::dir(folder)?, name, backup_password)
 }
 
 /// Downloads the backup `name` and unpacks it into `target_dir`, which must
@@ -399,7 +761,12 @@ pub fn restore_webdav_backup(
     name: &str,
     target_dir: &str,
 ) -> Result<String> {
-    restore(url, user, password, name, None, target_dir)
+    restore(
+        &Place::Dav(Dav::new(url, user, password)?),
+        name,
+        None,
+        target_dir,
+    )
 }
 
 /// [`restore_webdav_backup`] for a backup that may be encrypted:
@@ -416,7 +783,12 @@ pub fn restore_webdav_backup_with_password(
     backup_password: &str,
     target_dir: &str,
 ) -> Result<String> {
-    restore(url, user, password, name, Some(backup_password), target_dir)
+    restore(
+        &Place::Dav(Dav::new(url, user, password)?),
+        name,
+        Some(backup_password),
+        target_dir,
+    )
 }
 
 /// Checks `backup_password` (the password for encrypted notes, or the
@@ -430,21 +802,26 @@ pub fn check_webdav_backup_password(
     name: &str,
     backup_password: &str,
 ) -> Result<()> {
+    check_password(
+        &Place::Dav(Dav::new(url, user, password)?),
+        name,
+        backup_password,
+    )
+}
+
+fn check_password(place: &Place, name: &str, backup_password: &str) -> Result<()> {
     if parse_backup_name(name).is_none() || name.contains('/') {
         return Err(Error::InvalidArgument(format!("not a backup: {name}")));
     }
     if !name.ends_with(ZIP_AGE) {
         return Ok(());
     }
-    let dav = Dav::new(url, user, password)?;
-    runtime().block_on(backup_identity(&dav, name, backup_password))?;
+    runtime().block_on(backup_identity(place, name, backup_password))?;
     Ok(())
 }
 
 fn restore(
-    url: &str,
-    user: &str,
-    password: &str,
+    place: &Place,
     name: &str,
     backup_password: Option<&str>,
     target_dir: &str,
@@ -459,7 +836,6 @@ fn restore(
             "the folder to restore into is not empty".into(),
         ));
     }
-    let dav = Dav::new(url, user, password)?;
     // The download sits next to the folder, never inside the library.
     let part = target.with_file_name(format!(
         ".{}.inkstead-restore",
@@ -476,12 +852,11 @@ fn restore(
             let Some(backup_password) = backup_password else {
                 return Err(Error::Locked);
             };
-            Some(runtime().block_on(backup_identity(&dav, name, backup_password))?)
+            Some(runtime().block_on(backup_identity(place, name, backup_password))?)
         } else {
             None
         };
-        let found =
-            runtime().block_on(dav.get_to_file(&format!("{BACKUP_FOLDER}/{name}"), &part))?;
+        let found = runtime().block_on(place.get_to_file(name, &part))?;
         if !found {
             return Err(Error::NotFound(name.to_owned()));
         }
@@ -515,14 +890,14 @@ fn restore(
 /// Unwraps the identity stored next to the encrypted backup `name` with
 /// the password, or else with the recovery code.
 async fn backup_identity(
-    dav: &Dav,
+    place: &Place,
     name: &str,
     backup_password: &str,
 ) -> Result<age::x25519::Identity> {
     let stem = backup_stem(name);
     let damaged = || Error::Sync("The backup's key file is missing or damaged.".into());
-    let identity = dav
-        .get(&format!("{BACKUP_FOLDER}/{stem}{IDENTITY_SUFFIX}"))
+    let identity = place
+        .get(&format!("{stem}{IDENTITY_SUFFIX}"))
         .await?
         .ok_or_else(damaged)?;
     let identity = String::from_utf8(identity).map_err(|_| damaged())?;
@@ -532,10 +907,7 @@ async fn backup_identity(
         Err(_) => return Err(damaged()),
     }
     // Not the password: perhaps the recovery code.
-    let Some(recovery) = dav
-        .get(&format!("{BACKUP_FOLDER}/{stem}{RECOVERY_SUFFIX}"))
-        .await?
-    else {
+    let Some(recovery) = place.get(&format!("{stem}{RECOVERY_SUFFIX}")).await? else {
         return Err(Error::WrongPassword);
     };
     let recovery = String::from_utf8(recovery).map_err(|_| damaged())?;
@@ -589,21 +961,15 @@ impl Library {
     }
 
     fn backup_stored(&self) -> Option<Stored> {
-        let path = self.backup_file().ok()?;
-        let bytes = fs::read(path).ok()?;
-        serde_json::from_slice(&bytes).ok()
+        read_stored(&self.backup_file().ok()?)
     }
 
     fn save_backup(&self, s: &Stored) -> Result<()> {
-        let path = self.backup_file()?;
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).at(parent)?;
-        }
-        let json = serde_json::to_vec_pretty(s).unwrap_or_default();
-        write_atomic(&path, &json)
+        save_stored(&self.backup_file()?, s)
     }
 
-    /// The backup settings; an empty `url` when no server is set up.
+    /// The backup settings; an empty `url` and `folder` when no place is
+    /// set up.
     pub fn backup_settings(&self) -> BackupSettings {
         self.backup_stored().map(Into::into).unwrap_or_default()
     }
@@ -611,7 +977,8 @@ impl Library {
     /// Sets up the WebDAV server for this library's backups: checks the
     /// sign-in, makes the `Inkstead` folder and keeps the address and user
     /// name (not the password). Keeps the schedule and the last result
-    /// when the server was set up before.
+    /// when the server was set up before. A backup folder set up before is
+    /// replaced.
     pub fn connect_webdav(&self, url: &str, user: &str, password: &str) -> Result<BackupSettings> {
         if user.trim().is_empty() {
             return Err(Error::InvalidArgument("the user name is empty".into()));
@@ -630,11 +997,70 @@ impl Library {
         s.v = 1;
         s.url = base;
         s.user = user.trim().to_owned();
+        s.folder.clear();
+        s.folder_label.clear();
+        s.folder_direct = false;
         self.save_backup(&s)?;
         Ok(s.into())
     }
 
-    /// Forgets the server. The backups on it stay.
+    /// Makes `folder` this library's backup place instead of a server.
+    /// With `direct` the core writes there itself: the folder is made when
+    /// needed and must take a file. Without, `folder` is only kept for the
+    /// app (an Android tree URI) and the app copies the backups
+    /// ([`Library::make_backup_in`]). `label` is the folder's name as the
+    /// app shows it. Keeps the schedule and the encryption switch.
+    pub fn set_backup_folder(
+        &self,
+        folder: &str,
+        label: &str,
+        direct: bool,
+    ) -> Result<BackupSettings> {
+        let folder = folder.trim();
+        if folder.is_empty() {
+            return Err(Error::InvalidArgument("no backup folder is chosen".into()));
+        }
+        self.backup_file()?;
+        if direct {
+            let dir = PathBuf::from(folder);
+            // Backups inside the library would end up in the next backup.
+            let root = fs::canonicalize(self.root()).unwrap_or_else(|_| self.root().to_owned());
+            let inside = |p: &Path| p.starts_with(&root) || p.starts_with(self.root());
+            let probe_dir = dir
+                .ancestors()
+                .find_map(|a| fs::canonicalize(a).ok())
+                .unwrap_or_else(|| dir.clone());
+            if inside(&dir) || inside(&probe_dir) {
+                return Err(Error::InvalidArgument(
+                    "choose a folder outside the library for its backups".into(),
+                ));
+            }
+            let probe = dir.join(".inkstead-probe");
+            fs::create_dir_all(&dir)
+                .and_then(|_| fs::write(&probe, b"ok"))
+                .map_err(|e| {
+                    Error::Sync(format!(
+                        "Inkstead can't write to this folder ({e}). Choose another one."
+                    ))
+                })?;
+            let _ = fs::remove_file(&probe);
+        }
+        let mut s = self.backup_stored().unwrap_or_default();
+        if s.folder != folder || !s.url.is_empty() {
+            s.last_backup_ms = 0;
+            s.last_error.clear();
+        }
+        s.v = 1;
+        s.url.clear();
+        s.user.clear();
+        s.folder = folder.to_owned();
+        s.folder_label = label.trim().to_owned();
+        s.folder_direct = direct;
+        self.save_backup(&s)?;
+        Ok(s.into())
+    }
+
+    /// Forgets the server or folder. The backups in it stay.
     pub fn disconnect_webdav(&self) -> Result<()> {
         let path = self.backup_file()?;
         match fs::remove_file(&path) {
@@ -644,171 +1070,153 @@ impl Library {
         }
     }
 
+    fn stored_with_place(&self) -> Result<Stored> {
+        self.backup_stored()
+            .filter(Stored::has_place)
+            .ok_or_else(|| Error::InvalidArgument("no backup place is set up".into()))
+    }
+
     /// Turns "Encrypt backup" on or off for the next backups. On needs the
     /// password for encrypted notes to be set up (`set_up_encryption`);
     /// the library doesn't need to be unlocked. Backups already made stay
     /// as they are.
     pub fn set_backup_encryption(&self, on: bool) -> Result<()> {
-        let mut s = self
-            .backup_stored()
-            .ok_or_else(|| Error::InvalidArgument("no backup server is set up".into()))?;
+        let mut s = self.stored_with_place()?;
         if on && self.backup_keys()?.is_none() {
             return Err(Error::InvalidArgument(
                 "choose a password for encrypted notes first".into(),
             ));
+        }
+        if on && let Some(keys) = self.backup_keys()? {
+            s.recipient = keys.0.to_string();
         }
         s.encrypt = on;
         self.save_backup(&s)
     }
 
     pub fn set_backup_schedule(&self, schedule: BackupSchedule) -> Result<()> {
-        let mut s = self
-            .backup_stored()
-            .ok_or_else(|| Error::InvalidArgument("no backup server is set up".into()))?;
+        let mut s = self.stored_with_place()?;
         s.schedule = schedule;
         self.save_backup(&s)
     }
 
-    /// True when a scheduled backup is due: a server is set up, the
-    /// schedule is on and the last backup is old enough. A failed attempt
-    /// waits an hour before the next.
+    /// True when a scheduled backup is due: a server or folder is set up,
+    /// the schedule is on and the last backup is old enough. A failed
+    /// attempt waits an hour before the next.
     pub fn backup_due(&self) -> bool {
-        let Some(s) = self.backup_stored() else {
-            return false;
-        };
-        let every = match s.schedule {
-            BackupSchedule::Off => return false,
-            BackupSchedule::Daily => DAY_MS,
-            BackupSchedule::Weekly => 7 * DAY_MS,
-        };
-        // An hour of slack, so a daily backup does not drift later each
-        // day.
-        let due = now_ms() - s.last_backup_ms >= every - 3600 * 1000;
-        let resting = !s.last_error.is_empty() && now_ms() - s.last_attempt_ms < 3600 * 1000;
-        !s.url.is_empty() && due && !resting
+        self.backup_stored().is_some_and(|s| due(&s))
     }
 
-    /// Makes a backup now and prunes old ones. The result, success or not,
-    /// is kept for [`Library::backup_settings`].
+    /// Marks this library's backup as running; fails when one runs here
+    /// or in another process.
+    fn start_run(&self) -> Result<RunGuard> {
+        let file = self.backup_file()?;
+        start_run(self.id(), file.parent().unwrap_or(Path::new(".")))
+    }
+
+    /// Keeps the result of an attempt for [`Library::backup_settings`].
+    fn record(&self, s: Stored, made_ms: Option<i64>, error: Option<String>) -> Result<()> {
+        record_to(&self.backup_file()?, s, made_ms, error)
+    }
+
+    /// Makes a backup now and prunes old ones. `password` is the server's
+    /// app password; a folder needs none. The result, success or not, is
+    /// kept for [`Library::backup_settings`].
     pub fn back_up_now(&self, password: &str) -> Result<BackupEntry> {
-        let mut s = self
-            .backup_stored()
-            .filter(|s| !s.url.is_empty())
-            .ok_or_else(|| Error::InvalidArgument("no backup server is set up".into()))?;
-        let id = self.id().to_owned();
-        if !running()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(id.clone())
-        {
-            return Err(Error::Sync("A backup is running already.".into()));
-        }
-        let _guard = RunGuard(id);
-        let result = self.back_up_to(&s, password);
-        match &result {
-            Ok(entry) => {
-                s.last_backup_ms = entry.created_ms.max(now_ms());
-                s.last_error.clear();
-            }
-            Err(e) => s.last_error = message(e),
-        }
-        s.last_attempt_ms = now_ms();
-        // Settings changed in the meantime (the schedule) win.
-        if let Some(now) = self.backup_stored() {
-            s.schedule = now.schedule;
-            s.encrypt = now.encrypt;
-        }
-        self.save_backup(&s)?;
+        let s = self.stored_with_place()?;
+        let place = s.place(password)?;
+        let _guard = self.start_run()?;
+        let result = self.back_up_to(&s, &place, true);
+        let error = result.as_ref().err().map(message);
+        let made = result.as_ref().ok().map(|e| e.created_ms);
+        self.record(s, made, error)?;
         result
     }
 
-    fn back_up_to(&self, s: &Stored, password: &str) -> Result<BackupEntry> {
-        let data = self.backup_file()?;
-        let tmp = data.with_file_name("backup-upload.zip");
+    /// For a backup folder the app fills itself: writes the next backup's
+    /// files into `dir` (a folder of the app's, empty or not there yet) and
+    /// returns the backup and every file written; the backup's zip comes
+    /// last, so copy them in that order. Doesn't prune or keep a result:
+    /// call [`Library::finish_backup`] once the files are copied (or the
+    /// copy failed).
+    pub fn make_backup_in(&self, dir: &str) -> Result<BackupMade> {
+        let s = self.stored_with_place()?;
+        let place = Place::dir(dir)?;
+        let _guard = self.start_run()?;
+        let result = runtime()
+            .block_on(place.prepare())
+            .and_then(|_| self.back_up_to(&s, &place, false));
+        match result {
+            Ok(entry) => {
+                let mut files: Vec<String> = runtime()
+                    .block_on(place.list())?
+                    .into_iter()
+                    .map(|(n, _)| n)
+                    .filter(|n| n.starts_with(backup_stem(&entry.name)))
+                    .filter(|n| *n != entry.name)
+                    .collect();
+                files.sort();
+                files.push(entry.name.clone());
+                Ok(BackupMade { entry, files })
+            }
+            Err(e) => {
+                self.record(s, None, Some(message(&e)))?;
+                Err(e)
+            }
+        }
+    }
+
+    /// Ends a backup the app copied to its folder: `error` is empty after
+    /// a good copy, else what went wrong (kept for the Backup page).
+    /// `present` are the file names in the folder now; returns the ones to
+    /// delete there (old backups of this library beyond the ones kept).
+    pub fn finish_backup(
+        &self,
+        newest: &str,
+        error: &str,
+        present: &[String],
+    ) -> Result<Vec<String>> {
+        let s = self.stored_with_place()?;
+        if !error.trim().is_empty() {
+            self.record(s, None, Some(error.trim().to_owned()))?;
+            return Ok(Vec::new());
+        }
+        let made = parse_backup_name(newest).map(|p| p.1);
+        self.record(s, made, None)?;
+        Ok(backups_to_remove(present, self.name(), newest))
+    }
+
+    fn back_up_to(&self, s: &Stored, place: &Place, prune: bool) -> Result<BackupEntry> {
+        let tmp = self.backup_file()?.with_file_name("backup-upload.zip");
         // Notes closed with changes from other devices are written first.
         self.write_dirty()?;
         let keys = if s.encrypt {
-            Some(self.backup_keys()?.ok_or_else(|| {
+            let keys = self.backup_keys()?.ok_or_else(|| {
                 Error::Sync(
                     "Encrypted backups need the password for encrypted notes. Choose one first."
                         .into(),
                 )
-            })?)
+            })?;
+            // Kept for backups made in the background without the library.
+            let recipient = keys.0.to_string();
+            if let Some(mut now) = self.backup_stored()
+                && now.recipient != recipient
+            {
+                now.recipient = recipient;
+                self.save_backup(&now)?;
+            }
+            Some(keys)
         } else {
             None
         };
-        let made = now_ms();
-        let name = match keys {
-            Some(_) => encrypted_backup_name(self.name(), made),
-            None => backup_name(self.name(), made),
-        };
-        let stem = backup_stem(&name).to_owned();
-        let dav = Dav::new(&s.url, &s.user, password)?;
-        let result = (|| {
-            snapshot(self.root(), &tmp, keys.as_ref().map(|k| &k.0))?;
-            let size = fs::metadata(&tmp).at(&tmp)?.len();
-            runtime().block_on(async {
-                dav.mkcol(BACKUP_FOLDER).await?;
-                // The key files go first: an encrypted backup on the
-                // server can always be opened.
-                if let Some((_, identity, recovery)) = &keys {
-                    dav.put(
-                        &format!("{BACKUP_FOLDER}/{stem}{IDENTITY_SUFFIX}"),
-                        identity.clone().into_bytes(),
-                    )
-                    .await?;
-                    if let Some(recovery) = recovery {
-                        dav.put(
-                            &format!("{BACKUP_FOLDER}/{stem}{RECOVERY_SUFFIX}"),
-                            recovery.clone().into_bytes(),
-                        )
-                        .await?;
-                    }
-                }
-                dav.put_file(&format!("{BACKUP_FOLDER}/{name}"), &tmp)
-                    .await?;
-                // Pruning is only for this library's backups.
-                let mine = safe_file_stem(self.name());
-                let ours: Vec<(String, i64)> = list_on(&dav)
-                    .await?
-                    .into_iter()
-                    .filter(|b| b.library == mine)
-                    .map(|b| (b.name, b.created_ms))
-                    .collect();
-                let keep = to_keep(&ours);
-                for (old, _) in ours {
-                    if !keep.contains(&old) && old != name {
-                        dav.delete(&format!("{BACKUP_FOLDER}/{old}")).await?;
-                        if old.ends_with(ZIP_AGE) {
-                            let old_stem = backup_stem(&old);
-                            for suffix in [IDENTITY_SUFFIX, RECOVERY_SUFFIX] {
-                                dav.delete(&format!("{BACKUP_FOLDER}/{old_stem}{suffix}"))
-                                    .await?;
-                            }
-                        }
-                    }
-                }
-                Ok::<_, Error>(())
-            })?;
-            Ok(BackupEntry {
-                encrypted: keys.is_some(),
-                name: name.clone(),
-                library: safe_file_stem(self.name()),
-                size,
-                created_ms: parse_backup_name(&name).map(|p| p.1).unwrap_or(made),
-            })
-        })();
-        let _ = fs::remove_file(&tmp);
-        result
+        run_backup(self.root(), &tmp, self.name(), keys.as_ref(), place, prune)
     }
 
-    /// The backups on this library's server, newest first.
+    /// The backups in this library's backup place, newest first.
+    /// `password` is the server's app password; a folder needs none.
     pub fn list_backups(&self, password: &str) -> Result<Vec<BackupEntry>> {
-        let s = self
-            .backup_stored()
-            .filter(|s| !s.url.is_empty())
-            .ok_or_else(|| Error::InvalidArgument("no backup server is set up".into()))?;
-        list_webdav_backups(&s.url, &s.user, password)
+        let s = self.stored_with_place()?;
+        runtime().block_on(list_on(&s.place(password)?))
     }
 }
 

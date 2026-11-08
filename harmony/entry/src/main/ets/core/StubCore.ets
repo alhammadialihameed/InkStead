@@ -65,6 +65,7 @@ import {
   TagCount,
   Transport,
   TrashEntry,
+  WebDavAccount,
   OcrInput,
   OcrPageText,
   OcrProgress,
@@ -2944,8 +2945,12 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   private peerSeenMs: number = 0;
   // M8: a pretend WebDAV server that keeps its backups in memory.
   private backup: BackupSettings = {
-    url: '', user: '', schedule: 'daily', lastBackupMs: 0, lastError: '', encrypt: false
+    url: '', user: '', schedule: 'daily', lastBackupMs: 0, lastError: '', encrypt: false,
+    folder: '', folderLabel: '', folderDirect: false
   };
+  /** SYN-19: the WebDAV folder sync goes through; '' when off. */
+  private webdavUrl: string = '';
+  private webdavUser: string = '';
   private backupFailedMs: number = 0;
   private backups: BackupEntry[] = [];
   // M8: per-file encryption (SYN-23); flags only, see StubEncryption.ets.
@@ -3632,9 +3637,61 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
       schedule: this.backup.schedule,
       lastBackupMs: this.backup.lastBackupMs,
       lastError: this.backup.lastError,
-      encrypt: this.backup.encrypt
+      encrypt: this.backup.encrypt,
+      folder: this.backup.folder ?? '',
+      folderLabel: this.backup.folderLabel ?? '',
+      folderDirect: this.backup.folderDirect === true
     };
     return s;
+  }
+
+  /** SYN-19: backups to a folder; the stub makes no files, a path with "readonly" in it is refused. */
+  setBackupFolder(folder: string, label: string): BackupSettings {
+    const path = folder.trim();
+    if (path.length === 0) {
+      throw new Error('invalid argument: no backup folder is chosen');
+    }
+    if (path.indexOf('readonly') >= 0) {
+      throw new Error("sync: Inkstead can't write to this folder (Permission denied). Choose another one.");
+    }
+    if (this.backup.folder !== path || this.backup.url.length > 0) {
+      this.backup.lastBackupMs = 0;
+      this.backup.lastError = '';
+    }
+    this.backup.url = '';
+    this.backup.user = '';
+    this.backup.folder = path;
+    this.backup.folderLabel = label.trim();
+    this.backup.folderDirect = true;
+    return this.backupSettings();
+  }
+
+  /** SYN-19: folder sync over WebDAV; the password "wrong" is refused. */
+  enableWebdavSync(url: string, user: string, password: string, deviceName: string,
+    platform: string): Promise<SyncStatus> {
+    if (url.trim().length === 0 || user.trim().length === 0) {
+      return Promise.reject(new Error('invalid argument: the user name is empty'));
+    }
+    if (password.length === 0 || password === 'wrong') {
+      return Promise.reject(new Error('sync: The server refused the user name or app password.'));
+    }
+    this.webdavUrl = url.trim();
+    this.webdavUser = user.trim();
+    this.cloud = 'webdav';
+    if (!this.syncOn) {
+      this.enableSync('', deviceName, platform);
+    }
+    this.syncedAt = Date.now();
+    this.notify('status');
+    return Promise.resolve(this.syncStatus());
+  }
+
+  webdavSyncAccount(): WebDavAccount | null {
+    if (this.cloud !== 'webdav') {
+      return null;
+    }
+    const a: WebDavAccount = { url: this.webdavUrl, user: this.webdavUser };
+    return a;
   }
 
   connectWebdav(url: string, user: string, password: string): Promise<BackupSettings> {
@@ -3653,7 +3710,10 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   }
 
   disconnectWebdav(): void {
-    this.backup = { url: '', user: '', schedule: 'daily', lastBackupMs: 0, lastError: '', encrypt: false };
+    this.backup = {
+      url: '', user: '', schedule: 'daily', lastBackupMs: 0, lastError: '', encrypt: false,
+      folder: '', folderLabel: '', folderDirect: false
+    };
     this.backupFailedMs = 0;
   }
 
@@ -3662,7 +3722,7 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   }
 
   setBackupEncryption(on: boolean): void {
-    if (this.backup.url.length === 0) {
+    if (!this.hasBackupPlace()) {
       throw new Error('invalid argument: no backup server is set up');
     }
     if (on && !this.vault.status().setUp) {
@@ -3671,8 +3731,12 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     this.backup.encrypt = on;
   }
 
+  private hasBackupPlace(): boolean {
+    return this.backup.url.length > 0 || (this.backup.folder ?? '').length > 0;
+  }
+
   backupDue(): boolean {
-    if (this.backup.url.length === 0 || `${this.backup.schedule}` === 'off') {
+    if (!this.hasBackupPlace() || `${this.backup.schedule}` === 'off') {
       return false;
     }
     const hour = 3600 * 1000;
@@ -3685,10 +3749,10 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   }
 
   backUpNow(password: string): Promise<BackupEntry> {
-    if (this.backup.url.length === 0) {
+    if (!this.hasBackupPlace()) {
       return Promise.reject(new Error('sync: no backup server is set up'));
     }
-    if (password.length === 0 || password === 'wrong') {
+    if (this.backup.url.length > 0 && (password.length === 0 || password === 'wrong')) {
       this.backup.lastError = 'the server refused the user name or password (401)';
       this.backupFailedMs = Date.now();
       return Promise.reject(new Error(`sync: ${this.backup.lastError}`));
@@ -3712,10 +3776,10 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   }
 
   listBackups(password: string): Promise<BackupEntry[]> {
-    if (this.backup.url.length === 0) {
+    if (!this.hasBackupPlace()) {
       return Promise.reject(new Error('sync: no backup server is set up'));
     }
-    if (password.length === 0 || password === 'wrong') {
+    if (this.backup.url.length > 0 && (password.length === 0 || password === 'wrong')) {
       return Promise.reject(new Error('sync: the server refused the user name or password (401)'));
     }
     return Promise.resolve(this.backups.slice());

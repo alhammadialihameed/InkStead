@@ -2,8 +2,9 @@
 
 import { BackupEntry, BackupSchedule, BackupSettings } from 'libinkstead_ohos.so';
 
-// Plain logic for backups to WebDAV and Nextcloud (SYN-19) and restoring them (SYN-22), kept
-// apart from the UI and the Asset Store so it can be unit tested.
+// Plain logic for backups to WebDAV, Nextcloud or a folder (SYN-19), restoring them (SYN-22),
+// Nextcloud Login Flow v2 and the background work that makes scheduled backups, kept apart from
+// the UI, the Asset Store and WorkScheduler so it can be unit tested.
 
 /** 'inkstead.backupVersion': bumped whenever the setup, a backup or its result changes. */
 export const BACKUP_VERSION_KEY: string = 'inkstead.backupVersion';
@@ -90,10 +91,19 @@ export function newestFirst(entries: BackupEntry[]): BackupEntry[] {
   return entries.slice().sort((a: BackupEntry, b: BackupEntry) => Number(b.createdMs) - Number(a.createdMs));
 }
 
+/** The last part of a folder path, for a folder without a label. */
+export function lastFolderName(path: string): string {
+  const parts = path.split('/').filter((p: string) => p.length > 0);
+  return parts.length === 0 ? path : parts[parts.length - 1];
+}
+
 /** The backup setup as the page shows it: no nulls, numbers as numbers, the error without prefix. */
 export class BackupView {
   url: string = '';
   user: string = '';
+  /** The backup folder's path when backups go to a folder; '' otherwise. */
+  folder: string = '';
+  folderLabel: string = '';
   schedule: BackupSchedule = 'off';
   lastBackupMs: number = 0;
   lastError: string = '';
@@ -112,12 +122,24 @@ export class BackupView {
     v.lastBackupMs = Number.isFinite(last) && last > 0 ? last : 0;
     v.lastError = typeof s.lastError === 'string' ? backupErrorText(s.lastError) : '';
     v.encrypt = s.encrypt === true;
+    v.folder = typeof s.folder === 'string' && v.url.length === 0 ? s.folder : '';
+    v.folderLabel = typeof s.folderLabel === 'string' ? s.folderLabel : '';
     return v;
   }
 
-  /** A server is set up for this library. */
+  /** A server or a folder is set up for this library. */
   connected(): boolean {
-    return this.url.length > 0;
+    return this.url.length > 0 || this.folder.length > 0;
+  }
+
+  /** Backups go to a folder: no app password, nothing to sign in to. */
+  isFolder(): boolean {
+    return this.url.length === 0 && this.folder.length > 0;
+  }
+
+  /** The folder's name as the page shows it. */
+  folderName(): string {
+    return this.folderLabel.trim().length > 0 ? this.folderLabel.trim() : lastFolderName(this.folder);
   }
 
   hasBackup(): boolean {
@@ -125,6 +147,59 @@ export class BackupView {
   }
 
   server(): string {
-    return serverLine(this.url, this.user);
+    return this.isFolder() ? this.folderName() : serverLine(this.url, this.user);
   }
+}
+
+// Nextcloud Login Flow v2 (SYN-19)
+
+/** How often the app asks whether the person granted access in the browser. */
+export const NEXTCLOUD_POLL_MS: number = 3000;
+/** The server forgets the login after 20 minutes. */
+export const NEXTCLOUD_TIMEOUT_MS: number = 20 * 60 * 1000;
+/** Error text of the app's own when the 20 minutes ran out. */
+export const NEXTCLOUD_TIMED_OUT: string = 'nextcloud: the sign-in timed out';
+
+/** A Nextcloud address is something with a dot or a port, at least "cloud.example.org". */
+export function canStartNextcloud(server: string): boolean {
+  const s = server.trim();
+  return s.length > 3 && (s.indexOf('.') > 0 || s.indexOf(':') > 0) && s.indexOf(' ') < 0;
+}
+
+/** The poll that ran out of time stops; the person can start again. */
+export function nextcloudTimedOut(startedMs: number, nowMs: number): boolean {
+  return nowMs - startedMs >= NEXTCLOUD_TIMEOUT_MS;
+}
+
+// Scheduled backups in the background (WorkScheduler)
+
+/** The conditions the background work runs under; the plain form of workScheduler.WorkInfo. */
+export class BackupWorkPlan {
+  /** Every so often; WorkScheduler runs it when the conditions also hold. */
+  repeatMs: number = 0;
+  /** Only on Wi-Fi: a server is on the network, a folder on the tablet is not. */
+  wifi: boolean = false;
+  /** Only while charging, as the spec asks for nightly backups. */
+  charging: boolean = true;
+}
+
+/** The background work's id; one per app. */
+export const BACKUP_WORK_ID: number = 4207;
+/** The WorkSchedulerExtensionAbility in module.json5. */
+export const BACKUP_WORK_ABILITY: string = 'BackupWorkAbility';
+
+/**
+ * The background work for a setup: null when nothing is set up or the schedule is off (the work
+ * is stopped then). The core decides whether a backup is due each time it runs, so twice a day
+ * is enough for a daily schedule and once a day for a weekly one.
+ */
+export function backupWorkPlan(v: BackupView): BackupWorkPlan | null {
+  if (!v.connected() || v.schedule === 'off') {
+    return null;
+  }
+  const plan = new BackupWorkPlan();
+  plan.repeatMs = v.schedule === 'weekly' ? 24 * 3600 * 1000 : 12 * 3600 * 1000;
+  plan.wifi = !v.isFolder();
+  plan.charging = true;
+  return plan;
 }

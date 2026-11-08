@@ -29,6 +29,8 @@ enum LibrarySwitch {
         /// A backup on the WebDAV server, as a new library (SYN-22); an
         /// encrypted one with its password or recovery code.
         case backup(config: BackupConfig, password: String, name: String, backupPassword: String?)
+        /// Folder sync over WebDAV or Nextcloud (SYN-19).
+        case webDav(WebDavCredentials)
     }
 
     /// The items at the top of the library that would come along: everything
@@ -121,6 +123,12 @@ enum LibrarySwitch {
             let pending = try await Task.detached(priority: .userInitiated) {
                 guard let folder = ICloudContainer.syncFolder() else { throw ICloudError.unavailable }
                 return try CoreBridge.startJoinFromFolder(service, folder: folder.path(percentEncoded: false), path: path, deviceName: deviceName)
+            }.value
+            return try await finishJoin(pending, waiting: waiting)
+        case .webDav(let credentials):
+            let deviceName = SyncIdentity.deviceName
+            let pending = try await Task.detached(priority: .userInitiated) {
+                try CoreBridge.startJoinFromWebDav(credentials, path: path, deviceName: deviceName)
             }.value
             return try await finishJoin(pending, waiting: waiting)
         case .backup(let config, let password, let name, let backupPassword):

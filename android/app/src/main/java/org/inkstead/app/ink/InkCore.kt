@@ -79,6 +79,20 @@ interface InkCore {
         platform: String,
     ): PendingJoin = throw UnsupportedOperationException("Own cloud sync is not available in this build.")
 
+    /**
+     * Starts joining the library whose devices sync through this WebDAV folder (SYN-19); then
+     * the same steps as [startJoinFromCloud]. Blocks on the network.
+     */
+    fun startJoinFromWebDav(
+        url: String,
+        user: String,
+        password: String,
+        targetDir: String,
+        appDataDir: String,
+        deviceName: String,
+        platform: String,
+    ): PendingJoin = throw UnsupportedOperationException("Sync over WebDAV is not available in this build.")
+
     /** The outline polygon for a stroke in progress, `x0, y0, x1, y1, ...` in pt. */
     fun strokeOutline(style: StrokeStyle, points: List<InkPoint>): FloatArray
 

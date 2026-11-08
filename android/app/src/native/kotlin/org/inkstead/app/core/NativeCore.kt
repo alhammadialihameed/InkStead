@@ -66,6 +66,7 @@ import org.inkstead.core.recoverLibrary as ffiRecoverLibrary
 import org.inkstead.core.isPairingWord as ffiIsPairingWord
 import org.inkstead.core.startJoin as ffiStartJoin
 import org.inkstead.core.startJoinFromCloud as ffiStartJoinFromCloud
+import org.inkstead.core.startJoinFromWebdav as ffiStartJoinFromWebdav
 import org.inkstead.core.strokeOutline as ffiStrokeOutline
 import org.inkstead.core.Affine as FfiAffine
 import org.inkstead.core.ChangeKind as FfiChangeKind
@@ -156,6 +157,16 @@ object NativeCore : InkCore {
     ): PendingJoin = NativeJoin(
         ffiStartJoinFromCloud(provider.toFfi(), clientId, redirectUrl, targetDir, appDataDir, deviceName, platform),
     )
+
+    override fun startJoinFromWebDav(
+        url: String,
+        user: String,
+        password: String,
+        targetDir: String,
+        appDataDir: String,
+        deviceName: String,
+        platform: String,
+    ): PendingJoin = NativeJoin(ffiStartJoinFromWebdav(url, user, password, targetDir, appDataDir, deviceName, platform))
 
     override fun strokeOutline(style: StrokeStyle, points: List<InkPoint>): FloatArray =
         ffiStrokeOutline(style.toFfi(), points.map { it.toFfi() }).toFloatArray()
@@ -337,6 +348,13 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
         lib.cloudAuthFinish(redirectUrl, deviceName, platform).toApp()
 
     override fun disableCloudSync(provider: CloudProvider) = lib.disableCloudSync(provider.toFfi())
+
+    override fun enableWebDavSync(url: String, user: String, password: String, deviceName: String, platform: String): SyncStatus =
+        lib.enableWebdavSync(url, user, password, deviceName, platform).toApp()
+
+    override fun webDavSyncAccount(): Pair<String, String>? = lib.webdavSyncAccount()?.let { it.url to it.user }
+
+    override fun disableWebDavSync() = lib.disableCloudSync(FfiCloudProvider.WEB_DAV)
 }
 
 private class NativeNote(private val note: InkNote) : NoteHandle {

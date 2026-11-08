@@ -1,0 +1,100 @@
+{
+  "string": [
+    {
+      "name": "wd_other",
+      "value": "Andere WebDAV"
+    },
+    {
+      "name": "wd_nextcloud_hint",
+      "value": "Log in op de eigen pagina van je Nextcloud. Inkstead krijgt daar een app-wachtwoord voor alleen dit, dat je in de beveiligingsinstellingen van Nextcloud kunt intrekken."
+    },
+    {
+      "name": "wd_nextcloud_server",
+      "value": "Adres van je Nextcloud"
+    },
+    {
+      "name": "wd_nextcloud_sign_in",
+      "value": "Inloggen met Nextcloud"
+    },
+    {
+      "name": "wd_nextcloud_waiting",
+      "value": "Log in en geef toegang in de browser. Inkstead gaat verder zodra je dat gedaan hebt."
+    },
+    {
+      "name": "wd_nextcloud_timed_out",
+      "value": "Het inloggen duurde langer dan 20 minuten. Begin opnieuw."
+    },
+    {
+      "name": "wd_failed",
+      "value": "Inloggen lukte niet: %s"
+    },
+    {
+      "name": "backup_folder_title",
+      "value": "Back-up naar een map"
+    },
+    {
+      "name": "backup_folder_body",
+      "value": "Een map op deze tablet, of een map die Huawei Drive of een andere app in de cloud bijhoudt."
+    },
+    {
+      "name": "backup_folder_choose",
+      "value": "Kies een map"
+    },
+    {
+      "name": "backup_folder_change",
+      "value": "Kies een andere map"
+    },
+    {
+      "name": "backup_location",
+      "value": "Back-uplocatie"
+    },
+    {
+      "name": "backup_folder_not_kept",
+      "value": "Inkstead kan deze map gebruiken tot de app sluit. Kies hem daarna opnieuw, of kies een map op de tablet zelf."
+    },
+    {
+      "name": "backup_folder_not_a_folder",
+      "value": "Dat is geen map. Kies een map."
+    },
+    {
+      "name": "backup_folder_failed",
+      "value": "De map kon niet gebruikt worden: %s"
+    },
+    {
+      "name": "backup_work_description",
+      "value": "Maakt geplande back-ups terwijl de tablet oplaadt"
+    },
+    {
+      "name": "sync_webdav_title",
+      "value": "WebDAV of Nextcloud"
+    },
+    {
+      "name": "sync_webdav_hint",
+      "value": "Synchroniseert via de map Inkstead Sync op je server, om de paar minuten."
+    },
+    {
+      "name": "sync_webdav_set_up",
+      "value": "Instellen"
+    },
+    {
+      "name": "sync_webdav_sign_in_again",
+      "value": "Opnieuw inloggen"
+    },
+    {
+      "name": "sync_webdav_turn_on",
+      "value": "Via deze server synchroniseren"
+    },
+    {
+      "name": "join_webdav_button",
+      "value": "Verder met WebDAV of Nextcloud"
+    },
+    {
+      "name": "join_webdav_body",
+      "value": "Log in op dezelfde server waarmee je andere apparaat synchroniseert. De bibliotheek komt over zodra dat apparaat het goedkeurt."
+    },
+    {
+      "name": "join_webdav_confirm",
+      "value": "Via deze server aansluiten"
+    }
+  ]
+}

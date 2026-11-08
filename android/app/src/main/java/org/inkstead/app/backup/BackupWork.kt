@@ -33,8 +33,9 @@ class BackupPasswords(context: Context) : PasswordVault {
 }
 
 /**
- * Scheduled backups (SYN-19): when the app comes to the foreground, and in a WorkManager job on
- * an unmetered network. Both ask the core whether a backup is due; the core keeps the times.
+ * Scheduled backups (SYN-19): when the app comes to the foreground, and in a WorkManager job
+ * while the tablet charges (and is on an unmetered network for a server; a folder needs none).
+ * Both ask the core whether a backup is due; the core keeps the times.
  */
 object BackupRunner {
     private const val WORK = "inkstead.backup.scheduled"
@@ -43,8 +44,11 @@ object BackupRunner {
     // second backup anyway, but there is no point in asking it.
     private val running = Mutex()
 
-    /** Starts or stops the periodic job for [schedule]; null (no server) stops it. */
-    fun schedule(context: Context, schedule: BackupSchedule?) {
+    /**
+     * Starts, changes or stops the periodic job for [schedule]; null (nothing set up) stops it.
+     * [folder]: backups go to a folder on the tablet, so no network is needed.
+     */
+    fun schedule(context: Context, schedule: BackupSchedule?, folder: Boolean = false) {
         val work = WorkManager.getInstance(context.applicationContext)
         if (schedule == null || schedule == BackupSchedule.Off) {
             work.cancelUniqueWork(WORK)
@@ -52,10 +56,17 @@ object BackupRunner {
         }
         // Twice a day is enough for "every day": the core says when one is due.
         val request = PeriodicWorkRequestBuilder<BackupWorker>(12, TimeUnit.HOURS)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build())
+            .setConstraints(constraints(folder))
             .build()
-        work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+        work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
+
+    /** While charging, as the spec asks for nightly backups; on an unmetered network for a server. */
+    internal fun constraints(folder: Boolean): Constraints =
+        Constraints.Builder()
+            .setRequiresCharging(true)
+            .apply { if (!folder) setRequiredNetworkType(NetworkType.UNMETERED) }
+            .build()
 
     /**
      * Makes a backup of the open library when one is due. Returns false when none was due, no
@@ -67,11 +78,16 @@ object BackupRunner {
             if (updateSchedule) {
                 // The open library may have changed since the job was set up (a join or a restore).
                 val settings = runCatching { service.settings() }.getOrNull()
-                schedule(context, settings?.takeIf { it.isSetUp }?.schedule)
+                schedule(context, settings?.takeIf { it.isSetUp }?.schedule, settings?.isFolder == true)
             }
             if (!running.tryLock()) return@withContext false
             try {
                 if (!runCatching { service.due() }.getOrDefault(false)) return@withContext false
+                val settings = runCatching { service.settings() }.getOrNull() ?: return@withContext false
+                if (settings.isFolder) {
+                    val staging = java.io.File(context.cacheDir, "backup-staging/make")
+                    return@withContext runCatching { FolderBackup.backUp(service, SafTree(context), settings.folder, staging) }.isSuccess
+                }
                 val password = BackupPasswords(context).password(service.libraryId) ?: return@withContext false
                 runCatching { service.backUpNow(password) }.isSuccess
             } finally {

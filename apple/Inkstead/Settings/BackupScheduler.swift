@@ -4,9 +4,9 @@ import BackgroundTasks
 import Foundation
 import Observation
 
-/// Runs backups to the WebDAV server (SYN-19): by hand from Settings, when
-/// the app comes to the front and one is due, and in a background
-/// processing task while the iPad charges on a network.
+/// Runs backups to the WebDAV server or the backup folder (SYN-19): by hand
+/// from Settings, when the app comes to the front and one is due, and in a
+/// background processing task while the iPad charges on a network.
 @MainActor
 @Observable
 final class BackupScheduler {
@@ -60,7 +60,7 @@ final class BackupScheduler {
         let box = UncheckedSendable(backend)
         let result: String? = await Task.detached(priority: .utility) {
             do {
-                _ = try box.value.backUpNow(password: password)
+                _ = try BackupFolder.withAccess(config) { try box.value.backUpNow(password: password) }
                 return nil
             } catch {
                 return error.userMessage

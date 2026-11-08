@@ -570,6 +570,31 @@ class InkRepository(
         refreshSync()
     }
 
+    /**
+     * Folder sync over WebDAV or Nextcloud (SYN-19), or signing in again with a new app
+     * password. Returns the recovery code, which is new when this turned sync on.
+     */
+    suspend fun connectWebDav(url: String, user: String, password: String): String? {
+        val code = io {
+            enableWebDavSync(url.trim(), user.trim(), password, defaultDeviceName, SYNC_PLATFORM)
+            runCatching { recoveryCode() }.getOrNull()
+        }
+        refreshSync()
+        return code
+    }
+
+    suspend fun disableWebDavSync() {
+        io { disableWebDavSync() }
+        refreshSync()
+    }
+
+    /** The WebDAV folder and user name the open library syncs through, or null. */
+    suspend fun webDavAccount(): Pair<String, String>? = io { webDavSyncAccount() }
+
+    /** Joins the library that syncs through this WebDAV folder; then [finishJoin] as usual. */
+    suspend fun startJoinFromWebDav(url: String, user: String, password: String, deviceName: String): Joining =
+        beginJoin { dir -> core.startJoinFromWebDav(url.trim(), user.trim(), password, dir, keysDir(), deviceName, SYNC_PLATFORM) }
+
     /** Starts signing in on a device that joins through the cloud; then call [startJoinFromCloud]. */
     suspend fun cloudAuthStartForJoin(provider: CloudProvider, clientId: String): CloudAuthRequest =
         withContext(Dispatchers.IO) { core.cloudAuthStartForJoin(provider, clientId, TransportText.OAUTH_REDIRECT_URI) }

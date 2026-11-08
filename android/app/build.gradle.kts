@@ -24,6 +24,8 @@ val hasCoreBindings: Boolean = providers
             "setLanAdapter", "cloudAuthStart", "startJoinFromCloud",
             // Post-M4: a new note takes its first heading as its name.
             "titleFromHeading",
+            // SYN-19: folder sync over WebDAV.
+            "enableWebdavSync", "startJoinFromWebdav",
         ).all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }
@@ -147,6 +149,8 @@ val hasBackupBindings: Boolean = hasCoreBindings && providers
         listOf(
             "webdavCheck", "listWebdavBackups", "restoreWebdavBackup", "connectWebdav", "backUpNow", "backupDue",
             "setBackupEncryption", "checkWebdavBackupPassword", "restoreWebdavBackupWithPassword",
+            // SYN-19: backups to a folder and Nextcloud Login Flow v2.
+            "setBackupFolder", "makeBackupIn", "finishBackup", "nextcloudLoginStart",
         ).all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }

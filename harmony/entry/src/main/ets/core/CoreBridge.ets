@@ -13,7 +13,10 @@ import inkstead, {
   InviteJoin,
   InviteLink,
   ItemKind,
+  BackupEntry,
   JoinPending,
+  NextcloudCredentials,
+  NextcloudLogin,
   LibraryFolder,
   MdSpan,
   NoteProperty,
@@ -534,6 +537,163 @@ export async function startInkJoinFromCloud(context: common.Context, provider: C
   }
   stubJoinState = '';
   return new PendingJoin(new StubJoinPending('', deviceName, platform), '', false);
+}
+
+/** True when the packaged core can join through folder sync over WebDAV (SYN-19). */
+export function hasNativeWebdavJoin(): boolean {
+  return hasNativeSync() && typeof inkstead.startJoinFromWebdav === 'function';
+}
+
+/** Whether this library object syncs folders over WebDAV (SYN-19); the stub does. */
+export function libraryHasWebdavSync(lib: InkLibrary): boolean {
+  return librarySyncs(lib) && typeof lib.enableWebdavSync === 'function' &&
+    typeof lib.webdavSyncAccount === 'function';
+}
+
+/** Whether this library object backs up to a folder (SYN-19); the stub does. */
+export function libraryHasBackupFolder(lib: InkLibrary): boolean {
+  return libraryHasBackup(lib) && typeof lib.setBackupFolder === 'function';
+}
+
+/**
+ * On a new device: starts joining the library that syncs through this WebDAV folder; then the same
+ * PendingJoin flow as a cloud join. The stub takes any password but "wrong".
+ */
+export async function startInkJoinFromWebdav(context: common.Context, url: string, user: string,
+  password: string, deviceName: string, platform: string): Promise<PendingJoin> {
+  if (hasNativeWebdavJoin()) {
+    const dir = newLibraryDir(context);
+    ensureDir(dir);
+    const keys = libraryDirs(context).keys;
+    ensureDir(keys);
+    const pending: JoinPending = await inkstead.startJoinFromWebdav(url.trim(), user.trim(), password, dir, keys,
+      deviceName, platform);
+    return new PendingJoin(pending, dir, true);
+  }
+  if (isNativeLibrary()) {
+    throw new Error('This build of the core cannot sync through WebDAV.');
+  }
+  if (password.length === 0 || password === 'wrong') {
+    throw new Error('sync: The server refused the user name or app password.');
+  }
+  return new PendingJoin(new StubJoinPending('', deviceName, platform), '', false);
+}
+
+/** The stub's polls since its last login start. */
+let stubPolls: number = 0;
+
+/**
+ * Nextcloud Login Flow v2, first step. The stub answers with a pretend login page whose poll
+ * succeeds on the second try (see nextcloudPoll), for a server address with a dot in it.
+ */
+export async function nextcloudLoginStart(server: string): Promise<NextcloudLogin> {
+  if (hasNativeLibrary() && typeof inkstead.nextcloudLoginStart === 'function') {
+    return await inkstead.nextcloudLoginStart(server.trim());
+  }
+  if (isNativeLibrary()) {
+    throw new Error('This build of the core cannot sign in to Nextcloud.');
+  }
+  const host = server.trim().replace(/^[a-z]+:\/\//i, '').replace(/\/.*$/, '');
+  if (host.indexOf('.') < 0) {
+    throw new Error('sync: The server could not be reached (no such host).');
+  }
+  stubPolls = 0;
+  const login: NextcloudLogin = {
+    loginUrl: `https://${host}/index.php/login/v2/flow/stub`,
+    pollEndpoint: `https://${host}/index.php/login/v2/poll`,
+    pollToken: 'stub-token'
+  };
+  return login;
+}
+
+
+/** Null while the person is still signing in in the browser. */
+export async function nextcloudPoll(login: NextcloudLogin): Promise<NextcloudCredentials | null> {
+  if (hasNativeLibrary() && typeof inkstead.nextcloudLoginPoll === 'function') {
+    return await inkstead.nextcloudLoginPoll(login.pollEndpoint, login.pollToken);
+  }
+  stubPolls++;
+  if (stubPolls < 2) {
+    return null;
+  }
+  const server = login.pollEndpoint.replace(/index\.php\/login\/v2\/poll$/, '');
+  const creds: NextcloudCredentials = {
+    server: server,
+    loginName: 'ali',
+    appPassword: 'stub-app-password',
+    webdavUrl: `${server}remote.php/dav/files/ali/`
+  };
+  return creds;
+}
+
+/** The backups in a folder, newest first; the stub has the library's own. */
+export async function listInkFolderBackups(lib: InkLibrary, folder: string): Promise<BackupEntry[]> {
+  if (hasNativeLibrary() && typeof inkstead.listFolderBackups === 'function') {
+    return await inkstead.listFolderBackups(folder);
+  }
+  return await lib.listBackups('');
+}
+
+/** Restores a backup from a folder as a new library and makes it the app's library (SYN-22). */
+export async function restoreInkFolderBackup(context: common.Context, folder: string, name: string,
+  backupPassword: string | null): Promise<InkLibrary> {
+  if (hasNativeSync() && typeof inkstead.restoreFolderBackup === 'function') {
+    const dir = newLibraryDir(context);
+    ensureDir(dir);
+    await inkstead.restoreFolderBackup(folder, name, backupPassword ?? '', dir);
+    const keys = libraryDirs(context).keys;
+    ensureDir(keys);
+    const lib: InkLibrary = inkstead.openLibraryWith(dir, keys, deviceIdForOpen());
+    return adopt(context, lib, dir, true);
+  }
+  if (isNativeLibrary()) {
+    throw new Error('This build of the core cannot restore backups from a folder.');
+  }
+  if (name.endsWith('.zip.age')) {
+    await stubCheckBackupPassword(backupPassword);
+  }
+  return adopt(context, StubLibrary.withSamples(), '', false);
+}
+
+/** Checks an encrypted folder backup's password or recovery code before the library is switched. */
+export async function checkInkFolderBackupPassword(folder: string, name: string,
+  backupPassword: string): Promise<void> {
+  if (hasNativeLibrary() && typeof inkstead.checkFolderBackupPassword === 'function') {
+    await inkstead.checkFolderBackupPassword(folder, name, backupPassword);
+    return;
+  }
+  if (isNativeLibrary()) {
+    throw new Error('This build of the core cannot restore encrypted backups from a folder.');
+  }
+  if (name.endsWith('.zip.age')) {
+    await stubCheckBackupPassword(backupPassword);
+  }
+}
+
+/**
+ * For the WorkScheduler extension, which runs in its own process (SYN-19): the core makes the
+ * library's backup when one is due without opening the library, so its sync stays with the app.
+ * `passwordFor` gives the app password for a library id ('' for a folder). Resolves to the
+ * backup's name, or '' when none was due or this build cannot.
+ */
+export async function backUpClosedInkLibrary(context: common.Context,
+  passwordFor: (libraryId: string) => string): Promise<string> {
+  if (!hasNativeLibrary() || typeof inkstead.backUpClosedLibrary !== 'function') {
+    return '';
+  }
+  const dirs = libraryDirs(context);
+  let id = '';
+  try {
+    const info = JSON.parse(fs.readTextSync(`${dirs.library}/.inkstead/library.json`)) as Record<string, Object>;
+    id = typeof info['id'] === 'string' ? info['id'] as string : '';
+  } catch (e) {
+    return '';
+  }
+  if (id.length === 0) {
+    return '';
+  }
+  const made = await inkstead.backUpClosedLibrary(dirs.library, dirs.keys, passwordFor(id));
+  return made === null ? '' : made.name;
 }
 
 /** Restores a library from the recovery code (SYN-08). */

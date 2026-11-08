@@ -180,6 +180,11 @@ export class LibraryLocation {
     return lib;
   }
 
+  /** SYN-19: keeps a picked backup folder's permission; false when the app may not. */
+  static keep(uri: string): Promise<boolean> {
+    return LibraryLocation.persist(uri);
+  }
+
   /** What the page shows. */
   static view(context: common.Context): LocationView {
     if (!isLibraryOpen()) {

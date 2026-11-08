@@ -30,6 +30,8 @@ extension BackupConfig {
         self.init(
             url: settings.url,
             user: settings.user,
+            folder: settings.folder,
+            folderLabel: settings.folderLabel,
             frequency: BackupFrequency(settings.schedule),
             lastBackup: settings.lastBackupMs > 0 ? Date(timeIntervalSince1970: Double(settings.lastBackupMs) / 1000) : nil,
             lastError: settings.lastError,
@@ -57,6 +59,10 @@ extension CoreLibraryBackend {
 
     func connectBackup(url: String, user: String, password: String) throws -> BackupConfig {
         try BackupConfig(library.connectWebdav(url: url, user: user, password: password))
+    }
+
+    func chooseBackupFolder(path: String, label: String) throws -> BackupConfig {
+        try BackupConfig(library.setBackupFolder(folder: path, label: label, direct: true))
     }
 
     func disconnectBackup() throws {
@@ -93,6 +99,29 @@ extension CoreSync {
                 url: url, user: user, password: password, name: name, backupPassword: backupPassword, targetDir: targetDir)
         } else {
             _ = try InksteadCore.restoreWebdavBackup(url: url, user: user, password: password, name: name, targetDir: targetDir)
+        }
+    }
+
+    /// A backup from a folder on this device, like `restoreBackup`.
+    static func restoreFolderBackup(folder: String, name: String, backupPassword: String?, targetDir: String) throws {
+        _ = try InksteadCore.restoreFolderBackup(folder: folder, name: name, backupPassword: backupPassword ?? "", targetDir: targetDir)
+    }
+
+    static func checkFolderBackupPassword(folder: String, name: String, backupPassword: String) throws {
+        try InksteadCore.checkFolderBackupPassword(folder: folder, name: name, backupPassword: backupPassword)
+    }
+
+    /// Nextcloud Login Flow v2: the page to open and what to poll. Waits for the network.
+    static func nextcloudLoginStart(server: String) throws -> NextcloudSignInStep {
+        let login = try InksteadCore.nextcloudLoginStart(server: server)
+        guard let url = URL(string: login.loginUrl) else { throw CloudSignInError.badURL }
+        return NextcloudSignInStep(loginURL: url, endpoint: login.pollEndpoint, token: login.pollToken)
+    }
+
+    /// Nil while the person is still signing in. Waits for the network.
+    static func nextcloudLoginPoll(_ step: NextcloudSignInStep) throws -> WebDavCredentials? {
+        try InksteadCore.nextcloudLoginPoll(pollEndpoint: step.endpoint, pollToken: step.token).map {
+            WebDavCredentials(url: $0.webdavUrl, user: $0.loginName, password: $0.appPassword)
         }
     }
 

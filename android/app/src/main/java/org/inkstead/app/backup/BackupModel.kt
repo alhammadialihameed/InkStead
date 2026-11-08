@@ -36,8 +36,12 @@ class BackupModel(
     private val support: BackupSupport,
     private val vault: PasswordVault,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    /** Told about every schedule, so background work starts or stops with it. */
+    /** Told about every setup change, so background work starts or stops with it. */
     private val onSchedule: (BackupSchedule?) -> Unit = {},
+    /** The picked backup folder, for backups to a folder (SYN-19); null without one. */
+    private val store: TreeStore? = null,
+    /** A folder of the app's where backups are made before they are copied, and copied back. */
+    private val staging: java.io.File? = null,
 ) {
     var settings by mutableStateOf(BackupSettings.NONE)
         private set
@@ -112,16 +116,59 @@ class BackupModel(
         )
     }
 
+    /**
+     * Backs up to the document tree [treeUri] instead of a server (the caller took its
+     * permission); the server's password is forgotten.
+     */
+    suspend fun chooseFolder(treeUri: String, label: String): Boolean {
+        connectProblem = null
+        val result = runCatching { withContext(io) { service.setFolder(treeUri, label) } }
+        return result.fold(
+            onSuccess = {
+                vault.setPassword(service.libraryId, null)
+                settings = it
+                backUpProblem = null
+                backups = null
+                onSchedule(it.schedule)
+                true
+            },
+            onFailure = {
+                connectProblem = problem(it)
+                false
+            },
+        )
+    }
+
+    /** The server's app password, or "" for a folder; null when it is missing. */
+    private fun password(): String? =
+        if (settings.isFolder) "" else vault.password(service.libraryId)?.takeIf { it.isNotEmpty() }
+
+    private fun tree(): Pair<TreeStore, java.io.File>? {
+        val s = store ?: return null
+        val dir = staging ?: return null
+        return s to dir
+    }
+
     suspend fun backUpNow(): Boolean {
         if (backingUp || !settings.isSetUp) return false
-        val password = vault.password(service.libraryId)
-        if (password.isNullOrEmpty()) {
+        val password = password()
+        if (password == null) {
             backUpProblem = BackupProblem.NoPassword
             return false
         }
         backingUp = true
         backUpProblem = null
-        val result = runCatching { withContext(io) { service.backUpNow(password) } }
+        val folder = settings.takeIf { it.isFolder }?.folder
+        val result = runCatching {
+            withContext(io) {
+                if (folder != null) {
+                    val (tree, dir) = tree() ?: throw IllegalStateException("sync: The backup folder can't be reached.")
+                    FolderBackup.backUp(service, tree, folder, java.io.File(dir, "make"))
+                } else {
+                    service.backUpNow(password)
+                }
+            }
+        }
         // The core keeps the time and the error in backup.json; read them back either way.
         runCatching { load() }
         backingUp = false
@@ -158,15 +205,26 @@ class BackupModel(
      */
     suspend fun checkBackupPassword(entry: BackupEntry, backupPassword: String): Boolean {
         if (checkingPassword || backupPassword.isEmpty()) return false
-        val password = vault.password(service.libraryId)
-        if (password.isNullOrEmpty()) {
+        val password = password()
+        if (password == null) {
             passwordProblem = BackupProblem.NoPassword
             return false
         }
         val s = settings
         checkingPassword = true
         passwordProblem = null
-        val result = runCatching { withContext(io) { support.checkPassword(s.url, s.user, password, entry.name, backupPassword) } }
+        val result = runCatching {
+            withContext(io) {
+                if (s.isFolder) {
+                    val (tree, dir) = tree() ?: throw IllegalStateException("sync: The backup folder can't be reached.")
+                    val keys = java.io.File(dir, "keys").apply { deleteRecursively(); mkdirs() }
+                    for (key in BackupNames.keyFiles(entry.name)) tree.copyOut(s.folder, key, java.io.File(keys, key))
+                    support.checkFolderPassword(keys.path, entry.name, backupPassword)
+                } else {
+                    support.checkPassword(s.url, s.user, password, entry.name, backupPassword)
+                }
+            }
+        }
         checkingPassword = false
         result.exceptionOrNull()?.let { passwordProblem = problem(it) }
         return result.isSuccess
@@ -179,14 +237,24 @@ class BackupModel(
 
     suspend fun loadBackups() {
         if (listing) return
-        val password = vault.password(service.libraryId)
-        if (password.isNullOrEmpty()) {
+        val password = password()
+        if (password == null) {
             listProblem = BackupProblem.NoPassword
             return
         }
         listing = true
         listProblem = null
-        runCatching { withContext(io) { service.listBackups(password) } }
+        val s = settings
+        runCatching {
+            withContext(io) {
+                if (s.isFolder) {
+                    val (tree, _) = tree() ?: throw IllegalStateException("sync: The backup folder can't be reached.")
+                    FolderBackup.list(tree, s.folder)
+                } else {
+                    service.listBackups(password)
+                }
+            }
+        }
             .onSuccess { backups = it.sortedByDescending { e -> e.createdMs } }
             .onFailure { listProblem = problem(it) }
         listing = false
@@ -203,8 +271,8 @@ class BackupModel(
         openRestored: suspend ((String) -> Unit) -> Unit,
     ): Boolean {
         if (restoring != null) return false
-        val password = vault.password(service.libraryId)
-        if (password.isNullOrEmpty()) {
+        val password = password()
+        if (password == null) {
             restoreProblem = BackupProblem.NoPassword
             return false
         }
@@ -212,7 +280,19 @@ class BackupModel(
         restoring = entry
         restoreProblem = null
         val result = runCatching {
-            openRestored { dir -> support.restore(s.url, s.user, password, entry.name, backupPassword, dir) }
+            openRestored { dir ->
+                if (s.isFolder) {
+                    val (tree, staged) = tree() ?: throw IllegalStateException("sync: The backup folder can't be reached.")
+                    val local = FolderBackup.fetch(tree, s.folder, entry.name, java.io.File(staged, "restore"))
+                    try {
+                        support.restoreFromFolder(local.path, entry.name, backupPassword, dir)
+                    } finally {
+                        local.deleteRecursively()
+                    }
+                } else {
+                    support.restore(s.url, s.user, password, entry.name, backupPassword, dir)
+                }
+            }
         }
         restoring = null
         result.exceptionOrNull()?.let { restoreProblem = problem(it) }

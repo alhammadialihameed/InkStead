@@ -1,0 +1,100 @@
+{
+  "string": [
+    {
+      "name": "wd_other",
+      "value": "WebDAV آخر"
+    },
+    {
+      "name": "wd_nextcloud_hint",
+      "value": "سجّل الدخول من صفحة Nextcloud نفسها. يحصل Inkstead على كلمة مرور تطبيق لهذا وحده، ويمكنك إلغاؤها من إعدادات الأمان في Nextcloud."
+    },
+    {
+      "name": "wd_nextcloud_server",
+      "value": "عنوان Nextcloud"
+    },
+    {
+      "name": "wd_nextcloud_sign_in",
+      "value": "تسجيل الدخول عبر Nextcloud"
+    },
+    {
+      "name": "wd_nextcloud_waiting",
+      "value": "سجّل الدخول واسمح بالوصول في المتصفح. يتابع Inkstead بعد ذلك مباشرة."
+    },
+    {
+      "name": "wd_nextcloud_timed_out",
+      "value": "استغرق تسجيل الدخول أكثر من 20 دقيقة. ابدأ من جديد."
+    },
+    {
+      "name": "wd_failed",
+      "value": "تعذّر تسجيل الدخول: %s"
+    },
+    {
+      "name": "backup_folder_title",
+      "value": "نسخ احتياطي إلى مجلد"
+    },
+    {
+      "name": "backup_folder_body",
+      "value": "مجلد على هذا الجهاز اللوحي، أو مجلد يحفظه Huawei Drive أو تطبيق آخر في السحابة."
+    },
+    {
+      "name": "backup_folder_choose",
+      "value": "اختر مجلدًا"
+    },
+    {
+      "name": "backup_folder_change",
+      "value": "اختر مجلدًا آخر"
+    },
+    {
+      "name": "backup_location",
+      "value": "مكان النسخ الاحتياطي"
+    },
+    {
+      "name": "backup_folder_not_kept",
+      "value": "يستطيع Inkstead استخدام هذا المجلد حتى يُغلق. اختره مجددًا بعد ذلك، أو اختر مجلدًا على الجهاز نفسه."
+    },
+    {
+      "name": "backup_folder_not_a_folder",
+      "value": "هذا ليس مجلدًا. اختر مجلدًا."
+    },
+    {
+      "name": "backup_folder_failed",
+      "value": "تعذّر استخدام المجلد: %s"
+    },
+    {
+      "name": "backup_work_description",
+      "value": "ينشئ النسخ الاحتياطية المجدولة أثناء شحن الجهاز اللوحي"
+    },
+    {
+      "name": "sync_webdav_title",
+      "value": "WebDAV أو Nextcloud"
+    },
+    {
+      "name": "sync_webdav_hint",
+      "value": "يزامن عبر مجلد Inkstead Sync على خادمك كل بضع دقائق."
+    },
+    {
+      "name": "sync_webdav_set_up",
+      "value": "إعداد"
+    },
+    {
+      "name": "sync_webdav_sign_in_again",
+      "value": "تسجيل الدخول مجددًا"
+    },
+    {
+      "name": "sync_webdav_turn_on",
+      "value": "المزامنة عبر هذا الخادم"
+    },
+    {
+      "name": "join_webdav_button",
+      "value": "المتابعة عبر WebDAV أو Nextcloud"
+    },
+    {
+      "name": "join_webdav_body",
+      "value": "سجّل الدخول إلى الخادم نفسه الذي يزامن عبره جهازك الآخر. تنتقل المكتبة بعد موافقة ذلك الجهاز."
+    },
+    {
+      "name": "join_webdav_confirm",
+      "value": "الانضمام عبر هذا الخادم"
+    }
+  ]
+}

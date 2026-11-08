@@ -296,7 +296,7 @@ export struct SyncStatusCard {
   }
 
   private cloudName(): string {
-    const p = ['googledrive', 'onedrive', 'dropbox'].find((t: string) => this.view.uses(t));
+    const p = ['googledrive', 'onedrive', 'dropbox', 'webdav'].find((t: string) => this.view.uses(t));
     return p === undefined ? '' : providerName(p);
   }
 

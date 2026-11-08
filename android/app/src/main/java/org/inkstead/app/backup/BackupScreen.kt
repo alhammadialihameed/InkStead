@@ -79,10 +79,10 @@ import java.util.Date
 private enum class BackupPage { Main, Restore }
 
 /**
- * Settings › Backup (SYN-19, SYN-22): connect the open library to a WebDAV server or Nextcloud,
- * back up now or on a schedule, encrypt the backups with the password for encrypted notes,
- * restore a backup as a new library (asking for that password when it is encrypted), and
- * disconnect.
+ * Settings › Backup (SYN-19, SYN-22): back the open library up to Nextcloud (Login Flow v2),
+ * another WebDAV server or a folder, now or on a schedule (in the background while the tablet
+ * charges), encrypt the backups with the password for encrypted notes, restore a backup as a
+ * new library (asking for that password when it is encrypted), and disconnect.
  * [onLibraryChanged] runs after a restore opened the restored library.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -96,7 +96,14 @@ fun BackupScreen(repository: InkRepository, onBack: () -> Unit, onLibraryChanged
         if (support == null || service == null) {
             null
         } else {
-            BackupModel(service, support, BackupPasswords(context), onSchedule = { BackupRunner.schedule(context, it) })
+            lateinit var made: BackupModel
+            made = BackupModel(
+                service, support, BackupPasswords(context),
+                onSchedule = { BackupRunner.schedule(context, it, folder = made.settings.isFolder) },
+                store = SafTree(context),
+                staging = java.io.File(context.cacheDir, "backup-staging"),
+            )
+            made
         }
     }
     var page by rememberSaveable { mutableStateOf(BackupPage.Main) }
@@ -149,77 +156,59 @@ fun BackupScreen(repository: InkRepository, onBack: () -> Unit, onLibraryChanged
     }
 }
 
-/** The connect form. */
+/** Signing in to Nextcloud or another WebDAV server, or choosing a folder. */
 @Composable
 private fun NotSetUp(model: BackupModel) {
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
-    var url by rememberSaveable { mutableStateOf("") }
-    var user by rememberSaveable { mutableStateOf("") }
-    // Kept in memory only, never in saved state: it goes to the Keystore after connecting.
-    var password by remember { mutableStateOf("") }
-    val canConnect = BackupText.canConnect(url, user, password) && !model.connecting
-
-    fun connect() {
-        if (!canConnect) return
-        scope.launch {
-            if (model.connect(url, user, password)) password = ""
-        }
-    }
-
     Card {
         Column(Modifier.padding(Spacing.s4)) {
             Text(stringResource(R.string.backup_intro), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
             Spacer(Modifier.height(Spacing.s4))
-            OutlinedTextField(
-                value = url,
-                onValueChange = { url = it },
-                label = { Text(stringResource(R.string.backup_server_label)) },
-                placeholder = { Text(stringResource(R.string.backup_server_placeholder)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth().testTag("backupServer"),
+            WebDavSignIn(
+                confirmLabel = stringResource(R.string.backup_connect),
+                busy = model.connecting,
+                problem = model.connectProblem?.let { problemText(it) },
+                tagPrefix = "backup",
+            ) { c -> scope.launch { model.connect(c.url, c.user, c.password) } }
+        }
+    }
+    FolderCard(model)
+}
+
+/**
+ * "Back up to a folder": a folder picked with the system's folder picker (on the tablet, a USB
+ * drive, or a cloud app's folder). The permission is kept so background backups reach it.
+ */
+@Composable
+private fun FolderCard(model: BackupModel) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
-            Spacer(Modifier.height(Spacing.s2))
-            OutlinedTextField(
-                value = user,
-                onValueChange = { user = it },
-                label = { Text(stringResource(R.string.backup_user_label)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth().testTag("backupUser"),
-            )
-            Spacer(Modifier.height(Spacing.s2))
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = { Text(stringResource(R.string.backup_password_label)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { connect() }),
-                modifier = Modifier.fillMaxWidth().testTag("backupPassword"),
-            )
-            Spacer(Modifier.height(Spacing.s2))
-            Text(stringResource(R.string.backup_password_footer), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-            model.connectProblem?.let { problem ->
-                Spacer(Modifier.height(Spacing.s2))
-                Text(
-                    problemText(problem),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ink.danger,
-                    modifier = Modifier.testTag("backupConnectError"),
-                )
-            }
+        }
+        val label = SafTree.label(context, uri)
+        scope.launch { model.chooseFolder(uri.toString(), label) }
+    }
+    SectionTitle(stringResource(R.string.backup_folder_title))
+    Card {
+        Column(Modifier.padding(Spacing.s4)) {
+            Text(stringResource(R.string.backup_folder_body), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
             Spacer(Modifier.height(Spacing.s3))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = ::connect,
-                    enabled = canConnect,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("backupConnect"),
-                ) { Text(stringResource(R.string.backup_connect)) }
-                if (model.connecting) Busy(stringResource(R.string.backup_connecting))
+            OutlinedButton(onClick = { picker.launch(null) }, modifier = Modifier.testTag("backupChooseFolder")) {
+                Icon(painterResource(R.drawable.ic_folder), contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(
+                    stringResource(if (model.settings.isFolder) R.string.backup_folder_change else R.string.backup_folder_choose),
+                    modifier = Modifier.padding(start = Spacing.s2),
+                )
             }
         }
     }
@@ -234,7 +223,7 @@ private fun SetUp(model: BackupModel, onRestore: () -> Unit) {
     val now = rememberNow()
     var disconnect by remember { mutableStateOf(false) }
 
-    SectionTitle(stringResource(R.string.backup_server_section), top = false)
+    SectionTitle(stringResource(if (settings.isFolder) R.string.backup_location else R.string.backup_server_section), top = false)
     Card {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -244,10 +233,19 @@ private fun SetUp(model: BackupModel, onRestore: () -> Unit) {
                 .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
                 .testTag("backupServerRow"),
         ) {
-            Icon(painterResource(R.drawable.ic_server), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+            Icon(
+                painterResource(if (settings.isFolder) R.drawable.ic_folder else R.drawable.ic_server),
+                contentDescription = null,
+                tint = ink.accent,
+                modifier = Modifier.size(22.dp),
+            )
             Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
-                // Isolated, so an address reads left to right in Arabic too.
-                Text("⁦${BackupText.serverLine(settings)}⁩", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+                if (settings.isFolder) {
+                    Text(settings.folderLabel.ifBlank { stringResource(R.string.backup_folder_title) }, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+                } else {
+                    // Isolated, so an address reads left to right in Arabic too.
+                    Text("⁦${BackupText.serverLine(settings)}⁩", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+                }
                 Text(
                     if (settings.lastBackupMs > 0) {
                         stringResource(R.string.backup_last, relativeTime(settings.lastBackupMs, now))
@@ -307,6 +305,8 @@ private fun SetUp(model: BackupModel, onRestore: () -> Unit) {
     )
 
     LocalEncryption.current?.let { EncryptSection(model, it) }
+
+    if (settings.isFolder) FolderCard(model)
 
     SectionTitle(stringResource(R.string.backup_restore_section))
     Card {

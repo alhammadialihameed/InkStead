@@ -691,6 +691,7 @@ fn first_device(provider: CloudProvider) -> Device {
         CloudProvider::Dropbox => Transport::Dropbox,
         CloudProvider::OneDrive => Transport::OneDrive,
         CloudProvider::ICloud => Transport::ICloud,
+        CloudProvider::WebDav => Transport::WebDav,
     };
     wait_until("the first upload", 15_000, || {
         device.lib.sync_status().transports.contains(&transport)

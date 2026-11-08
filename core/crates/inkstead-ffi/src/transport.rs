@@ -23,6 +23,8 @@ pub enum Transport {
     OneDrive,
     /// The app's iCloud container (Apple devices only).
     ICloud,
+    /// Folder sync over WebDAV or Nextcloud (SYN-19).
+    WebDav,
 }
 
 impl From<core::Transport> for Transport {
@@ -34,6 +36,7 @@ impl From<core::Transport> for Transport {
             core::Transport::Dropbox => Transport::Dropbox,
             core::Transport::OneDrive => Transport::OneDrive,
             core::Transport::ICloud => Transport::ICloud,
+            core::Transport::WebDav => Transport::WebDav,
         }
     }
 }
@@ -46,6 +49,8 @@ pub enum CloudProvider {
     /// A folder in the app's iCloud container; turned on with
     /// `enable_folder_sync`, not by signing in.
     ICloud,
+    /// A WebDAV server or Nextcloud; turned on with `enable_webdav_sync`.
+    WebDav,
 }
 
 impl From<CloudProvider> for core::CloudProvider {
@@ -55,6 +60,7 @@ impl From<CloudProvider> for core::CloudProvider {
             CloudProvider::Dropbox => core::CloudProvider::Dropbox,
             CloudProvider::OneDrive => core::CloudProvider::OneDrive,
             CloudProvider::ICloud => core::CloudProvider::ICloud,
+            CloudProvider::WebDav => core::CloudProvider::WebDav,
         }
     }
 }
@@ -186,6 +192,65 @@ pub fn start_join_from_folder(
         &platform,
     )?;
     Ok(JoinPending::wrap(inner))
+}
+
+/// Joins a library through folder sync over WebDAV or Nextcloud (SYN-19)
+/// with the same server and user name as its other devices. Waits for the
+/// network: call it off the main thread.
+#[uniffi::export]
+pub fn start_join_from_webdav(
+    url: String,
+    user: String,
+    password: String,
+    target_dir: String,
+    app_data_dir: String,
+    device_name: String,
+    platform: String,
+) -> Result<Arc<JoinPending>, InksteadError> {
+    let inner = core::start_join_from_webdav(
+        &url,
+        &user,
+        &password,
+        &target_dir,
+        &app_data_dir,
+        &device_name,
+        &platform,
+    )?;
+    Ok(JoinPending::wrap(inner))
+}
+
+/// The WebDAV folder a library syncs through.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct WebDavAccount {
+    pub url: String,
+    pub user: String,
+}
+
+#[uniffi::export]
+impl InkLibrary {
+    /// Starts folder sync over WebDAV or Nextcloud (SYN-19); again with a
+    /// new app password after "Sign in again". Turns sync on first when it
+    /// was off. Waits for the network: call it off the main thread.
+    pub fn enable_webdav_sync(
+        &self,
+        url: String,
+        user: String,
+        password: String,
+        device_name: String,
+        platform: String,
+    ) -> Result<crate::sync::SyncStatus, InksteadError> {
+        Ok(self
+            .inner
+            .enable_webdav_sync(&url, &user, &password, &device_name, &platform)?
+            .into())
+    }
+
+    /// The WebDAV folder this library syncs through, if any.
+    pub fn webdav_sync_account(&self) -> Option<WebDavAccount> {
+        self.inner
+            .webdav_sync_account()
+            .map(|(url, user)| WebDavAccount { url, user })
+    }
 }
 
 #[uniffi::export]

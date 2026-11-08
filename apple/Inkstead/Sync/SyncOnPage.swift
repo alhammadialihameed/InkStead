@@ -435,6 +435,7 @@ struct SyncWaysView: View {
         List {
             LanSyncSection()
             CloudSyncSection()
+            WebDavSyncSection()
         }
         .navigationTitle(Text("Change method"))
         .navigationBarTitleDisplayMode(.inline)

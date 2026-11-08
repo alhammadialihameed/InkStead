@@ -435,6 +435,17 @@ tracker), and live math answers in the simulator depend on Vision reading the ha
 Not seen yet: the curve with a real pen (simulators and emulators give no pressure), the image drag to another app
 on a device, and the math model's download through a published list (tried with a test list in the core's tests).
 
+## Backup and folder sync (flow 8, SYN-19)
+
+| Area | Was | Now |
+|---|---|---|
+| Automatic backup and its location (flow 8) | The schedule only worked with a WebDAV server; no "Backup location", and HarmonyOS backed up only while the app was open. | Backup › "Back up to a folder" on all three, next to the server sign-in: iCloud Drive or a folder from Files on the iPad, the system folder picker on Android, the document picker on HarmonyOS. The set-up page then shows "Backup location" with the folder's name, Back up now, Automatic backup, Encrypt backup, "Choose another folder", Restore and Disconnect. Scheduled backups run in the background while charging on all three (HarmonyOS through WorkScheduler). |
+| Signing in to a server | Address, user name and app password only. | A Nextcloud / Other WebDAV switch: Nextcloud opens its own sign-in page in the browser and waits ("Sign in and allow access in the browser…", Cancel, a 20-minute limit); Other WebDAV keeps the three fields. The same card for backups, for sync and for joining. |
+| Folder sync over WebDAV | Not built. | Sync and devices › Change method (iPad) or the ways list (Android, HarmonyOS): "WebDAV or Nextcloud" with the server and user, Sign in again and Disconnect, or Set up; the join page has "Continue with WebDAV or Nextcloud". |
+
+Not seen yet: these screens were built and unit tested, not photographed; on HarmonyOS they were built and
+tested with hypium only.
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the
@@ -477,8 +488,9 @@ one can take them flow by flow.
   the pen lifts, and its answers use the system font instead of a handwriting-like one. HarmonyOS screens were not
   seen on a device.
 
-- **Settings, per group** (flow 8): not built yet: the Sync Plus plan row, and
-  automatic backup and its location. The pressure curve has no editor for a custom curve. Text size reaches no dropdown menus on Android and needs API 13 on HarmonyOS
+- **Settings, per group** (flow 8): not built yet: the Sync Plus plan row. Automatic backup's location is a folder
+  or a server, chosen on the Backup page rather than in a row of its own; the iPad's iCloud Drive choice needs the
+  owner's iCloud container. The pressure curve has no editor for a custom curve. Text size reaches no dropdown menus on Android and needs API 13 on HarmonyOS
   (the system size stays on API 12); the study reminder was seen scheduled, not firing. Palm sensitivity is not on HarmonyOS (its touch events
   carry no size), Increase contrast not on HarmonyOS. On the iPad the header "Apple Pencil Pro connected" is not
   shown (the app cannot tell which pencil is paired), Language keeps the in-app picker, the library card shows no

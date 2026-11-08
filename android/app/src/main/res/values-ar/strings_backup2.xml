@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- SYN-19: backups to a folder, Nextcloud Login Flow v2 and folder sync over WebDAV. -->
+<resources>
+    <string name="wd_other">WebDAV آخر</string>
+    <string name="wd_nextcloud_hint">سجّل الدخول من صفحة Nextcloud نفسها. يحصل Inkstead على كلمة مرور تطبيق لهذا وحده، ويمكنك إلغاؤها من إعدادات الأمان في Nextcloud.</string>
+    <string name="wd_nextcloud_server">عنوان Nextcloud</string>
+    <string name="wd_nextcloud_sign_in">تسجيل الدخول عبر Nextcloud</string>
+    <string name="wd_nextcloud_waiting">سجّل الدخول واسمح بالوصول في المتصفح. يتابع Inkstead بعد ذلك مباشرة.</string>
+    <string name="wd_nextcloud_timed_out">استغرق تسجيل الدخول أكثر من 20 دقيقة. ابدأ من جديد.</string>
+    <string name="wd_failed">تعذّر تسجيل الدخول: %1$s</string>
+    <string name="wd_browser_failed">لم يُفتح المتصفح</string>
+    <string name="backup_folder_title">نسخ احتياطي إلى مجلد</string>
+    <string name="backup_folder_body">مجلد على هذا الجهاز اللوحي، أو وحدة USB، أو مجلد يقدّمه تطبيق سحابي. توضع النسخ الاحتياطية فيه مباشرة.</string>
+    <string name="backup_folder_choose">اختر مجلدًا</string>
+    <string name="backup_folder_change">اختر مجلدًا آخر</string>
+    <string name="backup_location">مكان النسخ الاحتياطي</string>
+    <string name="sync_webdav_title">WebDAV أو Nextcloud</string>
+    <string name="sync_webdav_hint">يزامن عبر مجلد Inkstead Sync على خادمك كل بضع دقائق.</string>
+    <string name="sync_webdav_set_up">إعداد</string>
+    <string name="sync_webdav_sign_in_again">تسجيل الدخول مجددًا</string>
+    <string name="sync_webdav_turn_on">المزامنة عبر هذا الخادم</string>
+    <string name="join_webdav_button">المتابعة عبر WebDAV أو Nextcloud</string>
+    <string name="join_webdav_body">سجّل الدخول إلى الخادم نفسه الذي يزامن عبره جهازك الآخر. تنتقل المكتبة بعد موافقة ذلك الجهاز.</string>
+    <string name="join_webdav_confirm">الانضمام عبر هذا الخادم</string>
+</resources>

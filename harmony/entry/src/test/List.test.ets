@@ -25,6 +25,7 @@ import importFlowTest from './ImportFlow.test';
 import importOptionsTest from './ImportOptions.test';
 import officeTest from './Office.test';
 import backupTest from './Backup.test';
+import backupFolderSyncTest from './BackupFolderSync.test';
 import historyTest from './History.test';
 import exchangeTest from './Exchange.test';
 import encryptionTest from './Encryption.test';
@@ -90,6 +91,7 @@ export default function testsuite() {
   importOptionsTest();
   officeTest();
   backupTest();
+  backupFolderSyncTest();
   historyTest();
   exchangeTest();
   encryptionTest();

@@ -30336,6 +30336,581 @@
           }
         }
       }
+    },
+    "Other WebDAV" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other WebDAV"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere WebDAV"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebDAV آخر"
+          }
+        }
+      }
+    },
+    "Sign in on your Nextcloud's own page. Inkstead gets an app password just for this, which you can revoke in Nextcloud's security settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in on your Nextcloud's own page. Inkstead gets an app password just for this, which you can revoke in Nextcloud's security settings."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log in op de eigen pagina van je Nextcloud. Inkstead krijgt daar een app-wachtwoord voor alleen dit, dat je in de beveiligingsinstellingen van Nextcloud kunt intrekken."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل الدخول من صفحة Nextcloud نفسها. يحصل Inkstead على كلمة مرور تطبيق لهذا وحده، ويمكنك إلغاؤها من إعدادات الأمان في Nextcloud."
+          }
+        }
+      }
+    },
+    "Sign in and allow access in the browser. Inkstead carries on once you have." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in and allow access in the browser. Inkstead carries on once you have."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log in en geef toegang in de browser. Inkstead gaat verder zodra je dat gedaan hebt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل الدخول واسمح بالوصول في المتصفح. يتابع Inkstead بعد ذلك مباشرة."
+          }
+        }
+      }
+    },
+    "Nextcloud address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nextcloud address"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adres van je Nextcloud"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عنوان Nextcloud"
+          }
+        }
+      }
+    },
+    "Sign in with Nextcloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with Nextcloud"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inloggen met Nextcloud"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الدخول عبر Nextcloud"
+          }
+        }
+      }
+    },
+    "The browser did not open." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The browser did not open."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De browser ging niet open."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُفتح المتصفح."
+          }
+        }
+      }
+    },
+    "The sign-in took longer than 20 minutes. Start it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sign-in took longer than 20 minutes. Start it again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het inloggen duurde langer dan 20 minuten. Begin opnieuw."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استغرق تسجيل الدخول أكثر من 20 دقيقة. ابدأ من جديد."
+          }
+        }
+      }
+    },
+    "The server could not be reached." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server could not be reached."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De server is niet bereikbaar."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر الوصول إلى الخادم."
+          }
+        }
+      }
+    },
+    "Inkstead can't write to this folder. Choose another one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead can't write to this folder. Choose another one."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead kan niet in deze map schrijven. Kies een andere."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يستطيع Inkstead الكتابة في هذا المجلد. اختر مجلدًا آخر."
+          }
+        }
+      }
+    },
+    "Stop backing up to this folder?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop backing up to this folder?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen back-ups meer naar deze map maken?"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف النسخ الاحتياطي إلى هذا المجلد؟"
+          }
+        }
+      }
+    },
+    "The backups in it stay." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The backups in it stay."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De back-ups erin blijven staan."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى النسخ الاحتياطية فيه."
+          }
+        }
+      }
+    },
+    "Choose another folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose another folder"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een andere map"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر مجلدًا آخر"
+          }
+        }
+      }
+    },
+    "Choose a folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a folder"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een map"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر مجلدًا"
+          }
+        }
+      }
+    },
+    "Back up to a folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back up to a folder"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back-up naar een map"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نسخ احتياطي إلى مجلد"
+          }
+        }
+      }
+    },
+    "Backups go right into the folder: one in iCloud Drive, or any folder Files offers. Keeps the last 7 daily, 4 weekly and 12 monthly backups." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups go right into the folder: one in iCloud Drive, or any folder Files offers. Keeps the last 7 daily, 4 weekly and 12 monthly backups."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back-ups komen direct in de map: een in iCloud Drive, of een map die Bestanden aanbiedt. Bewaart de laatste 7 dagelijkse, 4 wekelijkse en 12 maandelijkse back-ups."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توضع النسخ الاحتياطية في المجلد مباشرة: مجلد في iCloud Drive، أو أي مجلد يقدّمه تطبيق الملفات. يحتفظ بآخر 7 نسخ يومية و4 أسبوعية و12 شهرية."
+          }
+        }
+      }
+    },
+    "Backup location" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup location"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back-uplocatie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مكان النسخ الاحتياطي"
+          }
+        }
+      }
+    },
+    "No backups in this folder yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No backups in this folder yet."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen back-ups in deze map."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد نسخ احتياطية في هذا المجلد بعد."
+          }
+        }
+      }
+    },
+    "Stop syncing through this server?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop syncing through this server?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet meer via deze server synchroniseren?"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف المزامنة عبر هذا الخادم؟"
+          }
+        }
+      }
+    },
+    "Sign in again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in again"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opnieuw inloggen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الدخول مجددًا"
+          }
+        }
+      }
+    },
+    "Use WebDAV or Nextcloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use WebDAV or Nextcloud"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WebDAV of Nextcloud gebruiken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدام WebDAV أو Nextcloud"
+          }
+        }
+      }
+    },
+    "Syncs through the Inkstead Sync folder on your own server, every few minutes. Only encrypted pieces are stored there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Syncs through the Inkstead Sync folder on your own server, every few minutes. Only encrypted pieces are stored there."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchroniseert via de map Inkstead Sync op je eigen server, om de paar minuten. Daar staan alleen versleutelde stukjes."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يزامن عبر مجلد Inkstead Sync على خادمك الخاص كل بضع دقائق. لا يُحفظ هناك إلا أجزاء مشفّرة."
+          }
+        }
+      }
+    },
+    "Sync through this server" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync through this server"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Via deze server synchroniseren"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزامنة عبر هذا الخادم"
+          }
+        }
+      }
+    },
+    "Join through WebDAV or Nextcloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join through WebDAV or Nextcloud"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aansluiten via WebDAV of Nextcloud"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الانضمام عبر WebDAV أو Nextcloud"
+          }
+        }
+      }
+    },
+    "Sign in to the same server your other device syncs through. The library comes over once that device approves." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to the same server your other device syncs through. The library comes over once that device approves."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log in op dezelfde server waarmee je andere apparaat synchroniseert. De bibliotheek komt over zodra dat apparaat het goedkeurt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل الدخول إلى الخادم نفسه الذي يزامن عبره جهازك الآخر. تنتقل المكتبة بعد موافقة ذلك الجهاز."
+          }
+        }
+      }
+    },
+    "Join through this server" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join through this server"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Via deze server aansluiten"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الانضمام عبر هذا الخادم"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

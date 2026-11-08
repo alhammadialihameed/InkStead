@@ -55,6 +55,9 @@ class StubSync(
     private var lanEnabled = true
     private var lanAdapter: LanAdapter? = null
     private val clouds = LinkedHashSet<CloudProvider>()
+
+    /** Folder sync over WebDAV (SYN-19): the server and user, null when off. */
+    private var webDav: Pair<String, String>? = null
     private val authStates = HashMap<String, CloudProvider>()
 
     @Synchronized
@@ -77,6 +80,7 @@ class StubSync(
             if (TransportText.serverOf(status) != null && online) add(Transport.Server)
             if (lanEnabled) add(Transport.Lan)
             if (online) clouds.forEach { add(TransportText.transportOf(it)) }
+            if (online && webDav != null) add(Transport.WebDav)
         }
         val nearby = if (lanEnabled) 1 else 0
         return status.copy(transports = transports, lanPeers = nearby, deviceCount = status.deviceCount + nearby)
@@ -108,6 +112,7 @@ class StubSync(
             request = null
             offerRound++
             clouds.clear()
+            webDav = null
         }
         notifyStatus()
     }
@@ -272,6 +277,43 @@ class StubSync(
         }
         notifyStatus()
         return result
+    }
+
+    /** Any server works with any password except "wrong". */
+    override fun enableWebDavSync(url: String, user: String, password: String, deviceName: String, platform: String): SyncStatus {
+        if (password.isEmpty() || password == "wrong") throw IllegalStateException("sync: The server refused the user name or app password.")
+        enableCloudlessSync(deviceName, platform)
+        val result = synchronized(this) {
+            webDav = url.trim() to user.trim()
+            decorated()
+        }
+        notifyStatus()
+        return result
+    }
+
+    @Synchronized
+    override fun webDavSyncAccount(): Pair<String, String>? = webDav
+
+    override fun disableWebDavSync() {
+        val changed = synchronized(this) { (webDav != null).also { webDav = null } }
+        if (changed) notifyStatus()
+    }
+
+    /** Turns sync on without a server, as signing in to a cloud does. */
+    private fun enableCloudlessSync(deviceName: String, platform: String) = synchronized(this) {
+        if (!status.isOn) {
+            this.deviceName = deviceName
+            this.platform = platform
+            if (recovery == null) recovery = randomCode(12)
+            status = SyncStatus(
+                state = if (online) SyncState.Online else SyncState.Offline,
+                server = null,
+                pending = 0,
+                lastSyncedMs = clock(),
+                deviceCount = 1 + others.size,
+                message = null,
+            )
+        }
     }
 
     override fun disableCloudSync(provider: CloudProvider) {

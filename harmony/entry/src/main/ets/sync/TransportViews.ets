@@ -8,7 +8,7 @@ import { DeviceSettings } from '../common/DeviceSettings';
 import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
 import { CloudAuth } from '../core/CloudAuth';
-import { errorText, hasNativeCloudJoin, hasNativeSync } from '../core/CoreBridge';
+import { errorText, hasNativeCloudJoin, hasNativeSync, hasNativeWebdavJoin } from '../core/CoreBridge';
 import { CloudOption, cloudOptions, providerName } from '../core/LanModel';
 import { SyncCenter } from '../core/SyncCenter';
 import { SyncView } from '../core/SyncModel';
@@ -18,10 +18,17 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { transportIcon, transportLabel } from './SyncText';
 import { inkDialog } from '../design/SheetStyle';
 import { InkLoader } from '../design/Motion';
+import { WebDavSignIn } from '../backup/WebDavSignIn';
 
-// LAN sync (SYN-09) and your own cloud (SYN-29) in Sync and devices: the transports in use, the
-// "Same Wi-Fi" switch with the devices nearby, the clouds to add or disconnect, the sign-in
-// progress, and joining a library through a cloud on a new device.
+/** The WebDAV way (SYN-19) in the rows that take a CloudOption; it needs no client id. */
+function webdavOption(): CloudOption {
+  return new CloudOption('webdav', 'WebDAV', '');
+}
+
+// LAN sync (SYN-09), your own cloud (SYN-29) and folder sync over WebDAV or Nextcloud (SYN-19)
+// in Sync and devices: the transports in use, the "Same Wi-Fi" switch with the devices nearby,
+// the clouds and the WebDAV server to add or disconnect, the sign-in progress, and joining a
+// library through a cloud or a WebDAV server on a new device.
 
 /** The transports in use right now as small labels; nothing when there are none. */
 @Component
@@ -152,6 +159,9 @@ export struct TransportsSection {
   @State hasLan: boolean = false;
   @State hasCloud: boolean = false;
   @State authBusy: boolean = false;
+  @State hasWebdav: boolean = false;
+  @State webdavOpen: boolean = false;
+  @State webdavLine: string = '';
 
   aboutToAppear(): void {
     this.reload();
@@ -164,6 +174,11 @@ export struct TransportsSection {
     this.lanOn = DeviceSettings.lanEnabled();
     this.peers = this.lanOn ? SyncCenter.lanPeers() : [];
     this.authBusy = CloudAuth.busy();
+    this.hasWebdav = SyncCenter.hasWebdav();
+    this.webdavLine = SyncCenter.webdavLine();
+    if (CloudAuth.provider === 'webdav' && CloudAuth.mode === 'connect' && CloudAuth.phase === 'done') {
+      this.webdavOpen = false;
+    }
   }
 
   build() {
@@ -185,6 +200,24 @@ export struct TransportsSection {
           Divider().color(this.c().outline)
           this.cloudRow(o)
         }, (o: CloudOption) => `${o.provider}`)
+        Divider().color(this.c().outline)
+        this.webdavRow()
+        if (this.webdavOpen) {
+          Column() {
+            WebDavSignIn({
+              busy: this.authBusy,
+              error: '',
+              idPrefix: 'syncWebdav',
+              confirmLabel: $r('app.string.sync_webdav_turn_on'),
+              onSignedIn: (url: string, user: string, password: string) => {
+                CloudAuth.acknowledge();
+                CloudAuth.connectWebdav(url, user, password);
+              }
+            })
+          }
+          .width('100%')
+          .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
+        }
         Column() {
           CloudAuthStatus({ mode: 'connect' })
         }
@@ -318,6 +351,72 @@ export struct TransportsSection {
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
   }
 
+  /** Folder sync over WebDAV or Nextcloud: the server in use, or Set up. */
+  @Builder
+  webdavRow() {
+    Row({ space: Spacing.s3 }) {
+      InkIcon({ path: IconPaths.server, color: this.view.uses('webdav') ? this.c().accent : this.c().onSurface })
+      Column({ space: 2 }) {
+        Text($r('app.string.sync_webdav_title'))
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurface)
+        if (this.view.uses('webdav') && this.webdavLine.length > 0) {
+          Text(this.webdavLine)
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .id('syncWebdavLine')
+        } else if (!this.hasWebdav) {
+          Text($r('app.string.cloud_needs_core'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+        } else {
+          Text($r('app.string.sync_webdav_hint'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      if (this.view.uses('webdav')) {
+        Column() {
+          Button($r('app.string.cloud_disconnect'))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().danger)
+            .backgroundColor(Color.Transparent)
+            .height(Size.hitTarget)
+            .onClick(() => this.confirmDisconnect(webdavOption()))
+            .id('cloudDisconnect-webdav')
+          Button($r('app.string.sync_webdav_sign_in_again'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().accent)
+            .backgroundColor(Color.Transparent)
+            .height(Size.hitTarget - 8)
+            .onClick(() => {
+              this.webdavOpen = !this.webdavOpen;
+            })
+            .id('syncWebdavAgain')
+        }
+        .alignItems(HorizontalAlign.End)
+      } else {
+        Button(this.webdavOpen ? $r('app.string.cancel') : $r('app.string.sync_webdav_set_up'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().accent)
+          .backgroundColor(this.c().accentContainer)
+          .height(Size.hitTarget - 8)
+          .enabled(this.hasWebdav && !this.authBusy)
+          .onClick(() => {
+            this.webdavOpen = !this.webdavOpen;
+          })
+          .id('syncWebdavSetUp')
+      }
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget + 12 })
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
+  }
+
   private confirmDisconnect(o: CloudOption): void {
     promptAction.showDialog(inkDialog({
       title: $r('app.string.cloud_disconnect_title', o.name),
@@ -358,6 +457,7 @@ export struct CloudJoinCard {
   @StorageProp('inkstead.cloudAuthVersion') @Watch('read') authVersion: number = 0;
   @Prop deviceName: string = '';
   @State authBusy: boolean = false;
+  @State webdavOpen: boolean = false;
 
   aboutToAppear(): void {
     this.read();
@@ -407,6 +507,33 @@ export struct CloudJoinCard {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
       }
+      // SYN-19: the same WebDAV server or Nextcloud the other device syncs through.
+      Button($r('app.string.join_webdav_button'))
+        .width('100%')
+        .height(Size.hitTarget + 4)
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().accent)
+        .backgroundColor(this.c().accentContainer)
+        .enabled(this.canJoinWebdav())
+        .onClick(() => {
+          this.webdavOpen = !this.webdavOpen;
+        })
+        .id('joinWebdav')
+      if (this.webdavOpen) {
+        Text($r('app.string.join_webdav_body'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+        WebDavSignIn({
+          busy: this.authBusy,
+          error: '',
+          idPrefix: 'joinWebdav',
+          confirmLabel: $r('app.string.join_webdav_confirm'),
+          onSignedIn: (url: string, user: string, password: string) => {
+            CloudAuth.acknowledge();
+            CloudAuth.joinWebdav(getContext(this), url, user, password, this.deviceName.trim());
+          }
+        })
+      }
       CloudAuthStatus({ mode: 'join' })
     }
     .width('100%')
@@ -414,6 +541,11 @@ export struct CloudJoinCard {
     .padding(Spacing.s4)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
+  }
+
+  private canJoinWebdav(): boolean {
+    const coreCan = hasNativeWebdavJoin() || !hasNativeSync();
+    return coreCan && !this.authBusy && this.deviceName.trim().length > 0;
   }
 
   private canJoin(o: CloudOption): boolean {

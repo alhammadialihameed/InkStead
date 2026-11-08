@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- SYN-19: backups to a folder, Nextcloud Login Flow v2 and folder sync over WebDAV. -->
+<resources>
+    <string name="wd_other">Other WebDAV</string>
+    <string name="wd_nextcloud_hint">Sign in on your Nextcloud\'s own page. Inkstead gets an app password just for this, which you can revoke in Nextcloud\'s security settings.</string>
+    <string name="wd_nextcloud_server">Nextcloud address</string>
+    <string name="wd_nextcloud_sign_in">Sign in with Nextcloud</string>
+    <string name="wd_nextcloud_waiting">Sign in and allow access in the browser. Inkstead carries on once you have.</string>
+    <string name="wd_nextcloud_timed_out">The sign-in took longer than 20 minutes. Start it again.</string>
+    <string name="wd_failed">Could not sign in: %1$s</string>
+    <string name="wd_browser_failed">the browser did not open</string>
+    <string name="backup_folder_title">Back up to a folder</string>
+    <string name="backup_folder_body">A folder on this tablet, a USB drive, or a folder a cloud app offers. Backups go right into it.</string>
+    <string name="backup_folder_choose">Choose a folder</string>
+    <string name="backup_folder_change">Choose another folder</string>
+    <string name="backup_location">Backup location</string>
+    <string name="sync_webdav_title">WebDAV or Nextcloud</string>
+    <string name="sync_webdav_hint">Syncs through the Inkstead Sync folder on your server, every few minutes.</string>
+    <string name="sync_webdav_set_up">Set up</string>
+    <string name="sync_webdav_sign_in_again">Sign in again</string>
+    <string name="sync_webdav_turn_on">Sync through this server</string>
+    <string name="join_webdav_button">Continue with WebDAV or Nextcloud</string>
+    <string name="join_webdav_body">Sign in to the same server your other device syncs through. The library comes over once that device approves.</string>
+    <string name="join_webdav_confirm">Join through this server</string>
+</resources>

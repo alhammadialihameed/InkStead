@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Where backups go: the `Inkstead` folder on a WebDAV server, or a folder
+//! on the device (the app's iCloud Drive folder, a folder the person
+//! picked in Files or a provider's folder). Both hold the same files with
+//! the same names, so making, pruning and restoring backups is one code
+//! path.
+
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+
+use super::BACKUP_FOLDER;
+use super::webdav::Dav;
+use crate::error::{Error, IoContext, Result};
+use crate::util::write_atomic;
+
+pub(crate) enum Place {
+    /// The server's `Inkstead` folder.
+    Dav(Dav),
+    /// The folder itself: backups sit right in it.
+    Dir(PathBuf),
+}
+
+impl Place {
+    /// A folder on the device, which must not be empty.
+    pub(crate) fn dir(folder: &str) -> Result<Place> {
+        let folder = folder.trim();
+        if folder.is_empty() {
+            return Err(Error::InvalidArgument("no backup folder is chosen".into()));
+        }
+        Ok(Place::Dir(PathBuf::from(folder)))
+    }
+
+    fn dav_path(name: &str) -> String {
+        format!("{BACKUP_FOLDER}/{name}")
+    }
+
+    fn file(dir: &Path, name: &str) -> Result<PathBuf> {
+        let rel = Path::new(name);
+        if name.is_empty() || !rel.components().all(|c| matches!(c, Component::Normal(_))) {
+            return Err(Error::InvalidArgument(format!("not a backup: {name}")));
+        }
+        Ok(dir.join(rel))
+    }
+
+    /// Makes the folder when it isn't there.
+    pub(crate) async fn prepare(&self) -> Result<()> {
+        match self {
+            Place::Dav(dav) => dav.mkcol(BACKUP_FOLDER).await,
+            Place::Dir(dir) => fs::create_dir_all(dir).map_err(|e| unreachable_folder(dir, &e)),
+        }
+    }
+
+    /// The files in the folder, by name and size.
+    pub(crate) async fn list(&self) -> Result<Vec<(String, u64)>> {
+        match self {
+            Place::Dav(dav) => Ok(dav
+                .list(BACKUP_FOLDER)
+                .await?
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|e| !e.is_folder)
+                .map(|e| (e.name, e.size))
+                .collect()),
+            Place::Dir(dir) => {
+                let entries = match fs::read_dir(dir) {
+                    Ok(entries) => entries,
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+                    Err(e) => return Err(unreachable_folder(dir, &e)),
+                };
+                Ok(entries
+                    .flatten()
+                    .filter_map(|e| {
+                        let meta = e.metadata().ok()?;
+                        if !meta.is_file() {
+                            return None;
+                        }
+                        Some((e.file_name().to_str()?.to_owned(), meta.len()))
+                    })
+                    .collect())
+            }
+        }
+    }
+
+    pub(crate) async fn get(&self, name: &str) -> Result<Option<Vec<u8>>> {
+        match self {
+            Place::Dav(dav) => dav.get(&Self::dav_path(name)).await,
+            Place::Dir(dir) => {
+                let path = Self::file(dir, name)?;
+                match fs::read(&path) {
+                    Ok(bytes) => Ok(Some(bytes)),
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+                    Err(e) => Err(e).at(&path),
+                }
+            }
+        }
+    }
+
+    /// Copies the file `name` to `dest`; false when it isn't there.
+    pub(crate) async fn get_to_file(&self, name: &str, dest: &Path) -> Result<bool> {
+        match self {
+            Place::Dav(dav) => dav.get_to_file(&Self::dav_path(name), dest).await,
+            Place::Dir(dir) => {
+                let path = Self::file(dir, name)?;
+                if !path.is_file() {
+                    return Ok(false);
+                }
+                fs::copy(&path, dest).at(&path)?;
+                Ok(true)
+            }
+        }
+    }
+
+    pub(crate) async fn put(&self, name: &str, bytes: Vec<u8>) -> Result<()> {
+        match self {
+            Place::Dav(dav) => dav.put(&Self::dav_path(name), bytes).await,
+            Place::Dir(dir) => write_atomic(&Self::file(dir, name)?, &bytes),
+        }
+    }
+
+    /// Copies the local file `src` in as `name`. In a folder the copy is
+    /// written under a hidden name first, so a cloud provider never
+    /// uploads half a backup.
+    pub(crate) async fn put_file(&self, name: &str, src: &Path) -> Result<()> {
+        match self {
+            Place::Dav(dav) => dav.put_file(&Self::dav_path(name), src).await,
+            Place::Dir(dir) => {
+                let dest = Self::file(dir, name)?;
+                let part = dir.join(format!(".{name}.part"));
+                let result = fs::copy(src, &part)
+                    .map_err(|e| full_or(&part, e))
+                    .and_then(|_| fs::rename(&part, &dest).at(&dest));
+                if result.is_err() {
+                    let _ = fs::remove_file(&part);
+                }
+                result
+            }
+        }
+    }
+
+    pub(crate) async fn delete(&self, name: &str) -> Result<()> {
+        match self {
+            Place::Dav(dav) => dav.delete(&Self::dav_path(name)).await,
+            Place::Dir(dir) => {
+                let path = Self::file(dir, name)?;
+                match fs::remove_file(&path) {
+                    Ok(()) => Ok(()),
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                    Err(e) => Err(e).at(&path),
+                }
+            }
+        }
+    }
+}
+
+fn unreachable_folder(dir: &Path, e: &std::io::Error) -> Error {
+    Error::Sync(format!(
+        "The backup folder can't be reached ({}: {e}).",
+        dir.display()
+    ))
+}
+
+fn full_or(path: &Path, e: std::io::Error) -> Error {
+    if e.raw_os_error() == Some(28) {
+        Error::Sync("The backup folder is full.".into())
+    } else {
+        Error::Io {
+            path: path.to_owned(),
+            source: e,
+        }
+    }
+}

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- SYN-19: backups to a folder, Nextcloud Login Flow v2 and folder sync over WebDAV. -->
+<resources>
+    <string name="wd_other">Andere WebDAV</string>
+    <string name="wd_nextcloud_hint">Log in op de eigen pagina van je Nextcloud. Inkstead krijgt daar een app-wachtwoord voor alleen dit, dat je in de beveiligingsinstellingen van Nextcloud kunt intrekken.</string>
+    <string name="wd_nextcloud_server">Adres van je Nextcloud</string>
+    <string name="wd_nextcloud_sign_in">Inloggen met Nextcloud</string>
+    <string name="wd_nextcloud_waiting">Log in en geef toegang in de browser. Inkstead gaat verder zodra je dat gedaan hebt.</string>
+    <string name="wd_nextcloud_timed_out">Het inloggen duurde langer dan 20 minuten. Begin opnieuw.</string>
+    <string name="wd_failed">Inloggen lukte niet: %1$s</string>
+    <string name="wd_browser_failed">de browser ging niet open</string>
+    <string name="backup_folder_title">Back-up naar een map</string>
+    <string name="backup_folder_body">Een map op deze tablet, een USB-stick, of een map die een cloud-app aanbiedt. Back-ups komen er direct in.</string>
+    <string name="backup_folder_choose">Kies een map</string>
+    <string name="backup_folder_change">Kies een andere map</string>
+    <string name="backup_location">Back-uplocatie</string>
+    <string name="sync_webdav_title">WebDAV of Nextcloud</string>
+    <string name="sync_webdav_hint">Synchroniseert via de map Inkstead Sync op je server, om de paar minuten.</string>
+    <string name="sync_webdav_set_up">Instellen</string>
+    <string name="sync_webdav_sign_in_again">Opnieuw inloggen</string>
+    <string name="sync_webdav_turn_on">Via deze server synchroniseren</string>
+    <string name="join_webdav_button">Verder met WebDAV of Nextcloud</string>
+    <string name="join_webdav_body">Log in op dezelfde server waarmee je andere apparaat synchroniseert. De bibliotheek komt over zodra dat apparaat het goedkeurt.</string>
+    <string name="join_webdav_confirm">Via deze server aansluiten</string>
+</resources>

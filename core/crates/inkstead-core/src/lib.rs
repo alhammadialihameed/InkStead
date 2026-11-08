@@ -82,10 +82,14 @@ pub mod vault;
 pub mod whiteboard;
 pub mod workspace;
 
+pub use backup::nextcloud::{
+    NextcloudCredentials, NextcloudLogin, nextcloud_login_poll, nextcloud_login_start,
+};
 pub use backup::{
-    BackupEntry, BackupSchedule, BackupSettings, check_webdav_backup_password, list_webdav_backups,
-    restore_webdav_backup, restore_webdav_backup_with_password, set_webdav_chunk_for_test,
-    webdav_check,
+    BackupEntry, BackupMade, BackupSchedule, BackupSettings, back_up_closed_library,
+    backups_to_remove, check_folder_backup_password, check_webdav_backup_password,
+    list_folder_backups, list_webdav_backups, restore_folder_backup, restore_webdav_backup,
+    restore_webdav_backup_with_password, set_webdav_chunk_for_test, webdav_check,
 };
 pub use book::{BookFile, Direction, Layer, PageEntry};
 pub use cloudfolder::{CloudFolderStatus, conflict_copy_name};
@@ -114,6 +118,7 @@ pub use markdown::spans::{MdSpan, MdSpanKind};
 pub use mirror::{MirrorAction, MirrorStep, RemoteFile};
 pub use penbox::PenPreset;
 pub use sync::cloud::cloud_auth_start_for_join;
+pub use sync::cloud::davbox::set_webdav_poll_for_test;
 #[doc(hidden)]
 pub use sync::cloud::oauth::set_cloud_endpoints_for_test;
 pub use sync::transport::{
@@ -123,7 +128,7 @@ pub use sync::{
     DeviceInfo, JoinPending, PairingOffer, PairingRequest, SyncState, SyncStatus, is_pairing_word,
     recover_library, start_join,
 };
-pub use sync::{start_join_from_cloud, start_join_from_folder};
+pub use sync::{start_join_from_cloud, start_join_from_folder, start_join_from_webdav};
 pub use template::builtin_templates;
 pub use trash::TrashEntry;
 pub use tree::{ItemKind, LibraryItem, SortField, SortOrder};

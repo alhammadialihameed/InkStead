@@ -299,6 +299,16 @@ the core. With a server set up the page shows Back up now with the last backup t
   with `checkWebdavBackupPassword` before the library is switched, and restores with
   `restoreWebdavBackupWithPassword`. The stub takes its own password for encrypted notes or recovery code.
 
+SYN-19 follow-ups (November 2026):
+
+- The server card is `Settings/WebDavSignInForm.swift`: Nextcloud signs in through Login Flow v2
+  (`Core/WebDavTypes.swift`, `NextcloudSignIn`, which opens Nextcloud's page with `openURL` and polls every 3 s for
+  20 minutes), any other server with the three fields. The same form turns on folder sync over WebDAV
+  (`Sync/WebDavSync.swift`, in Change method) and joins through it.
+- "Back up to a folder": iCloud Drive (`<container>/Documents/Backups`) or a folder picked in Files, kept as a
+  bookmark and opened around each backup, listing and restore (`Settings/BackupFolder.swift`). A folder needs no app
+  password; the core refuses one inside the library.
+
 The format and the API are in `docs/formats/webdav-backup.md`.
 
 ## Working together (M8, SYN-24 to SYN-26)

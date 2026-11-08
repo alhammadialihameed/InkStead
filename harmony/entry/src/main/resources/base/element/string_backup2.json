@@ -1,0 +1,100 @@
+{
+  "string": [
+    {
+      "name": "wd_other",
+      "value": "Other WebDAV"
+    },
+    {
+      "name": "wd_nextcloud_hint",
+      "value": "Sign in on your Nextcloud's own page. Inkstead gets an app password just for this, which you can revoke in Nextcloud's security settings."
+    },
+    {
+      "name": "wd_nextcloud_server",
+      "value": "Nextcloud address"
+    },
+    {
+      "name": "wd_nextcloud_sign_in",
+      "value": "Sign in with Nextcloud"
+    },
+    {
+      "name": "wd_nextcloud_waiting",
+      "value": "Sign in and allow access in the browser. Inkstead carries on once you have."
+    },
+    {
+      "name": "wd_nextcloud_timed_out",
+      "value": "The sign-in took longer than 20 minutes. Start it again."
+    },
+    {
+      "name": "wd_failed",
+      "value": "Could not sign in: %s"
+    },
+    {
+      "name": "backup_folder_title",
+      "value": "Back up to a folder"
+    },
+    {
+      "name": "backup_folder_body",
+      "value": "A folder on this tablet, or one that Huawei Drive or another app keeps in its cloud."
+    },
+    {
+      "name": "backup_folder_choose",
+      "value": "Choose a folder"
+    },
+    {
+      "name": "backup_folder_change",
+      "value": "Choose another folder"
+    },
+    {
+      "name": "backup_location",
+      "value": "Backup location"
+    },
+    {
+      "name": "backup_folder_not_kept",
+      "value": "Inkstead can use this folder until it closes. Choose it again after that, or pick a folder of the tablet's own."
+    },
+    {
+      "name": "backup_folder_not_a_folder",
+      "value": "That is not a folder. Choose a folder."
+    },
+    {
+      "name": "backup_folder_failed",
+      "value": "The folder could not be used: %s"
+    },
+    {
+      "name": "backup_work_description",
+      "value": "Makes scheduled backups while the tablet charges"
+    },
+    {
+      "name": "sync_webdav_title",
+      "value": "WebDAV or Nextcloud"
+    },
+    {
+      "name": "sync_webdav_hint",
+      "value": "Syncs through the Inkstead Sync folder on your server, every few minutes."
+    },
+    {
+      "name": "sync_webdav_set_up",
+      "value": "Set up"
+    },
+    {
+      "name": "sync_webdav_sign_in_again",
+      "value": "Sign in again"
+    },
+    {
+      "name": "sync_webdav_turn_on",
+      "value": "Sync through this server"
+    },
+    {
+      "name": "join_webdav_button",
+      "value": "Continue with WebDAV or Nextcloud"
+    },
+    {
+      "name": "join_webdav_body",
+      "value": "Sign in to the same server your other device syncs through. The library comes over once that device approves."
+    },
+    {
+      "name": "join_webdav_confirm",
+      "value": "Join through this server"
+    }
+  ]
+}

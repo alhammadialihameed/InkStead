@@ -69,6 +69,26 @@ extension StubLibraryBackend {
         }
     }
 
+    /// A path with "readonly" in it is refused, so the error can be tried out.
+    func chooseBackupFolder(path: String, label: String) throws -> BackupConfig {
+        let folder = path.trimmingCharacters(in: .whitespaces)
+        guard !folder.isEmpty else { throw StubError.invalid("no backup folder is chosen") }
+        if folder.contains("readonly") {
+            throw StubError.invalid(L10n.tr("Inkstead can't write to this folder. Choose another one."))
+        }
+        return StubBackupState.shared.with { config, items in
+            if config.folder != folder || !config.url.isEmpty {
+                config.lastBackup = nil
+                config.lastError = ""
+            }
+            config.url = ""
+            config.user = ""
+            config.folder = folder
+            config.folderLabel = label
+            return config
+        }
+    }
+
     func disconnectBackup() throws {
         StubBackupState.shared.with { config, _ in config = BackupConfig() }
     }
@@ -114,7 +134,7 @@ extension StubLibraryBackend {
 
     func backUpNow(password: String) throws -> BackupItem {
         do {
-            try checkPassword(password)
+            if !backupConfig().isFolder { try checkPassword(password) }
         } catch {
             StubBackupState.shared.with { config, _ in config.lastError = error.userMessage }
             throw error
@@ -131,7 +151,7 @@ extension StubLibraryBackend {
     }
 
     func listBackups(password: String) throws -> [BackupItem] {
-        try checkPassword(password)
+        if !backupConfig().isFolder { try checkPassword(password) }
         return StubBackupState.shared.with { _, items in items.sorted { $0.created > $1.created } }
     }
 }

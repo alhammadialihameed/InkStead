@@ -5,7 +5,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { CloudAuthRequest, CloudProvider } from 'libinkstead_ohos.so';
 import { BuildConfig } from '../common/BuildConfig';
-import { cloudAuthForJoin, errorText, PendingJoin, startInkJoinFromCloud } from './CoreBridge';
+import { cloudAuthForJoin, errorText, PendingJoin, startInkJoinFromCloud, startInkJoinFromWebdav } from './CoreBridge';
 import { CLOUD_AUTH_VERSION_KEY, CloudOption, isOAuthRedirect, queryParam } from './LanModel';
 import { SyncCenter } from './SyncCenter';
 import { PLATFORM } from './SyncModel';
@@ -15,7 +15,8 @@ function bump(): void {
 }
 
 /**
- * Signing in to OneDrive, Dropbox or Google Drive (SYN-29). The core builds the URL (OAuth 2 with PKCE)
+ * Signing in to OneDrive, Dropbox or Google Drive (SYN-29), and turning on folder sync over
+ * WebDAV or Nextcloud (SYN-19), which shares the phases below without the browser step. The core builds the URL (OAuth 2 with PKCE)
  * and later exchanges the code and refreshes tokens itself; the app only opens the system
  * browser and passes the redirect back. The redirect URI (BuildConfig.OAUTH_REDIRECT_URI) is
  * routed to EntryAbility by module.json5, which calls handleUri.
@@ -51,6 +52,47 @@ export class CloudAuth {
   static join(context: common.UIAbilityContext, option: CloudOption, deviceName: string): void {
     const request = cloudAuthForJoin(option.provider, option.clientId, BuildConfig.OAUTH_REDIRECT_URI);
     CloudAuth.begin(context, 'join', option, request, deviceName);
+  }
+
+  /**
+   * Folder sync over WebDAV or Nextcloud (SYN-19) once the person signed in (the app password
+   * from Login Flow v2, or typed): no browser step, straight to 'finishing'.
+   */
+  static connectWebdav(url: string, user: string, password: string): void {
+    CloudAuth.startWebdav('connect', '');
+    const wasOn = SyncCenter.status().isOn();
+    SyncCenter.enableWebdavSync(url, user, password).then(() => {
+      CloudAuth.turnedSyncOn = !wasOn;
+      CloudAuth.phase = 'done';
+      bump();
+    }).catch((e: Error) => {
+      CloudAuth.fail(errorText(e));
+    });
+  }
+
+  /** On a new device: joins the library that syncs through this WebDAV folder. */
+  static joinWebdav(context: common.Context, url: string, user: string, password: string,
+    deviceName: string): void {
+    CloudAuth.startWebdav('join', deviceName);
+    startInkJoinFromWebdav(context, url, user, password, deviceName, PLATFORM).then((pending: PendingJoin) => {
+      CloudAuth.joining = pending;
+      CloudAuth.phase = 'joining';
+      bump();
+    }).catch((e: Error) => {
+      CloudAuth.fail(errorText(e));
+    });
+  }
+
+  private static startWebdav(mode: string, deviceName: string): void {
+    CloudAuth.mode = mode;
+    CloudAuth.provider = 'webdav';
+    CloudAuth.clientId = '';
+    CloudAuth.deviceName = deviceName;
+    CloudAuth.state = '';
+    CloudAuth.error = '';
+    CloudAuth.turnedSyncOn = false;
+    CloudAuth.phase = 'finishing';
+    bump();
   }
 
   /** The person gave up waiting for the browser. */

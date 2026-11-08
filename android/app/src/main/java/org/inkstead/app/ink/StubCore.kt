@@ -96,6 +96,27 @@ class StubCore(
         }
     }
 
+    /** Like [startJoinFromCloud], through a pretend WebDAV server that refuses "wrong". */
+    override fun startJoinFromWebDav(
+        url: String,
+        user: String,
+        password: String,
+        targetDir: String,
+        appDataDir: String,
+        deviceName: String,
+        platform: String,
+    ): PendingJoin {
+        require(deviceName.isNotBlank()) { "Give this device a name." }
+        if (password.isEmpty() || password == "wrong") throw IllegalStateException("sync: The server refused the user name or app password.")
+        return StubPendingJoin(StubSync.randomDigits(6), joinDelayMs) {
+            val sync = StubSync()
+            sync.enableWebDavSync(url, user, password, deviceName.trim(), platform)
+            val library = StubLibrary(sync)
+            synchronized(this) { libraries[targetDir] = library }
+            library
+        }
+    }
+
     @Synchronized
     private fun newSyncingLibrary(path: String, server: String, deviceName: String, platform: String): InkLibraryHandle {
         val library = StubLibrary()

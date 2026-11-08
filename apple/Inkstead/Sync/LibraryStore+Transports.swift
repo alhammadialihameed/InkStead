@@ -99,4 +99,35 @@ extension LibraryStore {
         }
         refreshSyncStatus()
     }
+
+    /// Folder sync over WebDAV or Nextcloud (SYN-19), or signing in again
+    /// with a new app password. Turns sync on when it was off.
+    func connectWebDav(_ credentials: WebDavCredentials) async -> SyncSetupResult {
+        guard let backend else { return .failed }
+        let wasOff = !syncInfo.isEnabled
+        let box = UncheckedSendable(backend)
+        do {
+            let code = try await Task.detached(priority: .userInitiated) {
+                _ = try box.value.enableWebDavSync(credentials)
+                return wasOff ? (try? box.value.recoveryCode()) : nil
+            }.value
+            await updateSyncStatus()
+            AppSettings.shared.attach(backend)
+            return .done(recoveryCode: code)
+        } catch {
+            errorMessage = error.userMessage
+            return .failed
+        }
+    }
+
+    /// Stops folder sync over WebDAV on this device; the folder stays.
+    func disconnectWebDav() {
+        guard let backend else { return }
+        do {
+            try backend.disableWebDavSync()
+        } catch {
+            errorMessage = error.userMessage
+        }
+        refreshSyncStatus()
+    }
 }

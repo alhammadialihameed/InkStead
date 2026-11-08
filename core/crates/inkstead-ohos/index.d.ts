@@ -159,6 +159,16 @@ export class InkLibrary {
   backUpNow(password: string): Promise<BackupEntry>;
   /** Backups on the server, newest first. */
   listBackups(password: string): Promise<BackupEntry[]>;
+
+  // SYN-19: backups to a folder, and folder sync over WebDAV or Nextcloud. Optional: older
+  // builds of the core and the stub may lack them.
+  /** Makes the folder at `folder` (a path) the backup place instead of a server. */
+  setBackupFolder?(folder: string, label: string): BackupSettings;
+  /** Starts folder sync over WebDAV or Nextcloud; again with a new app password to sign in again. */
+  enableWebdavSync?(url: string, user: string, password: string, deviceName: string,
+    platform: string): Promise<SyncStatus>;
+  /** The WebDAV folder this library syncs through, or null. */
+  webdavSyncAccount?(): WebDavAccount | null;
   /** The device waiting to be added (server, LAN or cloud), if any. */
   pairingRequest(): PairingRequest | null;
   answerPairing(accept: boolean): void;
@@ -539,8 +549,9 @@ export const noteProperties: (text: string) => NoteProperty[];
 // M2b part 2: sync without a server (LAN, SYN-09) and through the
 // person's own cloud folder (SYN-29).
 
-export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox' | 'onedrive' | 'icloud';
-export type CloudProvider = 'googledrive' | 'dropbox' | 'onedrive';
+export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox' | 'onedrive' | 'icloud' | 'webdav';
+/** 'webdav' is turned on with enableWebdavSync, not by signing in. */
+export type CloudProvider = 'googledrive' | 'dropbox' | 'onedrive' | 'webdav';
 
 export interface CloudAuthRequest {
   /** Open in the browser; the provider sends the person back to the redirect URI. */
@@ -2340,6 +2351,11 @@ export interface BackupSettings {
   lastError: string;
   /** Backups are encrypted with the password for encrypted notes. */
   encrypt: boolean;
+  /** The backup folder's path; empty when backups go to a server. Older cores leave it out. */
+  folder?: string;
+  /** The folder's name as the app shows it. */
+  folderLabel?: string;
+  folderDirect?: boolean;
 }
 
 export interface BackupEntry {
@@ -2379,6 +2395,48 @@ export const checkWebdavBackupPassword: (url: string, user: string, password: st
  */
 export const restoreWebdavBackupWithPassword: (url: string, user: string, password: string,
   name: string, backupPassword: string, targetDir: string) => Promise<string>;
+
+// SYN-19: Nextcloud Login Flow v2, backups to a folder, and joining through WebDAV.
+
+export interface NextcloudLogin {
+  /** Open in the browser; the person signs in there and grants access. */
+  loginUrl: string;
+  pollEndpoint: string;
+  pollToken: string;
+}
+
+export interface NextcloudCredentials {
+  server: string;
+  loginName: string;
+  /** A new app password just for Inkstead. */
+  appPassword: string;
+  /** The files folder over WebDAV, for connectWebdav and enableWebdavSync. */
+  webdavUrl: string;
+}
+
+export interface WebDavAccount {
+  url: string;
+  user: string;
+}
+
+/** Starts Login Flow v2 on the Nextcloud at any address of it. */
+export const nextcloudLoginStart: (server: string) => Promise<NextcloudLogin>;
+/** Resolves to null while the person is still signing in; poll every few seconds for up to 20 minutes. */
+export const nextcloudLoginPoll: (pollEndpoint: string, pollToken: string) => Promise<NextcloudCredentials | null>;
+/** Backups in a folder, newest first. */
+export const listFolderBackups: (folder: string) => Promise<BackupEntry[]>;
+/** Restores a backup from a folder as a new library; an empty backupPassword when it isn't encrypted. */
+export const restoreFolderBackup: (folder: string, name: string, backupPassword: string,
+  targetDir: string) => Promise<string>;
+export const checkFolderBackupPassword: (folder: string, name: string, backupPassword: string) => Promise<void>;
+/**
+ * For the WorkScheduler extension, which runs in its own process: makes the backup of the library
+ * at root when one is due, without opening the library. Resolves to null when none was due.
+ */
+export const backUpClosedLibrary: (root: string, appDataDir: string, password: string) => Promise<BackupEntry | null>;
+/** Joins a library through folder sync over WebDAV or Nextcloud, like startJoinFromCloud. */
+export const startJoinFromWebdav: (url: string, user: string, password: string, targetDir: string,
+  appDataDir: string, deviceName: string, platform: string) => Promise<JoinPending>;
 
 // --- M8 version history (ORG-12) ---
 export type VersionReason = 'first' | 'edited' | 'before-change' | 'restored' | 'external';
