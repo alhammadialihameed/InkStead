@@ -13,6 +13,9 @@ enum Tok {
     Num(f64),
     /// A variable or constant name.
     Ident(String),
+    /// A name declared on a live math page (AUD-21): always a variable,
+    /// also when it is a word (`ISO`) or spells a constant (`e`).
+    Name(String),
     Func(Func),
     Plus,
     Minus,
@@ -38,7 +41,7 @@ enum Tok {
 fn describe(t: &Tok) -> String {
     match t {
         Tok::Num(v) => super::plain_number(*v),
-        Tok::Ident(s) => s.clone(),
+        Tok::Ident(s) | Tok::Name(s) => s.clone(),
         Tok::Func(f) => f.name().to_owned(),
         Tok::Plus => "+".into(),
         Tok::Minus => "−".into(),
@@ -168,11 +171,46 @@ fn command_token(name: &str) -> Result<Option<Tok>, MathError> {
     }))
 }
 
+/// Names declared on the page (AUD-21), which a run of letters is read
+/// as before splitting it into single letters.
+#[derive(Default)]
+pub(crate) struct Known<'a> {
+    /// Names without a subscript (`ISO`, `rate`, `e`).
+    pub words: Vec<&'a str>,
+    /// Every declared name, with subscripts (`t_1`).
+    pub all: Option<&'a std::collections::BTreeSet<String>>,
+}
+
+impl Known<'_> {
+    fn has(&self, name: &str) -> bool {
+        self.all.is_some_and(|a| a.contains(name))
+    }
+}
+
 /// Splits a run of letters into function names, constants, Greek letter
-/// names and single-letter variables.
-fn letters(run: &str, out: &mut Vec<Tok>) {
+/// names and single-letter variables. A declared name wins over a
+/// function name that is not longer.
+fn letters(run: &str, out: &mut Vec<Tok>, known: &Known) {
     let mut rest = run;
     'outer: while !rest.is_empty() {
+        let word = known
+            .words
+            .iter()
+            .filter(|w| rest.starts_with(**w))
+            .max_by_key(|w| w.len());
+        if let Some(word) = word {
+            let func = Func::NAMES
+                .iter()
+                .filter(|(n, _)| rest.starts_with(n))
+                .map(|(n, _)| n.len())
+                .max()
+                .unwrap_or(0);
+            if word.len() >= func {
+                out.push(Tok::Name((*word).to_owned()));
+                rest = &rest[word.len()..];
+                continue 'outer;
+            }
+        }
         for (name, f) in Func::NAMES {
             if rest.starts_with(name) {
                 out.push(Tok::Func(*f));
@@ -205,7 +243,15 @@ fn is_letter(c: char) -> bool {
     c.is_ascii_alphabetic() || c == 'π' || greek_name(c).is_some()
 }
 
-fn tokenize(src: &str, decimal_comma: bool) -> Result<Vec<Tok>, MathError> {
+/// `₁` as `1`.
+fn subscript_digit(c: char) -> Option<char> {
+    match c {
+        '\u{2080}'..='\u{2089}' => char::from_digit(c as u32 - 0x2080, 10),
+        _ => None,
+    }
+}
+
+fn tokenize(src: &str, decimal_comma: bool, known: &Known) -> Result<Vec<Tok>, MathError> {
     let chars: Vec<char> = src.chars().collect();
     let mut out: Vec<Tok> = Vec::new();
     let mut i = 0;
@@ -255,7 +301,7 @@ fn tokenize(src: &str, decimal_comma: bool) -> Result<Vec<Tok>, MathError> {
             }
             out.push(Tok::Caret);
             out.push(Tok::LParen);
-            out.extend(tokenize(&text, false)?);
+            out.extend(tokenize(&text, false, &Known::default())?);
             out.push(Tok::RParen);
             continue;
         }
@@ -295,7 +341,7 @@ fn tokenize(src: &str, decimal_comma: bool) -> Result<Vec<Tok>, MathError> {
                     let inner = inner.trim();
                     match Func::NAMES.iter().find(|(n, _)| *n == inner) {
                         Some((_, f)) => out.push(Tok::Func(*f)),
-                        None => letters(inner, &mut out),
+                        None => letters(inner, &mut out, known),
                     }
                     i = end + 1;
                 }
@@ -316,21 +362,59 @@ fn tokenize(src: &str, decimal_comma: bool) -> Result<Vec<Tok>, MathError> {
                 i += 1;
             }
             let run: String = chars[start..i].iter().collect();
-            letters(&run, &mut out);
+            letters(&run, &mut out, known);
+            // t₁ is t_1; so is t1 when t_1 is declared on the page.
+            let digits = |from: usize, f: fn(char) -> Option<char>| -> String {
+                chars[from..].iter().map_while(|c| f(*c)).collect()
+            };
+            if let Some(Tok::Ident(name) | Tok::Name(name)) = out.last_mut() {
+                let sub = digits(i, subscript_digit);
+                let plain = digits(i, |c| c.is_ascii_digit().then_some(c));
+                if !sub.is_empty() {
+                    name.push('_');
+                    name.push_str(&sub);
+                    i += sub.chars().count();
+                    continue;
+                }
+                if !plain.is_empty() && known.has(&format!("{name}_{plain}")) {
+                    name.push('_');
+                    name.push_str(&plain);
+                    i += plain.len();
+                    continue;
+                }
+            }
             // A subscript on a variable is part of its name: x_1, x_{12}.
-            if chars.get(i) == Some(&'_') && matches!(out.last(), Some(Tok::Ident(_))) {
+            if chars.get(i) == Some(&'_')
+                && matches!(out.last(), Some(Tok::Ident(_) | Tok::Name(_)))
+            {
                 let sub: Option<(String, usize)> = match chars.get(i + 1) {
                     Some('{') => chars[i + 2..]
                         .iter()
                         .position(|c| *c == '}')
                         .map(|p| (chars[i + 2..i + 2 + p].iter().collect(), i + 3 + p)),
-                    Some(c) if c.is_alphanumeric() => Some((c.to_string(), i + 2)),
+                    Some(c) if c.is_alphanumeric() => {
+                        // t_12 is t_{12} when that name is declared.
+                        let run: String = chars[i + 1..]
+                            .iter()
+                            .take_while(|c| c.is_alphanumeric())
+                            .collect();
+                        let whole = match out.last() {
+                            Some(Tok::Ident(n) | Tok::Name(n)) => known.has(&format!("{n}_{run}")),
+                            _ => false,
+                        };
+                        if whole {
+                            let next = i + 1 + run.chars().count();
+                            Some((run, next))
+                        } else {
+                            Some((c.to_string(), i + 2))
+                        }
+                    }
                     _ => None,
                 };
                 if let Some((sub, next)) = sub
                     && !sub.is_empty()
                     && sub.chars().all(char::is_alphanumeric)
-                    && let Some(Tok::Ident(name)) = out.last_mut()
+                    && let Some(Tok::Ident(name) | Tok::Name(name)) = out.last_mut()
                 {
                     name.push('_');
                     name.push_str(&sub);
@@ -450,7 +534,14 @@ impl Parser {
     /// sign.
     fn implicit_next(&self) -> bool {
         match self.peek() {
-            Some(Tok::Ident(_) | Tok::Func(_) | Tok::LParen | Tok::LBrace | Tok::LBracket)
+            Some(
+                Tok::Ident(_)
+                | Tok::Name(_)
+                | Tok::Func(_)
+                | Tok::LParen
+                | Tok::LBrace
+                | Tok::LBracket,
+            )
             | Some(Tok::Frac | Tok::Sqrt) => true,
             Some(Tok::Bar) => self.abs_depth == 0,
             _ => false,
@@ -588,6 +679,10 @@ impl Parser {
                     _ => Expr::Var(name),
                 }
             }
+            Some(Tok::Name(name)) => {
+                self.pos += 1;
+                Expr::Var(name)
+            }
             Some(Tok::Func(f)) => {
                 self.pos += 1;
                 self.function(f)?
@@ -683,7 +778,25 @@ fn parse_tokens(toks: Vec<Tok>) -> Result<Equation, MathError> {
 /// Parses a formula with at most one `=`. `decimal_comma` reads `3,5` as
 /// three and a half.
 pub fn parse_equation(src: &str, decimal_comma: bool) -> Result<Equation, MathError> {
-    parse_tokens(tokenize(src, decimal_comma)?)
+    parse_tokens(tokenize(src, decimal_comma, &Known::default())?)
+}
+
+/// Parses a formula on a live math page, where the declared `names` are
+/// read as whole names (AUD-21).
+pub(crate) fn parse_equation_known(
+    src: &str,
+    decimal_comma: bool,
+    names: &std::collections::BTreeSet<String>,
+) -> Result<Equation, MathError> {
+    let known = Known {
+        words: names
+            .iter()
+            .filter(|n| !n.contains('_'))
+            .map(String::as_str)
+            .collect(),
+        all: Some(names),
+    };
+    parse_tokens(tokenize(src, decimal_comma, &known)?)
 }
 
 /// Parses an expression without `=`.

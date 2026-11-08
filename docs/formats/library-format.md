@@ -211,6 +211,8 @@ Top level:
 
 M5 adds `audioReplay` (object): the stroke replay setting during playback (AUD-03), see [audio-format.md](audio-format.md#in-the-notebook-document). It is a key of `meta` in the CRDT document.
 
+M10 adds `liveMath` (boolean, live math on the page, AUD-21) in two places: on a page ("This page") and at the top level ("Notebook"). A page without its own value follows the notebook; `false` on a page keeps it off while the notebook is on. Each page keeps its own variables (Q-AUD-12). Answers are not stored anywhere: every device works them out from the page's `.text.json`, and the page's SVG preview shows them as text. In the CRDT document `liveMath` is a key of the page's map and of `meta`.
+
 In the notebook's CRDT document, `outline` is a map of item id to a nested map, layers keep `deletedAt` and `hiddenOn` as their own keys, pages keep `locked` and `plannerDate` as their own keys, and `view` and `planner` are keys of `meta`. Two devices can rename and move the same item or layer at once; a delete beats a concurrent rename (a deleted layer keeps the new name and its content, ready to restore).
 
 ### Assets

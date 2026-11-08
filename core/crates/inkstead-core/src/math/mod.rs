@@ -17,6 +17,7 @@
 //! recognizer instead (see [`recognize`]).
 
 pub mod graph;
+pub mod live;
 mod parse;
 pub mod recognize;
 mod solve;

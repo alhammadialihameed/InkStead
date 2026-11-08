@@ -2125,6 +2125,82 @@ export const graphSeriesPatch: (objectJson: string, exprs: string[], settings: M
 export const graphParameters: (exprs: string[], settings: MathSettings) => string[];
 // --- end M5 search and math ---
 
+// --- M10 live math (AUD-21) ---
+// The page menu's "Live math" switch and the answers of an open page. The core reads the page's
+// recognized lines (.text.json, corrections applied); the app draws answers, highlights, the flash
+// and the toast. Answers are never strokes; they also go into the page's SVG export.
+
+/** Where to draw a highlight. bbox: [x0, y0, x1, y1] in pt. */
+export interface LiveMathSpan {
+  bbox: number[];
+  strokes: string[];
+}
+
+/** status: ok, missing ("?"), loop ("Loop"), undefined ("Undefined") or syntax ("?"). */
+export interface LiveMathLine {
+  /** Index among the page's recognized lines. */
+  line: number;
+  text: string;
+  bbox: number[];
+  strokes: string[];
+  /** The variable the line declares. */
+  name?: string | null;
+  /** Where that name is written, for the accent-tint highlight. */
+  nameSpan?: LiveMathSpan | null;
+  /** Ends in "=": the answer is written after it. */
+  showsAnswer: boolean;
+  status: string;
+  value?: number | null;
+  /** What to write after the "="; empty for a declaration that worked. */
+  answer: string;
+  /** [x, y] in pt; the line's height is the answer's height. */
+  answerAt: number[];
+  /** Names the page does not declare ("w isn't on this page"). */
+  missing: string[];
+  /** Lines that depend on each other, for "Loop". */
+  loopLines: number[];
+  /** Other lines declaring the same name; mark both, the lowest wins. */
+  duplicates: number[];
+  /** False for a declaration that a lower one replaces. */
+  active: boolean;
+  /** For the answer card: names used, LaTeX, the line with values filled in. */
+  uses: string[];
+  latex: string;
+  filled: string;
+  /** Why it cannot be read (English), for syntax. */
+  detail: string;
+}
+
+export interface LiveMathVariable {
+  name: string;
+  line: number;
+  value?: number | null;
+}
+
+export interface LiveMathPage {
+  on: boolean;
+  lines: LiveMathLine[];
+  variables: LiveMathVariable[];
+  /** Names written anew since the last call ("p changed"). */
+  changed: string[];
+  /** Lines whose answer changed with them ("3 answers updated"). */
+  updated: number[];
+}
+
+export interface InkNotebook {
+  /** 'off' | 'page' | 'notebook', as the page menu shows it. */
+  liveMathMode(pageId: string): string;
+  /** 'page' turns it on for this page, 'notebook' for every page without its own value, 'off'
+   *  turns off what is on. */
+  setLiveMathMode(pageId: string, mode: string): void;
+}
+
+export interface InkPage {
+  /** After recognition, a correction or a change of the switch. */
+  liveMath(settings: MathSettings): LiveMathPage;
+}
+// --- end M10 live math ---
+
 // --- M5 speech ---
 // Voice notes (AUD-07), transcription on the device (AUD-08), speech models (AUD-09), speakers
 // (AUD-10) and transcripts (AUD-11). Recordings are named by their library path:

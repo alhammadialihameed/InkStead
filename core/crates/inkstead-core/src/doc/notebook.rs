@@ -968,7 +968,7 @@ fn read_layer_m4<T: yrs::ReadTxn>(
 }
 
 /// Page fields with their own keys since M4.
-const PAGE_M4: [&str; 2] = ["locked", "plannerDate"];
+const PAGE_M4: [&str; 3] = ["locked", "plannerDate", crate::math::live::KEY];
 
 fn read_page_m4<T: yrs::ReadTxn>(
     m: &MapRef,
@@ -989,7 +989,12 @@ fn import_top_level(
     txn: &mut TransactionMut,
     extra: &mut serde_json::Map<String, serde_json::Value>,
 ) {
-    for key in ["view", "planner", crate::audio::store::REPLAY_KEY] {
+    for key in [
+        "view",
+        "planner",
+        crate::audio::store::REPLAY_KEY,
+        crate::math::live::KEY,
+    ] {
         match extra.remove(key) {
             Some(v) => {
                 meta.insert(txn, key, crate::util::json_to_any(&v));
@@ -1027,7 +1032,12 @@ fn read_top_level<T: yrs::ReadTxn>(
     txn: &T,
     extra: &mut serde_json::Map<String, serde_json::Value>,
 ) {
-    for key in ["view", "planner", crate::audio::store::REPLAY_KEY] {
+    for key in [
+        "view",
+        "planner",
+        crate::audio::store::REPLAY_KEY,
+        crate::math::live::KEY,
+    ] {
         if let Some(any) = get_any(meta, txn, key) {
             extra.insert(key.into(), any_to_json(&any));
         }

@@ -24,7 +24,7 @@ pub struct MathSettings {
 }
 
 impl MathSettings {
-    fn core(&self) -> math::MathSettings {
+    pub(crate) fn core(&self) -> math::MathSettings {
         math::MathSettings {
             decimals: self.decimals,
             degrees: self.degrees,
