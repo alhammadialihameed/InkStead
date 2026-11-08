@@ -247,6 +247,14 @@ interface SpeechLibrary {
     fun deleteSpeakerModel(id: String) {}
     val speakerLabelsAvailable: Boolean get() = false
 
+    // The on-device math model (AUD-18), kind "math" in the same list. Downloads report through
+    // speechModelDownload.
+    fun mathModels(): List<SpeakerModel> = emptyList()
+
+    /** Blocking. */
+    fun downloadMathModel(id: String, baseUrl: String?): Unit = throw UnsupportedOperationException("Math models are not part of this build")
+    fun deleteMathModel(id: String) {}
+
     // Live transcript while recording (AUD-08 step 8).
     /** Returns the speech model it uses; throws without one. */
     fun startLiveTranscript(lang: String, rate: Int): String = throw UnsupportedOperationException("No live transcript in this build")

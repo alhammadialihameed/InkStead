@@ -363,6 +363,23 @@ extension CoreLibraryBackend: SpeechLibraryBackend {
         library.speakerLabelsAvailable()
     }
 
+    func mathModels() -> [InkSpeakerModel] {
+        library.mathModels().map {
+            InkSpeakerModel(
+                id: $0.id, available: $0.available, installed: $0.installed, downloadBytes: $0.downloadBytes,
+                version: $0.version, newerVersion: $0.newerVersion, license: $0.license
+            )
+        }
+    }
+
+    func downloadMathModel(id: String, baseURL: String?) throws {
+        try library.downloadMathModel(id: id, baseUrl: baseURL)
+    }
+
+    func deleteMathModel(id: String) throws {
+        try library.deleteMathModel(id: id)
+    }
+
     func startLiveTranscript(lang: String, rate: UInt32) throws -> String {
         try library.startLiveTranscript(lang: lang, rate: rate)
     }

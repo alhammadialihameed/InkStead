@@ -99,9 +99,9 @@ private fun FfiSearchResults.toApp() = SourceResults(
 
 /**
  * The M5 math and graphs of the bindings (AUD-18, AUD-19) adapted to [MathSupport]. [recognize]
- * hands the handwriting recognizer (ML Kit, Play build only) to the core, which reads the strokes
- * as text and turns the words into a formula, as Vision does on the iPad. Without a recognizer
- * (the F-Droid build) it returns null.
+ * uses the core's math model when it is downloaded (every build, F-Droid too); otherwise it hands
+ * the handwriting recognizer (ML Kit, Play build only) to the core, which reads the strokes as text
+ * and turns the words into a formula, as Vision does on the iPad. With neither it returns null.
  */
 object NativeMath : MathSupport {
     override val hasMathModel: Boolean get() = mathEngineAvailable()
@@ -168,11 +168,16 @@ object NativeMath : MathSupport {
 
     override fun parameters(exprs: List<String>, settings: MathSettings): List<String> = graphParameters(exprs, settings.ffi())
 
-    override val canRecognize: Boolean get() = HandwritingReaders.platform != null
+    /** With ML Kit (Play build), or with the downloaded math model (every build, F-Droid too). */
+    override val canRecognize: Boolean get() = HandwritingReaders.platform != null || mathEngineAvailable()
 
     override fun recognize(page: InkPageHandle, ids: List<String>, settings: MathSettings): MathRecognition? {
-        val reader = HandwritingReaders.platform ?: return null
         val inkPage = (page as? NativePage)?.page ?: return null
+        // The core's math model reads the strokes itself when it is installed.
+        inkPage.recognizeMathWithModel(ids, settings.ffi())?.let { r ->
+            return MathRecognition(r.candidates.map { MathCandidate(it.latex, it.conf) }, r.engine, r.fromText)
+        }
+        val reader = HandwritingReaders.platform ?: return null
         val r = inkPage.recognizeMath(ids, ReaderAdapter(reader), recognizeSettings(), settings.ffi())
         return MathRecognition(r.candidates.map { MathCandidate(it.latex, it.conf) }, r.engine, r.fromText)
     }

@@ -95,6 +95,28 @@ export function selectionDragData(fragment: string, svg: string, cacheDir: strin
   return data;
 }
 
+/**
+ * The drag data of an image embedded in a note (M9): a copy of the file in `cacheDir`, as an image
+ * record other apps can read, and a page or note on the other side takes as any dropped image.
+ */
+export function imageDragData(path: string, cacheDir: string): unifiedDataChannel.UnifiedData | undefined {
+  try {
+    const dir = `${cacheDir}/drag`;
+    if (!fs.accessSync(dir)) {
+      fs.mkdirSync(dir);
+    }
+    const name = path.substring(path.lastIndexOf('/') + 1);
+    const copy = `${dir}/${name}`;
+    fs.copyFileSync(path, copy);
+    const img = new unifiedDataChannel.Image();
+    img.imageUri = fileUri.getUriFromPath(copy);
+    return new unifiedDataChannel.UnifiedData(img);
+  } catch (e) {
+    hilog.warn(0x0000, 'Inkstead', 'image drag failed');
+    return undefined;
+  }
+}
+
 function recordText(r: unifiedDataChannel.UnifiedRecord): string {
   if (r instanceof unifiedDataChannel.PlainText) {
     const t = (r as unifiedDataChannel.PlainText).textContent;

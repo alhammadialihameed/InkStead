@@ -286,6 +286,31 @@ pub struct MdSpan {
     pub level: u32,
 }
 
+/// An image embedded in a note; `start` and `end` in UTF-16 code units.
+#[napi(object)]
+pub struct ImageEmbed {
+    pub target: String,
+    pub start: u32,
+    pub end: u32,
+}
+
+/// The image embed the caret at `offset` is on, for dragging the image out
+/// of the note (M9).
+#[napi]
+pub fn image_embed_at(text: String, offset: u32) -> Option<ImageEmbed> {
+    inkstead_core::markdown::embeds::image_embed_at(&text, offset).map(|e| ImageEmbed {
+        target: e.target,
+        start: e.start,
+        end: e.end,
+    })
+}
+
+/// The MIME type of an image file by its name, or null.
+#[napi]
+pub fn image_mime_type(name: String) -> Option<String> {
+    inkstead_core::markdown::embeds::image_mime_type(&name).map(str::to_owned)
+}
+
 #[napi]
 pub fn markdown_spans(text: String) -> Vec<MdSpan> {
     core::markdown_spans(&text)

@@ -20,11 +20,10 @@ falls into three groups:
 - **Real devices**: pen latency and the 1 second sync target, two tablets on one note, HarmonyOS on any device,
   phones, an e-ink tablet, a Mac, VoiceOver and TalkBack spoken through, crash reports and motion on devices.
 - **Code still to write before 1.0**: app lock's hidden
-  titles with the real core; dragging an image out of a note; saying the tool on iPad and HarmonyOS, "New content
-  from <device>" and the large toolbar label (accessibility); a math model on the device; server storage
-  (sync); headings from
-  handwriting, notebook settings and paper options (editor); the prototype settings the apps lack (pressure
-  curve, Sync Plus, automatic backup); the recent shelf and HarmonyOS tabs animations; folder sync over WebDAV,
+  titles with the real core; saying the tool on iPad and HarmonyOS, "New content
+  from <device>" and the large toolbar label (accessibility); server storage (sync); headings from
+  handwriting, notebook settings and paper options (editor); the prototype settings the apps lack (Sync Plus,
+  automatic backup); the recent shelf and HarmonyOS tabs animations; folder sync over WebDAV,
   Nextcloud Login Flow v2 and background backups on HarmonyOS.
 
 After that come the beta, M10 (fill, finger modifiers, live math; built and tested on all three apps, left: the device checks under
@@ -117,9 +116,13 @@ Comes early because everything after it has to fit the sync model.
   tested against a real model of the catalog. llama.cpp is built into the iPad, Android and HarmonyOS apps and runs
   downloaded models for answers and for search by meaning, but the signed model list has no language or embedding
   models yet; until a model is installed Q&A finds passages by keyword only.
-- [x] Math recognition and graphing. Formulas, solving and graphs work on iPad and Android. Handwriting is read as
-  text by the platform recognizer (Vision on iPad, ML Kit in the Android Play build) and turned into a formula;
-  there is no math model on the device yet, and the F-Droid build can't read handwriting as a formula.
+- [x] Math recognition and graphing. Formulas, solving and graphs work on iPad and Android. With the math model
+  (pix2text-mfr 1.5, MIT, about 120 MB, run in the core with tract) a lassoed formula is read as LaTeX on the device,
+  fractions and roots included, on all three apps and in the F-Droid build too; it is downloaded from the signed
+  model list as kind `math` under Audio and AI › Handwritten math. Without it, handwriting is read as text by the
+  platform recognizer (Vision on iPad, ML Kit in the Android Play build, Core Vision Kit on HarmonyOS) and turned
+  into a formula. Tested with a test model list and the real model on the development Mac (`1+2=3`, `2x+5=4` and
+  `\frac{3}{4}` read exactly, 0.1 to 0.3 s each).
 
 HarmonyOS builds M5 and passes its tests, but hasn't run on a device: the phone and tablet emulator images are only
 offered in mainland China. It can't decode audio, so transcripts reach it only through sync, and its transcript
@@ -229,15 +232,16 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
 
 ## M9: Polish for 1.0
 
-- [ ] Two notes side by side, tabs, picture-in-picture. Notes, notebooks and documents open as tabs over the library;
+- [x] Two notes side by side, tabs, picture-in-picture. Notes, notebooks and documents open as tabs over the library;
   two tabs sit side by side with a divider to drag, one floats in a window over the others, and lasso selections,
   text and images can be dragged from one side to the other. The core keeps each device's tabs in its private cache
   (they follow renames and moves, and come back after a restart). A tab or an item also opens in a window of its
   own on all three platforms; on iPad and HarmonyOS each window keeps its own tabs in the core, the windows come
   back after a restart, and edits in one window show at once in the others. Clicked through on an iPad simulator
   (two and three windows side by side) and an Android tablet emulator; HarmonyOS builds and passes its tests but
-  has not run on a device. Still to do: dragging an image out of a note, and checking drag and drop with a real
-  pen.
+  has not run on a device. An image embedded in a note drags out as the image file, to the other side (a page makes
+  it an image object, a note embeds a copy) and to other apps: on iPad by dragging the embed, on Android and
+  HarmonyOS with the "Drag image" chip of the formatting bar while the caret is on it; unit tests on all three.
 - [x] Custom toolbar, eye comfort mode, e-ink mode. On all three platforms: each device picks its own tools, their
   order (drag) and the toolbar's place (top, left, right or floating), with "More tools" always there and a way back
   to the default; eye comfort lays a warm tint with less blue light over the app, with a strength and an optional
@@ -349,7 +353,10 @@ Code:
 - [x] Office import on Android and HarmonyOS
 - [x] OneNote `.one` and `.onepkg` import
 - [x] Second window on iPad and HarmonyOS
-- [x] Math from handwriting on Android (Play build only)
+- [x] Math from handwriting on Android (ML Kit in the Play build; with the math model in every build, F-Droid too)
+- [x] Pressure curve (PEN-03): Light, Default and Firm under Pen and handwriting › Pressure on all three apps, as the
+  prototype shows; the core owns the curve (also a custom bezier) and applies it as samples come in, so it changes
+  new strokes only
 - [x] Local model (llama.cpp) and embeddings for Q&A: llama.cpp is built from source into the iPad (Metal), Android
   (Play and F-Droid) and HarmonyOS cores, "Local model" becomes available once a model is installed, and
   whisper.cpp can share its ggml
@@ -391,8 +398,9 @@ Accounts and keys:
   `org.inkstead.app:/onenote`, see [note-app-import.md](docs/formats/note-app-import.md)), and an import from a
   real OneNote account with typed, handwritten and mixed pages; a real Noteful and StarNote PDF export and backup
 - [ ] AppGallery account and the `FILE_ACCESS_PERSIST` permission
-- [ ] Signed model list (speech, language `llm`, embedding `embed` and speaker `speaker` models) and
-  `INKSTEAD_MODEL_MANIFEST_KEY`
+- [ ] Signed model list (speech, language `llm`, embedding `embed`, speaker `speaker` and math `math` models) and
+  `INKSTEAD_MODEL_MANIFEST_KEY`; the math model zip comes from `tools/models/pack-math-model.sh`, and
+  `tools/models/` signs a list (a test list and test seed are there for trying downloads)
 - [ ] GlitchTip crash server in the EU (90 days, no IP addresses) and its DSN as `INKSTEAD_CRASH_DSN` in release builds;
   upload a release's symbols with `tools/symbols/upload.sh` and check that it symbolicates iPad, Android
   (native and R8) and HarmonyOS reports by their `debug_meta` by itself
@@ -408,6 +416,9 @@ Devices:
   screens (fill, live math, the answer card) on a HarmonyOS device
 - [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
   the card's process), and a hypium UI test of safe mode there
+- [ ] The pressure curve with a real pen, and dragging an image out of a note and the lasso between two sides with a
+  real pen (iPad, Android, HarmonyOS)
+- [ ] Math model on the reference tablets: under 1 second for 20 symbols, and the 300-formula test set (AUD-18)
 - [ ] VoiceOver and TalkBack
 - [ ] E-ink tablet
 - [ ] Motion on devices: Reduce Motion on an iPad, "Remove animations" on an Android tablet, the animation scale
@@ -460,7 +471,7 @@ Steps:
   filters, saved views and reminders (flow 9), scanning and the background search queue (flow 10), and in round 19
   the core's flashcard star, dates and Correct on handwritten tasks, "Add the Welcome notebook again", your own PDF
   outline and inserted pages, underline and strikethrough, and "Last change from …". Left: the settings the
-  prototype shows that the apps do not have yet (pressure curve, Sync Plus, automatic backup), server storage
+  prototype shows that the apps do not have yet (Sync Plus, automatic backup), server storage
   (flow 7), import options and OneNote sign-in (flow 1), headings from handwriting, notebook
   settings and paper options (flow 2), the cameras themselves (flow 10), and the HarmonyOS screens on a device
   (see "Still open" in the [platform check](design/platform-check.md))

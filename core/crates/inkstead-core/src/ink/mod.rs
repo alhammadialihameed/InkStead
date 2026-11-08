@@ -10,6 +10,7 @@ pub mod geometry;
 pub mod inkj;
 pub mod modifier;
 pub mod points;
+pub mod pressure;
 pub mod svg;
 
 use std::fmt;

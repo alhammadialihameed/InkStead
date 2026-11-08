@@ -4,15 +4,26 @@ import { textRecognition } from '@kit.CoreVisionKit';
 import { image } from '@kit.ImageKit';
 import { InkPage, MathRecognition, MathWord, Rect, RecognizerWord, RecognizeSettings, TextRecognition } from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
-import { mathFromWords } from './MathModel';
+import { MathPrefs, mathFromWords } from './MathModel';
 
-// "Math" on a lasso selection (AUD-18). The core has no math model yet, so the core draws the
-// strokes into a gray picture, Core Vision Kit reads its lines, and the core turns the words into
-// LaTeX candidates. Undefined when there is nothing to read or the kit is not available.
+// "Math" on a lasso selection (AUD-18). With the math model downloaded the core reads the strokes
+// itself, fractions and roots included. Without it the core draws the strokes into a gray picture,
+// Core Vision Kit reads its lines, and the core turns the words into LaTeX candidates. Undefined
+// when there is nothing to read or the kit is not available.
 
 const ENGINE_ID = 'harmony-vision';
 
 export async function readFormula(page: InkPage, ids: string[]): Promise<MathRecognition | undefined> {
+  if (typeof page.recognizeMathWithModel === 'function') {
+    try {
+      const own = await page.recognizeMathWithModel(ids, MathPrefs.settings());
+      if (own !== null && own !== undefined) {
+        return own;
+      }
+    } catch (e) {
+      // The model did not load: read the handwriting as text instead.
+    }
+  }
   const tag = AppSettings.languageTag();
   const langs: string[] = tag.startsWith('en') ? [tag] : [tag, 'en'];
   const settings: RecognizeSettings = { langs: langs, ignoreMarks: true };

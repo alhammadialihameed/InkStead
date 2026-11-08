@@ -10,6 +10,7 @@ import { EINK_COLOR_MODE, PAPER_COLOR_MODE } from '../design/Theme';
 import { InkMotion } from '../design/Motion';
 import { DisplayRemote, DisplaySettings } from './DisplaySettings';
 import { AppKeys } from './Breakpoints';
+import { PenPressure } from './PenPressure';
 import {
   cleanTapTimeout, cleanTextScale, DEFAULT_TAP_TIMEOUT, DEFAULT_TEXT_SCALE, isStartupChoice, parseReminderTime,
   StartupChoice, syncedBool, TapAction
@@ -475,6 +476,7 @@ export class AppSettings {
       case 'pen':
         DeviceSettings.setFingerDrawing('auto');
         DeviceSettings.setWritingHand('');
+        PenPressure.set('default');
         CanvasPrefs.clear();
         return true;
       case 'gestures':

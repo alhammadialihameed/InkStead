@@ -1419,6 +1419,23 @@
         }
       }
     },
+    "Handwritten math" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handgeschreven wiskunde"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرياضيات المكتوبة بخط اليد"
+          }
+        }
+      }
+    },
     "Hold the microphone to record a voice note. It is transcribed on this device; nothing leaves it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1925,6 +1942,23 @@
         }
       }
     },
+    "Math model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiskundemodel"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نموذج الرياضيات"
+          }
+        }
+      }
+    },
     "Me" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2243,6 +2277,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geen download. Minder talen en geen zekerheid per woord."
+          }
+        }
+      }
+    },
+    "No math model is in the model list yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er staat nog geen wiskundemodel in de modellijst."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد نموذج رياضيات في قائمة النماذج بعد."
           }
         }
       }
@@ -2703,6 +2754,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "يُشغَّل من هنا"
+          }
+        }
+      }
+    },
+    "Reads a lassoed formula as LaTeX on this device, fractions and roots included. Without it, Math reads the handwriting as text first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leest een omcirkelde formule als LaTeX op dit apparaat, met breuken en wortels. Zonder model leest Wiskunde het handschrift eerst als tekst."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يقرأ الصيغة المحددة بالحبل بصيغة LaTeX على هذا الجهاز، بما فيها الكسور والجذور. بدونه تقرأ «رياضيات» الخط كنص أولًا."
           }
         }
       }

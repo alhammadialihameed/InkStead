@@ -2877,8 +2877,68 @@
       "value": "غير مُعد في هذا الإصدار"
     },
     {
-      "name": "import_choose_folder",
-      "value": "أو اختر مجلد نسخة احتياطية كاملًا"
+      "name": "settings_pressure",
+      "value": "الضغط"
+    },
+    {
+      "name": "settings_pressure_curve",
+      "value": "منحنى الضغط"
+    },
+    {
+      "name": "pressure_light",
+      "value": "خفيف"
+    },
+    {
+      "name": "pressure_default",
+      "value": "افتراضي"
+    },
+    {
+      "name": "pressure_firm",
+      "value": "قوي"
+    },
+    {
+      "name": "pressure_light_detail",
+      "value": "لمسة خفيفة تعطي خطًا كاملًا"
+    },
+    {
+      "name": "pressure_default_detail",
+      "value": "يتبع الخط القلم كما يقيس"
+    },
+    {
+      "name": "pressure_firm_detail",
+      "value": "اضغط أقوى لخط أعرض"
+    },
+    {
+      "name": "settings_pressure_footer",
+      "value": "يغيّر الخطوط الجديدة فقط، ويعرضها كل جهاز كما كتبتها."
+    },
+    {
+      "name": "settings_pressure_now",
+      "value": "الضغط الآن: %s"
+    },
+    {
+      "name": "syn_pressure",
+      "value": "ضغط، خفيف، قوي، حساسية، منحنى"
+    },
+    {
+      "name": "ws_drag_image",
+      "value": "اسحب الصورة"
+    },
+    {
+      "name": "speech_settings_math",
+      "value": "الرياضيات المكتوبة بخط اليد"
+    },
+    {
+      "name": "speech_math_model",
+      "value": "نموذج الرياضيات"
+    },
+    {
+      "name": "speech_math_none",
+      "value": "لا يوجد نموذج رياضيات في قائمة النماذج بعد."
+    },
+    {
+      "name": "speech_math_footer",
+      "value": "يقرأ الصيغة المحددة بالحبل بصيغة LaTeX على هذا الجهاز اللوحي، بما فيها الكسور والجذور. بدونه تقرأ «رياضيات» الخط كنص أولًا."
     }
   ]
 }

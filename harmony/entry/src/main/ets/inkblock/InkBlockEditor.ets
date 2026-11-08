@@ -18,6 +18,7 @@ import { inkDisplayColor, PagePaint, pagePaint } from '../editor/DarkPages';
 import { coreColor, tiltToAngles } from '../editor/InkGeometry';
 import { DEFAULT_PEN_COLORS, DEFAULT_PEN_WIDTHS, penIndex, toolIcon, toolLabel } from '../editor/PenState';
 import { InkBlockModel } from './InkBlockModel';
+import { PenPressure } from '../common/PenPressure';
 
 const BLOCK_TOOLS: string[] = ['ballpoint', 'highlighter', 'eraser', 'lasso'];
 const BLOCK_COLORS: string[] = [Ink.inkBlack, Ink.inkBlue, Ink.inkRed, Ink.inkGreen];
@@ -261,7 +262,7 @@ export struct InkBlockEditor {
     return {
       x: x / this.pxScale,
       y: y / this.pxScale,
-      pressure: pen ? Math.max(0, Math.min(1, pressure)) : -1,
+      pressure: pen ? PenPressure.map(Math.max(0, Math.min(1, pressure))) : -1,
       altitude: angles[0],
       azimuth: angles[1],
       tMs: Math.max(0, Math.round((ts - this.drawStartNs) / 1e6))

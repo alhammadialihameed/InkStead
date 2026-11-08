@@ -19,6 +19,7 @@
     <string name="ws_beside">Shown beside</string>
     <string name="ws_floating">Floating</string>
     <string name="ws_drag">Drag</string>
+    <string name="ws_drag_image">Drag image</string>
     <string name="ws_drop_failed">What was dropped could not be added.</string>
     <!-- The file name of a lasso selection dropped on a note. -->
     <string name="ws_drop_handwriting_name">Handwriting</string>

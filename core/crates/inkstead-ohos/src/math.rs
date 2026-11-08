@@ -10,8 +10,15 @@
 #![cfg_attr(test, allow(dead_code))]
 
 use inkstead_core::math::{self, graph, recognize as mrec};
+use std::sync::Arc;
+
 use inkstead_core::recognize as rec;
 use napi_derive_ohos::napi;
+use napi_ohos::bindgen_prelude::AsyncTask;
+use napi_ohos::{Env, Task};
+
+use crate::ink::InkPage;
+use crate::{InkLibrary, to_js_error};
 
 #[napi(object)]
 pub struct MathSettings {
@@ -370,4 +377,159 @@ pub fn graph_series_patch(
 #[napi]
 pub fn graph_parameters(exprs: Vec<String>, settings: MathSettings) -> Vec<String> {
     graph::parameters(&exprs, &settings.core())
+}
+
+/// The math model (AUD-18) for the recognition settings.
+#[napi(object)]
+pub struct MathModelInfo {
+    pub id: String,
+    pub available: bool,
+    pub installed: bool,
+    pub download_bytes: i64,
+    pub version: Option<String>,
+    pub newer_version: Option<String>,
+    pub license: String,
+}
+
+impl From<math::model::MathModelState> for MathModelInfo {
+    fn from(m: math::model::MathModelState) -> Self {
+        MathModelInfo {
+            id: m.id,
+            available: m.manifest.is_some(),
+            installed: m.installed.is_some(),
+            download_bytes: i64::try_from(m.manifest.as_ref().map_or(0, |x| x.size))
+                .unwrap_or(i64::MAX),
+            version: m.installed.as_ref().map(|i| i.version.clone()),
+            newer_version: m.newer_version,
+            license: m.manifest.map(|x| x.license).unwrap_or_default(),
+        }
+    }
+}
+
+#[napi]
+pub fn default_math_model() -> String {
+    math::model::DEFAULT_MATH_MODEL.to_owned()
+}
+
+/// Downloads a math model on a worker thread; resolves to its size.
+pub struct MathFetchTask(Option<Box<dyn FnOnce() -> inkstead_core::Result<u64> + Send>>);
+
+impl Task for MathFetchTask {
+    type Output = u64;
+    type JsValue = i64;
+
+    fn compute(&mut self) -> napi_ohos::Result<Self::Output> {
+        let run = self
+            .0
+            .take()
+            .ok_or_else(|| napi_ohos::Error::from_reason("already run"))?;
+        run().map_err(to_js_error)
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> napi_ohos::Result<Self::JsValue> {
+        Ok(i64::try_from(output).unwrap_or(i64::MAX))
+    }
+}
+
+#[napi]
+impl InkLibrary {
+    #[napi]
+    pub fn math_models(&self) -> Vec<MathModelInfo> {
+        self.with(|lib| lib.math_models())
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// Resolves to the model's size in bytes once it is installed.
+    #[napi(ts_return_type = "Promise<number>")]
+    pub fn download_math_model(
+        &self,
+        id: String,
+        base_url: Option<String>,
+    ) -> AsyncTask<MathFetchTask> {
+        let lib = Arc::clone(&self.inner);
+        AsyncTask::new(MathFetchTask(Some(Box::new(move || {
+            lib.download_math_model(&id, base_url.as_deref())
+                .map(|i| i.size)
+        }))))
+    }
+
+    #[napi]
+    pub fn delete_math_model(&self, id: String) -> napi_ohos::Result<()> {
+        self.with(|lib| lib.delete_math_model(&id))
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn math_model_installed(&self) -> bool {
+        self.with(|lib| lib.math_model_installed())
+    }
+}
+
+/// Reads strokes with the math model on a worker thread.
+pub struct MathModelTask {
+    strokes: Vec<inkstead_core::ink::Stroke>,
+    settings: math::MathSettings,
+}
+
+impl Task for MathModelTask {
+    type Output = Option<mrec::MathRecognition>;
+    type JsValue = Option<MathRecognition>;
+
+    fn compute(&mut self) -> napi_ohos::Result<Self::Output> {
+        if !mrec::math_engine_available() {
+            return Ok(None);
+        }
+        mrec::recognize_math(
+            &self.strokes,
+            None,
+            None,
+            &rec::RecognizeOptions::default(),
+            &self.settings,
+        )
+        .map(Some)
+        .map_err(to_js_error)
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> napi_ohos::Result<Self::JsValue> {
+        Ok(output.map(|r| MathRecognition {
+            candidates: r
+                .candidates
+                .into_iter()
+                .map(|c| MathCandidate {
+                    latex: c.latex,
+                    conf: c.conf,
+                })
+                .collect(),
+            engine: r.engine,
+            from_text: r.from_text,
+        }))
+    }
+}
+
+#[napi]
+impl InkPage {
+    /// "Math" with the downloaded math model: resolves to `null` when no
+    /// model is installed, so the caller falls back to Core Vision Kit and
+    /// `mathFromWords`.
+    #[napi(ts_return_type = "Promise<MathRecognition | null>")]
+    pub fn recognize_math_with_model(
+        &self,
+        ids: Vec<String>,
+        settings: MathSettings,
+    ) -> AsyncTask<MathModelTask> {
+        let wanted: std::collections::BTreeSet<String> = ids.into_iter().collect();
+        let strokes = self
+            .editor()
+            .page()
+            .strokes()
+            .into_iter()
+            .filter(|s| wanted.contains(s.id.as_str()))
+            .collect();
+        AsyncTask::new(MathModelTask {
+            strokes,
+            settings: settings.core(),
+        })
+    }
 }

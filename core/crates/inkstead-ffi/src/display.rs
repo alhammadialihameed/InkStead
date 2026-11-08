@@ -188,6 +188,49 @@ impl InkLibrary {
     }
 }
 
+// The pressure curve (PEN-03), a setting of this device. Stored as the
+// core's short string: `light`, `default`, `firm` or `custom:x1,y1,x2,y2`.
+
+/// The settings key the apps store the curve under, `pen.pressureCurve`.
+#[uniffi::export]
+pub fn pressure_curve_key() -> String {
+    inkstead_core::PRESSURE_CURVE_KEY.to_owned()
+}
+
+/// The stored value cleaned up: unknown values become `default`.
+#[uniffi::export]
+pub fn pressure_curve_normalize(curve: Option<String>) -> String {
+    inkstead_core::PressureCurve::parse(curve.as_deref()).to_stored()
+}
+
+/// `light`, `default`, `firm` or `custom`: which card is chosen.
+#[uniffi::export]
+pub fn pressure_curve_name(curve: Option<String>) -> String {
+    inkstead_core::PressureCurve::parse(curve.as_deref())
+        .name()
+        .to_owned()
+}
+
+/// The pressure to hand the core for a measured pressure in 0..1. Negative
+/// or NaN (no pressure) comes back unchanged.
+#[uniffi::export]
+pub fn pressure_curve_apply(curve: Option<String>, pressure: f32) -> f32 {
+    if !(pressure.is_finite() && pressure >= 0.0) {
+        return pressure;
+    }
+    inkstead_core::PressureCurve::parse(curve.as_deref()).apply(f64::from(pressure)) as f32
+}
+
+/// `n` points along the curve as x, y pairs from 0 to 1, to draw it.
+#[uniffi::export]
+pub fn pressure_curve_samples(curve: Option<String>, n: u32) -> Vec<f32> {
+    inkstead_core::PressureCurve::parse(curve.as_deref())
+        .samples(n.min(1024) as usize)
+        .into_iter()
+        .flat_map(|(x, y)| [x as f32, y as f32])
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -246,5 +289,23 @@ mod tests {
             "Go".into(),
             "go".into()
         ));
+    }
+    #[test]
+    fn pressure_curve_follows_the_choice() {
+        assert_eq!(pressure_curve_key(), "pen.pressureCurve");
+        assert_eq!(pressure_curve_normalize(Some("soft".into())), "light");
+        assert_eq!(pressure_curve_normalize(None), "default");
+        assert_eq!(
+            pressure_curve_name(Some("custom:0,0.6,0.4,1".into())),
+            "custom"
+        );
+        assert!((pressure_curve_apply(Some("firm".into()), 0.5) - 0.25).abs() < 1e-6);
+        assert!((pressure_curve_apply(Some("light".into()), 0.25) - 0.5).abs() < 1e-6);
+        assert_eq!(pressure_curve_apply(Some("light".into()), -1.0), -1.0);
+        assert!(pressure_curve_apply(Some("firm".into()), f32::NAN).is_nan());
+        assert_eq!(
+            pressure_curve_samples(Some("firm".into()), 3),
+            vec![0.0, 0.0, 0.5, 0.25, 1.0, 1.0]
+        );
     }
 }

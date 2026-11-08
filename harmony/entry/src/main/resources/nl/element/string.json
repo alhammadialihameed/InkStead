@@ -2877,8 +2877,68 @@
       "value": "Niet ingesteld in deze build"
     },
     {
-      "name": "import_choose_folder",
-      "value": "Of kies een hele back-upmap"
+      "name": "settings_pressure",
+      "value": "Druk"
+    },
+    {
+      "name": "settings_pressure_curve",
+      "value": "Drukcurve"
+    },
+    {
+      "name": "pressure_light",
+      "value": "Licht"
+    },
+    {
+      "name": "pressure_default",
+      "value": "Standaard"
+    },
+    {
+      "name": "pressure_firm",
+      "value": "Stevig"
+    },
+    {
+      "name": "pressure_light_detail",
+      "value": "Licht aanraken geeft al een volle lijn"
+    },
+    {
+      "name": "pressure_default_detail",
+      "value": "De lijn volgt de pen zoals die meet"
+    },
+    {
+      "name": "pressure_firm_detail",
+      "value": "Druk harder voor een dikke lijn"
+    },
+    {
+      "name": "settings_pressure_footer",
+      "value": "Geldt alleen voor nieuwe streken. Elk apparaat toont ze zoals je ze schreef."
+    },
+    {
+      "name": "settings_pressure_now",
+      "value": "Druk nu: %s"
+    },
+    {
+      "name": "syn_pressure",
+      "value": "druk, licht, stevig, gevoeligheid, curve"
+    },
+    {
+      "name": "ws_drag_image",
+      "value": "Afbeelding slepen"
+    },
+    {
+      "name": "speech_settings_math",
+      "value": "Handgeschreven wiskunde"
+    },
+    {
+      "name": "speech_math_model",
+      "value": "Wiskundemodel"
+    },
+    {
+      "name": "speech_math_none",
+      "value": "Er staat nog geen wiskundemodel in de modellijst."
+    },
+    {
+      "name": "speech_math_footer",
+      "value": "Leest een omcirkelde formule als LaTeX op deze tablet, met breuken en wortels. Zonder model leest Wiskunde het handschrift eerst als tekst."
     }
   ]
 }
