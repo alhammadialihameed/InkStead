@@ -30,3 +30,26 @@ object OAuthRedirects {
         }
     }
 }
+
+/**
+ * The redirect of a OneNote sign-in (`org.inkstead.app:/onenote?...`, ORG-19), on its way from
+ * [OAuthRedirectActivity] to the import sheet. Holds at most one URL until the sheet takes it.
+ */
+object OneNoteRedirects {
+    private val latest = MutableStateFlow<String?>(null)
+
+    val urls: StateFlow<String?> get() = latest
+
+    fun deliver(url: String?): Boolean {
+        if (!org.inkstead.app.library.OneNoteConfig.isRedirect(url)) return false
+        latest.value = url
+        return true
+    }
+
+    fun take(): String? {
+        while (true) {
+            val url = latest.value ?: return null
+            if (latest.compareAndSet(url, null)) return url
+        }
+    }
+}

@@ -243,7 +243,7 @@ fun LibraryScreen(
     }
 
     // Flow 1: the import sheet; "Show in library" opens the folder the import went into.
-    val importFlow = rememberImportFlow(repository, snackbar, onShowFolder = { if (it != folder) onFolder(it) })
+    val importFlow = rememberImportFlow(repository, snackbar, onShowFolder = { if (it != folder) onFolder(it) }, onOpenItem = onOpen)
     val startImport = { importFlow.start(folder) }
     // Flow 1, Library A1: the Recent strip on the library's home.
     var recent by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }

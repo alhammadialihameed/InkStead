@@ -39,7 +39,7 @@ private fun ExportFormat.ffi(): FfiFormat = when (this) {
     ExportFormat.Zip -> FfiFormat.ZIP
 }
 
-private fun FfiReport.app() = ImportReport(
+internal fun FfiReport.app() = ImportReport(
     source = when (source) {
         FfiSource.INKSTEAD -> ImportSource.Inkstead
         FfiSource.OBSIDIAN -> ImportSource.Obsidian
