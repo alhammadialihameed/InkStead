@@ -13,6 +13,8 @@ import org.inkstead.core.ToolbarOffer
 import org.inkstead.core.eyeComfortMinutesToChange
 import org.inkstead.core.eyeComfortParse
 import org.inkstead.core.eyeComfortTint
+import org.inkstead.core.pressureCurveName as ffiPressureCurveName
+import org.inkstead.core.pressureCurveSamples as ffiPressureCurveSamples
 import org.inkstead.core.toolbarLayoutClean
 import org.inkstead.core.toolbarLayoutDefault
 import org.inkstead.core.toolbarLayoutJson
@@ -59,4 +61,9 @@ object NativeDisplay : DisplayRules {
 
     override fun looksLikeEink(manufacturer: String, brand: String, model: String, device: String) =
         ffiLooksLikeEink(manufacturer, brand, model, device)
+
+    override fun pressureCurveName(curve: String?): String = ffiPressureCurveName(curve)
+
+    override fun pressureCurveSamples(curve: String?, n: Int): FloatArray =
+        ffiPressureCurveSamples(curve, n.coerceIn(2, 1024).toUInt()).toFloatArray()
 }

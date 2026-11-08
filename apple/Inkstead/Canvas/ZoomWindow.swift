@@ -141,7 +141,12 @@ final class ZoomWindowView: UIView {
     private func sample(_ touch: UITouch) -> InkSample {
         let p = pagePoint(touch)
         let isPencil = touch.type == .pencil
-        let pressure: Float = touch.maximumPossibleForce > 0 ? Float(min(1, touch.force / touch.maximumPossibleForce)) : -1
+        let pressure: Float
+        if isPencil {
+            pressure = PenPressure.pencil(force: touch.force, maximum: touch.maximumPossibleForce)
+        } else {
+            pressure = touch.maximumPossibleForce > 0 ? Float(min(1, touch.force / touch.maximumPossibleForce)) : -1
+        }
         return InkSample(
             x: Float(p.x), y: Float(p.y), pressure: pressure,
             altitude: isPencil ? Float(touch.altitudeAngle) : -1,

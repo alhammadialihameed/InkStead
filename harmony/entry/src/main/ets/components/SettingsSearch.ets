@@ -68,6 +68,7 @@ export function settingsIndex(): SettingsEntry[] {
     new SettingsEntry($r('app.string.display_eye_comfort'), appearance, $r('app.string.syn_eye'), 'appearance/display'),
     new SettingsEntry($r('app.string.display_eink'), appearance, $r('app.string.syn_eink'), 'appearance/display'),
     new SettingsEntry($r('app.string.settings_writing_hand'), pen, $r('app.string.syn_hand'), 'pen/writingHand'),
+    new SettingsEntry($r('app.string.settings_pressure_curve'), pen, $r('app.string.syn_pressure'), 'pen/pressure'),
     new SettingsEntry($r('app.string.settings_draw_finger'), pen, $r('app.string.syn_finger'), 'pen/penTouch'),
     new SettingsEntry($r('app.string.settings_check_pen'), pen, $r('app.string.syn_pen_test'), 'pen/penTest'),
     new SettingsEntry(pen, pen, $r('app.string.syn_pen'), 'pen'),

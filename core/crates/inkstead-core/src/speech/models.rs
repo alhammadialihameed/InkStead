@@ -239,9 +239,35 @@ fn decode_key(b64: &str) -> Option<[u8; 32]> {
     bytes.try_into().ok()
 }
 
+/// Keys the core's own tests sign their test manifests with.
+#[cfg(test)]
+pub(crate) static TEST_KEYS: std::sync::Mutex<Vec<[u8; 32]>> = std::sync::Mutex::new(Vec::new());
+
 /// The keys manifests are checked against.
 pub fn manifest_keys() -> Vec<[u8; 32]> {
-    BUILT_IN_KEY.and_then(decode_key).into_iter().collect()
+    #[allow(unused_mut)]
+    let mut keys: Vec<[u8; 32]> = BUILT_IN_KEY.and_then(decode_key).into_iter().collect();
+    #[cfg(test)]
+    keys.extend(
+        TEST_KEYS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .copied(),
+    );
+    keys
+}
+
+/// Signs a model list with the Ed25519 key made from `seed`: the signature
+/// for `manifest.json.sig` and the public key for
+/// `INKSTEAD_MODEL_MANIFEST_KEY`, both in base64. For the project's own
+/// list and for test lists (`tools/models/`).
+pub fn sign_manifest(json: &[u8], seed: &[u8; 32]) -> (String, String) {
+    let key = crate::sync::crypto::SignKey::from_seed(seed);
+    (
+        crate::util::b64_encode(&key.sign(json)),
+        crate::util::b64_encode(&key.public),
+    )
 }
 
 fn valid_hex(s: &str) -> bool {

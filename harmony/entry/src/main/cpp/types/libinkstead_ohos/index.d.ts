@@ -497,6 +497,9 @@ export interface InkPage {
   takeRemoteChange(): PageChange;
   /** "To text" on a lasso selection. Nothing is stored. */
   prepareSelection(ids: string[], input: RecognizerInput, settings: RecognizeSettings): TextRecognition;
+  /** AUD-18 "Math" with the downloaded math model; null without one (then Core Vision Kit and
+   *  mathFromWords). Runs on a worker thread. */
+  recognizeMathWithModel(ids: string[], settings: MathSettings): Promise<MathRecognition | null>;
   /** Background recognition for search; null when the stored result is current. */
   prepareForSearch(input: RecognizerInput, settings: RecognizeSettings): TextRecognition | null;
   /** The stored result ("Show recognized text"), or null. */
@@ -673,6 +676,16 @@ export const builtinCovers: () => BuiltinCover[];
 /** M9: a built-in cover as PNG, widthPx wide; empty for an unknown id. */
 export const builtinCoverPng: (id: string, widthPx: number) => Uint8Array;
 /** Spans for source and live styling. */
+/** M9: an image embedded in a note; start and end in UTF-16 units around the whole embed. */
+export interface ImageEmbed {
+  target: string;
+  start: number;
+  end: number;
+}
+/** The image embed the caret at offset is on, for dragging the image out of the note. */
+export const imageEmbedAt: (text: string, offset: number) => ImageEmbed | null;
+/** The MIME type of an image file by its name, or null. */
+export const imageMimeType: (name: string) => string | null;
 export const markdownSpans: (text: string) => MdSpan[];
 /**
  * Reading view body (no <html> wrapper). Wikilinks are <a href="inkstead://open?path=...">, or
@@ -2117,8 +2130,22 @@ export const mathLatex: (formula: string, settings: MathSettings) => MathText;
 export const mathDisplayText: (formula: string, settings: MathSettings) => MathText;
 export const mathAbilities: (formula: string, settings: MathSettings) => MathAbilities;
 export const mathFormatNumber: (value: number, settings: MathSettings) => string;
-/** False for now: handwritten formulas are read through the text recognizer and mathFromWords. */
+/** True once a math model is installed; otherwise handwritten formulas are read through the text
+ *  recognizer and mathFromWords. */
 export const mathEngineAvailable: () => boolean;
+/** The id of the math model the settings offer (pix2text-mfr-1.5). */
+export const defaultMathModel: () => string;
+
+/** The math model (AUD-18) from the signed model list, kind "math". */
+export interface MathModelInfo {
+  id: string;
+  available: boolean;
+  installed: boolean;
+  downloadBytes: number;
+  version: string | null;
+  newerVersion: string | null;
+  license: string;
+}
 export const mathObjectJson: (latex: string, x: number, y: number, fromStrokes: string[]) => string;
 export const mathFromWords: (words: MathWord[], engine: string, settings: MathSettings) => MathRecognition;
 export const graphPlot: (objectJson: string, widthPx: number, heightPx: number, settings: MathSettings) => GraphPlot;
@@ -2485,6 +2512,12 @@ export interface InkLibrary {
   downloadSpeakerModel(id: string, baseUrl: string | null): Promise<number>;
   deleteSpeakerModel(id: string): void;
   speakerLabelsAvailable(): boolean;
+  /** AUD-18: the on-device math model, kind "math" in the model list. */
+  mathModels(): MathModelInfo[];
+  /** Progress through speechModelDownload(id); resolves to the size once installed. */
+  downloadMathModel(id: string, baseUrl: string | null): Promise<number>;
+  deleteMathModel(id: string): void;
+  mathModelInstalled(): boolean;
   /** AUD-08 step 8: live transcript of the voice note being recorded; returns the model used. */
   startLiveTranscript(lang: string, rate: number): string;
   /** 16-bit little-endian mono PCM at rate Hz. Only buffers. */
@@ -3158,6 +3191,17 @@ export const eyeComfortTint: (comfort: EyeComfort, minute: number) => Tint;
 export const eyeComfortMinutesToChange: (comfort: EyeComfort, minute: number) => number | null;
 /** Whether these device names belong to a known e-ink device (such as a MatePad Paper). */
 export const looksLikeEink: (manufacturer: string, brand: string, model: string, device: string) => boolean;
+
+// PEN-03: the pressure curve, a setting of this device: 'light', 'default', 'firm' or
+// 'custom:x1,y1,x2,y2'. The canvas maps pen pressure through it before storing the stroke.
+export const pressureCurveKey: () => string;
+export const pressureCurveNormalize: (curve: string | null) => string;
+/** 'light', 'default', 'firm' or 'custom'. */
+export const pressureCurveName: (curve: string | null) => string;
+/** Negative (no pressure) comes back unchanged. */
+export const pressureCurveApply: (curve: string | null, pressure: number) => number;
+/** n points along the curve as x, y pairs from 0 to 1. */
+export const pressureCurveSamples: (curve: string | null, n: number) => number[];
 
 // InkLibrary.eyeComfort() and setEyeComfort() exist too; the app reads the synced setting directly.
 // --- end M9 custom toolbar, eye comfort and e-ink mode ---

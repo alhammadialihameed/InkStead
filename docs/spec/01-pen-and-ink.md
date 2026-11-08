@@ -153,7 +153,7 @@ On a 60 Hz display each latency target may be 8 ms higher.
 
 **Settings:**
 - "Pressure sensitivity" per pen: on (default) or off. Synced as part of the preset (PEN-09).
-- "Pressure curve": soft, normal (default), firm, or a custom two-handle bezier. Device setting, because every pen feels different.
+- "Pressure curve": light, default (default), firm, or a custom two-handle bezier. Device setting, because every pen feels different. Settings › Pen and handwriting › Pressure shows the first three as cards with the curve drawn, as in the prototype (flow 8): light is `√p`, default the pen as it measures, firm `p²`. The core owns the curve (`ink::pressure`) and its stored form under the device key `pen.pressureCurve`: `light`, `default`, `firm` or `custom:x1,y1,x2,y2` (a cubic bezier from (0, 0) to (1, 1)); the older names soft and normal read as light and default. A custom curve can be stored and is applied; the settings screen has no editor for it in 1.0 and then shows no card as chosen. The test page under "Check your pen" draws with the curve too.
 - "Use tilt for shading" (pencil): on (default).
 
 **Edge cases:**

@@ -61,6 +61,7 @@ enum SettingsRestore {
         case .pen:
             PenInputSettings.fingerDrawing = "automatic"
             PenInputSettings.palmSensitivity = .normal
+            PenPressure.set(.standard)
             let canvas = CanvasSettings.shared
             canvas.doubleTapAction = "system"
             canvas.squeezeAction = "palette"
@@ -438,7 +439,9 @@ private struct PenTestPad: UIViewRepresentable {
                 guard let from = last else { continue }
                 let distance = hypot(point.x - from.point.x, point.y - from.point.y)
                 let time = max(sample.timestamp - from.time, 0.001)
-                let pressure = sample.type == .pencil && sample.maximumPossibleForce > 0 ? sample.force / sample.maximumPossibleForce : 0.5
+                // The line follows this device's pressure curve, as new strokes do.
+                let pressure = sample.type == .pencil && sample.maximumPossibleForce > 0
+                    ? CGFloat(PenPressure.pencil(force: sample.force, maximum: sample.maximumPossibleForce)) : 0.5
                 segments.append((from.point, point, 1 + pressure * 5))
                 last = (point, sample.timestamp)
                 report(sample, speed: Double(distance) / time)

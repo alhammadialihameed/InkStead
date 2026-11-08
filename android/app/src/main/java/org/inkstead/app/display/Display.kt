@@ -57,6 +57,10 @@ interface DisplayRules {
     fun minutesToChange(comfort: EyeComfort, minute: Int): Int?
     /** Whether these build names belong to a known e-ink device. */
     fun looksLikeEink(manufacturer: String, brand: String, model: String, device: String): Boolean
+    /** The pressure curve's card: `light`, `default`, `firm` or `custom` (PEN-03). */
+    fun pressureCurveName(curve: String?): String
+    /** [n] points along the pressure curve as x, y pairs from 0 to 1. */
+    fun pressureCurveSamples(curve: String?, n: Int): FloatArray
 }
 
 /** The rules without the core: the same JSON, and no e-ink guess. */
@@ -124,6 +128,33 @@ object PlainDisplayRules : DisplayRules {
     }
 
     override fun looksLikeEink(manufacturer: String, brand: String, model: String, device: String) = false
+
+    override fun pressureCurveName(curve: String?): String {
+        val c = curve?.trim()?.lowercase().orEmpty()
+        return when {
+            c == "light" || c == "soft" -> "light"
+            c == "firm" -> "firm"
+            c.startsWith("custom:") -> "custom"
+            else -> "default"
+        }
+    }
+
+    /** The presets only; a custom curve reads as the pen measures without the core. */
+    override fun pressureCurveSamples(curve: String?, n: Int): FloatArray {
+        val name = pressureCurveName(curve)
+        val count = n.coerceAtLeast(2)
+        val out = FloatArray(count * 2)
+        for (i in 0 until count) {
+            val x = i.toFloat() / (count - 1)
+            out[2 * i] = x
+            out[2 * i + 1] = when (name) {
+                "light" -> kotlin.math.sqrt(x)
+                "firm" -> x * x
+                else -> x
+            }
+        }
+        return out
+    }
 }
 
 /** Loads NativeDisplay by name when the bindings have the M9 display API. */

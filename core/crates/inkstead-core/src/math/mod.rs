@@ -18,12 +18,15 @@
 
 pub mod graph;
 pub mod live;
+pub mod model;
 mod parse;
 pub mod recognize;
 mod solve;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_ink;
 
 use std::collections::BTreeSet;
 use std::f64::consts::{E, PI};

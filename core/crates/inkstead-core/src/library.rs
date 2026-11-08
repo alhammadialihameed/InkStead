@@ -388,6 +388,9 @@ impl Library {
         lib.load_encryption()?;
         lib.mark_shared_log_read()?;
         lib.startup()?;
+        if lib.app_data.is_some() {
+            lib.refresh_math_engine();
+        }
         Ok(lib)
     }
 

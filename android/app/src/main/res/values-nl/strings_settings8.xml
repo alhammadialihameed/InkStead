@@ -103,4 +103,16 @@
         <item quantity="one">%d bibliotheek</item>
         <item quantity="other">%d bibliotheken</item>
     </plurals>
+    <!-- PEN-03: the pressure curve -->
+    <string name="settings_pressure">Druk</string>
+    <string name="settings_pressure_curve">Drukcurve</string>
+    <string name="pressure_light">Licht</string>
+    <string name="pressure_default">Standaard</string>
+    <string name="pressure_firm">Stevig</string>
+    <string name="pressure_light_detail">Licht aanraken geeft al een volle lijn</string>
+    <string name="pressure_default_detail">De lijn volgt de pen zoals die meet</string>
+    <string name="pressure_firm_detail">Druk harder voor een dikke lijn</string>
+    <string name="settings_pressure_footer">Geldt alleen voor nieuwe streken. Elk apparaat toont ze zoals je ze schreef.</string>
+    <string name="settings_pressure_now">Druk nu: %1$s</string>
+    <string name="syn_pressure">druk, licht, stevig, gevoeligheid, curve</string>
 </resources>

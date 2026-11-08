@@ -14,6 +14,7 @@
 pub mod blocks;
 pub mod callouts;
 pub mod divs;
+pub mod embeds;
 pub mod highlight;
 pub mod html;
 pub mod inkblocks;

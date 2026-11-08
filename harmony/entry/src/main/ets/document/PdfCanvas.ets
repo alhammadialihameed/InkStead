@@ -16,6 +16,7 @@ import { MAX_PAGE_PX, PageBitmap, PdfSession } from './PdfSession';
 import { charAt, posAt, select, TextPos, TextSelection, wordAt } from './PdfText';
 import { FieldBox, PdfViewController } from './PdfViewController';
 import { addLoopPoint, LoopPoint, loopArea } from './ReaderFlow4b';
+import { PenPressure } from '../common/PenPressure';
 
 // The continuous PDF view on one viewport-sized canvas pair (DOC-01, 02, 03, 05, 10, 14, 15):
 // the dry canvas draws the visible pages (bitmap or tile from the core or PDF Kit, margin paper,
@@ -1170,7 +1171,7 @@ export struct PdfCanvas {
     return {
       x: p.x,
       y: p.y,
-      pressure: this.penDown ? Math.max(0, Math.min(1, pressure)) : -1,
+      pressure: this.penDown ? PenPressure.map(Math.max(0, Math.min(1, pressure))) : -1,
       altitude: angles[0],
       azimuth: angles[1],
       tMs: Math.max(0, Math.round((ns - this.drawStartNs) / 1e6))

@@ -593,7 +593,7 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         let isPencil = touch.type == .pencil
         let pressure: Float
         if isPencil, touch.maximumPossibleForce > 0 {
-            pressure = Float(min(1, pow(touch.force / touch.maximumPossibleForce, 0.7)))
+            pressure = PenPressure.pencil(force: touch.force, maximum: touch.maximumPossibleForce)
         } else if touch.force > 0, touch.maximumPossibleForce > 0 {
             pressure = Float(min(1, touch.force / touch.maximumPossibleForce))
         } else {

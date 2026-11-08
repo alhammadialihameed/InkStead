@@ -227,6 +227,15 @@ struct CanvasSettingsView: View {
                 Text(verbatim: WritingHandSetting.shared.summary)
                     .accessibilityIdentifier("settings.handSummary")
             }
+            // PEN-03 (flow 8): the pressure curve, under the hand as in the prototype.
+            Section {
+                PressureCurveCards()
+                    .settingsRow("settings.pressure")
+            } header: {
+                SettingsSectionHeader(Text(verbatim: L10n.tr("Pressure")), scope: .thisDevice)
+            } footer: {
+                Text(verbatim: L10n.tr("Changes new strokes only. Every device shows them as you wrote them."))
+            }
             // M10 (PEN-31, flow 12 settings A1): what a held finger does per tool.
             if let tools = AppSettings.shared.inkTools {
                 FingerHeldSection(tools: tools)
@@ -300,7 +309,8 @@ struct CanvasSettingsView: View {
                         .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
                         .accessibilityHidden(true)
                     SettingLabel(Text(verbatim: L10n.tr("Test page and pressure")),
-                                 detail: Text(verbatim: L10n.tr("Write on a page and see pressure and tilt as you go.")))
+                                 detail: Text(verbatim: L10n.tr("Write on a page and see pressure and tilt as you go.")
+                                     + " " + L10n.tr("Pressure now: \((PenPressure.choice ?? .standard).title)")))
                     Spacer(minLength: Tokens.Spacing.s2)
                     Button {
                         push(.penTest)

@@ -539,6 +539,14 @@ extension StubLibraryBackend: SpeechLibraryBackend {
 
     var speakerLabelsAvailable: Bool { false }
 
+    func mathModels() -> [InkSpeakerModel] { [] }
+
+    func downloadMathModel(id: String, baseURL: String?) throws {
+        throw StubError.notFound("the model list is not available; connect and try again")
+    }
+
+    func deleteMathModel(id: String) throws {}
+
     func startLiveTranscript(lang: String, rate: UInt32) throws -> String {
         throw StubError.notFound("on-device transcription is not part of this build")
     }

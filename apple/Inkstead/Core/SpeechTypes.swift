@@ -375,6 +375,13 @@ protocol SpeechLibraryBackend: AnyObject {
     func deleteSpeakerModel(id: String) throws
     var speakerLabelsAvailable: Bool { get }
 
+    // The on-device math model (AUD-18), kind "math" in the same list.
+    // Downloads report through `speechModelDownload`.
+    func mathModels() -> [InkSpeakerModel]
+    /// Blocking.
+    func downloadMathModel(id: String, baseURL: String?) throws
+    func deleteMathModel(id: String) throws
+
     // Live transcript while recording (AUD-08 step 8). Returns the model used.
     func startLiveTranscript(lang: String, rate: UInt32) throws -> String
     /// Only buffers; fine from the audio thread.

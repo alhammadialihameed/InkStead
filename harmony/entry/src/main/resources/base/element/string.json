@@ -2751,6 +2751,70 @@
     {
       "name": "syn_tips",
       "value": "hints, help, tips, tour"
+    },
+    {
+      "name": "settings_pressure",
+      "value": "Pressure"
+    },
+    {
+      "name": "settings_pressure_curve",
+      "value": "Pressure curve"
+    },
+    {
+      "name": "pressure_light",
+      "value": "Light"
+    },
+    {
+      "name": "pressure_default",
+      "value": "Default"
+    },
+    {
+      "name": "pressure_firm",
+      "value": "Firm"
+    },
+    {
+      "name": "pressure_light_detail",
+      "value": "A light touch already gives a full line"
+    },
+    {
+      "name": "pressure_default_detail",
+      "value": "The line follows the pen as it measures"
+    },
+    {
+      "name": "pressure_firm_detail",
+      "value": "Press harder for a thick line"
+    },
+    {
+      "name": "settings_pressure_footer",
+      "value": "Changes new strokes only. Every device shows them as you wrote them."
+    },
+    {
+      "name": "settings_pressure_now",
+      "value": "Pressure now: %s"
+    },
+    {
+      "name": "syn_pressure",
+      "value": "pressure, light, firm, sensitivity, curve"
+    },
+    {
+      "name": "ws_drag_image",
+      "value": "Drag image"
+    },
+    {
+      "name": "speech_settings_math",
+      "value": "Handwritten math"
+    },
+    {
+      "name": "speech_math_model",
+      "value": "Math model"
+    },
+    {
+      "name": "speech_math_none",
+      "value": "No math model is in the model list yet."
+    },
+    {
+      "name": "speech_math_footer",
+      "value": "Reads a lassoed formula as LaTeX on this tablet, fractions and roots included. Without it, Math reads the handwriting as text first."
     }
   ]
 }

@@ -92,6 +92,7 @@ import {
 import { MathPrefs } from '../math/MathModel';
 import { inkMenu } from '../design/SheetStyle';
 import { HandwritingQueue } from '../search/HandwritingQueue';
+import { PenPressure } from '../common/PenPressure';
 
 interface ScreenPoint {
   x: number;
@@ -2651,7 +2652,8 @@ export struct PageCanvas {
     const p = this.toPage(x, y);
     const angles = this.penDown ? tiltToAngles(event.tiltX ?? 0, event.tiltY ?? 0) : [Math.PI / 2, 0];
     // Fingers and mice have no pressure: -1 tells the core to simulate it from speed (PEN-03).
-    const force = this.penDown ? Math.max(0, Math.min(1, pressure)) : -1;
+    // A pen's pressure goes through this tablet's pressure curve.
+    const force = this.penDown ? PenPressure.map(Math.max(0, Math.min(1, pressure))) : -1;
     return {
       x: p.x,
       y: p.y,

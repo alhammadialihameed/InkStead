@@ -62,6 +62,7 @@ import scanReadTest from './ScanRead.test';
 import appOnlyTest from './AppOnly.test';
 import round2Test from './Round2.test';
 import coreGapsTest from './CoreGaps.test';
+import editorExtrasTest from './EditorExtras.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -126,4 +127,5 @@ export default function testsuite() {
   round2Test();
   coreGapsTest();
   inkToolsTest();
+  editorExtrasTest();
 }
