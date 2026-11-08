@@ -71,6 +71,8 @@ export function settingsIndex(): SettingsEntry[] {
     new SettingsEntry($r('app.string.settings_draw_finger'), pen, $r('app.string.syn_finger'), 'pen/penTouch'),
     new SettingsEntry($r('app.string.settings_check_pen'), pen, $r('app.string.syn_pen_test'), 'pen/penTest'),
     new SettingsEntry(pen, pen, $r('app.string.syn_pen'), 'pen'),
+    new SettingsEntry($r('app.string.settings_finger_held'), pen, undefined, 'pen'),
+    new SettingsEntry($r('app.string.settings_finger_master'), pen, undefined, 'pen'),
     new SettingsEntry($r('app.string.pen_set_hold_for_shape'), pen, undefined, 'pen'),
     new SettingsEntry($r('app.string.pen_set_scribble'), pen, undefined, 'pen'),
     new SettingsEntry($r('app.string.pen_set_lasso_rect'), pen, undefined, 'pen'),

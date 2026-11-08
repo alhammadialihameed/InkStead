@@ -1,0 +1,176 @@
+{
+  "string": [
+    {
+      "name": "finger_fill",
+      "value": "تعبئة"
+    },
+    {
+      "name": "finger_straight_line",
+      "value": "خط مستقيم"
+    },
+    {
+      "name": "finger_other_eraser",
+      "value": "الممحاة الأخرى"
+    },
+    {
+      "name": "finger_add_selection",
+      "value": "إضافة إلى التحديد"
+    },
+    {
+      "name": "finger_remove_selection",
+      "value": "إزالة من التحديد"
+    },
+    {
+      "name": "finger_keep_proportions",
+      "value": "الحفاظ على النِسب"
+    },
+    {
+      "name": "finger_from_center",
+      "value": "من المركز"
+    },
+    {
+      "name": "finger_nothing",
+      "value": "لا شيء"
+    },
+    {
+      "name": "fill_mode_stroke",
+      "value": "خط"
+    },
+    {
+      "name": "fill_mode_fill",
+      "value": "تعبئة داخل الخطوط"
+    },
+    {
+      "name": "fill_close_gaps",
+      "value": "سدّ الفجوات"
+    },
+    {
+      "name": "fill_gap_mm",
+      "value": "%1$s مم"
+    },
+    {
+      "name": "fill_under_ink",
+      "value": "يلوّن داخل الخطوط، تحت الحبر."
+    },
+    {
+      "name": "fill_tip_finger",
+      "value": "اضغط بإصبع واحد أثناء الكتابة لتعبئة دون فتح هذه اللوحة."
+    },
+    {
+      "name": "live_math",
+      "value": "حساب مباشر"
+    },
+    {
+      "name": "live_math_hint",
+      "value": "إجابات بعد =، بقيم من هذه الصفحة"
+    },
+    {
+      "name": "live_math_off",
+      "value": "إيقاف"
+    },
+    {
+      "name": "live_math_page",
+      "value": "هذه الصفحة"
+    },
+    {
+      "name": "live_math_notebook",
+      "value": "الدفتر كله"
+    },
+    {
+      "name": "live_math_scope",
+      "value": "لكل صفحة متغيراتها، حتى عند تشغيله للدفتر كله."
+    },
+    {
+      "name": "live_math_read_as",
+      "value": "قُرئ هكذا"
+    },
+    {
+      "name": "live_math_uses",
+      "value": "يستخدم %1$s"
+    },
+    {
+      "name": "live_math_keep",
+      "value": "إبقاء كحبر"
+    },
+    {
+      "name": "live_math_copy",
+      "value": "نسخ"
+    },
+    {
+      "name": "live_math_hide",
+      "value": "إخفاء"
+    },
+    {
+      "name": "live_math_missing_title",
+      "value": "%1$s غير موجود في هذه الصفحة"
+    },
+    {
+      "name": "live_math_missing_body",
+      "value": "اكتب %1$s = … في أي مكان من الصفحة وستظهر الإجابة."
+    },
+    {
+      "name": "live_math_loop_title",
+      "value": "هذه الأسطر يعتمد كل منها على الآخر"
+    },
+    {
+      "name": "live_math_loop_body",
+      "value": "الأسطر %1$s يستخدم كل منها الآخر. أعطِ أحدها قيمة."
+    },
+    {
+      "name": "live_math_undefined_title",
+      "value": "غير معرّف"
+    },
+    {
+      "name": "live_math_undefined_body",
+      "value": "هنا قسمة على صفر أو خروج عمّا تسمح به الصيغة."
+    },
+    {
+      "name": "live_math_syntax_title",
+      "value": "لا يمكن قراءة هذا السطر"
+    },
+    {
+      "name": "live_math_syntax_body",
+      "value": "اكتبه من جديد، أو صحّح طريقة قراءته."
+    },
+    {
+      "name": "live_math_and_word",
+      "value": "و"
+    },
+    {
+      "name": "settings_finger_held",
+      "value": "إصبع ثابت"
+    },
+    {
+      "name": "settings_finger_master",
+      "value": "التعديل بالإصبع"
+    },
+    {
+      "name": "settings_finger_master_hint",
+      "value": "اضغط بإصبع واحد على الصفحة، فيقوم القلم بعمل آخر حتى ترفع الإصبع."
+    },
+    {
+      "name": "settings_finger_footer",
+      "value": "يتوقف عندما يرسم الإصبع (الإعدادات ← القلم والكتابة اليدوية ← الرسم بالإصبع). تتم مزامنة الاختيارات."
+    },
+    {
+      "name": "settings_finger_highlighter",
+      "value": "قلم التظليل"
+    },
+    {
+      "name": "settings_finger_pen",
+      "value": "القلم والرصاص والخط"
+    },
+    {
+      "name": "settings_finger_eraser",
+      "value": "الممحاة"
+    },
+    {
+      "name": "settings_finger_lasso",
+      "value": "التحديد الحر"
+    },
+    {
+      "name": "settings_finger_shapes",
+      "value": "الأشكال"
+    }
+  ]
+}

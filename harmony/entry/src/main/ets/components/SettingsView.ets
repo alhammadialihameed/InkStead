@@ -23,6 +23,7 @@ import { SpeechSettingsSection } from '../speech/SpeechSettingsSection';
 import { AiSettingsSection } from '../ai/AiSettingsSection';
 import { AudioSettingsSection } from '../audio/AudioSettingsSection';
 import { PenSettingsSection } from '../canvas/PenSettingsSection';
+import { FingerHeldSection } from './FingerHeldSection';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { EncryptionView } from '../encryption/EncryptionModel';
 import { lockStateText } from '../encryption/EncryptionSettingsView';
@@ -1019,6 +1020,8 @@ export struct SettingsView {
     .borderRadius(Radius.l)
     .backgroundColor(this.groupBackground('penTouch'))
     .id('penTouch')
+    // M10: a held finger gives the pen a second behavior (PEN-31, flow 12 settings A1).
+    FingerHeldSection()
     SettingsSectionHeader({ title: $r('app.string.settings_check_pen') })
     Column() {
       Row({ space: Spacing.s3 }) {

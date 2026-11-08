@@ -326,6 +326,14 @@ export struct PenBox {
   @Prop nibAngle: number = 30;
   @Prop ratio: number = 6;
   @Prop lineStyle: string = 'solid';
+  /** Fill within lines for the highlighter (PEN-32, fill A1); false hides it (no M10 core). */
+  @Prop canFill: boolean = false;
+  @Prop fillMode: boolean = false;
+  @Prop fillGapMm: number = 2;
+  onFillMode: (fill: boolean) => void = () => {
+  };
+  onFillGapMm: (mm: number) => void = () => {
+  };
   onPreset: (preset: PenPreset) => void = () => {
   };
   onNib: (angle: number, ratio: number) => void = () => {
@@ -459,6 +467,9 @@ export struct PenBox {
       if (this.canvasTools && this.tool === 'calligraphy') {
         this.sliderRow($r('app.string.pen_nib_angle'), true)
         this.sliderRow($r('app.string.pen_nib_ratio'), false)
+      }
+      if (this.canFill && this.tool === 'highlighter') {
+        this.fillRows()
       }
       if (this.canvasTools && this.tool !== 'highlighter') {
         Row({ space: Spacing.s2 }) {
@@ -620,6 +631,48 @@ export struct PenBox {
         .fontColor(this.c().onSurface)
         .width(40)
     }
+    .width('100%')
+  }
+
+  /** Stroke | Fill within lines, then Close gaps 0 to 5 mm (flow 12, fill A1). */
+  @Builder
+  fillRows() {
+    Column({ space: Spacing.s2 }) {
+      Row({ space: Spacing.s2 }) {
+        ForEach([false, true], (fill: boolean) => {
+          Text(fill ? $r('app.string.fill_mode_fill') : $r('app.string.fill_mode_stroke'))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.fillMode === fill ? this.c().onAccentContainer : this.c().onSurface)
+            .padding({ left: Spacing.s3, right: Spacing.s3 })
+            .height(32)
+            .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+            .borderRadius(Radius.full)
+            .backgroundColor(this.fillMode === fill ? this.c().accentContainer : this.c().surface)
+            .border({ width: 1, color: this.fillMode === fill ? this.c().accentContainer : this.c().outline })
+            .onClick(() => this.onFillMode(fill))
+            .id(fill ? 'fillModeFill' : 'fillModeStroke')
+        }, (fill: boolean) => `${fill}`)
+      }
+      .width('100%')
+      if (this.fillMode) {
+        Row({ space: Spacing.s2 }) {
+          Text($r('app.string.fill_close_gaps')).fontSize(TypeSize.subhead).fontColor(this.c().onSurface)
+          Slider({ value: this.fillGapMm, min: 0, max: 5, step: 0.5 })
+            .layoutWeight(1)
+            .selectedColor(this.c().accent)
+            .onChange((v: number) => this.onFillGapMm(v))
+            .id('fillGapSlider')
+          Text($r('app.string.fill_gap_mm', `${Math.round(this.fillGapMm * 10) / 10}`))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurface)
+        }
+        .width('100%')
+        Text($r('app.string.fill_under_ink')).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
+      } else {
+        Text($r('app.string.fill_tip_finger')).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
+      }
+    }
+    .alignItems(HorizontalAlign.Start)
     .width('100%')
   }
 

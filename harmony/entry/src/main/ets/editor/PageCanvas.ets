@@ -4,8 +4,32 @@ import { ConfigurationConstant } from '@kit.AbilityKit';
 import { plural } from '../study/StudyText';
 import { LengthMetrics } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
-import { InkPoint, ItemReplay, Peer, PenTool, Rect, ReplaySettings, StrokeView } from 'libinkstead_ohos.so';
-import { CanvasObject, LayerInfo, RulerPose, selectionSize, StrokeViewM4, TemplateArt } from '../canvas/CanvasApi';
+import { pasteboard } from '@kit.BasicServicesKit';
+import {
+  FillStroke,
+  FingerModifiers,
+  FingerModifierTracker,
+  InkPoint,
+  ItemReplay,
+  LiveMathLine,
+  LiveMathPage,
+  Peer,
+  PenTool,
+  Rect,
+  ReplaySettings,
+  StrokeView
+} from 'libinkstead_ohos.so';
+import {
+  CanvasObject,
+  CanvasTool,
+  LayerInfo,
+  PageChangeM4,
+  penStyle,
+  RulerPose,
+  selectionSize,
+  StrokeViewM4,
+  TemplateArt
+} from '../canvas/CanvasApi';
 import { snapRulerAngle } from '../canvas/CanvasBridge';
 import { CanvasHandle } from '../canvas/CanvasHandle';
 import { CanvasInput, canvasClipboard, CanvasToast, selectionOfChange } from '../canvas/CanvasInput';
@@ -50,7 +74,22 @@ import { Announcer, pageLabel, pageObjectLabel, pageState } from '../common/Acce
 import { A11yRect, pageObjectText, readingOrder, spokenText } from '../common/A11yRules';
 import { AppSettings } from '../common/AppSettings';
 import { jStr, parseJson } from '../canvas/CanvasObjects';
-import { recognizeWholePage } from './PageRecognizer';
+import { readPageForSearch, recognizeWholePage } from './PageRecognizer';
+import {
+  answerAt,
+  answerKey,
+  answerStrokes,
+  behaviorIcon,
+  behaviorLabel,
+  defaultFingerModifiers,
+  joinNames,
+  modifierFor,
+  newModifierTracker,
+  noLiveMath,
+  NOTHING,
+  ringsPath
+} from './InkTools';
+import { MathPrefs } from '../math/MathModel';
 import { inkMenu } from '../design/SheetStyle';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 
@@ -87,6 +126,20 @@ const PEER_STROKE_ALPHA = 0.45;
 const PEER_DOT_VP = 6;
 /** M9: the width of a text box made from dropped text, in pt. */
 const DROP_TEXT_W = 240;
+/** Live math (AUD-21): read the page this long after the pen lifts, flash this long, card width. */
+const LIVE_MATH_DELAY_MS = 1000;
+const LIVE_FLASH_MS = 1400;
+const LIVE_CARD_W = 360;
+const LIVE_CARD_ROOM = 220;
+
+/** Copies text to the clipboard. */
+function copyText(text: string): void {
+  try {
+    pasteboard.getSystemPasteboard().setDataSync(pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, text));
+  } catch (e) {
+    // Nothing copied.
+  }
+}
 /** M9: each page canvas gets its own id, so a drop point can be measured in the right one. */
 let nextDropId = 0;
 
@@ -113,6 +166,10 @@ export struct PageCanvas {
   @Prop penWidth: number = 2.2;
   @Prop eraserPartial: boolean = false;
   @Prop eraserRadius: number = 8;
+  /** "Fill within lines" in the highlighter panel (PEN-32, fill A1). */
+  @Prop fillMode: boolean = false;
+  /** Bumped by the editor when the page menu's live math switch changed (AUD-21). */
+  @Prop @Watch('onLiveMathSwitch') liveMathRevision: number = 0;
   /** Bumped by the editor when settings, layers or the page lock changed: redraw. */
   @Prop @Watch('onRevision') revision: number = 0;
   /** The id of the text box being edited (drawn by the editor overlay instead). */
@@ -195,6 +252,26 @@ export struct PageCanvas {
   private drawStartNs: number = 0;
   private penDown: boolean = false;
   private penUpAt: number = 0;
+  // M10: the held finger (PEN-31), the fill (PEN-32) and live math (AUD-21).
+  private tracker: FingerModifierTracker = newModifierTracker();
+  private modifierFinger: number = -1;
+  private fingerSettings: FingerModifiers = defaultFingerModifiers();
+  private fillGapMm: number = 2;
+  @State private chipBehavior: string = '';
+  @State private chipX: number = 0;
+  @State private chipY: number = 0;
+  @State private liveMath: LiveMathPage = noLiveMath();
+  @State private liveCard: LiveMathLine | null = null;
+  @State private liveCardX: number = 0;
+  @State private liveCardY: number = 0;
+  @State private liveCardAbove: boolean = false;
+  private liveHidden: string[] = [];
+  private liveFlashLines: number[] = [];
+  private liveFlashNames: string[] = [];
+  private liveFlashUntil: number = 0;
+  private liveTimer: number = -1;
+  private liveRun: number = 0;
+  private livePageId: string = '';
   private tickTimer: number = -1;
 
   // Fingers
@@ -236,6 +313,9 @@ export struct PageCanvas {
       input.onOpenPage = (pageId: string) => {
         c.openPageById(pageId);
       };
+      input.startFillAt = (x: number, y: number) => this.startFill(x, y);
+      input.keepFill = (f: FillStroke) => this.keepFill(f);
+      this.loadInkToolSettings();
       this.input = input;
       this.handle.input = input;
       this.handle.visible = () => this.visibleRect();
@@ -259,6 +339,9 @@ export struct PageCanvas {
   aboutToDisappear(): void {
     if (this.twoTapTimer >= 0) {
       clearTimeout(this.twoTapTimer);
+    }
+    if (this.liveTimer >= 0) {
+      clearTimeout(this.liveTimer);
     }
     this.stopTicks();
     this.images.forEach((pm: image.PixelMap | null) => {
@@ -346,6 +429,12 @@ export struct PageCanvas {
             this.pasteAt = [];
             this.input?.paste(at[0], at[1]);
           })
+      }
+      if (this.chipBehavior.length > 0) {
+        this.fingerChip()
+      }
+      if (this.liveCard !== null) {
+        this.liveMathCard(this.liveCard)
       }
     }
     .width('100%')
@@ -757,9 +846,14 @@ export struct PageCanvas {
       this.pasteAt = [];
       this.loadArt(c, page.id);
       this.fitPage(true);
+      // Live math of the page that came on screen (AUD-21).
+      this.liveMath = noLiveMath();
+      this.liveCard = null;
+      this.refreshLiveMath(true);
     } else {
       // Undo or redo may have removed or replaced the selected items.
       input?.refreshSelection();
+      this.scheduleLiveMath();
     }
     this.layerList = liveLayers(c.canvas.layers);
     this.redrawAll();
@@ -1214,6 +1308,8 @@ export struct PageCanvas {
     drawItems(ctx, drawOrder(strokes, c.canvas.objects, c.canvas.layers), env);
     // The words a search hit found on this page (AUD-14).
     drawSearchMarks(ctx, c.currentPage?.id ?? '', hair);
+    // Live math answers and highlights (AUD-21): drawn, never written into the page.
+    this.drawLiveMath(ctx);
     ctx.restore();
     this.dropStalePaths(strokes);
   }
@@ -1326,6 +1422,26 @@ export struct PageCanvas {
     const style = input.style;
     const fit = input.fit;
     const paint = this.paint();
+    if (input.fill !== undefined && input.fillOutline.length >= 6) {
+      // The wet fill, with a dashed ring at the pen tip that shows the brush (PEN-32, fill A1).
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      ctx.fillStyle = inkDisplayColor(style.color, 1, 'highlighter', paint, this.c());
+      ctx.fill(ringsPath(input.fillOutline), 'nonzero');
+      ctx.restore();
+      const last = input.points[input.points.length - 1];
+      if (last !== undefined) {
+        ctx.save();
+        ctx.strokeStyle = this.c().accent;
+        ctx.lineWidth = 1.5 / this.viewScale;
+        ctx.setLineDash([4 / this.viewScale, 4 / this.viewScale]);
+        ctx.beginPath();
+        ctx.arc(last.x, last.y, style.width / 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
     if (fit !== undefined) {
       // The snapped shape replaces the ink while the pen stays down.
       const fill = style.fill;
@@ -1717,29 +1833,60 @@ export struct PageCanvas {
       case TouchType.Down:
         this.onPointerDown();
         this.pasteAt = [];
+        if (!isPen && this.drawId >= 0 && this.penDown) {
+          // A finger landing while the pen writes may be the modifier (PEN-31).
+          this.modifierDown(touch);
+          break;
+        }
+        if (this.liveMathTap(touch.x, touch.y)) {
+          // A live math answer: its card opens or closes (AUD-21, card A1).
+          break;
+        }
         if (isPen) {
           if (DeviceSettings.markPenSeen() && DeviceSettings.fingerDrawing() === 'auto') {
             this.onToast($r('app.string.toast_pen_found'));
           }
+          // A finger resting on the page as the pen lands is the modifier (PEN-31).
+          const resting = this.fingers.size === 1 && !this.tapMoved && this.tracker.isHeld() ?
+            Array.from(this.fingers.keys())[0] : -1;
           this.abandonFingers();
           this.startDrawing(event, touch, true);
+          if (resting >= 0) {
+            this.modifierFinger = resting;
+          } else if (this.modifierFinger < 0) {
+            this.tracker.reset();
+          }
+          if (this.modifierFinger >= 0) {
+            this.startModifier(touch.x, touch.y);
+          }
         } else if (isMouse) {
           this.startDrawing(event, touch, false);
         } else {
+          if (this.fingers.size === 0 && this.modifierFinger < 0) {
+            this.tracker.reset();
+          }
+          const p = this.toPage(touch.x, touch.y);
+          this.tracker.fingerDown(touch.id, p.x, p.y, this.radiusPt(touch), true);
           this.fingerDown(event, touch);
         }
         break;
       case TouchType.Move:
+        this.trackModifier(event);
         if (touch.id === this.drawId || (this.drawId >= 0 && (isPen || isMouse))) {
           this.moveDrawing(event);
-        } else {
+        } else if (touch.id !== this.modifierFinger) {
           this.fingerMove(event);
         }
         break;
       case TouchType.Up:
         if (touch.id === this.drawId) {
           this.endDrawing(false);
+          this.scheduleLiveMath();
+        } else if (touch.id === this.modifierFinger) {
+          this.tracker.fingerUp(touch.id);
+          this.endModifier();
         } else {
+          this.tracker.fingerUp(touch.id);
           this.fingerUp(event, touch);
         }
         break;
@@ -1748,6 +1895,8 @@ export struct PageCanvas {
         if (touch.id === this.drawId) {
           this.endDrawing(true);
         }
+        this.tracker.reset();
+        this.endModifier();
         this.fingers.clear();
         this.rulerGesture = false;
         break;
@@ -1756,6 +1905,417 @@ export struct PageCanvas {
     }
     // Toasts wait while the pen writes (design/motion.md, rule 4).
     InkPen.setDown(this.drawId >= 0);
+  }
+
+  // M10: finger modifiers (PEN-31), fill within lines (PEN-32) and live math (AUD-21)
+
+  private loadInkToolSettings(): void {
+    const c = this.controller;
+    if (c === undefined) {
+      return;
+    }
+    const lib = c.libraryHandle;
+    try {
+      if (typeof lib.fingerModifiers === 'function') {
+        this.fingerSettings = lib.fingerModifiers();
+      }
+      if (typeof lib.fillGapMm === 'function') {
+        this.fillGapMm = lib.fillGapMm();
+      }
+    } catch (e) {
+      // The defaults.
+    }
+  }
+
+  /**
+   * A touch's contact radius in pt, for the palm rule. TouchObject has no contact size before API 15,
+   * so it is unknown here; palms are kept out by the palm guard after the pen lifts (PEN-04).
+   */
+  private radiusPt(touch: TouchObject): number | null {
+    return null;
+  }
+
+  private modifierDown(touch: TouchObject): void {
+    const p = this.toPage(touch.x, touch.y);
+    const v = this.tracker.fingerDown(touch.id, p.x, p.y, this.radiusPt(touch), true);
+    if (v === 'modifier' && this.modifierFinger < 0) {
+      this.modifierFinger = touch.id;
+      this.startModifier(touch.x, touch.y);
+    }
+  }
+
+  /** The held finger: past 10 pt it becomes a normal gesture and the stroke goes on as it was. */
+  private trackModifier(event: TouchEvent): void {
+    for (const t of event.touches) {
+      if (t.id === this.drawId) {
+        continue;
+      }
+      const p = this.toPage(t.x, t.y);
+      const v = this.tracker.fingerMove(t.id, p.x, p.y);
+      if (t.id === this.modifierFinger && v === 'gesture') {
+        this.input?.dropBehavior();
+        this.endModifier();
+        this.redrawWet();
+      }
+    }
+  }
+
+  /** The finger is held: the stroke takes the tool's second behavior, and the chip shows it. */
+  private startModifier(sx: number, sy: number): void {
+    const input = this.input;
+    if (input === undefined || this.drawId < 0) {
+      return;
+    }
+    const tool = input.mode === 'erase' ? 'eraser' : input.mode === 'lasso' ? 'lasso' :
+      input.mode === 'ink' ? this.tool : '';
+    if (tool.length === 0) {
+      return;
+    }
+    const reading = this.controller?.canvas.readMode === true;
+    const b = modifierFor(this.fingerSettings, tool, DeviceSettings.fingerDraws(), reading);
+    if (b === NOTHING) {
+      return;
+    }
+    input.applyBehavior(b);
+    this.chipBehavior = b;
+    this.chipX = sx;
+    this.chipY = sy;
+    this.redrawWet();
+  }
+
+  private endModifier(): void {
+    this.modifierFinger = -1;
+    this.chipBehavior = '';
+  }
+
+  /** Starts a fill at the stroke's first point, looking at what is on screen. */
+  private startFill(x: number, y: number): FillStroke | undefined {
+    const page = this.controller?.page;
+    if (page === undefined || typeof page.beginFill !== 'function') {
+      return undefined;
+    }
+    try {
+      const widthMm = Math.max(1, this.penWidth / (72 / 25.4));
+      return page.beginFill(x, y, this.visibleRect(), widthMm, this.fillGapMm, null);
+    } catch (e) {
+      return undefined;
+    }
+  }
+
+  /** Keeps a fill as one object under the ink, in the highlighter's color (one undo step). */
+  private keepFill(f: FillStroke): void {
+    const c = this.controller;
+    const page = c?.page;
+    if (c === undefined || page === undefined) {
+      return;
+    }
+    try {
+      const alpha = this.color.length >= 9 ? parseInt(this.color.substring(7, 9), 16) / 255 : 1;
+      const o = page.commitFill(f, this.color.substring(0, 7), 0.6 * alpha);
+      if (o !== null) {
+        const change: PageChangeM4 = { added: [], removed: [], addedObjects: [o as CanvasObject], removedObjects: [] };
+        c.canvas.mergeObjects(change);
+        c.canvas.onChange(change);
+      }
+    } catch (e) {
+      this.onToast($r('app.string.toast_failed'));
+    }
+  }
+
+  onLiveMathSwitch(): void {
+    this.refreshLiveMath(true);
+  }
+
+  /** Reads the page's live math again about a second after the pen lifts (AUD-21). */
+  private scheduleLiveMath(): void {
+    if (!this.liveMath.on) {
+      return;
+    }
+    if (this.liveTimer >= 0) {
+      clearTimeout(this.liveTimer);
+    }
+    this.liveTimer = setTimeout(() => {
+      this.liveTimer = -1;
+      this.refreshLiveMath(true);
+    }, LIVE_MATH_DELAY_MS);
+  }
+
+  /** Reads the page's handwriting (when [recognize]) and works out its live math. */
+  private refreshLiveMath(recognize: boolean): void {
+    const c = this.controller;
+    const page = c?.page;
+    const book = c?.notebook;
+    const id = c?.currentPage?.id ?? '';
+    if (c === undefined || page === undefined || typeof page.liveMath !== 'function') {
+      return;
+    }
+    const run = ++this.liveRun;
+    let on = false;
+    try {
+      on = book !== undefined && typeof book.liveMathMode === 'function' && book.liveMathMode(id) !== 'off';
+    } catch (e) {
+      on = false;
+    }
+    const read: Promise<boolean> = on && recognize ? readPageForSearch(page) : Promise.resolve(true);
+    read.then(() => {
+      if (run !== this.liveRun || this.controller?.page !== page) {
+        return;
+      }
+      let result = noLiveMath();
+      try {
+        result = page.liveMath(MathPrefs.settings());
+      } catch (e) {
+        result = noLiveMath();
+      }
+      const samePage = this.livePageId === id;
+      this.livePageId = id;
+      this.liveMath = result;
+      const open = this.liveCard;
+      if (open !== null) {
+        const still = result.lines.find((l: LiveMathLine) => l.line === open.line && l.answer.length > 0);
+        this.liveCard = still === undefined ? null : still;
+      }
+      if (samePage && result.changed.length > 0 && result.updated.length > 0) {
+        // The changed names and the updated answers flash once; the toast says what changed.
+        this.liveFlashLines = result.updated;
+        this.liveFlashNames = result.changed;
+        this.liveFlashUntil = Date.now() + LIVE_FLASH_MS;
+        this.onToast($r('app.plural.live_math_changed', result.updated.length, result.changed.join(', '),
+          result.updated.length));
+      }
+      this.redrawDry();
+    }).catch(() => {
+      // The page stays as it was.
+    });
+  }
+
+  /** The soft highlights on declared names, and the answers after the =, in page coordinates. */
+  private drawLiveMath(ctx: CanvasRenderingContext2D): void {
+    const p = this.liveMath;
+    if (!p.on) {
+      return;
+    }
+    const colors = this.c();
+    const flash = Math.max(0, (this.liveFlashUntil - Date.now()) / LIVE_FLASH_MS);
+    for (const l of p.lines) {
+      const span = l.nameSpan;
+      if (span !== null && span !== undefined && span.bbox.length === 4 && l.active) {
+        const pad = 3;
+        ctx.fillStyle = 'rgba(0,104,122,0.13)';
+        ctx.fillRect(span.bbox[0] - pad, span.bbox[1] - pad / 2, span.bbox[2] - span.bbox[0] + pad * 2,
+          span.bbox[3] - span.bbox[1] + pad);
+        if (flash > 0 && this.liveFlashNames.indexOf(l.name ?? '') >= 0) {
+          ctx.fillStyle = `rgba(255,214,51,${0.55 * flash})`;
+          ctx.fillRect(span.bbox[0] - pad, span.bbox[1] - pad / 2, span.bbox[2] - span.bbox[0] + pad * 2,
+            span.bbox[3] - span.bbox[1] + pad);
+        }
+      }
+      if (l.answer.length === 0 || this.liveHidden.indexOf(answerKey(l)) >= 0 || l.bbox.length !== 4 ||
+        l.answerAt.length !== 2) {
+        continue;
+      }
+      const h = Math.max(12, l.bbox[3] - l.bbox[1]);
+      const size = h * 0.8;
+      const error = l.status !== 'ok';
+      ctx.font = `${error ? 'bold ' : ''}${size}px sans-serif`;
+      const x = l.answerAt[0];
+      const base = l.answerAt[1] + h * 0.8;
+      const w = ctx.measureText(l.answer).width;
+      if (flash > 0 && this.liveFlashLines.indexOf(l.line) >= 0) {
+        ctx.fillStyle = `rgba(255,214,51,${0.35 * flash})`;
+        ctx.fillRect(x - 3, base - size, w + 6, size * 1.3);
+      }
+      if (this.liveCard !== null && this.liveCard.line === l.line) {
+        ctx.fillStyle = 'rgba(0,104,122,0.10)';
+        ctx.fillRect(x - 5, base - size - 2, w + 10, size * 1.35);
+        ctx.strokeStyle = colors.accent;
+        ctx.lineWidth = 2 / this.viewScale;
+        ctx.strokeRect(x - 5, base - size - 2, w + 10, size * 1.35);
+      }
+      ctx.fillStyle = error ? colors.warning : 'rgba(47,111,196,0.8)';
+      ctx.fillText(l.answer, x, base);
+      if (error) {
+        // Errors A1: a dotted underline in the warning color.
+        ctx.save();
+        ctx.strokeStyle = colors.warning;
+        ctx.lineWidth = 2 / this.viewScale;
+        ctx.setLineDash([3 / this.viewScale, 4 / this.viewScale]);
+        ctx.beginPath();
+        ctx.moveTo(x, base + 4);
+        ctx.lineTo(x + w, base + 4);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    if (flash > 0) {
+      setTimeout(() => this.redrawDry(), 60);
+    }
+  }
+
+  /** A tap on an answer opens or closes its card; a tap elsewhere closes it. True when used. */
+  private liveMathTap(sx: number, sy: number): boolean {
+    const p = this.toPage(sx, sy);
+    const hit = answerAt(this.liveMath, this.liveHidden, p.x, p.y);
+    if (hit === undefined) {
+      if (this.liveCard !== null) {
+        this.liveCard = null;
+        this.redrawDry();
+      }
+      return false;
+    }
+    this.liveCard = this.liveCard !== null && this.liveCard.line === hit.line ? null : hit;
+    const top = hit.bbox[1] * this.viewScale + this.oy;
+    const bottom = hit.bbox[3] * this.viewScale + this.oy;
+    this.liveCardX = Math.max(8, Math.min(this.viewW - LIVE_CARD_W - 8, hit.answerAt[0] * this.viewScale + this.ox));
+    this.liveCardAbove = bottom + LIVE_CARD_ROOM > this.viewH;
+    this.liveCardY = this.liveCardAbove ? top - 8 : bottom + 8;
+    this.redrawDry();
+    return true;
+  }
+
+  /** "Keep as ink": the answer becomes normal strokes in the current pen, after the = (AUD-21). */
+  private keepAnswer(l: LiveMathLine): void {
+    const c = this.controller;
+    if (c === undefined || l.bbox.length !== 4) {
+      return;
+    }
+    const h = Math.max(12, l.bbox[3] - l.bbox[1]) * 0.7;
+    const top = l.answerAt[1] + (l.bbox[3] - l.bbox[1]) * 0.15;
+    const tool: CanvasTool = this.tool === 'highlighter' || this.tool === 'shape' ? 'ballpoint' : this.tool as CanvasTool;
+    const style = penStyle(tool, this.color, this.penWidth);
+    for (const flat of answerStrokes(l.answer, l.answerAt[0], top, h)) {
+      const pts: InkPoint[] = [];
+      for (let k = 0; k + 1 < flat.length; k += 2) {
+        const pt: InkPoint = { x: flat[k], y: flat[k + 1], pressure: 0.5, altitude: -1, azimuth: -1, tMs: k * 8 };
+        pts.push(pt);
+      }
+      c.canvas.commit(style, pts, { scribble: false, mirror: null, ruler: null });
+    }
+    this.liveCard = null;
+    this.scheduleLiveMath();
+  }
+
+  private errorTitle(l: LiveMathLine): string {
+    const rm = getContext(this).resourceManager;
+    const and = rm.getStringSync($r('app.string.live_math_and_word').id);
+    switch (l.status) {
+      case 'missing':
+        return rm.getStringSync($r('app.string.live_math_missing_title').id, joinNames(l.missing, and));
+      case 'loop':
+        return rm.getStringSync($r('app.string.live_math_loop_title').id);
+      case 'undefined':
+        return rm.getStringSync($r('app.string.live_math_undefined_title').id);
+      default:
+        return rm.getStringSync($r('app.string.live_math_syntax_title').id);
+    }
+  }
+
+  private errorBody(l: LiveMathLine): string {
+    const rm = getContext(this).resourceManager;
+    const and = rm.getStringSync($r('app.string.live_math_and_word').id);
+    switch (l.status) {
+      case 'missing':
+        return rm.getStringSync($r('app.string.live_math_missing_body').id, l.missing.length > 0 ? l.missing[0] : '');
+      case 'loop':
+        return rm.getStringSync($r('app.string.live_math_loop_body').id,
+          joinNames(l.loopLines.map((n: number) => `${n + 1}`), and));
+      case 'undefined':
+        return rm.getStringSync($r('app.string.live_math_undefined_body').id);
+      default:
+        return l.detail.length > 0 ? l.detail : rm.getStringSync($r('app.string.live_math_syntax_body').id);
+    }
+  }
+
+  private usesText(l: LiveMathLine): string {
+    const rm = getContext(this).resourceManager;
+    const and = rm.getStringSync($r('app.string.live_math_and_word').id);
+    return rm.getStringSync($r('app.string.live_math_uses').id, joinNames(l.uses, and));
+  }
+
+  /** The chip above the held finger (chip A1): the behavior's icon in the accent color and its name. */
+  @Builder
+  fingerChip() {
+    Row({ space: 6 }) {
+      InkIcon({ path: behaviorIcon(this.chipBehavior), iconSize: 18, color: this.c().accent })
+      Text(behaviorLabel(this.chipBehavior))
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+    }
+    .padding({ left: 12, right: 12, top: 7, bottom: 7 })
+    .backgroundColor(this.c().surfaceRaised)
+    .borderRadius(999)
+    .border({ width: 1, color: this.c().outline })
+    .shadow({ radius: 12, color: 'rgba(16,32,34,0.14)', offsetY: 4 })
+    .position({ x: Math.max(8, Math.min(this.viewW - 188, this.chipX - 90)), y: Math.max(8, this.chipY - 64) })
+    .hitTestBehavior(HitTestMode.None)
+    .transition(InkMotion.fade())
+    .id('fingerChip')
+  }
+
+  /** The card of a tapped answer (card A1), or what is wrong with it (errors A1). */
+  @Builder
+  liveMathCard(l: LiveMathLine) {
+    Column({ space: 8 }) {
+      if (l.status !== 'ok') {
+        Row({ space: 12 }) {
+          InkIcon({ path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01',
+            iconSize: 22, color: this.c().warning })
+          Column({ space: 4 }) {
+            Text(this.errorTitle(l)).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline)
+              .fontColor(this.c().onSurface)
+            Text(this.errorBody(l)).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+        }
+        .alignItems(VerticalAlign.Top)
+      } else {
+        Text(`${l.filled.endsWith(' =') ? l.filled.substring(0, l.filled.length - 2) : l.filled} = ${l.answer}`)
+          .fontSize(TypeSize.title)
+          .fontColor(this.c().onSurface)
+          .textDirection(TextDirection.LTR)
+        Row({ space: 8 }) {
+          Text($r('app.string.live_math_read_as')).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+          Text(l.latex).fontSize(TypeSize.caption).fontColor(this.c().onSurface).textDirection(TextDirection.LTR)
+        }
+        if (l.uses.length > 0) {
+          Text(this.usesText(l)).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+        }
+        Row({ space: 4 }) {
+          Button($r('app.string.live_math_keep'), { type: ButtonType.Normal })
+            .backgroundColor(Color.Transparent).fontColor(this.c().accent)
+            .onClick(() => this.keepAnswer(l))
+            .id('liveMathKeep')
+          Button($r('app.string.live_math_copy'), { type: ButtonType.Normal })
+            .backgroundColor(Color.Transparent).fontColor(this.c().accent)
+            .onClick(() => {
+              copyText(l.answer);
+              this.liveCard = null;
+              this.redrawDry();
+            })
+            .id('liveMathCopy')
+          Button($r('app.string.live_math_hide'), { type: ButtonType.Normal })
+            .backgroundColor(Color.Transparent).fontColor(this.c().accent)
+            .onClick(() => {
+              this.liveHidden.push(answerKey(l));
+              this.liveCard = null;
+              this.redrawDry();
+            })
+            .id('liveMathHide')
+        }
+      }
+    }
+    .alignItems(HorizontalAlign.Start)
+    .width(LIVE_CARD_W)
+    .padding(16)
+    .backgroundColor(this.c().surfaceRaised)
+    .borderRadius(14)
+    .border({ width: 1, color: this.c().outline })
+    .shadow({ radius: 16, color: 'rgba(16,32,34,0.16)', offsetY: 6 })
+    .position({ x: this.liveCardX, y: this.liveCardY })
+    .translate({ y: this.liveCardAbove ? '-100%' : 0 })
+    .id('liveMathCard')
   }
 
   private fingerDown(event: TouchEvent, touch: TouchObject): void {
@@ -1967,6 +2527,7 @@ export struct PageCanvas {
     input.width = this.penWidth;
     input.eraserPartial = this.eraserPartial;
     input.eraserRadius = this.eraserRadius;
+    input.fillMode = this.fillMode;
     input.tapReach = TAP_REACH_VP / this.viewScale;
     input.handleReach = HANDLE_VP * 2 / this.viewScale;
     input.rotateGap = ROTATE_GAP_VP / this.viewScale;
