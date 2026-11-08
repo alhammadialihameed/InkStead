@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Backups to WebDAV and Nextcloud (SYN-19) and restoring them (SYN-22).
+//! Backups to WebDAV and Nextcloud or to a folder (SYN-19), restoring
+//! them (SYN-22), and Nextcloud Login Flow v2.
 //! The app keeps the app password in the Keychain or Keystore and passes
 //! it to each call; the core never stores it. Every call that reaches the
 //! server blocks: call it off the main thread.
@@ -41,6 +42,12 @@ impl From<BackupSchedule> for core::BackupSchedule {
 pub struct BackupSettings {
     pub url: String,
     pub user: String,
+    /// The backup folder (a path, or an Android tree URI); empty when
+    /// backups go to a server or nowhere.
+    pub folder: String,
+    pub folder_label: String,
+    /// The core writes into `folder` itself; false when the app copies.
+    pub folder_direct: bool,
     pub schedule: BackupSchedule,
     /// Unix milliseconds; 0 for never.
     pub last_backup_ms: i64,
@@ -55,6 +62,9 @@ impl From<core::BackupSettings> for BackupSettings {
         BackupSettings {
             url: s.url,
             user: s.user,
+            folder: s.folder,
+            folder_label: s.folder_label,
+            folder_direct: s.folder_direct,
             schedule: s.schedule.into(),
             last_backup_ms: s.last_backup_ms,
             last_error: s.last_error,
@@ -83,6 +93,100 @@ impl From<core::BackupEntry> for BackupEntry {
             encrypted: e.encrypted,
         }
     }
+}
+
+/// A backup `make_backup_in` wrote for the app to copy.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct BackupMade {
+    pub entry: BackupEntry,
+    /// The file names written, the backup's zip last.
+    pub files: Vec<String>,
+}
+
+/// A started Nextcloud Login Flow v2: open `login_url`, then poll.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct NextcloudLogin {
+    pub login_url: String,
+    pub poll_endpoint: String,
+    pub poll_token: String,
+}
+
+/// The app password the server handed over.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct NextcloudCredentials {
+    pub server: String,
+    pub login_name: String,
+    pub app_password: String,
+    /// The files folder over WebDAV, for `connect_webdav` and
+    /// `enable_webdav_sync`.
+    pub webdav_url: String,
+}
+
+/// Starts Nextcloud Login Flow v2 on the server at `server`. Blocks.
+#[uniffi::export]
+pub fn nextcloud_login_start(server: String) -> Result<NextcloudLogin, InksteadError> {
+    let l = core::nextcloud_login_start(&server)?;
+    Ok(NextcloudLogin {
+        login_url: l.login_url,
+        poll_endpoint: l.poll_endpoint,
+        poll_token: l.poll_token,
+    })
+}
+
+/// `None` while the person is still signing in; poll every few seconds
+/// for up to 20 minutes. Blocks.
+#[uniffi::export]
+pub fn nextcloud_login_poll(
+    poll_endpoint: String,
+    poll_token: String,
+) -> Result<Option<NextcloudCredentials>, InksteadError> {
+    Ok(
+        core::nextcloud_login_poll(&poll_endpoint, &poll_token)?.map(|c| NextcloudCredentials {
+            server: c.server,
+            login_name: c.login_name,
+            app_password: c.app_password,
+            webdav_url: c.webdav_url,
+        }),
+    )
+}
+
+/// The backups in a folder on the device, newest first.
+#[uniffi::export]
+pub fn list_folder_backups(folder: String) -> Result<Vec<BackupEntry>, InksteadError> {
+    Ok(core::list_folder_backups(&folder)?
+        .into_iter()
+        .map(Into::into)
+        .collect())
+}
+
+/// Restores a backup from a folder on the device as a new library; an
+/// empty `backup_password` for one that isn't encrypted.
+#[uniffi::export]
+pub fn restore_folder_backup(
+    folder: String,
+    name: String,
+    backup_password: String,
+    target_dir: String,
+) -> Result<String, InksteadError> {
+    Ok(core::restore_folder_backup(
+        &folder,
+        &name,
+        &backup_password,
+        &target_dir,
+    )?)
+}
+
+#[uniffi::export]
+pub fn check_folder_backup_password(
+    folder: String,
+    name: String,
+    backup_password: String,
+) -> Result<(), InksteadError> {
+    Ok(core::check_folder_backup_password(
+        &folder,
+        &name,
+        &backup_password,
+    )?)
 }
 
 /// Checks the address and sign-in; returns the WebDAV folder that answered.
@@ -183,7 +287,40 @@ impl InkLibrary {
         Ok(self.inner.connect_webdav(&url, &user, &password)?.into())
     }
 
-    /// Forgets the server; the backups on it stay.
+    /// Makes `folder` the backup place instead of a server; `direct` when
+    /// the core can write there itself.
+    pub fn set_backup_folder(
+        &self,
+        folder: String,
+        label: String,
+        direct: bool,
+    ) -> Result<BackupSettings, InksteadError> {
+        Ok(self
+            .inner
+            .set_backup_folder(&folder, &label, direct)?
+            .into())
+    }
+
+    /// For a folder the app fills: writes the next backup into `dir`.
+    pub fn make_backup_in(&self, dir: String) -> Result<BackupMade, InksteadError> {
+        let m = self.inner.make_backup_in(&dir)?;
+        Ok(BackupMade {
+            entry: m.entry.into(),
+            files: m.files,
+        })
+    }
+
+    /// Ends a backup the app copied; returns the old files to delete.
+    pub fn finish_backup(
+        &self,
+        newest: String,
+        error: String,
+        present: Vec<String>,
+    ) -> Result<Vec<String>, InksteadError> {
+        Ok(self.inner.finish_backup(&newest, &error, &present)?)
+    }
+
+    /// Forgets the server or folder; the backups in it stay.
     pub fn disconnect_webdav(&self) -> Result<(), InksteadError> {
         Ok(self.inner.disconnect_webdav()?)
     }

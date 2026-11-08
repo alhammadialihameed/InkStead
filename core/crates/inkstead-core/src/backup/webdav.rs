@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A small WebDAV client for backups (SYN-19): `PROPFIND`, `MKCOL`, `PUT`,
+//! A small WebDAV client for backups and folder sync (SYN-19): `PROPFIND`, `MKCOL`, `PUT`,
 //! `GET` and `DELETE` with basic authentication. On Nextcloud a big file
 //! goes up with chunked upload v2, so no request carries more than one
 //! chunk.
@@ -56,6 +56,10 @@ pub(crate) struct DavEntry {
     pub name: String,
     pub is_folder: bool,
     pub size: u64,
+    /// The `getetag`, without quotes; empty when the server sends none.
+    pub etag: String,
+    /// The `getlastmodified` text as the server sent it.
+    pub modified: String,
 }
 
 /// A WebDAV server as the person set it up.
@@ -168,6 +172,19 @@ pub(crate) fn parse_multistatus(body: &str, skip_self: bool) -> Result<Vec<DavEn
             .and_then(|n| n.text())
             .and_then(|t| t.trim().parse().ok())
             .unwrap_or(0);
+        let text_of = |tag: &str| {
+            resp.descendants()
+                .find(|n| n.has_tag_name(("DAV:", tag)))
+                .and_then(|n| n.text())
+                .unwrap_or_default()
+                .trim()
+                .to_owned()
+        };
+        let etag = text_of("getetag")
+            .trim_start_matches("W/")
+            .trim_matches('"')
+            .to_owned();
+        let modified = text_of("getlastmodified");
         let path = href.trim_end_matches('/');
         let name = dec(path.rsplit('/').next().unwrap_or_default());
         if name.is_empty() {
@@ -177,13 +194,15 @@ pub(crate) fn parse_multistatus(body: &str, skip_self: bool) -> Result<Vec<DavEn
             name,
             is_folder,
             size,
+            etag,
+            modified,
         });
     }
     Ok(out)
 }
 
 const PROPFIND_BODY: &str = r#"<?xml version="1.0" encoding="utf-8"?>
-<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/></d:prop></d:propfind>"#;
+<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getetag/><d:getlastmodified/></d:prop></d:propfind>"#;
 
 impl Dav {
     pub(crate) fn new(base: &str, user: &str, password: &str) -> Result<Self> {
@@ -196,6 +215,12 @@ impl Dav {
 
     pub(crate) fn base(&self) -> &str {
         &self.base
+    }
+
+    /// True for a Nextcloud files folder, whose folder ETags change when
+    /// anything inside them changes.
+    pub(crate) fn is_nextcloud(&self) -> bool {
+        self.base.contains("/remote.php/dav/files/")
     }
 
     fn url(&self, path: &str) -> String {
@@ -509,7 +534,7 @@ mod tests {
         let body = r#"<?xml version="1.0"?>
 <d:multistatus xmlns:d="DAV:">
  <d:response><d:href>/dav/Inkstead/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
- <d:response><d:href>/dav/Inkstead/Inkstead-My%20notes-2026-10-25T0300.zip</d:href><d:propstat><d:prop><d:resourcetype/><d:getcontentlength>1234</d:getcontentlength></d:prop></d:propstat></d:response>
+ <d:response><d:href>/dav/Inkstead/Inkstead-My%20notes-2026-10-25T0300.zip</d:href><d:propstat><d:prop><d:resourcetype/><d:getcontentlength>1234</d:getcontentlength><d:getetag>"abc"</d:getetag><d:getlastmodified>Sun, 25 Oct 2026 03:00:00 GMT</d:getlastmodified></d:prop></d:propstat></d:response>
  <d:response><d:href>/dav/Inkstead/old/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
 </d:multistatus>"#;
         let list = parse_multistatus(body, true).unwrap();
@@ -519,12 +544,16 @@ mod tests {
                 DavEntry {
                     name: "Inkstead-My notes-2026-10-25T0300.zip".into(),
                     is_folder: false,
-                    size: 1234
+                    size: 1234,
+                    etag: "abc".into(),
+                    modified: "Sun, 25 Oct 2026 03:00:00 GMT".into(),
                 },
                 DavEntry {
                     name: "old".into(),
                     is_folder: true,
-                    size: 0
+                    size: 0,
+                    etag: String::new(),
+                    modified: String::new(),
                 },
             ]
         );

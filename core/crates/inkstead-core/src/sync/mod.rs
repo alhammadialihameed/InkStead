@@ -1096,6 +1096,48 @@ pub fn start_join_from_folder(
     })
 }
 
+/// Joins a library on a new device through folder sync over WebDAV
+/// (SYN-19): the same server, user and app password as the library's
+/// other devices use (each device may have its own app password). Then the
+/// same [`JoinPending`] flow as [`start_join_from_cloud`]. Waits for the
+/// network: call it off the main thread.
+#[allow(clippy::too_many_arguments)]
+pub fn start_join_from_webdav(
+    url: &str,
+    user: &str,
+    password: &str,
+    target_dir: &str,
+    app_data_dir: &str,
+    device_name: &str,
+    platform: &str,
+) -> Result<JoinPending> {
+    platform_ok(platform)?;
+    let name = device_name.trim();
+    if name.is_empty() {
+        return Err(Error::InvalidArgument("give this device a name".into()));
+    }
+    let device_seed: [u8; 32] = random();
+    let box_seed: [u8; 32] = random();
+    let device = SignKey::from_seed(&device_seed);
+    let boxes = BoxKey::from_seed(&box_seed);
+    let joining = runtime().block_on(cloud::start_webdav_join(
+        url, user, password, &device, &boxes, name, platform,
+    ))?;
+    Ok(JoinPending {
+        confirm_code: joining.confirm_code.clone(),
+        state: Mutex::new(Some(JoinState {
+            joining: Joining::Cloud(joining),
+            device_seed,
+            box_seed,
+            device_name: name.to_owned(),
+            platform: platform.to_owned(),
+            target_dir: target_dir.to_owned(),
+            app_data_dir: app_data_dir.to_owned(),
+        })),
+        cancelled: tokio::sync::Notify::new(),
+    })
+}
+
 /// Recovers a library with its recovery code on a new device (SYN-08).
 /// Waits for the network: call it off the main thread.
 pub fn recover_library(

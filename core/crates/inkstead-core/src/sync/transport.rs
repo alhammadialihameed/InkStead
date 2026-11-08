@@ -29,6 +29,8 @@ pub enum Transport {
     OneDrive,
     /// The app's iCloud container (M8), on Apple devices.
     ICloud,
+    /// A folder on a WebDAV server or Nextcloud (SYN-19 folder sync).
+    WebDav,
 }
 
 /// A cloud storage provider used as a mailbox (SYN-29).
@@ -41,6 +43,10 @@ pub enum CloudProvider {
     /// sign-in: the app passes the folder to
     /// [`Library::enable_folder_sync`].
     ICloud,
+    /// A WebDAV server or Nextcloud (SYN-19 folder sync): the `Inkstead
+    /// Sync` folder in the person's files, reached with an app password.
+    /// Turned on with [`Library::enable_webdav_sync`].
+    WebDav,
 }
 
 impl CloudProvider {
@@ -50,6 +56,7 @@ impl CloudProvider {
             CloudProvider::Dropbox => Transport::Dropbox,
             CloudProvider::OneDrive => Transport::OneDrive,
             CloudProvider::ICloud => Transport::ICloud,
+            CloudProvider::WebDav => Transport::WebDav,
         }
     }
 
@@ -59,6 +66,11 @@ impl CloudProvider {
         self == CloudProvider::ICloud
     }
 
+    /// True for a provider reached with an OAuth sign-in.
+    pub(crate) fn uses_oauth(self) -> bool {
+        !matches!(self, CloudProvider::ICloud | CloudProvider::WebDav)
+    }
+
     /// The name in `cloud.json` and in cache keys.
     pub(crate) fn key(self) -> &'static str {
         match self {
@@ -66,6 +78,7 @@ impl CloudProvider {
             CloudProvider::Dropbox => "dropbox",
             CloudProvider::OneDrive => "onedrive",
             CloudProvider::ICloud => "icloud",
+            CloudProvider::WebDav => "webdav",
         }
     }
 
@@ -75,6 +88,7 @@ impl CloudProvider {
             "dropbox" => Some(CloudProvider::Dropbox),
             "onedrive" => Some(CloudProvider::OneDrive),
             "icloud" => Some(CloudProvider::ICloud),
+            "webdav" => Some(CloudProvider::WebDav),
             _ => None,
         }
     }
@@ -86,6 +100,7 @@ impl CloudProvider {
             CloudProvider::Dropbox => "Dropbox",
             CloudProvider::OneDrive => "OneDrive",
             CloudProvider::ICloud => "iCloud",
+            CloudProvider::WebDav => "WebDAV",
         }
     }
 }

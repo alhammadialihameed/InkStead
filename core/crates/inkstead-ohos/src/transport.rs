@@ -28,6 +28,8 @@ pub enum Transport {
     /// iCloud: only Apple devices sync through it, but a library this
     /// device shares may use it.
     ICloud,
+    /// Folder sync over WebDAV or Nextcloud (SYN-19).
+    WebDav,
 }
 
 impl From<core::Transport> for Transport {
@@ -39,16 +41,19 @@ impl From<core::Transport> for Transport {
             core::Transport::Dropbox => Transport::Dropbox,
             core::Transport::OneDrive => Transport::OneDrive,
             core::Transport::ICloud => Transport::ICloud,
+            core::Transport::WebDav => Transport::WebDav,
         }
     }
 }
 
-/// `'googledrive' | 'dropbox' | 'onedrive'`.
+/// `'googledrive' | 'dropbox' | 'onedrive' | 'webdav'`. WebDAV is turned
+/// on with `enableWebdavSync`, not by signing in.
 #[napi(string_enum = "lowercase")]
 pub enum CloudProvider {
     GoogleDrive,
     Dropbox,
     OneDrive,
+    WebDav,
 }
 
 impl From<CloudProvider> for core::CloudProvider {
@@ -57,6 +62,7 @@ impl From<CloudProvider> for core::CloudProvider {
             CloudProvider::GoogleDrive => core::CloudProvider::GoogleDrive,
             CloudProvider::Dropbox => core::CloudProvider::Dropbox,
             CloudProvider::OneDrive => core::CloudProvider::OneDrive,
+            CloudProvider::WebDav => core::CloudProvider::WebDav,
         }
     }
 }
@@ -197,6 +203,66 @@ pub fn start_join_from_cloud(
             &platform,
         )
     })))
+}
+
+/// Joins a library through folder sync over WebDAV or Nextcloud (SYN-19)
+/// with the same server and user name as its other devices.
+#[napi(ts_return_type = "Promise<JoinPending>")]
+pub fn start_join_from_webdav(
+    url: String,
+    user: String,
+    password: String,
+    target_dir: String,
+    app_data_dir: String,
+    device_name: String,
+    platform: String,
+) -> AsyncTask<StartJoinTask> {
+    AsyncTask::new(StartJoinTask::new(Box::new(move || {
+        core::start_join_from_webdav(
+            &url,
+            &user,
+            &password,
+            &target_dir,
+            &app_data_dir,
+            &device_name,
+            &platform,
+        )
+    })))
+}
+
+/// The WebDAV folder a library syncs through.
+#[napi(object)]
+pub struct WebDavAccount {
+    pub url: String,
+    pub user: String,
+}
+
+#[napi]
+impl InkLibrary {
+    /// Starts folder sync over WebDAV or Nextcloud; again with a new app
+    /// password after "Sign in again". Turns sync on first when it was off.
+    #[napi(ts_return_type = "Promise<SyncStatus>")]
+    pub fn enable_webdav_sync(
+        &self,
+        url: String,
+        user: String,
+        password: String,
+        device_name: String,
+        platform: String,
+    ) -> AsyncTask<CloudFinishTask> {
+        let inner = Arc::clone(&self.inner);
+        AsyncTask::new(CloudFinishTask(Some(Box::new(move || {
+            inner.enable_webdav_sync(&url, &user, &password, &device_name, &platform)
+        }))))
+    }
+
+    /// The WebDAV folder this library syncs through, or null.
+    #[napi]
+    pub fn webdav_sync_account(&self) -> Option<WebDavAccount> {
+        self.inner
+            .webdav_sync_account()
+            .map(|(url, user)| WebDavAccount { url, user })
+    }
 }
 
 #[napi]

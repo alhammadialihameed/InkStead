@@ -18,6 +18,7 @@
 //! A batch file is `IKL1` and then, per envelope, a 4-byte big-endian
 //! length and the protobuf `Envelope`. See docs/formats/cloud-sync.md.
 
+pub(crate) mod davbox;
 mod files;
 pub(crate) mod mailbox;
 pub(crate) mod oauth;
@@ -102,9 +103,16 @@ pub(crate) struct AccountConfig {
     pub redirect_uri: String,
     pub endpoints: Endpoints,
     pub tokens: Tokens,
-    /// For a folder provider (iCloud): the folder on this device.
+    /// For a folder provider (iCloud): the folder on this device. For
+    /// WebDAV: the server's files folder.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub folder: String,
+    /// For WebDAV: the user name and app password (this file is mode
+    /// 0600, like the other providers' refresh tokens).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub user: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub password: String,
 }
 
 impl CloudFile {
@@ -312,7 +320,7 @@ impl CloudLink {
                 }
             }
             let poll = match engine.mesh.poll_ms.load(Ordering::SeqCst) {
-                0 => DEFAULT_POLL,
+                0 => self.mailbox.poll().unwrap_or(DEFAULT_POLL),
                 ms => Duration::from_millis(ms),
             };
             drop(engine);
@@ -737,6 +745,11 @@ fn start_link(engine: &Arc<Engine>, account: &AccountConfig) {
     let cfg = engine.config();
     let mailbox = if provider.is_folder() {
         Mailbox::folder(PathBuf::from(&account.folder))
+    } else if provider == CloudProvider::WebDav {
+        match crate::backup::webdav::Dav::new(&account.folder, &account.user, &account.password) {
+            Ok(dav) => Mailbox::webdav(dav),
+            Err(_) => return,
+        }
     } else {
         Mailbox::new(Arc::new(Account::new(
             provider,
@@ -843,6 +856,8 @@ impl Library {
             endpoints: pending.endpoints.clone(),
             tokens,
             folder: String::new(),
+            user: String::new(),
+            password: String::new(),
         };
         let mut file = CloudFile::load(&engine.data_dir);
         file.upsert(account.clone());
@@ -917,6 +932,8 @@ impl Library {
             endpoints: Endpoints::default(),
             tokens: Tokens::default(),
             folder: folder.to_owned(),
+            user: String::new(),
+            password: String::new(),
         };
         file.upsert(account.clone());
         file.save(&engine.data_dir)?;
@@ -928,6 +945,82 @@ impl Library {
         }
         start_link(&engine, &account);
         Ok(self.sync_status())
+    }
+
+    /// Starts folder sync through a WebDAV server or Nextcloud (SYN-19):
+    /// checks the sign-in (a Nextcloud address is turned into the files
+    /// folder, as for backups), makes the `Inkstead Sync` folder and
+    /// starts syncing through it. Turns sync on first (keys, no server)
+    /// when it was off. Called again with a new app password ("Sign in
+    /// again"), it keeps what was synced. Waits for the network: call it
+    /// off the main thread.
+    pub fn enable_webdav_sync(
+        self: &Arc<Self>,
+        url: &str,
+        user: &str,
+        password: &str,
+        device_name: &str,
+        platform: &str,
+    ) -> Result<SyncStatus> {
+        if user.trim().is_empty() {
+            return Err(Error::InvalidArgument("the user name is empty".into()));
+        }
+        let base = runtime().block_on(async {
+            let dav = crate::backup::webdav::resolve(url, user, password).await?;
+            dav.mkcol(davbox::SYNC_FOLDER).await?;
+            Ok::<_, Error>(dav.base().to_owned())
+        })?;
+        if self.sync_engine().is_none() {
+            let name = if device_name.trim().is_empty() {
+                super::transport::default_device_name()
+            } else {
+                device_name
+            };
+            let platform = if platform.trim().is_empty() {
+                super::transport::default_platform()
+            } else {
+                platform
+            };
+            self.enable_sync("", name, platform)?;
+        }
+        let engine = self.engine_for_transports()?;
+        let provider = CloudProvider::WebDav;
+        let mut file = CloudFile::load(&engine.data_dir);
+        let same = file
+            .accounts
+            .iter()
+            .any(|a| a.provider == provider.key() && a.folder == base && a.user == user.trim());
+        let account = AccountConfig {
+            provider: provider.key().to_owned(),
+            client_id: String::new(),
+            redirect_uri: String::new(),
+            endpoints: Endpoints::default(),
+            tokens: Tokens::default(),
+            folder: base,
+            user: user.trim().to_owned(),
+            password: password.to_owned(),
+        };
+        file.upsert(account.clone());
+        file.save(&engine.data_dir)?;
+        if !same {
+            engine
+                .mesh
+                .store
+                .remove_prefix(&format!("cloud:{}:", provider.key()))?;
+        }
+        start_link(&engine, &account);
+        Ok(self.sync_status())
+    }
+
+    /// The WebDAV address and user name this library syncs through, when
+    /// folder sync over WebDAV is on.
+    pub fn webdav_sync_account(&self) -> Option<(String, String)> {
+        let engine = self.sync_engine()?;
+        CloudFile::load(&engine.data_dir)
+            .accounts
+            .into_iter()
+            .find(|a| a.provider == CloudProvider::WebDav.key())
+            .map(|a| (a.folder, a.user))
     }
 
     /// Stops syncing through a provider on this device. The files in the
@@ -1029,6 +1122,8 @@ pub(crate) async fn start_join(
         endpoints: pending.endpoints.clone(),
         tokens: Tokens::default(),
         folder: String::new(),
+        user: String::new(),
+        password: String::new(),
     };
     leave_requests(
         provider,
@@ -1066,6 +1161,8 @@ pub(crate) async fn start_folder_join(
         endpoints: Endpoints::default(),
         tokens: Tokens::default(),
         folder: folder.trim().to_owned(),
+        user: String::new(),
+        password: String::new(),
     };
     let mailbox = Mailbox::folder(PathBuf::from(folder.trim()));
     leave_requests(
@@ -1073,6 +1170,42 @@ pub(crate) async fn start_folder_join(
         config,
         None,
         mailbox,
+        device,
+        boxes,
+        device_name,
+        platform,
+    )
+    .await
+}
+
+/// The new device's side, first half, for WebDAV: finds the libraries in
+/// the server's `Inkstead Sync` folder and leaves a join request in each.
+pub(crate) async fn start_webdav_join(
+    url: &str,
+    user: &str,
+    password: &str,
+    device: &SignKey,
+    boxes: &BoxKey,
+    device_name: &str,
+    platform: &str,
+) -> Result<CloudJoin> {
+    let provider = CloudProvider::WebDav;
+    let dav = crate::backup::webdav::resolve(url, user, password).await?;
+    let config = AccountConfig {
+        provider: provider.key().to_owned(),
+        client_id: String::new(),
+        redirect_uri: String::new(),
+        endpoints: Endpoints::default(),
+        tokens: Tokens::default(),
+        folder: dav.base().to_owned(),
+        user: user.trim().to_owned(),
+        password: password.to_owned(),
+    };
+    leave_requests(
+        provider,
+        config,
+        None,
+        Mailbox::webdav(dav),
         device,
         boxes,
         device_name,

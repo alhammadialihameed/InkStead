@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Backups to WebDAV and Nextcloud (SYN-19) and restoring them (SYN-22)
-//! for ArkTS. The app keeps the app password in the Asset Store and passes
+//! Backups to WebDAV and Nextcloud or to a folder (SYN-19), restoring them
+//! (SYN-22) and Nextcloud Login Flow v2, for ArkTS. The app keeps the app password in the Asset Store and passes
 //! it to each call; the core never stores it. The calls that reach the
 //! server return Promises and run on a worker thread.
 
@@ -50,6 +50,10 @@ pub struct BackupSettings {
     /// Empty when no server is set up.
     pub url: String,
     pub user: String,
+    /// The backup folder's path; empty when backups go to a server.
+    pub folder: String,
+    pub folder_label: String,
+    pub folder_direct: bool,
     pub schedule: BackupSchedule,
     /// Unix milliseconds; 0 for never.
     pub last_backup_ms: i64,
@@ -63,6 +67,9 @@ impl From<core::BackupSettings> for BackupSettings {
         BackupSettings {
             url: s.url,
             user: s.user,
+            folder: s.folder,
+            folder_label: s.folder_label,
+            folder_direct: s.folder_direct,
             schedule: s.schedule.into(),
             last_backup_ms: s.last_backup_ms,
             last_error: s.last_error,
@@ -130,6 +137,81 @@ where
 
 fn entries(list: Vec<core::BackupEntry>) -> Vec<BackupEntry> {
     list.into_iter().map(Into::into).collect()
+}
+
+/// A started Nextcloud Login Flow v2: open `loginUrl`, then poll.
+#[napi(object)]
+pub struct NextcloudLogin {
+    pub login_url: String,
+    pub poll_endpoint: String,
+    pub poll_token: String,
+}
+
+/// The app password the server handed over.
+#[napi(object)]
+pub struct NextcloudCredentials {
+    pub server: String,
+    pub login_name: String,
+    pub app_password: String,
+    /// The files folder over WebDAV.
+    pub webdav_url: String,
+}
+
+#[napi(ts_return_type = "Promise<NextcloudLogin>")]
+pub fn nextcloud_login_start(server: String) -> AsyncTask<BackupTask<NextcloudLogin>> {
+    BackupTask::new(move || {
+        core::nextcloud_login_start(&server).map(|l| NextcloudLogin {
+            login_url: l.login_url,
+            poll_endpoint: l.poll_endpoint,
+            poll_token: l.poll_token,
+        })
+    })
+}
+
+/// Resolves to null while the person is still signing in.
+#[napi(ts_return_type = "Promise<NextcloudCredentials | null>")]
+pub fn nextcloud_login_poll(
+    poll_endpoint: String,
+    poll_token: String,
+) -> AsyncTask<BackupTask<Option<NextcloudCredentials>>> {
+    BackupTask::new(move || {
+        core::nextcloud_login_poll(&poll_endpoint, &poll_token).map(|c| {
+            c.map(|c| NextcloudCredentials {
+                server: c.server,
+                login_name: c.login_name,
+                app_password: c.app_password,
+                webdav_url: c.webdav_url,
+            })
+        })
+    })
+}
+
+#[napi(ts_return_type = "Promise<BackupEntry[]>")]
+pub fn list_folder_backups(folder: String) -> AsyncTask<BackupTask<Vec<BackupEntry>>> {
+    BackupTask::new(move || core::list_folder_backups(&folder).map(entries))
+}
+
+/// Restores a backup from a folder as a new library; an empty
+/// `backupPassword` for one that isn't encrypted.
+#[napi(ts_return_type = "Promise<string>")]
+pub fn restore_folder_backup(
+    folder: String,
+    name: String,
+    backup_password: String,
+    target_dir: String,
+) -> AsyncTask<BackupTask<String>> {
+    BackupTask::new(move || {
+        core::restore_folder_backup(&folder, &name, &backup_password, &target_dir)
+    })
+}
+
+#[napi(ts_return_type = "Promise<void>")]
+pub fn check_folder_backup_password(
+    folder: String,
+    name: String,
+    backup_password: String,
+) -> AsyncTask<BackupTask<()>> {
+    BackupTask::new(move || core::check_folder_backup_password(&folder, &name, &backup_password))
 }
 
 /// Checks the address and sign-in; resolves to the WebDAV folder that
@@ -220,6 +302,17 @@ impl InkLibrary {
         BackupTask::new(move || lib.connect_webdav(&url, &user, &password).map(Into::into))
     }
 
+    /// Makes the folder at `folder` (a path) the backup place instead of a
+    /// server.
+    #[napi]
+    pub fn set_backup_folder(&self, folder: String, label: String) -> Result<BackupSettings> {
+        self.inner
+            .set_backup_folder(&folder, &label, true)
+            .map(Into::into)
+            .js()
+    }
+
+    /// Forgets the server or folder; the backups in it stay.
     #[napi]
     pub fn disconnect_webdav(&self) -> Result<()> {
         self.inner.disconnect_webdav().js()

@@ -52,8 +52,8 @@ fn defaults(provider: CloudProvider) -> Endpoints {
             content: "https://graph.microsoft.com/v1.0".into(),
             notify: String::new(),
         },
-        // A folder: no web endpoints.
-        CloudProvider::ICloud => Endpoints {
+        // A folder or WebDAV: no OAuth endpoints.
+        CloudProvider::ICloud | CloudProvider::WebDav => Endpoints {
             auth: String::new(),
             token: String::new(),
             api: String::new(),
@@ -141,9 +141,9 @@ pub(crate) fn start(
     redirect_uri: &str,
     library: Option<String>,
 ) -> Result<CloudAuthRequest> {
-    if provider.is_folder() {
+    if !provider.uses_oauth() {
         return Err(Error::InvalidArgument(format!(
-            "{} needs no sign-in; turn it on with its folder",
+            "{} needs no browser sign-in; turn it on with its folder or address",
             provider.label()
         )));
     }
@@ -183,7 +183,7 @@ pub(crate) fn start(
         CloudProvider::OneDrive => {
             params.push(("scope", "Files.ReadWrite.AppFolder offline_access"));
         }
-        CloudProvider::ICloud => {}
+        CloudProvider::ICloud | CloudProvider::WebDav => {}
     }
     let url = format!("{}?{}", ep.auth, query_encode(&params));
     let mut map = pending().lock().unwrap_or_else(|e| e.into_inner());

@@ -27,6 +27,7 @@ use reqwest::{Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
 
 use super::Fail;
+use super::davbox::DavBox;
 use super::oauth::{self, Endpoints, Tokens, http};
 use crate::sync::transport::CloudProvider;
 use crate::util::now_ms;
@@ -159,6 +160,7 @@ pub(crate) enum Mailbox {
     Dropbox(Dropbox),
     OneDrive(OneDrive),
     Folder(Folder),
+    WebDav(DavBox),
 }
 
 pub(crate) struct Drive {
@@ -223,8 +225,9 @@ impl Mailbox {
                 tree: Mutex::new(ItemTree::default()),
                 delta: Mutex::new(None),
             }),
-            // Folder providers are made with `Mailbox::folder`.
-            CloudProvider::ICloud => Mailbox::folder(PathBuf::new()),
+            // Folder providers are made with `Mailbox::folder`, WebDAV
+            // with `Mailbox::webdav`.
+            CloudProvider::ICloud | CloudProvider::WebDav => Mailbox::folder(PathBuf::new()),
         }
     }
 
@@ -236,6 +239,20 @@ impl Mailbox {
         })
     }
 
+    /// A mailbox in the `Inkstead Sync` folder of a WebDAV server.
+    pub(crate) fn webdav(dav: crate::backup::webdav::Dav) -> Self {
+        Mailbox::WebDav(DavBox::new(dav))
+    }
+
+    /// How often to look for changes when nothing wakes the link; `None`
+    /// for the usual pace.
+    pub(crate) fn poll(&self) -> Option<Duration> {
+        match self {
+            Mailbox::WebDav(d) => Some(d.poll()),
+            _ => None,
+        }
+    }
+
     /// Every file path, and from now on [`Mailbox::changes`] reports what
     /// changed after this listing.
     pub(crate) async fn list_all(&self) -> R<Vec<String>> {
@@ -244,6 +261,7 @@ impl Mailbox {
             Mailbox::Dropbox(d) => d.list_all().await,
             Mailbox::OneDrive(d) => d.list_all().await,
             Mailbox::Folder(d) => d.list_all(),
+            Mailbox::WebDav(d) => d.list_all().await,
         }
     }
 
@@ -254,6 +272,7 @@ impl Mailbox {
             Mailbox::Dropbox(d) => d.changes().await,
             Mailbox::OneDrive(d) => d.changes().await,
             Mailbox::Folder(d) => d.changes(),
+            Mailbox::WebDav(d) => d.changes().await,
         }
     }
 
@@ -261,7 +280,7 @@ impl Mailbox {
     /// `max`. Drive and OneDrive have no long poll: they just wait.
     pub(crate) async fn wait(&self, max: Duration) -> R<()> {
         match self {
-            Mailbox::Drive(_) | Mailbox::OneDrive(_) | Mailbox::Folder(_) => {
+            Mailbox::Drive(_) | Mailbox::OneDrive(_) | Mailbox::Folder(_) | Mailbox::WebDav(_) => {
                 tokio::time::sleep(max).await;
                 Ok(())
             }
@@ -275,6 +294,7 @@ impl Mailbox {
             Mailbox::Dropbox(d) => d.get(path).await,
             Mailbox::OneDrive(d) => d.get(path).await,
             Mailbox::Folder(d) => d.get(path),
+            Mailbox::WebDav(d) => d.get(path).await,
         }
     }
 
@@ -285,6 +305,7 @@ impl Mailbox {
             Mailbox::Dropbox(d) => d.put(path, bytes).await,
             Mailbox::OneDrive(d) => d.put(path, bytes).await,
             Mailbox::Folder(d) => d.put(path, &bytes),
+            Mailbox::WebDav(d) => d.put(path, bytes).await,
         }
     }
 
@@ -294,6 +315,7 @@ impl Mailbox {
             Mailbox::Dropbox(d) => d.delete(path).await,
             Mailbox::OneDrive(d) => d.delete(path).await,
             Mailbox::Folder(d) => d.delete(path),
+            Mailbox::WebDav(d) => d.delete(path).await,
         }
     }
 
