@@ -89,10 +89,22 @@ object TransportText {
     /** The DNS-SD service type (SYN-09). NsdManager wants it without ".local". */
     const val SERVICE_TYPE = "_inkstead._tcp"
 
-    /** The OAuth redirect, caught by OAuthRedirectActivity. Registered with both providers. */
+    /** The OAuth redirect for Google Drive and Dropbox, caught by OAuthRedirectActivity. */
     const val OAUTH_REDIRECT_URI = "org.inkstead.app:/oauth"
 
+    /**
+     * The redirect for OneDrive. Microsoft Entra only takes custom schemes as `scheme://`, so the
+     * path form above is refused there; OAuthRedirectActivity catches both (same scheme).
+     */
+    const val MICROSOFT_REDIRECT_URI = "org.inkstead.app://oauth"
+
     private const val OAUTH_SCHEME = "org.inkstead.app"
+
+    /** The redirect registered with [provider]'s OAuth app. */
+    fun redirectUri(provider: CloudProvider): String = when (provider) {
+        CloudProvider.OneDrive -> MICROSOFT_REDIRECT_URI
+        CloudProvider.GoogleDrive, CloudProvider.Dropbox -> OAUTH_REDIRECT_URI
+    }
 
     /** What `enable_sync` gets for "Same Wi-Fi only": no server, as in the QR payload `s=lan`. */
     const val LAN_ONLY_SERVER = "lan"

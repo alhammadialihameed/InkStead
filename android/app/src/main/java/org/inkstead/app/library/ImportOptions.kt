@@ -124,13 +124,13 @@ interface OneNoteSession {
  * hands this path to the import sheet.
  */
 object OneNoteConfig {
-    const val REDIRECT_URI = "org.inkstead.app:/onenote"
+    const val REDIRECT_URI = "org.inkstead.app://onenote"
 
     fun clientId(own: String, oneDrive: String): String = own.trim().ifEmpty { oneDrive.trim() }
 
     fun isConfigured(clientId: String): Boolean = TransportText.isConfigured(clientId)
 
-    /** True for the redirect of a OneNote sign-in: `org.inkstead.app:/onenote?code=...`. */
+    /** True for the redirect of a OneNote sign-in: `org.inkstead.app://onenote?code=...` (one slash too). */
     fun isRedirect(url: String?): Boolean {
         val s = url?.trim() ?: return false
         if (!s.substringBefore(':', "").equals("org.inkstead.app", ignoreCase = true)) return false

@@ -47,7 +47,10 @@ class ImportOptionsTest {
         // Without its own id the OneDrive app registration is used.
         assertEquals("drive", OneNoteConfig.clientId(" ", "drive"))
         assertFalse(OneNoteConfig.isConfigured(OneNoteConfig.clientId("", "")))
+        assertEquals("org.inkstead.app://onenote", OneNoteConfig.REDIRECT_URI)
+        assertTrue(OneNoteConfig.isRedirect(OneNoteConfig.REDIRECT_URI + "?code=x&state=y"))
         assertTrue(OneNoteConfig.isRedirect("org.inkstead.app:/onenote?code=x&state=y"))
+        assertFalse(OneNoteConfig.isRedirect("org.inkstead.app://oauth?code=x&state=y"))
         assertFalse(OneNoteConfig.isRedirect("org.inkstead.app:/oauth?code=x&state=y"))
         assertFalse(OneNoteConfig.isRedirect("https://evil.example/onenote?code=x"))
         assertFalse(OneNoteConfig.isRedirect(null))

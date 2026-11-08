@@ -211,8 +211,8 @@ Also not imported: page versions and the recycle bin, subpage levels (subpages b
 | Platform | Entra platform | Redirect URI |
 |---|---|---|
 | iPad | iOS / macOS, bundle id `org.inkstead.app` | `msauth.org.inkstead.app://auth` |
-| Android | Mobile and desktop applications, custom | `org.inkstead.app:/onenote` |
-| HarmonyOS | Mobile and desktop applications, custom | `org.inkstead.app:/onenote` |
+| Android | Mobile and desktop applications, custom | `org.inkstead.app://onenote` |
+| HarmonyOS | Mobile and desktop applications, custom | `org.inkstead.app://onenote` |
 
 The client id comes from the build: `INKSTEAD_ONENOTE_CLIENT_ID` (iPad, `scripts/generate.sh`), `inkstead.onenoteClientId` (Android, `~/.gradle/gradle.properties`) and `BuildConfig.ONENOTE_CLIENT_ID` (HarmonyOS). When it is empty the OneDrive client id is used, so one Entra app can serve both (add `Notes.Read` and the redirects above to it); when both are empty, "Sign in with Microsoft" is shown dimmed with "Not configured in this build".
 

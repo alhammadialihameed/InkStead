@@ -93,8 +93,9 @@
               "action.system.home"
             ]
           },
-          // The OAuth redirect after signing in to OneDrive, Dropbox or Google Drive (SYN-29). Keep
-          // it in step with BuildConfig.OAUTH_REDIRECT_URI.
+          // The OAuth redirect after signing in to Dropbox or Google Drive (org.inkstead.app:/oauth),
+          // OneDrive (org.inkstead.app://oauth) and OneNote (://onenote) (SYN-29, ORG-19). Keep the
+          // scheme in step with BuildConfig.OAUTH_REDIRECT_URI and MICROSOFT_REDIRECT_URI.
           {
             "entities": [
               "entity.system.browsable"

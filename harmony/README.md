@@ -230,11 +230,11 @@ configured in this build". To set them, edit `entry/src/main/ets/common/BuildCon
 
 - OneNote import (ORG-19): Import › OneNote › Sign in with Microsoft uses `BuildConfig.ONENOTE_CLIENT_ID`, else
   the OneDrive id. The Entra app needs the delegated permission `Notes.Read` and the redirect URI
-  `org.inkstead.app:/onenote` under "Mobile and desktop applications"; EntryAbility hands that path to the import
+  `org.inkstead.app://onenote` under "Mobile and desktop applications" (Entra only takes `scheme://`); EntryAbility hands that path to the import
   sheet (`inkstead.onenoteRedirect`). See `docs/formats/note-app-import.md`.
 - OneDrive: in the Microsoft Entra admin center (App registrations) register an app for
   "personal Microsoft accounts" (or any account type), add the public client redirect URI
-  `org.inkstead.app:/oauth` under "Mobile and desktop applications", add the delegated Microsoft
+  `org.inkstead.app://oauth` (`BuildConfig.MICROSOFT_REDIRECT_URI`; Entra refuses the one-slash form) under "Mobile and desktop applications", add the delegated Microsoft
   Graph permissions `Files.ReadWrite.AppFolder` and `offline_access`, and put the application
   (client) id in `ONEDRIVE_CLIENT_ID`. No client secret is used (PKCE).
 - Dropbox: create an app at dropbox.com/developers with the "App folder" access type, add

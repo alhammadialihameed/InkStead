@@ -6,7 +6,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { CloudAuthRequest, CloudProvider } from 'libinkstead_ohos.so';
 import { BuildConfig } from '../common/BuildConfig';
 import { cloudAuthForJoin, errorText, PendingJoin, startInkJoinFromCloud } from './CoreBridge';
-import { CLOUD_AUTH_VERSION_KEY, CloudOption, isOAuthRedirect, queryParam } from './LanModel';
+import { CLOUD_AUTH_VERSION_KEY, CloudOption, isOAuthRedirect, queryParam, redirectUriFor } from './LanModel';
 import { SyncCenter } from './SyncCenter';
 import { PLATFORM } from './SyncModel';
 
@@ -43,14 +43,19 @@ export class CloudAuth {
 
   /** Adds the cloud to the app's library. Throws when the sign-in cannot start. */
   static connect(context: common.UIAbilityContext, option: CloudOption): void {
-    const request = SyncCenter.cloudAuthStart(option.provider, option.clientId, BuildConfig.OAUTH_REDIRECT_URI);
+    const request = SyncCenter.cloudAuthStart(option.provider, option.clientId, CloudAuth.redirectFor(option));
     CloudAuth.begin(context, 'connect', option, request, '');
   }
 
   /** Signs in on a new device to join the library in that cloud. Throws when it cannot start. */
   static join(context: common.UIAbilityContext, option: CloudOption, deviceName: string): void {
-    const request = cloudAuthForJoin(option.provider, option.clientId, BuildConfig.OAUTH_REDIRECT_URI);
+    const request = cloudAuthForJoin(option.provider, option.clientId, CloudAuth.redirectFor(option));
     CloudAuth.begin(context, 'join', option, request, deviceName);
+  }
+
+  /** The redirect registered for this provider's OAuth app. */
+  private static redirectFor(option: CloudOption): string {
+    return redirectUriFor(option.provider, BuildConfig.OAUTH_REDIRECT_URI, BuildConfig.MICROSOFT_REDIRECT_URI);
   }
 
   /** The person gave up waiting for the browser. */
@@ -91,7 +96,8 @@ export class CloudAuth {
    * then takes care of it), false for anything else.
    */
   static handleUri(context: common.Context, uri: string | undefined): boolean {
-    if (uri === undefined || !isOAuthRedirect(uri, BuildConfig.OAUTH_REDIRECT_URI)) {
+    if (uri === undefined || !(isOAuthRedirect(uri, BuildConfig.OAUTH_REDIRECT_URI) ||
+      isOAuthRedirect(uri, BuildConfig.MICROSOFT_REDIRECT_URI))) {
       return false;
     }
     if (CloudAuth.phase !== 'browser') {

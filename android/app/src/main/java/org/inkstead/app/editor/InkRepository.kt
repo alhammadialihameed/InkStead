@@ -550,7 +550,7 @@ class InkRepository(
 
     /** Starts signing in to [provider] for the open library. Open the URL in the browser. */
     suspend fun cloudAuthStart(provider: CloudProvider, clientId: String): CloudAuthRequest =
-        io { cloudAuthStart(provider, clientId, TransportText.OAUTH_REDIRECT_URI) }
+        io { cloudAuthStart(provider, clientId, TransportText.redirectUri(provider)) }
 
     /**
      * Finishes signing in with the redirect URL and starts syncing through that cloud. Returns
@@ -572,7 +572,7 @@ class InkRepository(
 
     /** Starts signing in on a device that joins through the cloud; then call [startJoinFromCloud]. */
     suspend fun cloudAuthStartForJoin(provider: CloudProvider, clientId: String): CloudAuthRequest =
-        withContext(Dispatchers.IO) { core.cloudAuthStartForJoin(provider, clientId, TransportText.OAUTH_REDIRECT_URI) }
+        withContext(Dispatchers.IO) { core.cloudAuthStartForJoin(provider, clientId, TransportText.redirectUri(provider)) }
 
     /**
      * Starts joining a library whose devices sync through [provider], with the URL the browser

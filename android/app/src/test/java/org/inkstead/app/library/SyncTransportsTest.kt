@@ -73,6 +73,17 @@ class SyncTransportsTest {
     }
 
     @Test
+    fun microsoftGetsTheSchemeSlashSlashRedirect() {
+        // Entra refuses org.inkstead.app:/oauth, so OneDrive signs in with org.inkstead.app://oauth.
+        assertEquals("org.inkstead.app://oauth", TransportText.redirectUri(CloudProvider.OneDrive))
+        assertEquals(TransportText.OAUTH_REDIRECT_URI, TransportText.redirectUri(CloudProvider.GoogleDrive))
+        assertEquals(TransportText.OAUTH_REDIRECT_URI, TransportText.redirectUri(CloudProvider.Dropbox))
+        assertTrue(TransportText.isOAuthRedirect("org.inkstead.app://oauth?code=abc&state=xyz"))
+        assertTrue(TransportText.isOAuthRedirect(TransportText.MICROSOFT_REDIRECT_URI))
+        assertFalse(TransportText.isOAuthRedirect("org.inkstead.app://onenote?code=abc"))
+    }
+
+    @Test
     fun readsQueryParameters() {
         val url = "org.inkstead.app:/oauth?code=4%2F0Ab&state=s1&scope=a+b"
         assertEquals("4/0Ab", TransportText.queryParam(url, "code"))

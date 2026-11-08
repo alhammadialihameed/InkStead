@@ -363,7 +363,7 @@ class CloudSignInState internal constructor(
             runCatching {
                 val request = if (join) repository.cloudAuthStartForJoin(provider, clientId) else repository.cloudAuthStart(provider, clientId)
                 if (!repository.core.isNative) {
-                    OAuthRedirects.deliver("${TransportText.OAUTH_REDIRECT_URI}?code=stub&state=${request.state}")
+                    OAuthRedirects.deliver("${TransportText.redirectUri(provider)}?code=stub&state=${request.state}")
                 } else if (!openPage(request.url)) {
                     throw IllegalStateException(noBrowser())
                 }

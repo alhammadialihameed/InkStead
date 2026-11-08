@@ -8,9 +8,11 @@ import android.os.Bundle
 import org.inkstead.app.MainActivity
 
 /**
- * Catches `org.inkstead.app:/oauth?...` after signing in to Google Drive, OneDrive or Dropbox in
- * a Custom Tab (SYN-29), and `org.inkstead.app:/onenote?...` after signing in to import OneNote, passes the URL on through [OAuthRedirects], and brings the app back to
- * the front, which also closes the Custom Tab. It never shows anything itself.
+ * Catches `org.inkstead.app:/oauth?...` after signing in to Google Drive or Dropbox and
+ * `org.inkstead.app://oauth?...` after OneDrive in a Custom Tab (SYN-29), and
+ * `org.inkstead.app://onenote?...` after signing in to import OneNote. Passes the URL on through
+ * [OAuthRedirects] and brings the app back to the front, which also closes the Custom Tab. It never
+ * shows anything itself.
  */
 class OAuthRedirectActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
