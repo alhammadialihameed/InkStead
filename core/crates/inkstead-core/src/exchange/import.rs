@@ -382,7 +382,7 @@ fn safe_entry(path: &Path) -> bool {
     !path.as_os_str().is_empty() && path.components().all(|c| matches!(c, Component::Normal(_)))
 }
 
-fn unzip(zip_path: &Path, dest: &Path, report: &mut ImportReport) -> Result<()> {
+pub(super) fn unzip(zip_path: &Path, dest: &Path, report: &mut ImportReport) -> Result<()> {
     let file = fs::File::open(zip_path).at(zip_path)?;
     let packed = file.metadata().at(zip_path)?.len();
     let limit = packed

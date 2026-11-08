@@ -93,6 +93,7 @@ pub use backup::{
 };
 pub use book::{BookFile, Direction, Layer, PageEntry};
 pub use cloudfolder::{CloudFolderStatus, conflict_copy_name};
+pub use exchange::set_onenote_endpoints_for_test;
 pub use doc::note::Note;
 pub use doc::notebook::{Notebook, PageSummary};
 pub use doc::page::Page;

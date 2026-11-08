@@ -19,6 +19,7 @@ import {
   BackupSettings,
   ChangeKind,
   CloudAuthRequest,
+  ImportOptions,
   CloudFolderStatus,
   CloudProvider,
   CoreBytes,
@@ -3245,6 +3246,29 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   /** The stub has no notebook importer; the app copies the file instead. */
   importNotebook(sourcePath: string, parent: string): NotebookImport {
     throw new Error('Importing notebooks needs the native core');
+  }
+
+  /** ORG-19: the stub has no notebook importer either way. */
+  importNotebookWith(sourcePath: string, parent: string, options: ImportOptions): NotebookImport {
+    throw new Error('Importing notebooks needs the native core');
+  }
+
+  /** ORG-19: without the core a PDF export comes in as it is, ink and all. */
+  importPdfExport(sourcePath: string, parent: string, options: ImportOptions): NotebookImport {
+    throw new Error('Recovering ink from a PDF needs the native core');
+  }
+
+  importAppExportWith(path: string, parent: string, options: ImportOptions): ImportReport {
+    return this.importAppExport(path, parent);
+  }
+
+  importBackup(path: string, parent: string, options: ImportOptions): ImportReport {
+    throw new Error('Importing a backup needs the native core');
+  }
+
+  /** The stub reads OneNote through StubOneNote in ImportOptions.ets, not here. */
+  importOnenote(handle: string, ids: string[], parent: string, options: ImportOptions): Promise<ImportReport> {
+    return Promise.reject(new Error('Reading OneNote needs the native core'));
   }
 
   /** The stub has no Office conversion; the app copies the file instead. */

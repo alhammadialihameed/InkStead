@@ -3,7 +3,7 @@
 import { common } from '@kit.AbilityKit';
 import { fileIo as fs, fileUri, picker } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { ImportReport, LibraryItem, NotebookImport, NotebookIssue } from 'libinkstead_ohos.so';
+import { ImportReport, LibraryItem, NotebookImport, NotebookIssue, OneNoteNotebook } from 'libinkstead_ohos.so';
 import { bumpLibrary } from '../common/Breakpoints';
 import { isolate, lastSegment } from '../common/Format';
 import { errorText } from '../core/CoreBridge';
@@ -12,7 +12,13 @@ import { copyTree, freshCacheDir, removeDir, saveExports, writeTextFile } from '
 import {
   IMPORT_APPS, ImportApp, ImportAppGroup, importGroups, ImportGroupId, ImportOutcome, ImportProgress, ImportStat
 } from '../core/ImportFlow';
+import {
+  backupAsNotebook, ImportChoices, ImportOptionId, isBackupName, isPdfName, libraryImportsOptions, ONENOTE_REDIRECT_URI,
+  oneNoteClientId, oneNoteConfigured, oneNoteService, OneNoteService, optionOn, optionsOf, optionToggled,
+  readsPdfExports, signsIn, takesBackup
+} from '../core/ImportOptions';
 import { ImportJob, ImportRunner, ImportStepResult } from '../core/ImportRunner';
+import { HandwritingQueue } from '../search/HandwritingQueue';
 import { LibraryApi } from '../core/LibraryApi';
 import {
   importNotebook, isNotebookName, issueLine, libraryImportsNotebooks, NOTEBOOK_IMPORT_SUFFIXES
@@ -55,6 +61,10 @@ class LookRow {
   title: ResourceStr;
   detail: ResourceStr;
   entries: string[];
+  /** The path to open ("Open pages"), or ''. */
+  open: string = '';
+  /** The app whose password is to be removed ("How to unlock"), or ''. */
+  unlock: string = '';
 
   constructor(icon: string, title: ResourceStr, detail: ResourceStr, entries: string[]) {
     this.icon = icon;
@@ -95,6 +105,22 @@ export struct ImportSheet {
   };
   /** "Export library as .zip" under the apps; undefined hides it. */
   onExportLibrary?: () => void;
+  /** "Open pages" on a finding. */
+  onOpenPath: (path: string) => void = () => {
+  };
+  /** "3. Options" (ORG-19). */
+  @State choices: ImportChoices = new ImportChoices();
+  // OneNote through a Microsoft account.
+  @State oneNoteHandle: string = '';
+  @State oneNoteBooks: OneNoteNotebook[] = [];
+  @State chosenBooks: string[] = [];
+  @State signingIn: boolean = false;
+  @State signInError: string = '';
+  /** OneNote from a file (.one, .onepkg, .mht) instead of the account. */
+  @State oneNoteFile: boolean = false;
+  private oneNote: OneNoteService | null = null;
+  /** The browser comes back with the sign-in (EntryAbility). */
+  @StorageProp('inkstead.onenoteRedirect') @Watch('onOneNoteRedirect') oneNoteRedirect: string = '';
 
   aboutToAppear(): void {
     // An import still running in the background comes back into view.
@@ -283,6 +309,17 @@ export struct ImportSheet {
           .alignItems(HorizontalAlign.Start)
           .width('100%')
         }, (g: ImportAppGroup) => `${g.group}|${g.apps.map((a: ImportApp) => a.id).join(',')}`)
+        Row({ space: 6 }) {
+          InkIcon({ path: IconPaths.info, color: this.c().accent, iconSize: 16 })
+          Text($r('app.string.import_how_to'))
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().accent)
+        }
+        .height(Size.hitTarget)
+        .onClick(() => this.showHowTo())
+        .accessibilityGroup(true)
+        .id('importHowTo')
         if (this.onExportLibrary !== undefined) {
           Row({ space: 6 }) {
             InkIcon({ path: IconPaths.archive, color: this.c().accent, iconSize: 16 })
@@ -533,7 +570,8 @@ export struct ImportSheet {
         Column({ space: 20 }) {
           Column({ space: 10 }) {
             this.groupTitle($r('app.string.imp_get_out', this.app.id === 'other' ? '' : this.app.title))
-            ForEach(this.stepsOf(this.app), (s: Resource, i: number) => {
+            ForEach(this.usesAccount() ? [$r('app.string.import_onenote_step1'), $r('app.string.import_onenote_step2')] :
+              this.stepsOf(this.app), (s: Resource, i: number) => {
               Row() {
                 Text(`${i + 1}.`)
                   .fontSize(TypeSize.subhead)
@@ -551,6 +589,9 @@ export struct ImportSheet {
           .alignItems(HorizontalAlign.Start)
           .width('100%')
 
+          if (this.usesAccount()) {
+            this.accountStep()
+          } else {
           Column({ space: 10 }) {
             this.groupTitle($r('app.string.imp_choose_export'))
             if (this.pickedUris.length === 0) {
@@ -575,6 +616,15 @@ export struct ImportSheet {
               .onClick(() => this.choose())
               .accessibilityGroup(true)
               .id('importChoose')
+              if (takesBackup(this.app)) {
+                Text($r('app.string.import_choose_folder'))
+                  .fontSize(TypeSize.subhead)
+                  .fontWeight(FontWeights.headline)
+                  .fontColor(this.c().accent)
+                  .height(Size.hitTarget)
+                  .onClick(() => this.chooseBackupFolder())
+                  .id('importChooseFolder')
+              }
             } else {
               Row({ space: Spacing.s3 }) {
                 InkIcon({ path: this.pickedTree ? IconPaths.folder : IconPaths.pages, color: this.c().onAccentContainer })
@@ -603,6 +653,22 @@ export struct ImportSheet {
           }
           .alignItems(HorizontalAlign.Start)
           .width('100%')
+          }
+
+          if (signsIn(this.app) && this.oneNoteFile) {
+            Text($r('app.string.import_onenote_use_account'))
+              .fontSize(TypeSize.subhead)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.c().accent)
+              .height(Size.hitTarget)
+              .onClick(() => {
+                this.oneNoteFile = false;
+              })
+              .id('importOneNoteUseAccount')
+          }
+          if (optionsOf(this.app).length > 0) {
+            this.optionsStep()
+          }
 
           Button($r('app.string.imp_start'))
             .width('100%')
@@ -610,9 +676,9 @@ export struct ImportSheet {
             .borderRadius(14)
             .fontSize(TypeSize.headline)
             .fontWeight(FontWeights.headline)
-            .fontColor(this.pickedUris.length > 0 ? this.c().onAccent : this.c().onSurfaceMuted)
-            .backgroundColor(this.pickedUris.length > 0 ? this.c().accent : this.c().outline)
-            .enabled(this.pickedUris.length > 0)
+            .fontColor(this.canStart() ? this.c().onAccent : this.c().onSurfaceMuted)
+            .backgroundColor(this.canStart() ? this.c().accent : this.c().outline)
+            .enabled(this.canStart())
             .onClick(() => this.run())
             .id('importStart')
         }
@@ -621,6 +687,274 @@ export struct ImportSheet {
       .layoutWeight(1)
       .align(Alignment.Top)
       .scrollBar(BarState.Off)
+    }
+  }
+
+  /** A whole backup folder of a handwriting app: the core keeps its folders. */
+  private chooseBackupFolder(): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    const options = new picker.DocumentSelectOptions();
+    options.maxSelectNumber = 1;
+    options.selectMode = picker.DocumentSelectMode.FOLDER;
+    new picker.DocumentViewPicker(context).select(options).then((uris: string[]) => {
+      if (uris.length === 0) {
+        return;
+      }
+      this.pickedUris = uris;
+      this.pickedTree = true;
+      this.pickedLabel = decodeURIComponent(lastSegment(uris[0]));
+    }).catch((e: Error) => {
+      hilog.warn(0x0000, 'Inkstead', 'import picker failed: %{public}s', e.message);
+    });
+  }
+
+  private usesAccount(): boolean {
+    return this.app !== null && signsIn(this.app) && !this.oneNoteFile;
+  }
+
+  private canStart(): boolean {
+    return this.usesAccount() ? this.oneNoteHandle !== '' && this.chosenBooks.length > 0 : this.pickedUris.length > 0;
+  }
+
+  // Step 3: options
+
+  @Builder
+  optionsStep() {
+    Column({ space: 4 }) {
+      this.groupTitle($r('app.string.import_options_title'))
+      ForEach(this.app === null ? [] : optionsOf(this.app), (id: ImportOptionId) => {
+        Row({ space: Spacing.s3 }) {
+          Column({ space: 2 }) {
+            Text(this.optionLabel(id))
+              .fontSize(TypeSize.callout)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.c().onSurface)
+            Text(this.optionMeta(id))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          Toggle({ type: ToggleType.Switch, isOn: optionOn(this.choices, id) })
+            .selectedColor(this.c().accent)
+            .onChange(() => {
+              this.choices = optionToggled(this.choices, id);
+            })
+        }
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
+        .padding({ top: 4, bottom: 4 })
+        .id(`importOption-${id}`)
+      }, (id: ImportOptionId) => `${id}|${optionOn(this.choices, id)}`)
+    }
+    .alignItems(HorizontalAlign.Start)
+    .width('100%')
+  }
+
+  private optionLabel(id: ImportOptionId): Resource {
+    return id === 'folders' ? $r('app.string.import_opt_folders') : id === 'ink' ? $r('app.string.import_opt_ink') :
+      id === 'audio' ? $r('app.string.import_opt_audio') : $r('app.string.import_opt_search');
+  }
+
+  private optionMeta(id: ImportOptionId): Resource {
+    return id === 'folders' ? $r('app.string.import_opt_folders_meta') :
+      id === 'ink' ? $r('app.string.import_opt_ink_meta') :
+        id === 'audio' ? $r('app.string.import_opt_audio_meta') : $r('app.string.import_opt_search_meta');
+  }
+
+  // OneNote's step 2: the Microsoft account
+
+  @Builder
+  accountStep() {
+    Column({ space: 10 }) {
+      this.groupTitle($r('app.string.import_connect_title'))
+      if (this.signInError !== '') {
+        Text(this.signInError)
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().danger)
+          .id('importOneNoteError')
+      }
+      if (this.oneNoteHandle === '') {
+        Button($r('app.string.import_onenote_sign_in'))
+          .width('100%')
+          .height(52)
+          .borderRadius(14)
+          .fontSize(TypeSize.headline)
+          .fontWeight(FontWeights.headline)
+          .fontColor(oneNoteConfigured() ? this.c().onAccent : this.c().onSurfaceMuted)
+          .backgroundColor(oneNoteConfigured() ? this.c().accent : this.c().outline)
+          .enabled(oneNoteConfigured() && !this.signingIn)
+          .onClick(() => this.signIn())
+          .id('importOneNoteSignIn')
+        if (!oneNoteConfigured()) {
+          Text($r('app.string.import_not_configured'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .id('importOneNoteNotConfigured')
+        }
+        Text($r('app.string.import_onenote_read_only'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      } else {
+        Column() {
+          Row() {
+            Text($r('app.string.import_onenote_signed_in'))
+              .fontSize(TypeSize.subhead)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.c().onSurface)
+              .layoutWeight(1)
+            Text($r('app.string.import_onenote_sign_out'))
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.c().accent)
+              .height(Size.hitTarget)
+              .onClick(() => this.signOut())
+              .id('importOneNoteSignOut')
+          }
+          .width('100%')
+          .padding({ left: 14, right: 14 })
+          if (this.oneNoteBooks.length === 0) {
+            Text($r('app.string.import_onenote_none'))
+              .fontSize(TypeSize.footnote)
+              .padding(14)
+          }
+          ForEach(this.oneNoteBooks, (b: OneNoteNotebook) => {
+            Row({ space: Spacing.s3 }) {
+              Checkbox({ name: b.id })
+                .select(this.chosenBooks.indexOf(b.id) >= 0)
+                .selectedColor(this.c().accent)
+                .onChange((on: boolean) => this.setBook(b.id, on))
+              Column() {
+                Text(b.name)
+                  .fontSize(TypeSize.callout)
+                  .fontWeight(FontWeights.headline)
+                  .fontColor(this.c().onSurface)
+                Text($r('app.string.import_onenote_sections', b.sections.length))
+                  .fontSize(TypeSize.footnote)
+                  .fontColor(this.c().onSurfaceMuted)
+              }
+              .alignItems(HorizontalAlign.Start)
+              .layoutWeight(1)
+            }
+            .width('100%')
+            .constraintSize({ minHeight: 56 })
+            .padding({ left: 14, right: 14 })
+            .border({ width: { top: 1 }, color: this.c().outline })
+            .onClick(() => this.setBook(b.id, this.chosenBooks.indexOf(b.id) < 0))
+            .id(`importOneNoteBook-${b.id}`)
+          }, (b: OneNoteNotebook) => `${b.id}|${this.chosenBooks.indexOf(b.id) >= 0}`)
+        }
+        .width('100%')
+        .padding({ top: 6, bottom: 6 })
+        .borderRadius(14)
+        .border({ width: 1, color: this.c().outline })
+        .backgroundColor(this.c().surface)
+      }
+      Text($r('app.string.import_onenote_use_file'))
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().accent)
+        .height(Size.hitTarget)
+        .onClick(() => {
+          this.oneNoteFile = true;
+        })
+        .id('importOneNoteUseFile')
+    }
+    .alignItems(HorizontalAlign.Start)
+    .width('100%')
+  }
+
+  private setBook(id: string, on: boolean): void {
+    const rest = this.chosenBooks.filter((b: string) => b !== id);
+    this.chosenBooks = on ? rest.concat([id]) : rest;
+  }
+
+  /** Opens Microsoft's sign-in in the browser; the stub core signs in at once. */
+  private signIn(): void {
+    const service = oneNoteService();
+    if (service === null) {
+      return;
+    }
+    this.oneNote = service;
+    this.signInError = '';
+    this.signingIn = true;
+    let url = '';
+    try {
+      url = service.start(oneNoteClientId(), ONENOTE_REDIRECT_URI);
+    } catch (e) {
+      this.signingIn = false;
+      this.signInError = errorText(e);
+      return;
+    }
+    if (url.startsWith('https://login.example/')) {
+      // The made-up account of the stub core.
+      this.finishSignIn(`${ONENOTE_REDIRECT_URI}?code=stub&state=stub`);
+      return;
+    }
+    AppStorage.setOrCreate<string>('inkstead.onenoteRedirect', '');
+    const context = getContext(this) as common.UIAbilityContext;
+    context.startAbility({ action: 'ohos.want.action.viewData', entities: ['entity.system.browsable'], uri: url })
+      .catch((err: Error) => {
+        this.signingIn = false;
+        this.signInError = err.message;
+      });
+  }
+
+  onOneNoteRedirect(): void {
+    const url = this.oneNoteRedirect;
+    if (url === '' || !this.signingIn) {
+      return;
+    }
+    AppStorage.setOrCreate<string>('inkstead.onenoteRedirect', '');
+    this.finishSignIn(url);
+  }
+
+  private finishSignIn(url: string): void {
+    const service = this.oneNote;
+    if (service === null) {
+      return;
+    }
+    service.finish(url).then((handle: string) => {
+      return service.notebooks(handle).then((books: OneNoteNotebook[]) => {
+        this.oneNoteHandle = handle;
+        this.oneNoteBooks = books;
+        this.chosenBooks = books.map((b: OneNoteNotebook) => b.id);
+        this.signingIn = false;
+      });
+    }).catch((e: Error) => {
+      this.signingIn = false;
+      this.signInError = errorText(e);
+    });
+  }
+
+  private signOut(): void {
+    if (this.oneNote !== null && this.oneNoteHandle !== '') {
+      this.oneNote.signOut(this.oneNoteHandle);
+    }
+    this.oneNoteHandle = '';
+    this.oneNoteBooks = [];
+    this.chosenBooks = [];
+  }
+
+  /** "How to export from each app": every app with its steps, in a dialog. */
+  private showHowTo(): void {
+    const lines: string[] = [];
+    this.apps.forEach((a: ImportApp) => {
+      lines.push(a.id === 'other' ? this.text($r('app.string.imp_other_files')) : a.title);
+      this.stepsOf(a).forEach((s: Resource, i: number) => lines.push(`${i + 1}. ${this.text(s)}`));
+      if (signsIn(a)) {
+        lines.push(this.text($r('app.string.import_onenote_step1')));
+      }
+      lines.push('');
+    });
+    try {
+      this.getUIContext().showAlertDialog({
+        title: this.text($r('app.string.import_how_to')),
+        message: lines.join('\n'),
+        confirm: { value: this.text($r('app.string.done')), action: () => {
+        } }
+      });
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'how-to dialog failed: %{public}s', errorText(e));
     }
   }
 
@@ -637,7 +971,8 @@ export struct ImportSheet {
       options.selectMode = picker.DocumentSelectMode.FOLDER;
     } else {
       options.maxSelectNumber = app.pick === 'archive' ? 1 : 20;
-      options.fileSuffixFilters = app.suffixes.length > 0 ? app.suffixes : anyImportSuffixes();
+      options.fileSuffixFilters = app.suffixes.length > 0 ?
+        (takesBackup(app) ? app.suffixes.concat(['.zip', '.nbk']) : app.suffixes) : anyImportSuffixes();
     }
     new picker.DocumentViewPicker(context).select(options).then((uris: string[]) => {
       if (uris.length === 0) {
@@ -848,11 +1183,18 @@ export struct ImportSheet {
   /** Runs the import (ImportRunner): files one by one, the core's imports one export at a time. */
   private run(): void {
     const app = this.app;
+    if (app !== null && this.usesAccount() && this.oneNoteHandle !== '' && ImportRunner.running() === null) {
+      this.runOneNote(app);
+      return;
+    }
     if (app === null || this.pickedUris.length === 0 || this.step === 'importing' || ImportRunner.running() !== null) {
       return;
     }
     const context = getContext(this) as common.UIAbilityContext;
     const api = LibraryApi.of(context);
+    const choices = this.choices.copy();
+    const withOptions = libraryImportsOptions(api.raw());
+    const tree = this.pickedTree;
     const job = new ImportJob(app, this.folderPath, this.pickedUris.slice());
     const office: OfficeOutcome[] = [];
     this.arrived = [];
@@ -861,9 +1203,19 @@ export struct ImportSheet {
     this.step = 'importing';
     ImportRunner.start(job, (j: ImportJob, i: number): ImportStepResult => {
       try {
+        if (tree && takesBackup(app) && withOptions) {
+          // A whole backup folder: the core keeps its folders.
+          j.outcome.exchange.push(importBackupFolder(context, api, j.uris[i], j.folder, choices));
+          return { item: null, pages: 0 };
+        }
+        if (app.pick === 'appExport' && withOptions) {
+          j.outcome.exchange.push(importCoreExport(context, api, app, j.uris[i], j.folder, choices));
+          return { item: null, pages: 0 };
+        }
         if (app.pick === 'files') {
           const before = j.outcome.notebooks.length;
-          const item = importOneFile(context, api, j.uris[i], j.folder, j.outcome, office);
+          const item = importOneFile(context, api, j.uris[i], j.folder, j.outcome, office,
+            withOptions ? choices : null, readsPdfExports(app));
           const pages = j.outcome.notebooks.length > before ? j.outcome.notebooks[before].pages : 0;
           return { item: item, pages: pages };
         }
@@ -873,7 +1225,66 @@ export struct ImportSheet {
         j.outcome.failed.push(decodeURIComponent(lastSegment(j.uris[i])));
       }
       return { item: null, pages: 0 };
-    }, (j: ImportJob) => finishImport(context, j, office));
+    }, (j: ImportJob) => {
+      finishImport(context, j, office);
+      recognizeNow(j, choices);
+    });
+  }
+
+  /** OneNote from the account: the core reads the pages; the progress counts them. */
+  private runOneNote(app: ImportApp): void {
+    const service = this.oneNote;
+    if (service === null) {
+      return;
+    }
+    const context = getContext(this) as common.UIAbilityContext;
+    const api = LibraryApi.of(context);
+    const handle = this.oneNoteHandle;
+    const choices = this.choices.copy();
+    const ids = this.oneNoteBooks.map((b: OneNoteNotebook) => b.id)
+      .filter((id: string) => this.chosenBooks.indexOf(id) >= 0);
+    const job = new ImportJob(app, this.folderPath, []);
+    job.progress = new ImportProgress(0, 0);
+    this.arrived = [];
+    this.pages = 0;
+    this.progress = job.progress;
+    this.step = 'importing';
+    ImportRunner.job = job;
+    ImportRunner.publish();
+    const timer = setInterval(() => {
+      const p = service.progress(handle);
+      if (p.pages > 0) {
+        job.progress = new ImportProgress(p.pagesDone, p.pages);
+        ImportRunner.publish();
+      }
+    }, 300);
+    service.importInto(api.raw(), handle, ids, this.folderPath, choices).then((report: ImportReport) => {
+      clearInterval(timer);
+      const p = service.progress(handle);
+      job.progress = new ImportProgress(p.pages, Math.max(p.pages, 1));
+      job.outcome.exchange.push(report);
+      job.outcome.folder = report.folder;
+      try {
+        job.arrived = [api.raw().item(report.folder)];
+      } catch (e) {
+        // Shown without a cover.
+      }
+      job.pages = report.notes + report.notebooks;
+      bumpLibrary();
+      recognizeNow(job, choices);
+      job.finished = true;
+      service.signOut(handle);
+      this.oneNoteHandle = '';
+      ImportRunner.publish();
+    }).catch((e: Error) => {
+      clearInterval(timer);
+      hilog.error(0x0000, 'Inkstead', 'OneNote import failed: %{public}s', errorText(e));
+      service.signOut(handle);
+      this.oneNoteHandle = '';
+      job.failed = true;
+      job.finished = true;
+      ImportRunner.publish();
+    });
   }
 
   // Report A2
@@ -1040,6 +1451,24 @@ export struct ImportSheet {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
+      if (row.open !== '' || row.unlock !== '') {
+        Button(row.open !== '' ? $r('app.string.import_finding_open') : $r('app.string.import_finding_unlock'))
+          .fontSize(TypeSize.footnote)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .backgroundColor(this.c().surfaceRaised)
+          .border({ width: 1, color: this.c().outline })
+          .borderRadius(10)
+          .height(Size.hitTarget)
+          .onClick(() => {
+            if (row.open !== '') {
+              this.onOpenPath(row.open);
+            } else {
+              this.showUnlock(row.unlock);
+            }
+          })
+          .id(row.open !== '' ? 'findingOpen' : 'findingUnlock')
+      }
     }
     .alignItems(VerticalAlign.Top)
     .width('100%')
@@ -1047,19 +1476,43 @@ export struct ImportSheet {
     .id(`finding-${i}`)
   }
 
+  /** How to remove a password in the app the notes came from. */
+  private showUnlock(app: string): void {
+    const help = app === 'OneNote' ? this.text($r('app.string.import_unlock_onenote')) :
+      app === 'Evernote' ? this.text($r('app.string.import_unlock_evernote')) :
+        this.text($r('app.string.import_unlock_other')).replace('%s', app);
+    try {
+      this.getUIContext().showAlertDialog({
+        title: this.text($r('app.string.import_finding_unlock')),
+        message: help,
+        confirm: { value: this.text($r('app.string.done')), action: () => {
+        } }
+      });
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'unlock dialog failed: %{public}s', errorText(e));
+    }
+  }
+
   private lookRows(o: ImportOutcome): LookRow[] {
     const rm = getContext(this).resourceManager;
     const rows: LookRow[] = [];
     o.notebooksWithIssues().forEach((n: NotebookImport) => {
-      rows.push(new LookRow(IconPaths.notebook, n.title,
-        n.issues.map((issue: NotebookIssue) => issueLine(rm, issue)).join('\n'), []));
+      const row = new LookRow(IconPaths.notebook, n.title,
+        n.issues.map((issue: NotebookIssue) => issueLine(rm, issue)).join('\n'), []);
+      row.open = n.items.length > 0 ? n.items[0].path : '';
+      rows.push(row);
     });
     const first = o.exchange.length > 0 ? o.exchange[0] : undefined;
     if (first !== undefined) {
       o.findings().forEach((f: ImportFinding) => {
         const icon = f.id === 'encrypted' || f.id === 'encryptedText' ? IconPaths.lock :
           f.id === 'missing' ? IconPaths.image : f.id === 'links' || f.id === 'appLinks' ? IconPaths.link : IconPaths.info;
-        rows.push(new LookRow(icon, findingTitle(f), findingDetail(f, first), f.id === 'plugins' ? [] : f.entries.slice(0, 3)));
+        const row = new LookRow(icon, findingTitle(f), findingDetail(f, first), f.id === 'plugins' ? [] : f.entries.slice(0, 3));
+        if (f.id === 'encrypted' || f.id === 'encryptedText') {
+          row.unlock = o.app.id !== 'other' ? o.app.title : first.source === 'onenote' ? 'OneNote' :
+            first.source === 'evernote' ? 'Evernote' : '';
+        }
+        rows.push(row);
       });
     }
     if (o.failed.length > 0) {
@@ -1154,7 +1607,8 @@ export function importToast(o: ImportOutcome): Resource[] {
 
 /** One picked file, as the library's Import always did it; returns what came in. */
 function importOneFile(context: common.UIAbilityContext, api: LibraryApi, uri: string, folder: string,
-  outcome: ImportOutcome, office: OfficeOutcome[]): LibraryItem {
+  outcome: ImportOutcome, office: OfficeOutcome[], choices: ImportChoices | null = null,
+  pdfExport: boolean = false): LibraryItem {
   const dir = freshCacheDir(context, 'import');
   const name = decodeURIComponent(lastSegment(uri));
   const tmp = `${dir}/${name}`;
@@ -1162,6 +1616,24 @@ function importOneFile(context: common.UIAbilityContext, api: LibraryApi, uri: s
     const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
     fs.copyFileSync(file.fd, tmp);
     fs.closeSync(file);
+    // ORG-19: with the sheet's options, notebooks, PDF exports with their ink, and backups.
+    if (choices !== null) {
+      if (isNotebookName(name)) {
+        const report = api.raw().importNotebookWith(tmp, folder, choices.core());
+        outcome.notebooks.push(report);
+        return report.items[0];
+      }
+      if (pdfExport && isPdfName(name)) {
+        const report = api.raw().importPdfExport(tmp, folder, choices.core());
+        outcome.notebooks.push(report);
+        return report.items[0];
+      }
+      if (pdfExport && isBackupName(name)) {
+        const backup = api.raw().importBackup(tmp, folder, choices.core());
+        outcome.notebooks.push(backupAsNotebook(backup));
+        return api.raw().item(backup.folder);
+      }
+    }
     if (isNotebookName(name) && libraryImportsNotebooks(api.raw())) {
       const report = importNotebook(api.raw(), tmp, folder);
       outcome.notebooks.push(report);
@@ -1186,9 +1658,31 @@ function importOneFile(context: common.UIAbilityContext, api: LibraryApi, uri: s
   }
 }
 
+/** A whole backup folder through the core, its folders kept (ORG-19). */
+function importBackupFolder(context: common.UIAbilityContext, api: LibraryApi, uri: string, folder: string,
+  choices: ImportChoices): ImportReport {
+  const dir = freshCacheDir(context, 'import');
+  try {
+    const target = `${dir}/${decodeURIComponent(lastSegment(uri)) || 'Backup'}`;
+    fs.mkdirSync(target, true);
+    copyTree(new fileUri.FileUri(uri).path, target, 0);
+    return api.raw().importBackup(target, folder, choices.core());
+  } finally {
+    removeDir(dir);
+  }
+}
+
+/** With "Recognize handwriting now", the new notebooks go to the front of the handwriting queue. */
+function recognizeNow(job: ImportJob, choices: ImportChoices): void {
+  if (!choices.recognizeNow) {
+    return;
+  }
+  HandwritingQueue.shared().setOpen(job.arrived.filter((i: LibraryItem) => i.kind === 'notebook').map((i: LibraryItem) => i.path));
+}
+
 /** One export through the core: a folder, an Evernote or OneNote export, or an Inkstead .zip. */
 function importCoreExport(context: common.UIAbilityContext, api: LibraryApi, app: ImportApp, uri: string,
-  folder: string): ImportReport {
+  folder: string, choices: ImportChoices | null = null): ImportReport {
   const dir = freshCacheDir(context, 'import');
   try {
     if (app.pick === 'folder') {
@@ -1201,7 +1695,10 @@ function importCoreExport(context: common.UIAbilityContext, api: LibraryApi, app
     const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
     fs.copyFileSync(file.fd, target);
     fs.closeSync(file);
-    return app.pick === 'archive' ? api.raw().importArchive(target, folder) :
+    if (app.pick === 'archive') {
+      return api.raw().importArchive(target, folder);
+    }
+    return choices !== null ? api.raw().importAppExportWith(target, folder, choices.core()) :
       api.raw().importAppExport(target, folder);
   } finally {
     removeDir(dir);

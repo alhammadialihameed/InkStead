@@ -465,6 +465,19 @@ arguments by position.
 - Touch targets use the `hit-target` token (44 pt, 48 dp, 48 vp); new controls here do too, and every new
   screen has headings and labels for VoiceOver, TalkBack and the HarmonyOS screen reader.
 
+## Made the same before 1.0 (flow 1, import)
+
+Laid next to flow 1's prototype (Choose backup A1, Report A2) for what the import sheet still lacked.
+
+| Screen or behavior | Was | Now |
+|---|---|---|
+| OneNote, step 2 (Backup A1, OneNote) | "Choose in Files" for `.one`, `.onepkg` and `.mht`. | "2. Connect your account" with Sign in with Microsoft (the system browser sheet on the iPad, a Custom Tab on Android, the browser on HarmonyOS; dimmed with "Not configured in this build" without a client id), the read-only line, then "Signed in to Microsoft" with Sign out and the notebooks with their section count to tick (all ticked). The steps say "Sign in with the Microsoft account that holds your notebooks" and "Pick the notebooks to bring over". "Or choose a OneNote file" keeps the file route. Importing counts "Page N of M". |
+| Options (Backup A1, "3. Options") | — | Keep the folder structure, Keep handwriting as ink, Bring recordings along, Recognize handwriting now, each with its line, as switches under the export; only the ones that do something for the app (none for Obsidian, Niman, Evernote and Other files). |
+| Noteful and StarNote | PDFs copied as they are. | PDFs with their handwriting back as ink, a folder of PDFs with its folders, or a backup archive (`.zip`, `.nbk`). |
+| Goodnotes and Notability | Notebook files (the iPad also a folder of them, flattened). | A whole backup folder with its folders kept (Android and HarmonyOS: "Or choose a whole backup folder"). |
+| Choose an app (Choose A1) | — | "How to export from each app" under the apps. |
+| Report (Report A2) | Findings without buttons. | "Open pages" opens the notebook a finding is about; "How to unlock" says how to remove the password in OneNote, Evernote or the app named. |
+
 ## Still open
 
 Against the prototypes, these parts still differ. They are larger than this pass and are listed so the next
@@ -502,12 +515,12 @@ one can take them flow by flow.
   "Synced" / "Up to date · N devices". "Tell me when sync stops" differs in its default between the iPad and
   Android/HarmonyOS, and fires on Android and HarmonyOS only while the app runs. HarmonyOS was built and tested
   with hypium only; the Arabic and largest-text screens of this round were not photographed.
-- **Library and import** (flow 1): The import sheet has no "3. Options" (keep folders, ink, recordings,
-  recognize now: the core has no switches for them), no Microsoft sign-in for OneNote (it takes `.one`, `.onepkg`
-  and `.mht` files), no "How to export from each app" page and no buttons on the report's findings (Open pages,
-  How to unlock); Goodnotes and Notability take notebook files (the iPad also a folder of them), not a whole
-  backup. Recordings are not counted while importing (no import report has a recording
-  count). The All notes count is the items at the top of the library, not every note in it. A folder whose view was saved only for a
+- **Library and import** (flow 1): The OneNote sign-in picks whole notebooks, as the prototype does, not single
+  sections, and was only tried against a made-up account (no Microsoft app in this build); a page with typed text
+  and handwriting becomes a note and a notebook beside it, not one notebook page with a text block as the spec
+  says. "How to export from each app" is a list sheet on the iPad and a dialog on Android and HarmonyOS, not a
+  page of its own. Recordings are not counted while importing (no import report has a recording
+  count), and Notability's recordings are not imported at all. The All notes count is the items at the top of the library, not every note in it. A folder whose view was saved only for a
   grid/list change keeps Name as its order. On the iPad the import sheet keeps its full height when the
   content is shorter and the toolbar shows icons only at the largest text sizes. HarmonyOS keeps its plain
   notebook tile under a core-drawn cover, other notebooks show their cover, not their first page, and no Arabic

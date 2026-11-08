@@ -259,6 +259,13 @@ sidebar card shows the active ways as small icons, and its details list them und
   `offline_access`, and an iOS/macOS platform for bundle id `org.inkstead.app`, which gives the redirect
   `msauth.org.inkstead.app://auth`. Each redirect can be overridden with `INKSTEAD_GOOGLE_REDIRECT_URI`,
   `INKSTEAD_DROPBOX_REDIRECT_URI` or `INKSTEAD_ONEDRIVE_REDIRECT_URI`.
+- **OneNote through a Microsoft account (ORG-19).** Import › OneNote › Sign in with Microsoft needs
+  `INKSTEAD_ONENOTE_CLIENT_ID` (passed to `scripts/generate.sh` like the ids above): a Microsoft Entra app for
+  personal and work or school accounts with the delegated permission `Notes.Read`, and an iOS/macOS platform for
+  bundle id `org.inkstead.app` (redirect `msauth.org.inkstead.app://auth`, override with
+  `INKSTEAD_ONENOTE_REDIRECT_URI`). Without it the OneDrive id is used; with neither the button is dimmed. The
+  launch argument `-onenote.stub` signs in to a made-up account with two notebooks (UI tests). See
+  `docs/formats/note-app-import.md`.
 - Without the core, the stub fakes both: with LAN sync on, one tablet ("Galaxy Tab S9 FE") is always nearby, and
   a configured provider signs in without a browser.
 

@@ -9,7 +9,7 @@ import org.inkstead.app.MainActivity
 
 /**
  * Catches `org.inkstead.app:/oauth?...` after signing in to Google Drive, OneDrive or Dropbox in
- * a Custom Tab (SYN-29), passes the URL on through [OAuthRedirects], and brings the app back to
+ * a Custom Tab (SYN-29), and `org.inkstead.app:/onenote?...` after signing in to import OneNote, passes the URL on through [OAuthRedirects], and brings the app back to
  * the front, which also closes the Custom Tab. It never shows anything itself.
  */
 class OAuthRedirectActivity : Activity() {
@@ -24,7 +24,9 @@ class OAuthRedirectActivity : Activity() {
     }
 
     private fun handle(intent: Intent?) {
-        OAuthRedirects.deliver(intent?.data?.toString())
+        val url = intent?.data?.toString()
+        // A OneNote sign-in goes to the import sheet, the others to sync.
+        if (!OneNoteRedirects.deliver(url)) OAuthRedirects.deliver(url)
         startActivity(
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         )

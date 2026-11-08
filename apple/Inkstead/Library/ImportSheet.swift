@@ -23,6 +23,16 @@ struct ImportSheet: View {
     @State private var picked: [URL] = []
     @State private var pickedMeta = ""
     @State private var goingBack = false
+    @State private var choices = ImportChoices()
+    @State private var showHowTo = false
+    // OneNote through a Microsoft account.
+    @State private var oneNote: OneNoteSession?
+    @State private var oneNoteBooks: [OneNoteNotebookInfo] = []
+    @State private var chosenBooks: Set<String> = []
+    @State private var signingIn = false
+    @State private var signInError: String?
+    @State private var oneNoteFile = false
+    @State private var signIn = CloudSignIn()
 
     private var run: ImportRun? { store.importRun }
 
@@ -65,6 +75,11 @@ struct ImportSheet: View {
             // A finished run is forgotten once its report closes; one still
             // running keeps going and says so in a toast.
             if let run = store.importRun, run.isFinished { store.importRun = nil }
+            // An account that was not used for an import is signed out.
+            if store.importRun == nil { oneNote?.signOut() }
+        }
+        .sheet(isPresented: $showHowTo) {
+            HowToExportView().inkThemed()
         }
     }
 
@@ -88,6 +103,7 @@ struct ImportSheet: View {
                         withInkAnimation(Tokens.Motion.crossfade) {
                             step = .pick
                             picked = []
+                            oneNoteFile = false
                         }
                     } label: {
                         HStack(spacing: 2) {
@@ -160,11 +176,21 @@ struct ImportSheet: View {
                             goingBack = false
                             withInkAnimation(Tokens.Motion.crossfade) {
                                 picked = []
+                                choices = ImportChoices()
                                 step = .source(app)
                             }
                         }
                     }
                 }
+                Button { showHowTo = true } label: {
+                    Label("How to export from each app", systemImage: "info.circle")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.accent)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("import.howTo")
             }
             .padding(EdgeInsets(top: 20, leading: 24, bottom: 24, trailing: 24))
         }
@@ -236,7 +262,7 @@ struct ImportSheet: View {
                 VStack(alignment: .leading, spacing: 10) {
                     sectionTitle(L10n.tr("1. Get your notes out of \(app.name)"))
                     VStack(alignment: .leading, spacing: 6) {
-                        ForEach(Array(app.steps.enumerated()), id: \.offset) { index, line in
+                        ForEach(Array(steps(app).enumerated()), id: \.offset) { index, line in
                             HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
                                 Text(verbatim: L10n.number(index + 1) + ".")
                                     .monospacedDigit()
@@ -249,6 +275,9 @@ struct ImportSheet: View {
                         }
                     }
                 }
+                if usesAccount(app) {
+                    accountStep
+                } else {
                 VStack(alignment: .leading, spacing: 10) {
                     sectionTitle(L10n.tr("2. Choose the export"))
                     if picked.isEmpty {
@@ -280,19 +309,36 @@ struct ImportSheet: View {
                     } else {
                         pickedRow
                     }
+                    if app.signsIn {
+                        Button {
+                            withInkAnimation(Tokens.Motion.crossfade) { oneNoteFile = false }
+                        } label: {
+                            Text("Sign in with Microsoft instead")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(colors.accent)
+                                .frame(minHeight: Tokens.Size.hitTarget)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("import.onenote.useAccount")
+                    }
                 }
+                }
+                if !app.options.isEmpty {
+                    optionsStep(app)
+                }
+                let ready = canStart(app)
                 Button { start(app) } label: {
                     Text("Start import")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(picked.isEmpty ? colors.onSurfaceMuted : colors.onAccent)
+                        .foregroundStyle(ready ? colors.onAccent : colors.onSurfaceMuted)
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .background(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(picked.isEmpty ? colors.outline : colors.accent)
+                                .fill(ready ? colors.accent : colors.outline)
                         )
                 }
                 .buttonStyle(.plain)
-                .disabled(picked.isEmpty)
+                .disabled(!ready)
                 .accessibilityIdentifier("import.start")
             }
             .padding(EdgeInsets(top: 20, leading: 24, bottom: 24, trailing: 24))
@@ -340,14 +386,221 @@ struct ImportSheet: View {
     }
 
     private func start(_ app: ImportApp) {
-        guard !picked.isEmpty, store.backend != nil else { return }
-        let run = ImportRun(app: app, parent: request.folder)
+        guard canStart(app), store.backend != nil else { return }
+        let run = ImportRun(app: app, parent: request.folder, choices: choices)
         let folder = request.folder
         store.importRun = run
-        run.start(picked, store: store) { [weak store] summary in
+        let done: (ImportSummary) -> Void = { [weak store] summary in
             guard let store else { return }
             // Closed while it ran: a toast says it is done.
             if store.importSheet == nil { store.importFinishedInBackground(summary, folder: folder) }
+        }
+        if usesAccount(app), let oneNote {
+            // In the account's order.
+            let ids = oneNoteBooks.map(\.id).filter { chosenBooks.contains($0) }
+            run.startOneNote(oneNote, notebooks: ids, store: store, onFinish: done)
+        } else {
+            run.start(picked, store: store, onFinish: done)
+        }
+    }
+
+    private func canStart(_ app: ImportApp) -> Bool {
+        usesAccount(app) ? oneNote != nil && !chosenBooks.isEmpty : !picked.isEmpty
+    }
+
+    /// OneNote is read from the account unless the person chose a file.
+    private func usesAccount(_ app: ImportApp) -> Bool { app.signsIn && !oneNoteFile }
+
+    private func steps(_ app: ImportApp) -> [String] {
+        usesAccount(app) ? app.signInSteps : app.steps
+    }
+
+    // MARK: Step 3, options
+
+    private func optionsStep(_ app: ImportApp) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            sectionTitle(L10n.tr("3. Options"))
+            ForEach(app.options) { option in
+                Toggle(isOn: Binding(
+                    get: { option.isOn(choices) },
+                    set: { _ in choices = option.toggled(choices) }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: option.label)
+                            .font(.callout.weight(.semibold))
+                            .foregroundStyle(colors.onSurface)
+                        Text(verbatim: option.meta)
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .tint(colors.accent)
+                .frame(minHeight: Tokens.Size.hitTarget)
+                .padding(.vertical, 4)
+                .accessibilityIdentifier("import.option.\(option.rawValue)")
+            }
+        }
+    }
+
+    // MARK: Step 2 for OneNote, the Microsoft account
+
+    @ViewBuilder
+    private var accountStep: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionTitle(L10n.tr("2. Connect your account"))
+            if let error = signInError {
+                Text(verbatim: error)
+                    .font(.footnote)
+                    .foregroundStyle(colors.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("import.onenote.error")
+            }
+            if oneNote == nil {
+                let configured = OneNoteConfig.isConfigured()
+                Button { Task { await signInToMicrosoft() } } label: {
+                    HStack(spacing: Tokens.Spacing.s2) {
+                        if signingIn {
+                            ProgressView().tint(colors.onAccent)
+                        } else {
+                            Image(systemName: "lock")
+                        }
+                        Text("Sign in with Microsoft")
+                    }
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(configured ? colors.onAccent : colors.onSurfaceMuted)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(configured ? colors.accent : colors.outline)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(!configured || signingIn)
+                .accessibilityIdentifier("import.onenote.signIn")
+                if !configured {
+                    Text("Not configured in this build")
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .accessibilityIdentifier("import.onenote.notConfigured")
+                }
+                Text("Read-only: Inkstead reads your notebooks once and forgets the sign-in afterwards.")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                notebookList
+            }
+            Button {
+                withInkAnimation(Tokens.Motion.crossfade) { oneNoteFile = true }
+            } label: {
+                Text("Or choose a OneNote file (.one, .onepkg, .mht)")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.accent)
+                    .frame(minHeight: Tokens.Size.hitTarget)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("import.onenote.useFile")
+        }
+    }
+
+    private var notebookList: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Label("Signed in to Microsoft", systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                Spacer()
+                Button("Sign out") {
+                    oneNote?.signOut()
+                    withInkAnimation(Tokens.Motion.crossfade) {
+                        oneNote = nil
+                        oneNoteBooks = []
+                        chosenBooks = []
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.accent)
+                .frame(minHeight: Tokens.Size.hitTarget)
+                .accessibilityIdentifier("import.onenote.signOut")
+            }
+            .padding(.horizontal, 14)
+            if oneNoteBooks.isEmpty {
+                Text("This account has no notebooks.")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .padding(14)
+            }
+            ForEach(oneNoteBooks) { book in
+                let on = chosenBooks.contains(book.id)
+                Button {
+                    if on { chosenBooks.remove(book.id) } else { chosenBooks.insert(book.id) }
+                } label: {
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        Image(systemName: on ? "checkmark.square.fill" : "square")
+                            .font(.title3)
+                            .foregroundStyle(on ? colors.accent : colors.outlineStrong)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: book.name)
+                                .font(.callout.weight(.semibold))
+                                .foregroundStyle(colors.onSurface)
+                            Text(verbatim: book.sectionsText)
+                                .font(.footnote)
+                                .foregroundStyle(colors.onSurfaceMuted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 56)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .overlay(alignment: .top) { Rectangle().fill(colors.outline).frame(height: 1) }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                .accessibilityIdentifier("import.onenote.notebook.\(book.id)")
+            }
+        }
+        .padding(.vertical, 6)
+        .background(colors.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline))
+    }
+
+    /// Opens Microsoft's sign-in in a system browser sheet, then lists the
+    /// notebooks. Every notebook starts chosen.
+    private func signInToMicrosoft() async {
+        signingIn = true
+        signInError = nil
+        defer { signingIn = false }
+        let service = OneNoteConfig.service
+        let stub = ProcessInfo.processInfo.arguments.contains("-onenote.stub")
+        let redirectURI = stub ? "msauth.org.inkstead.app://auth" : OneNoteConfig.redirectURI()
+        do {
+            let request = try service.signInStart(clientID: OneNoteConfig.clientID(), redirectURI: redirectURI)
+            let redirect: URL
+            if stub {
+                redirect = URL(string: "\(redirectURI)?code=stub&state=\(request.state)") ?? request.url
+            } else {
+                redirect = try await signIn.run(url: request.url, redirectURI: redirectURI)
+            }
+            let box = UncheckedSendable(service)
+            let session = try await Task.detached(priority: .userInitiated) {
+                UncheckedSendable(try box.value.signInFinish(redirect: redirect))
+            }.value.value
+            let sessionBox = UncheckedSendable(session)
+            let books = try await Task.detached(priority: .userInitiated) {
+                try sessionBox.value.notebooks()
+            }.value
+            withInkAnimation(Tokens.Motion.crossfade) {
+                oneNote = session
+                oneNoteBooks = books
+                chosenBooks = Set(books.map(\.id))
+            }
+        } catch CloudSignInError.cancelled {
+            // Closed by the person: nothing to say.
+        } catch {
+            signInError = error.localizedDescription
         }
     }
 
@@ -611,6 +864,7 @@ struct ImportReportView: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var savedReport: SharedFiles?
+    @State private var unlockHelp: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -634,6 +888,28 @@ struct ImportReportView: View {
         .background(colors.surfaceRaised)
         .sheet(item: $savedReport) { shared in
             ShareSheet(items: shared.urls).ignoresSafeArea()
+        }
+        .alert(
+            Text("How to unlock"),
+            isPresented: Binding(get: { unlockHelp != nil }, set: { if !$0 { unlockHelp = nil } })
+        ) {
+            Button("OK", role: .cancel) { unlockHelp = nil }
+        } message: {
+            Text(verbatim: unlockHelp ?? "")
+        }
+    }
+
+    private func perform(_ action: ImportSummary.Action) {
+        switch action {
+        case .open(let path):
+            onClose()
+            // After the sheet is gone, so the item opens over the library.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(450))
+                store.open(path: path, from: "import")
+            }
+        case .howToUnlock(let app):
+            unlockHelp = ImportSummary.unlockSteps(appName: app)
         }
     }
 
@@ -708,13 +984,28 @@ struct ImportReportView: View {
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityElement(children: .combine)
+                            if let action = issue.action, let title = issue.actionTitle {
+                                Button { perform(action) } label: {
+                                    Text(verbatim: title)
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(colors.onSurface)
+                                        .padding(.horizontal, 12)
+                                        .frame(minHeight: Tokens.Size.hitTarget)
+                                        .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(colors.outline))
+                                }
+                                .buttonStyle(.plain)
+                                .fixedSize()
+                                .accessibilityIdentifier("report.finding.action.\(issue.id)")
+                            }
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, Tokens.Spacing.s3)
                         .overlay(alignment: .top) {
                             if index > 0 { Rectangle().fill(colors.warningContainer).frame(height: 1) }
                         }
-                        .accessibilityElement(children: .combine)
+                        .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("report.finding.\(issue.id)")
                     }
                 }
@@ -793,5 +1084,49 @@ private struct ImportSheetModifier: ViewModifier {
 struct ImportSheetSizing: PresentationSizing {
     func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
         ProposedViewSize(width: 640, height: 720)
+    }
+}
+
+/// "How to export from each app": every app of the sheet with its steps.
+struct HowToExportView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(ImportApp.allCases) { app in
+                    Section {
+                        ForEach(Array(app.steps.enumerated()), id: \.offset) { index, line in
+                            HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
+                                Text(verbatim: L10n.number(index + 1) + ".").monospacedDigit()
+                                Text(verbatim: line).fixedSize(horizontal: false, vertical: true)
+                            }
+                            .font(.subheadline)
+                            .accessibilityElement(children: .combine)
+                        }
+                        if app.signsIn {
+                            Text("Or sign in with Microsoft in the import sheet and pick the notebooks.")
+                                .font(.footnote)
+                                .foregroundStyle(colors.onSurfaceMuted)
+                        }
+                        Text(verbatim: L10n.tr("Inkstead takes: \(app.accepts)"))
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    } header: {
+                        Text(verbatim: app.name)
+                    }
+                }
+            }
+            .navigationTitle(Text("How to export from each app"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .accessibilityIdentifier("howTo.done")
+                }
+            }
+        }
+        .accessibilityIdentifier("import.howToSheet")
     }
 }

@@ -188,6 +188,16 @@ struct Part {
     body: Vec<u8>,
 }
 
+/// The leaf parts of a MIME message as (content type, decoded body), for
+/// Graph's `multipart/related` page content.
+pub(super) fn parts(message: &[u8]) -> Vec<(String, Vec<u8>)> {
+    parse(message)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|p| (p.mime, p.body))
+        .collect()
+}
+
 /// Splits a MIME message into its leaf parts. `None` when it is not one.
 fn parse(bytes: &[u8]) -> Option<Vec<Part>> {
     let (headers, body) = split_headers(bytes)?;

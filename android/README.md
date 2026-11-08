@@ -291,6 +291,7 @@ configured in this build" and cannot be picked; Inkstead Sync does the same with
 ```properties
 inkstead.googleDriveClientId=1234567890-abc.apps.googleusercontent.com
 inkstead.onedriveClientId=00000000-0000-0000-0000-000000000000
+inkstead.onenoteClientId=00000000-0000-0000-0000-000000000000
 inkstead.dropboxClientId=abcdefghijklmno
 inkstead.syncUrl=https://sync.example.org
 ```
@@ -299,6 +300,10 @@ inkstead.syncUrl=https://sync.example.org
   `org.inkstead.app` with the SHA-1 of your signing key, enable the Drive API, and add the
   `drive.file` and `drive.appdata` scopes to the consent screen. Android clients accept the
   package name as the redirect scheme (`org.inkstead.app:/oauth`).
+- OneNote import (ORG-19): Import › OneNote › Sign in with Microsoft uses `inkstead.onenoteClientId`, else the
+  OneDrive id. The Entra app needs the delegated permission `Notes.Read` and the redirect URI
+  `org.inkstead.app:/onenote` under "Mobile and desktop applications"; `OAuthRedirectActivity` hands that path to
+  the import sheet. See `docs/formats/note-app-import.md`.
 - OneDrive (M8): in the Microsoft Entra admin center register an app for accounts in any
   directory and personal Microsoft accounts, add a "Mobile and desktop applications" platform
   with the redirect URI `org.inkstead.app:/oauth` (no client secret), and add the delegated

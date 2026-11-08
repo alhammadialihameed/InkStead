@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- ORG-19: import options, OneNote through a Microsoft account, backups. -->
+<resources>
+    <string name="import_opt_folders">Mappenstructuur behouden</string>
+    <string name="import_opt_folders_meta">Mappen en vakken worden mappen in je bibliotheek.</string>
+    <string name="import_opt_ink">Handschrift als inkt behouden</string>
+    <string name="import_opt_ink_meta">Streken blijven bewerkbaar. Zet uit om pagina\'s als platte afbeeldingen over te nemen.</string>
+    <string name="import_opt_audio">Opnames meenemen</string>
+    <string name="import_opt_audio_meta">Audio blijft gekoppeld aan het moment waarop geschreven werd.</string>
+    <string name="import_opt_search">Handschrift nu herkennen</string>
+    <string name="import_opt_search_meta">Maakt alles meteen doorzoekbaar. Duurt langer en kost meer batterij.</string>
+    <string name="import_options_title">3. Opties</string>
+    <string name="import_connect_title">2. Verbind je account</string>
+    <string name="import_onenote_sign_in">Inloggen met Microsoft</string>
+    <string name="import_onenote_read_only">Alleen lezen: Inkstead leest je notitieblokken één keer en vergeet de aanmelding daarna.</string>
+    <string name="import_onenote_use_file">Of kies een OneNote-bestand (.one, .onepkg, .mht)</string>
+    <string name="import_onenote_use_account">Toch inloggen met Microsoft</string>
+    <string name="import_onenote_signed_in">Ingelogd bij Microsoft</string>
+    <string name="import_onenote_sign_out">Afmelden</string>
+    <string name="import_onenote_none">Dit account heeft geen notitieblokken.</string>
+    <string name="import_onenote_step1">Log in met het Microsoft-account waarin je notitieblokken staan.</string>
+    <string name="import_onenote_step2">Kies de notitieblokken die je wilt overnemen. Er verandert niets in OneNote.</string>
+    <string name="import_accepts_pdf_backup">Pdf-bestanden, een map met pdf\'s of een back-up (.zip, .nbk)</string>
+    <string name="import_finding_open">Pagina\'s openen</string>
+    <string name="import_finding_unlock">Zo ontgrendel je</string>
+    <string name="import_unlock_onenote">Open in OneNote de sectie, kies Controleren en dan Wachtwoord, en verwijder het wachtwoord. Importeer daarna opnieuw.</string>
+    <string name="import_unlock_evernote">Open in Evernote de notitie, ontsleutel de tekst met de wachtzin en kies Permanent ontsleutelen. Exporteer daarna opnieuw.</string>
+    <string name="import_unlock_other">Open de notities in %1$s, verwijder daar het wachtwoord en exporteer ze opnieuw.</string>
+    <string name="import_how_to">Zo exporteer je uit elke app</string>
+    <string name="import_how_to_onenote">Of log in met Microsoft in het importvenster en kies de notitieblokken.</string>
+    <string name="import_how_to_takes">Inkstead neemt: %1$s</string>
+    <string name="import_onenote_sections">%1$d secties</string>
+    <string name="import_onenote_page_of">Pagina %1$d van %2$d</string>
+    <string name="import_not_configured">Niet ingesteld in deze build</string>
+    <string name="imp_choose_folder">Of kies een hele back-upmap</string>
+</resources>

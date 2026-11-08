@@ -114,7 +114,7 @@ fn pending() -> &'static Mutex<HashMap<String, Pending>> {
     P.get_or_init(Default::default)
 }
 
-fn query_encode(pairs: &[(&str, &str)]) -> String {
+pub(crate) fn query_encode(pairs: &[(&str, &str)]) -> String {
     pairs
         .iter()
         .map(|(k, v)| format!("{}={}", enc(k), enc(v)))
@@ -277,7 +277,7 @@ pub(crate) fn http() -> reqwest::Client {
         .clone()
 }
 
-async fn token_request(
+pub(crate) async fn token_request(
     ep: &Endpoints,
     form: &[(&str, &str)],
     old_refresh: &str,

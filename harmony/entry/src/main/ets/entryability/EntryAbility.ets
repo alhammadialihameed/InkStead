@@ -10,6 +10,7 @@ import { AppSettings } from '../common/AppSettings';
 import { AppKeys, Breakpoints } from '../common/Breakpoints';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { CloudAuth } from '../core/CloudAuth';
+import { isOneNoteRedirect } from '../core/ImportOptions';
 import { SyncCenter } from '../core/SyncCenter';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
@@ -39,7 +40,7 @@ export default class EntryAbility extends UIAbility {
     AppSettings.init(this.context);
     this.storeColorMode(this.context.config.colorMode);
     DeviceSettings.init(this.context);
-    CloudAuth.handleUri(this.context, want.uri);
+    this.route(want.uri);
     // M6: quick capture, shortcuts, inkstead:// links and reminder actions.
     IntentRouter.handle(want);
     // M4: handwriting blocks in Markdown notes (MD-18).
@@ -54,8 +55,17 @@ export default class EntryAbility extends UIAbility {
 
   /** The browser comes back with the OAuth redirect (SYN-29) while the app is running. */
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
-    CloudAuth.handleUri(this.context, want.uri);
+    this.route(want.uri);
     IntentRouter.handle(want);
+  }
+
+  /** A OneNote sign-in goes to the import sheet (ORG-19), the others to sync (SYN-29). */
+  private route(uri: string | undefined): void {
+    if (isOneNoteRedirect(uri)) {
+      AppStorage.setOrCreate<string>('inkstead.onenoteRedirect', uri ?? '');
+      return;
+    }
+    CloudAuth.handleUri(this.context, uri);
   }
 
   /** The editors watch this key and save; then sync pauses. */

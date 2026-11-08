@@ -330,6 +330,26 @@ export interface InkLibrary {
    */
   importNotebook(sourcePath: string, parent: string): NotebookImport;
   /**
+   * ORG-19: `importNotebook` with the import sheet's options; without ink kept the pages come
+   * in as a PDF of how they look.
+   */
+  importNotebookWith(sourcePath: string, parent: string, options: ImportOptions): NotebookImport;
+  /**
+   * ORG-19: the PDF export of another note app (Noteful, StarNote). The handwriting comes back
+   * as ink on the PDF's pages; a PDF without handwriting comes in as it is.
+   */
+  importPdfExport(sourcePath: string, parent: string, options: ImportOptions): NotebookImport;
+  /** ORG-19: `importAppExport` with the import sheet's options. */
+  importAppExportWith(path: string, parent: string, options: ImportOptions): ImportReport;
+  /** ORG-19: a whole backup of another note app, a folder or an archive, into a new folder. */
+  importBackup(path: string, parent: string, options: ImportOptions): ImportReport;
+  /**
+   * ORG-19: imports notebooks or sections (`ids` may name either) of the signed-in Microsoft
+   * account `handle` into a new folder in `parent`, on a worker thread. Read
+   * `onenoteProgress(handle)` meanwhile.
+   */
+  importOnenote(handle: string, ids: string[], parent: string, options: ImportOptions): Promise<ImportReport>;
+  /**
    * Front matter of `File.pdf.md` for a PDF the app made itself (creates the file).
    * Keys: source-url, saved, author, published (web pages), source-original,
    * conversion-method (Office files); other keys are ignored. Throws when the
@@ -3904,3 +3924,49 @@ export const crashLog: (event: string, code?: string | null) => void;
 export const installCrashReporting: (dir: string, context: CrashContext, nowMs: number) => CrashReports;
 /** A deliberate panic in the core. */
 export const crashTestPanic: () => void;
+
+// ORG-19: import options, PDF exports, backups and OneNote through a Microsoft account.
+
+/** The choices of the import sheet (flow 1, "3. Options"). */
+export interface ImportOptions {
+  keepFolders: boolean;
+  keepInk: boolean;
+  recordings: boolean;
+}
+
+export interface OneNoteSection {
+  id: string;
+  name: string;
+  /** Section groups it is in, outermost first. */
+  groups: string[];
+}
+
+export interface OneNoteNotebook {
+  id: string;
+  name: string;
+  sections: OneNoteSection[];
+}
+
+export interface OneNoteProgress {
+  sectionsDone: number;
+  sections: number;
+  pagesDone: number;
+  pages: number;
+  title: string;
+}
+
+/** A backup archive name (`.zip`, Noteful's `.nbk`). */
+export const isBackupFile: (name: string) => boolean;
+export const isPdfFile: (name: string) => boolean;
+/** Starts signing in to a Microsoft account; throws when the build has no client id. */
+export const onenoteSignInStart: (clientId: string, redirectUri: string) => CloudAuthRequest;
+/** True for the redirect of a OneNote sign-in this app started. */
+export const isOnenoteSignIn: (redirectUrl: string) => boolean;
+/** Finishes the sign-in on a worker thread; resolves to the account's handle. */
+export const onenoteSignInFinish: (redirectUrl: string) => Promise<string>;
+export const onenoteNotebooks: (handle: string) => Promise<Array<OneNoteNotebook>>;
+export const onenoteProgress: (handle: string) => OneNoteProgress;
+/** Stops a running import; nothing of it is kept. */
+export const onenoteCancel: (handle: string) => void;
+/** Forgets the account and its tokens. */
+export const onenoteSignOut: (handle: string) => void;

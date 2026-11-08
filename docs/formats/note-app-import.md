@@ -1,6 +1,6 @@
 # Import from other note apps
 
-How `inkstead-core` brings in notes from Evernote, OneNote, Niman, Noteful and StarNote (ORG-19, M8; OneNote sections and packages M9). Goodnotes and Notability have their own page, [goodnotes-notability.md](goodnotes-notability.md).
+How `inkstead-core` brings in notes from Evernote, OneNote, Niman, Noteful and StarNote (ORG-19, M8; OneNote sections and packages M9; OneNote through a Microsoft account, ink from PDF exports, backups and the import options before 1.0). Goodnotes and Notability have their own page, [goodnotes-notability.md](goodnotes-notability.md).
 
 | App | What the user exports there | What Inkstead makes of it | Where |
 |---|---|---|---|
@@ -8,10 +8,24 @@ How `inkstead-core` brings in notes from Evernote, OneNote, Niman, Noteful and S
 | OneNote | A section (`.one`) or notebook (`.onepkg`) | A folder of Markdown notes, a folder per section, handwriting as notebooks | `exchange/onenote/` |
 | OneNote | A page or section as "Single File Web Page" (`.mht`) | A folder with one Markdown note and its pictures | `exchange/mht.rs` |
 | Niman | Its notes folder (Markdown) | A copy of the folder, notes and subfolders kept | `import_folder` (ORG-15) |
-| Noteful | Notebooks as PDF | PDF items, to read and write on | the normal file import |
-| StarNote | Notes as PDF | PDF items, to read and write on | the normal file import |
+| OneNote | Sign-in to a Microsoft account | The chosen notebooks, like a `.onepkg` | `exchange/graph.rs` |
+| Noteful | Notebooks as PDF, or a backup | PDF items with their handwriting as ink | `import/pdfink.rs`, `exchange/backup.rs` |
+| StarNote | Notes as PDF, or a backup | PDF items with their handwriting as ink | `import/pdfink.rs`, `exchange/backup.rs` |
+| Goodnotes, Notability | A whole backup folder | Every notebook in it, folders kept | `exchange/backup.rs` |
 
-The apps show these under Import › From another app, each with one line on what to export first.
+The apps show these under Import › From another app, each with one line on what to export first, and "How to export from each app" lists all of them.
+
+## Import options
+
+The import sheet's "3. Options" (flow 1) are `ImportOptions` in the core, passed to `import_notebook_with`, `import_pdf_export`, `import_app_export_with`, `import_backup` and the OneNote account's `import`:
+
+| Option | On (default) | Off |
+|---|---|---|
+| `keep_folders` | Sections, section groups and a backup's folders become folders | Everything goes into the one new folder; taken names get " (2)" |
+| `keep_ink` | Handwriting stays strokes | Goodnotes and Notability pages come in as a PDF of how they look (the notebook is written, exported with the vector PDF export and removed for good); a OneNote page's handwriting is a picture (`attachments/<note>/Handwriting.svg`) at the top of its note; a PDF export comes in as it is |
+| `recordings` | Attached recordings and videos come along | They are left out (OneNote; Notability's recordings are not imported either way) |
+
+"Recognize handwriting now" is the apps' own option: the new notebooks go to the front of the handwriting queue.
 
 ## Common to Evernote and OneNote
 
@@ -108,7 +122,7 @@ Not imported: note history, reminders, notebook stacks (export each notebook sep
 | A notebook package (`.onepkg`, File › Export › Notebook in OneNote for Windows) | Imported (M9). |
 | "Single File Web Page" (`.mht`) from OneNote for Windows | Imported. |
 | PDF export (Windows, Mac, web) | Imported as a PDF item through the normal file import. |
-| Microsoft Graph with a Microsoft account (ORG-19 step 3) | Not in this version: the task was to stay without an online account. |
+| Microsoft Graph with a Microsoft account (ORG-19 step 3) | Imported, see "Through a Microsoft account" below. |
 
 ### `.one` and `.onepkg`
 
@@ -186,6 +200,28 @@ Also not imported: page versions and the recycle bin, subpage levels (subpages b
 
 **Tests.** `exchange/onenote_tests.rs` imports real sections saved by OneNote for Windows (from the test suites of Apache Tika and onenote.rs, licenses in `tests/fixtures/onenote/README.md`): lists, tables, formatting, links, tags, an equation, pictures, an attached file and handwriting. Packages are put together in the test with the `cab` crate from those sections; the password-protected section is built from [MS-ONESTORE] in `store.rs`, because no real one may be shipped. An ignored test, `onenote_samples`, imports every file in a folder and draws the handwriting as PNG; it was run on 28 sections from both projects (among them inline ink and scaled ink): all import except three damaged files from Tika's fuzzing set, which fail with a message.
 
+### Through a Microsoft account
+
+`exchange/graph.rs` reads notebooks with Microsoft Graph's OneNote API, read-only.
+
+**Signing in.** OAuth 2 with PKCE as a public client, no secret: `onenote_sign_in_start(client_id, redirect_uri)` gives the URL for the platform's browser session (`ASWebAuthenticationSession`, a Custom Tab, the HarmonyOS browser) with the scopes `Notes.Read offline_access` and `prompt=select_account`; `onenote_sign_in_finish(redirect_url)` checks the `state`, exchanges the code with the verifier and returns a `OneNoteAccount`. The tokens stay in that object, never on disk or in a log, and are dropped by `sign_out` or when the object goes away; the refresh token only keeps a long import going. The access token is only sent to the Graph host itself: a picture in a page that points anywhere else is not fetched (it is reported as missing).
+
+**The app registration** (Microsoft Entra admin center, App registrations): supported account types "Accounts in any organizational directory and personal Microsoft accounts" (the `common` endpoint), the delegated permission `Notes.Read` (and `offline_access`), no client secret. Redirect URIs:
+
+| Platform | Entra platform | Redirect URI |
+|---|---|---|
+| iPad | iOS / macOS, bundle id `org.inkstead.app` | `msauth.org.inkstead.app://auth` |
+| Android | Mobile and desktop applications, custom | `org.inkstead.app:/onenote` |
+| HarmonyOS | Mobile and desktop applications, custom | `org.inkstead.app:/onenote` |
+
+The client id comes from the build: `INKSTEAD_ONENOTE_CLIENT_ID` (iPad, `scripts/generate.sh`), `inkstead.onenoteClientId` (Android, `~/.gradle/gradle.properties`) and `BuildConfig.ONENOTE_CLIENT_ID` (HarmonyOS). When it is empty the OneDrive client id is used, so one Entra app can serve both (add `Notes.Read` and the redirects above to it); when both are empty, "Sign in with Microsoft" is shown dimmed with "Not configured in this build".
+
+**Reading.** `notebooks()` lists the notebooks (`/me/onenote/notebooks`), all section groups and all sections (`/me/onenote/sectionGroups` and `/me/onenote/sections` with their parent notebook and group expanded), so a section knows its groups. `import(library, ids, parent, options)` takes notebook or section ids, lists the pages of each section (`/sections/{id}/pages`, `pagelevel=true`, sorted by OneNote's `order`), then reads each page's content with `includeInkML=true`. Lists come 100 at a time through `@odata.nextLink`. A request answered 429, 502, 503 or 504 is tried again up to six times, after `Retry-After` or a growing wait (at most a minute); a 401 refreshes the token once. A section whose pages cannot be listed with 403 (a password-protected section) is reported as `encrypted` with the hint to unlock it in OneNote; the rest comes in. More than 20,000 pages at once is refused with a message to import fewer notebooks. `progress()` gives sections and pages done of the total, and the page being read; `cancel()` stops after the current page, and nothing of the import is kept.
+
+**What a page becomes.** The same layout as a `.onepkg`: one new folder, named after the notebook (or "OneNote" for several), with a folder per section group and section, a Markdown note per page with `created` and `updated` in the front matter. The page's HTML goes through the same HTML reader as an `.mht`, with Graph's own markup: `data-tag="to-do"` and `to-do:completed` on a paragraph or list item become task checkboxes; `<img>` is fetched from `data-fullres-src` (else `src`) into the note's attachments; `<object data-attachment="name" data="...">` is an attached file. The page's InkML (W3C Ink Markup Language) is read from the second part of the `multipart/related` answer: traces in HIMETRIC (1 unit is 72/2540 pt), with the explicit, first-difference and second-difference value qualifiers, pressure from the `F` channel over its `max`, the brush's width, color, and transparency or rectangle tip as a highlighter. The strokes go onto one ink page as for a `.one` file, and a page with nothing but handwriting becomes only the notebook.
+
+**Tests.** `tests/onenote_graph.rs` runs the whole route against an in-test fake of the sign-in and Graph: PKCE, nested section groups, a second list page through `nextLink`, a throttled first request, pictures and files, To Do tags, InkML, an outside picture that must not get the token, the options, sign-out, and a cancelled import leaving nothing.
+
 ### `.mht`
 
 An `.mht` is a MIME message (MHTML, RFC 2557): `multipart/related` with the page as `text/html` and every picture as its own part, base64 or quoted-printable, named by `Content-Location` (OneNote uses `file:///C:/.../<page>_files/image001.png`) or `Content-ID`. The reader:
@@ -204,9 +240,28 @@ Niman keeps its notes as Markdown files in a folder, with subfolders and attachm
 
 ## Noteful and StarNote
 
-Neither app documents a file format of its own for exchange. Noteful's help pages describe exporting one or more notebooks, and its App Store page names PDF; StarNote's App Store page names PDF and PNG. Both PDFs import as PDF items that can be read, searched and written on in Inkstead, with page order kept. Handwriting in such a PDF stays part of the PDF; it is not turned back into editable strokes. ORG-19 step 5 asks for `/Ink` annotations to be recovered as strokes; that is not done yet. Pages exported as PNG import as pictures.
+Neither app documents a file format of its own for exchange. Noteful's help pages describe exporting one or more notebooks, and its App Store page names PDF; StarNote's App Store page names PDF and PNG. Both PDFs import as PDF items that can be read, searched and written on in Inkstead, with page order kept, and their handwriting comes back as ink (below). Pages exported as PNG import as pictures.
 
-Their own backup or sync formats are not read: there is no public description and no sample files to test against. ORG-19 step 5 asks for native import only once there is a sample corpus.
+### Ink recovered from a PDF export
+
+`Library::import_pdf_export` reads the PDF with a small reader of its own (`import/pdflite.rs`, pure Rust, so it works where PDFium is not built in, such as HarmonyOS): cross-reference tables and streams (also hybrid files and object streams, with a rebuild by scanning when they are damaged), the page tree with inherited boxes and rotation, and streams in Flate (with PNG and TIFF predictors), ASCIIHex and ASCII85. `import/pdfink.rs` then interprets each page's content stream (the graphics state, `cm`, line width, caps and joins, colors in gray, RGB, CMYK and ICC-based spaces, `ExtGState` opacity and blend mode, and form XObjects) and looks at every painted path:
+
+| What is drawn | Becomes |
+|---|---|
+| A stroked path with curves or six or more points, or with round caps or joins, 0.15 to 60 pt wide | A stroke along its points with its width and color |
+| A filled path whose every piece is long and thin (4πA/P² under 0.3, average width 2A/P between 0.15 and 30 pt), the way most apps draw variable-width ink | A stroke along the middle of the outline: the two end caps are found where the outline turns by about half a circle within one width, the two sides between them are walked together, and the stroke's width is the median distance between them |
+| A small round filled piece (radius up to 6 pt) | A dot |
+| An `/Ink` annotation (not hidden) | A stroke per ink list, with its border width, color and opacity |
+
+Straight lines along the page (ruled and squared paper), rectangles, text, pictures, clipping paths and fills that are not ink stay in the PDF. A form XObject drawn more than once (a template or a stamp) or one that shows text (a page of an imported document) is left alone. Translucent ink, or ink with the Multiply or Darken blend mode, becomes highlighter.
+
+The recovered paths and annotations are taken out of the PDF with an incremental update (new versions of the page dictionary, the page's content stream and the changed forms after the end of the file, with a cross-reference table or stream like the file's own); the rest of the file stays byte for byte. The copy is read back to check it still has every page, and it is written as a PDF item with the strokes on its pages, as if they had been written in Inkstead. A PDF that is encrypted, cannot be read, has damaged cross-references or holds no ink comes in unchanged.
+
+Tests in `import/pdfink.rs` and `import/pdflite.rs` use PDFs built in the test: stroked curves with a ruled line and text beside them, a filled outline with round caps, an Ink annotation, a transformed page, damaged cross-references, an incremental update read back, and a notebook exported by Inkstead's own vector PDF export (strokes as filled outlines) that comes back as one stroke. No export from a real Noteful or StarNote account was available; the recovery follows what PDF writers produce for ink in general.
+
+### Backups
+
+Their own backup formats have no public description and no sample files. `Library::import_backup` takes a backup folder or archive best effort: a folder, or a zip archive (also with Noteful's `.nbk` name, which is said to be a zip), is opened, and every file Inkstead can read comes in through its own import (notebooks, PDFs with their ink, Evernote and OneNote exports, pictures, Markdown, EPUB), into one new folder named after the backup with its folders kept. A file that cannot be read is listed in the report as `unreadable`; a backup with nothing readable fails with "export your notebooks as PDF in the app and import those". The same route takes a Goodnotes backup folder of `.goodnotes` files and a Notability auto-backup folder of `.note` files.
 
 ## Sources
 

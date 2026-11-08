@@ -117,4 +117,96 @@ final class ImportFlowTests: XCTestCase {
         XCTAssertEqual(files.subtitle, "Imported into the folder “All notes”.")
         XCTAssertTrue(files.issues.isEmpty)
     }
+
+    // MARK: Finishing ORG-19
+
+    func testOptionsShownPerApp() {
+        XCTAssertEqual(ImportApp.goodnotes.options, [.folders, .ink, .recognize])
+        XCTAssertEqual(ImportApp.notability.options, [.folders, .ink, .recordings, .recognize])
+        XCTAssertEqual(ImportApp.onenote.options, [.folders, .ink, .recordings, .recognize])
+        XCTAssertEqual(ImportApp.noteful.options, [.folders, .ink, .recognize])
+        XCTAssertTrue(ImportApp.obsidian.options.isEmpty)
+        // Everything kept, nothing recognized yet, as in the prototype.
+        let choices = ImportChoices()
+        XCTAssertEqual(ImportOption.allCases.map { $0.isOn(choices) }, [true, true, true, false])
+        let off = ImportOption.ink.toggled(choices)
+        XCTAssertFalse(off.keepInk)
+        XCTAssertTrue(off.keepFolders)
+        XCTAssertEqual(ImportOption.recognize.label, "Recognize handwriting now")
+    }
+
+    func testNotefulAndStarNoteTakeBackupsAndOneNoteSignsIn() {
+        XCTAssertTrue(ImportApp.onenote.signsIn)
+        XCTAssertFalse(ImportApp.evernote.signsIn)
+        XCTAssertEqual(ImportApp.onenote.signInSteps.count, 2)
+        XCTAssertTrue(ImportApp.noteful.contentTypes.contains(.zip))
+        XCTAssertEqual(ImportApp.starnote.folderExtensions, ["pdf", "zip", "nbk"])
+        XCTAssertTrue(BackupFileTypes.isBackup(URL(fileURLWithPath: "/tmp/Noteful.NBK")))
+        XCTAssertFalse(BackupFileTypes.isBackup(URL(fileURLWithPath: "/tmp/Notes.pdf")))
+    }
+
+    @MainActor
+    func testSubfoldersOfAPickedBackup() {
+        let root = URL(fileURLWithPath: "/tmp/Goodnotes backup")
+        XCTAssertEqual(ImportRun.subfolder(of: root.appendingPathComponent("Year 2/Biology/Cells.goodnotes"), in: root), "Year 2/Biology")
+        XCTAssertEqual(ImportRun.subfolder(of: root.appendingPathComponent("Ideas.goodnotes"), in: root), "")
+        XCTAssertEqual(ImportRun.subfolder(of: URL(fileURLWithPath: "/elsewhere/x.pdf"), in: root), "")
+    }
+
+    func testOneNoteClientIdComesFromTheBuild() {
+        XCTAssertEqual(OneNoteConfig.clientID(info: [:]), "")
+        XCTAssertFalse(OneNoteConfig.isConfigured(info: ["CFBundleIdentifier": "org.inkstead.app"]) && !ProcessInfo.processInfo.arguments.contains("-onenote.stub"))
+        // An unexpanded build setting counts as none.
+        XCTAssertEqual(OneNoteConfig.clientID(info: [OneNoteConfig.clientIDKey: "$(INKSTEAD_ONENOTE_CLIENT_ID)"]), "")
+        let own = [OneNoteConfig.clientIDKey: "abc", "CFBundleIdentifier": "org.inkstead.app"]
+        XCTAssertEqual(OneNoteConfig.clientID(info: own), "abc")
+        XCTAssertEqual(OneNoteConfig.redirectURI(info: own), "msauth.org.inkstead.app://auth")
+        XCTAssertTrue(OneNoteConfig.isConfigured(info: own))
+        // Without its own id the OneDrive app registration is used.
+        let shared = [CloudConfig.oneDriveClientIDKey: "drive", "CFBundleIdentifier": "org.inkstead.app"]
+        XCTAssertEqual(OneNoteConfig.clientID(info: shared), "drive")
+        let redirect = [OneNoteConfig.clientIDKey: "abc", OneNoteConfig.redirectKey: "inkstead-onenote://auth"]
+        XCTAssertEqual(OneNoteConfig.redirectURI(info: redirect), "inkstead-onenote://auth")
+    }
+
+    func testFindingsHaveTheirButtons() {
+        let issue = NotebookImportIssue(code: "shape-as-ink", count: 3, pages: [2])
+        let notebook = LibraryEntry(path: "Imported/Physics lab.ink", name: "Physics lab", kind: .notebook, parent: "Imported", modifiedMs: 0, createdMs: 0, size: 0, childCount: 0)
+        let report = NotebookImportReport(format: "goodnotes", title: "Physics lab", items: [notebook], pages: 48, strokes: 900, images: 0, texts: 0, issues: [issue])
+        let locked = ImportReport(
+            source: .onenote, folder: "School", notes: 3, notebooks: 0, files: 0, folders: 1, relinked: 0,
+            issues: [ImportIssue(kind: .encrypted, path: "School/Diary", detail: "")], issueCount: 1,
+            unresolvedLinks: 0, plugins: []
+        )
+        let summary = ImportSummary.make(app: .onenote, folder: "", notebooks: [report], files: [], exchange: [locked], failed: [])
+        XCTAssertEqual(summary.issues.first?.action, .open("Imported/Physics lab.ink"))
+        XCTAssertEqual(summary.issues.first?.actionTitle, "Open pages")
+        let unlock = summary.issues.first { $0.action == .howToUnlock("OneNote") }
+        XCTAssertEqual(unlock?.actionTitle, "How to unlock")
+        XCTAssertTrue(ImportSummary.unlockSteps(appName: "OneNote").contains("Review"))
+    }
+
+    @MainActor
+    func testOneNoteRunReadsTheAccountAndSignsOut() async throws {
+        let backend = StubLibraryBackend()
+        let store = LibraryStore(backend: backend)
+        let session = StubOneNoteSession()
+        let books = try session.notebooks()
+        XCTAssertEqual(books.map(\.name), ["School", "Home"])
+        XCTAssertEqual(books[0].sectionsText, "2 sections")
+        let run = ImportRun(app: .onenote, parent: "", choices: ImportChoices())
+        let finished = expectation(description: "finished")
+        var result: ImportSummary?
+        run.startOneNote(session, notebooks: ["nb-school"], store: store) { summary in
+            result = summary
+            finished.fulfill()
+        }
+        await fulfillment(of: [finished], timeout: 10)
+        XCTAssertEqual(result?.headline, "2 notes are here")
+        XCTAssertEqual(result?.folder, "School")
+        XCTAssertEqual(run.total, 2)
+        XCTAssertEqual(run.percent, 100)
+        XCTAssertTrue(session.signedOut, "the sign-in is forgotten after the import")
+        XCTAssertNotNil(try? backend.item("School/Biology"))
+    }
 }
