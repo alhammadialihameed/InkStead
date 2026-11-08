@@ -175,7 +175,7 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
 - [x] Import Goodnotes and Notability notebooks with the ink kept as vectors. Goodnotes is checked
   against real notebooks; Notability only against notes built to its description, as no real note
   was available. HarmonyOS screens not tested on a device.
-- [ ] Import from OneNote, Noteful, StarNote, Niman and Evernote (ORG-19). Evernote `.enex` and OneNote web
+- [x] Import from OneNote, Noteful, StarNote, Niman and Evernote (ORG-19). Evernote `.enex` and OneNote web
   pages (`.mht`) become Markdown notes with attachments, tags and dates; a Niman folder imports like a vault;
   Noteful and StarNote come in through their PDF export. OneNote sections (`.one`) and notebook packages
   (`.onepkg`) come in as a folder per section with Markdown notes, attachments and the handwriting as
