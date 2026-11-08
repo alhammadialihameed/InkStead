@@ -1,0 +1,36 @@
+{
+  "string": [
+    {
+      "name": "a11y_new_content_from",
+      "value": "Nieuwe inhoud van %s"
+    },
+    {
+      "name": "a11y_new_content_other",
+      "value": "Nieuwe inhoud van een ander apparaat"
+    },
+    {
+      "name": "a11y_announce_tool",
+      "value": "Het gereedschap noemen als het verandert"
+    },
+    {
+      "name": "a11y_announce_remote",
+      "value": "Melden als een ander apparaat iets op de pagina zet"
+    },
+    {
+      "name": "a11y_announce_remote_detail",
+      "value": "\"Nieuwe inhoud van …\", hooguit elke 30 seconden"
+    },
+    {
+      "name": "a11y_screen_reader",
+      "value": "Schermlezer"
+    },
+    {
+      "name": "syn_announce_tool",
+      "value": "schermlezer, pen, uitspreken"
+    },
+    {
+      "name": "syn_announce_remote",
+      "value": "schermlezer, synchronisatie, nieuwe inhoud, uitspreken"
+    }
+  ]
+}

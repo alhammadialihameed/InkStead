@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -83,6 +84,7 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.inkShelfItem
 import org.inkstead.app.design.inkSwipeIcon
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.InkLibraryHandle
@@ -672,7 +674,14 @@ private fun RecentStrip(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit)
             color = ink.onSurface,
             modifier = Modifier.semantics { heading() },
         )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s4), contentPadding = PaddingValues(bottom = 6.dp)) {
+        // Recent shelf (design/motion.md): flings, then settles on a card.
+        val shelf = rememberLazyListState()
+        LazyRow(
+            state = shelf,
+            flingBehavior = org.inkstead.app.design.inkShelfFling(shelf),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
+            contentPadding = PaddingValues(bottom = 6.dp),
+        ) {
             items(items, key = { "recent\u0000" + it.path }) { item ->
                 val name = shownName(item)
                 val now = System.currentTimeMillis()
@@ -684,7 +693,7 @@ private fun RecentStrip(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-                    modifier = Modifier
+                    modifier = inkShelfItem()
                         .width(236.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .border(1.dp, ink.outline, RoundedCornerShape(14.dp))

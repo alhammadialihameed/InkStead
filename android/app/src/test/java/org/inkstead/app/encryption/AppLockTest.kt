@@ -20,10 +20,12 @@ class AppLockTest {
     private val library = StubCore().openLibrary("memory", null)
     private val locks = StubAppLock.StubLocks(support.service(library)!!)
     private var checks = mutableListOf<CheckPurpose>()
+    private var checkedNames = mutableListOf<String?>()
     private var passes = true
     private val model = EncryptionModel(support, { support.service(library) }, io = Dispatchers.Unconfined, locks = { locks }).also {
-        it.systemCheck = SystemCheck { purpose, _ ->
+        it.systemCheck = SystemCheck { purpose, name ->
             checks += purpose
+            checkedNames += name
             passes
         }
     }
@@ -122,6 +124,19 @@ class AppLockTest {
         passes = true
         assertTrue(model.open(book))
         assertFalse(model.mustClose(book.path))
+    }
+
+    @Test
+    fun theSystemCheckKeepsAHiddenTitleOut() = runBlocking {
+        val book = lockedNotebook()
+        model.lockNotebooksNow()
+        model.open(book)
+        // The system's prompt shows before anyone is checked, so it doesn't name the notebook.
+        assertEquals(listOf<String?>(null), checkedNames)
+        model.lockNotebooksNow()
+        locks.setShowTitles(true)
+        model.open(book)
+        assertEquals(listOf(null, "Diary"), checkedNames)
     }
 
     @Test

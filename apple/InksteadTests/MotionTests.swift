@@ -16,6 +16,8 @@ final class MotionTests: XCTestCase {
         XCTAssertEqual(exit.x2, Tokens.Motion.easeIn.x2)
         guard case .spring(let sheet) = Tokens.Motion.sheet else { return XCTFail("the sheet is a spring") }
         XCTAssertEqual(sheet.response, Tokens.Motion.springSmooth.response)
+        guard case .spring(let shelf) = Tokens.Motion.recentShelf else { return XCTFail("the recent shelf is a spring") }
+        XCTAssertEqual(shelf.response, Tokens.Motion.springSmooth.response)
         XCTAssertEqual(Tokens.Motion.scaleEnter, 0.94)
         XCTAssertEqual(Tokens.Motion.toastHold, 4)
     }

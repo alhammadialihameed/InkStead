@@ -138,6 +138,30 @@ enum AnnouncementPolicy {
         }
     }
 
+    /// The tool is said when it changes (UI-20 item 11), also from a
+    /// pencil's double tap or squeeze or a shortcut, but not when the
+    /// editor opens.
+    static func announcesTool(previous: EditorTool?, next: EditorTool) -> Bool {
+        guard let previous else { return false }
+        return previous != next
+    }
+
+    /// "New content from …" at most this often while a page is on screen
+    /// (UI-20, live changes): never once per stroke.
+    static let remoteInterval: TimeInterval = 30
+
+    static func announcesRemote(last: Date?, now: Date) -> Bool {
+        guard let last else { return true }
+        return now.timeIntervalSince(last) >= remoteInterval
+    }
+
+    /// "New content from Galaxy Tab", or "from another device" when the
+    /// device is not known (a removed one, or a change without sync's name).
+    static func remoteContent(deviceName: String?) -> String {
+        let name = deviceName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return name.isEmpty ? AL.tr("New content from another device") : AL.tr("New content from \(name)")
+    }
+
     private static func isTrouble(_ health: SyncHealth) -> Bool {
         switch health {
         case .offline, .attention: true
@@ -172,11 +196,42 @@ enum Announcer {
 
     private static var lastSync: SyncHealth?
 
+    /// The editor's tool changed (UI-20 item 11), unless Settings ›
+    /// Accessibility turned it off.
+    static func tool(_ tool: EditorTool, previous: EditorTool?) {
+        guard AppSettings.shared.announceToolChanges,
+              AnnouncementPolicy.announcesTool(previous: previous, next: tool) else { return }
+        say(tool.spokenName)
+    }
+
+    /// Another device added to the page on screen; the caller keeps it to
+    /// once per `AnnouncementPolicy.remoteInterval`.
+    static func remoteContent(deviceName: String?) {
+        guard AppSettings.shared.announceRemoteChanges else { return }
+        say(AnnouncementPolicy.remoteContent(deviceName: deviceName))
+    }
+
     /// The library's sync status changed.
     static func sync(_ health: SyncHealth) {
         guard let text = AnnouncementPolicy.sync(lastSpoken: lastSync, now: health) else { return }
         lastSync = health
         say(text)
+    }
+}
+
+extension EditorTool {
+    /// The tool's name as the toolbar says it, for the screen reader.
+    var spokenName: String {
+        switch self {
+        case .pen(let pen): pen.name
+        case .eraser: L10n.tr("Eraser")
+        case .lasso: L10n.tr("Lasso")
+        case .shape: CanvasL10n.tr("Shapes")
+        case .text: CanvasL10n.tr("Text")
+        case .connector: CanvasL10n.tr("Connector")
+        case .space: CanvasL10n.tr("Insert space")
+        case .laser: CanvasL10n.tr("Laser")
+        }
     }
 }
 
@@ -196,5 +251,18 @@ extension View {
     /// `.lineLimit(lines)` that lets go at the accessibility text sizes.
     func lineLimit(wrappingAtLargeSizes lines: Int) -> some View {
         modifier(WrapsAtLargeSizes(lines: lines))
+    }
+}
+
+extension View {
+    /// UI-21 item 3: toolbar buttons stop growing at 1.5 times the text
+    /// size, so at the accessibility sizes a long press shows the button's
+    /// name large in the system's Large Content Viewer.
+    func largeToolbarLabel(_ label: Text) -> some View {
+        accessibilityShowsLargeContentViewer { label }
+    }
+
+    func largeToolbarLabel(_ label: String) -> some View {
+        largeToolbarLabel(Text(verbatim: label))
     }
 }

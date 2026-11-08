@@ -635,6 +635,30 @@ private fun GroupContent(
                 TapTimeoutRow(settings, "settingsA11yTapTimeout")
             }
             Hint(stringResource(R.string.a11y_footer))
+            // UI-20: what TalkBack says on its own.
+            SettingsSectionHeader(stringResource(R.string.a11y_talkback))
+            Card {
+                Column(mark(SettingsTarget.AnnounceTool)) {
+                    SettingSwitchRow(
+                        stringResource(R.string.a11y_announce_tool),
+                        settings.announceToolChanges,
+                        settings::updateAnnounceToolChanges,
+                        "settingsAnnounceTool",
+                        scope = SettingScope.FollowsYou,
+                    )
+                }
+                HorizontalDivider(color = ink.outline)
+                Column(mark(SettingsTarget.AnnounceRemote)) {
+                    SettingSwitchRow(
+                        stringResource(R.string.a11y_announce_remote),
+                        settings.announceRemoteChanges,
+                        settings::updateAnnounceRemoteChanges,
+                        "settingsAnnounceRemote",
+                        detail = stringResource(R.string.a11y_announce_remote_detail),
+                        scope = SettingScope.FollowsYou,
+                    )
+                }
+            }
             RestoreDefaultsLink(group, onRestore)
         }
         SettingsGroup.About -> {

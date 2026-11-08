@@ -1,6 +1,29 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "\"New content from …\", at most every 30 seconds" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"محتوى جديد من …\"، مرة كل 30 ثانية على الأكثر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"New content from …\", at most every 30 seconds"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Nieuwe inhoud van …\", hooguit elke 30 seconden"
+          }
+        }
+      }
+    },
     "%@. Handwriting: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -135,6 +158,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afbeelding: %@"
+          }
+        }
+      }
+    },
+    "New content from %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "محتوى جديد من %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New content from %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe inhoud van %@"
+          }
+        }
+      }
+    },
+    "New content from another device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "محتوى جديد من جهاز آخر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New content from another device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe inhoud van een ander apparaat"
           }
         }
       }
@@ -300,6 +369,52 @@
         }
       }
     },
+    "Say the tool when it changes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نطق اسم الأداة عند تغييرها"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Say the tool when it changes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het gereedschap noemen als het verandert"
+          }
+        }
+      }
+    },
+    "Say when another device adds to the page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإعلام عندما يضيف جهاز آخر شيئًا إلى الصفحة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Say when another device adds to the page"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melden als een ander apparaat iets op de pagina zet"
+          }
+        }
+      }
+    },
     "Sync needs attention" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -411,6 +526,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tekstvak: %@"
+          }
+        }
+      }
+    },
+    "VoiceOver" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver"
+          }
+        }
+      }
+    },
+    "VoiceOver, screen reader, pen, announce" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver، قارئ الشاشة، القلم، إعلان"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver, screen reader, pen, announce"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver, schermlezer, pen, uitspreken"
+          }
+        }
+      }
+    },
+    "VoiceOver, screen reader, sync, new content, announce" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver، قارئ الشاشة، المزامنة، محتوى جديد، إعلان"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver, screen reader, sync, new content, announce"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver, schermlezer, synchronisatie, nieuwe inhoud, uitspreken"
           }
         }
       }

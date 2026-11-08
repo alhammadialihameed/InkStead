@@ -101,6 +101,11 @@ data class EditorState(
     val savedVersions: Map<String, Int>,
     /** The highlighter panel's "Fill within lines" instead of "Stroke" (PEN-32). */
     val highlighterFill: Boolean = false,
+    /**
+     * Bumped each time another device's strokes or objects land on the page on screen, for
+     * TalkBack's "New content from …" (UI-20).
+     */
+    val remoteArrivals: Int = 0,
 ) {
     val currentPage: PageSummary get() = pages[currentIndex]
     val penStyle: StrokeStyle get() = styles.getValue(lastPen)
@@ -703,8 +708,11 @@ class EditorController(
         if (takeRemoteStrokes()) sceneChanged()
     }
 
-    /** Applies the remote changes of the open pages; true when there were any. */
-    private fun takeRemoteStrokes(): Boolean {
+    /**
+     * Applies the remote changes of the open pages; true when there were any. Strokes from
+     * [fromOtherDevice] bump [EditorState.remoteArrivals].
+     */
+    private fun takeRemoteStrokes(fromOtherDevice: Boolean = true): Boolean {
         val currentId = state.currentPage.id
         val touched = ArrayList<String>()
         for ((id, handle) in openPages.toList()) {
@@ -715,7 +723,13 @@ class EditorController(
             if (id == currentId) {
                 scene.apply(change)
                 val selection = state.selection?.takeUnless { sel -> sel.ids.any { it in change.removed } || sel.objects.any { it in change.removedObjects } }
-                update { it.copy(selection = selection, canUndo = c?.canUndo() ?: handle.canUndo(), canRedo = c?.canRedo() ?: handle.canRedo()) }
+                val arrived = fromOtherDevice && (change.added.isNotEmpty() || change.addedObjects.isNotEmpty())
+                update {
+                    it.copy(
+                        selection = selection, canUndo = c?.canUndo() ?: handle.canUndo(), canRedo = c?.canRedo() ?: handle.canRedo(),
+                        remoteArrivals = it.remoteArrivals + if (arrived) 1 else 0,
+                    )
+                }
             }
         }
         if (touched.isNotEmpty()) {
@@ -954,7 +968,8 @@ class EditorController(
     /** A page was restored from version history: shows the change, on that page. */
     fun pageRestored(pageId: String?) {
         reloadPages()
-        pollRemote()
+        // The restored page is this device's own change: no "New content from …".
+        if (takeRemoteStrokes(fromOtherDevice = false)) sceneChanged()
         if (pageId != null && pageId != state.currentPage.id) goToPageId(pageId)
     }
 

@@ -86,6 +86,8 @@ enum class SettingsTarget(val group: SettingsGroup) {
     Accessibility(SettingsGroup.Accessibility),
     Contrast(SettingsGroup.Accessibility),
     ReduceMotion(SettingsGroup.Accessibility),
+    AnnounceTool(SettingsGroup.Accessibility),
+    AnnounceRemote(SettingsGroup.Accessibility),
     About(SettingsGroup.About),
     Licenses(SettingsGroup.About);
 
@@ -166,6 +168,8 @@ val SETTINGS_INDEX: List<SettingsEntry> = listOf(
     SettingsEntry(R.string.a11y_text_size, SettingsTarget.Accessibility, R.string.syn_text_size),
     SettingsEntry(R.string.a11y_contrast, SettingsTarget.Contrast, R.string.syn_contrast),
     SettingsEntry(R.string.a11y_reduce_motion, SettingsTarget.ReduceMotion, R.string.syn_motion),
+    SettingsEntry(R.string.a11y_announce_tool, SettingsTarget.AnnounceTool, R.string.syn_announce_tool),
+    SettingsEntry(R.string.a11y_announce_remote, SettingsTarget.AnnounceRemote, R.string.syn_announce_remote),
     SettingsEntry(R.string.about_app_version, SettingsTarget.About, R.string.syn_about),
     SettingsEntry(R.string.about_license, SettingsTarget.About, R.string.syn_about),
     SettingsEntry(R.string.about_licenses, SettingsTarget.Licenses, R.string.syn_licenses),

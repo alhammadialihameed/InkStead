@@ -2,8 +2,11 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import {
-  A11yRect, announcesSaved, colorNameKey, MIN_TOUCH, pageObjectText, readingOrder, spokenText, syncNews, touchArea
+  A11yRect, announcesRemote, announcesSaved, announcesTool, colorNameKey, MIN_TOUCH, pageObjectText, readingOrder,
+  REMOTE_INTERVAL_MS, showsLargeToolbarLabel, spokenText, syncNews, touchArea
 } from '../main/ets/common/A11yRules';
+import { lastChangeFrom, SyncView } from '../main/ets/core/SyncModel';
+import { DeviceInfo } from 'libinkstead_ohos.so';
 import { Size } from '../main/ets/design/Tokens';
 
 /** The page description and when the screen reader hears about saving and sync (UI-20). */
@@ -84,6 +87,41 @@ export default function accessibilityTest() {
       ];
       expect(readingOrder(rects, false).join(',')).assertEqual('2,0,1');
       expect(readingOrder(rects, true).join(',')).assertEqual('0,2,1');
+    });
+
+    it('saysTheToolWhenItChangesNotWhenTheEditorOpens', 0, () => {
+      expect(announcesTool(undefined, 'ballpoint')).assertFalse();
+      expect(announcesTool('eraser', 'eraser')).assertFalse();
+      expect(announcesTool('ballpoint', 'eraser')).assertTrue();
+      expect(announcesTool('ballpoint', 'pencil')).assertTrue();
+    });
+
+    it('saysNewContentAtMostEveryThirtySeconds', 0, () => {
+      const now = 1000000;
+      expect(REMOTE_INTERVAL_MS).assertEqual(30000);
+      expect(announcesRemote(undefined, now)).assertTrue();
+      expect(announcesRemote(now - 29000, now)).assertFalse();
+      expect(announcesRemote(now - 30000, now)).assertTrue();
+    });
+
+    it('namesTheOtherDeviceForNewContent', 0, () => {
+      const v = new SyncView();
+      v.state = 'online';
+      v.lastChangeMs = 5;
+      v.lastChangeDevice = 'b';
+      const devices: DeviceInfo[] = [
+        { id: 'a', name: 'This tablet', platform: 'harmonyos', lastSeenMs: 0, thisDevice: true },
+        { id: 'b', name: 'Galaxy Tab', platform: 'android', lastSeenMs: 0, thisDevice: false }
+      ];
+      expect(lastChangeFrom(v, devices)?.name).assertEqual('Galaxy Tab');
+      v.lastChangeDevice = 'a';
+      expect(lastChangeFrom(v, devices) === undefined).assertTrue();
+    });
+
+    it('showsTheLargeToolbarLabelPastOneAndAHalf', 0, () => {
+      expect(showsLargeToolbarLabel(1)).assertFalse();
+      expect(showsLargeToolbarLabel(1.5)).assertFalse();
+      expect(showsLargeToolbarLabel(2)).assertTrue();
     });
   });
 }

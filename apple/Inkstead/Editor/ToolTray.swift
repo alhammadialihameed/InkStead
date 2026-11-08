@@ -351,6 +351,7 @@ struct PhoneToolBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .transition(.inkPop(anchor: .trailing))
@@ -372,6 +373,7 @@ struct PhoneToolBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(item.title)
+        .largeToolbarLabel(item.title)
         .accessibilityIdentifier(item.accessibilityID)
         .transition(.inkPop(anchor: .trailing))
     }
@@ -418,6 +420,7 @@ private struct ToolButton: View {
         .buttonStyle(.plain)
         .padding(.bottom, -Tokens.Spacing.s2)
         .accessibilityLabel(label)
+        .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -447,6 +450,7 @@ private struct ToolButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

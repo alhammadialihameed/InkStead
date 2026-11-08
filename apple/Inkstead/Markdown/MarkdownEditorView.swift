@@ -855,6 +855,7 @@ private struct TitleBarButton<Content: View>: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -1011,6 +1012,7 @@ private struct FormattingBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .largeToolbarLabel(label)
         .accessibilityIdentifier("format.\(action.rawValue)")
         .accessibilityAddTraits(isOn ? [.isSelected] : [])
     }
@@ -1021,6 +1023,7 @@ private struct FormattingBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
     }
 

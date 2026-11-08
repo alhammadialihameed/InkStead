@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
@@ -59,6 +60,9 @@ class AccessibilityAuditTest {
     private fun create(kind: String) {
         compose.onNodeWithTag("newButton").performClick()
         compose.onNodeWithTag("new-$kind").performClick()
+        // Flow 11: the first notebook on a device opens at once as "Untitled notebook".
+        compose.waitForIdle()
+        if (compose.onAllNodesWithTag("nameConfirm").fetchSemanticsNodes().isEmpty()) return
         compose.onNodeWithTag("nameConfirm").performClick()
     }
 
@@ -103,8 +107,12 @@ class AccessibilityAuditTest {
         waitForTag("library")
         val problems = audit("library").toMutableList()
         compose.onNodeWithTag("sidebarSettings").performClick()
-        waitForTag("coreVersion")
+        // Settings opens on General, then Accessibility with its TalkBack switches.
+        waitForTag("settingsGroup-About")
         problems += audit("settings")
+        compose.onNodeWithTag("settingsGroup-Accessibility").performScrollTo().performClick()
+        waitForTag("settingsAnnounceRemote")
+        problems += audit("settings, accessibility")
         assertClean(problems)
     }
 

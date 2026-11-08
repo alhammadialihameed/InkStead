@@ -509,26 +509,28 @@ fun InsertGroup(screen: CanvasScreenState?, tool: EditorTool, mic: (@Composable 
 fun InsertButton(icon: Int, label: Int, on: Boolean = false, danger: Boolean = false, tag: String? = null, onClick: () -> Unit) {
     val ink = org.inkstead.app.design.LocalInkColors.current
     val name = stringResource(label)
-    androidx.compose.foundation.layout.Box(
-        contentAlignment = androidx.compose.ui.Alignment.Center,
-        modifier = androidx.compose.ui.Modifier
-            .size(38.dp)
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-            .background(if (on) ink.accentContainer else if (danger) ink.dangerContainer else androidx.compose.ui.graphics.Color.Transparent)
-            .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = name
-                role = Role.Button
-                selected = on
-            }
-            .then(if (tag != null) androidx.compose.ui.Modifier.testTag(tag) else androidx.compose.ui.Modifier),
-    ) {
-        androidx.compose.material3.Icon(
-            painterResource(icon),
-            contentDescription = null,
-            tint = if (on) ink.onAccentContainer else if (danger) ink.danger else ink.onSurface,
-            modifier = androidx.compose.ui.Modifier.size(21.dp),
-        )
+    org.inkstead.app.a11y.LargeToolbarLabel(name) {
+        androidx.compose.foundation.layout.Box(
+            contentAlignment = androidx.compose.ui.Alignment.Center,
+            modifier = androidx.compose.ui.Modifier
+                .size(38.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                .background(if (on) ink.accentContainer else if (danger) ink.dangerContainer else androidx.compose.ui.graphics.Color.Transparent)
+                .clickable(onClick = onClick)
+                .semantics {
+                    contentDescription = name
+                    role = Role.Button
+                    selected = on
+                }
+                .then(if (tag != null) androidx.compose.ui.Modifier.testTag(tag) else androidx.compose.ui.Modifier),
+        ) {
+            androidx.compose.material3.Icon(
+                painterResource(icon),
+                contentDescription = null,
+                tint = if (on) ink.onAccentContainer else if (danger) ink.danger else ink.onSurface,
+                modifier = androidx.compose.ui.Modifier.size(21.dp),
+            )
+        }
     }
 }
 

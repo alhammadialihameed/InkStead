@@ -405,4 +405,5 @@ export class Motion {
   static readonly swipeAction: MotionNamed = { duration: 300, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.3, dampingFraction: 0.85 } };
   static readonly stickyNote: MotionNamed = { duration: 400, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.4, dampingFraction: 0.7 } };
   static readonly streak: MotionNamed = { duration: 400, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.4, dampingFraction: 0.7 } };
+  static readonly recentShelf: MotionNamed = { duration: 450, curve: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, exit: { x1: 0.2, y1: 0, x2: 0, y2: 1 }, spring: { response: 0.45, dampingFraction: 1 } };
 }

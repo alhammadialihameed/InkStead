@@ -180,6 +180,8 @@ enum SettingsSearch {
             entry(L10n.tr("Increase contrast"), .accessibility, L10n.tr("dark, lines, visibility"), .row("settings.contrast")),
             entry(L10n.tr("Reduce motion"), .accessibility, L10n.tr("animation, movement"), .row("settings.reduceMotion")),
             entry(AO.tr("Tap timeout"), .accessibility, AO.tr("tremor, motor, slow, gesture, fingers"), .row("settings.a11yTapTimeout")),
+            entry(AL.tr("Say the tool when it changes"), .accessibility, AL.tr("VoiceOver, screen reader, pen, announce"), .row("settings.announceTool")),
+            entry(AL.tr("Say when another device adds to the page"), .accessibility, AL.tr("VoiceOver, screen reader, sync, new content, announce"), .row("settings.announceRemote")),
             entry(L10n.tr("About"), .about, synAbout),
             entry(L10n.tr("Version"), .about, synAbout),
             entry(L10n.tr("Source code"), .about, L10n.tr("github, license, open source")),

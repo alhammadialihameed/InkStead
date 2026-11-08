@@ -422,6 +422,7 @@ enum Tokens {
         static let swipeAction = Named.spring(springSnappy)
         static let stickyNote = Named.spring(springBouncy)
         static let streak = Named.spring(springBouncy)
+        static let recentShelf = Named.spring(springSmooth)
     }
 }
 

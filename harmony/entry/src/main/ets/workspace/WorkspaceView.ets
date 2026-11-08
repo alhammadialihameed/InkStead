@@ -7,7 +7,8 @@ import { iconForKind } from '../components/LibraryView';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { InkMotion } from '../design/Motion';
 import { isDocPath } from '../document/DocModel';
 import { TabPane } from './TabPane';
 import {
@@ -106,6 +107,9 @@ export struct WorkspaceView {
   /** M9: moves the tab to a window of its own; unset where windows can't open. */
   onNewWindow?: (index: number) => void = undefined;
   @State private chips: TabChip[] = [];
+  private tabScroller: ListScroller = new ListScroller();
+  /** The tab the strip last scrolled to. */
+  private shownTab: number = -1;
   @State private areaW: number = 0;
   @State private areaH: number = 0;
   /** The ratio while the divider is dragged; -1 otherwise. */
@@ -130,6 +134,14 @@ export struct WorkspaceView {
   onTabs(): void {
     const api = LibraryApi.of(getContext(this));
     this.chips = this.workspace.tabs.map((t: WorkspaceTab) => chipOf(api, t.path));
+    // The open tab scrolls into view, as on the iPad and Android; at once when motion is off.
+    const active = this.workspace.active;
+    if (active >= 0 && active < this.chips.length && active !== this.shownTab) {
+      this.shownTab = active;
+      setTimeout((): void => {
+        this.tabScroller.scrollToIndex(active, !InkMotion.isOff(), ScrollAlign.AUTO);
+      }, 0);
+    }
   }
 
   build() {
@@ -175,19 +187,21 @@ export struct WorkspaceView {
   tabStrip() {
     Row({ space: Spacing.s1 }) {
       this.stripButton(IconPaths.grid, $r('app.string.tabs_library'), 'tabsLibrary', () => this.onShowLibrary())
-      Scroll() {
-        Row({ space: Spacing.s1 }) {
-          ForEach(this.chips, (chip: TabChip, i: number) => {
+      // A list, so the strip can bring the open tab into view (design/motion.md, "Scroll").
+      List({ space: Spacing.s1, scroller: this.tabScroller }) {
+        ForEach(this.chips, (chip: TabChip, i: number) => {
+          ListItem() {
             this.chip(chip, i)
-          }, (chip: TabChip, i: number) => `${chip.path}:${i}`)
-        }
-        .height('100%')
+          }
+          .height('100%')
+        }, (chip: TabChip, i: number) => `${chip.path}:${i}`)
       }
-      .scrollable(ScrollDirection.Horizontal)
+      .listDirection(Axis.Horizontal)
+      .alignListItem(ListItemAlign.Center)
       .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.None)
       .layoutWeight(1)
       .height('100%')
-      .align(Alignment.Start)
       if (this.splitOn()) {
         this.stripButton(IconPaths.restore, $r('app.string.tabs_swap'), 'tabsSwap',
           () => this.change(swapSides(this.workspace)))
@@ -261,6 +275,8 @@ export struct WorkspaceView {
       width: 1,
       color: this.splitOn() && i === splitIndex(this.workspace) ? this.c().accent : this.c().outline
     })
+    // Tool select (design/motion.md): the open tab's background fades in, as on the tool tray.
+    .animation(InkMotion.param(Motion.select))
     .onClick(() => this.change(activateTab(this.workspace, i)))
     .bindContextMenu(this.tabMenu(i), ResponseType.LongPress, inkContextMenu())
     .bindContextMenu(this.tabMenu(i), ResponseType.RightClick, inkContextMenu())

@@ -1066,6 +1066,23 @@ private struct GroupSections: View {
         } footer: {
             Text(verbatim: AO.tr("Text size works on top of the size set in iPadOS Settings › Accessibility. With Reduce motion on, nothing slides or zooms. E-ink mode is under Appearance."))
         }
+        Section {
+            Toggle(isOn: flag(SyncedSetting.announceToolChanges)) {
+                SettingLabel(Text(verbatim: AL.tr("Say the tool when it changes")), scope: .followsYou)
+            }
+            .accessibilityIdentifier("settings.announceTool")
+            .settingsRow("settings.announceTool")
+            Toggle(isOn: flag(SyncedSetting.announceRemoteChanges)) {
+                SettingLabel(
+                    Text(verbatim: AL.tr("Say when another device adds to the page")),
+                    detail: Text(verbatim: AL.tr("\"New content from …\", at most every 30 seconds")), scope: .followsYou
+                )
+            }
+            .accessibilityIdentifier("settings.announceRemote")
+            .settingsRow("settings.announceRemote")
+        } header: {
+            SettingsSectionHeader(Text(verbatim: AL.tr("VoiceOver")))
+        }
     }
 }
 

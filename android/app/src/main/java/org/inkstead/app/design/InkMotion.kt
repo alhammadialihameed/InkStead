@@ -14,6 +14,13 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.snapFlingBehavior
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VectorConverter
@@ -154,6 +161,22 @@ fun inkFadeOut(named: Motion.Named = Motion.crossfade): ExitTransition = fadeOut
 
 /** Whether animations run: not in e-ink mode or with "Remove animations" (EinkMotion). */
 fun inkAnimates(): Boolean = EinkMotion.scaleFactor > 0f
+
+/**
+ * Recent shelf (design/motion.md): the library's Recent row keeps its fling and settles on the
+ * leading edge of a card with `recent-shelf` (spring-smooth), so no card stops cut in half.
+ */
+@Composable
+fun inkShelfFling(state: LazyListState): FlingBehavior {
+    val decay = rememberSplineBasedDecay<Float>()
+    return remember(state, decay) {
+        snapFlingBehavior(SnapLayoutInfoProvider(state, SnapPosition.Start), decay, Motion.recentShelf.spec())
+    }
+}
+
+/** A Recent card sliding to its new place when a notebook opened again goes to the front. */
+fun LazyItemScope.inkShelfItem(): Modifier =
+    Modifier.animateItem(fadeInSpec = null, placementSpec = Motion.recentShelf.spec(), fadeOutSpec = null)
 
 /*
  * Full screens over the library (design/motion.md, "Sheet"): Settings and the screens opened

@@ -1,0 +1,36 @@
+{
+  "string": [
+    {
+      "name": "a11y_new_content_from",
+      "value": "محتوى جديد من %s"
+    },
+    {
+      "name": "a11y_new_content_other",
+      "value": "محتوى جديد من جهاز آخر"
+    },
+    {
+      "name": "a11y_announce_tool",
+      "value": "نطق اسم الأداة عند تغييرها"
+    },
+    {
+      "name": "a11y_announce_remote",
+      "value": "الإعلام عندما يضيف جهاز آخر شيئًا إلى الصفحة"
+    },
+    {
+      "name": "a11y_announce_remote_detail",
+      "value": "\"محتوى جديد من …\"، مرة كل 30 ثانية على الأكثر"
+    },
+    {
+      "name": "a11y_screen_reader",
+      "value": "قارئ الشاشة"
+    },
+    {
+      "name": "syn_announce_tool",
+      "value": "قارئ الشاشة، القلم، إعلان"
+    },
+    {
+      "name": "syn_announce_remote",
+      "value": "قارئ الشاشة، المزامنة، محتوى جديد، إعلان"
+    }
+  ]
+}

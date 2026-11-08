@@ -84,5 +84,51 @@ final class AccessibilityTests: XCTestCase {
         XCTAssertEqual(PageObjectDescription.readingOrder(frames, rightToLeft: false), [2, 0, 1])
         XCTAssertEqual(PageObjectDescription.readingOrder(frames, rightToLeft: true), [0, 2, 1])
     }
-}
 
+    func testTheToolIsSaidWhenItChangesNotWhenTheEditorOpens() {
+        XCTAssertFalse(AnnouncementPolicy.announcesTool(previous: nil, next: .pen(.ballpoint)), "the editor opening")
+        XCTAssertFalse(AnnouncementPolicy.announcesTool(previous: .eraser, next: .eraser))
+        XCTAssertTrue(AnnouncementPolicy.announcesTool(previous: .pen(.ballpoint), next: .eraser))
+        XCTAssertTrue(AnnouncementPolicy.announcesTool(previous: .pen(.ballpoint), next: .pen(.pencil)))
+    }
+
+    func testEveryToolHasASpokenName() {
+        let tools: [EditorTool] = InkTool.allCases.map { .pen($0) } + [.eraser, .lasso, .shape, .text, .laser, .space, .connector]
+        let names = tools.map(\.spokenName)
+        XCTAssertFalse(names.contains(where: \.isEmpty))
+        XCTAssertEqual(Set(names).count, names.count, "two tools would sound the same")
+        XCTAssertEqual(EditorTool.pen(.highlighter).spokenName, InkTool.highlighter.name)
+    }
+
+    func testNewContentIsSaidAtMostEveryThirtySeconds() {
+        let start = Date(timeIntervalSince1970: 1000)
+        XCTAssertTrue(AnnouncementPolicy.announcesRemote(last: nil, now: start))
+        XCTAssertFalse(AnnouncementPolicy.announcesRemote(last: start, now: start.addingTimeInterval(29)))
+        XCTAssertTrue(AnnouncementPolicy.announcesRemote(last: start, now: start.addingTimeInterval(30)))
+    }
+
+    func testNewContentNamesTheDevice() {
+        XCTAssertTrue(AnnouncementPolicy.remoteContent(deviceName: "Galaxy Tab").contains("Galaxy Tab"))
+        let unknown = AnnouncementPolicy.remoteContent(deviceName: " ")
+        XCTAssertEqual(unknown, AnnouncementPolicy.remoteContent(deviceName: nil))
+        XCTAssertFalse(unknown.contains("%@"))
+        let devices = [
+            SyncDevice(id: "a", name: "This iPad", platform: "ipados", lastSeenMs: 0, isThisDevice: true),
+            SyncDevice(id: "b", name: " Galaxy Tab ", platform: "android", lastSeenMs: 0, isThisDevice: false),
+        ]
+        XCTAssertEqual(LibraryStore.deviceName("b", in: devices), "Galaxy Tab")
+        XCTAssertNil(LibraryStore.deviceName("a", in: devices), "a change from this device is not news")
+        XCTAssertNil(LibraryStore.deviceName("gone", in: devices))
+    }
+
+    func testTheAnnouncementSettingsFollowYouAndStartOn() {
+        XCTAssertEqual(AppSettings.flagDefaults[SyncedSetting.announceToolChanges], true)
+        XCTAssertEqual(AppSettings.flagDefaults[SyncedSetting.announceRemoteChanges], true)
+        let defaults = UserDefaults(suiteName: "a11y-announce-\(UUID().uuidString)")!
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertTrue(settings.announceToolChanges)
+        XCTAssertTrue(settings.announceRemoteChanges)
+        settings.setFlag(SyncedSetting.announceRemoteChanges, false)
+        XCTAssertFalse(AppSettings(defaults: defaults).announceRemoteChanges, "kept on this device")
+    }
+}

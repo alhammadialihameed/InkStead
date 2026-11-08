@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- TalkBack announcements and their settings (UI-20). -->
+<resources>
+    <string name="a11y_new_content_from">محتوى جديد من %1$s</string>
+    <string name="a11y_new_content_other">محتوى جديد من جهاز آخر</string>
+    <string name="a11y_announce_tool">نطق اسم الأداة عند تغييرها</string>
+    <string name="a11y_announce_remote">الإعلام عندما يضيف جهاز آخر شيئًا إلى الصفحة</string>
+    <string name="a11y_announce_remote_detail">\"محتوى جديد من …\"، مرة كل 30 ثانية على الأكثر</string>
+    <string name="syn_announce_tool">قارئ الشاشة، القلم، إعلان</string>
+    <string name="syn_announce_remote">قارئ الشاشة، المزامنة، محتوى جديد، إعلان</string>
+</resources>

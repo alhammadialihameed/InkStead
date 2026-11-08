@@ -265,14 +265,7 @@ struct FolderScreen: View {
                         .font(.headline)
                         .foregroundStyle(colors.onSurface)
                         .accessibilityAddTraits(.isHeader)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: Tokens.Spacing.s4) {
-                            ForEach(recents) { entry in
-                                Button { store.open(entry, from: title) } label: { RecentTile(entry: entry) }
-                                    .buttonStyle(.plain)
-                            }
-                        }
-                    }
+                    RecentShelf(entries: recents) { store.open($0, from: title) }
                 }
             }
             if !mounts.isEmpty {
