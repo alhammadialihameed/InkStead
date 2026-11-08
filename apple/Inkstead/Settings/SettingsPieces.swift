@@ -661,6 +661,8 @@ enum LicenseList {
             Entry(name: "Caveat", license: "SIL Open Font License 1.1", file: "OFL-Caveat.txt"),
             Entry(name: "Twemoji", license: "CC BY 4.0", file: "TWEMOJI-LICENSE.txt"),
             Entry(name: "Readium Swift Toolkit", license: "BSD 3-Clause", file: nil),
+            // The six pairing words (SYN-06), kept in the core.
+            Entry(name: "EFF short word list", license: "CC BY 3.0 US", file: nil),
         ]
         list += pdfiumEntries
         return list

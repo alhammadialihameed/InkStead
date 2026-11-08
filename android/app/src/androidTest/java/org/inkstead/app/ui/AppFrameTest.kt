@@ -5,6 +5,7 @@ package org.inkstead.app.ui
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
@@ -126,15 +127,18 @@ class AppFrameTest {
         compose.onNodeWithTag("transport-Server").performScrollTo().assertIsDisplayed()
 
         // The stub's made-up device answers an offer after a few seconds and the dialog then
-        // asks about it instead; keep it waiting so the QR code and the typed code stay.
+        // asks about it instead; keep it waiting so the QR code and the six words stay.
         StubSync.pairingDelayMs = 10 * 60_000L
         compose.onNodeWithTag("syncAddDeviceRow").performScrollTo().performClick()
         waitForTag("pairingQr")
         // Flow 7, Pair A1: the steps beside the code and the countdown under it.
         compose.onNodeWithText("Scan this code with your other tablet").assertIsDisplayed()
         compose.onNodeWithTag("pairCountdown", useUnmergedTree = true).assertTextContains("Works once, for the next 5 minutes", substring = true)
+        // Pair A3: six numbered words instead of the QR code, with the server to type.
         compose.onNodeWithTag("pairToggle").performClick()
-        waitForTag("code")
+        waitForTag("pairWords")
+        compose.onNodeWithTag("pairWordsServer").assertTextContains("sync.example.org", substring = true)
+        compose.onNodeWithText("Type these six words on it").assertIsDisplayed()
 
         compose.onNodeWithTag("pairDone").performClick()
         // The status card and the options of the status board.
@@ -151,6 +155,39 @@ class AppFrameTest {
         compose.onNodeWithText("Waiting to send").assertIsDisplayed()
         compose.onNodeWithTag("syncOpenSettings").performClick()
         waitForTag("syncHero")
+    }
+
+    @Test
+    fun joiningWithoutTheCameraTakesSixWords() {
+        // No camera prompt over the page: the words are what is checked here.
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, android.Manifest.permission.CAMERA)
+        tablet()
+        compose.onNodeWithTag("syncStatus").performClick()
+        compose.onNodeWithTag("syncJoin").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("joinType").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithTag("joinWord1").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (compose.onAllNodesWithTag("joinWord1").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("joinType").performClick()
+        }
+        // Flow 7, Pair A3: six numbered fields; a pasted list fills them in order.
+        waitForTag("joinWord1")
+        compose.onNodeWithText("Type the six words from your other tablet").assertIsDisplayed()
+        compose.onNodeWithTag("joinPair").assertIsNotEnabled()
+        compose.onNodeWithTag("joinWord1").performTextInput("1. acid 2. bacon 3. cider 4. quiet 5. lunar 6. seven")
+        listOf("acid", "bacon", "cider", "quiet", "lunar", "seven").forEachIndexed { i, word ->
+            compose.onNodeWithTag("joinWord${i + 1}").assertTextContains(word)
+        }
+        // Pair waits for the server address, and for six words on the list.
+        compose.onNodeWithTag("joinPair").assertIsNotEnabled()
+        compose.onNodeWithTag("joinServer").performTextInput("sync.example.org")
+        compose.onNodeWithTag("joinPair").assertIsEnabled()
+        compose.onNodeWithTag("joinWord6").performTextReplacement("sevenx")
+        compose.onNodeWithTag("joinPair").assertIsNotEnabled()
+        compose.onNodeWithTag("joinWord6").performTextReplacement("seven")
+        compose.onNodeWithTag("joinPair").assertIsEnabled()
     }
 
     @Test

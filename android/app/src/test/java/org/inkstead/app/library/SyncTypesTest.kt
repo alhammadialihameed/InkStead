@@ -83,6 +83,26 @@ class SyncTypesTest {
     }
 
     @Test
+    fun sixWordsAreSplitTypedAndJoined() {
+        assertEquals(listOf("bacon", "cider", "yo-yo"), SyncText.splitWords("1. Bacon, 2. cider\n3 yo-yo  "))
+        assertEquals(emptyList<String>(), SyncText.splitWords("  "))
+        assertEquals("bacon cider quiet", SyncText.joinedWords(listOf(" Bacon", "cider ", "QUIET")))
+        val empty = List(6) { "" }
+        // One word replaces the field; a pasted list fills it and the next ones.
+        assertEquals(listOf("", "Bacon", "", "", "", ""), SyncText.typeWord(empty, 1, "Bacon "))
+        assertEquals(
+            listOf("", "", "", "", "bacon", "cider"),
+            SyncText.typeWord(empty, 4, "bacon cider quiet"),
+        )
+        assertEquals(listOf("bacon", "cider", "quiet", "lunar", "seven", "oasis"), SyncText.typeWord(empty, 0, "bacon cider quiet lunar seven oasis"))
+        assertTrue(SyncText.looksLikePairingWord("Bacon"))
+        assertFalse(SyncText.looksLikePairingWord("inkstead"))
+        assertFalse(SyncText.looksLikePairingWord("x1"))
+        assertEquals(SyncErrors.Kind.WrongWords, SyncErrors.kind("sync: These words do not match. Check them on your other device and try again."))
+        assertEquals(SyncErrors.Kind.NoSuchWords, SyncErrors.kind("No device shows these words. Check the first two words, or show a new code on your other device."))
+    }
+
+    @Test
     fun pairingCodes() {
         assertEquals("K7QX-3MPA-AB12", SyncText.normalizeCode(" k7qx 3mpa-ab12 "))
         val qr = "inkstead://pair?v=1&s=https%3A%2F%2Fsync.example.org&p=abc&k=def&f=gh"

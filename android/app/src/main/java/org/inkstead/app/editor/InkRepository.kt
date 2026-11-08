@@ -471,6 +471,9 @@ class InkRepository(
      * Starts joining the library another device offers (SYN-06) into a new folder. Returns once
      * this device's keys went over, with the code both screens show. Runs on the IO dispatcher.
      */
+    /** Whether [word] is one of the six pairing words. */
+    fun isPairingWord(word: String): Boolean = core.isPairingWord(word)
+
     suspend fun startJoin(offer: String, serverUrl: String?, deviceName: String): Joining =
         beginJoin { dir -> core.startJoin(offer, serverUrl, dir, keysDir(), deviceName, SYNC_PLATFORM) }
 

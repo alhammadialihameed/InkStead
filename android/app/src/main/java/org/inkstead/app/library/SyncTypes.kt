@@ -49,7 +49,13 @@ data class DeviceInfo(
 )
 
 /** What "Add a device" shows: [qrPayload] goes into the QR code as is, [code] is for typing. */
-data class PairingOffer(val qrPayload: String, val code: String, val expiresMs: Long)
+data class PairingOffer(
+    val qrPayload: String,
+    val code: String,
+    val expiresMs: Long,
+    /** Six words for a device without a camera (SYN-06 step 10), in order; empty without a server. */
+    val words: List<String> = emptyList(),
+)
 
 /**
  * A new device that answered the offer and waits to be added (SYN-06). Its screen shows the same
@@ -226,6 +232,34 @@ object SyncText {
         val s = input.trim()
         if (isQrPayload(s)) return s
         return s.split(Regex("[\\s\\-_.]+")).filter { it.isNotEmpty() }.joinToString("-") { it.uppercase() }
+    }
+
+    /** The words of pasted or typed text, without numbering and punctuation ("1. Bacon, 2. cider" is [bacon, cider]). */
+    fun splitWords(text: String): List<String> =
+        text.split(Regex("[^\\p{L}-]+")).map { it.trim('-').lowercase() }.filter { it.isNotEmpty() }
+
+    /**
+     * [words] after [typed] went into field [index]: several words at once (pasted, or a word and
+     * a space) fill this field and the next ones; one word replaces the field.
+     */
+    fun typeWord(words: List<String>, index: Int, typed: String): List<String> {
+        val parts = splitWords(typed)
+        val out = words.toMutableList()
+        if (parts.size > 1) {
+            parts.take(words.size - index).forEachIndexed { i, w -> out[index + i] = w }
+        } else {
+            out[index] = typed.trim()
+        }
+        return out
+    }
+
+    /** The six words as the core takes them, one space apart. */
+    fun joinedWords(words: List<String>): String = words.joinToString(" ") { it.trim().lowercase() }
+
+    /** Whether a word could be a pairing word: what the stub accepts (3 to 5 letters). */
+    fun looksLikePairingWord(word: String): Boolean {
+        val w = word.trim()
+        return w.count { it.isLetter() } in 3..5 && w.all { it.isLetter() || it == '-' }
     }
 
     /** The server named in a QR payload (`s=`), or null. */

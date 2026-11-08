@@ -333,9 +333,13 @@
     <string name="pair_expires">Werkt één keer, de komende %1$s</string>
     <string name="pair_expired">Deze code is niet meer geldig. Maak een nieuwe.</string>
     <string name="pair_new_code">Nieuwe code</string>
-    <string name="pair_cant_scan">Lukt scannen niet? Typ een code</string>
+    <string name="pair_cant_scan">Lukt scannen niet? Gebruik zes woorden</string>
     <string name="pair_show_qr">QR-code tonen</string>
-    <string name="pair_type_this">Typ deze code op het nieuwe apparaat. Het vraagt ook om het serveradres: %1$s</string>
+    <string name="pair_step3_words_detail">Onder Lukt scannen niet? Typ zes woorden. Controleer daarna of beide schermen dezelfde zes cijfers tonen.</string>
+    <string name="pair_step3_words">Typ daar deze zes woorden</string>
+    <string name="pair_words_description">Zes woorden: %1$s</string>
+    <string name="pair_words_server">Typ dit serveradres erbij: %1$s</string>
+    <string name="pair_words_note">Voor een tablet zonder camera: typ deze woorden op het nieuwe apparaat. Ze werken één keer, 5 minuten lang.</string>
     <string name="pair_qr_description">Koppelcode voor je andere apparaat</string>
     <string name="pair_waiting">Wachten op je andere apparaat…</string>
     <string name="pair_request_title">%1$s wil erbij</string>
@@ -354,9 +358,14 @@
     <string name="join_camera_only">De camera wordt alleen gebruikt om de code te lezen</string>
     <string name="join_camera_denied">Inkstead kan de camera niet gebruiken. Sta het toe, of typ de code.</string>
     <string name="join_allow_camera">Camera toestaan</string>
-    <string name="join_type_instead">Lukt scannen niet? Typ de code</string>
+    <string name="join_type_instead">Lukt scannen niet? Typ zes woorden</string>
     <string name="join_scan_instead">Scan liever de code</string>
-    <string name="join_code_label">Code van je andere apparaat</string>
+    <string name="join_words_none">Geen apparaat toont deze woorden. Controleer de eerste twee woorden, of toon een nieuwe code op je andere tablet.</string>
+    <string name="join_words_wrong">Deze woorden kloppen niet. Controleer ze op je andere tablet en probeer het opnieuw.</string>
+    <string name="join_step2_words_detail">Met het serveradres dat eronder staat.</string>
+    <string name="join_step2_words">Typ de zes woorden van je andere tablet</string>
+    <string name="join_word_label">Woord %1$d</string>
+    <string name="join_words_hint">Tik op je andere tablet op Gebruik zes woorden onder de code. Typ ze hier in dezelfde volgorde.</string>
     <!-- A pairing code that expired, was used or never existed (same text as iOS). -->
     <string name="join_code_expired">Deze code is niet meer geldig. Toon een nieuwe code.</string>
     <string name="join_button">Koppelen</string>

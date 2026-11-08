@@ -202,6 +202,34 @@ class StubSyncTest {
         pending.finish()
     }
 
+    @Test
+    fun anOfferWithAServerHasSixWords() {
+        val sync = StubSync(schedule = { _, _ -> })
+        sync.enableSync("https://sync.example.org", "d", "android")
+        val offer = sync.pairingOffer()
+        assertEquals(6, offer.words.size)
+        assertTrue(offer.words.all { org.inkstead.app.library.SyncText.looksLikePairingWord(it) })
+        assertEquals(offer.words, StubSync.lastOfferWords)
+    }
+
+    @Test
+    fun theStubRefusesOtherWords() {
+        val before = StubSync.lastOfferWords
+        try {
+            StubSync.lastOfferWords = listOf("bacon", "cider", "quiet", "lunar", "seven", "oasis")
+            val core = StubCore(joinDelayMs = 60_000)
+            val wrong = assertThrows(IllegalArgumentException::class.java) {
+                core.startJoin("bacon cider quiet lunar seven oval", "https://a", "j", "keys", "Pixel", "android")
+            }
+            assertEquals(org.inkstead.app.library.SyncErrors.Kind.WrongWords, org.inkstead.app.library.SyncErrors.kind(wrong.message))
+            val pending = core.startJoin("1. Bacon 2. cider 3. quiet 4. lunar 5. seven 6. oasis", "https://a", "j", "keys", "Pixel", "android")
+            assertTrue(pending.confirmCode.matches(Regex("[0-9]{6}")))
+            pending.cancel()
+        } finally {
+            StubSync.lastOfferWords = before
+        }
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun joinRefusesAnEmptyCode() {
         StubCore().startJoin(" ", "https://a", "j", "keys", "Pixel", "android")

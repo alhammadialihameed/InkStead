@@ -16,10 +16,12 @@
     <string name="sync_stop_channel">Synchronisatie</string>
     <string name="sync_stop_title">Synchroniseren is gestopt</string>
     <string name="pair_works_once">Werkt één keer, de komende 5 minuten · wacht op een scan…</string>
+    <string name="pair_works_once_words">Werkt één keer, de komende 5 minuten · wacht op de woorden…</string>
     <string name="pair_single_use">Eenmalig · verloopt over %1$s</string>
     <string name="pair_scan_with_new">Scan met je nieuwe tablet</string>
     <string name="pair_code_shown">Code getoond</string>
     <string name="pair_scanned">%1$s heeft hem gescand</string>
+    <string name="pair_typed_words">%1$s heeft de woorden getypt</string>
     <string name="pair_waiting_confirm">Wacht op jouw bevestiging</string>
     <string name="pair_request_note">Er wordt niets gedeeld tot je op Toevoegen tikt. Fotografeert iemand de code, dan zie je zijn tablet hier en kun je hem weigeren.</string>
     <string name="pair_step3_detail">Controleer dan dat beide schermen dezelfde zes cijfers tonen.</string>

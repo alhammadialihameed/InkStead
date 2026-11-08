@@ -571,6 +571,8 @@ internal fun thirdParties(withMlKit: Boolean): List<ThirdParty> = listOfNotNull(
     ThirdParty("Literata (font)", "OFL-1.1"),
     ThirdParty("Markazi Text (font)", "OFL-1.1"),
     ThirdParty("Caveat (font)", "OFL-1.1"),
+    // The six pairing words (SYN-06), kept in the core.
+    ThirdParty("EFF short word list", "CC-BY-3.0-US"),
 )
 
 /**
