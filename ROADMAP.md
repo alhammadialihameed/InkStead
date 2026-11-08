@@ -27,7 +27,8 @@ falls into three groups:
   curve, Sync Plus, automatic backup); the recent shelf and HarmonyOS tabs animations; folder sync over WebDAV,
   Nextcloud Login Flow v2 and background backups on HarmonyOS.
 
-After that come the beta, M10 (fill, finger modifiers, live math; built on all three apps, left: shapes with a held finger on Android and HarmonyOS, and the device checks) and the release. M11,
+After that come the beta, M10 (fill, finger modifiers, live math; built and tested on all three apps, left: the device checks under
+[Before release](#before-release)) and the release. M11,
 the desktop apps, comes after 1.0.
 
 ## M0: Foundation
@@ -305,9 +306,9 @@ Order as in every milestone: design first (a flow canvas with the chosen variant
 - [x] Design: flow 12 "Ink tools and live math" canvas (finger chip, fill, live math answers, settings), chosen variants noted
   (page "Chosen design": chip A1, fill A1, settings A1, live math A1, answer card A1, errors A1, page menu A2;
   Q-PEN-16, Q-PEN-17 and Q-AUD-12 settled)
-- [ ] Finger modifiers while writing (PEN-31): hold one finger and the pen switches to a second behavior per tool.
-  Core done (#151); iPad (#155), Android (#153) and HarmonyOS (#154) built and tested; shapes don't take the finger
-  on Android and HarmonyOS yet
+- [x] Finger modifiers while writing (PEN-31): hold one finger and the pen switches to a second behavior per tool.
+  Core (#151), iPad (#155), Android (#153) and HarmonyOS (#154), and shapes with a held finger (keep proportions,
+  grow from the center) on Android and HarmonyOS (#156); with a real pen under [Before release](#before-release)
 - [x] Fill within lines (PEN-32): the highlighter with a held finger paints inside the lines, stored as a fill object under the ink.
   Core (#151), iPad (#155), Android (#153) and HarmonyOS (#154)
 - [x] Live math on the page (AUD-21): variables, formulas that use them, answers that update when a value changes.

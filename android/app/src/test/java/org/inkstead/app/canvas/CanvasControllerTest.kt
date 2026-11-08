@@ -208,6 +208,53 @@ class CanvasControllerTest {
     }
 
     @Test
+    fun aHeldFingerKeepsProportionsOrGrowsTheShapeFromItsCenter() {
+        val keep = org.inkstead.app.inktools.FingerModifiers.KEEP_PROPORTIONS
+        val center = org.inkstead.app.inktools.FingerModifiers.FROM_CENTER
+        // The box itself (PEN-31): square on the longer side towards the pen, or around pen-down.
+        assertEquals(InkRect(100f, 400f, 100f, 80f), CanvasGestures.shapeRect(100f, 400f, 200f, 480f, "nothing"))
+        assertEquals(InkRect(100f, 400f, 100f, 100f), CanvasGestures.shapeRect(100f, 400f, 200f, 480f, keep))
+        assertEquals(InkRect(40f, 340f, 60f, 60f), CanvasGestures.shapeRect(100f, 400f, 70f, 340f, keep))
+        assertEquals(InkRect(0f, 320f, 200f, 160f), CanvasGestures.shapeRect(100f, 400f, 200f, 480f, center))
+
+        editor.selectTool(EditorTool.Shapes)
+        canvas.setShapeKind("rectangle")
+        gestures.scale = 2f
+        // Held from pen-down: a square.
+        gestures.down(EditorTool.Shapes, 100f, 400f, 0)
+        gestures.shapeBehavior = keep
+        gestures.move(200f, 480f, 50)
+        gestures.up(200f, 480f, 80)
+        val square = editor.scene.strokes().last().bbox
+        assertEquals(square.width, square.height, 1f)
+        assertEquals(100f, square.width, 6f)
+
+        // Landing mid-drag: the preview follows at once, and the rectangle grows around pen-down.
+        gestures.down(EditorTool.Shapes, 300f, 300f, 0)
+        val plain = gestures.move(340f, 320f, 30)
+        gestures.shapeBehavior = center
+        val grown = gestures.refresh(40)
+        assertTrue(grown.hidesInk)
+        val width: (Overlay) -> Float = { o -> o.items.filterIsInstance<OverlayItem.Line>().first().xy.let { xy -> xy.filterIndexed { i, _ -> i % 2 == 0 }.let { it.max() - it.min() } } }
+        assertEquals(2f, width(grown) / width(plain), 0.05f)
+        gestures.up(340f, 320f, 60)
+        val around = editor.scene.strokes().last().bbox
+        assertEquals(300f, around.x + around.width / 2, 1f)
+        assertEquals(300f, around.y + around.height / 2, 1f)
+        assertEquals(80f, around.width, 6f)
+
+        // The next shape starts without it; lines run from pen-down to the pen as before.
+        canvas.setShapeKind("line")
+        gestures.down(EditorTool.Shapes, 100f, 600f, 0)
+        assertEquals("nothing", gestures.shapeBehavior)
+        gestures.shapeBehavior = keep
+        gestures.move(200f, 640f, 40)
+        gestures.up(200f, 640f, 60)
+        val line = editor.scene.strokes().last().bbox
+        assertTrue(line.width > line.height + 30f)
+    }
+
+    @Test
     fun holdToSnapTurnsAStrokeIntoAShape() {
         val style = canvas.penStyle(editor.state.penStyle)
         val stroke = line(500f)

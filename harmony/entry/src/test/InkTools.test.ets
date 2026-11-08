@@ -6,6 +6,7 @@ import { CanvasInput, InkHost } from '../main/ets/canvas/CanvasInput';
 import { CanvasSession } from '../main/ets/canvas/CanvasSession';
 import { PageChangeM4, StrokeViewM4 } from '../main/ets/canvas/CanvasApi';
 import { ToolSettings } from '../main/ets/canvas/ToolSettings';
+import { shapeDragRect } from '../main/ets/canvas/ShapeCatalog';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import {
   ADD_TO_SELECTION,
@@ -107,6 +108,58 @@ export default function inkToolsTest() {
       input.up(1030);
       expect(host.strokes.length).assertEqual(1);
       expect((host.strokes[0] as StrokeViewM4).id.length).assertLarger(0);
+    });
+
+    it('aHeldFingerKeepsShapeProportionsOrGrowsFromTheCenter', 0, () => {
+      // The box itself (PEN-31): square on the longer side towards the pen, or around pen-down.
+      const sq = shapeDragRect('rectangle', 100, 400, 70, 340, 'keepProportions');
+      expect(sq.x).assertEqual(40);
+      expect(sq.y).assertEqual(340);
+      expect(sq.width).assertEqual(60);
+      expect(sq.height).assertEqual(60);
+      const c = shapeDragRect('ellipse', 100, 400, 200, 480, 'fromCenter');
+      expect(c.x).assertEqual(0);
+      expect(c.y).assertEqual(320);
+      expect(c.width).assertEqual(200);
+      expect(c.height).assertEqual(160);
+      expect(shapeDragRect('arrow', 100, 400, 200, 480, 'keepProportions').height).assertEqual(80);
+      expect(modifierFor(defaultFingerModifiers(), 'shapes', false, false)).assertEqual('keepProportions');
+
+      const host = new Host(new StubLibrary());
+      const settings = new ToolSettings();
+      settings.shapeKind = 'rectangle';
+      const input = new CanvasInput(host, settings);
+      input.tool = 'shape';
+      const span = (): number[] => {
+        const o = input.fit?.outline ?? [];
+        const xs = o.filter((v: number, i: number) => i % 2 === 0);
+        const ys = o.filter((v: number, i: number) => i % 2 === 1);
+        return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), Math.min(...xs), Math.min(...ys)];
+      };
+      // A finger landing mid-drag: the rectangle becomes a square at once, towards the pen.
+      input.down(pt(100, 100, 0), 1000);
+      input.move(pt(200, 140, 10), 1010);
+      expect(span()[1]).assertClose(40, 0.5);
+      expect(input.takesFinger()).assertTrue();
+      input.applyBehavior('keepProportions');
+      expect(span()[0]).assertClose(100, 0.5);
+      expect(span()[1]).assertClose(100, 0.5);
+      // The finger moves off: the shape goes back to the pen's box.
+      input.dropBehavior();
+      expect(span()[1]).assertClose(40, 0.5);
+      input.applyBehavior('fromCenter');
+      input.move(pt(150, 130, 20), 1020);
+      expect(span()[2]).assertClose(50, 0.5);
+      expect(span()[3]).assertClose(70, 0.5);
+      input.up(1030);
+      expect(host.strokes.length).assertEqual(1);
+
+      // Lines run from pen-down to the pen and don't take the finger.
+      settings.shapeKind = 'line';
+      input.down(pt(100, 300, 0), 2000);
+      input.move(pt(200, 320, 10), 2010);
+      expect(input.takesFinger()).assertFalse();
+      input.up(2020);
     });
 
     it('theLassoAddsToTheSelection', 0, () => {

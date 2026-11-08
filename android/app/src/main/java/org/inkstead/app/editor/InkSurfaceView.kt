@@ -977,6 +977,8 @@ class InkSurfaceView(
             Mode.Erase -> EditorTool.Eraser
             Mode.Lasso -> EditorTool.Lasso
             Mode.Ink -> c.state.tool.takeIf { it.pen != null } ?: return
+            // The shape panel: keep proportions or grow from the center (PEN-31).
+            Mode.Canvas -> c.state.tool.takeIf { it == EditorTool.Shapes && shapeTakesFinger() } ?: return
             else -> return
         }
         val b = c.modifierFor(tool, settings.fingerWrites, reading)
@@ -992,7 +994,20 @@ class InkSurfaceView(
         val sy = if (k >= 0) e.getY(k) else at?.second?.let { transform.toScreenY(it) } ?: 0f
         onModifierChip?.invoke(b, sx, sy)
         performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        if (mode == Mode.Canvas) {
+            // The shape being dragged takes the behavior from now on, until pen-up.
+            val g = gestures ?: return
+            g.shapeBehavior = b
+            renderWet(WetFrame(transform, colors = colors, density = density, overlay = g.refresh(e.eventTime)))
+            return
+        }
         updateWet(c)
+    }
+
+    /** Panel shapes take a held finger; free drawing ("auto") and connectors don't. */
+    private fun shapeTakesFinger(): Boolean {
+        val kind = canvasController?.state?.shapeKind ?: return false
+        return kind != "auto" && kind != "connector" && kind !in CanvasGestures.LINE_KINDS
     }
 
     /** The modifier finger lifted: the pen goes back for the next stroke; the chip fades. */
@@ -1202,6 +1217,8 @@ class InkSurfaceView(
                 removeCallbacks(laserFrame)
                 val g = gestures!!
                 renderWet(WetFrame(transform, colors = colors, density = density, overlay = g.down(tool, pageX(sx), pageY(sy), e.eventTime)))
+                // The finger is still held from the last shape (PEN-31).
+                if (modifierFinger != NO_POINTER && !isFinger) startModifier(c, e)
             }
             Mode.None -> Unit
         }
