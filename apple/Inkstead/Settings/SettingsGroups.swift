@@ -239,7 +239,7 @@ struct SettingsSidebar: View {
     let open: (SettingsEntry) -> Void
 
     @Environment(\.inkColors) private var colors
-    @FocusState private var searching: Bool
+    @State private var searching = false
     /// The icon's tile, growing with the text.
     @ScaledMetric(relativeTo: .subheadline) private var iconBox: CGFloat = 28
 
@@ -274,14 +274,11 @@ struct SettingsSidebar: View {
         HStack(spacing: Tokens.Spacing.s2) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(colors.onSurfaceMuted)
-            TextField(text: $query, prompt: Text("Search settings")) {
-                Text("Search settings")
-            }
-            .focused($searching)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .submitLabel(.search)
-            .accessibilityIdentifier("settings.search")
+            SettingsSearchField(
+                text: $query, focused: $searching, placeholder: L10n.tr("Search settings"),
+                textColor: UIColor(colors.onSurface), placeholderColor: UIColor(colors.onSurfaceMuted),
+                tint: UIColor(colors.accent)
+            )
             if !query.isEmpty {
                 Button {
                     query = ""
@@ -296,14 +293,21 @@ struct SettingsSidebar: View {
         }
         .font(.subheadline)
         .padding(.horizontal, Tokens.Spacing.s3)
-        .frame(minHeight: 40)
-        .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 11))
+        // The field is a full 44 pt hit target; the sunken capsule around it
+        // stays 40 pt as in flow 8, and so does its place in the column.
+        .background {
+            RoundedRectangle(cornerRadius: 11)
+                .fill(colors.surfaceRaised)
+                .padding(.vertical, 2)
+        }
         .overlay {
             RoundedRectangle(cornerRadius: 11)
                 .strokeBorder(searching || !query.isEmpty ? colors.accent : colors.outline, lineWidth: searching || !query.isEmpty ? 2 : 1)
+                .padding(.vertical, 2)
         }
         .contentShape(Rectangle())
         .onTapGesture { searching = true }
+        .padding(.vertical, -2)
     }
 
     private func groupRow(_ group: SettingsGroup) -> some View {
