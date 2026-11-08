@@ -2939,6 +2939,10 @@
     {
       "name": "speech_math_footer",
       "value": "Reads a lassoed formula as LaTeX on this tablet, fractions and roots included. Without it, Math reads the handwriting as text first."
+    },
+    {
+      "name": "import_choose_folder",
+      "value": "Or choose a whole backup folder"
     }
   ]
 }

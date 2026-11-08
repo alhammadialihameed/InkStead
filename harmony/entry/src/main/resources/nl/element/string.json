@@ -2939,6 +2939,10 @@
     {
       "name": "speech_math_footer",
       "value": "Leest een omcirkelde formule als LaTeX op deze tablet, met breuken en wortels. Zonder model leest Wiskunde het handschrift eerst als tekst."
+    },
+    {
+      "name": "import_choose_folder",
+      "value": "Of kies een hele back-upmap"
     }
   ]
 }
