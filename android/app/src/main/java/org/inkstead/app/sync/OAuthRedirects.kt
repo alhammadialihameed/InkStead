@@ -32,7 +32,7 @@ object OAuthRedirects {
 }
 
 /**
- * The redirect of a OneNote sign-in (`org.inkstead.app:/onenote?...`, ORG-19), on its way from
+ * The redirect of a OneNote sign-in (`org.inkstead.app://onenote?...`, ORG-19), on its way from
  * [OAuthRedirectActivity] to the import sheet. Holds at most one URL until the sheet takes it.
  */
 object OneNoteRedirects {

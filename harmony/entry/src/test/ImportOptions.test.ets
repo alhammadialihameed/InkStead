@@ -5,7 +5,7 @@ import { ImportReport, LibraryItem, OneNoteNotebook } from 'libinkstead_ohos.so'
 import { StubLibrary } from '../main/ets/core/StubCore';
 import { IMPORT_APPS, ImportApp } from '../main/ets/core/ImportFlow';
 import {
-  ImportChoices, ImportOptionId, isBackupName, isOneNoteRedirect, isPdfName, libraryImportsOptions, oneNoteClientId,
+  ImportChoices, ImportOptionId, isBackupName, isOneNoteRedirect, isPdfName, ONENOTE_REDIRECT_URI, libraryImportsOptions, oneNoteClientId,
   optionOn, optionsOf, optionToggled, readsPdfExports, signsIn, StubOneNote, takesBackup
 } from '../main/ets/core/ImportOptions';
 
@@ -48,7 +48,10 @@ export default function importOptionsTest() {
       expect(oneNoteClientId('abc', 'drive')).assertEqual('abc');
       expect(oneNoteClientId(' ', 'drive')).assertEqual('drive');
       expect(oneNoteClientId('', '')).assertEqual('');
+      expect(ONENOTE_REDIRECT_URI).assertEqual('org.inkstead.app://onenote');
+      expect(isOneNoteRedirect(`${ONENOTE_REDIRECT_URI}?code=x&state=y`)).assertTrue();
       expect(isOneNoteRedirect('org.inkstead.app:/onenote?code=x&state=y')).assertTrue();
+      expect(isOneNoteRedirect('org.inkstead.app://oauth?code=x&state=y')).assertFalse();
       expect(isOneNoteRedirect('org.inkstead.app:/oauth?code=x&state=y')).assertFalse();
       expect(isOneNoteRedirect('https://evil.example/onenote?code=x')).assertFalse();
       expect(isOneNoteRedirect(undefined)).assertFalse();

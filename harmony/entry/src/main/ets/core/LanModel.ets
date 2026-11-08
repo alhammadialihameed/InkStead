@@ -87,6 +87,11 @@ export function providerName(provider: string): string {
   return o === undefined ? provider : o.name;
 }
 
+/** The redirect registered with the OAuth app of [provider]: Microsoft's own form for OneDrive. */
+export function redirectUriFor(provider: string, base: string, microsoft: string): string {
+  return normTransport(provider) === 'onedrive' ? microsoft : base;
+}
+
 /** Whether a URI that opened the app is the OAuth redirect (the base, then a query or nothing). */
 export function isOAuthRedirect(uri: string, base: string): boolean {
   if (uri.length < base.length || uri.substring(0, base.length).toLowerCase() !== base.toLowerCase()) {

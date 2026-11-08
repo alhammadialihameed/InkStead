@@ -118,7 +118,7 @@ export function libraryImportsOptions(lib: InkLibrary): boolean {
 // OneNote through a Microsoft account
 
 /** Where the sign-in comes back; module.json5 routes the scheme to EntryAbility. Register it with the Entra app. */
-export const ONENOTE_REDIRECT_URI: string = 'org.inkstead.app:/onenote';
+export const ONENOTE_REDIRECT_URI: string = 'org.inkstead.app://onenote';
 
 /** The Entra application id of this build: OneNote's own, else OneDrive's. */
 export function oneNoteClientId(own: string = BuildConfig.ONENOTE_CLIENT_ID,
@@ -127,7 +127,7 @@ export function oneNoteClientId(own: string = BuildConfig.ONENOTE_CLIENT_ID,
   return id.length > 0 ? id : oneDrive.trim();
 }
 
-/** True for the redirect of a OneNote sign-in: `org.inkstead.app:/onenote?code=...`. */
+/** True for the redirect of a OneNote sign-in: `org.inkstead.app://onenote?code=...` (one slash too). */
 export function isOneNoteRedirect(uri: string | undefined): boolean {
   if (uri === undefined) {
     return false;

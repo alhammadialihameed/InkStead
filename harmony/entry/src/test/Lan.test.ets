@@ -12,6 +12,7 @@ import {
   normTransport,
   providerName,
   queryParam,
+  redirectUriFor,
   transportsFrom,
   TxtEntry,
   txtEntries,
@@ -91,6 +92,19 @@ export default function lanTest() {
       expect(queryParam('org.inkstead.app:/oauth?code=a%2Fb&state=xyz', 'code')).assertEqual('a/b');
       expect(queryParam('org.inkstead.app:/oauth#state=s1&error=access_denied', 'error')).assertEqual('access_denied');
       expect(queryParam('org.inkstead.app:/oauth?code=1', 'state')).assertEqual('');
+    });
+
+    it('microsoftGetsTheSchemeSlashSlashRedirect', 0, () => {
+      // Entra refuses org.inkstead.app:/oauth, so OneDrive signs in with org.inkstead.app://oauth.
+      const base = BuildConfig.OAUTH_REDIRECT_URI;
+      const ms = BuildConfig.MICROSOFT_REDIRECT_URI;
+      expect(ms).assertEqual('org.inkstead.app://oauth');
+      expect(redirectUriFor('onedrive', base, ms)).assertEqual(ms);
+      expect(redirectUriFor('OneDrive', base, ms)).assertEqual(ms);
+      expect(redirectUriFor('dropbox', base, ms)).assertEqual(base);
+      expect(redirectUriFor('googledrive', base, ms)).assertEqual(base);
+      expect(isOAuthRedirect('org.inkstead.app://oauth?code=abc&state=xyz', ms)).assertTrue();
+      expect(isOAuthRedirect('org.inkstead.app://onenote?code=abc', ms)).assertFalse();
     });
 
     it('listsOneDriveAndDropboxBeforeGoogleDrive', 0, () => {

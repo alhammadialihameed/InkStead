@@ -302,11 +302,11 @@ inkstead.syncUrl=https://sync.example.org
   package name as the redirect scheme (`org.inkstead.app:/oauth`).
 - OneNote import (ORG-19): Import › OneNote › Sign in with Microsoft uses `inkstead.onenoteClientId`, else the
   OneDrive id. The Entra app needs the delegated permission `Notes.Read` and the redirect URI
-  `org.inkstead.app:/onenote` under "Mobile and desktop applications"; `OAuthRedirectActivity` hands that path to
+  `org.inkstead.app://onenote` under "Mobile and desktop applications" (Entra only takes `scheme://`); `OAuthRedirectActivity` hands that path to
   the import sheet. See `docs/formats/note-app-import.md`.
 - OneDrive (M8): in the Microsoft Entra admin center register an app for accounts in any
   directory and personal Microsoft accounts, add a "Mobile and desktop applications" platform
-  with the redirect URI `org.inkstead.app:/oauth` (no client secret), and add the delegated
+  with the redirect URI `org.inkstead.app://oauth` (`TransportText.MICROSOFT_REDIRECT_URI`; Entra refuses the one-slash form; no client secret), and add the delegated
   Microsoft Graph permissions `Files.ReadWrite.AppFolder` and `offline_access`. The library
   lives in OneDrive › Apps › Inkstead.
 - Dropbox: in the App Console make an app with "App folder" access, allow PKCE (no secret is
