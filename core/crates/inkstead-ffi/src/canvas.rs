@@ -288,9 +288,10 @@ impl From<core::objects::ObjectKind> for ObjectKind {
             K::Frame => ObjectKind::Frame,
             K::Connector => ObjectKind::Connector,
             K::Checkbox => ObjectKind::Checkbox,
-            // M5 formulas and graphs reach the apps as `unknown` with their
-            // `type` in the JSON, so older app code keeps compiling.
-            K::Math | K::Graph | K::Unknown => ObjectKind::Unknown,
+            // M5 formulas and graphs and M10 fills reach the apps as
+            // `unknown` with their `type` in the JSON (a fill also has its
+            // outline in `path`), so older app code keeps compiling.
+            K::Math | K::Graph | K::Fill | K::Unknown => ObjectKind::Unknown,
         }
     }
 }
@@ -444,7 +445,7 @@ pub struct EraseFilter {
 }
 
 impl EraseFilter {
-    fn to_core(&self) -> erase::EraseFilter {
+    pub(crate) fn to_core(&self) -> erase::EraseFilter {
         erase::EraseFilter {
             ink: self.ink,
             highlights: self.highlights,

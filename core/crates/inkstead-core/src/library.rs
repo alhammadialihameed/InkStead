@@ -699,6 +699,55 @@ impl Library {
         self.set_setting(crate::display::EYE_COMFORT_KEY, &comfort.to_json())
     }
 
+    /// The finger modifier settings (PEN-31) from the synced settings:
+    /// the main switch and the second behavior per tool.
+    pub fn finger_modifiers(&self) -> Result<crate::ink::modifier::FingerModifierSettings> {
+        let settings = self.settings()?;
+        Ok(crate::ink::modifier::FingerModifierSettings::from_values(
+            |k| settings.value(k),
+        ))
+    }
+
+    /// Stores the finger modifier settings in the synced settings, so they
+    /// follow the person to their other devices.
+    pub fn set_finger_modifiers(
+        &self,
+        modifiers: &crate::ink::modifier::FingerModifierSettings,
+    ) -> Result<()> {
+        let current = self.finger_modifiers()?;
+        let old = current.to_values();
+        for (key, value) in modifiers.to_values() {
+            if !old.contains(&(key.clone(), value.clone())) {
+                self.set_setting(&key, &value)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The gap closing for fill within lines (PEN-32), mm: 2 until set.
+    pub fn fill_gap_mm(&self) -> Result<f64> {
+        Ok(self
+            .setting(crate::ink::fill::GAP_KEY)?
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|v| v.is_finite())
+            .map_or(crate::ink::fill::DEFAULT_GAP_MM, |v| {
+                v.clamp(0.0, crate::ink::fill::MAX_GAP_MM)
+            }))
+    }
+
+    /// Stores the gap closing for fill (0 to 5 mm), synced.
+    pub fn set_fill_gap_mm(&self, mm: f64) -> Result<()> {
+        let mm = if mm.is_finite() {
+            mm.clamp(0.0, crate::ink::fill::MAX_GAP_MM)
+        } else {
+            crate::ink::fill::DEFAULT_GAP_MM
+        };
+        self.set_setting(
+            crate::ink::fill::GAP_KEY,
+            &crate::objects::num(mm).to_string(),
+        )
+    }
+
     /// Records where this device is (SYN-11): the item open now and the
     /// page in a notebook. Apps call it when an item or page opens.
     pub fn set_position(&self, path: &str, page_id: Option<&str>) -> Result<()> {

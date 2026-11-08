@@ -274,7 +274,7 @@ fn write_object(out: &mut String, o: &CanvasObject) {
         o.h
     };
     let _ = write!(out, "<g data-id=\"{}\"", escape(&o.id));
-    if o.rot != 0.0 && o.kind != ObjectKind::Connector {
+    if o.rot != 0.0 && !matches!(o.kind, ObjectKind::Connector | ObjectKind::Fill) {
         let _ = write!(
             out,
             " transform=\"rotate({} {} {})\"",
@@ -474,6 +474,30 @@ fn write_object(out: &mut String, o: &CanvasObject) {
             let spec = crate::math::graph::GraphSpec::from_object(&m);
             let settings = crate::math::MathSettings::default();
             out.push_str(&crate::math::graph::svg(&spec, o.x, o.y, o.w, h, &settings));
+        }
+        ObjectKind::Fill => {
+            let rings = crate::ink::fill::rings_from_flat(&o.path);
+            if !rings.is_empty() {
+                let (rgb, opacity) = crate::ink::fill::paint_of(&m);
+                let mut d = String::new();
+                for ring in rings.iter().filter(|r| r.len() >= 3) {
+                    for (i, p) in ring.iter().enumerate() {
+                        let _ = write!(
+                            d,
+                            "{}{} {}",
+                            if i == 0 { "M" } else { "L" },
+                            num(p.0),
+                            num(p.1)
+                        );
+                    }
+                    d.push('Z');
+                }
+                let _ = write!(out, "<path fill=\"{rgb}\"");
+                if opacity < 1.0 {
+                    let _ = write!(out, " fill-opacity=\"{}\"", num(opacity));
+                }
+                let _ = write!(out, " d=\"{d}\"/>");
+            }
         }
         ObjectKind::Unknown => {}
     }

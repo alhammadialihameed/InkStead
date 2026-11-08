@@ -132,7 +132,8 @@ impl PageEditor {
             })
             .map(|e| e.stroke.clone())
             .collect();
-        self.commit(hit, Vec::new())
+        let fills = self.fills_hit(path, radius, filter);
+        self.commit_all(hit, Vec::new(), fills, Vec::new())
     }
 
     /// Precise eraser with a filter. A filled shape that is cut loses its
@@ -170,7 +171,8 @@ impl PageEditor {
                 after.push(piece);
             }
         }
-        self.commit(before, after)
+        let (fills_before, fills_after) = self.fills_cut(path, radius, filter);
+        self.commit_all(before, after, fills_before, fills_after)
     }
 
     fn matching(&self, filter: &EraseFilter) -> Vec<Stroke> {

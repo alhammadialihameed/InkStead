@@ -188,11 +188,11 @@ Text boxes, shapes and other objects added while recording get the same field. S
 
 ## Objects
 
-`objects` holds text boxes, tables, images, stickers, links, link cards, frames, connectors and checkboxes (PAG-12 to PAG-21), and since M5 formulas and graphs (AUD-18, AUD-19). Every object has these base fields:
+`objects` holds text boxes, tables, images, stickers, links, link cards, frames, connectors and checkboxes (PAG-12 to PAG-21), since M5 formulas and graphs (AUD-18, AUD-19), and since M10 fills (PEN-32). Every object has these base fields:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `type` | string | `text`, `table`, `image`, `sticker`, `link`, `linkcard`, `frame`, `connector`, `checkbox`, `math`, `graph`. Another type (from a newer version) is shown as a gray box, kept unchanged, and can only be moved. |
+| `type` | string | `text`, `table`, `image`, `sticker`, `link`, `linkcard`, `frame`, `connector`, `checkbox`, `math`, `graph`, `fill`. Another type (from a newer version) is shown as a gray box, kept unchanged, and can only be moved. |
 | `id` | string | `o-<ULID>`. A reader adds an id to an object that has none. |
 | `layer` | string | Layer id. Missing reads as `l-main`. |
 | `z` | string | Order key, shared with the strokes of the layer. |
@@ -213,6 +213,7 @@ Fields per type:
 - `connector`: `from` and `to`, each `{ "object": "<id>", "anchor": "<name>" }` (anchors `top`, `right`, `bottom`, `left`, `topLeft`, `topRight`, `bottomRight`, `bottomLeft`, `center`; the object may also be a shape stroke) or `{ "point": [x, y] }`; `route` (`straight`, `elbow`, `curved`), `radius`, `heads`, `waypoints`, `label` and `style` `{ color, width }`. The route is computed from the ends whenever either end moves.
 - `checkbox`: `checked`, `size`.
 - `math` (M5): `latex`, the formula, and `fromStrokes`, the ids of the handwritten strokes it was read from (they stay on the page). New formulas are 160 by 40 pt. The page SVG and the PDF export show the formula as one line of text (`3/4 + 2⁵`); the apps render the LaTeX.
+- `fill` (M10): a fill within lines (PEN-32). `color` (`#RRGGBB` or `#RRGGBBAA`), `opacity` (0 to 1, 0.6 when missing), `paths` (closed rings, each a flat `[x0, y0, x1, y1, ...]` list in pt, page coordinates as drawn; outer rings run clockwise on screen, holes the other way, filled with the nonzero rule) and `bbox` (`[x0, y0, x1, y1]` of `paths`). `x`, `y`, `w`, `h` start equal to `bbox`; moving, scaling or rotating the object changes them and `rot`, and the paths are drawn mapped from `bbox` to that box. A fill is drawn under every highlight and stroke of its layer. The page SVG and the PDF export contain it as one path. Example: `{ "type": "fill", "id": "o-01J…", "layer": "l-main", "z": "Zz", "color": "#F2B8A8", "opacity": 0.6, "paths": [[120, 80, 260, 80, 260, 160, 120, 160]], "bbox": [120, 80, 260, 160], "x": 120, "y": 80, "w": 140, "h": 80 }`.
 - `graph` (M5): `view` `{ xmin, xmax, ymin, ymax, grid, equal }` (`ymin` and `ymax` are a number or `"auto"`; `equal` is equal x and y scale, off when missing), `series` `[{ expr, color, style, tmin, tmax }]` and `params` `{ name: { value, min, max } }`. `expr` is `y = f(x)` (or just `f(x)`), `x = c`, `(x(t), y(t))` with optional `tmin` and `tmax`, or points (`(1, 2), (3, 5)`, or one `x y` pair per line); typed or LaTeX. `style` is `solid`, `dashed` or `dotted`. Every other letter in a series is a parameter with a slider in `params`. New graphs are 440 by 360 pt, x from -10 to 10, y automatic, grid on. The core samples the series (see `core/crates/inkstead-core/src/math/graph.rs`) and the page SVG and PDF export contain the graph as paths.
 
 Assets are files in the notebook folder, `Name.ink/assets/<first 16 hex digits of the SHA-256>.<ext>`: the same bytes are stored once, however many objects use them. A missing asset (still on its way from another device) is drawn as a gray box.
@@ -303,7 +304,7 @@ The core turns the stored points into a filled outline; the apps and the SVG pre
 5. Each side is offset by the radius along the normal. Bends under 0.3 rad get one mitered point per side; sharper turns get a round join on the outer side. A point on the inner side that would move against the direction of travel (a turn tighter than the radius) is skipped, so a small loop is filled rather than folded into a hole. Ends get round caps; the highlighter gets flat ends. A single point is a circle (a square for the highlighter). Arcs use steps that keep the chord within 0.02 pt.
 6. The outline is built from the untransformed points and then mapped through `transform`, so a lasso scale scales the line width too.
 
-Opacity when drawing: the color's alpha, times `opacity` (1 when missing), times the pen's own opacity: highlighter 0.35, pencil 0.9, others 1. Highlights are drawn before (under) all other strokes of their layer, then strokes by `z` and `id`. A highlight is one polygon, so it does not darken where it crosses itself.
+Opacity when drawing: the color's alpha, times `opacity` (1 when missing), times the pen's own opacity: highlighter 0.35, pencil 0.9, others 1. Within a layer, fill objects (M10) are drawn first, then highlights, then the other strokes and objects by `z` and `id`. A highlight is one polygon, so it does not darken where it crosses itself.
 
 A later formula gets a new `brush.formula` number; strokes keep the formula they were drawn with.
 

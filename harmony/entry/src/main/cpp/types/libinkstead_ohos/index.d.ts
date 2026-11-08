@@ -3081,6 +3081,87 @@ export const looksLikeEink: (manufacturer: string, brand: string, model: string,
 // InkLibrary.eyeComfort() and setEyeComfort() exist too; the app reads the synced setting directly.
 // --- end M9 custom toolbar, eye comfort and e-ink mode ---
 
+// --- M10 finger modifiers and fill within lines ---
+// PEN-31: one finger held still on the page gives the pen a second behavior per tool.
+// PEN-32: the highlighter fills inside the lines; the fill is an object of type 'fill' under the ink
+// (CanvasObject kind 'unknown', json.type 'fill', path = its outline).
+
+/** Behaviors: 'fill', 'straightLine', 'otherEraser', 'addToSelection', 'removeFromSelection',
+ * 'keepProportions', 'fromCenter', 'nothing'. Synced (gestures.fingerModifier.*). */
+export interface FingerModifiers {
+  enabled: boolean;
+  highlighter: string;
+  pen: string;
+  eraser: string;
+  lasso: string;
+  shapes: string;
+}
+
+export const fingerModifierDefaults: () => FingerModifiers;
+/** The settings rows in order: 'highlighter', 'pen', 'eraser', 'lasso', 'shapes'. */
+export const fingerModifierGroups: () => string[];
+/** What a group can do with a held finger, the default first and 'nothing' last. */
+export const fingerModifierChoices: (group: string) => string[];
+/** The group of a toolbar tool id, or null. */
+export const fingerModifierGroup: (tool: string) => string | null;
+/** The behavior a held finger gives the tool now ('nothing' when off, fingers draw or read mode). */
+export const fingerModifierFor: (settings: FingerModifiers, tool: string, fingerDrawing: boolean, readMode: boolean) => string;
+/** Whether a finger landing mid-stroke changes the whole stroke ('fill'). */
+export const fingerModifierWholeStroke: (behavior: string) => boolean;
+/** [x, y]: the end of a straight line snapped to 15 degree steps, length kept. */
+export const snapStraightLine: (x0: number, y0: number, x1: number, y1: number) => number[];
+
+/** Answers 'modifier' | 'gesture' | 'ignore' | 'released'. Positions and radius in pt. */
+export interface FingerModifierTracker {
+  fingerDown(id: number, x: number, y: number, radius: number | null, onPage: boolean): string;
+  fingerMove(id: number, x: number, y: number): string;
+  fingerUp(id: number): string;
+  isHeld(): boolean;
+  /** [x, y] of the held finger, empty when none. */
+  heldAt(): number[];
+  reset(): void;
+}
+
+export const newFingerModifierTracker: () => FingerModifierTracker;
+
+/** A rendered PDF page under the ink: pixel (i, j) covers x + i * scale (pt); coverage >= 128 is a line. */
+export interface FillBorderImage {
+  x: number;
+  y: number;
+  scale: number;
+  width: number;
+  height: number;
+  coverage: number[];
+}
+
+/** A fill being drawn. Outlines: rings of x0, y0, ... separated by NaN, NaN; fill nonzero. */
+export interface FillStroke {
+  addPoints(points: InkPoint[]): number[];
+  outline(): number[];
+  canPaint(): boolean;
+}
+
+export interface InkPage {
+  /** view: the visible part of the page (pt); widthMm the brush, gapMm the gap closing (2 by default). */
+  beginFill(x: number, y: number, view: Rect, widthMm: number, gapMm: number, pdf: FillBorderImage | null): FillStroke;
+  /** Keeps the fill under the ink of the active layer; null when nothing was painted. One undo step. */
+  commitFill(fill: FillStroke, color: string, opacity: number): CanvasObject | null;
+  /** Fills only; the normal eraser calls already include fills. */
+  eraseFills(path: InkPoint[], radius: number, precise: boolean, filter: EraseFilter): PageChange;
+}
+
+export interface InkLibrary {
+  fingerModifiers(): FingerModifiers;
+  setFingerModifiers(modifiers: FingerModifiers): void;
+  /** Gap closing for fill, mm: 2 until set, 0 to 5. Synced. */
+  fillGapMm(): number;
+  setFillGapMm(mm: number): void;
+}
+
+/** The outline of a fill object's JSON where it is now. */
+export const fillOutline: (json: string) => number[];
+// --- end M10 finger modifiers and fill within lines ---
+
 // --- M7 study ---
 // Flashcards written in Markdown (LRN-03), spaced repetition with FSRS (LRN-04), study sessions
 // and statistics (LRN-05). Cards are named `c_…`; `c_….r` is the other way round and `c_….g<n>`

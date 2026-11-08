@@ -9,7 +9,7 @@
 //!
 //! | Field | Meaning |
 //! |---|---|
-//! | `type` | `text`, `table`, `image`, `sticker`, `link`, `linkcard`, `frame`, `connector`, `checkbox`, `math`, `graph`, or a type from a newer version |
+//! | `type` | `text`, `table`, `image`, `sticker`, `link`, `linkcard`, `frame`, `connector`, `checkbox`, `math`, `graph`, `fill`, or a type from a newer version |
 //! | `id` | `o-<ULID>` |
 //! | `layer` | layer id, `l-main` when missing |
 //! | `z` | order key, shared with the strokes of the layer |
@@ -53,6 +53,9 @@ pub enum ObjectKind {
     /// A graph (AUD-19): `view`, `series`, `params`; see
     /// [`crate::math::graph`].
     Graph,
+    /// A fill within lines (PEN-32): `color`, `opacity`, `paths` and
+    /// `bbox`; see [`crate::ink::fill`].
+    Fill,
     /// A type from a newer version: shown as a gray box, kept, can only be
     /// moved.
     Unknown,
@@ -72,6 +75,7 @@ impl ObjectKind {
             "checkbox" => ObjectKind::Checkbox,
             "math" => ObjectKind::Math,
             "graph" => ObjectKind::Graph,
+            "fill" => ObjectKind::Fill,
             _ => ObjectKind::Unknown,
         }
     }
@@ -89,6 +93,7 @@ impl ObjectKind {
             ObjectKind::Checkbox => "checkbox",
             ObjectKind::Math => "math",
             ObjectKind::Graph => "graph",
+            ObjectKind::Fill => "fill",
             ObjectKind::Unknown => "unknown",
         }
     }
@@ -119,7 +124,8 @@ pub struct CanvasObject {
     /// stored.
     pub json: String,
     /// A polygon to fill (nonzero rule): the line and arrowheads of a
-    /// connector. Empty for other types.
+    /// connector, or the rings of a fill object separated by one
+    /// `NaN, NaN` pair. Empty for other types.
     pub path: Vec<f32>,
 }
 
@@ -400,7 +406,11 @@ pub fn view(obj: &ObjectJson) -> CanvasObject {
             Some(other) => Some(other.to_string()),
         },
         json: Value::Object(obj.clone()).to_string(),
-        path: Vec::new(),
+        path: if ObjectKind::of(obj) == ObjectKind::Fill {
+            crate::ink::fill::view_path(obj)
+        } else {
+            Vec::new()
+        },
     }
 }
 

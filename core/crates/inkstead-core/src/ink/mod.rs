@@ -5,8 +5,10 @@
 //! Values are stored as integers in fixed units (see [`InkPoint`]), so a stroke
 //! has exactly the same numbers on every device and every platform.
 
+pub mod fill;
 pub mod geometry;
 pub mod inkj;
+pub mod modifier;
 pub mod points;
 pub mod svg;
 
