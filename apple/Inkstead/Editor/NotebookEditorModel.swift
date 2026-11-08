@@ -166,6 +166,20 @@ final class NotebookEditorModel {
     var toast: EditorToast?
     var errorMessage: String?
 
+    // M10 state (NotebookEditorModel+InkTools.swift).
+    /// The highlighter's panel: Stroke or Fill within lines (PEN-32).
+    var highlighterFills = UserDefaults.standard.bool(forKey: "pen.highlighterFill") {
+        didSet { UserDefaults.standard.set(highlighterFills, forKey: "pen.highlighterFill") }
+    }
+    /// Gap closing for fill, mm (synced).
+    var fillGapMM: Float = InkTools.defaultGapMM
+    @ObservationIgnored var fingerModifierSettings = FingerModifierSettings()
+    /// The page menu's Live math switch for the current page (AUD-21).
+    var liveMathMode: LiveMathMode = .off
+    var liveMath = LiveMathReading()
+    @ObservationIgnored var hiddenAnswers: Set<Int> = []
+    @ObservationIgnored var liveMathTask: Task<Void, Never>?
+
     // M7 state (NotebookEditorModel+Study.swift).
     var cardDraft: CardDraft?
     var occlusionDraft: OcclusionDraft?
@@ -334,6 +348,8 @@ final class NotebookEditorModel {
             canvas.updateFingerMode()
             canvas.pageView.describe(number: currentIndex + 1, count: pages.count, recognized: page?.recognizedText())
         }
+        loadInkToolSettings()
+        refreshLiveMath(pageChanged: true)
     }
 
     func apply(_ change: InkPageChange) {
@@ -629,6 +645,7 @@ final class NotebookEditorModel {
         if !hasEdits { hasEdits = true }
         dirty = true
         scheduleSave()
+        scheduleLiveMath()
         shareWithOtherWindows()
         // The tape on the page may have changed (flow 6, Tape A2).
         DispatchQueue.main.async { [weak self] in self?.countTape() }

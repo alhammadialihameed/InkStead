@@ -114,6 +114,9 @@ pub struct Borders {
     pub(crate) shapes: Vec<Vec<Vec<P>>>,
     /// Rings that line ends may bridge to (object outlines).
     pub(crate) targets: Vec<Vec<P>>,
+    /// Closed outlines that hold paint by their edge only (objects): paint
+    /// can go inside them, but not across.
+    pub(crate) edges: Vec<Vec<P>>,
     /// Centerlines of strokes with their half width: their ends bridge
     /// small gaps.
     pub(crate) lines: Vec<(Vec<P>, f64)>,
@@ -149,6 +152,20 @@ impl Borders {
         }
     }
 
+    /// Adds a closed outline that holds paint by its edge only, like a text
+    /// box, an image or a sticker (PEN-32): a fill started inside stays
+    /// inside, one started outside goes around.
+    pub fn add_edge(&mut self, ring: Vec<P>) {
+        let ring: Vec<P> = ring
+            .into_iter()
+            .filter(|p| p.0.is_finite() && p.1.is_finite())
+            .collect();
+        if ring.len() >= 2 {
+            self.targets.push(ring.clone());
+            self.edges.push(ring);
+        }
+    }
+
     /// Adds the centerline of a stroke (with half its width, pt), whose
     /// ends close gaps. The stroke's outline goes in with
     /// [`Borders::add_outline`].
@@ -180,7 +197,10 @@ impl Borders {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.shapes.is_empty() && self.images.is_empty() && self.lines.is_empty()
+        self.shapes.is_empty()
+            && self.images.is_empty()
+            && self.lines.is_empty()
+            && self.edges.is_empty()
     }
 }
 
@@ -408,6 +428,12 @@ fn border_mask(grid: &Grid, borders: &Borders) -> Vec<bool> {
                     mark_segment(grid, &mut mask, ring[k], ring[(k + 1) % n]);
                 }
             }
+        }
+    }
+    for ring in &borders.edges {
+        let n = ring.len();
+        for k in 0..n {
+            mark_segment(grid, &mut mask, ring[k], ring[(k + 1) % n]);
         }
     }
     for img in &borders.images {

@@ -400,6 +400,24 @@ and for the notebook in `book.json`; `1+1=` gives 2; `X=7` and `X+1=` give 8 wit
 ink, "X isn't on this page" for `X=T`, and "X changed, 1 answer updated" after undo and redo; Settings shows Finger
 held. HarmonyOS was built and tested with hypium only (574 tests).
 
+## M10 on the iPad (flow 12)
+
+Built against the chosen boards of flow 12 ("Chosen design") and PEN-31, PEN-32 and AUD-21, on the core of #150 and
+#151. Android and HarmonyOS follow in their own round.
+
+| Area | Now on the iPad |
+|---|---|
+| Finger chip (chip A1) | A finger held still on the page while the Pencil writes is the modifier (`UITouch.type` `.direct` next to `.pencil`, through the core's `FingerModifierTracker`): the pill above the finger shows the behavior's icon in the accent color and its name, shifts inward near the edges and fades when the finger lifts. A held finger never scrolls; past 10 pt it is a normal gesture again; palms don't count; off while fingers draw and in read mode. |
+| Second behaviors (PEN-31 table) | Highlighter: fill within lines (a finger landing mid-stroke turns the whole stroke into a fill). Pens: straight line from that point, 15° steps. Eraser: the other mode while held. Lasso: add to or take from the selection. Shapes: keep proportions or grow from the center. |
+| Settings (settings A1) | Pen and handwriting → Finger held: the switch and one row per tool with its choices, Nothing last; "Follows you" (synced through `gestures.fingerModifier.*`). |
+| Fill (fill A1) | The highlighter panel above the tray has Stroke \| Fill within lines and, with Fill, the gap closing (0–5 mm, synced) and the hint about the held finger. The wet fill follows the pen inside the lines with a dashed ring at the tip; the kept fill is an object under the ink, drawn from its outline, undone in one step and reached by both erasers. |
+| Live math page (live math A1) | The page menu has Live math: Off, This page, Notebook, with the line about variables per page (switch A2). After the pen lifts the page is read (`recognizeForSearch`, then `live_math`): names get the soft accent tint, answers come after `=` in light blue handwriting, a changed value flashes warm with its answers and the toast says "p changed, 3 answers updated". |
+| Answer card (card A1) | Tapping an answer rings it and opens the card under it: the line with the values filled in, the LaTeX it was read as, the names it uses, and Keep as ink (the answer becomes strokes, one undo step), Copy and Hide. |
+| Errors (errors A1) | "?" and "Loop" in the warning color with a dotted underline; a tap explains which name is missing and what to write, or which lines need each other. Duplicate declarations are both marked. |
+
+Not seen yet: the modifier with a real Apple Pencil (the simulator has none; unit tests cover the rule and the
+tracker), and live math answers in the simulator depend on Vision reading the handwriting.
+
 ## Photographed
 
 The screens above on the iPad Air 11-inch simulator (landscape) and the Android tablet emulator, each in the

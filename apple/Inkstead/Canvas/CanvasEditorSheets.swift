@@ -122,6 +122,28 @@ struct CanvasPageMenu: View {
             }
             .accessibilityIdentifier("editor.lockPage")
         }
+        if model.hasInkTools {
+            // Live math (AUD-21, flow 12 switch A2): Off, This page, Notebook,
+            // one row so the page menu keeps its length.
+            Menu {
+                Picker(selection: Binding(get: { model.liveMathMode }, set: { model.setLiveMathMode($0) })) {
+                    Text(math: "Off").tag(LiveMathMode.off)
+                    Text(math: "This page").tag(LiveMathMode.page)
+                    Text(math: "Notebook").tag(LiveMathMode.notebook)
+                } label: {
+                    Text(math: "Live math")
+                }
+                .pickerStyle(.inline)
+                Text(math: "Each page keeps its own variables, also when it is on for the notebook.")
+            } label: {
+                Label {
+                    Text(verbatim: "\(MathL10n.tr("Live math")) · \(model.liveMathMode.title)")
+                } icon: {
+                    Image(systemName: "function")
+                }
+            }
+            .accessibilityIdentifier("editor.liveMath")
+        }
         Section {
             Button(CanvasL10n.format("Linked from (%lld)", model.linkedFrom.count), systemImage: "link") {
                 model.canvasSheet = .linkedFrom

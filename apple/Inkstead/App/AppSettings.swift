@@ -137,6 +137,8 @@ final class AppSettings {
 
     /// The open library's synced settings, while one is attached.
     @ObservationIgnored private weak var synced: SyncBackend?
+    /// The library's M10 settings (finger modifiers, fill), when a core is linked.
+    var inkTools: InkToolsLibraryBackend? { synced as? InkToolsLibraryBackend }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults

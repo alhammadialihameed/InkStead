@@ -256,6 +256,18 @@ enum CanvasRenderer {
     static func drawObject(_ object: InkObject, in ctx: CGContext, context: CanvasRenderContext) {
         ctx.saveGState()
         defer { ctx.restoreGState() }
+        if object.isFill {
+            // Fill within lines (PEN-32): the outline is already where the
+            // object is, rotation included; nonzero rule.
+            if let path = InkTools.path(object.fillRings) {
+                let paint = object.fillPaint
+                let color = InkColor(hex: paint.color) ?? InkColor(red: 1, green: 0.85, blue: 0.3)
+                ctx.setFillColor(CGColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: paint.opacity))
+                ctx.addPath(path)
+                ctx.fillPath(using: .winding)
+            }
+            return
+        }
         if object.kind != .connector, object.rot != 0 {
             ctx.concatenate(object.transform)
         }

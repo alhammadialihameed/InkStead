@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import XCTest
+@testable import Inkstead
+
+/// M10 on the iPad: finger modifiers (PEN-31), fill within lines (PEN-32)
+/// and live math (AUD-21).
+final class InkToolsTests: XCTestCase {
+    // MARK: Without the core
+
+    func testTheRuleGivesEachToolItsSecondBehavior() {
+        let s = FingerModifierSettings()
+        XCTAssertEqual(s.behavior(for: .pen(.highlighter), fingerDrawing: false, readMode: false), .fill)
+        XCTAssertEqual(s.behavior(for: .pen(.fountain), fingerDrawing: false, readMode: false), .straightLine)
+        XCTAssertEqual(s.behavior(for: .eraser, fingerDrawing: false, readMode: false), .otherEraser)
+        XCTAssertEqual(s.behavior(for: .lasso, fingerDrawing: false, readMode: false), .addToSelection)
+        XCTAssertEqual(s.behavior(for: .shape, fingerDrawing: false, readMode: false), .keepProportions)
+        XCTAssertEqual(s.behavior(for: .pen(.tape), fingerDrawing: false, readMode: false), .nothing)
+        XCTAssertEqual(s.behavior(for: .text, fingerDrawing: false, readMode: false), .nothing)
+        // Off while fingers draw, in read mode, or with the switch off.
+        XCTAssertEqual(s.behavior(for: .pen(.highlighter), fingerDrawing: true, readMode: false), .nothing)
+        XCTAssertEqual(s.behavior(for: .pen(.highlighter), fingerDrawing: false, readMode: true), .nothing)
+        XCTAssertEqual(FingerModifierSettings(enabled: false).behavior(for: .eraser, fingerDrawing: false, readMode: false), .nothing)
+        for group in FingerToolGroup.allCases {
+            XCTAssertEqual(group.choices.last, .nothing, "Nothing is last for \(group)")
+        }
+        // A choice a tool can't make is ignored.
+        var t = s
+        t[.pen] = .fill
+        XCTAssertEqual(t[.pen], .straightLine)
+    }
+
+    func testAStillFingerIsTheModifierAndAMovingOneAGesture() {
+        let tracker = InkTools.makeTracker()
+        XCTAssertEqual(tracker.down(id: 1, at: CGPoint(x: 100, y: 100), radius: 8, onPage: true), .modifier)
+        XCTAssertEqual(tracker.move(id: 1, to: CGPoint(x: 104, y: 103)), .modifier)
+        XCTAssertEqual(tracker.heldAt, CGPoint(x: 100, y: 100))
+        XCTAssertEqual(tracker.up(id: 1), .released)
+        XCTAssertFalse(tracker.isHeld)
+        XCTAssertEqual(tracker.down(id: 2, at: .zero, radius: 8, onPage: true), .modifier)
+        XCTAssertEqual(tracker.move(id: 2, to: CGPoint(x: 9, y: 9)), .gesture)
+        XCTAssertFalse(tracker.isHeld)
+        // A palm never counts.
+        XCTAssertEqual(tracker.down(id: 3, at: .zero, radius: 40, onPage: true), .ignore)
+    }
+
+    func testStraightLinesSnapToFifteenDegrees() {
+        let end = InkTools.snapStraight(from: .zero, to: CGPoint(x: 100, y: 27))
+        XCTAssertEqual(atan2(end.y, end.x) * 180 / .pi, 15, accuracy: 1e-6)
+        XCTAssertEqual(InkTools.snapStraight(from: .zero, to: CGPoint(x: 100, y: 3)).y, 0)
+    }
+
+    func testFlatRingsSplitAtNaN() {
+        let rings = InkTools.rings([0, 0, 10, 0, 10, 10, .nan, .nan, 2, 2, 4, 2, 4, 4])
+        XCTAssertEqual(rings.count, 2)
+        XCTAssertEqual(rings[1].first, CGPoint(x: 2, y: 2))
+        XCTAssertNotNil(InkTools.path(rings))
+    }
+
+    func testAFillObjectIsRecognizedAndPainted() {
+        let object = InkObject(id: "o-1", kind: .unknown, layer: "l-main", z: "a0", x: 0, y: 0, w: 10, h: 10, rot: 0,
+                               locked: false, json: ##"{"type":"fill","color":"#F2B8A8FF","opacity":0.5}"##,
+                               path: [0, 0, 10, 0, 10, 10])
+        XCTAssertTrue(object.isFill)
+        XCTAssertEqual(object.fillPaint.opacity, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(object.fillRings.count, 1)
+    }
+
+    // MARK: With the core
+
+    private func coreNotebook() throws -> (LibraryBackend, NotebookBackend, PageBackend, String) {
+        try XCTSkipUnless(CoreBridge.isLinked, "needs the core")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inkstead-m10-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let root = folder.appendingPathComponent("Library", isDirectory: true)
+        let library = try CoreBridge.openLibrary(path: root.path(percentEncoded: false))
+        let entry = try library.createNotebook(in: "", title: "Camp trip")
+        let notebook = try library.openNotebook(id: try XCTUnwrap(entry.notebookID))
+        let pageID = try XCTUnwrap(try notebook.pages().first?.id)
+        return (library, notebook, try notebook.openPage(id: pageID), pageID)
+    }
+
+    private func line(_ a: CGPoint, _ b: CGPoint) -> [InkSample] {
+        (0...20).map { k in
+            let t = Float(k) / 20
+            return InkSample(x: Float(a.x) + (Float(b.x) - Float(a.x)) * t, y: Float(a.y) + (Float(b.y) - Float(a.y)) * t,
+                             pressure: 0.5, altitude: -1, azimuth: .nan, tMs: UInt32(k * 8))
+        }
+    }
+
+    func testAFillStaysInsideDrawnLinesAndIsKeptUnderTheInk() throws {
+        let (_, _, page, _) = try coreNotebook()
+        let pen = InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 1)
+        let corners = [CGPoint(x: 100, y: 100), CGPoint(x: 300, y: 100), CGPoint(x: 300, y: 300), CGPoint(x: 100, y: 300)]
+        for i in 0..<4 {
+            _ = try page.addStroke(style: pen, points: line(corners[i], corners[(i + 1) % 4]))
+        }
+        let tools = try XCTUnwrap(page as? InkToolsPageBackend)
+        let fill = try XCTUnwrap(tools.beginFill(at: CGPoint(x: 150, y: 200), view: CGRect(x: 0, y: 0, width: 595, height: 842),
+                                                 widthMM: 12, gapMM: 2))
+        XCTAssertTrue(fill.canPaint)
+        let rings = fill.add((0...60).map { CGPoint(x: 150 + CGFloat($0) * 5, y: 200) })
+        XCTAssertFalse(rings.isEmpty)
+        XCTAssertLessThan(rings.flatMap { $0 }.map(\.x).max() ?? 999, 302, "the paint stays inside the box")
+        let change = try XCTUnwrap(try tools.commitFill(fill, color: "#F2B8A8FF", opacity: InkTools.fillOpacity))
+        let object = try XCTUnwrap(change.addedObjects.first)
+        XCTAssertTrue(object.isFill)
+        XCTAssertFalse(object.fillRings.isEmpty)
+        let strokes = try page.strokes()
+        XCTAssertTrue(strokes.allSatisfy { $0.z > object.z }, "the fill sits under the ink")
+        XCTAssertTrue(page.canUndo())
+    }
+
+    func testFingerModifierAndGapSettingsAreSynced() throws {
+        let (library, _, _, _) = try coreNotebook()
+        let tools = try XCTUnwrap(library as? InkToolsLibraryBackend)
+        XCTAssertEqual(tools.fingerModifiers(), FingerModifierSettings())
+        var s = FingerModifierSettings()
+        s[.highlighter] = .straightLine
+        s[.lasso] = .nothing
+        s.enabled = false
+        try tools.setFingerModifiers(s)
+        XCTAssertEqual(tools.fingerModifiers(), s)
+        XCTAssertEqual(tools.fillGapMM(), 2)
+        try tools.setFillGapMM(3.5)
+        XCTAssertEqual(tools.fillGapMM(), 3.5)
+        try tools.setFillGapMM(9)
+        XCTAssertEqual(tools.fillGapMM(), 5, "clamped to 5 mm")
+    }
+
+    func testTheLiveMathSwitchHasThreePositions() throws {
+        let (_, notebook, page, pageID) = try coreNotebook()
+        let tools = try XCTUnwrap(notebook as? InkToolsNotebookBackend)
+        XCTAssertEqual(tools.liveMathMode(pageID: pageID), .off)
+        XCTAssertFalse(try XCTUnwrap(page as? InkToolsPageBackend).liveMath(settings: InkMathSettings()).on)
+        try tools.setLiveMathMode(pageID: pageID, mode: .page)
+        XCTAssertEqual(tools.liveMathMode(pageID: pageID), .page)
+        try tools.setLiveMathMode(pageID: pageID, mode: .notebook)
+        XCTAssertEqual(tools.liveMathMode(pageID: pageID), .notebook)
+        XCTAssertTrue(try XCTUnwrap(page as? InkToolsPageBackend).liveMath(settings: InkMathSettings()).on)
+        try tools.setLiveMathMode(pageID: pageID, mode: .off)
+        XCTAssertEqual(tools.liveMathMode(pageID: pageID), .off)
+    }
+
+    func testHandwrittenLinesGetAnswers() throws {
+        let (_, notebook, page, pageID) = try coreNotebook()
+        try XCTUnwrap(notebook as? InkToolsNotebookBackend).setLiveMathMode(pageID: pageID, mode: .page)
+        let style = InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 2.2)
+        for (text, y) in [("p = 11", 120.0), ("m = p + 4 =", 220.0)] {
+            for row in DemoContent.inkRows(text, at: CGPoint(x: 72, y: y)) {
+                _ = try page.addStroke(style: style, points: row)
+            }
+        }
+        try page.save()
+        _ = try page.recognizePage()
+        let reading = try XCTUnwrap(page as? InkToolsPageBackend).liveMath(settings: InkMathSettings())
+        XCTAssertTrue(reading.on)
+        try XCTSkipIf(reading.lines.isEmpty, "the text recognizer read nothing on this simulator")
+        let declared = reading.lines.first { $0.name == "p" }
+        XCTAssertNotNil(declared?.nameSpan, "the name gets its highlight")
+        let formula = try XCTUnwrap(reading.lines.first { $0.showsAnswer })
+        XCTAssertEqual(formula.status, "ok", formula.text)
+        XCTAssertEqual(formula.answer, "15")
+        XCTAssertEqual(formula.uses, ["p"])
+    }
+
+    func testKeepAsInkPastesStrokesInOneStep() throws {
+        let (_, _, page, _) = try coreNotebook()
+        let board = try XCTUnwrap(page as? CanvasPageBackend)
+        let strokes = LiveMathInk.strokes("33", at: .zero, height: 24, step: 0.9)
+        XCTAssertFalse(strokes.isEmpty)
+        let fragment = try XCTUnwrap(NotebookEditorModel.fragment(strokes, color: "#4580DBFF", width: 0.9))
+        let change = try board.paste(fragment, x: 200, y: 300)
+        XCTAssertEqual(change.added.count, strokes.count)
+        XCTAssertGreaterThanOrEqual(change.added.compactMap { $0.bbox.minX }.min() ?? 0, 199)
+        _ = try page.undo()
+        XCTAssertTrue(try page.strokes().isEmpty, "one undo takes the whole answer away")
+    }
+}
