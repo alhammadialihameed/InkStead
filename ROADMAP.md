@@ -308,7 +308,9 @@ Order as in every milestone: design first (a flow canvas with the chosen variant
 - [ ] Finger modifiers while writing (PEN-31): hold one finger and the pen switches to a second behavior per tool
 - [ ] Fill within lines (PEN-32): the highlighter with a held finger paints inside the lines, stored as a fill object under the ink
 - [ ] Live math on the page (AUD-21): variables, formulas that use them, answers that update when a value changes.
-  Depends on AUD-18's math model for stacked fractions; simple lines work with the platform text recognizer
+  Depends on AUD-18's math model for stacked fractions; simple lines work with the platform text recognizer.
+  Core done (lines from `.text.json`, variable table and dependency order, "?", "Loop", duplicates, `liveMath`
+  per page or notebook, answers in the SVG export, bound in ffi and ohos); the apps are next
 
 ## M11: Desktop apps for Mac, Windows and Linux (after 1.0)
 
