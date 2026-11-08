@@ -433,6 +433,17 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
     val server = TransportText.serverOf(status)
     var disconnect by remember { mutableStateOf<CloudProvider?>(null) }
     var peers by remember { mutableStateOf<List<LanPeer>>(emptyList()) }
+    // SYN-19: folder sync over WebDAV or Nextcloud.
+    var webDavOpen by remember { mutableStateOf(false) }
+    var webDavBusy by remember { mutableStateOf(false) }
+    var webDavProblem by remember { mutableStateOf<String?>(null) }
+    var webDavLine by remember { mutableStateOf<String?>(null) }
+    var disconnectWebDav by remember { mutableStateOf(false) }
+    LaunchedEffect(status) {
+        webDavLine = runCatching { repository.webDavAccount() }.getOrNull()?.let { (url, user) ->
+            org.inkstead.app.backup.BackupText.serverLine(org.inkstead.app.backup.BackupSettings.NONE.copy(url = url, user = user))
+        }
+    }
     val signIn = rememberCloudSignIn(repository, onDone = {}, onFailed = onFailed)
     LaunchedEffect(status, repository.lanEnabled) {
         peers = if (repository.lanEnabled) {
@@ -488,6 +499,50 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
             }
             HorizontalDivider(color = ink.outline)
         }
+        val webDavInUse = Transport.WebDav in active || webDavLine != null
+        TransportRow(
+            icon = R.drawable.ic_server,
+            title = stringResource(R.string.sync_webdav_title),
+            detail = webDavLine?.let { "⁦$it⁩" } ?: stringResource(R.string.sync_webdav_hint),
+            tag = "transport-WebDav",
+        ) {
+            if (webDavInUse) {
+                TextButton(onClick = { disconnectWebDav = true }, modifier = Modifier.testTag("webdavDisconnect")) {
+                    Text(stringResource(R.string.cloud_disconnect), color = ink.danger)
+                }
+            }
+            TextButton(onClick = { webDavOpen = !webDavOpen }, modifier = Modifier.testTag("webdavSetUp")) {
+                Text(
+                    stringResource(
+                        when {
+                            webDavOpen -> R.string.cancel
+                            webDavInUse -> R.string.sync_webdav_sign_in_again
+                            else -> R.string.sync_webdav_set_up
+                        },
+                    ),
+                )
+            }
+        }
+        if (webDavOpen) {
+            Column(Modifier.padding(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s3)) {
+                org.inkstead.app.backup.WebDavSignIn(
+                    confirmLabel = stringResource(R.string.sync_webdav_turn_on),
+                    busy = webDavBusy,
+                    problem = webDavProblem,
+                    tagPrefix = "syncWebdav",
+                ) { c ->
+                    webDavBusy = true
+                    webDavProblem = null
+                    scope.launch {
+                        runCatching { repository.connectWebDav(c.url, c.user, c.password) }
+                            .onSuccess { webDavOpen = false }
+                            .onFailure { webDavProblem = org.inkstead.app.library.SyncErrors.clean(it.message) ?: it.message }
+                        webDavBusy = false
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color = ink.outline)
         TransportRow(
             icon = R.drawable.ic_wifi,
             title = stringResource(R.string.lan_title),
@@ -523,6 +578,19 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
             }
         }
         SignInProgress(signIn)
+    }
+
+    if (disconnectWebDav) {
+        ConfirmDialog(
+            title = stringResource(R.string.cloud_disconnect_title, "WebDAV"),
+            text = stringResource(R.string.cloud_disconnect_text, "WebDAV"),
+            confirmLabel = stringResource(R.string.cloud_disconnect),
+            onDismiss = { disconnectWebDav = false },
+            onConfirm = {
+                disconnectWebDav = false
+                scope.launch { runCatching { repository.disableWebDavSync() }.onFailure(onFailed) }
+            },
+        )
     }
 
     disconnect?.let { provider ->
@@ -561,6 +629,7 @@ fun transportLabel(transport: Transport, status: SyncStatus): String = when (tra
         TransportText.providerName(TransportText.providerOf(transport) ?: CloudProvider.GoogleDrive)
     // A product name, the same in every language.
     Transport.ICloud -> "iCloud"
+    Transport.WebDav -> "WebDAV"
 }
 
 @DrawableRes

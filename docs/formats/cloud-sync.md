@@ -78,6 +78,12 @@ A device of the library that reads a request less than 10 minutes old shows it t
 
 `JoinPending.finish()` on the new device looks for the answer every 2 seconds for 5 minutes, deletes its request and answer files, writes `sync.json` and `cloud.json`, opens the library and reads everything from the folder.
 
+## WebDAV and Nextcloud
+
+Folder sync over WebDAV (SYN-19) uses the same mailbox, in the folder `Inkstead Sync/` of the person's files on the server, with an app password instead of OAuth: `enable_webdav_sync(url, user, password, device_name, platform)` checks the sign-in the way backups do (a Nextcloud address becomes its files folder), makes the folder and keeps the address, user name and app password in `cloud.json` (mode 0600, like the other providers' refresh tokens). Called again with a new app password it signs in again without starting over. A new device joins with `start_join_from_webdav`, which leaves its request in the same folder. The provider key is `webdav`, the transport `WebDav`.
+
+Changes are found with `PROPFIND` (depth 1) per folder. On Nextcloud a folder's ETag changes whenever anything below it changes, so a folder with the ETag seen last time is not listed again and a quiet library costs one request per check; the link looks every 15 seconds. Other servers don't promise that, so there every folder is listed each time and the link looks every 60 seconds. A file is known by its ETag, or by its size and time when the server sends none. A `PUT` into a folder that went away makes it again (`MKCOL`). A refused password shows as "Sign in to WebDAV again."
+
 ## Setting the OAuth client ids
 
 Each app build brings its own client ids; the core takes them as arguments. With an empty id the app shows the option disabled with "Not configured in this build". How to get them:

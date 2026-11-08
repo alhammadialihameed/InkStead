@@ -569,6 +569,11 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
         repository.startJoinFromCloud(provider, CloudConfig.clientId(provider), redirectUrl, deviceName)
     }
 
+    /** Through the WebDAV server or Nextcloud the other devices sync with (SYN-19). */
+    fun joinThroughWebDav(c: org.inkstead.app.backup.WebDavCredentials) = begin { deviceName ->
+        repository.startJoinFromWebDav(c.url, c.user, c.password, deviceName)
+    }
+
     fun cancel() {
         job?.cancel()
         job = null
@@ -799,6 +804,34 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
         modifier = Modifier.padding(top = Spacing.s3),
     )
     JoinThroughCloud(repository, onSignedIn = ::joinThroughCloud, onFailed = onFailed)
+    JoinThroughWebDav(onSignedIn = ::joinThroughWebDav)
+}
+
+/** "Continue with WebDAV or Nextcloud" on the join page (SYN-19). */
+@Composable
+private fun JoinThroughWebDav(onSignedIn: (org.inkstead.app.backup.WebDavCredentials) -> Unit) {
+    val ink = LocalInkColors.current
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(top = Spacing.s3)) {
+        OutlinedButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth().testTag("joinWebdav")) {
+            Text(stringResource(R.string.join_webdav_button))
+        }
+        if (open) {
+            Text(
+                stringResource(R.string.join_webdav_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.padding(vertical = Spacing.s2),
+            )
+            org.inkstead.app.backup.WebDavSignIn(
+                confirmLabel = stringResource(R.string.join_webdav_confirm),
+                busy = false,
+                problem = null,
+                tagPrefix = "joinWebdav",
+                onSignedIn = onSignedIn,
+            )
+        }
+    }
 }
 
 /** A numbered step that turns into a tick once it has happened (the join board). */

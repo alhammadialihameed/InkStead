@@ -24,8 +24,8 @@ falls into three groups:
   from <device>" and the large toolbar label (accessibility); a math model on the device; ink from PDF exports
   and OneNote sign-in (import); server storage (sync); headings from
   handwriting, notebook settings and paper options (editor); the prototype settings the apps lack (pressure
-  curve, Sync Plus, automatic backup); the recent shelf and HarmonyOS tabs animations; folder sync over WebDAV,
-  Nextcloud Login Flow v2 and background backups on HarmonyOS.
+  curve, Sync Plus); the recent shelf and HarmonyOS tabs animations. Automatic backup with its location, folder
+  sync over WebDAV, Nextcloud Login Flow v2 and background backups are built on all three apps (8 November).
 
 After that come the beta, M10 (fill, finger modifiers, live math; built and tested on all three apps, left: the device checks under
 [Before release](#before-release)) and the release. M11,
@@ -149,8 +149,20 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
 - [x] WebDAV and Nextcloud backup: Back up now, a daily or weekly schedule and restoring as a new library, with
   the app password in the Keychain, Keystore or Asset Store. Tested against an in-test server that answers like
   Nextcloud. "Encrypt backup" encrypts a whole backup with `age` and the password for encrypted notes
-  ([backup-encryption.md](docs/formats/backup-encryption.md)). Still to do: folder sync over WebDAV, Nextcloud
-  Login Flow v2, background backups on HarmonyOS, and the HarmonyOS screens on a device.
+  ([backup-encryption.md](docs/formats/backup-encryption.md)).
+- [x] Automatic backup and its location (flow 8): backups to a folder instead of a server (iPad: iCloud Drive or a
+  folder picked in Files; Android: a folder from the system picker, which the app copies into; HarmonyOS: a folder
+  from the document picker), pruned to 7/4/12 like a server's and restored as a new library. Scheduled backups run
+  in the background while the tablet charges: `BGProcessingTask` on iPad, WorkManager on Android and a WorkScheduler
+  job on HarmonyOS, which backs up from the library folder without opening the library, with a lock file between
+  processes ([webdav-backup.md](docs/formats/webdav-backup.md)). Tested in the core, with iPad unit tests (the
+  real core in the simulator), Android unit tests and HarmonyOS hypium tests.
+- [x] Nextcloud Login Flow v2 and folder sync over WebDAV (SYN-19) on all three apps: Nextcloud's own sign-in page
+  hands Inkstead an app password (backups and sync), and a library syncs through the `Inkstead Sync` folder on any
+  WebDAV server, with joining a new device through it ([cloud-sync.md](docs/formats/cloud-sync.md#webdav-and-nextcloud)).
+  Two devices sync against an in-test server that answers like Nextcloud (folder ETags, one listing per quiet
+  check) and like plain WebDAV; the login flow against an in-test Nextcloud. Waits for a real Nextcloud and the
+  HarmonyOS screens on a device (under Before release).
 - [x] Free sync through OneDrive, and iCloud for Apple-only libraries. OneDrive is built on all three platforms and
   tested against a fake Microsoft Graph; it waits for an OAuth client id to be tested with real accounts, like
   Google Drive and Dropbox. iCloud sync is built on iPad (a folder mailbox in the app's iCloud container, the same
@@ -395,6 +407,9 @@ Devices:
 - [ ] iPhone and Android phone
 - [ ] iPad, Android tablet, HarmonyOS tablet: pen latency, sync speed, two devices on one note
 - [ ] HarmonyOS on a real device
+- [ ] Backups and folder sync with a real Nextcloud and another WebDAV server: Login Flow v2 in each app's browser,
+  a scheduled backup in the background on each tablet (HarmonyOS's WorkScheduler job in its own process), and
+  Android's folder picker with a provider other than the tablet's own storage
 - [ ] Finger modifiers (PEN-31) with a pen and a held finger on an Android and a HarmonyOS tablet, and the M10
   screens (fill, live math, the answer card) on a HarmonyOS device
 - [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
@@ -451,7 +466,7 @@ Steps:
   filters, saved views and reminders (flow 9), scanning and the background search queue (flow 10), and in round 19
   the core's flashcard star, dates and Correct on handwritten tasks, "Add the Welcome notebook again", your own PDF
   outline and inserted pages, underline and strikethrough, and "Last change from …". Left: the settings the
-  prototype shows that the apps do not have yet (pressure curve, Sync Plus, automatic backup), server storage
+  prototype shows that the apps do not have yet (pressure curve, Sync Plus), server storage
   (flow 7), import options and OneNote sign-in (flow 1), headings from handwriting, notebook
   settings and paper options (flow 2), the cameras themselves (flow 10), and the HarmonyOS screens on a device
   (see "Still open" in the [platform check](design/platform-check.md))

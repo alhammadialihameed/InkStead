@@ -3,16 +3,23 @@
 package org.inkstead.app.core
 
 import org.inkstead.app.backup.BackupEntry
+import org.inkstead.app.backup.BackupMade
 import org.inkstead.app.backup.BackupSchedule
 import org.inkstead.app.backup.BackupService
 import org.inkstead.app.backup.BackupSettings
 import org.inkstead.app.backup.BackupSupport
+import org.inkstead.app.backup.NextcloudStep
+import org.inkstead.app.backup.WebDavCredentials
 import org.inkstead.app.encryption.EncryptionException
 import org.inkstead.app.encryption.EncryptionFailure
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.core.InkLibrary
 import org.inkstead.core.InksteadException
+import org.inkstead.core.checkFolderBackupPassword as ffiCheckFolderBackupPassword
 import org.inkstead.core.checkWebdavBackupPassword as ffiCheckWebdavBackupPassword
+import org.inkstead.core.nextcloudLoginPoll as ffiNextcloudLoginPoll
+import org.inkstead.core.nextcloudLoginStart as ffiNextcloudLoginStart
+import org.inkstead.core.restoreFolderBackup as ffiRestoreFolderBackup
 import org.inkstead.core.restoreWebdavBackup as ffiRestoreWebdavBackup
 import org.inkstead.core.restoreWebdavBackupWithPassword as ffiRestoreWebdavBackupWithPassword
 import org.inkstead.core.BackupEntry as FfiBackupEntry
@@ -38,6 +45,18 @@ object NativeBackup : BackupSupport {
 
     override fun checkPassword(url: String, user: String, password: String, name: String, backupPassword: String) =
         mapped { ffiCheckWebdavBackupPassword(url, user, password, name, backupPassword) }
+
+    override fun restoreFromFolder(folder: String, name: String, backupPassword: String?, targetDir: String): String =
+        mapped { ffiRestoreFolderBackup(folder, name, backupPassword.orEmpty(), targetDir) }
+
+    override fun checkFolderPassword(folder: String, name: String, backupPassword: String) =
+        mapped { ffiCheckFolderBackupPassword(folder, name, backupPassword) }
+
+    override fun nextcloudStart(server: String): NextcloudStep =
+        ffiNextcloudLoginStart(server).let { NextcloudStep(it.loginUrl, it.pollEndpoint, it.pollToken) }
+
+    override fun nextcloudPoll(step: NextcloudStep): WebDavCredentials? =
+        ffiNextcloudLoginPoll(step.endpoint, step.token)?.let { WebDavCredentials(it.webdavUrl, it.loginName, it.appPassword) }
 }
 
 /** A wrong password or a locked backup as the encryption screens know them; the rest as they are. */
@@ -69,6 +88,16 @@ private class NativeBackupService(private val lib: InkLibrary) : BackupService {
     override fun backUpNow(password: String): BackupEntry = lib.backUpNow(password).toApp()
 
     override fun listBackups(password: String): List<BackupEntry> = lib.listBackups(password).map { it.toApp() }
+
+    // The app copies into the document tree (FolderBackup), so the core does not write there.
+    override fun setFolder(treeUri: String, label: String): BackupSettings =
+        lib.setBackupFolder(treeUri, label, false).toApp()
+
+    override fun makeBackupIn(dir: String): BackupMade =
+        lib.makeBackupIn(dir).let { BackupMade(it.entry.toApp(), it.files) }
+
+    override fun finishBackup(newest: String, error: String, present: List<String>): List<String> =
+        lib.finishBackup(newest, error, present)
 }
 
 private fun FfiBackupSchedule.toApp(): BackupSchedule = when (this) {
@@ -90,6 +119,8 @@ private fun FfiBackupSettings.toApp() = BackupSettings(
     lastBackupMs = lastBackupMs,
     lastError = lastError,
     encrypt = encrypt,
+    folder = folder,
+    folderLabel = folderLabel,
 )
 
 // Sizes past Long.MAX_VALUE do not happen; clamp rather than wrap to a negative size.

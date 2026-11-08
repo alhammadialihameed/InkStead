@@ -14,6 +14,9 @@ enum class Transport {
 
     /** The iCloud container of Apple devices (M8). Never offered here; shown as "iCloud". */
     ICloud,
+
+    /** Folder sync over WebDAV or Nextcloud (SYN-19). */
+    WebDav,
 }
 
 /** Cloud storage a library can sync through (SYN-29), in the order the screens list them. */
@@ -82,6 +85,19 @@ interface LibraryTransports : LanServiceSink {
 
     /** Stops syncing through [provider] on this device. The folder in the cloud stays. */
     fun disableCloudSync(provider: CloudProvider) = Unit
+
+    /**
+     * Folder sync over WebDAV or Nextcloud (SYN-19), or signing in again with a new app
+     * password. Turns sync on when it was off, like [cloudAuthFinish]. Blocks on the network.
+     */
+    fun enableWebDavSync(url: String, user: String, password: String, deviceName: String, platform: String): SyncStatus =
+        throw UnsupportedOperationException("Sync over WebDAV is not available in this build.")
+
+    /** The WebDAV folder and user name this library syncs through, or null. */
+    fun webDavSyncAccount(): Pair<String, String>? = null
+
+    /** Stops folder sync over WebDAV on this device. The folder on the server stays. */
+    fun disableWebDavSync() = Unit
 }
 
 /** Pure helpers for LAN and cloud sync. */
@@ -114,7 +130,7 @@ object TransportText {
         Transport.GoogleDrive -> CloudProvider.GoogleDrive
         Transport.OneDrive -> CloudProvider.OneDrive
         Transport.Dropbox -> CloudProvider.Dropbox
-        Transport.Server, Transport.Lan, Transport.ICloud -> null
+        Transport.Server, Transport.Lan, Transport.ICloud, Transport.WebDav -> null
     }
 
     /** The active transports in a fixed order, without repeats. */
