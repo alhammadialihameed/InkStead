@@ -249,10 +249,7 @@ impl WordsOffer {
         }
     }
 
-    pub fn code(&self) -> &WordCode {
-        &self.code
-    }
-
+    #[cfg(test)]
     pub fn tries_left(&self) -> u8 {
         MAX_TRIES - self.opened
     }
