@@ -1241,7 +1241,7 @@ On a 60 Hz display each latency target may be 8 ms higher.
 4. The finger may land just before the pen or while the pen is already drawing. Landing mid-stroke switches the behavior from that point (for Fill, the whole stroke becomes a fill).
 5. The finger must stay still: if it moves more than 10 pt it becomes a normal gesture (scroll, zoom) and the stroke ends as it was.
 
-**Settings:** finger modifiers: **on**. Per tool, the second behavior can be changed or turned off in Settings → Pen and handwriting → Finger held: one switch for the feature, then one row per tool showing its second behavior; tapping a row lists what that tool can do, with Nothing last. Synced (`gestures.fingerModifier.<tool>`).
+**Settings:** finger modifiers: **on**. Per tool, the second behavior can be changed or turned off in Settings → Pen and handwriting → Finger held: one switch for the feature, then one row per tool showing its second behavior; tapping a row lists what that tool can do, with Nothing last. Synced: `gestures.fingerModifier` (the switch) and `gestures.fingerModifier.<tool>` for `highlighter` (fill, straight line), `pen` (straight line), `eraser` (the other eraser mode), `lasso` (add to, or take away from, the selection) and `shapes` (keep proportions, or grow from the center), each with Nothing as the last choice.
 
 **Edge cases:**
 - Palm: a palm never counts (PEN-04). A touch with a contact area above the palm threshold is ignored, also as a modifier.
@@ -1276,7 +1276,7 @@ On a 60 Hz display each latency target may be 8 ms higher.
 4. If the pen starts outside any shape, the fill is bounded by the lines it meets and by nothing else (it paints around shapes, as in "outside the cloud").
 5. After pen-up the fill becomes one object under the ink. It can be selected with the lasso, recolored, moved with its shape and erased like a stroke.
 
-**Settings:** brush width for fill: **12 mm** (follows the highlighter width). Gap closing: **2 mm**, 0 to 5 mm.
+**Settings:** brush width for fill: **12 mm** (follows the highlighter width). Gap closing: **2 mm**, 0 to 5 mm, synced as `pen.fillGapMm`.
 
 **Edge cases:**
 - Lines on another layer (PEN-20): only visible layers count as borders.
@@ -1286,12 +1286,12 @@ On a 60 Hz display each latency target may be 8 ms higher.
 - Very large pages and infinite canvas (PAG): only the area around the pen (the visible view plus a margin) is looked at.
 
 **Data:**
-- Fill object in `p-<ULID>.inkj`: `{ "type": "fill", "id": "f_01J…", "color": "#F2B8A8", "opacity": 0.6, "layer": "…", "paths": [[…]], "bbox": [...] }`. `paths` are closed outlines in points (with holes), drawn under the strokes of the same layer.
+- Fill object in the `objects` list of `p-<ULID>.inkj`: `{ "type": "fill", "id": "o-01J…", "color": "#F2B8A8", "opacity": 0.6, "layer": "…", "paths": [[…]], "bbox": [...] }` plus the base fields every object has (`z`, `x`, `y`, `w`, `h`, `rot`), so it is selected, moved and recolored like other objects. `paths` are closed outlines in points (with holes), drawn under the strokes and highlights of the same layer. See [ink-format.md](../formats/ink-format.md#objects).
 - `p-<ULID>.svg` contains the fill as a path, so the page stays readable without Inkstead.
 - Sync: part of the page CRDT, like a stroke.
 
 **Platform notes**
-- All three: the core does the work. It draws the nearby borders into a mask, floods from the pen's starting point, intersects that with the brush sweep, and traces the result back to outlines. Same input, same fill on every platform.
+- All three: the core does the work. It draws the nearby borders into a mask, closes gaps with thin bridges from line ends to the nearest other ink, floods from the pen's starting point, intersects that with the brush sweep, and traces the result back to outlines. Same input, same fill on every platform.
 - The apps only pass pen samples and draw the outlines the core returns (wet fill on the wet-ink layer, PEN-01).
 
 **Done when:**

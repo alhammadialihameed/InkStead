@@ -23,6 +23,7 @@
 pub mod audio;
 pub mod canvas;
 pub mod erase;
+pub mod fill;
 pub mod fragment;
 pub mod objects;
 pub mod pen;
@@ -1191,10 +1192,16 @@ impl PageEditor {
         objects: &'a [CanvasObject],
     ) -> Vec<svg::Drawable<'a>> {
         #[allow(clippy::type_complexity)]
-        let mut keyed: Vec<((String, String, bool, &'a str, &'a str), svg::Drawable<'a>)> =
+        // Rank within a layer: fills (PEN-32), then highlights, then the
+        // rest by `z`.
+        let mut keyed: Vec<((String, String, u8, &'a str, &'a str), svg::Drawable<'a>)> =
             Vec::with_capacity(views.len() + objects.len());
         for v in views {
-            let hl = !matches!(v.style.tool, Tool::Highlighter);
+            let hl = if matches!(v.style.tool, Tool::Highlighter) {
+                1
+            } else {
+                2
+            };
             keyed.push((
                 (
                     self.layer_order(&v.layer),
@@ -1212,7 +1219,7 @@ impl PageEditor {
                 (
                     self.layer_order(&layer),
                     layer.to_string(),
-                    true,
+                    if o.kind == ObjectKind::Fill { 0 } else { 2 },
                     o.z.as_str(),
                     o.id.as_str(),
                 ),

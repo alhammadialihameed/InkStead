@@ -174,9 +174,17 @@ impl Canvas {
         let _ = writeln!(self.ops, "/GS{key} gs");
     }
 
+    /// One or more rings; a `NaN, NaN` pair starts the next ring (fills).
     fn polygon(&mut self, flat: &[f32]) {
         let mut first = true;
         for c in flat.chunks_exact(2) {
+            if c[0].is_nan() || c[1].is_nan() {
+                if !first {
+                    self.ops.push_str("h ");
+                }
+                first = true;
+                continue;
+            }
             let _ = write!(
                 self.ops,
                 "{} {} {} ",
@@ -826,7 +834,7 @@ impl Ctx<'_> {
             o.h
         };
         c.ops.push_str("q\n");
-        if o.rot != 0.0 && o.kind != ObjectKind::Connector {
+        if o.rot != 0.0 && !matches!(o.kind, ObjectKind::Connector | ObjectKind::Fill) {
             let (cx, cy) = (o.x + o.w / 2.0, o.y + h / 2.0);
             let (s, k) = o.rot.to_radians().sin_cos();
             let _ = writeln!(
@@ -953,6 +961,10 @@ impl Ctx<'_> {
                 } else {
                     c.rect(o.x, o.y, o.w, h, None, Some("#E0E0E0FF"));
                 }
+            }
+            ObjectKind::Fill => {
+                let (rgb, opacity) = crate::ink::fill::paint_of(&m);
+                c.fill_polygon(&o.path, &rgb, opacity);
             }
             ObjectKind::Connector => {
                 if o.path.len() >= 6 {

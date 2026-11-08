@@ -71,6 +71,7 @@ impl SelectKinds {
             | ObjectKind::Link
             | ObjectKind::LinkCard => self.text,
             ObjectKind::Connector | ObjectKind::Frame => self.shapes,
+            ObjectKind::Fill => self.highlights,
         }
     }
 }
