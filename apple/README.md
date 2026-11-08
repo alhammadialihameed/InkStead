@@ -694,6 +694,20 @@ Not built: the system model and a local runtime (the core has neither yet), voic
 belongs to the voice notes part), turning action items into tasks beyond the `- [ ]` lines, and summarizing a
 PDF chapter from the reader (the core call takes a page range; the reader has no menu entry yet).
 
+## Release (TestFlight and the App Store)
+
+Settings live in a release env file outside the repository, `release.env` next to the checkout (or `INKSTEAD_RELEASE_ENV`): the team, the iCloud container and the public OAuth client ids. Passwords never go in it.
+
+```sh
+../core/scripts/build-apple.sh && scripts/link-core.sh
+scripts/archive-release.sh 2            # build number; exports to build/release/export
+scripts/archive-release.sh 2 --upload   # uploads to App Store Connect for TestFlight
+```
+
+Signing is automatic through the Apple account signed in to Xcode (`-allowProvisioningUpdates`), which
+creates the distribution certificate and profiles for `org.inkstead.app` and its widgets. Each upload
+needs a higher build number. The script keeps the dSYMs with `scripts/collect-symbols.sh`.
+
 ## Crash reports and symbols (M9, PLT-14)
 
 See [crash-reports.md](../docs/formats/crash-reports.md). `App/CrashReporting.swift` holds `CrashCenter` (start,

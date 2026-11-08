@@ -775,6 +775,21 @@ layout, pictures and charts of the original are not kept, so the original stays 
   originals and the dialog for the protected file; `word.pdf` opened in the PDF reader with
   its title, and search found "School" in a table cell.
 
+## Release (Google Play)
+
+Settings live in a release env file outside the repository, `release.env` next to the checkout (or `INKSTEAD_RELEASE_ENV`): the team, the iCloud container and the public OAuth client ids. Passwords never go in it. `INKSTEAD_UPLOAD_STORE_FILE` points at the upload keystore (PKCS12, alias `inkstead-upload`),
+and `INKSTEAD_UPLOAD_PASSWORD_REF` at its password in 1Password (an `op://` reference).
+
+```sh
+scripts/build-core.sh release
+scripts/bundle-release.sh 2      # versionCode; app/build/outputs/bundle/release/app-release.aab
+```
+
+The script reads the password with `op read` (1Password asks for Touch ID) into the build's environment
+only; Gradle's `upload` signing config takes it from `INKSTEAD_UPLOAD_STORE_PASSWORD`. Google Play signs
+the app with its own key (Play App Signing); the Google Drive client in the Play build is the one
+registered for that key's SHA-1. Each upload needs a higher versionCode.
+
 ## Crash reports and symbols (M9, PLT-14)
 
 See `docs/formats/crash-reports.md`. `crash/` holds `CrashCenter` (the handler, exit reasons, safe mode, the

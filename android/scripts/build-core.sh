@@ -53,11 +53,12 @@ cargo ndk --platform 29 -t arm64-v8a -t x86_64 -o "$jni_dir" \
   build ${cargo_profile[@]+"${cargo_profile[@]}"} -p inkstead-ffi ${features[@]+"${features[@]}"}
 
 # PDFium, loaded by the core at run time, goes next to libinkstead_ffi.so. cargo-ndk also
-# copies pdfium-render's own cdylib, which nothing loads.
+# copies the cdylibs of pdfium-render and onenote_parser, which nothing loads (the core links
+# both statically); left there they would add megabytes to the app.
 scripts/fetch-pdfium.sh android-arm64 android-x64
 for pair in arm64-v8a:android-arm64 x86_64:android-x64; do
   abi=${pair%%:*}
-  rm -f "$jni_dir/$abi"/libpdfium_render-*.so
+  rm -f "$jni_dir/$abi"/libpdfium_render-*.so "$jni_dir/$abi"/libonenote_parser-*.so
   cp "target/pdfium/${pair#*:}/lib/libpdfium.so" "$jni_dir/$abi/"
 done
 

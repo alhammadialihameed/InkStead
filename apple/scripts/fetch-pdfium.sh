@@ -40,7 +40,8 @@ done
 
 # One framework per platform; the simulator gets both architectures.
 make_framework() {
-  dir="$WORK/$1/PDFium.framework"
+  name="$1"
+  dir="$WORK/$name/PDFium.framework"
   mkdir -p "$dir"
   shift
   if [ "$#" -gt 1 ]; then
@@ -49,6 +50,14 @@ make_framework() {
     cp "$1" "$dir/PDFium"
   fi
   install_name_tool -id @rpath/PDFium.framework/PDFium "$dir/PDFium"
+  # The prebuilt dylibs say iOS 26.0 as their minimum (the SDK they were built with); App Store
+  # Connect refuses a framework whose minimum is above the app's. PDFium only links Foundation,
+  # CoreFoundation and CoreGraphics, so it is stamped with the app's minimum, 18.0.
+  case "$name" in
+    device) platform=ios ;;
+    *) platform=iossim ;;
+  esac
+  vtool -set-build-version "$platform" 18.0 26.0 -replace -output "$dir/PDFium" "$dir/PDFium"
   cat > "$dir/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

@@ -14,8 +14,8 @@ falls into three groups:
 
 - **Accounts and keys** (only the owner can do these): the Apple, Google, Dropbox, Microsoft, AppGallery and Play
   accounts and app ids are set up (8 November); left are the signed model list with `INKSTEAD_MODEL_MANIFEST_KEY` (speech, language,
-  embedding and speaker models), the GlitchTip server, the Inkstead Sync server with accounts and subscriptions,
-  and the privacy policy and store pages.
+  embedding and speaker models), a symbolicated report on the GlitchTip server (running in the EU since
+  8 November), the Inkstead Sync server with accounts and subscriptions, and the privacy policy and store pages.
 - **Real devices**: pen latency and the 1 second sync target, two tablets on one note, HarmonyOS on any device,
   phones, an e-ink tablet, a Mac, VoiceOver and TalkBack spoken through, crash reports and motion on devices.
 - **Code still to write before 1.0**: server storage (sync); the prototype settings the apps lack (Sync Plus).
@@ -422,7 +422,9 @@ Accounts and keys:
   `tools/models/` signs a list (a test list and test seed are there for trying downloads)
 - [ ] GlitchTip crash server in the EU (90 days, no IP addresses) and its DSN as `INKSTEAD_CRASH_DSN` in release builds;
   upload a release's symbols with `tools/symbols/upload.sh` and check that it symbolicates iPad, Android
-  (native and R8) and HarmonyOS reports by their `debug_meta` by itself
+  (native and R8) and HarmonyOS reports by their `debug_meta` by itself. The server runs on our own host in
+  Germany (8 November: 90 days, registration closed, the DSN in the local release settings); left is a release
+  build with the DSN and a symbolicated report from each app
 - [ ] Inkstead Sync server, accounts and subscriptions
 - [ ] Privacy policy, store pages, screenshots, F-Droid metadata
 
@@ -453,7 +455,11 @@ Steps:
 
 - [x] M7 (`main`) and M8/M9 on one branch (`m9/integration`)
 - [x] Open pull requests merged
-- [ ] Beta: TestFlight, Google Play internal testing, AppGallery
+- [ ] Beta: TestFlight, Google Play internal testing, AppGallery. The release scripts build all three
+  (`apple/scripts/archive-release.sh`, `android/scripts/bundle-release.sh`, `harmony/scripts/build-release.sh`),
+  and the first builds are up (8 November): iPad build 2 in TestFlight, Android 0.1.0 (1) on Play's internal
+  track, HarmonyOS 0.1.0 (1000001) in AppGallery for testing only. Left: testers on each, AppGallery's test
+  version, and a build with the crash DSN and the model key
 - [x] UI and UX on every platform checked against [design](design/README.md) and [motion](design/motion.md):
   the design half is done ([platform check](design/platform-check.md)): a short first run (welcome, where the
   notes live, sync or Later) on iPad, Android and HarmonyOS, one empty state with the spec's words, Settings in
