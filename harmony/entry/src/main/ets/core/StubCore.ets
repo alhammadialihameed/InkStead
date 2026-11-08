@@ -84,7 +84,9 @@ import {
   FillStroke,
   FingerModifiers,
   LiveMathPage,
-  MathSettings
+  MathSettings,
+  MathModelInfo,
+  MathRecognition
 } from 'libinkstead_ohos.so';
 import { closeTabsWhere, copyWorkspace, emptyWorkspace, normalizeWorkspace } from '../workspace/WorkspaceModel';
 import {
@@ -625,6 +627,11 @@ class StubFillStroke implements FillStroke {
 class StubPage implements InkPage, CanvasPage {
   prepareSelection(ids: string[], input: RecognizerInput, settings: RecognizeSettings): TextRecognition {
     throw new Error('Text recognition needs the Inkstead core.');
+  }
+
+  /** No math model without the core: "Math" falls back to Core Vision Kit. */
+  recognizeMathWithModel(ids: string[], settings: MathSettings): Promise<MathRecognition | null> {
+    return Promise.resolve(null);
   }
 
   prepareForSearch(input: RecognizerInput, settings: RecognizeSettings): TextRecognition | null {
@@ -4497,6 +4504,21 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   }
 
   speakerLabelsAvailable(): boolean {
+    return false;
+  }
+
+  mathModels(): MathModelInfo[] {
+    return [];
+  }
+
+  downloadMathModel(id: string, baseUrl: string | null): Promise<number> {
+    return Promise.reject(new Error('Math models need the Inkstead core.'));
+  }
+
+  deleteMathModel(id: string): void {
+  }
+
+  mathModelInstalled(): boolean {
     return false;
   }
 

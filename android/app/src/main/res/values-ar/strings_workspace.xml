@@ -19,6 +19,7 @@
     <string name="ws_beside">معروضة بجانبها</string>
     <string name="ws_floating">عائمة</string>
     <string name="ws_drag">اسحب</string>
+    <string name="ws_drag_image">اسحب الصورة</string>
     <string name="ws_drop_failed">تعذّرت إضافة ما أفلتّه.</string>
     <!-- The file name of a lasso selection dropped on a note. -->
     <string name="ws_drop_handwriting_name">خط اليد</string>

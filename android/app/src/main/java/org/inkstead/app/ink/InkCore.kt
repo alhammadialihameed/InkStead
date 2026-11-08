@@ -103,6 +103,12 @@ interface InkCore {
     fun markdownSpans(text: String): List<MdSpan>
 
     /**
+     * The image embedded at [offset] (UTF-16) of a note's text, for dragging the image out of the
+     * note (M9). The core's rule with the bindings; this stand-in without them.
+     */
+    fun imageEmbedAt(text: String, offset: Int): ImageEmbed? = NoteImages.embedAt(text, offset)
+
+    /**
      * The reading view body (no `<html>` wrapper). Wikilinks become `inkstead://open?path=...`
      * (or `?create=Name`, class "unresolved"), tags `inkstead://tag/a/b`, images `file://` URLs.
      */

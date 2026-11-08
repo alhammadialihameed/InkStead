@@ -539,7 +539,7 @@ Settings (separate screen or window)
 1. Choose **Open side by side** from the context menu, drag a tab to the edge, or press ⌘\ (opens quick open for the second note).
 2. The window splits into two panes with a movable divider. Default 50/50, with snap points at 33, 50 and 67%.
 3. Each pane has its own toolbar and tabs. The active pane gets a 2 pt colored border (and a label for the screen reader).
-4. Dragging between panes works: a lasso selection, a piece of text, an excerpt from a PDF (with source link, see 04).
+4. Dragging between panes works: a lasso selection, a piece of text, an excerpt from a PDF (with source link, see 04), and an image embedded in a note. The image goes as the image file itself, so it also drops into other apps: on iPad drag the embed (`![[photo.png]]`) like any text; on Android and HarmonyOS hold the "Drag image" chip that the formatting bar shows while the caret is on an image embed. A notebook page makes the dropped image an image object; another note embeds a copy next to itself.
 5. Swap panes with the button on the divider. Close a pane by dragging the divider to the edge or with its ×.
 6. A **Top and bottom** option replaces side by side (useful on a tablet in portrait).
 7. A **Scroll together** option for two versions of the same document (say, original and translation).

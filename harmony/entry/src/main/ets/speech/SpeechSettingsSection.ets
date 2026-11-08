@@ -5,7 +5,7 @@ import { i18n } from '@kit.LocalizationKit';
 import { connection } from '@kit.NetworkKit';
 import { promptAction } from '@kit.ArkUI';
 import { hidebug } from '@kit.PerformanceAnalysisKit';
-import { InkLibrary, ModelDownload, SpeakerModel, SpeechModel, SpeechModelTier } from 'libinkstead_ohos.so';
+import { InkLibrary, MathModelInfo, ModelDownload, SpeakerModel, SpeechModel, SpeechModelTier } from 'libinkstead_ohos.so';
 import { formatSize } from '../common/Format';
 import { AppSettings } from '../common/AppSettings';
 import { appLibrary, errorText } from '../core/CoreBridge';
@@ -62,6 +62,7 @@ export struct SpeechSettingsSection {
   @State epoch: number = 0;
   @State models: SpeechModel[] = [];
   @State speakerModels: SpeakerModel[] = [];
+  @State mathModels: MathModelInfo[] = [];
   @State downloading: string = '';
   @State progress: number = 0;
   private lib: InkLibrary | undefined = undefined;
@@ -184,6 +185,31 @@ export struct SpeechSettingsSection {
         .borderRadius(Radius.l)
         .backgroundColor(this.c().surfaceRaised)
         Text($r('app.string.speech_speakers_footer'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2 })
+
+        // AUD-18: the math model that reads handwritten formulas on this tablet.
+        this.groupTitle($r('app.string.speech_settings_math'))
+        Column() {
+          ForEach(this.mathModels, (m: MathModelInfo, i: number) => {
+            if (i > 0) {
+              Divider().color(this.c().outline)
+            }
+            this.mathRow(m)
+          }, (m: MathModelInfo) => `${m.id}:${m.installed}:${this.downloading === m.id}`)
+          if (this.mathModels.length === 0) {
+            Text($r('app.string.speech_math_none'))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+              .width('100%')
+              .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
+          }
+        }
+        .width('100%')
+        .borderRadius(Radius.l)
+        .backgroundColor(this.c().surfaceRaised)
+        Text($r('app.string.speech_math_footer'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2 })
@@ -348,6 +374,85 @@ export struct SpeechSettingsSection {
     .padding({ left: Spacing.s4, right: Spacing.s2, top: Spacing.s2, bottom: Spacing.s2 })
   }
 
+  @Builder
+  mathRow(m: MathModelInfo) {
+    Row({ space: Spacing.s3 }) {
+      Column({ space: 2 }) {
+        Text($r('app.string.speech_math_model'))
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurface)
+        Text(this.speakerDetail(m))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+        if (this.downloading === m.id) {
+          Progress({ value: this.progress, total: 100, type: ProgressType.Linear })
+            .color(this.c().accent)
+            .width('100%')
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      if (this.downloading === m.id) {
+        Button($r('app.string.speech_stop'))
+          .backgroundColor(Color.Transparent)
+          .fontColor(this.c().onSurface)
+          .onClick(() => this.lib?.stopSpeechModelDownload(m.id))
+      } else if (m.installed) {
+        Button($r('app.string.speech_delete'))
+          .backgroundColor(Color.Transparent)
+          .fontColor(this.c().danger)
+          .onClick(() => this.removeMath(m))
+      } else {
+        Button($r('app.string.speech_download'))
+          .backgroundColor(Color.Transparent)
+          .fontColor(this.c().accent)
+          .enabled(m.available && this.downloading.length === 0)
+          .onClick(() => this.downloadMath(m))
+          .id('mathDownload')
+      }
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding({ left: Spacing.s4, right: Spacing.s2, top: Spacing.s2, bottom: Spacing.s2 })
+  }
+
+  private async downloadMath(m: MathModelInfo): Promise<void> {
+    const lib = this.lib;
+    if (lib === undefined || typeof lib.downloadMathModel !== 'function') {
+      return;
+    }
+    if (this.boolOf(SpeechKeys.WIFI_ONLY, true, this.epoch) && await this.metered()) {
+      promptAction.showToast({ message: $r('app.string.speech_wifi_needed'), duration: Motion.toastHold });
+      return;
+    }
+    this.downloading = m.id;
+    this.progress = 0;
+    this.timer = setInterval(() => {
+      const d: ModelDownload | null = lib.speechModelDownload(m.id);
+      if (d !== null && d.total > 0) {
+        this.progress = Math.round(d.bytes * 100 / d.total);
+      }
+    }, 500);
+    try {
+      await lib.downloadMathModel(m.id, null);
+    } catch (e) {
+      promptAction.showToast({ message: await this.downloadFailure(lib, e), duration: Motion.toastHold });
+    } finally {
+      this.stopPolling();
+      this.downloading = '';
+      this.loadModels();
+    }
+  }
+
+  private removeMath(m: MathModelInfo): void {
+    try {
+      this.lib?.deleteMathModel(m.id);
+    } catch (e) {
+      promptAction.showToast({ message: errorText(e), duration: Motion.toastHold });
+    }
+    this.loadModels();
+  }
+
   private speakerInstalled(): boolean {
     return this.speakerModels.some((m: SpeakerModel) => m.installed);
   }
@@ -356,7 +461,7 @@ export struct SpeechSettingsSection {
     return this.speakerInstalled() && this.boolOf(SpeechKeys.SPEAKERS, false, epoch);
   }
 
-  private speakerDetail(m: SpeakerModel): string {
+  private speakerDetail(m: SpeakerModel | MathModelInfo): string {
     const parts: string[] = [m.id];
     if (m.downloadBytes > 0) {
       parts.push(formatSize(m.downloadBytes, AppSettings.localeTag()));
@@ -472,6 +577,11 @@ export struct SpeechSettingsSection {
       this.speakerModels = typeof lib.speakerModels === 'function' ? lib.speakerModels() : [];
     } catch (e) {
       this.speakerModels = [];
+    }
+    try {
+      this.mathModels = typeof lib.mathModels === 'function' ? lib.mathModels() : [];
+    } catch (e) {
+      this.mathModels = [];
     }
     this.epoch++;
   }

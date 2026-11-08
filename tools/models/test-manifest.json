@@ -1,0 +1,17 @@
+{
+  "format": "inkstead-model-manifest/1",
+  "version": 1,
+  "published": "2026-11-08",
+  "models": [
+    {
+      "id": "pix2text-mfr-1.5",
+      "kind": "math",
+      "version": "1.5",
+      "file": "pix2text-mfr-1.5.zip",
+      "size": 119660076,
+      "sha256": "ecac95288fd8e7a9c0a6d35a75c2e026788add839eccd92bb23e5c24903ddf26",
+      "license": "MIT",
+      "urls": ["http://localhost:8000/pix2text-mfr-1.5.zip"]
+    }
+  ]
+}

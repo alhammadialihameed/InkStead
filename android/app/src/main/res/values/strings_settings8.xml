@@ -103,4 +103,16 @@
         <item quantity="one">%d library</item>
         <item quantity="other">%d libraries</item>
     </plurals>
+    <!-- PEN-03: the pressure curve -->
+    <string name="settings_pressure">Pressure</string>
+    <string name="settings_pressure_curve">Pressure curve</string>
+    <string name="pressure_light">Light</string>
+    <string name="pressure_default">Default</string>
+    <string name="pressure_firm">Firm</string>
+    <string name="pressure_light_detail">A light touch already gives a full line</string>
+    <string name="pressure_default_detail">The line follows the pen as it measures</string>
+    <string name="pressure_firm_detail">Press harder for a thick line</string>
+    <string name="settings_pressure_footer">Changes new strokes only. Every device shows them as you wrote them.</string>
+    <string name="settings_pressure_now">Pressure now: %1$s</string>
+    <string name="syn_pressure">pressure, light, firm, sensitivity, curve</string>
 </resources>

@@ -56,6 +56,7 @@ import org.inkstead.core.cloudAuthStartForJoin as ffiCloudAuthStartForJoin
 import org.inkstead.core.coreVersion as ffiCoreVersion
 import org.inkstead.core.markdownHtml as ffiMarkdownHtml
 import org.inkstead.core.markdownSpans as ffiMarkdownSpans
+import org.inkstead.core.imageEmbedAt as ffiImageEmbedAt
 import org.inkstead.core.newDeviceId as ffiNewDeviceId
 import org.inkstead.core.noteProperties as ffiNoteProperties
 import org.inkstead.core.openLibrary as ffiOpenLibrary
@@ -173,6 +174,9 @@ object NativeCore : InkCore {
     override fun builtinTemplates(): List<String> = ffiBuiltinTemplates()
 
     override fun markdownSpans(text: String): List<MdSpan> = ffiMarkdownSpans(text).map { it.toApp() }
+
+    override fun imageEmbedAt(text: String, offset: Int): org.inkstead.app.ink.ImageEmbed? =
+        ffiImageEmbedAt(text, offset.coerceAtLeast(0).toUInt())?.let { org.inkstead.app.ink.ImageEmbed(it.target, it.start.toInt(), it.end.toInt()) }
 
     override fun markdownHtml(text: String, notePath: String): String = ffiMarkdownHtml(text, notePath)
 

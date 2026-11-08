@@ -54,6 +54,7 @@ import { coreCrates } from './SettingsParts';
 import { afterLabel, AppLockScreen } from '../encryption/AppLockView';
 import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
 import { WritingHand } from '../common/Onboarding';
+import { PenPressure, PRESSURE_CHOICES, PressureCurveChoice } from '../common/PenPressure';
 import { StartupChoice, TapAction } from '../common/SettingsChoices';
 import { inkSheet } from '../design/SheetStyle';
 import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, thirdParties, ThemeCards } from './SettingsParts';
@@ -179,6 +180,7 @@ export struct SettingsView {
   @State finger: string = DeviceSettings.fingerDrawing();
   // Flow 11.
   @State hand: WritingHand = DeviceSettings.writingHand();
+  @StorageProp('inkstead.pressureCurve') pressureCurve: string = PenPressure.choice() ?? 'custom';
   @State tipsOn: boolean = DeviceSettings.tips.on();
   @State twoTap: string = AppSettings.twoFingerTap();
   @State threeTap: string = AppSettings.threeFingerTap();
@@ -1007,6 +1009,26 @@ export struct SettingsView {
     .borderRadius(Radius.l)
     .backgroundColor(this.groupBackground('writingHand'))
     .id('writingHand')
+    // PEN-03 (flow 8): the pressure curve, under the hand as in the prototype.
+    SettingsSectionHeader({ title: $r('app.string.settings_pressure'), scope: 'device' })
+    Column({ space: Spacing.s2 }) {
+      Row({ space: Spacing.s3 }) {
+        ForEach(PRESSURE_CHOICES, (c: PressureCurveChoice) => {
+          this.pressureCard(c)
+        }, (c: PressureCurveChoice) => c)
+      }
+      .width('100%')
+      .direction(Direction.Ltr)
+      Text($r('app.string.settings_pressure_footer'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+    }
+    .width('100%')
+    .padding(Spacing.s3)
+    .borderRadius(Radius.l)
+    .backgroundColor(this.groupBackground('pressure'))
+    .id('pressure')
     SettingsSectionHeader({ title: $r('app.string.settings_pen_and_touch') })
     Column() {
       this.segmentRow($r('app.string.settings_draw_finger'), FINGER, this.finger, 'finger', 'device')
@@ -1030,7 +1052,9 @@ export struct SettingsView {
             .fontSize(TypeSize.body)
             .fontWeight(FontWeights.callout)
             .fontColor(this.c().onSurface)
-          Text($r('app.string.settings_pen_test_detail'))
+          Text(this.resText($r('app.string.settings_pen_test_detail')) + ' ' +
+            this.resText($r('app.string.settings_pressure_now')).replace('%s',
+              this.resText(this.pressureTitle(this.pressureCurve === 'custom' ? 'default' : this.pressureCurve as PressureCurveChoice))))
             .fontSize(TypeSize.footnote)
             .fontColor(this.c().onSurfaceMuted)
         }
@@ -1538,6 +1562,74 @@ export struct SettingsView {
       .padding({ left: Spacing.s4, right: Spacing.s4 })
       .onClick(action)
       .id(id)
+  }
+
+  private pressureTitle(c: PressureCurveChoice): Resource {
+    return c === 'light' ? $r('app.string.pressure_light') : c === 'firm' ? $r('app.string.pressure_firm') :
+      $r('app.string.pressure_default');
+  }
+
+  private pressureDetail(c: PressureCurveChoice): Resource {
+    return c === 'light' ? $r('app.string.pressure_light_detail') : c === 'firm' ?
+      $r('app.string.pressure_firm_detail') : $r('app.string.pressure_default_detail');
+  }
+
+  /** The curve as path commands in a 64 × 60 box, (0, 0) bottom left to (1, 1) top right. */
+  private pressurePath(c: PressureCurveChoice): string {
+    const t = PenPressure.tableFor(c);
+    const inset = 6;
+    const w = vp2px(64 - 2 * inset);
+    const h = vp2px(60 - 2 * inset);
+    let d = '';
+    t.forEach((v: number, i: number) => {
+      const x = vp2px(inset) + w * i / (t.length - 1);
+      const y = vp2px(inset) + h * (1 - v);
+      d += (i === 0 ? 'M' : ' L') + x.toFixed(1) + ' ' + y.toFixed(1);
+    });
+    return d;
+  }
+
+  /** Settings › Pen and handwriting › Pressure: one card per curve with the curve drawn (PEN-03). */
+  @Builder
+  pressureCard(c: PressureCurveChoice) {
+    Column({ space: Spacing.s2 }) {
+      Stack() {
+        Path()
+          .width(64)
+          .height(60)
+          .commands(`M${vp2px(6)} ${vp2px(6)} L${vp2px(6)} ${vp2px(54)} L${vp2px(58)} ${vp2px(54)}`)
+          .fill(Color.Transparent)
+          .stroke(this.c().outline)
+          .strokeWidth(1.2)
+        Path()
+          .width(64)
+          .height(60)
+          .commands(this.pressurePath(c))
+          .fill(Color.Transparent)
+          .stroke(this.pressureCurve === c ? this.c().accent : this.c().onSurfaceMuted)
+          .strokeWidth(2.4)
+          .strokeLineCap(LineCapStyle.Round)
+          .strokeLineJoin(LineJoinStyle.Round)
+      }
+      .width(64)
+      .height(60)
+      .accessibilityLevel('no')
+      Text(this.pressureTitle(c))
+        .fontSize(TypeSize.callout)
+        .fontWeight(this.pressureCurve === c ? FontWeights.headline : FontWeights.callout)
+        .fontColor(this.pressureCurve === c ? this.c().onAccentContainer : this.c().onSurface)
+    }
+    .layoutWeight(1)
+    .padding(Spacing.s3)
+    .borderRadius(Radius.m)
+    .border({ width: this.pressureCurve === c ? 2 : 1, color: this.pressureCurve === c ? this.c().accent : this.c().outline })
+    .backgroundColor(this.pressureCurve === c ? this.c().accentContainer : this.c().surface)
+    .direction(Direction.Auto)
+    .accessibilityGroup(true)
+    .accessibilitySelected(this.pressureCurve === c)
+    .accessibilityDescription(this.pressureDetail(c))
+    .onClick(() => PenPressure.set(c))
+    .id('pressure-' + c)
   }
 
   /** Settings › Pen and handwriting › Writing hand: one card per hand (flow 11). */

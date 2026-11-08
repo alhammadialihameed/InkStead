@@ -95,7 +95,7 @@ import { HistoryApi } from '../history/HistoryLogic';
 import { CollabCenter } from '../collab/CollabCenter';
 import { lineAt } from '../collab/CollabModel';
 import { fragmentSvg } from '../canvas/CanvasBridge';
-import { copyDropped, DropContent, readDrop, svgToPng } from '../workspace/PaneDrop';
+import { copyDropped, DropContent, imageDragData, readDrop, svgToPng } from '../workspace/PaneDrop';
 import { PeerAvatars } from '../collab/PeerAvatars';
 import { Box, caretBox, caretRectInVp, caretsOf, LayoutOrigin, marksKey, marksOf, originFrom, originWithoutScroll,
   paintMarks, PEER_CARETS_API, PeerCaret, PeerMark } from './PeerCarets';
@@ -107,6 +107,7 @@ import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { parseDate, statusColors } from '../knowledge/Flow3Logic';
 import { cleanTag, cycleStatus, PropChip, propertyChips, withTag } from './PropertyLine';
 import { LineChip } from './LiveBlocks';
+import { imageEmbedAt } from './NoteImages';
 
 const RESTYLE_DELAY_MS = 150;
 /** AppStorage key: the next note opened shows its graph (set when opened from the graph). */
@@ -279,6 +280,8 @@ export struct MarkdownEditor {
   // M6: rich blocks, templates, tasks, slides and handwriting blocks.
   @State caretInCode: boolean = false;
   @State caretTask: boolean = false;
+  /** M9: the file of the image embedded at the caret, to drag out of the note; '' when none. */
+  @State caretImage: string = '';
   /** The level of the heading on the caret's line, 0 when it is no heading. */
   @State headingLevel: number = 0;
   @State dateHint: string = '';
@@ -968,6 +971,10 @@ export struct MarkdownEditor {
           this.iconButton(KIcons.quote, $r('app.string.fmt_quote'), 'fmt-quote', () => this.format('quote'), false)
           this.barDivider()
           this.knowledgeButtons()
+          if (this.caretImage.length > 0) {
+            this.barDivider()
+            this.imageDragGrip()
+          }
         }
         .padding(edges(Spacing.s2, Spacing.s2, 6, 6))
       }
@@ -983,6 +990,36 @@ export struct MarkdownEditor {
     .width('100%')
     .justifyContent(FlexAlign.Center)
     .padding(edges(Spacing.s3, Spacing.s3, Spacing.s2, Spacing.s2))
+  }
+
+  /**
+   * M9: hold and drag to take the image embedded at the caret out of the note, to another app or
+   * the other side of a split view (a page makes it an image object, a note embeds a copy).
+   */
+  @Builder
+  imageDragGrip() {
+    Row({ space: 4 }) {
+      Text('⠿')
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onAccentContainer)
+      Text($r('app.string.ws_drag_image'))
+        .fontSize(TypeSize.footnote)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onAccentContainer)
+    }
+    .height(Size.hitTarget)
+    .padding(edges(Spacing.s2, Spacing.s2, 0, 0))
+    .borderRadius(11)
+    .backgroundColor(this.c().accentContainer)
+    .accessibilityGroup(true)
+    .id('fmt-dragImage')
+    .onDragStart((event: DragEvent): DragItemInfo => {
+      const data = imageDragData(this.caretImage, getContext(this).cacheDir);
+      if (data !== undefined) {
+        event.setData(data);
+      }
+      return { extraInfo: 'image' };
+    })
   }
 
   /** A text button of the bar: 40 high with 11 corners, on the accent container while it applies. */
@@ -1588,6 +1625,20 @@ export struct MarkdownEditor {
     }, REFOLD_DELAY_MS);
   }
 
+  /** The library file of the image embedded at `caret`, or '' (M9). */
+  private imageFileAt(text: string, caret: number): string {
+    const embed = imageEmbedAt(text, caret);
+    if (embed === undefined || libraryRootPath().length === 0) {
+      return '';
+    }
+    try {
+      const resolved = appLibrary(getContext(this)).resolveLink(embed.target, this.session.path);
+      return resolved ? `${libraryRootPath()}/${resolved}` : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
   /** Which caret-dependent buttons the format bar shows. */
   private updateCaretState(caret: number): void {
     const text = this.session.text;
@@ -1595,6 +1646,7 @@ export struct MarkdownEditor {
     const b = lineBounds(text, caret);
     this.caretTask = parseTaskLine(text.substring(b[0], b[1])) !== undefined;
     this.headingLevel = headingLevelOf(text.substring(b[0], b[1]));
+    this.caretImage = this.imageFileAt(text, caret);
     if (this.pendingDate !== undefined && lineOfOffset(text, caret) !== this.pendingDateLine) {
       this.pendingDate = undefined;
       this.dateHint = '';

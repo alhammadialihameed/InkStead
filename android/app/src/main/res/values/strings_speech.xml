@@ -176,4 +176,9 @@
     <string name="voice_waiting_body">The audio is saved. Download a model once and every note is transcribed offline.</string>
     <string name="voice_not_transcribed">Not transcribed yet</string>
     <string name="voice_accurate">Accurate</string>
+    <!-- AUD-18: the on-device math model -->
+    <string name="speech_settings_math">Handwritten math</string>
+    <string name="speech_math_model">Math model</string>
+    <string name="speech_math_none">No math model is in the model list yet.</string>
+    <string name="speech_math_footer">Reads a lassoed formula as LaTeX on this device, fractions and roots included. Without it, Math reads the handwriting as text first.</string>
 </resources>

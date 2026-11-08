@@ -103,6 +103,7 @@ pub use history::{DiffKind, DiffSpan, NoteVersion, PageVersion, VersionReason};
 pub use ids::{DeviceId, ItemId, LayerId, NotebookId, ObjectId, PageId, StrokeId};
 pub use index::api::{IndexStatus, LinkRef, SearchHit, TagCount};
 pub use ink::inkj::InkjFile;
+pub use ink::pressure::{PRESSURE_CURVE_KEY, PressureCurve};
 pub use ink::{
     Brush, Color, InkPoint, LineStyle, NewStroke, Orientation, PaperSize, Stroke, StrokeStyle, Tool,
 };

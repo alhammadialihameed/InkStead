@@ -44,6 +44,7 @@ import org.inkstead.app.ink.InkPoint
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ink.PenDefaults
+import org.inkstead.app.ink.PenPressure
 import org.inkstead.app.ink.StrokeInput
 import org.inkstead.app.ink.StrokeView
 import org.inkstead.app.ink.Templates
@@ -1115,8 +1116,8 @@ class InkSurfaceView(
             StrokeInput.UNKNOWN to StrokeInput.UNKNOWN
         }
         // Fingers and pens without a real pressure axis report unknown pressure, so the core
-        // simulates it from speed (PEN-03).
-        val p = if (stylus && hasPressure(e)) pressure.coerceIn(0f, 1f) else StrokeInput.UNKNOWN
+        // simulates it from speed (PEN-03). A real pressure goes through this device's curve.
+        val p = if (stylus && hasPressure(e)) PenPressure.map(pressure.coerceIn(0f, 1f)) else StrokeInput.UNKNOWN
         input.add(pageX(sx), pageY(sy), p, altitude, azimuth, time)
     }
 

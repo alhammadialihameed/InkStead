@@ -11,6 +11,7 @@ struct SpeechSettingsView: View {
     @Environment(\.inkColors) private var colors
     @State private var models: [InkSpeechModel] = []
     @State private var speakerModels: [InkSpeakerModel] = []
+    @State private var mathModels: [InkSpeakerModel] = []
     @State private var downloads: [String: InkModelDownload] = [:]
     @State private var deleting: InkSpeechModel?
     @State private var message: String?
@@ -67,6 +68,7 @@ struct SpeechSettingsView: View {
             modelSection
 
             speakerSection
+            mathSection
 
             Section {
                 Toggle(isOn: $settings.wifiOnly) { Text(speech: "Download models on Wi-Fi only") }
@@ -140,6 +142,83 @@ struct SpeechSettingsView: View {
         } footer: {
             Text(speech: "Labels such as Speaker 1 and Speaker 2, which you can rename in the transcript. Works best with two to four speakers. Runs on this device; voices are not stored.")
         }
+    }
+
+    // MARK: Math
+
+    /// AUD-18: the math model that reads handwritten formulas on this device.
+    private var mathSection: some View {
+        Section {
+            ForEach(mathModels) { model in
+                mathRow(model)
+            }
+            if mathModels.isEmpty {
+                Text(speech: "No math model is in the model list yet.")
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+        } header: {
+            Text(speech: "Handwritten math")
+        } footer: {
+            Text(speech: "Reads a lassoed formula as LaTeX on this device, fractions and roots included. Without it, Math reads the handwriting as text first.")
+        }
+    }
+
+    private func mathRow(_ model: InkSpeakerModel) -> some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(speech: "Math model").foregroundStyle(colors.onSurface)
+                Text(verbatim: speakerDetail(model))
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                if let download = downloads[model.id] {
+                    ProgressView(value: Double(download.bytes), total: Double(max(download.total, 1)))
+                }
+            }
+            Spacer(minLength: 0)
+            if downloads[model.id] != nil {
+                Button(SpeechL10n.tr("Stop")) { library?.stopSpeechModelDownload(id: model.id) }
+                    .buttonStyle(.borderless)
+            } else if model.installed {
+                Button(role: .destructive) { deleteMath(model) } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text(speech: "Delete model"))
+            } else {
+                Button(SpeechL10n.tr("Download")) { downloadMath(model) }
+                    .buttonStyle(.borderless)
+                    .disabled(!model.available)
+                    .accessibilityIdentifier("speech.mathDownload")
+            }
+        }
+    }
+
+    private func downloadMath(_ model: InkSpeakerModel) {
+        guard let library, downloads[model.id] == nil else { return }
+        Task {
+            if settings.wifiOnly, await Self.isExpensiveNetwork() {
+                message = SpeechL10n.tr("Connect to Wi-Fi to download a model, or turn off “Download models on Wi-Fi only”.")
+                return
+            }
+            downloads[model.id] = InkModelDownload(id: model.id, bytes: 0, total: model.downloadBytes, state: .downloading, message: "")
+            let result = await Task.detached(priority: .utility) {
+                Result(catching: { try library.downloadMathModel(id: model.id, baseURL: nil) })
+            }.value
+            downloads[model.id] = nil
+            if case .failure(let error) = result { message = await Self.downloadFailure(error, library: library) }
+            mathModels = library.mathModels()
+        }
+    }
+
+    private func deleteMath(_ model: InkSpeakerModel) {
+        guard let library else { return }
+        do {
+            try library.deleteMathModel(id: model.id)
+        } catch {
+            message = error.userMessage
+        }
+        mathModels = library.mathModels()
     }
 
     private func speakerRow(_ model: InkSpeakerModel) -> some View {
@@ -307,6 +386,7 @@ struct SpeechSettingsView: View {
         }
         models = library.speechModels(ramMb: ram)
         speakerModels = library.speakerModels()
+        mathModels = library.mathModels()
     }
 
     private func choose(_ id: String, model: InkSpeechModel?) {

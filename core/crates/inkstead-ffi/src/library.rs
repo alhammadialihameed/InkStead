@@ -315,6 +315,33 @@ pub struct MdSpan {
 
 /// Style ranges for the source and live preview editors, sorted by start.
 /// Fast enough to call on every edit (well under 5 ms for 100 KB).
+/// An image embedded in a note (`![[photo.png]]`, `![alt](photo.png)`);
+/// `start` and `end` in UTF-16 code units around the whole embed.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ImageEmbed {
+    /// The link target as written, for `resolve_link`.
+    pub target: String,
+    pub start: u32,
+    pub end: u32,
+}
+
+/// The image embed the caret at `offset` (UTF-16) is on, for dragging the
+/// image out of the note (M9).
+#[uniffi::export]
+pub fn image_embed_at(text: String, offset: u32) -> Option<ImageEmbed> {
+    core::markdown::embeds::image_embed_at(&text, offset).map(|e| ImageEmbed {
+        target: e.target,
+        start: e.start,
+        end: e.end,
+    })
+}
+
+/// The MIME type of an image file by its name (`image/png`), or `None`.
+#[uniffi::export]
+pub fn image_mime_type(name: String) -> Option<String> {
+    core::markdown::embeds::image_mime_type(&name).map(str::to_owned)
+}
+
 #[uniffi::export]
 pub fn markdown_spans(text: String) -> Vec<MdSpan> {
     core::markdown_spans(&text)

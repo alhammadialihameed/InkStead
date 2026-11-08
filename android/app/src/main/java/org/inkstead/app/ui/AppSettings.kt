@@ -12,6 +12,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.os.LocaleListCompat
 import org.inkstead.app.display.DisplaySettings
 import org.inkstead.app.document.DarkPages
+import org.inkstead.app.ink.PenPressure
+import org.inkstead.app.ink.PressureCurveChoice
 import org.inkstead.app.library.FolderView
 import org.inkstead.app.library.NoteView
 import org.inkstead.app.library.SyncedSettings
@@ -234,6 +236,19 @@ class AppSettings(private val prefs: SharedPreferences?) {
     }
 
     /**
+     * Settings › Pen and handwriting › Pressure (PEN-03): `light`, `default`, `firm` or a custom
+     * curve as the core stores it. This device only; the canvas reads it through [PenPressure].
+     */
+    var pressureCurve: String by mutableStateOf(read(PenPressure.KEY) ?: PressureCurveChoice.Default.stored)
+        private set
+
+    fun updatePressureCurve(choice: PressureCurveChoice) {
+        pressureCurve = choice.stored
+        write(PenPressure.KEY, choice.stored)
+        PenPressure.use(choice.stored)
+    }
+
+    /**
      * Settings › Pen and handwriting › Writing hand (UI-06, flow 11): what opens beside the page
      * moves away from the hand. Null is not set, which counts as right. This device only.
      */
@@ -400,6 +415,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
             SettingsGroup.Pen -> {
                 updateFingerDrawing(FingerDrawing.Automatic)
                 updatePalm(PalmSensitivity.Normal)
+                updatePressureCurve(PressureCurveChoice.Default)
                 updateWritingHand(null)
             }
             SettingsGroup.Toolbar -> display.resetToolbar()
@@ -524,8 +540,11 @@ class AppSettings(private val prefs: SharedPreferences?) {
             context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_SAMPLE, folder).apply()
         }
 
+        /** The app's settings; the canvas starts with the stored pressure curve (PEN-03). */
         fun forApp(context: Context) =
-            AppSettings(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
+            AppSettings(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)).also {
+                PenPressure.use(it.pressureCurve)
+            }
 
         /** For previews and UI tests: nothing is stored. */
         fun inMemory() = AppSettings(null)

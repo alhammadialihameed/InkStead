@@ -1185,6 +1185,23 @@
         }
       }
     },
+    "A light touch already gives a full line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licht aanraken geeft al een volle lijn"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لمسة خفيفة تعطي خطًا كاملًا"
+          }
+        }
+      }
+    },
     "A4" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2566,6 +2583,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تنتقل التغييرات مشفّرة من جهاز إلى جهاز مباشرة. لا يُخزَّن شيء في أي مكان آخر."
+          }
+        }
+      }
+    },
+    "Changes new strokes only. Every device shows them as you wrote them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geldt alleen voor nieuwe streken. Elk apparaat toont ze zoals je ze schreef."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يغيّر الخطوط الجديدة فقط، ويعرضها كل جهاز كما كتبتها."
           }
         }
       }
@@ -9968,6 +10002,143 @@
         }
       }
     },
+    "Press harder for a thick line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Druk harder voor een dikke lijn"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط أقوى لخط أعرض"
+          }
+        }
+      }
+    },
+    "Pressure curve" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drukcurve"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "منحنى الضغط"
+          }
+        }
+      }
+    },
+    "Pressure now: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Druk nu: %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الضغط الآن: %@"
+          }
+        }
+      }
+    },
+    "pressure, light, firm, sensitivity, curve" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "druk, licht, stevig, gevoeligheid, curve"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ضغط، خفيف، قوي، حساسية، منحنى"
+          }
+        }
+      }
+    },
+    "pressure.default" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standaard"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتراضي"
+          }
+        }
+      }
+    },
+    "pressure.firm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firm"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stevig"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قوي"
+          }
+        }
+      }
+    },
+    "pressure.light" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licht"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خفيف"
+          }
+        }
+      }
+    },
     "Previous page" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12640,6 +12811,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "كلمة المرور هذه غير صحيحة"
+          }
+        }
+      }
+    },
+    "The line follows the pen as it measures" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De lijn volgt de pen zoals die meet"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتبع الخط القلم كما يقيس"
           }
         }
       }

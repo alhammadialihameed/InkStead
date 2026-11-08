@@ -19,6 +19,7 @@
     <string name="ws_beside">Ernaast getoond</string>
     <string name="ws_floating">Zwevend</string>
     <string name="ws_drag">Slepen</string>
+    <string name="ws_drag_image">Afbeelding slepen</string>
     <string name="ws_drop_failed">Wat je hebt neergezet, kon niet worden toegevoegd.</string>
     <!-- The file name of a lasso selection dropped on a note. -->
     <string name="ws_drop_handwriting_name">Handschrift</string>

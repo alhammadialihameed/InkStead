@@ -985,9 +985,23 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
 
 **Platform notes**
 - All three: recognition (model) and evaluation (our own parser and solver in Rust) in the core. Formulas render with the same KaTeX view as the markdown editor (see [03-markdown.md](03-markdown.md)).
-- iPad: ONNX Runtime with the Core ML execution provider.
-- Android: ONNX Runtime on the CPU.
-- HarmonyOS: ONNX Runtime (OpenHarmony build) on the CPU.
+- All three: the model runs in the core with tract, the pure Rust ONNX runtime the speaker model (AUD-10) already uses, on the CPU. No platform library, so every build has it, the F-Droid build included. (The plan named ONNX Runtime with Core ML on iPad; tract was chosen so that the F-Droid build, which builds everything from source, works the same, and the measured speed is enough.)
+- Without the model, "Math" still works where the platform has a handwriting recognizer: Vision on iPad, ML Kit in the Android Play build, Core Vision Kit on HarmonyOS read the strokes as text and the core turns the words into LaTeX. The F-Droid build reads handwritten formulas only with the model.
+
+**Math model**
+
+The model is **pix2text-mfr 1.5** by Breezedeus (Hugging Face `breezedeus/pix2text-mfr-1.5`, revision `1cef9f0b`), chosen in November 2026:
+- **Licence:** MIT, so it can be shipped and mirrored; the model card is in the zip.
+- **What it is:** a TrOCR-style image-to-LaTeX model, a DeiT encoder (384 × 384 picture) and a small text decoder (vocabulary of 1,868 LaTeX tokens), trained on printed and handwritten formulas. It reads fractions, roots, powers and integrals drawn as such, which the text recognizers cannot.
+- **Size:** about 120 MB as ONNX (encoder 87.5 MB, decoder 32 MB), within the 100 to 300 MB of the download rules.
+- **Speed:** on the development Mac (Apple M-series, release build) it loads in 0.2 s and reads a formula of up to 20 symbols in 0.1 to 0.3 s, best guess and alternatives included; tablets still to measure (see Before release in the roadmap).
+- **Considered and not chosen:** TexTeller and UniMERNet (Apache 2.0, good, but 300 MB to over 1 GB), pix2tex LaTeX-OCR (MIT, printed formulas only), CoMER and BTTR (small, trained on CROHME, but no ONNX export and research licences to check).
+
+How it runs: the core draws the lassoed strokes black on white (the same picture every platform's recognizer gets), crops and centres the ink on a white 384 × 384 square keeping its shape, and normalizes it as the model was trained. The decoder runs greedily; the two alternatives come from swapping the least certain token for its runner-up and decoding again, leaving out readings that loop or differ only in spacing commands. The confidence is the mean token probability. The model comes from the signed model list as `"kind": "math"` (see [transcript-format.md](../formats/transcript-format.md)) and is offered under Settings › Audio and AI › Handwritten math, with the same download rules as the speech models (AUD-09). Until the owner publishes the list, `tools/models/` has the packing script and a test list.
+
+**Math model done when (in addition to the above):**
+- The three handwriting fixtures of the core's test (`math::model`, run with `INKSTEAD_TEST_MATH_MODEL`) read exactly: `1+2=3`, `2x+5=4`, `\frac{3}{4}`. Passed on the development Mac.
+- The 300-formula test set and the timing on reference tablets: before release.
 
 **Done when:**
 - Recognizing a medium formula (up to 20 symbols) takes under 1 second on the typical reference tablets.

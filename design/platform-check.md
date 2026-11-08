@@ -424,6 +424,17 @@ Built against the chosen boards of flow 12 ("Chosen design") and PEN-31, PEN-32 
 Not seen yet: the modifier with a real Apple Pencil (the simulator has none; unit tests cover the rule and the
 tracker), and live math answers in the simulator depend on Vision reading the handwriting.
 
+## Before 1.0: pressure curve, images out of a note, the math model
+
+| Area | Was | Now |
+|---|---|---|
+| Pressure (flow 8, Pen A1; PEN-03) | No pressure curve; the pen's pressure went to the core as measured. | Pen and handwriting › Pressure, under Writing hand as in the prototype: three cards, Light, Default and Firm, each with its curve drawn (left to right in every language), "This device only", and the line that it changes new strokes only. The pen's pressure goes through the curve before the core stores it (iPad: the canvas, PDF pages, the zoom window and the study scratch pad; Android: the ink surface; HarmonyOS: pages, PDF pages and handwriting blocks). "Check your pen" draws with the curve and says "Pressure now: Firm". Settings search finds it ("pressure", "firm", "curve"); Restore defaults sets Default. The curve is the core's (`ink::pressure`, device key `pen.pressureCurve`); a custom curve is applied but has no editor yet and selects no card. |
+| Image out of a note (UI-12) | Images could be dragged into a note, not out. | On the iPad dragging the embed line (`![[photo.png]]`) drags the image file itself; on Android and HarmonyOS the formatting bar shows a "Drag image" chip while the caret is on an image embed. The image goes to other apps and to the other side: a page makes it an image object, a note embeds a copy. |
+| Handwritten math (AUD-18) | Math read handwriting through the text recognizer only; the F-Droid build could not read it at all. | Audio and AI › Handwritten math lists the math model from the signed model list with Download, progress, Stop and Delete, like the speaker model. With it, Math reads the lassoed strokes in the core (fractions and roots too) on all three apps and in the F-Droid build. |
+
+Not seen yet: the curve with a real pen (simulators and emulators give no pressure), the image drag to another app
+on a device, and the math model's download through a published list (tried with a test list in the core's tests).
+
 ## Backup and folder sync (flow 8, SYN-19)
 
 | Area | Was | Now |
@@ -464,9 +475,9 @@ one can take them flow by flow.
   the pen lifts, and its answers use the system font instead of a handwriting-like one. HarmonyOS screens were not
   seen on a device.
 
-- **Settings, per group** (flow 8): not built yet: the pressure curve (the ink engine) and the Sync Plus plan row.
-  Automatic backup's location is a folder or a server, chosen on the Backup page rather than in a row of its own;
-  the iPad's iCloud Drive choice needs the owner's iCloud container. Text size reaches no dropdown menus on Android and needs API 13 on HarmonyOS
+- **Settings, per group** (flow 8): not built yet: the Sync Plus plan row. Automatic backup's location is a folder
+  or a server, chosen on the Backup page rather than in a row of its own; the iPad's iCloud Drive choice needs the
+  owner's iCloud container. The pressure curve has no editor for a custom curve. Text size reaches no dropdown menus on Android and needs API 13 on HarmonyOS
   (the system size stays on API 12); the study reminder was seen scheduled, not firing. Palm sensitivity is not on HarmonyOS (its touch events
   carry no size), Increase contrast not on HarmonyOS. On the iPad the header "Apple Pencil Pro connected" is not
   shown (the app cannot tell which pencil is paired), Language keeps the in-app picker, the library card shows no

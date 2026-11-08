@@ -294,12 +294,12 @@ val hasWorkspaceBindings: Boolean = hasCoreBindings && providers
 
 /**
  * True when the bindings also carry the M9 display API (the custom toolbar, eye comfort and e-ink
- * detection). NativeDisplay then compiles; without it DisplayBridge uses PlainDisplayRules.
+ * detection) and the pressure curve (PEN-03). NativeDisplay then compiles; without it DisplayBridge uses PlainDisplayRules.
  */
 val hasDisplayBindings: Boolean = hasCoreBindings && providers
     .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
     .asText.orNull?.let { bindings ->
-        listOf("toolbarLayoutParse", "toolbarLayoutClean", "eyeComfortTint", "eyeComfortParse", "looksLikeEink").all { name ->
+        listOf("toolbarLayoutParse", "toolbarLayoutClean", "eyeComfortTint", "eyeComfortParse", "looksLikeEink", "pressureCurveSamples").all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }
     } == true

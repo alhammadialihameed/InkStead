@@ -204,4 +204,9 @@
     <string name="voice_waiting_body">الصوت محفوظ. نزّل نموذجًا مرة واحدة وتُفرَّغ كل ملاحظة دون اتصال.</string>
     <string name="voice_not_transcribed">لم يُفرَّغ بعد</string>
     <string name="voice_accurate">دقيق</string>
+    <!-- AUD-18: the on-device math model -->
+    <string name="speech_settings_math">الرياضيات المكتوبة بخط اليد</string>
+    <string name="speech_math_model">نموذج الرياضيات</string>
+    <string name="speech_math_none">لا يوجد نموذج رياضيات في قائمة النماذج بعد.</string>
+    <string name="speech_math_footer">يقرأ الصيغة المحددة بالحبل بصيغة LaTeX على هذا الجهاز، بما فيها الكسور والجذور. بدونه تقرأ «رياضيات» الخط كنص أولًا.</string>
 </resources>
