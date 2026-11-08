@@ -379,6 +379,27 @@ page, and a mark's kind.
 | Sync (flow 7, Status A2) | No "Last change from …". | "Last change from Galaxy Tab, 2 min ago" on the status card, from `last_change_device`; "Last sync" when there is none yet, the device is unknown, or the change came from this device (all three). |
 | HarmonyOS search (flow 5) | No ink in global search results. | A handwriting hit shows its line as ink with the found words marked, where the core gives word places. |
 
+## Made the same in M10 (flow 12, Android and HarmonyOS)
+
+Flow 12 "Ink tools and live math" on Android (#153) and HarmonyOS, against the chosen variants (chip A1, fill A1,
+settings A1, live math A1, card A1, errors A1, page-menu switch A2). The core parts are #150 and #151. The iPad
+has its own round.
+
+| Area | Was | Now |
+|---|---|---|
+| Finger modifiers (PEN-31, chip A1) | No second behavior for the pen. | A finger resting on the page while the pen writes, or landing just before it, is the modifier; the core's tracker decides (palm, 10 pt, one finger). The core's rule gives the behavior per tool: fill for the highlighter, straight lines in 15° steps from where the finger landed, the other eraser mode, add to or take away from the lasso selection. A pill above the finger shows the behavior's icon in the accent color and its name, shifted inward near the edges, and fades when the finger lifts. |
+| Fill within lines (PEN-32, fill A1) | The highlighter only drew strokes. | The highlighter's panel has Stroke and Fill within lines, Close gaps 0 to 5 mm (synced) and the line about the held finger. The wet fill comes from the core's outline with a dashed ring at the pen tip; pen-up keeps it as one object under the ink, drawn from its outline in its color and opacity. |
+| Settings (settings A1) | — | Pen and handwriting has Finger held: the switch, then a row per tool with its choices and Nothing last, marked "Follows you"; settings search finds it. |
+| Live math (AUD-21, page A1, switch A2) | — | Page menu: Live math with Off, This page and Notebook, and "Each page keeps its own variables". Answers in light blue after the =, soft accent highlights on declared names, the warm flash and the toast "p changed, 3 answers updated". The page is read again about a second after the pen lifts and when it opens. |
+| Answer card and errors (card A1, errors A1) | — | Tap an answer: a ring and the card with the values filled in, Read as (the LaTeX), Uses, and Keep as ink, Copy, Hide (above the line when the tray leaves no room below). "?" and "Loop" in the warning color with a dotted underline; tapping says which name is missing, which lines loop, or why it is undefined. Keep as ink writes the answer as strokes in the current pen. |
+| Android handwriting places | ML Kit's words had no place on the page, so every word got the whole page as its box. | Pages are read line by line and each word gets its line's box, so live math knows where a line ends (and search hits sit on their line). |
+| HarmonyOS stubs | The core's M10 calls in `index.d.ts` (#150, #151) had no stub, so the app did not build. | The stubs answer them (no fill, live math off, the switch kept in memory). |
+
+Seen on the Android tablet emulator: fill stops at the lines and lies under the ink; the switch is stored per page
+and for the notebook in `book.json`; `1+1=` gives 2; `X=7` and `X+1=` give 8 with X highlighted; the card, Keep as
+ink, "X isn't on this page" for `X=T`, and "X changed, 1 answer updated" after undo and redo; Settings shows Finger
+held. HarmonyOS was built and tested with hypium only (574 tests).
+
 ## M10 on the iPad (flow 12)
 
 Built against the chosen boards of flow 12 ("Chosen design") and PEN-31, PEN-32 and AUD-21, on the core of #150 and
@@ -420,6 +441,12 @@ arguments by position.
 
 Against the prototypes, these parts still differ. They are larger than this pass and are listed so the next
 one can take them flow by flow.
+
+- **Ink tools and live math** (flow 12): the finger modifier and its chip were not seen working on a device (an
+  emulator can't hold a finger while a pen writes). Shapes don't take the held finger yet (keep proportions, grow
+  from the center). HarmonyOS reads no contact size before API 15, so a palm is kept out only by the guard after
+  the pen lifts, and its answers use the system font instead of a handwriting-like one. HarmonyOS screens were not
+  seen on a device.
 
 - **Settings, per group** (flow 8): not built yet: the pressure curve (the ink engine), the Sync Plus plan row, and
   automatic backup and its location. Text size reaches no dropdown menus on Android and needs API 13 on HarmonyOS

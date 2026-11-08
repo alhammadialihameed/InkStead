@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import breakpointsTest from './Breakpoints.test';
+import inkToolsTest from './InkTools.test';
 import canvasTest from './Canvas.test';
 import canvasInputTest from './CanvasInput.test';
 import inkBlockTest from './InkBlock.test';
@@ -124,4 +125,5 @@ export default function testsuite() {
   appOnlyTest();
   round2Test();
   coreGapsTest();
+  inkToolsTest();
 }

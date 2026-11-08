@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M10: finger modifiers (PEN-31), fill within lines (PEN-32) and live math (AUD-21), flow 12. -->
+<resources>
+    <string name="finger_fill">Vullen</string>
+    <string name="finger_straight_line">Rechte lijn</string>
+    <string name="finger_other_eraser">Andere gum</string>
+    <string name="finger_add_selection">Aan selectie toevoegen</string>
+    <string name="finger_remove_selection">Uit selectie halen</string>
+    <string name="finger_keep_proportions">Verhoudingen behouden</string>
+    <string name="finger_from_center">Vanuit het midden</string>
+    <string name="finger_nothing">Niets</string>
+    <string name="fill_mode_stroke">Lijn</string>
+    <string name="fill_mode_fill">Vullen binnen lijnen</string>
+    <string name="fill_close_gaps">Gaten dichten</string>
+    <string name="fill_gap_mm">%1$s mm</string>
+    <string name="fill_under_ink">Kleurt binnen de lijnen, onder de inkt.</string>
+    <string name="fill_tip_finger">Houd één vinger op de pagina terwijl je tekent om te vullen zonder dit paneel te openen.</string>
+    <string name="live_math">Live rekenen</string>
+    <string name="live_math_hint">Antwoorden na =, met waarden van deze pagina</string>
+    <string name="live_math_off">Uit</string>
+    <string name="live_math_page">Deze pagina</string>
+    <string name="live_math_notebook">Notitieboek</string>
+    <string name="live_math_scope">Elke pagina houdt haar eigen variabelen, ook als het voor het hele notitieboek aan staat.</string>
+    <string name="live_math_read_as">Gelezen als</string>
+    <string name="live_math_uses">Gebruikt %1$s</string>
+    <string name="live_math_keep">Bewaren als inkt</string>
+    <string name="live_math_copy">Kopiëren</string>
+    <string name="live_math_hide">Verbergen</string>
+    <string name="live_math_missing_title">%1$s staat niet op deze pagina</string>
+    <string name="live_math_missing_body">Schrijf %1$s = … ergens op deze pagina en het antwoord verschijnt.</string>
+    <string name="live_math_loop_title">Deze regels hangen van elkaar af</string>
+    <string name="live_math_loop_body">Regels %1$s gebruiken elkaar. Geef een van hen een waarde.</string>
+    <string name="live_math_undefined_title">Onbepaald</string>
+    <string name="live_math_undefined_body">Hier wordt door nul gedeeld of komt de formule buiten wat mag.</string>
+    <string name="live_math_syntax_title">Deze regel is niet te lezen</string>
+    <string name="live_math_syntax_body">Schrijf hem opnieuw, of verbeter hoe hij gelezen is.</string>
+    <string name="live_math_and">%1$s en %2$s</string>
+    <string name="settings_finger_held">Vinger vasthouden</string>
+    <string name="settings_finger_held_detail">Een vastgehouden vinger geeft de pen een tweede gedrag</string>
+    <string name="settings_finger_master">Vinger als modifier</string>
+    <string name="settings_finger_master_hint">Houd één vinger op de pagina en de pen doet iets anders tot je hem optilt.</string>
+    <string name="settings_finger_per_tool">Per gereedschap</string>
+    <string name="settings_finger_footer">Uit zolang vingers tekenen (Instellingen → Pen en handschrift → Tekenen met vinger). Je keuzes synchroniseren.</string>
+    <string name="settings_finger_highlighter">Markeerstift</string>
+    <string name="settings_finger_pen">Pen, potlood, kalligrafie</string>
+    <string name="settings_finger_eraser">Gum</string>
+    <string name="settings_finger_lasso">Lasso</string>
+    <string name="settings_finger_shapes">Vormen</string>
+    <plurals name="live_math_changed">
+        <item quantity="one">%1$s gewijzigd, %2$d antwoord bijgewerkt</item>
+        <item quantity="other">%1$s gewijzigd, %2$d antwoorden bijgewerkt</item>
+    </plurals>
+</resources>

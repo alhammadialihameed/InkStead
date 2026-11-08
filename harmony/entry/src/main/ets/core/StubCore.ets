@@ -76,7 +76,14 @@ import {
   HitSource,
   SearchResults,
   SourceHit,
-  AiAssistant
+  AiAssistant,
+  CanvasObject as NativeCanvasObject,
+  EraseFilter as NativeEraseFilter,
+  FillBorderImage,
+  FillStroke,
+  FingerModifiers,
+  LiveMathPage,
+  MathSettings
 } from 'libinkstead_ohos.so';
 import { closeTabsWhere, copyWorkspace, emptyWorkspace, normalizeWorkspace } from '../workspace/WorkspaceModel';
 import {
@@ -599,6 +606,21 @@ function sameColor(a: string, b: string): boolean {
   return Math.abs(ch(x, 0) - ch(y, 0)) + Math.abs(ch(x, 2) - ch(y, 2)) + Math.abs(ch(x, 4) - ch(y, 4)) <= 24;
 }
 
+/** A fill the stub can't paint (PEN-32 needs the core). */
+class StubFillStroke implements FillStroke {
+  addPoints(points: InkPoint[]): number[] {
+    return [];
+  }
+
+  outline(): number[] {
+    return [];
+  }
+
+  canPaint(): boolean {
+    return false;
+  }
+}
+
 class StubPage implements InkPage, CanvasPage {
   prepareSelection(ids: string[], input: RecognizerInput, settings: RecognizeSettings): TextRecognition {
     throw new Error('Text recognition needs the Inkstead core.');
@@ -615,6 +637,26 @@ class StubPage implements InkPage, CanvasPage {
   /** The stub never recognizes a page, so it has no word to correct. */
   correctRecognizedWord(strokes: string[], text: string): RecognizedText | null {
     return null;
+  }
+
+  /** Fill within lines needs the core (PEN-32): the stub paints nothing. */
+  beginFill(x: number, y: number, view: Rect, widthMm: number, gapMm: number, pdf: FillBorderImage | null): FillStroke {
+    return new StubFillStroke();
+  }
+
+  commitFill(fill: FillStroke, color: string, opacity: number): NativeCanvasObject | null {
+    return null;
+  }
+
+  eraseFills(path: InkPoint[], radius: number, precise: boolean, filter: NativeEraseFilter): PageChange {
+    const none: PageChange = { added: [], removed: [], addedObjects: [], removedObjects: [] };
+    return none;
+  }
+
+  /** Live math needs the core (AUD-21): the stub reads no lines. */
+  liveMath(settings: MathSettings): LiveMathPage {
+    const off: LiveMathPage = { on: false, lines: [], variables: [], changed: [], updated: [] };
+    return off;
   }
   private data: StubPageData;
   private book: StubNotebook;
@@ -2103,6 +2145,37 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
   pagesToRecognize(ignoreMarks: boolean): string[] {
     return [];
   }
+
+  // Live math switch (AUD-21): the core's rules, kept in memory.
+  private livePages: Map<string, boolean> = new Map();
+  private liveBook: boolean = false;
+
+  liveMathMode(pageId: string): string {
+    const own = this.livePages.get(pageId);
+    if (own === true) {
+      return 'page';
+    }
+    if (own === false || !this.liveBook) {
+      return 'off';
+    }
+    return 'notebook';
+  }
+
+  setLiveMathMode(pageId: string, mode: string): void {
+    const current = this.liveMathMode(pageId);
+    if (mode === 'page') {
+      this.livePages.set(pageId, true);
+    } else if (mode === 'notebook') {
+      this.livePages.delete(pageId);
+      this.liveBook = true;
+    } else if (current === 'notebook') {
+      this.liveBook = false;
+    } else if (this.liveBook) {
+      this.livePages.set(pageId, false);
+    } else {
+      this.livePages.delete(pageId);
+    }
+  }
   private notebookId: string;
   private notebookTitle: string;
   private list: StubPageData[] = [];
@@ -2756,6 +2829,41 @@ function stubSearchResults(hits: SearchHit[]): SearchResults {
 }
 
 export class StubLibrary implements InkLibrary, CanvasLibrary {
+  // Finger modifiers (PEN-31) and fill gap closing (PEN-32), kept in memory.
+  private fingers: FingerModifiers = {
+    enabled: true,
+    highlighter: 'fill',
+    pen: 'straightLine',
+    eraser: 'otherEraser',
+    lasso: 'addToSelection',
+    shapes: 'keepProportions'
+  };
+  private gapMm: number = 2;
+
+  fingerModifiers(): FingerModifiers {
+    const copy: FingerModifiers = {
+      enabled: this.fingers.enabled,
+      highlighter: this.fingers.highlighter,
+      pen: this.fingers.pen,
+      eraser: this.fingers.eraser,
+      lasso: this.fingers.lasso,
+      shapes: this.fingers.shapes
+    };
+    return copy;
+  }
+
+  setFingerModifiers(modifiers: FingerModifiers): void {
+    this.fingers = modifiers;
+  }
+
+  fillGapMm(): number {
+    return this.gapMm;
+  }
+
+  setFillGapMm(mm: number): void {
+    this.gapMm = Math.max(0, Math.min(5, mm));
+  }
+
   searchAll(query: string, limit: number): SearchResults {
     return stubSearchResults(this.tree.search(query, limit));
   }

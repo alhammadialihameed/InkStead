@@ -11,6 +11,7 @@ import {
   DrawItem,
   frameName,
   Json,
+  jNum,
   jStr,
   layerOpacity,
   linkCardOf,
@@ -264,8 +265,38 @@ function withRotation(ctx: CanvasRenderingContext2D, o: CanvasObject, r: Rect, d
   ctx.restore();
 }
 
+/** A fill within lines (PEN-32): its rings from the core, nonzero, in its color and opacity, under the ink. */
+function drawFill(ctx: CanvasRenderingContext2D, o: CanvasObject, json: Json): void {
+  const path = new Path2D();
+  let start = true;
+  for (let i = 0; i + 1 < o.path.length; i += 2) {
+    const x = o.path[i];
+    const y = o.path[i + 1];
+    if (isNaN(x) || isNaN(y)) {
+      path.closePath();
+      start = true;
+    } else if (start) {
+      path.moveTo(x, y);
+      start = false;
+    } else {
+      path.lineTo(x, y);
+    }
+  }
+  path.closePath();
+  const color = jStr(json, 'color', '#FFD633').substring(0, 7);
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, jNum(json, 'opacity', 0.6)));
+  ctx.fillStyle = color;
+  ctx.fill(path, 'nonzero');
+  ctx.restore();
+}
+
 export function drawObject(ctx: CanvasRenderingContext2D, o: CanvasObject, env: RenderEnv): void {
   const json = parseJson(o.json);
+  if (jStr(json, 'type', '') === 'fill') {
+    drawFill(ctx, o, json);
+    return;
+  }
   const r = objectRect(o);
   switch (o.kind) {
     case 'text':

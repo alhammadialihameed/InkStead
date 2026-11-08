@@ -173,6 +173,10 @@ fun NotebookEditorScreen(
     var showsHistory by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<String?>(null) }
     var toastSerial by remember { mutableStateOf(0) }
+    // M10: the chip next to a held finger (PEN-31) and what live math shows (AUD-21).
+    var fingerChip by remember { mutableStateOf<FingerChip?>(null) }
+    val liveUi = remember(controller) { LiveMathUi() }
+    var fillGap by remember(controller) { mutableStateOf(controller.fillGapMm) }
     val focus = remember { FocusRequester() }
     // The M4 canvas (PEN-11 to PEN-29, PAG-11 to PAG-22); null keeps the M1 editor.
     val cv = rememberCanvasScreen(controller)
@@ -596,6 +600,11 @@ fun NotebookEditorScreen(
                         )
                     }
                     cv?.let { screen -> CanvasMoreItems(screen, close) }
+                    // M10: Off, This page, Notebook (flow 12, switch A2).
+                    if (cv != null && controller.inkTools.isNative) {
+                        HorizontalDivider()
+                        LiveMathMenuItem(controller, close)
+                    }
                     org.inkstead.app.ai.AiMenuItems(aiSheets, controller.notebookPath, R.string.ai_ask_notebook, close)
                     cards?.let { c ->
                         // On a phone "Lasso picks cards" is here; a tablet has it in the bar.
@@ -736,6 +745,12 @@ fun NotebookEditorScreen(
                                         follow.transformChanged(t, width.toFloat(), height.toFloat(), collabState, 24f * resources.displayMetrics.density)
                                     }
                                     presence = penPresence
+                                    // M10: the chip next to a held finger, and taps on live math answers.
+                                    onModifierChip = { b, x, y -> fingerChip = b?.let { FingerChip(it, x, y) } }
+                                    val fingerTap = onTap
+                                    onTap = { x, y -> liveMathTap(liveUi, x, y) || fingerTap?.invoke(x, y) == true }
+                                    val penTap = onPenTap
+                                    if (penTap != null) onPenTap = { x, y -> liveMathTap(liveUi, x, y) || penTap(x, y) }
                                 }
                             },
                             update = { view ->
@@ -757,6 +772,8 @@ fun NotebookEditorScreen(
                         )
                         org.inkstead.app.collab.NotebookAuthorsOverlay(controller.scene.strokes(), authorColors, pageTransform)
                         org.inkstead.app.collab.NotebookPeersOverlay(peersOnPage, pageTransform)
+                        LiveMathLayer(controller, liveUi, pageTransform, onToast = { show(it) })
+                        FingerChipLayer(fingerChip)
                         // Flow 2, Lasso A3: the count over the selection's top edge.
                         val selected = state.selection
                         val t = pageTransform
@@ -954,6 +971,9 @@ fun NotebookEditorScreen(
                                         onRenamePreset = { id, name -> controller.renamePreset(id, name) },
                                         opacity = cv?.let { it.state.penOpacity[state.lastPen] ?: 1f },
                                         onOpacity = cv?.let { screen -> { o: Float -> screen.canvas.setPenOpacity(state.lastPen, o) } },
+                                        onHighlighterFill = if (cv != null && controller.inkTools.isNative) { f: Boolean -> controller.setHighlighterFill(f) } else null,
+                                        fillGapMm = fillGap,
+                                        onFillGapMm = { mm -> controller.setFillGapMm(mm); fillGap = controller.fillGapMm },
                                     ),
                                 )
                             }
@@ -969,6 +989,8 @@ fun NotebookEditorScreen(
                         }
                         // Flow 11: the first new notebook says where to write, until its first stroke.
                         if (firstHint && !bare) FirstNotebookHint(Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
+                        // AUD-21, card A1: above the tray, so the buttons stay reachable.
+                        LiveMathCardLayer(controller, liveUi, pageTransform)
                         // Flow 6, Tape A2: with the tape out, the page's strips and what to do with them.
                         val tapeStrips = remember(cards, state.currentPage.id, state.savedVersions[state.currentPage.id], state.canUndo, state.canRedo) { cards?.tapeStrips ?: 0 }
                         if (cards != null && cv != null && state.tool == EditorTool.Tape && !bare && !compact && tapeStrips > 0) {
