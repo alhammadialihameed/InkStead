@@ -186,6 +186,20 @@ pub fn nextcloud_login_poll(
     })
 }
 
+/// For the WorkScheduler extension, which runs in its own process: makes
+/// the library's backup when one is due without opening the library.
+/// Resolves to null when none was due.
+#[napi(ts_return_type = "Promise<BackupEntry | null>")]
+pub fn back_up_closed_library(
+    root: String,
+    app_data_dir: String,
+    password: String,
+) -> AsyncTask<BackupTask<Option<BackupEntry>>> {
+    BackupTask::new(move || {
+        core::back_up_closed_library(&root, &app_data_dir, &password).map(|e| e.map(Into::into))
+    })
+}
+
 #[napi(ts_return_type = "Promise<BackupEntry[]>")]
 pub fn list_folder_backups(folder: String) -> AsyncTask<BackupTask<Vec<BackupEntry>>> {
     BackupTask::new(move || core::list_folder_backups(&folder).map(entries))

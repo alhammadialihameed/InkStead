@@ -86,9 +86,9 @@ pub use backup::nextcloud::{
     NextcloudCredentials, NextcloudLogin, nextcloud_login_poll, nextcloud_login_start,
 };
 pub use backup::{
-    BackupEntry, BackupMade, BackupSchedule, BackupSettings, backups_to_remove,
-    check_folder_backup_password, check_webdav_backup_password, list_folder_backups,
-    list_webdav_backups, restore_folder_backup, restore_webdav_backup,
+    BackupEntry, BackupMade, BackupSchedule, BackupSettings, back_up_closed_library,
+    backups_to_remove, check_folder_backup_password, check_webdav_backup_password,
+    list_folder_backups, list_webdav_backups, restore_folder_backup, restore_webdav_backup,
     restore_webdav_backup_with_password, set_webdav_chunk_for_test, webdav_check,
 };
 pub use book::{BookFile, Direction, Layer, PageEntry};

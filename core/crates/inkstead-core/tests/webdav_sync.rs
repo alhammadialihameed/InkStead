@@ -668,3 +668,66 @@ fn backups_the_app_copies() {
     assert!(delete.is_empty());
     assert_eq!(a.lib.backup_settings().last_error, "The folder is gone.");
 }
+
+/// HarmonyOS runs background work in its own process: the backup is made
+/// from the folder without opening the library, and a lock file keeps two
+/// processes from backing up at once.
+#[test]
+fn background_backup_without_opening() {
+    let a = Device::new();
+    a.lib.create_note("", "Cells").unwrap();
+    let place = tempfile::tempdir().unwrap();
+    let folder = place.path().join("Backups");
+    let root = a.lib.root().to_str().unwrap().to_owned();
+    let data = a.data.path().to_str().unwrap().to_owned();
+
+    // Nothing set up: nothing to do.
+    assert_eq!(
+        inkstead_core::back_up_closed_library(&root, &data, "").unwrap(),
+        None
+    );
+    a.lib
+        .set_backup_folder(folder.to_str().unwrap(), "Backups", true)
+        .unwrap();
+
+    // Another process holds the lock.
+    let lock = a
+        .data
+        .path()
+        .join("libraries")
+        .join(a.lib.id())
+        .join("backup.lock");
+    fs::write(&lock, b"").unwrap();
+    let err = inkstead_core::back_up_closed_library(&root, &data, "").unwrap_err();
+    assert!(err.to_string().contains("running already"), "{err}");
+    assert!(
+        a.lib
+            .back_up_now("")
+            .unwrap_err()
+            .to_string()
+            .contains("running already")
+    );
+    fs::remove_file(&lock).unwrap();
+
+    let made = inkstead_core::back_up_closed_library(&root, &data, "")
+        .unwrap()
+        .unwrap();
+    assert!(folder.join(&made.name).is_file());
+    assert!(!lock.exists());
+    // The app sees the result, and nothing is due now.
+    assert!(a.lib.backup_settings().last_backup_ms > 0);
+    assert!(!a.lib.backup_due());
+    assert_eq!(
+        inkstead_core::back_up_closed_library(&root, &data, "").unwrap(),
+        None
+    );
+
+    // Encrypted: the background needs the recipient the app keeps.
+    a.lib
+        .set_up_encryption("correct horse battery staple", true)
+        .unwrap();
+    a.lib.set_backup_encryption(true).unwrap();
+    a.lib.set_backup_schedule(BackupSchedule::Daily).unwrap();
+    let s = fs::read_to_string(lock.with_file_name("backup.json")).unwrap();
+    assert!(s.contains("\"recipient\""), "{s}");
+}
