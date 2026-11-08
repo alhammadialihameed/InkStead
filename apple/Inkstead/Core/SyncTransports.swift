@@ -10,13 +10,14 @@ import Foundation
 
 /// One way updates travel. Several can be active at once.
 enum SyncTransport: String, Hashable, CaseIterable {
-    case server, lan, iCloud, googleDrive, oneDrive, dropbox
+    case server, lan, iCloud, googleDrive, oneDrive, dropbox, webDav
 
     /// How the status card and the details name it.
     var label: String {
         switch self {
         case .server: L10n.tr("Server")
         case .lan: L10n.tr("Same Wi-Fi")
+        case .webDav: "WebDAV"
         case .iCloud: CloudService.iCloud.name
         case .googleDrive: CloudService.googleDrive.name
         case .oneDrive: CloudService.oneDrive.name
@@ -30,6 +31,7 @@ enum SyncTransport: String, Hashable, CaseIterable {
         case .lan: "wifi"
         case .iCloud: "icloud"
         case .googleDrive, .oneDrive, .dropbox: "externaldrive.connected.to.line.below"
+        case .webDav: "server.rack"
         }
     }
 
@@ -39,7 +41,7 @@ enum SyncTransport: String, Hashable, CaseIterable {
         case .googleDrive: .googleDrive
         case .oneDrive: .oneDrive
         case .dropbox: .dropbox
-        case .server, .lan: nil
+        case .server, .lan, .webDav: nil
         }
     }
 }
@@ -222,6 +224,13 @@ protocol SyncTransportBackend: AnyObject {
     /// Syncs through a folder provider (iCloud): `folder` is the container's
     /// `Sync` folder on this device. On a first device it also creates the keys.
     func enableFolderSync(_ service: CloudService, folder: String) throws -> SyncInfo
+    /// Folder sync over WebDAV or Nextcloud (SYN-19), or signing in again
+    /// with a new app password. On a first device it also creates the keys.
+    /// Waits for the network.
+    func enableWebDavSync(_ credentials: WebDavCredentials) throws -> SyncInfo
+    /// The WebDAV folder and user name this library syncs through, if any.
+    func webDavSyncAccount() -> (url: String, user: String)?
+    func disableWebDavSync() throws
 }
 
 extension SyncInfo {

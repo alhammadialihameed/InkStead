@@ -22,6 +22,7 @@ extension StubLibraryBackend {
         if state.server != nil { transports.append(.server) }
         if !stubLanPeers(state).isEmpty { transports.append(.lan) }
         transports += CloudService.allCases.filter { state.clouds.contains($0) }.map(\.transport)
+        if state.webDav != nil { transports.append(.webDav) }
         return transports
     }
 
@@ -89,11 +90,37 @@ extension StubLibraryBackend {
         return syncStatus()
     }
 
+    /// Any server works with any password except "wrong".
+    func enableWebDavSync(_ credentials: WebDavCredentials) throws -> SyncInfo {
+        if credentials.password.isEmpty || credentials.password == "wrong" {
+            throw StubError.invalid(L10n.tr("The server refused the user name or app password."))
+        }
+        startStubSync(deviceName: SyncIdentity.deviceName, platform: SyncIdentity.platform)
+        locked { syncState.webDav = (credentials.url, credentials.user) }
+        events.post(LibraryEvent(kind: .status, path: nil))
+        return syncStatus()
+    }
+
+    func webDavSyncAccount() -> (url: String, user: String)? {
+        locked { syncState.webDav }
+    }
+
+    func disableWebDavSync() throws {
+        locked {
+            syncState.webDav = nil
+            if syncState.server == nil && syncState.clouds.isEmpty && !syncState.lanEnabled {
+                syncState.enabled = false
+                syncState.devices = []
+            }
+        }
+        events.post(LibraryEvent(kind: .status, path: nil))
+    }
+
     func disableCloudSync(_ service: CloudService) throws {
         locked {
             syncState.clouds.remove(service)
             // Nothing left to sync through: the fake sync stops.
-            if syncState.server == nil && syncState.clouds.isEmpty && !syncState.lanEnabled {
+            if syncState.server == nil && syncState.clouds.isEmpty && syncState.webDav == nil && !syncState.lanEnabled {
                 syncState.enabled = false
                 syncState.devices = []
             }

@@ -619,6 +619,14 @@ fn backups_to_a_folder() {
     assert!(err.to_string().contains("can't write"), "{err}");
     // The folder chosen before stays.
     assert_eq!(a.lib.backup_settings().folder, folder_s);
+    // A folder inside the library is refused: the next backup would hold it.
+    let inside = a.lib.root().join("Backups");
+    let err = a
+        .lib
+        .set_backup_folder(inside.to_str().unwrap(), "X", true)
+        .unwrap_err();
+    assert!(err.to_string().contains("outside the library"), "{err}");
+    assert_eq!(a.lib.backup_settings().folder, folder_s);
 
     // A WebDAV server replaces the folder.
     let (_srv, base) = start();

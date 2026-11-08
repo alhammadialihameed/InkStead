@@ -1,27 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// Settings › Backup (SYN-19, SYN-22): back up the library to a WebDAV
-/// server or Nextcloud, by hand or on a schedule, and restore a backup as a
-/// new library. The app password stays in the Keychain. With "Encrypt
-/// backup" on, backups are encrypted with the password for encrypted notes
-/// (chosen here first when there is none yet).
+/// Settings › Backup (SYN-19, SYN-22): back up the library to Nextcloud
+/// (Login Flow v2), another WebDAV server or a folder (iCloud Drive or one
+/// picked in Files), by hand or on a schedule, and restore a backup as a new
+/// library. The app password stays in the Keychain. With "Encrypt backup"
+/// on, backups are encrypted with the password for encrypted notes (chosen
+/// here first when there is none yet). Scheduled backups run in a background
+/// task while the iPad charges (BackupScheduler).
 struct BackupSettingsView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @Environment(\.layoutDirection) private var layoutDirection
 
     @State private var config = BackupConfig()
-    @State private var address = ""
-    @State private var user = ""
-    @State private var password = ""
     @State private var isConnecting = false
     @State private var message: String?
     @State private var confirmsDisconnect = false
     @State private var sheet: Sheet?
-    @FocusState private var focus: Field?
-
-    private enum Field { case address, user, password }
+    @State private var picksFolder = false
 
     /// Choosing the password for encrypted notes, then its recovery code.
     private enum Sheet: Identifiable {
@@ -43,6 +42,7 @@ struct BackupSettingsView: View {
                 serverSection
                 scheduleSection
                 encryptSection
+                if config.isFolder { folderSection }
                 restoreSection
                 disconnectSection
                 // Flow 8: the core's default is a backup every day; encryption
@@ -53,8 +53,12 @@ struct BackupSettingsView: View {
                 }
             } else {
                 introSection
-                formSection
+                WebDavSignInForm(confirmTitle: "Connect", isBusy: isConnecting, error: message, onSignedIn: connect)
+                folderSection
             }
+        }
+        .fileImporter(isPresented: $picksFolder, allowedContentTypes: [.folder]) { result in
+            if case .success(let url) = result { choosePicked(url) }
         }
         .navigationTitle(Text("Backup"))
         .navigationBarTitleDisplayMode(.inline)
@@ -62,14 +66,14 @@ struct BackupSettingsView: View {
         .onChange(of: scheduler.revision) { reload() }
         .onChange(of: store.revision) { reload() }
         .confirmationDialog(
-            Text("Disconnect from the server?"),
+            config.isFolder ? Text("Stop backing up to this folder?") : Text("Disconnect from the server?"),
             isPresented: $confirmsDisconnect,
             titleVisibility: .visible
         ) {
             Button("Disconnect", role: .destructive, action: disconnect)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The backups on it stay.")
+            config.isFolder ? Text("The backups in it stay.") : Text("The backups on it stay.")
         }
         .sheet(item: $sheet) { sheet in
             if let backend = store.backend {
@@ -116,87 +120,77 @@ struct BackupSettingsView: View {
         }
     }
 
-    private var formSection: some View {
-        Section {
-            TextField(text: $address, prompt: Text(verbatim: "https://cloud.example.org")) {
-                Text("Server address")
-            }
-            .keyboardType(.URL)
-            .textContentType(.URL)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .environment(\.layoutDirection, .leftToRight)
-            .focused($focus, equals: .address)
-            .submitLabel(.next)
-            .onSubmit { focus = .user }
-            .accessibilityIdentifier("backup.address")
-            TextField(text: $user, prompt: Text("User name")) {
-                Text("User name")
-            }
-            .textContentType(.username)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .focused($focus, equals: .user)
-            .submitLabel(.next)
-            .onSubmit { focus = .password }
-            .accessibilityIdentifier("backup.user")
-            SecureField(text: $password, prompt: Text("App password")) {
-                Text("App password")
-            }
-            .textContentType(.password)
-            .focused($focus, equals: .password)
-            .submitLabel(.go)
-            .onSubmit(connect)
-            .accessibilityIdentifier("backup.password")
-            Button(action: connect) {
-                HStack {
-                    Text("Connect")
-                    Spacer()
-                    if isConnecting { ProgressView() }
-                }
-            }
-            .disabled(!canConnect)
-            .accessibilityIdentifier("backup.connect")
-        } header: {
-            Text("WebDAV or Nextcloud")
-        } footer: {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                if let message {
-                    Text(verbatim: message)
-                        .foregroundStyle(colors.danger)
-                        .accessibilityIdentifier("backup.error")
-                }
-                Text("On Nextcloud, make an app password under Settings › Security. It stays in the Keychain on this iPad.")
-            }
-        }
-    }
-
-    private var canConnect: Bool {
-        !isConnecting && !address.trimmingCharacters(in: .whitespaces).isEmpty
-            && !user.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
-    }
-
-    private func connect() {
-        guard canConnect, let backend = store.backend else { return }
-        focus = nil
+    private func connect(_ credentials: WebDavCredentials) {
+        guard !isConnecting, let backend = store.backend else { return }
         isConnecting = true
         message = nil
-        let (url, name, secret) = (address, user, password)
         let box = UncheckedSendable(backend)
         Task {
             let result: Result<BackupConfig, Error> = await Task.detached(priority: .userInitiated) {
-                Result { try box.value.connectBackup(url: url, user: name, password: secret) }
+                Result { try box.value.connectBackup(url: credentials.url, user: credentials.user, password: credentials.password) }
             }.value
             isConnecting = false
             switch result {
             case .success(let connected):
-                BackupPassword.set(secret, for: connected)
-                password = ""
+                BackupPassword.set(credentials.password, for: connected)
+                BackupFolder.forget()
                 config = connected
                 BackupScheduler.shared.scheduleProcessing()
             case .failure(let error):
                 message = error.userMessage
             }
+        }
+    }
+
+    // MARK: A folder
+
+    private var folderSection: some View {
+        Section {
+            if let iCloud = BackupFolder.iCloudDrive {
+                Button {
+                    chooseFolder(iCloud, label: "iCloud Drive", picked: nil)
+                } label: {
+                    Label("iCloud Drive", systemImage: "icloud")
+                }
+                .accessibilityIdentifier("backup.folder.iCloud")
+            }
+            Button {
+                picksFolder = true
+            } label: {
+                Label(config.isFolder ? "Choose another folder" : "Choose a folder", systemImage: "folder")
+            }
+            .accessibilityIdentifier("backup.folder.choose")
+        } header: {
+            Text("Back up to a folder")
+        } footer: {
+            Text("Backups go right into the folder: one in iCloud Drive, or any folder Files offers. Keeps the last 7 daily, 4 weekly and 12 monthly backups.")
+        }
+    }
+
+    private func choosePicked(_ url: URL) {
+        do {
+            try BackupFolder.remember(url)
+        } catch {
+            message = error.userMessage
+            return
+        }
+        chooseFolder(url, label: BackupFolder.label(for: url), picked: url)
+    }
+
+    private func chooseFolder(_ url: URL, label: String, picked: URL?) {
+        guard let backend = store.backend else { return }
+        let scoped = picked?.startAccessingSecurityScopedResource() ?? false
+        defer { if scoped { picked?.stopAccessingSecurityScopedResource() } }
+        do {
+            if picked == nil { BackupFolder.forget() }
+            let old = config
+            let chosen = try backend.chooseBackupFolder(path: url.path(percentEncoded: false), label: label)
+            if !old.isFolder { BackupPassword.set(nil, for: old) }
+            config = chosen
+            message = nil
+            BackupScheduler.shared.scheduleProcessing()
+        } catch {
+            message = error.userMessage
         }
     }
 
@@ -206,9 +200,9 @@ struct BackupSettingsView: View {
         Section {
             Label {
                 Text(verbatim: config.summary)
-                    .environment(\.layoutDirection, .leftToRight)
+                    .environment(\.layoutDirection, config.isFolder ? layoutDirection : .leftToRight)
             } icon: {
-                Image(systemName: "server.rack")
+                Image(systemName: config.isFolder ? "folder" : "server.rack")
             }
             .accessibilityIdentifier("backup.server")
             Button {
@@ -223,7 +217,7 @@ struct BackupSettingsView: View {
             .disabled(scheduler.isRunning)
             .accessibilityIdentifier("backup.now")
         } header: {
-            Text("Server")
+            config.isFolder ? Text("Backup location") : Text("Server")
         } footer: {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
@@ -324,8 +318,7 @@ struct BackupSettingsView: View {
         do {
             try backend.disconnectBackup()
             BackupPassword.set(nil, for: config)
-            address = config.url
-            user = config.user
+            BackupFolder.forget()
             message = nil
             reload()
         } catch {
@@ -352,7 +345,7 @@ struct BackupRestoreView: View {
         List {
             if let items {
                 if items.isEmpty {
-                    Text("No backups on this server yet.")
+                    (config.isFolder ? Text("No backups in this folder yet.") : Text("No backups on this server yet."))
                         .foregroundStyle(colors.onSurfaceMuted)
                 } else {
                     Section {
@@ -443,8 +436,9 @@ struct BackupRestoreView: View {
             return
         }
         let box = UncheckedSendable(backend)
+        let config = config
         let result: Result<[BackupItem], Error> = await Task.detached(priority: .userInitiated) {
-            Result { try box.value.listBackups(password: password) }
+            Result { try BackupFolder.withAccess(config) { try box.value.listBackups(password: password) } }
         }.value
         switch result {
         case .success(let list):
@@ -463,11 +457,17 @@ struct BackupRestoreView: View {
             do {
                 try await LibrarySwitch.run(
                     .backup(config: config, password: password, name: item.name, backupPassword: backupPassword), store: store)
-                // The restored library is new to the core: it gets the same server.
+                // The restored library is new to the core: it gets the same server or folder.
                 if let backend = store.backend {
                     let box = UncheckedSendable(backend)
                     _ = await Task.detached(priority: .utility) {
-                        try? box.value.connectBackup(url: config.url, user: config.user, password: password)
+                        if config.isFolder {
+                            try? BackupFolder.withAccess(config) {
+                                _ = try box.value.chooseBackupFolder(path: config.folder, label: config.folderLabel)
+                            }
+                        } else {
+                            _ = try? box.value.connectBackup(url: config.url, user: config.user, password: password)
+                        }
                     }.value
                 }
                 isRestoring = false

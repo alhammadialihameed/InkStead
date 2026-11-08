@@ -90,6 +90,26 @@ struct JoinFromCloudView: View {
                 .disabled(!service.isConfigured || signingIn != nil || flow.isRunning)
                 .accessibilityIdentifier("sync.joinCloud.\(service.rawValue)")
             }
+            NavigationLink {
+                JoinFromWebDavView()
+            } label: {
+                HStack(spacing: Tokens.Spacing.s3) {
+                    SyncOptionRow(
+                        verbatimTitle: L10n.tr("WebDAV or Nextcloud"),
+                        verbatimDetail: L10n.tr("Your own server"),
+                        systemImage: SyncTransport.webDav.systemImage
+                    )
+                    Spacer(minLength: Tokens.Spacing.s2)
+                    Image(systemName: "chevron.forward")
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                .padding(Tokens.Spacing.s3)
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .disabled(signingIn != nil || flow.isRunning)
+            .accessibilityIdentifier("sync.joinWebdav")
             Label("Inkstead never sees your password", systemImage: "lock")
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)

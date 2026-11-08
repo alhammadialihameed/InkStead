@@ -1023,6 +1023,18 @@ impl Library {
         self.backup_file()?;
         if direct {
             let dir = PathBuf::from(folder);
+            // Backups inside the library would end up in the next backup.
+            let root = fs::canonicalize(self.root()).unwrap_or_else(|_| self.root().to_owned());
+            let inside = |p: &Path| p.starts_with(&root) || p.starts_with(self.root());
+            let probe_dir = dir
+                .ancestors()
+                .find_map(|a| fs::canonicalize(a).ok())
+                .unwrap_or_else(|| dir.clone());
+            if inside(&dir) || inside(&probe_dir) {
+                return Err(Error::InvalidArgument(
+                    "choose a folder outside the library for its backups".into(),
+                ));
+            }
             let probe = dir.join(".inkstead-probe");
             fs::create_dir_all(&dir)
                 .and_then(|_| fs::write(&probe, b"ok"))

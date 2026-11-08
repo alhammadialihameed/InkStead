@@ -19,6 +19,7 @@ extension SyncTransport {
         case .googleDrive: self = .googleDrive
         case .oneDrive: self = .oneDrive
         case .dropbox: self = .dropbox
+        case .webDav: self = .webDav
         }
     }
 }
@@ -129,6 +130,21 @@ extension CoreLibraryBackend {
             provider: service.core, folder: folder, deviceName: SyncIdentity.deviceName, platform: SyncIdentity.platform
         ))
     }
+
+    func enableWebDavSync(_ credentials: WebDavCredentials) throws -> SyncInfo {
+        try SyncInfo(library.enableWebdavSync(
+            url: credentials.url, user: credentials.user, password: credentials.password,
+            deviceName: SyncIdentity.deviceName, platform: SyncIdentity.platform
+        ))
+    }
+
+    func webDavSyncAccount() -> (url: String, user: String)? {
+        library.webdavSyncAccount().map { ($0.url, $0.user) }
+    }
+
+    func disableWebDavSync() throws {
+        try library.disableCloudSync(provider: .webDav)
+    }
 }
 
 // MARK: - New device
@@ -162,6 +178,17 @@ extension CoreSync {
         let pending = try InksteadCore.startJoinFromFolder(
             provider: service.core, folder: folder, targetDir: targetDir, appDataDir: appDataDir,
             deviceName: deviceName, platform: platform
+        )
+        return CorePendingJoin(pending, targetDir: targetDir)
+    }
+
+    /// Joins through folder sync over WebDAV (SYN-19). Waits for the network.
+    static func startJoinFromWebDav(
+        _ credentials: WebDavCredentials, targetDir: String, appDataDir: String, deviceName: String, platform: String
+    ) throws -> CorePendingJoin {
+        let pending = try InksteadCore.startJoinFromWebdav(
+            url: credentials.url, user: credentials.user, password: credentials.password, targetDir: targetDir,
+            appDataDir: appDataDir, deviceName: deviceName, platform: platform
         )
         return CorePendingJoin(pending, targetDir: targetDir)
     }

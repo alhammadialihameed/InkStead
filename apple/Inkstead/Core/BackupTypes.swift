@@ -3,8 +3,8 @@
 import Foundation
 import Security
 
-// App-side types for backups to WebDAV and Nextcloud (SYN-19) and restoring
-// them (SYN-22). They mirror the UniFFI records BackupSettings, BackupEntry
+// App-side types for backups to WebDAV, Nextcloud or a folder (SYN-19) and
+// restoring them (SYN-22). They mirror the UniFFI records BackupSettings, BackupEntry
 // and BackupSchedule under their own names; only CoreAdapter+Backup.swift
 // converts.
 
@@ -23,11 +23,15 @@ enum BackupFrequency: String, CaseIterable, Identifiable {
     }
 }
 
-/// The library's backup server and the last result.
+/// The library's backup server or folder, and the last result.
 struct BackupConfig: Equatable {
     /// The WebDAV folder that answered; empty when no server is set up.
     var url = ""
     var user = ""
+    /// The backup folder's path when backups go to a folder; empty otherwise.
+    var folder = ""
+    /// The folder's name as Settings shows it ("iCloud Drive", "Backups").
+    var folderLabel = ""
     var frequency = BackupFrequency.daily
     var lastBackup: Date?
     /// Why the last attempt failed; empty after a success.
@@ -35,10 +39,16 @@ struct BackupConfig: Equatable {
     /// Backups are encrypted with the password for encrypted notes.
     var encrypt = false
 
-    var isSetUp: Bool { !url.isEmpty }
+    var isSetUp: Bool { !url.isEmpty || !folder.isEmpty }
 
-    /// "cloud.example.org · ali".
+    /// Backups go to a folder: no app password, nothing to sign in to.
+    var isFolder: Bool { url.isEmpty && !folder.isEmpty }
+
+    /// "cloud.example.org · ali", or the folder's name.
     var summary: String {
+        if isFolder {
+            return folderLabel.isEmpty ? URL(fileURLWithPath: folder).lastPathComponent : folderLabel
+        }
         let host = URL(string: url)?.host() ?? url
         return user.isEmpty ? host : "\(host) · \(user)"
     }
@@ -64,7 +74,10 @@ protocol BackupBackend: AnyObject {
     func backupConfig() -> BackupConfig
     /// Checks the sign-in and keeps the address and user name. Waits for the network.
     func connectBackup(url: String, user: String, password: String) throws -> BackupConfig
-    /// Forgets the server; the backups on it stay.
+    /// Backs up to the folder at `path` instead of a server; `label` is its
+    /// name in Settings. The core checks it can write there.
+    func chooseBackupFolder(path: String, label: String) throws -> BackupConfig
+    /// Forgets the server or folder; the backups in it stay.
     func disconnectBackup() throws
     func setBackupFrequency(_ frequency: BackupFrequency) throws
     /// "Encrypt backup". On needs the password for encrypted notes to be set up.
@@ -92,7 +105,10 @@ enum BackupPassword {
         ]
     }
 
+    /// The password to hand the core: the server's app password, or an
+    /// empty one for a folder, which needs none.
     static func password(for config: BackupConfig) -> String? {
+        if config.isFolder { return "" }
         guard config.isSetUp else { return nil }
         var q = query(config)
         q[kSecReturnData as String] = true
