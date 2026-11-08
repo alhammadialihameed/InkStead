@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+
+// M10 in the editor: finger modifiers (PEN-31), fill within lines (PEN-32)
+// and live math on the page (AUD-21).
+
+extension NotebookEditorModel {
+    var inkToolsPage: InkToolsPageBackend? { page as? InkToolsPageBackend }
+    var inkToolsNotebook: InkToolsNotebookBackend? { notebook as? InkToolsNotebookBackend }
+    var inkToolsLibrary: InkToolsLibraryBackend? { library as? InkToolsLibraryBackend }
+
+    /// Whether this notebook can fill and do live math (a linked core).
+    var hasInkTools: Bool { inkToolsPage != nil }
+
+    /// Reads the synced settings and the page's live math switch.
+    func loadInkToolSettings() {
+        if let lib = inkToolsLibrary {
+            fingerModifierSettings = lib.fingerModifiers()
+            let gap = lib.fillGapMM()
+            if gap != fillGapMM { fillGapMM = gap }
+        }
+        let mode = currentPage.flatMap { inkToolsNotebook?.liveMathMode(pageID: $0.id) } ?? .off
+        if mode != liveMathMode { liveMathMode = mode }
+    }
+
+    func setFillGap(_ mm: Float) {
+        let mm = min(max(mm, 0), InkTools.maxGapMM)
+        fillGapMM = mm
+        do { try inkToolsLibrary?.setFillGapMM(mm) } catch { report(error) }
+    }
+
+    // MARK: Fill (PEN-32)
+
+    func canvasBeginFill(at point: CGPoint) -> FillStrokeBackend? {
+        guard let page = inkToolsPage, !canvasReadOnly else { return nil }
+        guard ensureWritableLayer() else { return nil }
+        let size = currentPage.map { CGSize(width: $0.width, height: $0.height) } ?? .zero
+        let view = viewport.isEmpty ? CGRect(origin: .zero, size: size) : viewport
+        // The brush follows the highlighter width.
+        let width = (styles[.highlighter]?.width ?? 12) * InkTools.mmPerPoint
+        return page.beginFill(at: point, view: view, widthMM: max(width, 1), gapMM: fillGapMM)
+    }
+
+    func canvasCommitFill(_ fill: FillStrokeBackend, style: InkStyle) -> InkPageChange? {
+        guard let page = inkToolsPage else { return nil }
+        do {
+            guard let change = try page.commitFill(fill, color: style.color, opacity: InkTools.fillOpacity) else { return nil }
+            refreshUndoState()
+            markEdited()
+            return change
+        } catch {
+            report(error)
+            return nil
+        }
+    }
+
+    // MARK: Live math (AUD-21)
+
+    /// The page menu's switch.
+    func setLiveMathMode(_ mode: LiveMathMode) {
+        guard let pageID = currentPage?.id, let notebook = inkToolsNotebook else { return }
+        do {
+            try notebook.setLiveMathMode(pageID: pageID, mode: mode)
+            liveMathMode = notebook.liveMathMode(pageID: pageID)
+            refreshLiveMath(pageChanged: true)
+        } catch {
+            report(error)
+        }
+    }
+
+    /// The page changed or the switch moved: read the page again, without a
+    /// flash or toast.
+    func refreshLiveMath(pageChanged: Bool) {
+        if pageChanged {
+            hiddenAnswers = []
+            liveMath = LiveMathReading()
+            canvas?.closeCard()
+            canvas?.pageView.liveMathLayer.show(liveMath, hidden: [], flash: false)
+        }
+        guard liveMathMode != .off else { return }
+        readLiveMath(after: 0, announce: false)
+    }
+
+    /// After an edit: read the page about a second after the pen lifts.
+    func scheduleLiveMath() {
+        guard liveMathMode != .off, hasInkTools else { return }
+        readLiveMath(after: 0.7, announce: true)
+    }
+
+    private func readLiveMath(after delay: Double, announce: Bool) {
+        liveMathTask?.cancel()
+        guard let page, let tools = inkToolsPage else { return }
+        let box = UncheckedSendable((page, tools))
+        let settings = InkMathSettings.current
+        liveMathTask = Task { @MainActor [weak self] in
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            guard !Task.isCancelled else { return }
+            // The answers come from the recognized lines (.text.json).
+            let reading = await Task.detached(priority: .userInitiated) { () -> LiveMathReading? in
+                _ = try? box.value.0.recognizePage()
+                return try? box.value.1.liveMath(settings: settings)
+            }.value
+            guard let self, !Task.isCancelled, self.page === box.value.0, let reading else { return }
+            self.showLiveMath(reading, announce: announce)
+        }
+    }
+
+    private func showLiveMath(_ reading: LiveMathReading, announce: Bool) {
+        let flash = announce && !reading.changed.isEmpty
+        liveMath = reading
+        canvas?.pageView.liveMathLayer.show(reading, hidden: hiddenAnswers, flash: flash)
+        guard flash, let name = reading.changed.first else { return }
+        let count = reading.updated.count
+        let message = count > 0
+            ? MathL10n.format("%1$@ changed, %2$@", name, MathL10n.format("%lld answers updated", count))
+            : MathL10n.format("%@ changed", name)
+        toast = EditorToast(message: message)
+        UIAccessibility.post(notification: .announcement, argument: message)
+    }
+
+    /// A tap on an answer, "?" or "Loop": the card under it.
+    func canvasLiveMathTapped(_ line: LiveMathLine, rect: CGRect) {
+        guard let canvas else { return }
+        canvas.pageView.liveMathLayer.ring(rect)
+        let card = LiveMathCard(
+            line: line, lines: liveMath.lines,
+            keep: { [weak self] in self?.keepAnswer(line, rect: rect) },
+            copy: { [weak self] in
+                UIPasteboard.general.string = line.answer
+                self?.closeLiveMathCard()
+            },
+            hide: { [weak self] in
+                self?.hiddenAnswers.insert(line.line)
+                self?.closeLiveMathCard()
+            }
+        )
+        canvas.showCard(card, under: rect)
+    }
+
+    func closeLiveMathCard() {
+        canvas?.closeCard()
+        canvas?.pageView.liveMathLayer.ring(nil)
+        canvas?.pageView.liveMathLayer.show(liveMath, hidden: hiddenAnswers, flash: false)
+    }
+
+    /// Keep as ink: the answer becomes normal strokes in the answer color,
+    /// one undo step.
+    func keepAnswer(_ line: LiveMathLine, rect: CGRect) {
+        defer { closeLiveMathCard() }
+        guard let board, ensureWritableLayer() else { return }
+        let width: Float = 0.9
+        let strokes = LiveMathInk.strokes(line.answer, at: .zero, height: rect.height, step: CGFloat(width))
+        guard let fragment = Self.fragment(strokes, color: "#4580DBFF", width: width) else { return }
+        do {
+            let change = try board.paste(fragment, x: Float(rect.minX), y: Float(rect.minY))
+            hiddenAnswers.insert(line.line)
+            canvas?.apply(change)
+            noteEdited(change)
+        } catch {
+            report(error)
+        }
+    }
+
+    /// A clipboard fragment (`.inkj`) of ballpoint strokes, origin at the top left.
+    static func fragment(_ strokes: [[InkSample]], color: String, width: Float) -> String? {
+        let points = strokes.flatMap { $0 }
+        guard !points.isEmpty else { return nil }
+        let maxX = points.map(\.x).max() ?? 0, maxY = points.map(\.y).max() ?? 0
+        var list: [[String: Any]] = []
+        for (i, stroke) in strokes.enumerated() where !stroke.isEmpty {
+            var pts: [Int] = []
+            var last = (0, 0)
+            for p in stroke {
+                let x = Int((p.x * 100).rounded()), y = Int((p.y * 100).rounded())
+                pts += [x - last.0, y - last.1]
+                last = (x, y)
+            }
+            list.append([
+                "id": "s-k\(i)", "layer": "l-main", "z": "a\(i)", "tool": "ballpoint",
+                "color": color, "width": Double(width), "layout": ["x", "y"], "encoding": "delta", "pts": pts,
+            ])
+        }
+        let file: [String: Any] = [
+            "format": "inkj", "version": 1,
+            "page": ["id": "p-keep", "width": Double(maxX) + 1, "height": Double(maxY) + 1, "unit": "pt"],
+            "strokes": list, "objects": [] as [Any],
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: file) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+}

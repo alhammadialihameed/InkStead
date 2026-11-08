@@ -57,6 +57,9 @@ struct PenBoxView: View {
             presetsRow
             Rectangle().fill(colors.surfaceSunken).frame(height: 1)
             typeRow
+            if pen == .highlighter, model.hasInkTools {
+                fillRow
+            }
             widthRow
             colorRow
         }
@@ -209,6 +212,50 @@ struct PenBoxView: View {
                 }
             }
         }
+    }
+
+    /// The highlighter paints strokes or fills within lines, with the gap
+    /// closing (flow 12, fill A1; PEN-32).
+    private var fillRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            Picker(selection: $model.highlighterFills) {
+                Text(canvas: "Stroke").tag(false)
+                Text(canvas: "Fill within lines").tag(true)
+            } label: {
+                Text(canvas: "Highlighter")
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("penBox.fillMode")
+            if model.highlighterFills {
+                HStack {
+                    Text(canvas: "Close gaps")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(colors.onSurface)
+                    Spacer()
+                    Text(verbatim: Self.millimetres(model.fillGapMM))
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                Slider(value: Binding(get: { Double(model.fillGapMM) }, set: { model.setFillGap(Float($0)) }),
+                       in: 0...Double(InkTools.maxGapMM), step: 0.5) {
+                    Text(canvas: "Close gaps")
+                }
+                .accessibilityValue(Text(verbatim: Self.millimetres(model.fillGapMM)))
+                .accessibilityIdentifier("penBox.fillGap")
+                Text(canvas: "Hold one finger on the page while you draw to fill without opening this panel.")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    static func millimetres(_ mm: Float) -> String {
+        Measurement(value: Double(mm), unit: UnitLength.millimeters)
+            .formatted(.measurement(width: .abbreviated, usage: .asProvided,
+                                    numberFormatStyle: .number.precision(.fractionLength(0...1)))
+                .locale(AppSettings.shared.locale))
     }
 
     private var widthRow: some View {

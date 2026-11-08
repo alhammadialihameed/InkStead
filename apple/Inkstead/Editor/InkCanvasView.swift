@@ -66,6 +66,19 @@ protocol InkCanvasDelegate: AnyObject {
     func canvasAudioTap(at point: CGPoint) -> Bool
     /// A finger long press at a page point; `viewPoint` is in the canvas view.
     func canvasAudioPress(at point: CGPoint, viewPoint: CGPoint) -> Bool
+
+    // M10 (PEN-31, PEN-32, AUD-21). Defaults in InkCanvasView+InkTools.swift.
+
+    /// What a held finger does per tool; off by default.
+    var fingerModifierSettings: FingerModifierSettings { get }
+    /// The highlighter's panel is on "Fill within lines".
+    var highlighterFills: Bool { get }
+    /// Starts a fill at the pen's first point; nil when this page can't fill.
+    func canvasBeginFill(at point: CGPoint) -> FillStrokeBackend?
+    /// Keeps the fill under the ink. Nil when nothing was painted.
+    func canvasCommitFill(_ fill: FillStrokeBackend, style: InkStyle) -> InkPageChange?
+    /// A tap on a live math answer, "?" or "Loop" (`rect` in page points).
+    func canvasLiveMathTapped(_ line: LiveMathLine, rect: CGRect)
 }
 
 extension InkCanvasDelegate {
@@ -685,6 +698,19 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private let zoomBoxLayer = CAShapeLayer()
     /// Other people's pens and strokes in progress (M8, SYN-26).
     private let peersLayer = CALayer()
+    /// M10: the held finger (PEN-31), the fill being drawn and its brush ring
+    /// (PEN-32), and the live math answers (AUD-21).
+    let fingerState = FingerModifierState()
+    private var fillStroke: FillStrokeBackend?
+    private var fillSent = 0
+    private let fillRingLayer = CAShapeLayer()
+    let liveMathLayer = LiveMathLayer()
+    /// A straight line from this sample on (a held finger with a pen).
+    private var straightFrom: Int?
+    /// What a held finger did to this gesture (eraser mode, lasso, shapes).
+    private var gestureBehavior: FingerBehavior = .nothing
+    /// The selection a lasso adds to or takes from.
+    private var lassoBase: InkSelection?
 
     // Content.
     private var template = "blank"
@@ -803,8 +829,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         contentLayer.position = .zero
         contentLayer.actions = quiet
         layer.addSublayer(contentLayer)
-        for sublayer in [dryLayer, audioLayer, audioMarksLayer, searchLayer, currentSearchLayer, cardMarksLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer,
-                         previewLayer, rulerLayer, rulerTicksLayer, mirrorLayer, lassoLayer, selectionBoxLayer,
+        for sublayer in [dryLayer, liveMathLayer, audioLayer, audioMarksLayer, searchLayer, currentSearchLayer, cardMarksLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer,
+                         previewLayer, fillRingLayer, rulerLayer, rulerTicksLayer, mirrorLayer, lassoLayer, selectionBoxLayer,
                          cursorLayer, laserLayer, zoomBoxLayer, peersLayer] {
             sublayer.anchorPoint = .zero
             sublayer.position = .zero
@@ -827,6 +853,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         cardMarksLayer.lineWidth = 1.2
         wetLayer.fillRule = .nonZero
         wetMirrorLayer.fillRule = .nonZero
+        // The fill's brush width at the pen tip (flow 12, fill A1).
+        fillRingLayer.fillColor = nil
+        fillRingLayer.strokeColor = UIColor(red: 0, green: 0.408, blue: 0.478, alpha: 0.9).cgColor
+        fillRingLayer.lineWidth = 1.2
+        fillRingLayer.lineDashPattern = [4, 4]
         trailLayer.fillColor = nil
         trailLayer.lineCap = .round
         trailLayer.lineJoin = .round
@@ -1465,6 +1496,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         for touch in touches where touch.type == .direct && touch.majorRadius >= Self.palmRadius {
             palmTouches.insert(ObjectIdentifier(touch))
         }
+        modifierFingersBegan(touches)
         guard activeTouch == nil, let touch = touches.first(where: { self.accepts($0) }), let delegate else {
             super.touchesBegan(touches, with: event)
             return
@@ -1488,6 +1520,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        modifierFingersMoved(touches)
         guard let touch = activeTouch, touches.contains(touch) else {
             super.touchesMoved(touches, with: event)
             return
@@ -1499,6 +1532,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         forgetPalms(touches)
+        modifierFingersEnded(touches)
         guard let touch = activeTouch, touches.contains(touch) else {
             super.touchesEnded(touches, with: event)
             return
@@ -1511,6 +1545,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         forgetPalms(touches)
+        modifierFingersEnded(touches)
         guard let touch = activeTouch, touches.contains(touch) else {
             super.touchesCancelled(touches, with: event)
             return
@@ -1526,6 +1561,132 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// a palm rests on the page.
     var blocksFingerScrolling: Bool {
         activeTouch?.type == .pencil || CACurrentMediaTime() - lastPencilUp < 0.3 || !palmTouches.isEmpty
+            || fingerState.isHeld
+    }
+
+    // MARK: Finger modifiers (PEN-31)
+
+    /// The second behavior a held finger gives the current tool, or `.nothing`.
+    private var heldBehavior: FingerBehavior {
+        guard fingerState.isHeld else { return .nothing }
+        return fingerState.behavior
+    }
+
+    private func modifierFingersBegan(_ touches: Set<UITouch>) {
+        guard let delegate, !delegate.fingerDraws, !delegate.canvasReadOnly else { return }
+        for touch in touches where touch.type == .direct && touch !== activeTouch {
+            let id = fingerState.id(for: touch)
+            let point = pagePoint(fromView: touch.location(in: self))
+            let verdict = fingerState.tracker.down(id: id, at: point, radius: touch.majorRadius, onPage: true)
+            guard verdict == .modifier else { continue }
+            let behavior = delegate.fingerModifierSettings.behavior(
+                for: delegate.activeTool, fingerDrawing: delegate.fingerDraws, readMode: delegate.canvasReadOnly
+            )
+            fingerState.behavior = behavior
+            guard behavior != .nothing else { continue }
+            if let canvas {
+                canvas.showModifierChip(behavior, eraser: delegate.eraserMode, above: touch.location(in: canvas))
+            }
+            if activeTouch != nil { applyModifierMidStroke(behavior) }
+        }
+    }
+
+    private func modifierFingersMoved(_ touches: Set<UITouch>) {
+        for touch in touches where fingerState.knows(touch) {
+            let point = pagePoint(fromView: touch.location(in: self))
+            if fingerState.tracker.move(id: fingerState.id(for: touch), to: point) == .gesture, fingerState.behavior != .nothing {
+                // The finger moved: a normal gesture now, the stroke goes on as it was.
+                fingerState.behavior = .nothing
+                canvas?.hideModifierChip()
+            }
+        }
+    }
+
+    private func modifierFingersEnded(_ touches: Set<UITouch>) {
+        for touch in touches where fingerState.knows(touch) {
+            if fingerState.tracker.up(id: fingerState.id(for: touch)) == .released {
+                fingerState.behavior = .nothing
+                canvas?.hideModifierChip()
+            }
+            fingerState.forget(touch)
+        }
+    }
+
+    /// A finger landed while the pen was already drawing: the behavior takes
+    /// over from that point; a fill takes the whole stroke.
+    private func applyModifierMidStroke(_ behavior: FingerBehavior) {
+        switch gesture {
+        case .ink where heldShape == nil:
+            if behavior == .fill, strokeStyle.tool == .highlighter, fillStroke == nil {
+                startFill()
+            } else if behavior == .straightLine, straightFrom == nil, fillStroke == nil {
+                straightFrom = max(0, samples.count - 1)
+                holdTimer?.invalidate()
+            }
+        case .erase, .shapePanel:
+            gestureBehavior = behavior
+        default:
+            break
+        }
+    }
+
+    // MARK: Fill within lines (PEN-32)
+
+    private func startFill() {
+        guard let delegate, let fill = delegate.canvasBeginFill(at: samples.first?.point ?? startPoint) else { return }
+        fillStroke = fill
+        fillSent = 0
+        holdTimer?.invalidate()
+        holdTimer = nil
+        wetLayer.fillColor = fillColor(strokeStyle, opacity: InkTools.fillOpacity)
+        wetMirrorLayer.path = nil
+        updateFill()
+    }
+
+    private func updateFill() {
+        guard let fill = fillStroke else { return }
+        let fresh = samples.dropFirst(fillSent).map(\.point)
+        fillSent = samples.count
+        let rings = fresh.isEmpty ? fill.outline : fill.add(Array(fresh))
+        let r = CGFloat(strokeStyle.width) / 2
+        let tip = location
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        wetLayer.path = InkTools.path(rings)
+        fillRingLayer.lineWidth = 1.2 / max(zoom, 0.25)
+        fillRingLayer.lineDashPattern = [NSNumber(value: 4 / max(zoom, 0.25)), NSNumber(value: 4 / max(zoom, 0.25))]
+        fillRingLayer.path = CGPath(ellipseIn: CGRect(x: tip.x - r, y: tip.y - r, width: 2 * r, height: 2 * r), transform: nil)
+        CATransaction.commit()
+    }
+
+    /// The samples with a straight line from `straightFrom` to the pen,
+    /// snapped to 15° steps.
+    private func straightened(_ points: [InkSample]) -> [InkSample] {
+        guard let k = straightFrom, k < points.count - 1, let last = points.last else { return points }
+        let start = points[k]
+        let end = InkTools.snapStraight(from: start.point, to: last.point)
+        var tail = last
+        tail.x = Float(end.x)
+        tail.y = Float(end.y)
+        return Array(points[...k]) + [tail]
+    }
+
+    /// The lasso's result, added to or taken from the selection it started
+    /// with when a finger was held.
+    private func lassoPicked(_ picked: InkSelection) {
+        guard let base = lassoBase else {
+            if !picked.isEmpty { select(picked) }
+            return
+        }
+        var merged = base
+        if gestureBehavior == .removeFromSelection {
+            merged.strokes.removeAll { picked.strokes.contains($0) }
+            merged.objects.removeAll { picked.objects.contains($0) }
+        } else {
+            merged.strokes += picked.strokes.filter { !base.strokes.contains($0) }
+            merged.objects += picked.objects.filter { !base.objects.contains($0) }
+        }
+        if merged.isEmpty { clearSelection(notify: true) } else { select(merged) }
     }
 
     /// Whether a finger touching here should leave the scroll view alone (the ruler).
@@ -1540,10 +1701,15 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         holdTimer?.invalidate()
         holdTimer = nil
         heldShape = nil
+        fillStroke = nil
+        straightFrom = nil
+        gestureBehavior = .nothing
+        lassoBase = nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         wetLayer.path = nil
         wetMirrorLayer.path = nil
+        fillRingLayer.path = nil
         trailLayer.path = nil
         lassoLayer.path = nil
         cursorLayer.path = nil
@@ -1642,6 +1808,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             gesture = .tap
             return
         }
+        gestureBehavior = heldBehavior
+        straightFrom = nil
+        fillStroke = nil
+        lassoBase = nil
         switch delegate.activeTool {
         case .pen:
             gesture = .ink
@@ -1655,6 +1825,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             wetMirrorLayer.fillColor = wetLayer.fillColor
             previewLayer.strokeColor = fillColor(strokeStyle, opacity: 1)
             previewLayer.lineWidth = CGFloat(strokeStyle.width)
+            if strokeStyle.tool == .highlighter, delegate.highlighterFills || gestureBehavior == .fill {
+                startFill()
+                if fillStroke != nil { break }
+            }
+            if gestureBehavior == .straightLine { straightFrom = 0 }
             updateWet(predicted: [])
             beginLiveStroke()
             lastMoveTime = CACurrentMediaTime()
@@ -1666,18 +1841,24 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             trailLayer.lineWidth = CGFloat(delegate.eraserRadius) * 2
             updateErase(at: startPoint)
         case .lasso:
-            if !selection.isEmpty, rotateHandleHit(startPoint) {
+            let fingerLasso = gestureBehavior == .addToSelection || gestureBehavior == .removeFromSelection
+            if !fingerLasso, !selection.isEmpty, rotateHandleHit(startPoint) {
                 gesture = .rotate
                 rotateCenter = CGPoint(x: selectionBounds.midX, y: selectionBounds.midY)
                 rotateStartAngle = atan2(startPoint.y - rotateCenter.y, startPoint.x - rotateCenter.x)
-            } else if !selection.isEmpty, let handle = cornerHandle(at: startPoint) {
+            } else if !fingerLasso, !selection.isEmpty, let handle = cornerHandle(at: startPoint) {
                 gesture = .scale
                 scaleAnchor = handle
                 dragStart = startPoint
-            } else if !selection.isEmpty, selectionBounds.applying(selectionTransform).insetBy(dx: -8, dy: -8).contains(startPoint) {
+            } else if !fingerLasso, !selection.isEmpty, selectionBounds.applying(selectionTransform).insetBy(dx: -8, dy: -8).contains(startPoint) {
                 gesture = .move
                 dragStart = startPoint
                 snapOffset = .zero
+            } else if gestureBehavior == .addToSelection || gestureBehavior == .removeFromSelection {
+                // A held finger: this lasso adds to or takes from the selection.
+                lassoBase = selection
+                gesture = .lasso
+                updateLasso()
             } else {
                 clearSelection(notify: true)
                 gesture = .lasso
@@ -1706,6 +1887,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private func move(predicted: [InkSample]) {
         let point = location
         switch gesture {
+        case .ink where fillStroke != nil:
+            updateFill()
         case .ink:
             if let fit = heldShape, let delegate {
                 // Live adjust: the held shape follows the pen (PEN-18).
@@ -1753,8 +1936,20 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 .concatenating(CGAffineTransform(translationX: rotateCenter.x, y: rotateCenter.y))
             setSelectionTransform(t)
         case .shapePanel:
-            let rect = CGRect(x: min(startPoint.x, point.x), y: min(startPoint.y, point.y),
+            var rect = CGRect(x: min(startPoint.x, point.x), y: min(startPoint.y, point.y),
                               width: abs(point.x - startPoint.x), height: abs(point.y - startPoint.y))
+            switch gestureBehavior == .nothing ? heldBehavior : gestureBehavior {
+            case .keepProportions:
+                // A held finger keeps the proportions: circle, square (PEN-31).
+                let side = max(rect.width, rect.height)
+                rect = CGRect(x: point.x < startPoint.x ? startPoint.x - side : startPoint.x,
+                              y: point.y < startPoint.y ? startPoint.y - side : startPoint.y, width: side, height: side)
+            case .fromCenter:
+                let dx = abs(point.x - startPoint.x), dy = abs(point.y - startPoint.y)
+                rect = CGRect(x: startPoint.x - dx, y: startPoint.y - dy, width: 2 * dx, height: 2 * dy)
+            default:
+                break
+            }
             if rect.width > 2 || rect.height > 2 {
                 var shapeRect = rect
                 if let kind = currentShapeKind, kind.isLine {
@@ -1788,6 +1983,17 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         let points = samples
         let isTap = maxTravel < 4 && (points.last.map { Double($0.tMs) } ?? 0) < 350
         switch gesture {
+        case .ink where fillStroke != nil:
+            let fill = fillStroke
+            updateFill()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            if let fill, let change = delegate.canvasCommitFill(fill, style: strokeStyle) { apply(change) }
+            wetLayer.path = nil
+            wetMirrorLayer.path = nil
+            fillRingLayer.path = nil
+            CATransaction.commit()
+            fillStroke = nil
         case .ink:
             if let fit = heldShape {
                 CATransaction.begin()
@@ -1811,7 +2017,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             }
             heldShape = nil
         case .erase:
-            let partial = delegate.eraserMode == .precise
+            // A held finger flips the eraser mode while it is held (PEN-31).
+            let flip = gestureBehavior == .otherEraser || heldBehavior == .otherEraser
+            let partial = (delegate.eraserMode == .precise) != flip
             let change = delegate.canvasErase(path: points, radius: delegate.eraserRadius, partial: partial)
             erasedPreview = []
             hiddenIDs = Set(selection.ids)
@@ -1833,18 +2041,18 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 if !hit.isEmpty { select(hit) } else { _ = handleTap(at: startPoint) }
             } else if CanvasSettings.shared.lassoRectangle {
                 if let picked = delegate.canvasSelect(rect: lassoRect) {
-                    if !picked.isEmpty { select(picked) }
+                    lassoPicked(picked)
                 } else {
                     let ids = delegate.canvasLasso(polygon: lassoRect.polygon)
-                    if !ids.isEmpty { select(InkSelection(strokes: ids)) }
+                    lassoPicked(InkSelection(strokes: ids))
                 }
             } else if points.count >= 3 {
                 let polygon = InkGeometry.flatten(points.map(\.point))
                 if let picked = delegate.canvasSelect(polygon: polygon) {
-                    if !picked.isEmpty { select(picked) }
+                    lassoPicked(picked)
                 } else {
                     let ids = delegate.canvasLasso(polygon: polygon)
-                    if !ids.isEmpty { select(InkSelection(strokes: ids)) }
+                    lassoPicked(InkSelection(strokes: ids))
                 }
             }
         case .move, .scale, .rotate:
@@ -1893,6 +2101,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
         samples = []
         gesture = .none
+        straightFrom = nil
+        gestureBehavior = .nothing
+        lassoBase = nil
     }
 
     private func clearWet() {
@@ -1901,12 +2112,18 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         wetLayer.path = nil
         wetMirrorLayer.path = nil
         previewLayer.path = nil
+        fillRingLayer.path = nil
         CATransaction.commit()
     }
 
     /// Tape, hotspots, events and the editor's links and checkboxes.
     private func handleTap(at point: CGPoint) -> Bool {
         guard let delegate else { return false }
+        if let answer = liveMathLayer.answer(at: point) {
+            // Live math: the answer card or the error card (AUD-21).
+            delegate.canvasLiveMathTapped(answer.line, rect: answer.rect)
+            return true
+        }
         if let art {
             for hotspot in art.hotspots where hotspot.rect.contains(point) {
                 delegate.canvasOpenPage(hotspot.pageID)
@@ -1927,7 +2144,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     private func commitInk(_ points: [InkSample]) {
         guard let delegate else { return }
-        var input = points
+        var input = straightened(points)
         // Tape goes straight unless it is drawn freehand (PEN-22).
         if penStyle.tool == .tape, !CanvasSettings.shared.tapeFreehand, let first = points.first, let last = points.last {
             input = [first, last]
@@ -1943,7 +2160,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     private func updateWet(predicted: [InkSample]) {
         guard let delegate else { return }
-        var points = samples + predicted
+        var points = straightFrom == nil ? samples + predicted : straightened(samples)
         if let pose = delegate.rulerPose, let ruled = StubCanvasMath.ruled(points, along: pose) {
             // Near the ruler the line follows its edge (PEN-21).
             if samples.count == 2 { canvas?.rulerSnapped(at: location) }
@@ -1971,7 +2188,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         holdTimer?.invalidate()
         holdTimer = nil
         let settings = CanvasSettings.shared
-        guard settings.holdForShape, penStyle.tool != .tape, samples.count > 4 else { return }
+        guard settings.holdForShape, penStyle.tool != .tape, samples.count > 4, straightFrom == nil, fillStroke == nil else { return }
         let delay = Double(settings.shapeDelayMs) / 1000
         holdTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             self?.holdElapsed()

@@ -227,6 +227,10 @@ struct CanvasSettingsView: View {
                 Text(verbatim: WritingHandSetting.shared.summary)
                     .accessibilityIdentifier("settings.handSummary")
             }
+            // M10 (PEN-31, flow 12 settings A1): what a held finger does per tool.
+            if let tools = AppSettings.shared.inkTools {
+                FingerHeldSection(tools: tools)
+            }
             // Flow 8: pen and touch, then the test page.
             Section {
                 HStack {
@@ -458,5 +462,75 @@ struct CanvasSettingsView: View {
             }
         }
         .navigationTitle(Text(verbatim: title))
+    }
+}
+
+
+/// Settings › Pen and handwriting › Finger held (PEN-31): one switch, then a
+/// row per tool with its second behavior, Nothing last. Synced.
+struct FingerHeldSection: View {
+    let tools: InkToolsLibraryBackend
+    @State private var settings = FingerModifierSettings()
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { settings.enabled }, set: { settings.enabled = $0; save() })) {
+                SettingLabel(Text(canvas: "Finger modifiers"),
+                             detail: Text(canvas: "Hold one finger on the page and the pen does something else until you lift it."),
+                             scope: .followsYou)
+            }
+            .accessibilityIdentifier("settings.fingerModifiers")
+            .settingsRow("settings.fingerModifiers")
+            if settings.enabled {
+                ForEach(FingerToolGroup.allCases, id: \.self) { group in
+                    HStack {
+                        Label { Text(canvas: group.title) } icon: { Image(systemName: group.symbol) }
+                        Spacer(minLength: Tokens.Spacing.s3)
+                        Picker(selection: Binding(get: { settings[group] }, set: { settings[group] = $0; save() })) {
+                            ForEach(group.choices, id: \.self) { behavior in
+                                Text(verbatim: behavior.title(eraser: .precise)).tag(behavior)
+                            }
+                        } label: {
+                            Text(canvas: group.title)
+                        }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
+                        .fixedSize()
+                        .accessibilityIdentifier("settings.fingerHeld.\(group.rawValue)")
+                    }
+                }
+            }
+        } header: {
+            SettingsSectionHeader(Text(canvas: "Finger held"), scope: .followsYou)
+        } footer: {
+            Text(canvas: "Off while fingers draw (Draw with finger).")
+        }
+        .onAppear { settings = tools.fingerModifiers() }
+    }
+
+    private func save() {
+        try? tools.setFingerModifiers(settings)
+    }
+}
+
+extension FingerToolGroup {
+    var title: String {
+        switch self {
+        case .highlighter: "Highlighter"
+        case .pen: "Pen, pencil, calligraphy"
+        case .eraser: "Eraser"
+        case .lasso: "Lasso"
+        case .shapes: "Shapes"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .highlighter: "highlighter"
+        case .pen: "pencil.tip"
+        case .eraser: "eraser"
+        case .lasso: "lasso"
+        case .shapes: "square.on.circle"
+        }
     }
 }

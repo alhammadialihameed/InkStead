@@ -1,0 +1,457 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import UIKit
+
+// M10 on the canvas: the held finger (PEN-31), the fill's brush ring
+// (PEN-32) and the live math answers (AUD-21). The page view calls these;
+// the rules come from the core.
+
+extension InkCanvasDelegate {
+    var fingerModifierSettings: FingerModifierSettings { FingerModifierSettings(enabled: false) }
+    var highlighterFills: Bool { false }
+    func canvasBeginFill(at point: CGPoint) -> FillStrokeBackend? { nil }
+    func canvasCommitFill(_ fill: FillStrokeBackend, style: InkStyle) -> InkPageChange? { nil }
+    func canvasLiveMathTapped(_ line: LiveMathLine, rect: CGRect) {}
+}
+
+/// The held finger of one page view.
+final class FingerModifierState {
+    let tracker = InkTools.makeTracker()
+    private var ids: [ObjectIdentifier: UInt64] = [:]
+    private var next: UInt64 = 1
+    /// The behavior the held finger gives the current tool, while held.
+    var behavior: FingerBehavior = .nothing
+
+    var isHeld: Bool { tracker.isHeld }
+    var heldAt: CGPoint? { tracker.heldAt }
+
+    func id(for touch: UITouch) -> UInt64 {
+        let key = ObjectIdentifier(touch)
+        if let id = ids[key] { return id }
+        defer { next += 1 }
+        ids[key] = next
+        return next
+    }
+
+    func knows(_ touch: UITouch) -> Bool { ids[ObjectIdentifier(touch)] != nil }
+
+    func forget(_ touch: UITouch) { ids.removeValue(forKey: ObjectIdentifier(touch)) }
+
+    func reset() {
+        tracker.reset()
+        ids.removeAll()
+        behavior = .nothing
+    }
+}
+
+extension FingerBehavior {
+    /// The chip's name (flow 12, chip A1).
+    func title(eraser: EraserMode) -> String {
+        switch self {
+        case .fill: CanvasL10n.tr("Fill")
+        case .straightLine: CanvasL10n.tr("Straight line")
+        case .otherEraser: eraser == .precise ? CanvasL10n.tr("Whole stroke") : CanvasL10n.tr("Precise")
+        case .addToSelection: CanvasL10n.tr("Add to selection")
+        case .removeFromSelection: CanvasL10n.tr("Take from selection")
+        case .keepProportions: CanvasL10n.tr("Keep proportions")
+        case .fromCenter: CanvasL10n.tr("From the center")
+        case .nothing: CanvasL10n.tr("Nothing")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .fill: "drop.fill"
+        case .straightLine: "line.diagonal"
+        case .otherEraser: "eraser"
+        case .addToSelection: "plus.circle"
+        case .removeFromSelection: "minus.circle"
+        case .keepProportions: "square"
+        case .fromCenter: "smallcircle.filled.circle"
+        case .nothing: "hand.raised"
+        }
+    }
+}
+
+/// The pill just above the held finger: the behavior's icon in the accent
+/// color and its name. It shifts inward near the screen edge.
+final class ModifierChipView: UIView {
+    private let icon = UIImageView()
+    private let label = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .secondarySystemGroupedBackground
+        layer.cornerRadius = 18
+        layer.cornerCurve = .continuous
+        layer.borderWidth = 1
+        layer.borderColor = UIColor.separator.cgColor
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.14
+        layer.shadowRadius = 12
+        layer.shadowOffset = CGSize(width: 0, height: 6)
+        isUserInteractionEnabled = false
+        icon.tintColor = .tintColor
+        icon.contentMode = .scaleAspectFit
+        icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
+        label.font = .systemFont(ofSize: 15, weight: .semibold)
+        label.textColor = .label
+        label.adjustsFontForContentSizeCategory = true
+        let stack = UIStackView(arrangedSubviews: [icon, label])
+        stack.spacing = 6
+        stack.alignment = .center
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            heightAnchor.constraint(equalToConstant: 36),
+        ])
+        isAccessibilityElement = true
+        accessibilityTraits = .updatesFrequently
+        accessibilityIdentifier = "canvas.fingerChip"
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ behavior: FingerBehavior, eraser: EraserMode) {
+        icon.image = UIImage(systemName: behavior.symbol)
+        label.text = behavior.title(eraser: eraser)
+        accessibilityLabel = label.text
+    }
+}
+
+extension InkCanvasView {
+    private static let chipTag = 0x4D31
+    private static let cardTag = 0x4D32
+
+    /// Shows the chip above `point` (canvas coordinates), shifted inward so it
+    /// stays whole.
+    func showModifierChip(_ behavior: FingerBehavior, eraser: EraserMode, above point: CGPoint) {
+        let chip = (viewWithTag(Self.chipTag) as? ModifierChipView) ?? {
+            let chip = ModifierChipView()
+            chip.tag = Self.chipTag
+            chip.alpha = 0
+            addSubview(chip)
+            return chip
+        }()
+        chip.show(behavior, eraser: eraser)
+        let size = chip.systemLayoutSizeFitting(CGSize(width: 320, height: 36))
+        let width = min(max(size.width, 60), bounds.width - 16)
+        // Just above the fingertip (about 23 pt), with a small gap.
+        var frame = CGRect(x: point.x - width / 2, y: point.y - 23 - 12 - 36, width: width, height: 36)
+        frame.origin.x = min(max(frame.minX, 8), bounds.width - width - 8)
+        if frame.minY < safeAreaInsets.top + 4 { frame.origin.y = point.y + 23 + 12 }
+        chip.frame = frame
+        bringSubviewToFront(chip)
+        if chip.alpha < 1 {
+            InkMotion.animate(Tokens.Motion.crossfade) { chip.alpha = 1 }
+            UIAccessibility.post(notification: .announcement, argument: chip.accessibilityLabel)
+        }
+    }
+
+    /// Fades the chip out (the finger lifted).
+    func hideModifierChip() {
+        guard let chip = viewWithTag(Self.chipTag) else { return }
+        InkMotion.animate(Tokens.Motion.crossfade, { chip.alpha = 0 }, completion: {
+            if chip.alpha == 0 { chip.removeFromSuperview() }
+        })
+    }
+
+    /// Opens a card under `pageRect` (page points), like the answer card of
+    /// live math (flow 12, card A1). A tap elsewhere closes it.
+    func showCard<Content: View>(_ content: Content, under pageRect: CGRect) {
+        closeCard()
+        let host = UIHostingController(rootView: content)
+        host.view.backgroundColor = .clear
+        host.view.tag = Self.cardTag
+        let anchor = pageView.convert(pageRect, to: self)
+        let width = min(440, bounds.width - 24)
+        let size = host.sizeThatFits(in: CGSize(width: width, height: 600))
+        var frame = CGRect(x: anchor.minX, y: anchor.maxY + 8, width: width, height: size.height)
+        frame.origin.x = min(max(frame.minX, 12), bounds.width - width - 12)
+        if frame.maxY > bounds.height - safeAreaInsets.bottom - 90 {
+            frame.origin.y = max(safeAreaInsets.top + 8, anchor.minY - size.height - 8)
+        }
+        host.view.frame = frame
+        addSubview(host.view)
+        host.view.accessibilityViewIsModal = false
+        UIAccessibility.post(notification: .layoutChanged, argument: host.view)
+        objc_setAssociatedObject(self, &cardHostKey, host, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    }
+
+    func closeCard() {
+        viewWithTag(Self.cardTag)?.removeFromSuperview()
+        objc_setAssociatedObject(self, &cardHostKey, nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    }
+
+    var isShowingCard: Bool { viewWithTag(Self.cardTag) != nil }
+}
+
+nonisolated(unsafe) private var cardHostKey: UInt8 = 0
+
+/// The answers, highlights and errors of live math, in page points
+/// (flow 12: live math A1, errors A1).
+final class LiveMathLayer: CALayer {
+    /// Where each shown answer is, for taps.
+    private(set) var answerRects: [(line: LiveMathLine, rect: CGRect)] = []
+    private var reading = LiveMathReading()
+
+    static let accentTint = UIColor(red: 0, green: 0.408, blue: 0.478, alpha: 0.14)
+    static let answerBlue = UIColor(red: 0.27, green: 0.5, blue: 0.86, alpha: 1)
+    static let warning = UIColor(red: 0.62, green: 0.38, blue: 0, alpha: 1)
+    static let warm = UIColor(red: 1, green: 0.84, blue: 0.2, alpha: 0.55)
+
+    override init() {
+        super.init()
+        anchorPoint = .zero
+        position = .zero
+    }
+
+    override init(layer: Any) { super.init(layer: layer) }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// The answer font: light and handwriting-like.
+    static func font(size: CGFloat) -> UIFont {
+        UIFont(name: "Noteworthy-Light", size: size) ?? .italicSystemFont(ofSize: size)
+    }
+
+    /// Draws a reading. `hidden` lines show no answer; `flash` lines and the
+    /// `changed` names flash once in a warm tint.
+    func show(_ reading: LiveMathReading, hidden: Set<Int>, flash: Bool) {
+        self.reading = reading
+        sublayers?.forEach { $0.removeFromSuperlayer() }
+        answerRects = []
+        guard reading.on else { return }
+        let scale = UIScreen.main.scale * 3
+        let names = CAShapeLayer()
+        names.fillColor = Self.accentTint.cgColor
+        let namePath = CGMutablePath()
+        let flashPath = CGMutablePath()
+        for line in reading.lines {
+            if let span = line.nameSpan {
+                namePath.addRoundedRect(in: span.insetBy(dx: -3, dy: -1), cornerWidth: 5, cornerHeight: 5)
+                if flash, let name = line.name, reading.changed.contains(name) {
+                    flashPath.addRoundedRect(in: span.insetBy(dx: -3, dy: -1), cornerWidth: 5, cornerHeight: 5)
+                }
+            }
+            if line.duplicates.isEmpty == false, let span = line.nameSpan {
+                // Both declarations of a name are marked (AUD-21).
+                let mark = CAShapeLayer()
+                mark.path = UIBezierPath(roundedRect: span.insetBy(dx: -3, dy: -1), cornerRadius: 5).cgPath
+                mark.fillColor = nil
+                mark.strokeColor = Self.warning.cgColor
+                mark.lineWidth = 1.2
+                mark.lineDashPattern = [2, 2]
+                addSublayer(mark)
+            }
+            guard line.showsAnswer || line.isError, !hidden.contains(line.line) else { continue }
+            let height = max(line.bbox.height, 14)
+            let font = Self.font(size: height * 0.78)
+            let text = line.shown
+            let color = line.isError ? Self.warning : Self.answerBlue
+            let attributed = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color])
+            let size = attributed.size()
+            let origin = line.showsAnswer ? CGPoint(x: line.answerAt.x + 6, y: line.bbox.minY)
+                                          : CGPoint(x: line.bbox.maxX + 10, y: line.bbox.minY)
+            let rect = CGRect(origin: origin, size: CGSize(width: ceil(size.width) + 2, height: height))
+            if flash, reading.updated.contains(line.line) {
+                flashPath.addRoundedRect(in: rect.insetBy(dx: -3, dy: -1), cornerWidth: 5, cornerHeight: 5)
+            }
+            let textLayer = CATextLayer()
+            textLayer.string = attributed
+            textLayer.contentsScale = scale
+            textLayer.frame = CGRect(x: rect.minX, y: rect.midY - size.height / 2, width: rect.width, height: size.height)
+            addSublayer(textLayer)
+            if line.isError {
+                // "?" and "Loop": the warning color with a dotted underline.
+                let underline = CAShapeLayer()
+                let p = CGMutablePath()
+                p.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+                p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+                underline.path = p
+                underline.strokeColor = Self.warning.cgColor
+                underline.lineWidth = 1.2
+                underline.lineDashPattern = [1.5, 2.5]
+                underline.lineCap = .round
+                addSublayer(underline)
+            }
+            answerRects.append((line, rect))
+        }
+        names.path = namePath
+        insertSublayer(names, at: 0)
+        if !flashPath.isEmpty {
+            let warm = CAShapeLayer()
+            warm.path = flashPath
+            warm.fillColor = Self.warm.cgColor
+            insertSublayer(warm, at: 1)
+            if UIAccessibility.isReduceMotionEnabled {
+                warm.opacity = 0
+            } else {
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = 1
+                fade.toValue = 0
+                fade.duration = 1.4
+                fade.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                warm.opacity = 0
+                warm.add(fade, forKey: "flash")
+            }
+        }
+    }
+
+    /// The answer at a page point, if any.
+    func answer(at point: CGPoint) -> (line: LiveMathLine, rect: CGRect)? {
+        answerRects.first { $0.rect.insetBy(dx: -6, dy: -6).contains(point) }
+    }
+
+    /// Rings the tapped answer (answer card A1).
+    func ring(_ rect: CGRect?) {
+        sublayers?.first { $0.name == "ring" }?.removeFromSuperlayer()
+        guard let rect else { return }
+        let ring = CAShapeLayer()
+        ring.name = "ring"
+        ring.path = UIBezierPath(roundedRect: rect.insetBy(dx: -4, dy: -3), cornerRadius: 6).cgPath
+        ring.fillColor = nil
+        ring.strokeColor = UIColor.tintColor.cgColor
+        ring.lineWidth = 1.5
+        addSublayer(ring)
+    }
+}
+
+enum LiveMathInk {
+    /// The answer as strokes in a handwriting font: each dark run of each row
+    /// becomes one stroke of a thin pen (Keep as ink, AUD-21 step 6).
+    static func strokes(_ text: String, at origin: CGPoint, height: CGFloat, step: CGFloat) -> [[InkSample]] {
+        let font = LiveMathLayer.font(size: height * 0.78)
+        let scale = max(1, 1 / max(step, 0.25))
+        let attributed = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: UIColor.black])
+        let size = attributed.size()
+        let width = Int(ceil(size.width * scale)), rows = Int(ceil(size.height * scale))
+        guard width > 0, rows > 0,
+              let context = CGContext(data: nil, width: width, height: rows, bitsPerComponent: 8, bytesPerRow: width,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+        else { return [] }
+        context.setFillColor(gray: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: rows))
+        UIGraphicsPushContext(context)
+        context.translateBy(x: 0, y: CGFloat(rows))
+        context.scaleBy(x: scale, y: -scale)
+        attributed.draw(at: .zero)
+        UIGraphicsPopContext()
+        guard let data = context.data?.assumingMemoryBound(to: UInt8.self) else { return [] }
+        let top = origin.y + (height - size.height) / 2
+        var strokes: [[InkSample]] = []
+        var t: UInt32 = 0
+        func sample(_ x: Int, _ y: Int) -> InkSample {
+            t += 8
+            return InkSample(x: Float(origin.x + CGFloat(x) / scale), y: Float(top + CGFloat(y) / scale),
+                             pressure: 0.5, altitude: -1, azimuth: .nan, tMs: t)
+        }
+        for y in stride(from: 0, to: rows, by: 1) {
+            var start: Int?
+            for x in 0...width {
+                let dark = x < width && data[y * width + x] < 128
+                if dark, start == nil { start = x }
+                if !dark, let s = start {
+                    strokes.append([sample(s, y), sample(x - 1, y)])
+                    start = nil
+                }
+            }
+        }
+        return strokes
+    }
+}
+
+/// The answer card (flow 12, card A1) and the error card (errors A1).
+struct LiveMathCard: View {
+    let line: LiveMathLine
+    let lines: [LiveMathLine]
+    var keep: () -> Void
+    var copy: () -> Void
+    var hide: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if line.isError {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: line.status == "loop" ? "arrow.triangle.2.circlepath" : "questionmark.circle")
+                        .foregroundStyle(Color(LiveMathLayer.warning))
+                        .font(.title3)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(title).font(.headline)
+                        Text(explanation).font(.subheadline).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            } else {
+                Text(line.filled.isEmpty ? line.text : line.filled)
+                    .font(.system(.title3, design: .serif).italic())
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .environment(\.layoutDirection, .leftToRight)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(math: "Read as").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(line.latex).font(.system(.footnote, design: .monospaced))
+                        .environment(\.layoutDirection, .leftToRight)
+                        .textSelection(.enabled)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
+                if !line.uses.isEmpty {
+                    Text(MathL10n.format("Uses %@", ListFormatter.localizedString(byJoining: line.uses)))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                HStack(spacing: 8) {
+                    Button(action: keep) { Text(math: "Keep as ink").frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("livemath.keep")
+                    Button(action: copy) { Text(math: "Copy").frame(maxWidth: .infinity) }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("livemath.copy")
+                    Button(action: hide) { Text(math: "Hide").frame(maxWidth: .infinity) }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("livemath.hide")
+                }
+                .controlSize(.large)
+            }
+        }
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color(.separator)))
+        .shadow(color: .black.opacity(0.14), radius: 12, y: 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("livemath.card")
+    }
+
+    private var title: String {
+        switch line.status {
+        case "missing":
+            MathL10n.format("%@ isn't on this page", line.missing.first ?? "?")
+        case "loop":
+            MathL10n.tr("These lines need each other")
+        case "undefined":
+            MathL10n.tr("Undefined")
+        default:
+            MathL10n.tr("This line can't be read yet")
+        }
+    }
+
+    private var explanation: String {
+        switch line.status {
+        case "missing":
+            MathL10n.format("Write %@ = … anywhere on this page and the answer fills in.", line.missing.first ?? "?")
+        case "loop":
+            lines.filter { line.loopLines.contains($0.line) }.map(\.text).joined(separator: "\n")
+        case "undefined":
+            MathL10n.tr("A division by zero or a value outside the function's range.")
+        default:
+            MathL10n.tr("Check the line and write it again, or tap a word to correct it.")
+        }
+    }
+}

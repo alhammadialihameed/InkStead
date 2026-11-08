@@ -61,7 +61,8 @@ impl PageEditor {
 
     /// The lines that hold paint back inside `area`: strokes on visible
     /// layers (highlights and fills don't count), and the outlines of
-    /// objects (text boxes, images, stickers, tables, formulas, ...).
+    /// objects (text boxes, images, stickers, tables, formulas, ...), which
+    /// hold paint by their edge, so a box can be colored in.
     pub fn fill_borders(&self, area: [f64; 4]) -> Borders {
         let mut b = Borders::new();
         for e in self.near(area, 0.0) {
@@ -80,7 +81,7 @@ impl PageEditor {
             match o.view.kind {
                 ObjectKind::Fill => {}
                 ObjectKind::Connector => b.add_outline(&o.view.path),
-                _ => b.add_rings(vec![obj::corners(&o.json).to_vec()]),
+                _ => b.add_edge(obj::corners(&o.json).to_vec()),
             }
         }
         b
@@ -333,6 +334,28 @@ mod tests {
         );
         assert!(fill::rings_contain(&rings, (200.0, 200.0)));
         assert!(fill::rings_contain(&rings, (400.0, 200.0)));
+    }
+
+    #[test]
+    fn a_fill_started_inside_a_text_box_stays_inside_it() {
+        let (_dir, mut ed) = editor();
+        ed.add_object(r#"{"type":"text","md":"Name","x":120,"y":150,"w":250,"h":100}"#)
+            .unwrap();
+        let mut s = ed.begin_fill(
+            (150.0, 200.0),
+            [0.0, 0.0, 595.0, 842.0],
+            &FillSettings::from_mm(8.0, 2.0),
+            None,
+        );
+        s.add_points(
+            &(0..=60)
+                .map(|k| (150.0 + f64::from(k) * 5.0, 200.0))
+                .collect::<Vec<_>>(),
+        );
+        let rings = s.outline();
+        assert!(fill::rings_contain(&rings, (200.0, 200.0)));
+        let max_x = rings.iter().flatten().map(|p| p.0).fold(0.0, f64::max);
+        assert!(max_x < 372.0, "leaked out of the text box to {max_x}");
     }
 
     #[test]
