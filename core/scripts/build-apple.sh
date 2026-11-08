@@ -72,6 +72,13 @@ make_framework() { # <dir> <dylib> <platform>
   mkdir -p "$fw"
   cp "$2" "$fw/PDFium"
   install_name_tool -id @rpath/PDFium.framework/PDFium "$fw/PDFium"
+  # The prebuilt dylibs say iOS 26.0 as their minimum (the SDK they were built with); App Store
+  # Connect refuses a framework whose minimum is above the app's. PDFium only links Foundation,
+  # CoreFoundation and CoreGraphics, so it is stamped with the deployment target.
+  local vt_platform=ios
+  [ "$3" = iPhoneSimulator ] && vt_platform=iossim
+  vtool -set-build-version "$vt_platform" "$IPHONEOS_DEPLOYMENT_TARGET" 26.0 -replace \
+    -output "$fw/PDFium" "$fw/PDFium"
   cat > "$fw/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
