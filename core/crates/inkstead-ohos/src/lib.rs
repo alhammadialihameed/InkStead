@@ -42,6 +42,7 @@ mod livemath;
 mod looks;
 mod math;
 mod media;
+mod onenote;
 mod planner;
 mod recognize;
 mod search;

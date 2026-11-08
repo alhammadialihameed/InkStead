@@ -63,6 +63,16 @@ pub(super) struct Converted {
     pub skipped: Skipped,
 }
 
+/// For a OneNote To Do tag (`data-tag="to-do"`, ticked
+/// `"to-do:completed"`, possibly among other tags): whether it is ticked.
+fn todo_tag(tag: &Tag) -> Option<bool> {
+    let tags = tag.attr("data-tag")?;
+    tags.split(',')
+        .map(str::trim)
+        .find(|t| t.starts_with("to-do"))
+        .map(|t| t.ends_with(":completed"))
+}
+
 /// Converts an HTML or ENML fragment or document to Markdown.
 pub(super) fn to_markdown(html: &str, resolve: &mut dyn Resolve) -> Converted {
     let mut c = Converter::new(resolve);
@@ -635,6 +645,24 @@ impl<'r> Converter<'r> {
                 self.skip += 1;
                 Open::Skip
             }
+            // OneNote through Microsoft Graph: an attached file.
+            "object" if tag.attr("data-attachment").is_some() => {
+                match self.resolve.embed(&tag) {
+                    Some(md) => {
+                        self.start_text();
+                        self.flush_pending();
+                        self.buf().push_str(&md);
+                        self.line_start = false;
+                    }
+                    None => self.skipped.missing += 1,
+                }
+                if closed {
+                    Open::Plain
+                } else {
+                    self.skip += 1;
+                    Open::Skip
+                }
+            }
             "object" | "embed" | "iframe" | "applet" | "video" | "audio" | "canvas" | "svg" => {
                 self.skipped.unsupported.push(name.clone());
                 self.skip += 1;
@@ -687,22 +715,7 @@ impl<'r> Converter<'r> {
                 let checked = tag
                     .attr("checked")
                     .is_some_and(|v| v.eq_ignore_ascii_case("true"));
-                let mark = if checked { "[x] " } else { "[ ] " };
-                let in_item = matches!(self.stack.last(), Some((_, Open::Item)));
-                if self.line_start || self.buf().is_empty() || self.breaks > 0 {
-                    // Lines of to-dos one after another stay one list.
-                    if !in_item && self.breaks > 0 && last_line(self.buf()).starts_with("- [") {
-                        self.breaks = 1;
-                    }
-                    if in_item {
-                        self.write_raw(mark);
-                    } else {
-                        self.write_raw(&format!("- {mark}"));
-                    }
-                    self.line_start = true;
-                } else {
-                    self.write_raw(mark);
-                }
+                self.todo_mark(checked);
                 Open::Plain
             }
             "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
@@ -746,6 +759,11 @@ impl<'r> Converter<'r> {
                     }
                     Some(l) if l.todo => {
                         let checked = tag.style("--en-checked").is_some_and(|v| v == "true");
+                        (if checked { "- [x] " } else { "- [ ] " }.to_owned(), 2)
+                    }
+                    // OneNote through Microsoft Graph: a To Do tag.
+                    Some(_) if todo_tag(&tag).is_some() => {
+                        let checked = todo_tag(&tag) == Some(true);
                         (if checked { "- [x] " } else { "- [ ] " }.to_owned(), 2)
                     }
                     _ => ("- ".to_owned(), 2),
@@ -838,10 +856,39 @@ impl<'r> Converter<'r> {
             }
             _ => Open::Plain,
         };
+        // OneNote through Microsoft Graph marks a To Do paragraph with
+        // `data-tag="to-do"` (`to-do:completed` when ticked).
+        if name != "li"
+            && matches!(open, Open::Block)
+            && let Some(checked) = todo_tag(&tag)
+        {
+            self.todo_mark(checked);
+        }
         if closed || is_void(&name) {
             self.close(&name, open);
         } else {
             self.stack.push((name, open));
+        }
+    }
+
+    /// Writes a task checkbox at the start of the line (`<en-todo>`, a
+    /// To Do tag).
+    fn todo_mark(&mut self, checked: bool) {
+        let mark = if checked { "[x] " } else { "[ ] " };
+        let in_item = matches!(self.stack.last(), Some((_, Open::Item)));
+        if self.line_start || self.buf().is_empty() || self.breaks > 0 {
+            // Lines of to-dos one after another stay one list.
+            if !in_item && self.breaks > 0 && last_line(self.buf()).starts_with("- [") {
+                self.breaks = 1;
+            }
+            if in_item {
+                self.write_raw(mark);
+            } else {
+                self.write_raw(&format!("- {mark}"));
+            }
+            self.line_start = true;
+        } else {
+            self.write_raw(mark);
         }
     }
 
@@ -1211,6 +1258,26 @@ mod tests {
         assert_eq!(
             md("<div dir=\"rtl\">مرحبا بالعالم</div>"),
             "مرحبا بالعالم\n"
+        );
+    }
+
+    #[test]
+    fn onenote_graph_to_dos_and_attachments() {
+        assert_eq!(
+            md(
+                "<p data-tag=\"to-do\">Buy milk</p><p data-tag=\"to-do:completed\">Call</p><p>Text</p>"
+            ),
+            "- [ ] Buy milk\n- [x] Call\n\nText\n"
+        );
+        assert_eq!(
+            md("<ul><li data-tag=\"to-do:completed\">a</li><li>b</li></ul>"),
+            "- [x] a\n- b\n"
+        );
+        assert_eq!(
+            md(
+                "<p>See <object data-attachment=\"a.pdf\" src=\"x\" type=\"application/pdf\" /></p>"
+            ),
+            "See ![](x)\n"
         );
     }
 }

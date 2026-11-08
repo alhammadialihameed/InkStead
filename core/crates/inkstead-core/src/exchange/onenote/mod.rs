@@ -43,6 +43,7 @@ use super::apps::{
 };
 use super::import::{ImportIssueKind, ImportReport};
 use crate::error::{Error, IoContext, Result};
+use crate::import::ImportOptions;
 use crate::import::model::{Dot, Line, Sheet};
 use crate::ink::Tool;
 use crate::paths;
@@ -80,6 +81,7 @@ pub(super) fn read(
     top: &Path,
     scratch: &Path,
     report: &mut ImportReport,
+    options: &ImportOptions,
 ) -> Result<Vec<InkPage>> {
     let bad = |message: String| Error::Format {
         path: path.to_owned(),
@@ -92,6 +94,7 @@ pub(super) fn read(
         top,
         report,
         inks: Vec::new(),
+        options: *options,
     };
     if package {
         fs::create_dir_all(scratch).at(scratch)?;
@@ -221,6 +224,7 @@ struct Writer<'a> {
     top: &'a Path,
     report: &'a mut ImportReport,
     inks: Vec<InkPage>,
+    options: ImportOptions,
 }
 
 impl Writer<'_> {
@@ -232,6 +236,15 @@ impl Writer<'_> {
                 SectionEntry::Section(s) => (s.display_name(), None),
                 SectionEntry::SectionGroup(g) => (g.display_name(), Some(g)),
             };
+            if !self.options.keep_folders {
+                // Everything into the one new folder.
+                match (entry, group) {
+                    (SectionEntry::Section(s), _) => self.section(s, folder)?,
+                    (_, Some(g)) => self.entries(g.entries(), folder)?,
+                    _ => {}
+                }
+                continue;
+            }
             let dir = self.top.join(folder);
             let name = short(name);
             let stem = crate::util::safe_file_stem(if name.is_empty() { "Section" } else { &name });
@@ -266,10 +279,24 @@ impl Writer<'_> {
                     report: self.report,
                     strokes: Vec::new(),
                     inline_ink: InlineInk::default(),
+                    recordings: self.options.recordings,
                 };
                 let body = note.page(page)?;
                 let strokes = std::mem::take(&mut note.strokes);
                 let has_ink = !strokes.is_empty();
+                // Without ink kept, the handwriting is a picture in the note.
+                let picture = if has_ink && !self.options.keep_ink {
+                    let svg = super::graph::sheet_svg(&sheet(strokes.clone()));
+                    Some(save_attachment(
+                        &dir,
+                        &stem,
+                        "Handwriting.svg",
+                        svg.as_bytes(),
+                    )?)
+                } else {
+                    None
+                };
+                let has_ink = has_ink && picture.is_none();
                 if has_ink {
                     self.inks.push(InkPage {
                         folder: folder.to_owned(),
@@ -300,6 +327,9 @@ impl Writer<'_> {
                 if has_ink {
                     md.push_str(&format!("[[{stem}.ink]]\n\n"));
                 }
+                if let Some(rel) = &picture {
+                    md.push_str(&format!("{}\n\n", embed(rel, true)));
+                }
                 md.push_str(body.trim_start_matches('\n'));
                 if !md.ends_with('\n') {
                     md.push('\n');
@@ -315,13 +345,24 @@ impl Writer<'_> {
     }
 }
 
+/// True for the file name of a recording or a video.
+pub(super) fn is_recording_name(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    [
+        ".m4a", ".mp3", ".wav", ".aac", ".amr", ".ogg", ".wma", ".mp4", ".mov", ".m4v", ".wmv",
+        ".avi", ".3gp",
+    ]
+    .iter()
+    .any(|e| lower.ends_with(e))
+}
+
 /// Characters of a title that name a file; OneNote takes a page's first
 /// line as its title when it has none, which can be a whole paragraph.
 const MAX_TITLE: usize = 100;
 
 /// A title short enough to name a file: cut at a word before
 /// [`MAX_TITLE`] characters.
-fn short(title: &str) -> String {
+pub(super) fn short(title: &str) -> String {
     let title = title.trim();
     if title.chars().count() <= MAX_TITLE {
         return title.to_owned();
@@ -353,6 +394,8 @@ struct NoteWriter<'a> {
     /// Handwriting in pt on the page.
     strokes: Vec<Line>,
     inline_ink: InlineInk,
+    /// Attached recordings and videos come along.
+    recordings: bool,
 }
 
 /// A Markdown block: a paragraph, list item, table or picture.
@@ -670,6 +713,9 @@ impl NoteWriter<'_> {
         } else {
             file.filename().trim()
         };
+        if !self.recordings && is_recording_name(name) {
+            return Ok(None);
+        }
         let rel = save_attachment(self.dir, self.stem, name, &bytes)?;
         Ok(Some(embed(&rel, is_image_name(&rel))))
     }
@@ -808,6 +854,10 @@ fn bounds(lines: &[Line]) -> (f64, f64, f64, f64) {
 /// handwriting moves up to start at the top margin (in OneNote it often
 /// stands below the text); strokes left of the page move onto it. The
 /// strokes keep their places to each other.
+pub(super) fn ink_sheet(strokes: Vec<Line>) -> Sheet {
+    sheet(strokes)
+}
+
 fn sheet(mut strokes: Vec<Line>) -> Sheet {
     let (min_x, min_y, _, _) = bounds(&strokes);
     let shift = (

@@ -14,7 +14,9 @@
 
 mod apps;
 mod enex;
+mod backup;
 mod export;
+mod graph;
 mod html;
 mod import;
 mod mht;
@@ -28,6 +30,12 @@ mod onenote_tests;
 mod tests;
 
 pub use apps::app_export_source;
+pub use backup::is_backup_file;
+pub use graph::{
+    ONENOTE_SCOPE, OneNoteAccount, OneNoteNotebook, OneNoteProgress, OneNoteSection,
+    is_onenote_sign_in, onenote_sign_in_finish, onenote_sign_in_start,
+    set_onenote_endpoints_for_test,
+};
 pub use export::{ExportFormat, ExportOptions, export_formats};
 pub use import::{ImportIssue, ImportIssueKind, ImportReport, ImportSource};
 

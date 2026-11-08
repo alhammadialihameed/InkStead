@@ -30,6 +30,7 @@ mod library;
 mod livemath;
 mod looks;
 mod math;
+mod onenote;
 mod planner;
 mod recognize;
 mod search;
