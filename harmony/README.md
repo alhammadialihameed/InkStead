@@ -328,6 +328,26 @@ hvigorw assembleHap --mode module -p product=default -p buildMode=debug
 hdc install entry/build/default/outputs/default/entry-default-signed.hap
 ```
 
+## Release (AppGallery)
+
+Settings live in a release env file outside the repository, `release.env` next to the checkout (or `INKSTEAD_RELEASE_ENV`): the team, the iCloud container and the public OAuth client ids. Passwords never go in it. `INKSTEAD_HARMONY_SIGNING` names a JSON file with the release signing config, which
+`hvigorfile.ts` passes to hvigor; the version code comes from the script's argument.
+
+To make that file once: in DevEco Studio, File › Project Structure › Signing Configs, untick
+"Automatically generate signature" and enter the release keystore (`harmony-release.p12`, alias
+`inkstead-release`), its passwords, the AppGallery profile (`.p7b`) and certificate (`.cer`). DevEco
+writes the config with encrypted passwords into `build-profile.json5` and a `material` folder next to
+the keystore. Move that config object (name, type, material) into the JSON file and put
+`build-profile.json5` back as it was.
+
+```sh
+scripts/build-core.sh release
+scripts/build-release.sh 1000001   # versionCode; build/outputs/default/*.app
+```
+
+The OAuth client ids go into `BuildConfig.ets` for the build only. Google Drive uses an Android client
+with the custom scheme `org.inkstead.app` on, so it shares `org.inkstead.app:/oauth` with Dropbox.
+
 ## Notes
 
 - Breakpoints: below 600vp is `sm`, 600 to 840 is `md`, 840 and up is `lg`, the same bounds as

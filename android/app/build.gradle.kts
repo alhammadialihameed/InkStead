@@ -400,7 +400,8 @@ android {
         applicationId = "org.inkstead.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
+        // Each store upload needs a higher versionCode: -Pinkstead.versionCode=<n>.
+        versionCode = providers.gradleProperty("inkstead.versionCode").orNull?.toInt() ?: 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -409,7 +410,7 @@ android {
         buildConfigField("String", "GOOGLE_DRIVE_CLIENT_ID", buildConfigString("inkstead.googleDriveClientId"))
         buildConfigField("String", "ONEDRIVE_CLIENT_ID", buildConfigString("inkstead.onedriveClientId"))
         // OneNote import through a Microsoft account (ORG-19): a Microsoft Entra app, public
-        // client, delegated Notes.Read, redirect org.inkstead.app:/onenote. Empty uses the
+        // client, delegated Notes.Read, redirect org.inkstead.app://onenote. Empty uses the
         // OneDrive id; both empty dims "Sign in with Microsoft".
         buildConfigField("String", "ONENOTE_CLIENT_ID", buildConfigString("inkstead.onenoteClientId"))
         buildConfigField("String", "DROPBOX_CLIENT_ID", buildConfigString("inkstead.dropboxClientId"))
@@ -418,8 +419,28 @@ android {
         buildConfigField("boolean", "FDROID", fdroidBuild.toString())
     }
 
+    // The upload key for Google Play (Play signs the app with its own key). The keystore and alias
+    // come from Gradle properties, the passwords only from the environment, so they are never in a
+    // file: scripts/bundle-release.sh reads them from 1Password. Without inkstead.uploadStoreFile
+    // the release build stays unsigned.
+    val uploadStoreFile = providers.gradleProperty("inkstead.uploadStoreFile").orNull
+    if (uploadStoreFile != null) {
+        signingConfigs {
+            create("upload") {
+                storeFile = file(uploadStoreFile)
+                storeType = "pkcs12"
+                keyAlias = providers.gradleProperty("inkstead.uploadKeyAlias").orNull ?: "inkstead-upload"
+                storePassword = providers.environmentVariable("INKSTEAD_UPLOAD_STORE_PASSWORD").orNull
+                // A PKCS12 keystore made by keytool has one password for the store and the key.
+                keyPassword = providers.environmentVariable("INKSTEAD_UPLOAD_KEY_PASSWORD").orNull
+                    ?: storePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (uploadStoreFile != null) signingConfig = signingConfigs.getByName("upload")
             // R8 shrinks, optimises and obfuscates the release build only; debug builds stay as
             // they are. The keep rules for UniFFI/JNA, the classes loaded by name, Readium and
             // the PDF printer are in proguard-rules.pro.
