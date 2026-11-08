@@ -395,6 +395,10 @@ android {
     // Placeholder until the store accounts exist. Keep it here and nowhere else.
     namespace = "org.inkstead.app"
     compileSdk = 36
+    // The NDK that strips the native libraries of a release (scripts/bundle-release.sh passes the
+    // one the core was built with); without it AGP looks for its own default and packs them
+    // unstripped.
+    providers.gradleProperty("inkstead.ndkVersion").orNull?.let { ndkVersion = it }
 
     defaultConfig {
         applicationId = "org.inkstead.app"

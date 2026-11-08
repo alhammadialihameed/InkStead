@@ -28,7 +28,15 @@ INKSTEAD_UPLOAD_STORE_PASSWORD="$(op read "$INKSTEAD_UPLOAD_PASSWORD_REF")"
 [ -n "$INKSTEAD_UPLOAD_STORE_PASSWORD" ] || { echo "the upload key password in 1Password is empty" >&2; exit 1; }
 export INKSTEAD_UPLOAD_STORE_PASSWORD
 
+# The NDK the core was built with (as scripts/build-core.sh picks it), so Gradle strips with it.
+ndk_home="${ANDROID_NDK_HOME:-}"
+if [ -z "$ndk_home" ] && [ -n "${ANDROID_HOME:-}" ] && [ -d "$ANDROID_HOME/ndk" ]; then
+  ndk_home="$ANDROID_HOME/ndk/$(ls "$ANDROID_HOME/ndk" | sort -V | tail -n 1)"
+fi
+[ -n "$ndk_home" ] || { echo "no NDK found (ANDROID_NDK_HOME or ANDROID_HOME/ndk)" >&2; exit 1; }
+
 ./gradlew --max-workers="${INKSTEAD_GRADLE_WORKERS:-2}" :app:bundleRelease \
+  -Pinkstead.ndkVersion="$(basename "$ndk_home")" \
   -Pinkstead.versionCode="$version_code" \
   -Pinkstead.uploadStoreFile="$INKSTEAD_UPLOAD_STORE_FILE" \
   -Pinkstead.uploadKeyAlias="${INKSTEAD_UPLOAD_KEY_ALIAS:-inkstead-upload}" \
@@ -38,5 +46,11 @@ export INKSTEAD_UPLOAD_STORE_PASSWORD
   -Pinkstead.onenoteClientId="${INKSTEAD_ONENOTE_CLIENT_ID:-}"
 
 aab=app/build/outputs/bundle/release/app-release.aab
+# An unstripped core is hundreds of megabytes; Play would refuse it or users would download it.
+core_size=$(unzip -l "$aab" base/lib/arm64-v8a/libinkstead_ffi.so | awk 'NR==4 {print $1}')
+if [ "${core_size:-0}" -gt 150000000 ]; then
+  echo "libinkstead_ffi.so is $core_size bytes: the native libraries were not stripped" >&2
+  exit 1
+fi
 echo "signed with: $(keytool -printcert -jarfile "$aab" | grep -m1 'SHA1:')"
 echo "$aab"
