@@ -27,7 +27,7 @@ falls into three groups:
   curve, Sync Plus, automatic backup); the recent shelf and HarmonyOS tabs animations; folder sync over WebDAV,
   Nextcloud Login Flow v2 and background backups on HarmonyOS.
 
-After that come the beta, M10 (fill, finger modifiers, live math; design chosen, core next) and the release. M11,
+After that come the beta, M10 (fill, finger modifiers, live math; design chosen and core built, the apps next) and the release. M11,
 the desktop apps, comes after 1.0.
 
 ## M0: Foundation
