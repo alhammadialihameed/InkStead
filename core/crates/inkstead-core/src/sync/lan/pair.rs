@@ -107,6 +107,8 @@ pub(crate) fn offer(engine: &Arc<Engine>) -> Result<PairingOffer> {
     Ok(PairingOffer {
         qr_payload,
         code: crockford_groups(&code),
+        // Six words need the server's relay to find this device.
+        words: Vec::new(),
         expires_ms,
     })
 }

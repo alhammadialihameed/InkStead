@@ -76,6 +76,7 @@ pub struct DeviceInfo {
 pub struct PairingOffer {
     pub qr_payload: String,
     pub code: String,
+    pub words: Vec<String>,
     pub expires_ms: i64,
 }
 
@@ -242,8 +243,15 @@ impl Task for StartJoinTask {
     }
 }
 
+/// Whether `word` is one of the six-word pairing words.
+#[napi]
+pub fn is_pairing_word(word: String) -> bool {
+    core::is_pairing_word(&word)
+}
+
 /// Starts joining a library from another device (QR payload, or the typed
-/// code with `serverUrl`). Resolves once this device's keys are sent.
+/// code or six words with `serverUrl`). Resolves once this device's keys
+/// are sent.
 #[napi(ts_return_type = "Promise<JoinPending>")]
 pub fn start_join(
     offer: String,
@@ -331,6 +339,7 @@ impl InkLibrary {
             .map(|o| PairingOffer {
                 qr_payload: o.qr_payload,
                 code: o.code,
+                words: o.words,
                 expires_ms: o.expires_ms,
             })
             .map_err(to_js_error)

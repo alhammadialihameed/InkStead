@@ -100,6 +100,9 @@ pub struct PairingOffer {
     pub qr_payload: String,
     /// The same offer to type on the other device.
     pub code: String,
+    /// Six words for a device without a camera (SYN-06 step 10), in this
+    /// order; empty for a library without a server.
+    pub words: Vec<String>,
     pub expires_ms: i64,
 }
 
@@ -108,6 +111,7 @@ impl From<core::PairingOffer> for PairingOffer {
         PairingOffer {
             qr_payload: o.qr_payload,
             code: o.code,
+            words: o.words,
             expires_ms: o.expires_ms,
         }
     }
@@ -269,9 +273,17 @@ impl JoinPending {
     }
 }
 
-/// Starts joining a library from another device with the QR payload or the
-/// typed code (then `server_url` is needed), into the empty folder
-/// `target_dir`. Waits for the network: call it off the main thread.
+/// Whether `word` is one of the six-word pairing words, to check a field
+/// while it is typed.
+#[uniffi::export]
+pub fn is_pairing_word(word: String) -> bool {
+    core::is_pairing_word(&word)
+}
+
+/// Starts joining a library from another device with the QR payload, the
+/// typed code or the six words (then `server_url` is needed), into the
+/// empty folder `target_dir`. Wrong words fail with a message saying so.
+/// Waits for the network: call it off the main thread.
 #[uniffi::export]
 pub fn start_join(
     offer: String,

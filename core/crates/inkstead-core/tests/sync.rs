@@ -811,6 +811,148 @@ fn reconnects_soon_after_a_server_restart() {
     assert!(took < Duration::from_secs(4), "{took:?}");
 }
 
+/// Starts a join with typed words on a fresh device.
+fn start_words_join(
+    words: &str,
+    server: &Server,
+    name: &str,
+) -> (
+    inkstead_core::Result<inkstead_core::sync::JoinPending>,
+    tempfile::TempDir,
+    tempfile::TempDir,
+) {
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let pending = inkstead_core::sync::start_join(
+        words,
+        Some(&server.url),
+        root.path().to_str().unwrap(),
+        data.path().to_str().unwrap(),
+        name,
+        "harmonyos",
+    );
+    (pending, root, data)
+}
+
+/// `words` with its last word swapped for another one on the list.
+fn one_word_off(words: &[String]) -> String {
+    let mut typed = words.to_vec();
+    typed[5] = if typed[5] == "acid" { "zoom" } else { "acid" }.to_owned();
+    typed.join(" ")
+}
+
+#[test]
+fn six_words_pair_like_the_qr_code() {
+    let server = start_server();
+    let a = first_device(&server);
+    a.lib.create_folder("", "Biology").unwrap();
+    a.lib.create_note("Biology", "Cells").unwrap();
+    a.lib.set_setting("theme", "\"dark\"").unwrap();
+
+    // B scans the QR code.
+    let offer = a.lib.pairing_offer().unwrap();
+    assert_eq!(offer.words.len(), 6, "{:?}", offer.words);
+    assert!(
+        offer
+            .words
+            .iter()
+            .all(|w| inkstead_core::sync::is_pairing_word(w))
+    );
+    let b = join(&a, &offer.qr_payload, None, "Galaxy Tab");
+
+    // C types the six words of the next offer, numbered and capitalised
+    // as a person might, with the server's address.
+    let offer = a.lib.pairing_offer().unwrap();
+    let typed: String = offer
+        .words
+        .iter()
+        .enumerate()
+        .map(|(i, w)| format!("{}. {} ", i + 1, w.to_uppercase()))
+        .collect();
+    let c = join(&a, &typed, Some(&server.url), "MatePad");
+
+    // Both reach the same state.
+    for (d, name) in [(&b, "B"), (&c, "C")] {
+        wait_until(&format!("the note on {name}"), 10_000, || {
+            d.read("Biology/Cells.md").as_deref() == Some("# Cells\n")
+        });
+        wait_until(&format!("the setting on {name}"), 5_000, || {
+            d.lib.setting("theme").unwrap().as_deref() == Some("\"dark\"")
+        });
+        assert_eq!(
+            d.lib.recovery_code().unwrap(),
+            a.lib.recovery_code().unwrap()
+        );
+        assert_eq!(
+            d.lib.sync_status().server.as_deref(),
+            Some(server.url.as_str())
+        );
+    }
+    wait_until("three devices on every device", 10_000, || {
+        [&a, &b, &c].iter().all(|d| d.lib.devices().len() == 3)
+    });
+    let names: Vec<String> = c.lib.devices().into_iter().map(|d| d.name).collect();
+    for name in ["Study iPad", "Galaxy Tab", "MatePad"] {
+        assert!(names.contains(&name.to_owned()), "{names:?}");
+    }
+    // A change on C reaches B.
+    c.lib.create_note("Biology", "Words").unwrap();
+    wait_until("C's note on B", 10_000, || {
+        b.read("Biology/Words.md").is_some()
+    });
+    // The words worked once.
+    let (again, _r, _d) = start_words_join(&offer.words.join(" "), &server, "Again");
+    assert!(again.is_err());
+}
+
+#[test]
+fn wrong_words_fail_and_tries_run_out() {
+    let server = start_server();
+    let a = first_device(&server);
+
+    // A typo in a word: refused, and the person types again.
+    let offer = a.lib.pairing_offer().unwrap();
+    let wrong = one_word_off(&offer.words);
+    let (first, _r1, _d1) = start_words_join(&wrong, &server, "Typo Tab");
+    let err = first.err().expect("wrong words fail").to_string();
+    assert!(err.contains("do not match"), "{err}");
+    assert!(a.lib.pairing_request().is_none());
+    let (pending, root, data) = start_words_join(&offer.words.join(" "), &server, "Typo Tab");
+    let pending = pending.unwrap();
+    wait_until("the request", 10_000, || a.lib.pairing_request().is_some());
+    assert_eq!(
+        a.lib.pairing_request().unwrap().confirm_code,
+        pending.confirm_code()
+    );
+    a.lib.answer_pairing(true).unwrap();
+    let lib = pending.finish().unwrap();
+    assert_eq!(lib.recovery_code().unwrap(), a.lib.recovery_code().unwrap());
+    drop((lib, root, data));
+
+    // Three wrong tries end the offer: the right words come too late.
+    let offer = a.lib.pairing_offer().unwrap();
+    let wrong = one_word_off(&offer.words);
+    for i in 0..3 {
+        let (attempt, _r, _d) = start_words_join(&wrong, &server, "Stranger");
+        let err = attempt.err().expect("wrong words fail").to_string();
+        assert!(err.contains("do not match"), "try {i}: {err}");
+    }
+    wait_until("the offer gave up", 10_000, || {
+        a.lib
+            .sync_status()
+            .message
+            .is_some_and(|m| m.contains("too often"))
+    });
+    let (late, _r, _d) = start_words_join(&offer.words.join(" "), &server, "Stranger");
+    let err = late.err().expect("no tries left").to_string();
+    assert!(err.contains("No device shows these words"), "{err}");
+    assert!(a.lib.pairing_request().is_none());
+    assert_eq!(a.lib.devices().len(), 2);
+    // Words that are not on the list fail before the network.
+    let (bad, _r, _d) = start_words_join("acid acorn mapel zone zoom acre", &server, "Nobody");
+    assert!(bad.err().unwrap().to_string().contains("word 3"));
+}
+
 #[test]
 fn cancelling_a_waiting_join_ends_it_on_both_devices() {
     let server = start_server();

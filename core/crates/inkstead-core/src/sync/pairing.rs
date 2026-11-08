@@ -8,6 +8,10 @@
 //! the server. The two devices talk through the server's relay, encrypted
 //! with a key derived from the secret.
 //!
+//! The same offer also shows six words (see [`super::words`]): a device
+//! without a camera types them, and a SPAKE2 exchange over the relay turns
+//! them into a pairing secret like the QR code's.
+//!
 //! When the new device has sent its keys, both devices show a 6-digit code
 //! derived from the secret and those keys, and the offering device asks its
 //! user whether to add the device. Keys go out only after that.
@@ -27,6 +31,7 @@ use super::crypto::{
 };
 use super::engine::{Engine, seal_meta};
 use super::http::Api;
+use super::words::{self, MAX_TRIES, WordCode, WordsJoin, WordsOffer};
 use super::{PairingOffer, PairingRequest, SyncState};
 use crate::error::{Error, Result};
 use crate::util::{b64_decode, b64_encode, now_ms};
@@ -122,6 +127,8 @@ pub(crate) struct ParsedOffer {
     pub server_url: String,
     pub pair_id: [u8; 16],
     pub secret: [u8; 32],
+    /// Six typed words: the pair id and secret come from the exchange.
+    pub words: Option<WordCode>,
 }
 
 /// Reads a QR payload or a typed code (with the server URL the person
@@ -156,10 +163,35 @@ pub(crate) fn parse_offer(offer: &str, server_url: Option<&str>) -> Result<Parse
             server_url,
             pair_id,
             secret,
+            words: None,
         });
     }
-    let code = crockford_decode(offer, 20)
-        .ok_or_else(|| Error::InvalidArgument("this is not a valid pairing code".into()))?;
+    if WordCode::looks_like(offer) {
+        let code = WordCode::parse(offer)?;
+        let server_url = server_url
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| Error::InvalidArgument("enter the server address too".into()))?
+            .to_owned();
+        return Ok(ParsedOffer {
+            server_url,
+            pair_id: code.pair_id(0),
+            secret: [0; 32],
+            words: Some(code),
+        });
+    }
+    let Some(code) = crockford_decode(offer, 20) else {
+        // Words with a typo: say which word.
+        let words = offer
+            .split(|c: char| !c.is_alphabetic() && c != '-')
+            .filter(|t| t.chars().filter(|c| c.is_alphabetic()).count() >= 2)
+            .count();
+        if words >= 2 {
+            WordCode::parse(offer)?;
+        }
+        return Err(Error::InvalidArgument(
+            "this is not a valid pairing code".into(),
+        ));
+    };
     let server_url = server_url
         .filter(|s| !s.trim().is_empty())
         .ok_or_else(|| Error::InvalidArgument("enter the server address too".into()))?
@@ -169,6 +201,7 @@ pub(crate) fn parse_offer(offer: &str, server_url: Option<&str>) -> Result<Parse
         server_url,
         pair_id,
         secret,
+        words: None,
     })
 }
 
@@ -197,12 +230,18 @@ pub(crate) fn offer(engine: &Arc<Engine>) -> Result<PairingOffer> {
         b64_encode(fingerprint)
     );
     let expires_ms = now_ms() + OFFER_TIME.as_millis() as i64;
+    let words = WordCode::random();
+    let words_offer = WordsOffer::new(words, expires_ms);
     let task_engine = Arc::clone(engine);
     super::runtime().spawn(async move {
-        let result =
-            tokio::time::timeout(OFFER_TIME, run_offer(&task_engine, pair_id, secret)).await;
+        let result = tokio::time::timeout(
+            OFFER_TIME,
+            run_offer(&task_engine, pair_id, secret, words_offer),
+        )
+        .await;
         let message = match result {
             Ok(Ok(())) => None,
+            Ok(Err(Error::Sync(m))) if m == words::TOO_MANY_TRIES => Some(m),
             Ok(Err(e)) => Some(format!("Adding a device failed: {e}")),
             Err(_) => None,
         };
@@ -214,27 +253,62 @@ pub(crate) fn offer(engine: &Arc<Engine>) -> Result<PairingOffer> {
     Ok(PairingOffer {
         qr_payload,
         code: crockford_groups(&code),
+        words: words.words(),
         expires_ms,
     })
 }
 
-async fn run_offer(engine: &Arc<Engine>, pair_id: [u8; 16], secret: [u8; 32]) -> Result<()> {
-    let cfg = engine.config();
-    let token = engine.api.device_token(&cfg.device()).await?;
+/// Opens a slot on the server's pairing relay as the offering device.
+async fn open_slot(engine: &Engine, token: &str, pair_id: &[u8; 16]) -> Result<Ws> {
     let url = engine.api.ws_url(&format!(
         "/v1/pair/{}?role=offer&token={}",
-        b64_encode(&pair_id),
-        percent_encode(&token)
+        b64_encode(pair_id),
+        percent_encode(token)
     ));
-    let (mut ws, _) = tokio_tungstenite::connect_async(url)
+    let (ws, _) = tokio_tungstenite::connect_async(url)
         .await
         .map_err(|e| Error::Sync(format!("cannot open the pairing channel: {e}")))?;
+    Ok(ws)
+}
+
+/// The next binary frame, or `None` once the other end left.
+async fn next_binary(ws: &mut Ws) -> Option<Vec<u8>> {
+    loop {
+        match ws.next().await {
+            Some(Ok(WsMessage::Binary(bytes))) => return Some(bytes.to_vec()),
+            Some(Ok(WsMessage::Close(_))) | Some(Err(_)) | None => return None,
+            Some(Ok(_)) => {}
+        }
+    }
+}
+
+/// A new device that sent a `PairRequest` the offering device could open.
+struct Found {
+    ws: Ws,
+    secret: [u8; 32],
+    request: pb::PairRequest,
+    frame: Vec<u8>,
+}
+
+/// Waits on the QR code's slot.
+async fn wait_qr(
+    engine: &Engine,
+    token: &str,
+    pair_id: [u8; 16],
+    secret: [u8; 32],
+) -> Result<Found> {
+    let mut ws = open_slot(engine, token, &pair_id).await?;
     let key = pair_channel_key(&secret);
-    let (request, request_frame) = loop {
+    loop {
         match ws.next().await {
             Some(Ok(WsMessage::Binary(bytes))) => {
-                if let Some(pair_frame::M::Request(r)) = open_frame(&key, &bytes) {
-                    break (r, bytes);
+                if let Some(pair_frame::M::Request(request)) = open_frame(&key, &bytes) {
+                    return Ok(Found {
+                        ws,
+                        secret,
+                        request,
+                        frame: bytes.to_vec(),
+                    });
                 }
             }
             Some(Ok(WsMessage::Close(_))) | None => {
@@ -243,7 +317,68 @@ async fn run_offer(engine: &Arc<Engine>, pair_id: [u8; 16], secret: [u8; 32]) ->
             Some(Ok(_)) => {}
             Some(Err(e)) => return Err(Error::Sync(format!("the pairing channel broke: {e}"))),
         }
+    }
+}
+
+/// Waits for a device typing the six words: one slot per try. Gives up
+/// after [`MAX_TRIES`] tries; while the words' slot cannot open, only the
+/// QR code works.
+async fn wait_words(engine: &Engine, token: &str, mut offer: WordsOffer) -> Result<Found> {
+    loop {
+        let pair_id = offer.next_slot(now_ms())?;
+        let Ok(mut ws) = open_slot(engine, token, &pair_id).await else {
+            return std::future::pending().await;
+        };
+        // The new device speaks first, after the server told it the slot
+        // is there.
+        let Some(message) = next_binary(&mut ws).await else {
+            continue;
+        };
+        let (reply, secret) = match offer.answer(&message, now_ms()) {
+            Ok(answer) => answer,
+            Err(words::OfferEnd::BadMessage) => continue,
+            Err(end) => return Err(end.into()),
+        };
+        if ws.send(WsMessage::Binary(reply.into())).await.is_err() {
+            continue;
+        }
+        // Typed right, its request opens with the same secret; typed wrong,
+        // it leaves and the next slot opens.
+        let Some(frame) = next_binary(&mut ws).await else {
+            continue;
+        };
+        if let Some(pair_frame::M::Request(request)) =
+            open_frame(&pair_channel_key(&secret), &frame)
+        {
+            return Ok(Found {
+                ws,
+                secret,
+                request,
+                frame,
+            });
+        }
+    }
+}
+
+async fn run_offer(
+    engine: &Arc<Engine>,
+    pair_id: [u8; 16],
+    secret: [u8; 32],
+    words: WordsOffer,
+) -> Result<()> {
+    let cfg = engine.config();
+    let token = engine.api.device_token(&cfg.device()).await?;
+    // Whichever the new device uses; the other slot closes.
+    let Found {
+        mut ws,
+        secret,
+        request,
+        frame: request_frame,
+    } = tokio::select! {
+        found = wait_qr(engine, &token, pair_id, secret) => found?,
+        found = wait_words(engine, &token, words) => found?,
     };
+    let key = pair_channel_key(&secret);
     if request.device_pk.len() != 32 || request.box_pk.len() != 32 {
         let reject = frame_bytes(
             &key,
@@ -368,7 +503,7 @@ pub(crate) async fn start_join(
     ));
     // The offering device may still be opening the slot.
     let mut tries = 0;
-    let mut ws = loop {
+    let ws = loop {
         match tokio_tungstenite::connect_async(url.clone()).await {
             Ok((ws, _)) => break ws,
             Err(e) => {
@@ -382,7 +517,20 @@ pub(crate) async fn start_join(
             }
         }
     };
-    let key = pair_channel_key(&offer.secret);
+    send_request(api, ws, &offer.secret, device, boxes, name, platform).await
+}
+
+/// Sends this device's keys on an open pairing channel.
+async fn send_request(
+    api: Api,
+    mut ws: Ws,
+    secret: &[u8; 32],
+    device: &SignKey,
+    boxes: &BoxKey,
+    name: &str,
+    platform: &str,
+) -> Result<Joining> {
+    let key = pair_channel_key(secret);
     let request = frame_bytes(
         &key,
         pair_frame::M::Request(pb::PairRequest {
@@ -392,7 +540,7 @@ pub(crate) async fn start_join(
             platform: platform.to_owned(),
         }),
     )?;
-    let code = confirm_code(&offer.secret, &request);
+    let code = confirm_code(secret, &request);
     ws.send(WsMessage::Binary(request.into()))
         .await
         .map_err(|e| Error::Sync(format!("the pairing channel broke: {e}")))?;
@@ -402,6 +550,63 @@ pub(crate) async fn start_join(
         key,
         confirm_code: code,
     })
+}
+
+/// The new device's side with six typed words: finds the offering
+/// device's open slot, runs the SPAKE2 exchange, then sends its keys as
+/// with the QR code. Wrong words end with [`words::WRONG_WORDS`]; the
+/// person can type them again while the other device has tries left.
+pub(crate) async fn start_join_words(
+    code: &WordCode,
+    server_url: &str,
+    device: &SignKey,
+    boxes: &BoxKey,
+    name: &str,
+    platform: &str,
+) -> Result<Joining> {
+    let api = Api::new(server_url)?;
+    // The slot of the try the offering device waits on. Every probe counts
+    // against the server's pairing limit, so a few rounds only: the next
+    // slot opens right after a wrong try.
+    let mut found = None;
+    'rounds: for round in 0..3 {
+        if round > 0 {
+            tokio::time::sleep(Duration::from_millis(750)).await;
+        }
+        for attempt in 0..MAX_TRIES {
+            let url = api.ws_url(&format!(
+                "/v1/pair/{}?role=join",
+                b64_encode(&code.pair_id(attempt))
+            ));
+            if let Ok((ws, _)) = tokio_tungstenite::connect_async(url).await {
+                found = Some((ws, attempt));
+                break 'rounds;
+            }
+        }
+    }
+    let Some((mut ws, attempt)) = found else {
+        return Err(Error::Sync(
+            "No device shows these words. Check the first two words, or show a new code on your other device."
+                .into(),
+        ));
+    };
+    let (join, message) = WordsJoin::start(code, attempt);
+    ws.send(WsMessage::Binary(message.into()))
+        .await
+        .map_err(|e| Error::Sync(format!("the pairing channel broke: {e}")))?;
+    let reply = tokio::time::timeout(Duration::from_secs(30), next_binary(&mut ws))
+        .await
+        .ok()
+        .flatten()
+        .ok_or_else(|| Error::Sync(words::EXPIRED.into()))?;
+    let secret = match join.finish(&reply) {
+        Ok(secret) => secret,
+        Err(e) => {
+            let _ = tokio::time::timeout(Duration::from_secs(2), ws.close(None)).await;
+            return Err(e);
+        }
+    };
+    send_request(api, ws, &secret, device, boxes, name, platform).await
 }
 
 /// The second half: waits until the other device's user added this one,
