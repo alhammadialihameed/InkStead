@@ -298,6 +298,8 @@ pub struct PageEditor {
     /// Version history of the page (ORG-12), when the notebook was opened
     /// through the library.
     versions: Option<std::sync::Arc<crate::history::History>>,
+    /// Live math answers of the page (AUD-21), for its SVG export.
+    pub(crate) live_math: crate::math::live::EditorState,
 }
 
 impl PageEditor {
@@ -324,6 +326,7 @@ impl PageEditor {
             audio_source: None,
             audio_index: None,
             versions: None,
+            live_math: Default::default(),
         };
         editor.reload();
         editor
@@ -1177,7 +1180,8 @@ impl PageEditor {
             }
         };
         let items = self.draw_order(&views, &objects);
-        svg::page_svg_items(width, height, &self.template, self.rtl, &items)
+        let page = svg::page_svg_items(width, height, &self.template, self.rtl, &items);
+        crate::math::live::with_overlay(page, &self.live_math.svg)
     }
 
     /// Strokes and objects in one draw order: layers by order, then
