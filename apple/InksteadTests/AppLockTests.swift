@@ -2,6 +2,9 @@
 
 import XCTest
 @testable import Inkstead
+#if canImport(InksteadCore)
+import InksteadCore
+#endif
 
 /// The app lock and locked notebooks (M9, UI-26 and PAG-25): the rules for
 /// when the lock shows, the stored setting, which menu entry a notebook
@@ -145,4 +148,52 @@ final class AppLockTests: XCTestCase {
         try library.grantNotebook(book.path)
         XCTAssertEqual(try library.item(book.path).shownName, "Lab")
     }
+
+    #if canImport(InksteadCore)
+    /// The same steps with the real core (ROADMAP, app lock): a closed locked
+    /// notebook reads "Locked notebook" in the library, Recent, the quick
+    /// switcher, search, the graph and its tab, until it is opened.
+    func testCoreHidesALockedNotebooksTitleEverywhere() throws {
+        // scrypt runs at the real work factor: a few seconds in a debug build.
+        let temp = FileManager.default.temporaryDirectory
+        let root = temp.appending(path: "lock-\(UUID().uuidString)")
+        let data = temp.appending(path: "lock-data-\(UUID().uuidString)")
+        let cache = temp.appending(path: "lock-cache-\(UUID().uuidString)")
+        defer { [root, data, cache].forEach { try? FileManager.default.removeItem(at: $0) } }
+        let library = try CoreLibraryBackend(
+            path: root.path(percentEncoded: false), appDataDir: data.path(percentEncoded: false), deviceID: newDeviceId()
+        )
+        _ = try library.attachIndex(cacheDir: cache.path(percentEncoded: false))
+        _ = try library.createFolder(in: "", name: "Private")
+        let book = try library.createNotebook(in: "Private", title: "Lab")
+        let index = try library.createNote(in: "", title: "Index")
+        let note = try library.openNote(index.path)
+        try note.setText("See [[\(book.path)]].\n")
+        try note.save()
+        _ = try library.setUpEncryption(password: "correct horse battery staple", recoveryCode: false)
+        _ = try library.lockNotebook(book.path)
+        try library.markOpened(book.path)
+        try library.lockNotebooks()
+        _ = try library.reindex()
+
+        let hidden = EL.tr("Locked notebook")
+        XCTAssertEqual(try library.item(book.path).shownName, hidden)
+        XCTAssertEqual(try library.listFolder("Private", sort: SortSpec()).first { $0.path == book.path }?.shownName, hidden)
+        XCTAssertEqual(try library.recent(limit: 10).first { $0.path == book.path }?.shownName, hidden)
+        XCTAssertFalse(try library.quickSwitch("Lab", limit: 10).contains { $0.path == book.path })
+        XCTAssertTrue(try library.search("Lab", limit: 10).allSatisfy { $0.path == index.path })
+        let node = try XCTUnwrap(library.localGraph(index.path, options: NoteGraphOptions()).nodes.first { $0.path == book.path })
+        XCTAssertEqual(node.shownTitle, hidden)
+        // The tab's title comes from the same item, for the notebooks the core lists as locked.
+        XCTAssertEqual(library.encryptionInfo().lockedNotebooks, [book.path])
+
+        try library.grantNotebook(book.path)
+        XCTAssertEqual(try library.item(book.path).shownName, "Lab")
+        XCTAssertEqual(try library.quickSwitch("Lab", limit: 10).map(\.path), [book.path])
+        try library.lockNotebooks()
+        try library.setShowLockedTitles(true)
+        XCTAssertEqual(try library.item(book.path).shownName, "Lab")
+        XCTAssertEqual(try library.localGraph(index.path, options: NoteGraphOptions()).nodes.first { $0.path == book.path }?.shownTitle, "Lab")
+    }
+    #endif
 }

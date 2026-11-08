@@ -144,11 +144,22 @@ fun NotebookEditorScreen(
     LaunchedEffect(saves) { if (saves > 0) org.inkstead.app.a11y.Announcer.saved(view) }
     // ...and the tool that is picked, when it changes (UI-20 item 11).
     val spokenTool = remember(controller) { arrayOfNulls<EditorTool>(1) }
+    val announceSettings = LocalAppSettings.current
     LaunchedEffect(state.tool) {
-        if (org.inkstead.app.a11y.AnnouncementPolicy.announcesTool(spokenTool[0], state.tool)) {
+        if (announceSettings?.announceToolChanges != false &&
+            org.inkstead.app.a11y.AnnouncementPolicy.announcesTool(spokenTool[0], state.tool)
+        ) {
             org.inkstead.app.a11y.Announcer.say(view, view.context.getString(state.tool.label))
         }
         spokenTool[0] = state.tool
+    }
+    // ...and "New content from …" when another device's ink lands on the page on screen (UI-20).
+    val newsRepository = LocalInkRepository.current
+    LaunchedEffect(state.remoteArrivals) {
+        if (state.remoteArrivals == 0 || announceSettings?.announceRemoteChanges == false) return@LaunchedEffect
+        org.inkstead.app.a11y.Announcer.newContent(view, {
+            newsRepository?.let { repo -> org.inkstead.app.library.SyncWays.lastChangeFrom(repo.syncStatus, repo.io { devices() })?.name }
+        })
     }
     var penBoxOpen by remember { mutableStateOf(false) }
     var panelOpen by remember { mutableStateOf(false) }
@@ -1384,18 +1395,20 @@ private fun TitleBar(
 @Composable
 internal fun BarButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean = false, tag: String? = null, onClick: () -> Unit) {
     val ink = LocalInkColors.current
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        colors = IconButtonDefaults.iconButtonColors(
-            containerColor = if (pressed) ink.accentContainer else Color.Transparent,
-            contentColor = if (pressed) ink.onAccentContainer else ink.onSurface,
-            disabledContentColor = ink.onSurfaceMuted.copy(alpha = 0.5f),
-        ),
-        modifier = Modifier
-            .then(if (tag != null) Modifier.testTag(tag) else Modifier),
-    ) {
-        Icon(painterResource(icon), contentDescription = stringResource(label))
+    org.inkstead.app.a11y.LargeToolbarLabel(stringResource(label)) {
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            colors = IconButtonDefaults.iconButtonColors(
+                containerColor = if (pressed) ink.accentContainer else Color.Transparent,
+                contentColor = if (pressed) ink.onAccentContainer else ink.onSurface,
+                disabledContentColor = ink.onSurfaceMuted.copy(alpha = 0.5f),
+            ),
+            modifier = Modifier
+                .then(if (tag != null) Modifier.testTag(tag) else Modifier),
+        ) {
+            Icon(painterResource(icon), contentDescription = stringResource(label))
+        }
     }
 }
 

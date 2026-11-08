@@ -128,6 +128,11 @@ final class AppSettings {
     private(set) var threeFingerTap: Bool
     /// Flow 8: the study streak shows in Study and after a review.
     private(set) var showStreak: Bool
+    /// UI-20: the screen reader says the tool when it changes.
+    private(set) var announceToolChanges: Bool
+    /// UI-20: the screen reader says "New content from …" when another
+    /// device adds to the page on screen.
+    private(set) var announceRemoteChanges: Bool
     /// Flow 8: interface and Markdown text, in percent on top of the device's size.
     private(set) var textScale: Int
     /// Flow 8: how long a two- or three-finger tap on the page may take.
@@ -155,6 +160,8 @@ final class AppSettings {
         twoFingerTap = flag(SyncedSetting.twoFingerTap, true)
         threeFingerTap = flag(SyncedSetting.threeFingerTap, true)
         showStreak = flag(SyncedSetting.showStreak, true)
+        announceToolChanges = flag(SyncedSetting.announceToolChanges, true)
+        announceRemoteChanges = flag(SyncedSetting.announceRemoteChanges, true)
         textScale = TextScale.clean(defaults.object(forKey: SyncedSetting.textScale) as? Int)
         tapTimeout = TapTimeout.from(ms: defaults.object(forKey: SyncedSetting.tapTimeout) as? Int)
         studyReminder = StudyReminderTime.decode(defaults.string(forKey: SyncedSetting.studyReminder))
@@ -199,6 +206,7 @@ final class AppSettings {
     static let flagDefaults: [String: Bool] = [
         SyncedSetting.resume: true, SyncedSetting.reduceMotion: false, SyncedSetting.twoFingerTap: true,
         SyncedSetting.threeFingerTap: true, SyncedSetting.showStreak: true,
+        SyncedSetting.announceToolChanges: true, SyncedSetting.announceRemoteChanges: true,
     ]
 
     func setStartup(_ choice: StartupChoice) {
@@ -214,6 +222,8 @@ final class AppSettings {
         case SyncedSetting.twoFingerTap: twoFingerTap
         case SyncedSetting.threeFingerTap: threeFingerTap
         case SyncedSetting.showStreak: showStreak
+        case SyncedSetting.announceToolChanges: announceToolChanges
+        case SyncedSetting.announceRemoteChanges: announceRemoteChanges
         default: false
         }
     }
@@ -230,6 +240,8 @@ final class AppSettings {
         case SyncedSetting.twoFingerTap: twoFingerTap = on
         case SyncedSetting.threeFingerTap: threeFingerTap = on
         case SyncedSetting.showStreak: showStreak = on
+        case SyncedSetting.announceToolChanges: announceToolChanges = on
+        case SyncedSetting.announceRemoteChanges: announceRemoteChanges = on
         default: return
         }
         defaults.set(on, forKey: key)
@@ -410,6 +422,10 @@ enum SyncedSetting {
     static let threeFingerTap = "gestures.threeFingerTap"
     /// true or false.
     static let showStreak = "study.showStreak"
+    /// true or false (UI-20 `a11y.announceToolChanges`).
+    static let announceToolChanges = "a11y.announceToolChanges"
+    /// true or false: "New content from <device>" (UI-20).
+    static let announceRemoteChanges = "a11y.announceRemoteChanges"
 
     static func encode(_ value: String) -> String {
         guard let data = try? JSONEncoder().encode(value) else { return "\"\"" }

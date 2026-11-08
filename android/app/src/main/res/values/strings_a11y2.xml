@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- TalkBack announcements and their settings (UI-20). -->
+<resources>
+    <string name="a11y_new_content_from">New content from %1$s</string>
+    <string name="a11y_new_content_other">New content from another device</string>
+    <string name="a11y_announce_tool">Say the tool when it changes</string>
+    <string name="a11y_announce_remote">Say when another device adds to the page</string>
+    <string name="a11y_announce_remote_detail">\"New content from …\", at most every 30 seconds</string>
+    <string name="a11y_talkback" translatable="false">TalkBack</string>
+    <string name="syn_announce_tool">screen reader, pen, announce</string>
+    <string name="syn_announce_remote">screen reader, sync, new content, announce</string>
+</resources>

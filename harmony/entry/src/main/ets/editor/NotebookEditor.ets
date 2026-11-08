@@ -63,7 +63,7 @@ import { AiPanel } from '../ai/AiPanel';
 import { SyncCenter } from '../core/SyncCenter';
 import { CollabCenter } from '../collab/CollabCenter';
 import { PeerAvatars } from '../collab/PeerAvatars';
-import { concerns } from '../core/SyncModel';
+import { concerns, lastChangeFrom } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
@@ -190,7 +190,9 @@ export struct NotebookEditor {
   onOpenPath: ((path: string, pageId: string) => void) | undefined = undefined;
 
   // Tools
-  @State tool: string = 'ballpoint';
+  @State @Watch('onToolChanged') tool: string = 'ballpoint';
+  /** The tool the screen reader last heard of; undefined while the editor opens (UI-20 item 11). */
+  private spokenTool: string | undefined = undefined;
   @State penColors: string[] = DEFAULT_PEN_COLORS.slice();
   @State penWidths: number[] = DEFAULT_PEN_WIDTHS.slice();
   @State eraserPartial: boolean = false;
@@ -443,7 +445,9 @@ export struct NotebookEditor {
     });
     this.remoteListener = SyncCenter.addDocumentListener((path: string) => {
       if (concerns(path, this.notebookPath)) {
-        this.controller?.pullRemote();
+        if ((this.controller?.pullRemote() ?? 0) > 0) {
+          this.announceNewContent();
+        }
         this.title = this.controller?.title ?? this.title;
         // A picture's file may have arrived: the page draws it instead of the gray box.
         this.canvasRev++;
@@ -452,10 +456,28 @@ export struct NotebookEditor {
     // While sync is on, strokes from other devices also show without a document event (a missed
     // event left the page stale until it was opened again).
     this.remotePoll = setInterval(() => {
-      if (SyncCenter.isOn()) {
-        this.controller?.pullRemoteStrokes();
+      if (SyncCenter.isOn() && (this.controller?.pullRemoteStrokes() ?? 0) > 0) {
+        this.announceNewContent();
       }
     }, REMOTE_POLL_MS);
+    // From here on a new tool is news for the screen reader.
+    this.spokenTool = this.tool;
+  }
+
+  /** The screen reader hears the tool when it changes, not when the editor opens (UI-20 item 11). */
+  private onToolChanged(): void {
+    Announcer.tool(getContext(this), this.spokenTool, this.tool);
+    if (this.spokenTool !== undefined) {
+      this.spokenTool = this.tool;
+    }
+  }
+
+  /** "New content from Galaxy Tab" when another device's strokes land on the page on screen (UI-20). */
+  private announceNewContent(): void {
+    Announcer.remoteContent(getContext(this), async (): Promise<string> => {
+      const from = lastChangeFrom(SyncCenter.refreshStatus(), SyncCenter.devices());
+      return from === undefined ? '' : from.name.trim();
+    });
   }
 
   aboutToDisappear(): void {

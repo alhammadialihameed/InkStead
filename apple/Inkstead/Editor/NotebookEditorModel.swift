@@ -141,7 +141,13 @@ final class NotebookEditorModel {
     private(set) var templates: [String]
 
     // Tools.
-    private(set) var tool: EditorTool = .pen(.ballpoint)
+    private(set) var tool: EditorTool = .pen(.ballpoint) {
+        // VoiceOver hears the tool when it changes (UI-20 item 11).
+        didSet {
+            let (next, previous) = (tool, oldValue)
+            Task { @MainActor in Announcer.tool(next, previous: previous) }
+        }
+    }
     var previousTool: EditorTool = .eraser
     var styles: [InkTool: InkStyle]
     var eraserMode: EraserMode = .precise
@@ -776,10 +782,12 @@ final class NotebookEditorModel {
     /// Applies what other devices changed on the open page, if anything
     /// arrived. Cheap when nothing did, so the editor also calls it on a timer
     /// while sync is on, in case a document event was missed.
-    func pullRemoteStrokes() {
-        guard let page else { return }
+    /// The number of strokes that arrived, for "New content from …".
+    @discardableResult
+    func pullRemoteStrokes() -> Int {
+        guard let page else { return 0 }
         let change = page.takeRemoteChange()
-        guard !change.isEmpty else { return }
+        guard !change.isEmpty else { return 0 }
         if !selection.isEmpty, !Set(change.removed).isDisjoint(with: selection) { clearSelection() }
         canvas?.apply(change)
         strokeCount = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
@@ -787,19 +795,21 @@ final class NotebookEditorModel {
         if let id = currentPage?.id { thumbnails.invalidate(id) }
         // The core gave the strokes to this window only; the others follow.
         shareWithOtherWindows()
+        return change.added.count
     }
 
-    func pullRemoteChanges() {
-        pullRemoteStrokes()
+    @discardableResult
+    func pullRemoteChanges() -> Int {
+        let arrived = pullRemoteStrokes()
         canvas?.redrawArrivedImages()
         title = notebook.title
         let before = Dictionary(pages.map { ($0.id, $0.modifiedMs) }, uniquingKeysWith: { a, _ in a })
         let currentID = currentPage?.id
-        guard (try? reloadPages()) != nil else { return }
+        guard (try? reloadPages()) != nil else { return arrived }
         for info in pages where before[info.id] != info.modifiedMs {
             thumbnails.invalidate(info.id)
         }
-        guard !pages.isEmpty else { return }
+        guard !pages.isEmpty else { return arrived }
         if let currentID, let index = pages.firstIndex(where: { $0.id == currentID }) {
             currentIndex = index
         } else if currentID != nil {
@@ -814,6 +824,7 @@ final class NotebookEditorModel {
                 report(error)
             }
         }
+        return arrived
     }
 
     /// The pen box changed on another device.

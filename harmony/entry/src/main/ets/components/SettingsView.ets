@@ -189,6 +189,8 @@ export struct SettingsView {
   @State tapTimeout: string = `${AppSettings.tapTimeout()}`;
   @State motion: string = AppSettings.reduceMotion() ? 'on' : 'system';
   @State showStreak: boolean = AppSettings.showStreak();
+  @State announceTool: boolean = AppSettings.announceToolChanges();
+  @State announceRemote: boolean = AppSettings.announceRemoteChanges();
   @State reminder: string = AppSettings.studyReminder();
   // Flow 11: "Tips you have seen".
   @State seenTips: SeenTip[] = DeviceSettings.tips.seenList();
@@ -1463,6 +1465,35 @@ export struct SettingsView {
       .fontColor(this.c().onSurfaceMuted)
       .width('100%')
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, 0))
+    // UI-20: what the screen reader says on its own.
+    SettingsSectionHeader({ title: $r('app.string.a11y_screen_reader') })
+    Column() {
+      Column() {
+        this.switchRow($r('app.string.a11y_announce_tool'), undefined, 'follows', this.announceTool,
+          'settingsAnnounceTool', (on: boolean) => {
+            this.announceTool = on;
+            AppSettings.setAnnounceToolChanges(on);
+          })
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('announceTool'))
+      .id('announceTool')
+      Divider().color(this.c().outline)
+      Column() {
+        this.switchRow($r('app.string.a11y_announce_remote'), $r('app.string.a11y_announce_remote_detail'), 'follows',
+          this.announceRemote, 'settingsAnnounceRemote', (on: boolean) => {
+            this.announceRemote = on;
+            AppSettings.setAnnounceRemoteChanges(on);
+          })
+      }
+      .width('100%')
+      .backgroundColor(this.groupBackground('announceRemote'))
+      .id('announceRemote')
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .clip(true)
+    .backgroundColor(this.c().surfaceRaised)
     this.restoreLink('accessibility', $r('app.string.settings_group_accessibility'))
   }
 
@@ -1800,6 +1831,8 @@ export struct SettingsView {
     this.textScale = AppSettings.textScale();
     this.tapTimeout = `${AppSettings.tapTimeout()}`;
     this.motion = AppSettings.reduceMotion() ? 'on' : 'system';
+    this.announceTool = AppSettings.announceToolChanges();
+    this.announceRemote = AppSettings.announceRemoteChanges();
     this.theme = AppSettings.theme();
     this.darkPages = AppSettings.darkPages();
     this.startup = AppSettings.startup();

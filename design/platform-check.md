@@ -496,6 +496,20 @@ Laid next to flow 1's prototype (Choose backup A1, Report A2) for what the impor
 | Choose an app (Choose A1) | — | "How to export from each app" under the apps. |
 | Report (Report A2) | Findings without buttons. | "Open pages" opens the notebook a finding is about; "How to unlock" says how to remove the password in OneNote, Evernote or the app named. |
 
+## Made the same before 1.0 (accessibility, app lock, motion)
+
+The last code of "Code still to write before 1.0" for the screen reader, locked notebooks and two animations.
+
+| Area | Was | Now |
+|---|---|---|
+| Saying the tool (UI-20 item 11) | Only Android said the tool when it changed. | VoiceOver and the HarmonyOS screen reader say it too, also from a pencil's double tap or a shortcut, never when the editor opens. Settings › Accessibility › "Say the tool when it changes", on by default, follows you. |
+| New content from another device (UI-20) | Nothing was said when another device's ink arrived. | "New content from Galaxy Tab" (the device whose change arrived last, by its name in the device list, or "another device") when strokes land on the page on screen, at most once per 30 seconds; a restored page version says nothing. "Say when another device adds to the page" turns it off. All three. |
+| Large toolbar label (UI-21 item 3) | A long press on a toolbar button at the largest text did nothing (the iPad lasso bar had the Large Content Viewer). | Past 1.5 times the text size the name shows large: the Large Content Viewer on the iPad's tool tray, title bars and formatting bar, a tooltip on Android's tray, title bar buttons and insert group, a popup on HarmonyOS's tool tray. |
+| Hidden titles with the real core (PAG-25) | Checked with the stub core only. | Checked against the real core on the iPad simulator and the Android emulator: a closed locked notebook is "Locked notebook" in the library, Recent, the quick switcher (not found by its name), search and the graph, its tab lists it as locked, and its name comes back once it is opened or "Show titles of locked notebooks" is on (a unit test on the iPad and an instrumented test on Android, both with the real core). |
+| The system check before a locked notebook opens | The iPad's Face ID or passcode sheet said "Open “Lab”" and Android's prompt named the notebook, also while its title was hidden: anyone holding the tablet saw it before being checked. | "Open “Locked notebook”" (iPad) and no name under Android's prompt while titles are hidden; HarmonyOS already said "Open locked notebook". Seen on the iPad simulator with the real core. |
+| Recent shelf (motion) | A plain row that stopped wherever the fling ended. | It settles on a card after a fling and a notebook opened again slides to the front, with `recent-shelf` (spring-smooth), on all three. |
+| HarmonyOS tabs (motion) | Changed at once. | The strip scrolls to the open tab, as on Android, and the open tab's background fades in with `select`. |
+
 ## Still open
 
 Against the prototypes, these parts still differ. They are larger than this pass and are listed so the next

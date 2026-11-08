@@ -22,6 +22,26 @@ export function motionDuration(named: MotionNamed, off: boolean): number {
   return off ? 0 : named.duration;
 }
 
+/**
+ * Recent shelf (design/motion.md): where the row settles after a fling, the card edge nearest to
+ * `offset` for cards `step` apart, kept inside 0 and `maxOffset`.
+ */
+export function shelfSnapOffset(offset: number, step: number, maxOffset: number): number {
+  if (step <= 0) {
+    return offset;
+  }
+  return Math.max(0, Math.min(maxOffset, Math.round(offset / step) * step));
+}
+
+/** True when the shelf only changed its order, so the cards slide to their places. */
+export function shelfReordered(before: string[], after: string[]): boolean {
+  if (before.length !== after.length || before.join('\n') === after.join('\n')) {
+    return false;
+  }
+  const sorted = (keys: string[]): string => keys.slice().sort().join('\n');
+  return sorted(before) === sorted(after);
+}
+
 /** Whether animations are off for an e-ink mode and a system animator duration scale. */
 export function motionOff(eink: boolean, systemScale: number): boolean {
   return eink || systemScale <= 0;
@@ -83,6 +103,30 @@ export class InkMotion {
       return;
     }
     animateTo(InkMotion.param(named), change);
+  }
+
+  /**
+   * Recent shelf: after a fling stops, the row settles on the nearest card with `recent-shelf`
+   * (spring-smooth), so no card stays cut in half at the leading edge. The end of the row stays.
+   */
+  static settleShelf(scroller: Scroller, step: number): void {
+    if (scroller.isAtEnd()) {
+      return;
+    }
+    const x = scroller.currentOffset().xOffset;
+    const target = shelfSnapOffset(x, step, Number.MAX_VALUE);
+    if (Math.abs(target - x) < 0.5) {
+      return;
+    }
+    if (InkMotion.isOff()) {
+      scroller.scrollTo({ xOffset: target, yOffset: 0 });
+      return;
+    }
+    scroller.scrollTo({
+      xOffset: target,
+      yOffset: 0,
+      animation: { duration: Motion.recentShelf.duration, curve: InkMotion.curve(Motion.recentShelf) }
+    });
   }
 
   // Every effect is made fresh: animation() and combine() change the effect they are called on,

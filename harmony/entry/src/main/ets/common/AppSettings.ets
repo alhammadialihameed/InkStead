@@ -79,6 +79,9 @@ export class SyncedKeys {
   static readonly TAP_TIMEOUT: string = 'ui.gestures.tapTimeout';
   static readonly REDUCE_MOTION: string = 'a11y.reduceMotion';
   static readonly SHOW_STREAK: string = 'study.showStreak';
+  /** UI-20, JSON booleans as on the iPad and Android: say the tool, and "New content from …". */
+  static readonly ANNOUNCE_TOOL: string = 'a11y.announceToolChanges';
+  static readonly ANNOUNCE_REMOTE: string = 'a11y.announceRemoteChanges';
   static readonly STUDY_REMINDER: string = 'study.dailyReminder';
 }
 
@@ -124,6 +127,8 @@ export class AppSettings {
   private static tapTimeoutMs: number = DEFAULT_TAP_TIMEOUT;
   private static reduceMotionOn: boolean = false;
   private static showStreakOn: boolean = true;
+  private static announceToolOn: boolean = true;
+  private static announceRemoteOn: boolean = true;
   /** "19:00", or '' for off. */
   private static reminderTime: string = '';
   /** The system's font size scale when the app started, for Text size on top of it. */
@@ -154,6 +159,8 @@ export class AppSettings {
       AppSettings.tapTimeoutMs = cleanTapTimeout(store.getSync('gestures.tapTimeout', DEFAULT_TAP_TIMEOUT) as number);
       AppSettings.reduceMotionOn = store.getSync('a11y.reduceMotion', false) as boolean;
       AppSettings.showStreakOn = store.getSync('study.showStreak', true) as boolean;
+      AppSettings.announceToolOn = store.getSync(SyncedKeys.ANNOUNCE_TOOL, true) as boolean;
+      AppSettings.announceRemoteOn = store.getSync(SyncedKeys.ANNOUNCE_REMOTE, true) as boolean;
       AppSettings.reminderTime = parseReminderTime(store.getSync('study.dailyReminder', '') as string);
       AppSettings.systemFontScale = context.config.fontSizeScale ?? 1;
     } catch (e) {
@@ -179,6 +186,11 @@ export class AppSettings {
 
   static textScale(): number {
     return AppSettings.textScalePercent;
+  }
+
+  /** The font scale the app's text has: the system's size times Text size. */
+  static fontScale(): number {
+    return AppSettings.systemFontScale * AppSettings.textScalePercent / 100;
   }
 
   static setTextScale(percent: number): void {
@@ -225,6 +237,28 @@ export class AppSettings {
     AppSettings.write('a11y.reduceMotion', on);
     AppSettings.pushRaw(SyncedKeys.REDUCE_MOTION, on ? 'true' : 'false');
     InkMotion.reduce = on;
+  }
+
+  // Screen reader (UI-20): saying the tool, and "New content from …".
+
+  static announceToolChanges(): boolean {
+    return AppSettings.announceToolOn;
+  }
+
+  static setAnnounceToolChanges(on: boolean): void {
+    AppSettings.announceToolOn = on;
+    AppSettings.write(SyncedKeys.ANNOUNCE_TOOL, on);
+    AppSettings.pushRaw(SyncedKeys.ANNOUNCE_TOOL, on ? 'true' : 'false');
+  }
+
+  static announceRemoteChanges(): boolean {
+    return AppSettings.announceRemoteOn;
+  }
+
+  static setAnnounceRemoteChanges(on: boolean): void {
+    AppSettings.announceRemoteOn = on;
+    AppSettings.write(SyncedKeys.ANNOUNCE_REMOTE, on);
+    AppSettings.pushRaw(SyncedKeys.ANNOUNCE_REMOTE, on ? 'true' : 'false');
   }
 
   // Study (flow 8): Show streak and the daily reminder.
@@ -492,6 +526,8 @@ export class AppSettings {
         return true;
       case 'accessibility':
         AppSettings.setReduceMotion(false);
+        AppSettings.setAnnounceToolChanges(true);
+        AppSettings.setAnnounceRemoteChanges(true);
         return true;
       default:
         return false;
@@ -593,6 +629,16 @@ export class AppSettings {
       AppSettings.showStreakOn = streak;
       AppSettings.write('study.showStreak', streak);
     }
+    const tool = syncedBool(AppSettings.remoteRaw(SyncedKeys.ANNOUNCE_TOOL));
+    if (tool !== undefined) {
+      AppSettings.announceToolOn = tool;
+      AppSettings.write(SyncedKeys.ANNOUNCE_TOOL, tool);
+    }
+    const remote = syncedBool(AppSettings.remoteRaw(SyncedKeys.ANNOUNCE_REMOTE));
+    if (remote !== undefined) {
+      AppSettings.announceRemoteOn = remote;
+      AppSettings.write(SyncedKeys.ANNOUNCE_REMOTE, remote);
+    }
     const reminder = AppSettings.remoteValue(SyncedKeys.STUDY_REMINDER);
     if (reminder.length > 0) {
       AppSettings.reminderTime = parseReminderTime(reminder);
@@ -635,6 +681,12 @@ export class AppSettings {
       }
       if (AppSettings.remoteRaw(SyncedKeys.SHOW_STREAK).length === 0) {
         AppSettings.pushRaw(SyncedKeys.SHOW_STREAK, AppSettings.showStreakOn ? 'true' : 'false');
+      }
+      if (AppSettings.remoteRaw(SyncedKeys.ANNOUNCE_TOOL).length === 0) {
+        AppSettings.pushRaw(SyncedKeys.ANNOUNCE_TOOL, AppSettings.announceToolOn ? 'true' : 'false');
+      }
+      if (AppSettings.remoteRaw(SyncedKeys.ANNOUNCE_REMOTE).length === 0) {
+        AppSettings.pushRaw(SyncedKeys.ANNOUNCE_REMOTE, AppSettings.announceRemoteOn ? 'true' : 'false');
       }
       AppSettings.pushIfMissing(SyncedKeys.STUDY_REMINDER, AppSettings.reminderTime.length > 0 ? AppSettings.reminderTime : 'off');
     }

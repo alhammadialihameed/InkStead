@@ -132,6 +132,19 @@ object AnnouncementPolicy {
      */
     fun <T> announcesTool(previous: T?, next: T): Boolean = previous != null && previous != next
 
+    /** "New content from …" at most this often while a page is on screen (UI-20, live changes). */
+    const val REMOTE_INTERVAL_MS = 30_000L
+
+    fun announcesRemote(lastMs: Long?, nowMs: Long): Boolean = lastMs == null || nowMs - lastMs >= REMOTE_INTERVAL_MS
+
+    /**
+     * Toolbar buttons stop growing at this font scale (UI-21 item 3); past it a long press shows
+     * the button's name large, as a tooltip.
+     */
+    const val TOOLBAR_MAX_FONT_SCALE = 1.5f
+
+    fun showsLargeToolbarLabel(fontScale: Float): Boolean = fontScale > TOOLBAR_MAX_FONT_SCALE
+
     enum class SyncNews { UpToDate, Offline, Attention }
 
     /**
@@ -162,6 +175,21 @@ object Announcer {
         val manager = view.context.getSystemService(AccessibilityManager::class.java)
         if (manager?.isEnabled != true || text.isEmpty()) return
         view.announceForAccessibility(text)
+    }
+
+    private var lastRemoteMs: Long? = null
+
+    /**
+     * Another device's strokes landed on the page on screen: "New content from Galaxy Tab", at
+     * most every 30 seconds. [deviceName] looks the name up (null when it is not known).
+     */
+    suspend fun newContent(view: View, deviceName: suspend () -> String?, nowMs: Long = System.currentTimeMillis()) {
+        val manager = view.context.getSystemService(AccessibilityManager::class.java)
+        if (manager?.isEnabled != true || !AnnouncementPolicy.announcesRemote(lastRemoteMs, nowMs)) return
+        lastRemoteMs = nowMs
+        val name = runCatching { deviceName() }.getOrNull()?.trim().orEmpty()
+        val context = view.context
+        say(view, if (name.isEmpty()) context.getString(R.string.a11y_new_content_other) else context.getString(R.string.a11y_new_content_from, name))
     }
 
     /** An autosave finished. */

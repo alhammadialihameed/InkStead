@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { centreRect, InkOpen, InkPen, InkRect, lerpRect, motionDuration, motionOff } from '../main/ets/design/Motion';
+import {
+  centreRect, InkOpen, InkPen, InkRect, lerpRect, motionDuration, motionOff, shelfReordered, shelfSnapOffset
+} from '../main/ets/design/Motion';
 import { Motion } from '../main/ets/design/Tokens';
 
 export default function motionTest() {
@@ -19,6 +21,24 @@ export default function motionTest() {
       expect(Motion.crossfade.spring === undefined).assertTrue();
       expect(Motion.scaleEnter).assertEqual(0.94);
       expect(Motion.toastHold).assertEqual(4000);
+      expect(Motion.recentShelf.spring?.response).assertEqual(Motion.springSmooth.response);
+    });
+
+    it('theRecentShelfSettlesOnTheNearestCard', 0, () => {
+      // Cards 236 wide with 16 between them: a step of 252.
+      expect(shelfSnapOffset(0, 252, 1000)).assertEqual(0);
+      expect(shelfSnapOffset(100, 252, 1000)).assertEqual(0);
+      expect(shelfSnapOffset(140, 252, 1000)).assertEqual(252);
+      expect(shelfSnapOffset(900, 252, 800)).assertEqual(800);
+      expect(shelfSnapOffset(-20, 252, 800)).assertEqual(0);
+      expect(shelfSnapOffset(77, 0, 800)).assertEqual(77);
+    });
+
+    it('onlyAReorderedShelfSlides', 0, () => {
+      expect(shelfReordered(['a', 'b', 'c'], ['b', 'a', 'c'])).assertTrue();
+      expect(shelfReordered(['a', 'b'], ['a', 'b'])).assertFalse();
+      expect(shelfReordered(['a', 'b'], ['c', 'a'])).assertFalse();
+      expect(shelfReordered([], ['a'])).assertFalse();
     });
 
     it('eInkModeAndAnimationScaleOffStopEveryAnimation', 0, () => {

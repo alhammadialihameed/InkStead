@@ -59,7 +59,8 @@ dialogs, navigation pushes): it follows the finger and can be interrupted, and t
 | First run (#75) | At once between steps, on all three. | | |
 | Empty states | At once, on all three. | | |
 | Sidebar folders | Disclosure: was 200 ms ease-out, now `disclosure`. | Was at once, now `disclosure` (fade and grow). | Was at once, now `disclosure`: rows keyed by path, so the tapped row stays and the ones under it fade. |
-| Tabs, split view | Tab strip scrolls to the new tab: was 200 ms ease-out, now `scroll`. | Platform `animateScrollToItem`. | At once. |
+| Tabs, split view | Tab strip scrolls to the new tab: was 200 ms ease-out, now `scroll`. | Platform `animateScrollToItem`. | Was at once; now the strip scrolls to the open tab (the platform's smooth scroll, as on Android) and the open tab's background fades in with `select`. |
+| Recent shelf | Was a plain row; now it settles on a card after a fling (`viewAligned`), and a notebook opened again slides to the front with `recent-shelf` (spring-smooth). | Was a plain row; now it snaps to a card with `recent-shelf` (`snapFlingBehavior`) and cards slide to their new place (`animateItem`). | Was a plain row; now it settles on the nearest card with `recent-shelf` after a fling and cards slide to their new place. |
 | Pen toolbar: tool select | Was 200 ms ease-out, now `select` (spring-snappy). | Was 200 ms ease-out, now `select`. | Was at once, now `select` (background fades in). |
 | Tool tray (phone fan) | Was spring-snappy with buttons scaling from 0.4, now `select` with `scale-enter`. | Different design (pens in a tray), `select`. | Different design, `select`. |
 | Squeeze palette, timer | Scaled from 0 (SwiftUI `.scale`), now `popover` from 0.94. | Timer: fade and scale from 0.9 with default springs, now `popover` from 0.94. | Was at once; the study timer now pops in and out (`popover` from 0.94) and "Leave focus" slides from the top (`bar`), as on the iPad (round 3). |
@@ -103,8 +104,8 @@ dialogs, navigation pushes): it follows the finger and can be interrupted, and t
   of the tile; the first touch ends it. The overlay draws a plain page, not the notebook's first page.
 - **Sticky notes**: there is no sticky note in the editor yet on any platform, so `sticky-note` is unused.
 - **Theme switch scene**: there is no sample page in Settings or the first run; the whole app crossfades instead.
-- **Recent shelf** (snapping to a cover): not built.
-- **HarmonyOS**: tabs and the slides chrome still change at once (the study timer pops in since round 3). Nothing of the HarmonyOS
+- **HarmonyOS**: the slides chrome still changes at once (the study timer pops in since round 3, the tab strip
+  scrolls to the open tab since 8 November). Nothing of the HarmonyOS
   motion has been seen running (its emulators run only in mainland China); it is checked by `assembleHap`, its
   hypium tests and reading the code.
 - **Onboarding drawn by a single stroke** ("Not used" in `motion.md`): the first run has no motion yet.

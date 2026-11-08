@@ -255,7 +255,7 @@ struct NotebookEditorView: View {
         }
         .onChange(of: store?.remoteDocument) { _, change in
             guard let change, change.concerns(pane?.path ?? store?.presentedPath) else { return }
-            model.pullRemoteChanges()
+            if model.pullRemoteChanges() > 0 { store?.announceNewContent() }
         }
         // While sync is on, strokes from other devices also show without a
         // document event (a missed event left the page stale until reopened).
@@ -263,7 +263,7 @@ struct NotebookEditorView: View {
             guard let phase = store?.syncInfo.phase, phase != .off else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
-                model.pullRemoteStrokes()
+                if model.pullRemoteStrokes() > 0 { store?.announceNewContent() }
             }
         }
         .onChange(of: store?.settingsRevision) { _, _ in
@@ -787,6 +787,7 @@ private struct EditorTitleBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(text)
+        .largeToolbarLabel(text)
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier(id)
     }
@@ -902,6 +903,7 @@ private struct EditorTitleBar: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel("More")
+        .largeToolbarLabel(Text("More"))
         .accessibilityIdentifier("editor.more")
     }
 }
@@ -942,6 +944,7 @@ private struct BarButton<Label: View>: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }

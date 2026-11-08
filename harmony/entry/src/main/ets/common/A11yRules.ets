@@ -39,6 +39,31 @@ export function syncNews(lastSpoken: string | undefined, now: string): string {
   }
 }
 
+/**
+ * The tool is said when it changes (UI-20 item 11), also from a pen's button or a shortcut, but not
+ * when the editor opens: `previous` is undefined until the editor has opened.
+ */
+export function announcesTool(previous: string | undefined, next: string): boolean {
+  return previous !== undefined && previous !== next;
+}
+
+/** "New content from …" at most this often while a page is on screen (UI-20, live changes). */
+export const REMOTE_INTERVAL_MS: number = 30000;
+
+export function announcesRemote(lastMs: number | undefined, nowMs: number): boolean {
+  return lastMs === undefined || nowMs - lastMs >= REMOTE_INTERVAL_MS;
+}
+
+/**
+ * Toolbar buttons stop growing at this font scale (UI-21 item 3); past it a long press shows the
+ * button's name large, as a tooltip.
+ */
+export const TOOLBAR_MAX_FONT_SCALE: number = 1.5;
+
+export function showsLargeToolbarLabel(fontScale: number): boolean {
+  return fontScale > TOOLBAR_MAX_FONT_SCALE;
+}
+
 const NAMED_COLORS: [number, string][] = [
   [0x1A1A1A, 'a11y_color_black'], [0x6B6B6B, 'a11y_color_gray'], [0x1F5FBF, 'a11y_color_blue'],
   [0x3FA7E0, 'a11y_color_light_blue'], [0xD62828, 'a11y_color_red'], [0xE0559B, 'a11y_color_pink'],

@@ -3,7 +3,11 @@
 import { accessibility } from '@kit.AccessibilityKit';
 import { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { announcesSaved, colorNameKey, PageObjectText, spokenText, syncNews } from './A11yRules';
+import {
+  announcesRemote, announcesSaved, announcesTool, colorNameKey, PageObjectText, spokenText, syncNews
+} from './A11yRules';
+import { toolLabel } from '../editor/PenState';
+import { AppSettings } from './AppSettings';
 
 // What the screen reader hears beyond the labels on the controls (UI-20): the ink page's
 // description and the announcements for saved, locked and sync. The rules are in
@@ -48,6 +52,7 @@ export function colorLabel(context: common.Context, hex: string): string {
 export class Announcer {
   private static lastSavedMs: number | undefined = undefined;
   private static lastSync: string | undefined = undefined;
+  private static lastRemoteMs: number | undefined = undefined;
 
   static say(text: string): void {
     if (text.length === 0 || !Announcer.readerOn()) {
@@ -85,6 +90,33 @@ export class Announcer {
       Announcer.say(message.length > 0 ? rm.getStringSync($r('app.string.a11y_sync_attention_detail').id, message) :
         rm.getStringSync($r('app.string.a11y_sync_attention').id));
     }
+  }
+
+  /**
+   * The editor's tool changed (UI-20 item 11), unless Settings › Accessibility turned it off.
+   * `previous` is undefined while the editor opens.
+   */
+  static tool(context: common.Context, previous: string | undefined, next: string): void {
+    if (!AppSettings.announceToolChanges() || !announcesTool(previous, next) || !Announcer.readerOn()) {
+      return;
+    }
+    Announcer.say(context.resourceManager.getStringSync(toolLabel(next).id));
+  }
+
+  /**
+   * Another device added to the page on screen: "New content from Galaxy Tab", at most every 30
+   * seconds. `deviceName` gives the name once known ('' when it is not).
+   */
+  static remoteContent(context: common.Context, deviceName: () => Promise<string>, nowMs: number = Date.now()): void {
+    if (!AppSettings.announceRemoteChanges() || !Announcer.readerOn() || !announcesRemote(Announcer.lastRemoteMs, nowMs)) {
+      return;
+    }
+    Announcer.lastRemoteMs = nowMs;
+    const rm = context.resourceManager;
+    deviceName().catch((e: Error): string => '').then((name: string) => {
+      Announcer.say(name.length > 0 ? rm.getStringSync($r('app.string.a11y_new_content_from').id, name) :
+        rm.getStringSync($r('app.string.a11y_new_content_other').id));
+    });
   }
 
   /** True while the screen reader is on. */

@@ -13,7 +13,7 @@ import { exportFormatsOf, libraryExchanges } from '../core/ExchangeBridge';
 import { freshCacheDir, removeDir, saveExports } from '../core/ExchangeFiles';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
-import { InkOpen } from '../design/Motion';
+import { InkMotion, InkOpen, shelfReordered } from '../design/Motion';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { ReadingFont } from '../design/ReadingFont';
@@ -57,6 +57,8 @@ import { inkContextMenu, inkDialog, inkMenu } from '../design/SheetStyle';
 
 const UNDO_MS = 10000;
 const RECENT_STRIP = 8;
+/** The width of a card on the Recent shelf (flow 1, Library A1). */
+const RECENT_CARD_WIDTH = 236;
 /** Width of a tile in the Pinned section on the library home (M9). */
 const PINNED_TILE_WIDTH = 120;
 
@@ -163,6 +165,7 @@ export struct LibraryView {
   @State toastVisible: boolean = false;
   @State toastText: string = '';
   @State recent: LibraryItem[] = [];
+  private shelfScroller: Scroller = new Scroller();
   @State syncOn: boolean = false;
   private lastOutcome: ImportOutcome | null = null;
   private toastTimer: number = -1;
@@ -269,10 +272,19 @@ export struct LibraryView {
     this.reloadPinned(api);
     this.importApps = availableImportApps(api);
     this.syncOn = SyncCenter.status().state !== 'off' && SyncCenter.status().state !== 'unavailable';
+    let recent: LibraryItem[] = [];
     try {
-      this.recent = this.folderPath.length === 0 && this.items.length > 0 ? withoutDocSiblings(api.recent(RECENT_STRIP)) : [];
+      recent = this.folderPath.length === 0 && this.items.length > 0 ? withoutDocSiblings(api.recent(RECENT_STRIP)) : [];
     } catch (e) {
-      this.recent = [];
+      recent = [];
+    }
+    // Recent shelf: a notebook opened again slides to the front (design/motion.md).
+    if (shelfReordered(this.recent.map((i: LibraryItem) => i.path), recent.map((i: LibraryItem) => i.path))) {
+      InkMotion.animate(Motion.recentShelf, () => {
+        this.recent = recent;
+      });
+    } else {
+      this.recent = recent;
     }
     this.mounts = CollabCenter.mountsIn(this.folderPath);
   }
@@ -773,7 +785,7 @@ export struct LibraryView {
         .fontSize(TypeSize.headline)
         .fontWeight(FontWeights.headline)
         .fontColor(this.c().onSurface)
-      Scroll() {
+      Scroll(this.shelfScroller) {
         Row({ space: Spacing.s4 }) {
           ForEach(this.recent, (item: LibraryItem) => {
             Row({ space: Spacing.s3 }) {
@@ -805,7 +817,7 @@ export struct LibraryView {
               .alignItems(HorizontalAlign.Start)
               .layoutWeight(1)
             }
-            .width(236)
+            .width(RECENT_CARD_WIDTH)
             .padding(10)
             .borderRadius(14)
             .border({ width: 1, color: this.c().outline })
@@ -821,6 +833,10 @@ export struct LibraryView {
       .scrollBar(BarState.Off)
       .width('100%')
       .align(Alignment.Start)
+      // Recent shelf (design/motion.md): flings, then settles on a card.
+      .onScrollStop(() => {
+        InkMotion.settleShelf(this.shelfScroller, RECENT_CARD_WIDTH + Spacing.s4);
+      })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)

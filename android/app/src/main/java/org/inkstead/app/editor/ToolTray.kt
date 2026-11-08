@@ -248,25 +248,27 @@ private fun ToolButton(tool: EditorTool, selected: Boolean, color: Color, onClic
         label = "toolRise",
     )
     val label = stringResource(tool.label)
-    Box(
-        modifier = modifier
-            .width(34.dp)
-            .height(78.dp)
-            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-            .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = label
-                role = Role.Button
-                this.selected = selected
-            }
-            .testTag("tool-${tool.name}"),
-    ) {
-        Canvas(
-            Modifier
-                .offset(y = rise)
-                .size(width = 34.dp, height = 100.dp),
+    org.inkstead.app.a11y.LargeToolbarLabel(label) {
+        Box(
+            modifier = modifier
+                .width(34.dp)
+                .height(78.dp)
+                .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                .clickable(onClick = onClick)
+                .semantics {
+                    contentDescription = label
+                    role = Role.Button
+                    this.selected = selected
+                }
+                .testTag("tool-${tool.name}"),
         ) {
-            scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, color) }
+            Canvas(
+                Modifier
+                    .offset(y = rise)
+                    .size(width = 34.dp, height = 100.dp),
+            ) {
+                scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, color) }
+            }
         }
     }
 }

@@ -18,13 +18,13 @@ falls into three groups:
   and the privacy policy and store pages.
 - **Real devices**: pen latency and the 1 second sync target, two tablets on one note, HarmonyOS on any device,
   phones, an e-ink tablet, a Mac, VoiceOver and TalkBack spoken through, crash reports and motion on devices.
-- **Code still to write before 1.0**: app lock's hidden
-  titles with the real core; saying the tool on iPad and HarmonyOS, "New content
-  from <device>" and the large toolbar label (accessibility); server storage (sync); the prototype settings the
-  apps lack (Sync Plus); the recent shelf and HarmonyOS tabs animations. Automatic backup with its location, folder
-  sync over WebDAV, Nextcloud Login Flow v2 and background backups are built on all three apps (8 November), and so
-  are the editor's headings found in the handwriting, Notebook settings (paper for new pages, reading direction,
-  live math) and the Add page sheet's paper colors, sizes (Endless too), orientation and "Use for new pages".
+- **Code still to write before 1.0**: server storage (sync); the prototype settings the apps lack (Sync Plus).
+  App lock's hidden titles were checked with the real core, the screen reader says the tool and "New content
+  from <device>", toolbar buttons show a large label at the largest text, and the recent shelf and HarmonyOS
+  tabs animate (8 November). Automatic backup with its location, folder sync over WebDAV,
+  Nextcloud Login Flow v2 and background backups are built on all three apps (8 November), and so are the editor's
+  headings found in the handwriting, Notebook settings (paper for new pages, reading direction, live math) and the
+  Add page sheet's paper colors, sizes (Endless too), orientation and "Use for new pages".
 
 After that come the beta, M10 (fill, finger modifiers, live math; built and tested on all three apps, left: the device checks under
 [Before release](#before-release)) and the release. M11,
@@ -277,7 +277,7 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
   core walks the links and lays the graph out the same way on every device and every time; locked encrypted notes
   show their name only. Tried on the iPad simulator and the Android tablet emulator; HarmonyOS builds and passes
   its tests but has not run on a device.
-- [ ] App lock and locked notebooks. On iPad, Android and HarmonyOS: Inkstead can ask for the face, finger or
+- [x] App lock and locked notebooks. On iPad, Android and HarmonyOS: Inkstead can ask for the face, finger or
   device passcode when it opens and after a chosen time away (a setting of each device), covers every window and
   sheet while locked, keeps the app switcher blank, and can let a quick note be written while locked. A notebook
   can be locked: it is encrypted with the M8 password and asks for the face, finger or passcode each time it opens,
@@ -285,9 +285,11 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
   widgets don't show what is in it; until it is opened its title is hidden too ("Locked notebook" in the library,
   Recent, search, tabs and the graph, a synced setting). The rules and the formats are the core's
   ([app-lock.md](docs/formats/app-lock.md)). Clicked through on the iPad simulator (simulated Touch ID) and the
-  Android tablet emulator (a screen lock PIN); the hidden titles on both with the stub core. HarmonyOS builds and
-  passes its tests, quick capture while locked included, but has not run on a device. Still to do: the hidden titles
-  with the real core on the simulators, and trying it on real tablets.
+  Android tablet emulator (a screen lock PIN); the hidden titles on both, with the stub core and then the real
+  core (a unit test on the iPad simulator and an instrumented test on the Android emulator, both against the real
+  core, and clicked through on the iPad simulator); the system check before it opens no longer names a notebook
+  whose title is hidden. HarmonyOS builds and passes its tests, quick capture while locked included, but has not run on a device.
+  Trying it on real tablets is under [Before release](#before-release).
 - [x] Phone layouts on all three platforms; Mac through the iPad app. One set of rules for a compact width
   ([design/phone.md](design/phone.md)), kept with its tests in one place per platform: a tab bar, the Notes tab as
   the sidebar (with Pinned and the folders' colors and symbols), one tab pane, panels and the graph as sheets, and a
@@ -298,7 +300,7 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
   offered in mainland China, so it has not run on a phone. The iPad app builds for Apple silicon Macs as "Designed
   for iPad" (`project.yml`); still to do there: run it signed with the owner's team and check mouse drawing, the
   camera, iCloud and the widgets in a Mac window.
-- [ ] Accessibility (VoiceOver, TalkBack, HarmonyOS screen reader). The rules are in
+- [x] Accessibility (VoiceOver, TalkBack, HarmonyOS screen reader). The rules are in
   [design/accessibility.md](design/accessibility.md). On all three platforms an ink page reads as "Page 2 of 5" with
   its stroke count and, when the core has recognized it, the handwriting; pen colors read as names; "Saved" (at
   most once a minute), the locks and sync trouble and recovery are announced. Touch targets are 44 pt on iPad and
@@ -311,13 +313,14 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
   and TalkBack actions (HarmonyOS, without named actions in ArkUI, says a long press opens the menu); the
   Markdown source has a Headings rotor on iPad; ink pages have Undo, Redo and "Recognize this page" (on Android
   with ML Kit Digital Ink in the Play build, also in the page's More menu; the F-Droid build has no recognizer),
-  and their text boxes and images are elements of their own; Android says the tool when it changes;
-  custom colors read as the closest name on iPad too; the HarmonyOS planner, PDF and ePub readers and ink blocks
-  have 48 vp touch areas. Still to do: saying the tool on iPad and HarmonyOS, "New content from <device>" for
-  live changes, and the large label on a long press of a toolbar button at the largest text sizes (UI-20, UI-21);
-  ML Kit's own usage reporting checked against the Play Data safety form; a spoken run with VoiceOver, TalkBack
-  and the HarmonyOS screen reader themselves on real devices (the TalkBack on the Android emulator image would not
-  start from the shell, and the HarmonyOS emulators run only in mainland China).
+  and their text boxes and images are elements of their own; custom colors read as the closest name on iPad too;
+  the HarmonyOS planner, PDF and ePub readers and ink blocks have 48 vp touch areas. All three say the tool when
+  it changes and "New content from <device>" when another device's ink lands on the page on screen (at most every
+  30 seconds; both can be turned off in Settings › Accessibility and follow you), and a long press on a toolbar
+  button shows its name large past 1.5 times the text size (Large Content Viewer, tooltip, popup; UI-20, UI-21).
+  ML Kit's usage reporting against the Play Data safety form and a spoken run with VoiceOver, TalkBack and the
+  HarmonyOS screen reader on real devices are under [Before release](#before-release) (the TalkBack on the
+  Android emulator image would not start from the shell, and the HarmonyOS emulators run only in mainland China).
 - [ ] Performance and pen latency measured on real tablets
 - [ ] Inkstead Sync generally available
 - [ ] Release on the App Store, Google Play, F-Droid and Huawei AppGallery (outside mainland China)
@@ -438,7 +441,9 @@ Devices:
 - [ ] The pressure curve with a real pen, and dragging an image out of a note and the lasso between two sides with a
   real pen (iPad, Android, HarmonyOS)
 - [ ] Math model on the reference tablets: under 1 second for 20 symbols, and the 300-formula test set (AUD-18)
-- [ ] VoiceOver and TalkBack
+- [ ] VoiceOver, TalkBack and the HarmonyOS screen reader spoken through on real devices, and ML Kit's own usage
+  reporting checked against the Play Data safety form
+- [ ] App lock and locked notebooks on real tablets (face, finger, passcode)
 - [ ] E-ink tablet
 - [ ] Motion on devices: Reduce Motion on an iPad, "Remove animations" on an Android tablet, the animation scale
   and every transition on a HarmonyOS tablet (none seen running yet)
@@ -458,16 +463,17 @@ Steps:
   motion file per platform (iPad and Android unit tests fail on one that doesn't), and Reduce Motion (iPad),
   "Remove animations" (Android, which the e-ink recomposer had switched off) and the animation scale (HarmonyOS)
   are respected. Left: the HarmonyOS screens on a device
-- [ ] Animations finished everywhere, the same on iPad, iPhone, Android and HarmonyOS: panels, bars, toasts (4 s),
+- [x] Animations finished everywhere, the same on iPad, iPhone, Android and HarmonyOS: panels, bars, toasts (4 s),
   the lasso menu, tool selection, popovers, flashcards (no more 3D turn) and the handoff card move with the same
   tokens on all three. Now also: the "open notebook" transition (the tile grows into the page and back; Android
   and HarmonyOS draw it over a picture of the library, so the `SurfaceView` page never moves and the pen never
   waits), Settings and the other full screens sliding up like a sheet over a scrim on Android and HarmonyOS,
   toasts waiting while the pen is down, Android's page no longer going black when it changes size, HarmonyOS's
   folder list, sync icon and reader panels, the syncing arrows turning while data moves, and the theme switch,
-  loader, rolling counts, streak, reminder bell and swipe action. Left: sticky notes (no such feature yet), the
-  recent shelf, HarmonyOS tabs (its study timer now pops in like the others), and everything seen on devices (see
-  "Still open" in the [motion check](design/motion-check.md))
+  loader, rolling counts, streak, reminder bell and swipe action, the recent shelf (it settles on a card and
+  reorders with `recent-shelf`) and HarmonyOS's tab strip (8 November). Sticky notes have no editor feature to
+  animate yet; what is left to see is under "Motion on devices" and "Still open" in the
+  [motion check](design/motion-check.md)
 - [ ] One look and feel on all platforms, the same as the prototypes in `design-flows`. Done: one design of Sync
   and devices ([sync.md](design/sync.md), flow 7), the sample notebook "Welcome to Inkstead" (flow 11), settings
   search with the prototype's parts (flow 8), the pen and audio settings on HarmonyOS, shared libraries under Tags

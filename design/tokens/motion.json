@@ -264,6 +264,13 @@
           "spring": "bouncy"
         },
         "$description": "The day's mark of a study streak filling in."
+      },
+      "recent-shelf": {
+        "$type": "animation",
+        "$value": {
+          "spring": "smooth"
+        },
+        "$description": "The Recent row in the library settling on a cover after it was flung or dragged."
       }
     },
     "$description": "Durations and easing for platform animations. Springs use response (seconds) and damping fraction as in SwiftUI and ArkUI; stiffness is the equivalent value for Jetpack Compose with dampingRatio set to the damping fraction."

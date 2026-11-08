@@ -160,6 +160,50 @@ class AccessibilityTest {
         }
     }
 
+    @Test
+    fun newContentIsSaidAtMostEveryThirtySeconds() {
+        val now = 1_000_000L
+        assertEquals(30_000L, AnnouncementPolicy.REMOTE_INTERVAL_MS)
+        assertTrue(AnnouncementPolicy.announcesRemote(null, now))
+        assertFalse(AnnouncementPolicy.announcesRemote(now - 29_000, now))
+        assertTrue(AnnouncementPolicy.announcesRemote(now - 30_000, now))
+    }
+
+    @Test
+    fun newContentNamesTheOtherDevice() {
+        val status = org.inkstead.app.library.SyncStatus.Off.copy(
+            state = org.inkstead.app.library.SyncState.Online, lastChangeDevice = "b", lastChangeMs = 5,
+        )
+        val devices = listOf(
+            org.inkstead.app.library.DeviceInfo("a", "This tablet", "android", 0, thisDevice = true),
+            org.inkstead.app.library.DeviceInfo("b", "Galaxy Tab", "android", 0, thisDevice = false),
+        )
+        assertEquals("Galaxy Tab", org.inkstead.app.library.SyncWays.lastChangeFrom(status, devices)?.name)
+        assertNull(org.inkstead.app.library.SyncWays.lastChangeFrom(status.copy(lastChangeDevice = "a"), devices))
+    }
+
+    @Test
+    fun theLargeToolbarLabelShowsPastOneAndAHalf() {
+        assertFalse(AnnouncementPolicy.showsLargeToolbarLabel(1f))
+        assertFalse(AnnouncementPolicy.showsLargeToolbarLabel(1.5f))
+        assertTrue(AnnouncementPolicy.showsLargeToolbarLabel(2f))
+    }
+
+    @Test
+    fun theAnnouncementSettingsStartOnAndFollowYou() {
+        val settings = org.inkstead.app.ui.AppSettings(null)
+        assertTrue(settings.announceToolChanges)
+        assertTrue(settings.announceRemoteChanges)
+        settings.updateAnnounceToolChanges(false)
+        settings.updateAnnounceRemoteChanges(false)
+        assertFalse(settings.announceToolChanges)
+        assertTrue(org.inkstead.app.ui.AppSettings.KEY_ANNOUNCE_TOOL in org.inkstead.app.ui.AppSettings.SYNCED_KEYS)
+        assertTrue(org.inkstead.app.ui.AppSettings.KEY_ANNOUNCE_REMOTE in org.inkstead.app.ui.AppSettings.SYNCED_KEYS)
+        settings.restoreDefaults(org.inkstead.app.ui.SettingsGroup.Accessibility)
+        assertTrue(settings.announceToolChanges)
+        assertTrue(settings.announceRemoteChanges)
+    }
+
     private fun contrast(a: Color, b: Color): Double {
         val (hi, lo) = listOf(a.luminance().toDouble(), b.luminance().toDouble()).sortedDescending()
         return (hi + 0.05) / (lo + 0.05)
