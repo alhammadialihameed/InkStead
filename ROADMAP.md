@@ -12,9 +12,8 @@ real devices and with real accounts doesn't keep it open: that is tracked under 
 M1 to M7 are done, apart from M0's AppGallery question and M2b's test of two tablets on one note. What is left
 falls into three groups:
 
-- **Accounts and keys** (only the owner can do these): Apple Developer team and iCloud container, App Store
-  Connect, OAuth client ids for Google Drive, Dropbox and OneDrive and the Microsoft app for the OneNote import, the AppGallery account and its
-  `FILE_ACCESS_PERSIST` permission, the signed model list with `INKSTEAD_MODEL_MANIFEST_KEY` (speech, language,
+- **Accounts and keys** (only the owner can do these): the Apple, Google, Dropbox, Microsoft, AppGallery and Play
+  accounts and app ids are set up (8 November); left are the signed model list with `INKSTEAD_MODEL_MANIFEST_KEY` (speech, language,
   embedding and speaker models), the GlitchTip server, the Inkstead Sync server with accounts and subscriptions,
   and the privacy policy and store pages.
 - **Real devices**: pen latency and the 1 second sync target, two tablets on one note, HarmonyOS on any device,
@@ -403,13 +402,17 @@ Code:
 
 Accounts and keys:
 
-- [ ] Apple Developer team: signing, app id, app group, iCloud container
-- [ ] App Store Connect: iPhone, iPad and Mac
-- [ ] OAuth client ids: Google Drive, Dropbox, OneDrive
-- [ ] Microsoft Entra app for the OneNote import (`Notes.Read`, redirects `msauth.org.inkstead.app://auth` and
-  `org.inkstead.app:/onenote`, see [note-app-import.md](docs/formats/note-app-import.md)), and an import from a
+- [x] Apple Developer team: signing, app id, app group, iCloud container (8 November: team HA37D3M2FD, App IDs
+  `org.inkstead.app` and `.widgets`, `group.org.inkstead.app`, `iCloud.org.inkstead.app`)
+- [x] App Store Connect: iPhone, iPad and Mac (the app record "Inkstead" for iOS; the Mac gets the iPad app)
+- [x] OAuth client ids: Google Drive (iOS client and Android clients for the debug, upload and Play keys; consent
+  screen in testing until the privacy policy is online), Dropbox, OneDrive (one Entra app with OneNote). Entra only
+  takes `scheme://` redirects, so Android and HarmonyOS use `org.inkstead.app://oauth` for Microsoft (#162)
+- [ ] Microsoft Entra app for the OneNote import (registered 8 November: `Notes.Read`, redirects
+  `msauth.org.inkstead.app://auth` and `org.inkstead.app://onenote`, see [note-app-import.md](docs/formats/note-app-import.md)), and an import from a
   real OneNote account with typed, handwritten and mixed pages; a real Noteful and StarNote PDF export and backup
-- [ ] AppGallery account and the `FILE_ACCESS_PERSIST` permission
+- [x] AppGallery account and the `FILE_ACCESS_PERSIST` permission (app ID, release certificate and a release
+  profile with the permission, approved 8 November)
 - [ ] Signed model list (speech, language `llm`, embedding `embed`, speaker `speaker` and math `math` models) and
   `INKSTEAD_MODEL_MANIFEST_KEY`; the math model zip comes from `tools/models/pack-math-model.sh`, and
   `tools/models/` signs a list (a test list and test seed are there for trying downloads)
