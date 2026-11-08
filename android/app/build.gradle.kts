@@ -236,6 +236,19 @@ val hasExchangeBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the import options, PDF exports, backups and OneNote through a
+ * Microsoft account (ORG-19). NativeImportOptions then compiles (it needs NativeExchange too);
+ * without it ImportOptionsBridge.support is null and the sheet imports as before.
+ */
+val hasImportOptionsBindings: Boolean = hasExchangeBindings && hasImportBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("importPdfExport", "importBackup", "onenoteSignInStart").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * True when the bindings also carry the M8 per-file encryption API (SYN-23), with the key calls
  * the biometric unlock uses. NativeEncryption then compiles, and NativeCore reads the encrypted flag of library items; without it the item
  * menu offers no encryption and Settings has no Encrypted notes row (EncryptionBridge.support is
@@ -378,6 +391,10 @@ android {
         // configured in this build". Set them in ~/.gradle/gradle.properties (see README).
         buildConfigField("String", "GOOGLE_DRIVE_CLIENT_ID", buildConfigString("inkstead.googleDriveClientId"))
         buildConfigField("String", "ONEDRIVE_CLIENT_ID", buildConfigString("inkstead.onedriveClientId"))
+        // OneNote import through a Microsoft account (ORG-19): a Microsoft Entra app, public
+        // client, delegated Notes.Read, redirect org.inkstead.app:/onenote. Empty uses the
+        // OneDrive id; both empty dims "Sign in with Microsoft".
+        buildConfigField("String", "ONENOTE_CLIENT_ID", buildConfigString("inkstead.onenoteClientId"))
         buildConfigField("String", "DROPBOX_CLIENT_ID", buildConfigString("inkstead.dropboxClientId"))
         buildConfigField("String", "INKSTEAD_SYNC_URL", buildConfigString("inkstead.syncUrl"))
         // The F-Droid build, for the channel in crash reports (PLT-14).
@@ -453,6 +470,8 @@ android {
             if (hasPageHistoryBindings) kotlin.directories += "src/nativepagehistory/kotlin"
             // NativeExchange adapts the M8 export and import API (ExchangeBridge loads it by name).
             if (hasExchangeBindings) kotlin.directories += "src/nativeexchange/kotlin"
+            // NativeImportOptions adapts ORG-19's import options and OneNote sign-in (ImportOptionsBridge).
+            if (hasImportOptionsBindings) kotlin.directories += "src/nativeimportoptions/kotlin"
             // NativeEncryption adapts the M8 encryption API (EncryptionBridge loads it by name).
             // Older bindings get PlainItems instead: library items without the encrypted flag.
             if (hasEncryptionBindings) {

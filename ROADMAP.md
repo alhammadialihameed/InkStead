@@ -13,7 +13,7 @@ M1 to M7 are done, apart from M0's AppGallery question and M2b's test of two tab
 falls into three groups:
 
 - **Accounts and keys** (only the owner can do these): Apple Developer team and iCloud container, App Store
-  Connect, OAuth client ids for Google Drive, Dropbox and OneDrive, the AppGallery account and its
+  Connect, OAuth client ids for Google Drive, Dropbox and OneDrive and the Microsoft app for the OneNote import, the AppGallery account and its
   `FILE_ACCESS_PERSIST` permission, the signed model list with `INKSTEAD_MODEL_MANIFEST_KEY` (speech, language,
   embedding and speaker models), the GlitchTip server, the Inkstead Sync server with accounts and subscriptions,
   and the privacy policy and store pages.
@@ -21,8 +21,7 @@ falls into three groups:
   phones, an e-ink tablet, a Mac, VoiceOver and TalkBack spoken through, crash reports and motion on devices.
 - **Code still to write before 1.0**: app lock's hidden
   titles with the real core; saying the tool on iPad and HarmonyOS, "New content
-  from <device>" and the large toolbar label (accessibility); ink from PDF exports
-  and OneNote sign-in (import); server storage (sync); headings from
+  from <device>" and the large toolbar label (accessibility); server storage (sync); headings from
   handwriting, notebook settings and paper options (editor); the prototype settings the apps lack (Sync Plus,
   automatic backup); the recent shelf and HarmonyOS tabs animations; folder sync over WebDAV,
   Nextcloud Login Flow v2 and background backups on HarmonyOS.
@@ -179,13 +178,19 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
 - [x] Import Goodnotes and Notability notebooks with the ink kept as vectors. Goodnotes is checked
   against real notebooks; Notability only against notes built to its description, as no real note
   was available. HarmonyOS screens not tested on a device.
-- [ ] Import from OneNote, Noteful, StarNote, Niman and Evernote (ORG-19). Evernote `.enex` and OneNote web
+- [x] Import from OneNote, Noteful, StarNote, Niman and Evernote (ORG-19). Evernote `.enex` and OneNote web
   pages (`.mht`) become Markdown notes with attachments, tags and dates; a Niman folder imports like a vault;
   Noteful and StarNote come in through their PDF export. OneNote sections (`.one`) and notebook packages
   (`.onepkg`) come in as a folder per section with Markdown notes, attachments and the handwriting as
   notebooks (M9; checked against real sections from open source test suites, packages only as built from
-  them). Still to do: sign-in through Microsoft Graph, ink recovered from PDF exports, and the native
-  backups of Noteful and StarNote (no public format or samples). See
+  them). OneNote also through a Microsoft account (Microsoft Graph, OAuth with PKCE, read-only): notebooks,
+  section groups and sections as folders, pages with their pictures, files, To Do tags and InkML handwriting,
+  paging and throttling, tested against a fake Graph in the core. Noteful and StarNote PDF exports get their
+  handwriting back as ink (stroked paths, stroke outlines and `/Ink` annotations, taken out of the PDF; pure Rust,
+  so also on HarmonyOS), and a backup folder or archive of any of the apps comes in whole (best effort for
+  Noteful's and StarNote's own backups: no public format or samples). The import sheet has "3. Options" (keep
+  folders, keep ink, recordings, recognize now), How to export from each app, and Open pages / How to unlock on
+  the findings, on all three apps. The Microsoft app registration is under [Before release](#before-release). See
   [note-app-import.md](docs/formats/note-app-import.md). HarmonyOS screens not tested on a device.
 - [x] Optional per-file encryption. Markdown notes, notebooks and folders on all three platforms: the age format, one
   password per library with an optional recovery code, auto-lock, unlocking with Face ID, Touch ID or a
@@ -389,6 +394,9 @@ Accounts and keys:
 - [ ] Apple Developer team: signing, app id, app group, iCloud container
 - [ ] App Store Connect: iPhone, iPad and Mac
 - [ ] OAuth client ids: Google Drive, Dropbox, OneDrive
+- [ ] Microsoft Entra app for the OneNote import (`Notes.Read`, redirects `msauth.org.inkstead.app://auth` and
+  `org.inkstead.app:/onenote`, see [note-app-import.md](docs/formats/note-app-import.md)), and an import from a
+  real OneNote account with typed, handwritten and mixed pages; a real Noteful and StarNote PDF export and backup
 - [ ] AppGallery account and the `FILE_ACCESS_PERSIST` permission
 - [ ] Signed model list (speech, language `llm`, embedding `embed`, speaker `speaker` and math `math` models) and
   `INKSTEAD_MODEL_MANIFEST_KEY`; the math model zip comes from `tools/models/pack-math-model.sh`, and

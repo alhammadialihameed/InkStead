@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use super::import::{ImportIssueKind, ImportReport, ImportSource};
 use super::{enex, mht, onenote};
 use crate::error::{Error, IoContext, Result};
+use crate::import::ImportOptions;
 use crate::library::Library;
 use crate::relink::encode_destination;
 use crate::text::nfc;
@@ -45,6 +46,18 @@ impl Library {
     /// their attachments, and the handwriting of a OneNote page a notebook
     /// next to its note; nothing is written when the file cannot be read.
     pub fn import_app_export(&self, path: &Path, parent: &str) -> Result<ImportReport> {
+        self.import_app_export_with(path, parent, &ImportOptions::default())
+    }
+
+    /// [`Library::import_app_export`] with the import sheet's options:
+    /// sections of a OneNote package in one folder, handwriting as a
+    /// picture, attached recordings left out.
+    pub fn import_app_export_with(
+        &self,
+        path: &Path,
+        parent: &str,
+        options: &ImportOptions,
+    ) -> Result<ImportReport> {
         let name = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -60,7 +73,7 @@ impl Library {
         match source {
             ImportSource::Evernote => enex::read(path, &top, &mut report)?,
             _ if onenote::is_onenote_file(&name) => {
-                inks = onenote::read(path, &top, &staging.0.join("package"), &mut report)?;
+                inks = onenote::read(path, &top, &staging.0.join("package"), &mut report, options)?;
             }
             _ => mht::read(path, &top, &mut report)?,
         }

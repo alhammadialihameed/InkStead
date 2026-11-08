@@ -2753,6 +2753,130 @@
       "value": "hints, help, tips, tour"
     },
     {
+      "name": "import_opt_folders",
+      "value": "Keep the folder structure"
+    },
+    {
+      "name": "import_opt_folders_meta",
+      "value": "Folders and subjects become folders in your library."
+    },
+    {
+      "name": "import_opt_ink",
+      "value": "Keep handwriting as ink"
+    },
+    {
+      "name": "import_opt_ink_meta",
+      "value": "Strokes stay editable. Turn off to bring pages over as flat images."
+    },
+    {
+      "name": "import_opt_audio",
+      "value": "Bring recordings along"
+    },
+    {
+      "name": "import_opt_audio_meta",
+      "value": "Audio stays linked to the moment it was written."
+    },
+    {
+      "name": "import_opt_search",
+      "value": "Recognize handwriting now"
+    },
+    {
+      "name": "import_opt_search_meta",
+      "value": "Makes everything searchable right away. Takes longer and uses more battery."
+    },
+    {
+      "name": "import_options_title",
+      "value": "3. Options"
+    },
+    {
+      "name": "import_connect_title",
+      "value": "2. Connect your account"
+    },
+    {
+      "name": "import_onenote_sign_in",
+      "value": "Sign in with Microsoft"
+    },
+    {
+      "name": "import_onenote_read_only",
+      "value": "Read-only: Inkstead reads your notebooks once and forgets the sign-in afterwards."
+    },
+    {
+      "name": "import_onenote_use_file",
+      "value": "Or choose a OneNote file (.one, .onepkg, .mht)"
+    },
+    {
+      "name": "import_onenote_use_account",
+      "value": "Sign in with Microsoft instead"
+    },
+    {
+      "name": "import_onenote_signed_in",
+      "value": "Signed in to Microsoft"
+    },
+    {
+      "name": "import_onenote_sign_out",
+      "value": "Sign out"
+    },
+    {
+      "name": "import_onenote_none",
+      "value": "This account has no notebooks."
+    },
+    {
+      "name": "import_onenote_step1",
+      "value": "Sign in with the Microsoft account that holds your notebooks."
+    },
+    {
+      "name": "import_onenote_step2",
+      "value": "Pick the notebooks to bring over. Nothing is changed in OneNote."
+    },
+    {
+      "name": "import_accepts_pdf_backup",
+      "value": "PDF files, a folder of PDFs or a backup (.zip, .nbk)"
+    },
+    {
+      "name": "import_finding_open",
+      "value": "Open pages"
+    },
+    {
+      "name": "import_finding_unlock",
+      "value": "How to unlock"
+    },
+    {
+      "name": "import_unlock_onenote",
+      "value": "In OneNote, open the section, choose Review, then Password, and remove the password. Then import it again."
+    },
+    {
+      "name": "import_unlock_evernote",
+      "value": "In Evernote, open the note, decrypt the text with its passphrase and choose Decrypt permanently. Then export it again."
+    },
+    {
+      "name": "import_unlock_other",
+      "value": "Open the notes in %s, remove their password there and export them again."
+    },
+    {
+      "name": "import_how_to",
+      "value": "How to export from each app"
+    },
+    {
+      "name": "import_how_to_onenote",
+      "value": "Or sign in with Microsoft in the import sheet and pick the notebooks."
+    },
+    {
+      "name": "import_how_to_takes",
+      "value": "Inkstead takes: %s"
+    },
+    {
+      "name": "import_onenote_sections",
+      "value": "%d sections"
+    },
+    {
+      "name": "import_onenote_page_of",
+      "value": "Page %d of %d"
+    },
+    {
+      "name": "import_not_configured",
+      "value": "Not configured in this build"
+    },
+    {
       "name": "settings_pressure",
       "value": "Pressure"
     },

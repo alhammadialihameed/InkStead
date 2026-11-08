@@ -29623,6 +29623,719 @@
           }
         }
       }
+    },
+    "Keep the folder structure" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the folder structure"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mappenstructuur behouden"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاحتفاظ ببنية المجلدات"
+          }
+        }
+      }
+    },
+    "Folders and subjects become folders in your library." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folders and subjects become folders in your library."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mappen en vakken worden mappen in je bibliotheek."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصبح المجلدات والمواد مجلدات في مكتبتك."
+          }
+        }
+      }
+    },
+    "Keep handwriting as ink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep handwriting as ink"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handschrift als inkt behouden"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاحتفاظ بخط اليد كحبر"
+          }
+        }
+      }
+    },
+    "Strokes stay editable. Turn off to bring pages over as flat images." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strokes stay editable. Turn off to bring pages over as flat images."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Streken blijven bewerkbaar. Zet uit om pagina's als platte afbeeldingen over te nemen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى الخطوط قابلة للتعديل. أوقفه لنقل الصفحات كصور مسطحة."
+          }
+        }
+      }
+    },
+    "Bring recordings along" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring recordings along"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opnames meenemen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إحضار التسجيلات معها"
+          }
+        }
+      }
+    },
+    "Audio stays linked to the moment it was written." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio stays linked to the moment it was written."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio blijft gekoppeld aan het moment waarop geschreven werd."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يبقى الصوت مرتبطًا بلحظة الكتابة."
+          }
+        }
+      }
+    },
+    "Recognize handwriting now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recognize handwriting now"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handschrift nu herkennen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التعرف على خط اليد الآن"
+          }
+        }
+      }
+    },
+    "Makes everything searchable right away. Takes longer and uses more battery." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Makes everything searchable right away. Takes longer and uses more battery."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maakt alles meteen doorzoekbaar. Duurt langer en kost meer batterij."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجعل كل شيء قابلًا للبحث فورًا. يستغرق وقتًا أطول ويستهلك بطارية أكثر."
+          }
+        }
+      }
+    },
+    "3. Options" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. Options"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. Opties"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "٣. الخيارات"
+          }
+        }
+      }
+    },
+    "2. Connect your account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. Connect your account"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. Verbind je account"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "٢. اربط حسابك"
+          }
+        }
+      }
+    },
+    "Sign in with Microsoft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with Microsoft"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inloggen met Microsoft"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الدخول باستخدام Microsoft"
+          }
+        }
+      }
+    },
+    "Read-only: Inkstead reads your notebooks once and forgets the sign-in afterwards." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read-only: Inkstead reads your notebooks once and forgets the sign-in afterwards."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen lezen: Inkstead leest je notitieblokken één keer en vergeet de aanmelding daarna."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "للقراءة فقط: يقرأ Inkstead دفاترك مرة واحدة ثم ينسى تسجيل الدخول."
+          }
+        }
+      }
+    },
+    "Or choose a OneNote file (.one, .onepkg, .mht)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Or choose a OneNote file (.one, .onepkg, .mht)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Of kies een OneNote-bestand (.one, .onepkg, .mht)"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أو اختر ملف OneNote ‏(.one، .onepkg، .mht)"
+          }
+        }
+      }
+    },
+    "Sign in with Microsoft instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with Microsoft instead"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toch inloggen met Microsoft"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الدخول باستخدام Microsoft بدلًا من ذلك"
+          }
+        }
+      }
+    },
+    "Signed in to Microsoft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in to Microsoft"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingelogd bij Microsoft"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تسجيل الدخول إلى Microsoft"
+          }
+        }
+      }
+    },
+    "Sign out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afmelden"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الخروج"
+          }
+        }
+      }
+    },
+    "This account has no notebooks." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This account has no notebooks."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit account heeft geen notitieblokken."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يحتوي هذا الحساب على دفاتر."
+          }
+        }
+      }
+    },
+    "Sign in with the Microsoft account that holds your notebooks." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with the Microsoft account that holds your notebooks."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log in met het Microsoft-account waarin je notitieblokken staan."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل الدخول بحساب Microsoft الذي يحتوي على دفاترك."
+          }
+        }
+      }
+    },
+    "Pick the notebooks to bring over. Nothing is changed in OneNote." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick the notebooks to bring over. Nothing is changed in OneNote."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies de notitieblokken die je wilt overnemen. Er verandert niets in OneNote."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر الدفاتر التي تريد نقلها. لا يتغير شيء في OneNote."
+          }
+        }
+      }
+    },
+    "Signing in to Microsoft needs the Inkstead core." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in to Microsoft needs the Inkstead core."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inloggen bij Microsoft heeft de Inkstead-kern nodig."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتطلب تسجيل الدخول إلى Microsoft نواة Inkstead."
+          }
+        }
+      }
+    },
+    "PDF files, a folder of PDFs or a backup (.zip, .nbk)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF files, a folder of PDFs or a backup (.zip, .nbk)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pdf-bestanden, een map met pdf's of een back-up (.zip, .nbk)"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملفات PDF أو مجلد ملفات PDF أو نسخة احتياطية (.zip، .nbk)"
+          }
+        }
+      }
+    },
+    "Open pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open pages"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina's openen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح الصفحات"
+          }
+        }
+      }
+    },
+    "How to unlock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to unlock"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zo ontgrendel je"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كيفية إلغاء القفل"
+          }
+        }
+      }
+    },
+    "In OneNote, open the section, choose Review, then Password, and remove the password. Then import it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In OneNote, open the section, choose Review, then Password, and remove the password. Then import it again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in OneNote de sectie, kies Controleren en dan Wachtwoord, en verwijder het wachtwoord. Importeer daarna opnieuw."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في OneNote، افتح القسم واختر مراجعة ثم كلمة المرور، وأزل كلمة المرور. ثم استورده مرة أخرى."
+          }
+        }
+      }
+    },
+    "In Evernote, open the note, decrypt the text with its passphrase and choose Decrypt permanently. Then export it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Evernote, open the note, decrypt the text with its passphrase and choose Decrypt permanently. Then export it again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in Evernote de notitie, ontsleutel de tekst met de wachtzin en kies Permanent ontsleutelen. Exporteer daarna opnieuw."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في Evernote، افتح الملاحظة وفك تشفير النص بعبارة المرور واختر فك التشفير نهائيًا. ثم صدّرها مرة أخرى."
+          }
+        }
+      }
+    },
+    "Open the notes in %@, remove their password there and export them again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the notes in %@, remove their password there and export them again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open de notities in %@, verwijder daar het wachtwoord en exporteer ze opnieuw."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح الملاحظات في %@ وأزل كلمة المرور هناك ثم صدّرها مرة أخرى."
+          }
+        }
+      }
+    },
+    "How to export from each app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to export from each app"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zo exporteer je uit elke app"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كيفية التصدير من كل تطبيق"
+          }
+        }
+      }
+    },
+    "Or sign in with Microsoft in the import sheet and pick the notebooks." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Or sign in with Microsoft in the import sheet and pick the notebooks."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Of log in met Microsoft in het importvenster en kies de notitieblokken."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أو سجّل الدخول باستخدام Microsoft في نافذة الاستيراد واختر الدفاتر."
+          }
+        }
+      }
+    },
+    "Inkstead takes: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead takes: %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead neemt: %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يقبل Inkstead:‏ %@"
+          }
+        }
+      }
+    },
+    "%lld sections" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sections"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld secties"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld أقسام"
+          }
+        }
+      }
+    },
+    "Or choose a whole backup folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Or choose a whole backup folder"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Of kies een hele back-upmap"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أو اختر مجلد نسخة احتياطية كاملًا"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

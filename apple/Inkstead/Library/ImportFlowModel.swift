@@ -93,7 +93,7 @@ enum ImportApp: String, CaseIterable, Identifiable {
         case .goodnotes: L10n.tr("A .goodnotes file or a full backup folder")
         case .notability: L10n.tr(".note files or an auto-backup folder")
         case .onenote: L10n.tr("A section (.one), a notebook (.onepkg) or a web page (.mht)")
-        case .noteful, .starnote: L10n.tr("PDF files or a folder of PDFs")
+        case .noteful, .starnote: L10n.tr("PDF files, a folder of PDFs or a backup (.zip, .nbk)")
         case .obsidian: L10n.tr("Your vault folder")
         case .niman: L10n.tr("The Niman notes folder")
         case .evernote: L10n.tr("One or more .enex files")
@@ -150,7 +150,7 @@ enum ImportApp: String, CaseIterable, Identifiable {
         case .goodnotes: Self.types(["goodnotes"]) + [.folder]
         case .notability: Self.types(["note"]) + [.folder]
         case .onenote: ExchangeController.contentTypes(.onenote)
-        case .noteful, .starnote: [.pdf, .folder]
+        case .noteful, .starnote: [.pdf, .folder, .zip] + Self.types(["nbk"])
         case .obsidian, .niman: [.folder]
         case .evernote: ExchangeController.contentTypes(.evernote)
         case .other: ImportTypes.all + [.folder]
@@ -159,13 +159,33 @@ enum ImportApp: String, CaseIterable, Identifiable {
 
     var allowsMultiple: Bool { importer != .folder }
 
+    /// OneNote can be read straight from a Microsoft account.
+    var signsIn: Bool { self == .onenote }
+
+    /// The steps when signing in instead of exporting.
+    var signInSteps: [String] {
+        [L10n.tr("Sign in with the Microsoft account that holds your notebooks."),
+         L10n.tr("Pick the notebooks to bring over. Nothing is changed in OneNote.")]
+    }
+
+    /// The options of "3. Options" that do something for this app.
+    var options: [ImportOption] {
+        switch self {
+        case .goodnotes, .noteful, .starnote: [.folders, .ink, .recognize]
+        case .notability: [.folders, .ink, .recordings, .recognize]
+        case .onenote: [.folders, .ink, .recordings, .recognize]
+        case .evernote: []
+        case .obsidian, .niman, .other: []
+        }
+    }
+
     /// The file extensions taken from a picked folder, for the apps whose
     /// backup is a folder of files.
     var folderExtensions: Set<String>? {
         switch self {
         case .goodnotes: ["goodnotes"]
         case .notability: ["note"]
-        case .noteful, .starnote: ["pdf"]
+        case .noteful, .starnote: ["pdf", "zip", "nbk"]
         default: nil
         }
     }
@@ -207,6 +227,14 @@ struct ImportSummary: Identifiable {
         let label: String
     }
 
+    /// What the button beside a finding does.
+    enum Action: Equatable {
+        /// Opens the item the finding is about ("Open pages").
+        case open(String)
+        /// Says how to remove the password in the other app.
+        case howToUnlock(String)
+    }
+
     struct Issue: Identifiable {
         let id: String
         let icon: String
@@ -214,6 +242,27 @@ struct ImportSummary: Identifiable {
         let detail: Text
         /// The issue as lines for the saved report.
         let lines: [String]
+        var action: Action?
+
+        var actionTitle: String? {
+            switch action {
+            case .open: L10n.tr("Open pages")
+            case .howToUnlock: L10n.tr("How to unlock")
+            case nil: nil
+            }
+        }
+    }
+
+    /// How to remove a password in the app the notes came from.
+    static func unlockSteps(appName: String) -> String {
+        switch appName {
+        case "OneNote":
+            L10n.tr("In OneNote, open the section, choose Review, then Password, and remove the password. Then import it again.")
+        case "Evernote":
+            L10n.tr("In Evernote, open the note, decrypt the text with its passphrase and choose Decrypt permanently. Then export it again.")
+        default:
+            L10n.tr("Open the notes in \(appName), remove their password there and export them again.")
+        }
     }
 
     let id = UUID()
@@ -332,15 +381,22 @@ struct ImportSummary: Identifiable {
                 id: "notebook.\(report.title).\(issues.count)", icon: "photo",
                 title: Text(verbatim: report.title),
                 detail: Text(verbatim: lines.joined(separator: " ")),
-                lines: [report.title] + lines.map { "  " + $0 }
+                lines: [report.title] + lines.map { "  " + $0 },
+                action: report.items.first.map { .open($0.path) }
             ))
         }
         for report in exchange {
             for finding in ImportFinding.list(report) {
+                let source = app == .other ? (report.source == .onenote ? "OneNote" : report.source == .evernote ? "Evernote" : "") : app.name
+                let action: Action? = switch finding.id {
+                case "encrypted", "encryptedText": source.isEmpty ? nil : .howToUnlock(source)
+                default: nil
+                }
                 issues.append(Issue(
                     id: "\(report.folder).\(finding.id)", icon: finding.icon,
                     title: Text(finding.title), detail: Text(finding.detail),
-                    lines: [L10n.tr(finding.titleText)] + finding.entries.map { "  " + $0 }
+                    lines: [L10n.tr(finding.titleText)] + finding.entries.map { "  " + $0 },
+                    action: action
                 ))
             }
         }
@@ -392,14 +448,26 @@ final class ImportRun {
     /// Bumped when the run is done.
     var isFinished: Bool { summary != nil }
 
-    init(app: ImportApp, parent: String) {
+    /// The sheet's options for this run.
+    let choices: ImportChoices
+    /// Signed in to a Microsoft account: the run reads OneNote from there.
+    private(set) var readsAccount = false
+
+    init(app: ImportApp, parent: String, choices: ImportChoices = ImportChoices()) {
         self.app = app
         self.parent = parent
+        self.choices = choices
     }
 
     var percent: Int { Self.percent(done: done, total: total, finished: isFinished) }
 
-    var progressText: String { Self.progressText(app: app, done: done, total: total, finished: isFinished) }
+    var progressText: String {
+        if readsAccount {
+            if isFinished || (total > 0 && done >= total) { return L10n.tr("Finishing up") }
+            return L10n.tr("Page \(min(done + 1, max(total, 1))) of \(max(total, 1))")
+        }
+        return Self.progressText(app: app, done: done, total: total, finished: isFinished)
+    }
 
     /// The sidebar's line while an import runs (flow 1): "Importing, 62%".
     static func sidebarLabel(percent: Int) -> String {
@@ -423,13 +491,25 @@ final class ImportRun {
         }
     }
 
-    /// What one picked item becomes.
+    /// What one picked item becomes, and the folder inside a picked backup
+    /// folder it was in ("" for the top).
     private enum Work {
-        case notebook(URL), file(URL), appExport(URL), folder(URL)
+        case notebook(URL, String), file(URL, String), pdfExport(URL, String), backup(URL, String)
+        case appExport(URL), folder(URL)
 
-        var name: String {
+        var name: String { url.lastPathComponent }
+
+        var url: URL {
             switch self {
-            case .notebook(let url), .file(let url), .appExport(let url), .folder(let url): url.lastPathComponent
+            case .notebook(let url, _), .file(let url, _), .pdfExport(let url, _), .backup(let url, _),
+                 .appExport(let url), .folder(let url): url
+            }
+        }
+
+        var subfolder: String {
+            switch self {
+            case .notebook(_, let sub), .file(_, let sub), .pdfExport(_, let sub), .backup(_, let sub): sub
+            case .appExport, .folder: ""
             }
         }
     }
@@ -437,6 +517,7 @@ final class ImportRun {
     /// The work for the picked URLs: a backup folder of an app that keeps
     /// one file per notebook gives each file inside.
     nonisolated private static func work(for urls: [URL], app: ImportApp) -> [Work] {
+        func subfolder(of file: URL, in root: URL) -> String { Self.subfolder(of: file, in: root) }
         var out: [Work] = []
         for url in urls {
             let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
@@ -446,21 +527,33 @@ final class ImportRun {
                         .compactMap { $0 as? URL } ?? [])
                         .filter { extensions.contains($0.pathExtension.lowercased()) }
                         .sorted { $0.path < $1.path }
-                    out += found.map { app.importer == .notebooks ? .notebook($0) : .file($0) }
+                    out += found.map { file in
+                        let sub = subfolder(of: file, in: url)
+                        if BackupFileTypes.isBackup(file) { return .backup(file, sub) }
+                        return app.importer == .notebooks ? .notebook(file, sub) : .pdfExport(file, sub)
+                    }
                 } else {
                     out.append(.folder(url))
                 }
                 continue
             }
             switch app.importer {
-            case .notebooks: out.append(.notebook(url))
-            case .pdfs: out.append(.file(url))
+            case .notebooks: out.append(.notebook(url, ""))
+            case .pdfs: out.append(BackupFileTypes.isBackup(url) ? .backup(url, "") : .pdfExport(url, ""))
             case .appExport: out.append(.appExport(url))
             case .folder: out.append(.folder(url))
-            case .files: out.append(NotebookFileTypes.isNotebook(url) ? .notebook(url) : .file(url))
+            case .files: out.append(NotebookFileTypes.isNotebook(url) ? .notebook(url, "") : .file(url, ""))
             }
         }
         return out
+    }
+
+    /// "Year 2/Biology" for `root/Year 2/Biology/Cells.goodnotes`.
+    nonisolated static func subfolder(of file: URL, in root: URL) -> String {
+        let base = root.standardizedFileURL.pathComponents
+        let parts = file.deletingLastPathComponent().standardizedFileURL.pathComponents
+        guard parts.count > base.count, Array(parts.prefix(base.count)) == base else { return "" }
+        return parts.dropFirst(base.count).joined(separator: "/")
     }
 
     func start(_ urls: [URL], store: LibraryStore, onFinish: @escaping (ImportSummary) -> Void) {
@@ -481,14 +574,28 @@ final class ImportRun {
             var files: [LibraryEntry] = []
             var exchange: [ImportReport] = []
             var failed: [String] = []
+            let choices = choices
+            var made: [String: String] = [:]
             for item in work {
-                let into = folder
+                var into = folder
+                if choices.keepFolders, !item.subfolder.isEmpty {
+                    into = Self.folder(item.subfolder, in: folder, made: &made, backend: backend)
+                }
+                let target = into
                 switch item {
-                case .notebook(let url):
+                case .notebook(let url, _), .pdfExport(let url, _):
                     let path = url.path(percentEncoded: false)
+                    let isPDF: Bool
+                    if case .pdfExport = item { isPDF = true } else { isPDF = false }
                     let result: Result<NotebookImportReport, Error> = await Task.detached(priority: .userInitiated) {
-                        guard let importer = box.value.notebookImporter else { return .failure(CocoaError(.featureUnsupported)) }
-                        return Result { try importer.importNotebook(at: path, into: into) }
+                        if let options = box.value.importOptionsBackend {
+                            return Result {
+                                isPDF ? try options.importPDFExport(at: path, into: target, choices: choices)
+                                    : try options.importNotebook(at: path, into: target, choices: choices)
+                            }
+                        }
+                        guard !isPDF, let importer = box.value.notebookImporter else { return .failure(CocoaError(.featureUnsupported)) }
+                        return Result { try importer.importNotebook(at: path, into: target) }
                     }.value
                     switch result {
                     case .success(let report):
@@ -497,24 +604,24 @@ final class ImportRun {
                         pages += report.pages
                     case .failure:
                         // The stub has no notebook importer: the file is copied.
-                        if box.value.notebookImporter == nil, let entry = try? backend.importFile(at: path, into: into) {
+                        if box.value.importOptionsBackend == nil, let entry = try? backend.importFile(at: path, into: target) {
                             files.append(entry)
                             arrived.append(entry)
                         } else {
                             failed.append(item.name)
                         }
                     }
-                case .file(let url):
+                case .file(let url, _):
                     if DocumentFileTypes.isOffice(url) || DocumentFileTypes.isOpenDocument(url) {
                         // DOC-11: a PDF made from it, and the original next to it.
-                        if let pdf = try? await DocumentImporter.convertOffice(url, into: into, paper: .forLocale, backend: backend) {
+                        if let pdf = try? await DocumentImporter.convertOffice(url, into: target, paper: .forLocale, backend: backend) {
                             files.append(pdf)
                             arrived.append(pdf)
                         }
                     }
                     let path = url.path(percentEncoded: false)
                     let result: Result<LibraryEntry, Error> = await Task.detached(priority: .userInitiated) {
-                        Result { try box.value.importFile(at: path, into: into) }
+                        Result { try box.value.importFile(at: path, into: target) }
                     }.value
                     if case .success(let entry) = result {
                         files.append(entry)
@@ -522,15 +629,23 @@ final class ImportRun {
                     } else {
                         failed.append(item.name)
                     }
-                case .appExport(let url), .folder(let url):
+                case .appExport(let url), .folder(let url), .backup(let url, _):
                     let isFolder: Bool
                     if case .folder = item { isFolder = true } else { isFolder = false }
+                    let isBackup: Bool
+                    if case .backup = item { isBackup = true } else { isBackup = false }
                     let path = url.path(percentEncoded: false)
                     let result: Result<ImportReport, Error> = await Task.detached(priority: .userInitiated) {
-                        guard let exchanger = box.value as? ExchangeBackend else { return .failure(CocoaError(.featureUnsupported)) }
+                        if isBackup || !isFolder, let options = box.value.importOptionsBackend {
+                            return Result {
+                                isBackup ? try options.importBackup(at: path, into: target, choices: choices)
+                                    : try options.importAppExport(at: path, into: target, choices: choices)
+                            }
+                        }
+                        guard !isBackup, let exchanger = box.value as? ExchangeBackend else { return .failure(CocoaError(.featureUnsupported)) }
                         return Result {
-                            isFolder ? try exchanger.importFolder(at: path, into: into)
-                                : try exchanger.importAppExport(at: path, into: into)
+                            isFolder ? try exchanger.importFolder(at: path, into: target)
+                                : try exchanger.importAppExport(at: path, into: target)
                         }
                     }.value
                     switch result {
@@ -547,9 +662,87 @@ final class ImportRun {
             let summary = ImportSummary.make(
                 app: app, folder: folder, notebooks: notebooks, files: files, exchange: exchange, failed: failed
             )
-            if summary.count > 0 { GetStarted.markImported() }
-            self.summary = summary
-            onFinish(summary)
+            finish(summary, store: store, onFinish: onFinish)
+        }
+    }
+
+    /// The folder for `sub` (a folder inside a picked backup folder) in
+    /// `top`, made once.
+    private static func folder(_ sub: String, in top: String, made: inout [String: String], backend: LibraryBackend) -> String {
+        if let done = made[sub] { return done }
+        var path = top
+        var key = ""
+        for part in sub.split(separator: "/").map(String.init) {
+            key = key.isEmpty ? part : key + "/" + part
+            if let done = made[key] {
+                path = done
+                continue
+            }
+            guard let folder = try? backend.createFolder(in: path, name: part) else { return path }
+            path = folder.path
+            made[key] = path
+        }
+        return path
+    }
+
+    private func finish(_ summary: ImportSummary, store: LibraryStore, onFinish: @escaping (ImportSummary) -> Void) {
+        if summary.count > 0 { GetStarted.markImported() }
+        if choices.recognizeNow {
+            // The new notebooks go to the front of the handwriting queue.
+            let inks = arrived.filter { $0.kind == .notebook }.map(\.path)
+            HandwritingQueue.shared.libraryChanged()
+            HandwritingQueue.shared.setOpen(inks, window: "import")
+        }
+        self.summary = summary
+        onFinish(summary)
+    }
+
+    /// Reads OneNote notebooks from a signed-in Microsoft account. The
+    /// progress counts pages; the account signs out when it is done.
+    func startOneNote(_ session: OneNoteSession, notebooks ids: [String], store: LibraryStore, onFinish: @escaping (ImportSummary) -> Void) {
+        guard let backend = store.backend else { return }
+        readsAccount = true
+        let parent = parent
+        let choices = choices
+        let box = UncheckedSendable(backend)
+        let sessionBox = UncheckedSendable(session)
+        Task { @MainActor in
+            let job = Task.detached(priority: .userInitiated) {
+                Result { try sessionBox.value.importNotebooks(ids, into: parent, library: box.value, choices: choices) }
+            }
+            // The page count, while the core reads.
+            let watcher = Task { @MainActor in
+                while !Task.isCancelled {
+                    let p = session.progress()
+                    if p.pages > 0 {
+                        total = p.pages
+                        done = p.pagesDone
+                    }
+                    try? await Task.sleep(for: .milliseconds(300))
+                }
+            }
+            let result = await job.value
+            watcher.cancel()
+            let last = session.progress()
+            total = max(total, last.pages)
+            done = max(done, last.pagesDone)
+            session.signOut()
+            var exchange: [ImportReport] = []
+            var failed: [String] = []
+            switch result {
+            case .success(let report):
+                exchange.append(report)
+                done = max(done, total)
+                pages = report.notes + report.notebooks
+                if let entry = try? backend.item(report.folder) { arrived.append(entry) }
+            case .failure(let error):
+                failed.append(error.localizedDescription)
+            }
+            store.changed()
+            let summary = ImportSummary.make(
+                app: app, folder: parent, notebooks: [], files: [], exchange: exchange, failed: failed
+            )
+            finish(summary, store: store, onFinish: onFinish)
         }
     }
 }

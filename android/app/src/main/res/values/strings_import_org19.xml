@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- ORG-19: import options, OneNote through a Microsoft account, backups. -->
+<resources>
+    <string name="import_opt_folders">Keep the folder structure</string>
+    <string name="import_opt_folders_meta">Folders and subjects become folders in your library.</string>
+    <string name="import_opt_ink">Keep handwriting as ink</string>
+    <string name="import_opt_ink_meta">Strokes stay editable. Turn off to bring pages over as flat images.</string>
+    <string name="import_opt_audio">Bring recordings along</string>
+    <string name="import_opt_audio_meta">Audio stays linked to the moment it was written.</string>
+    <string name="import_opt_search">Recognize handwriting now</string>
+    <string name="import_opt_search_meta">Makes everything searchable right away. Takes longer and uses more battery.</string>
+    <string name="import_options_title">3. Options</string>
+    <string name="import_connect_title">2. Connect your account</string>
+    <string name="import_onenote_sign_in">Sign in with Microsoft</string>
+    <string name="import_onenote_read_only">Read-only: Inkstead reads your notebooks once and forgets the sign-in afterwards.</string>
+    <string name="import_onenote_use_file">Or choose a OneNote file (.one, .onepkg, .mht)</string>
+    <string name="import_onenote_use_account">Sign in with Microsoft instead</string>
+    <string name="import_onenote_signed_in">Signed in to Microsoft</string>
+    <string name="import_onenote_sign_out">Sign out</string>
+    <string name="import_onenote_none">This account has no notebooks.</string>
+    <string name="import_onenote_step1">Sign in with the Microsoft account that holds your notebooks.</string>
+    <string name="import_onenote_step2">Pick the notebooks to bring over. Nothing is changed in OneNote.</string>
+    <string name="import_accepts_pdf_backup">PDF files, a folder of PDFs or a backup (.zip, .nbk)</string>
+    <string name="import_finding_open">Open pages</string>
+    <string name="import_finding_unlock">How to unlock</string>
+    <string name="import_unlock_onenote">In OneNote, open the section, choose Review, then Password, and remove the password. Then import it again.</string>
+    <string name="import_unlock_evernote">In Evernote, open the note, decrypt the text with its passphrase and choose Decrypt permanently. Then export it again.</string>
+    <string name="import_unlock_other">Open the notes in %1$s, remove their password there and export them again.</string>
+    <string name="import_how_to">How to export from each app</string>
+    <string name="import_how_to_onenote">Or sign in with Microsoft in the import sheet and pick the notebooks.</string>
+    <string name="import_how_to_takes">Inkstead takes: %1$s</string>
+    <string name="import_onenote_sections">%1$d sections</string>
+    <string name="import_onenote_page_of">Page %1$d of %2$d</string>
+    <string name="import_not_configured">Not configured in this build</string>
+    <string name="imp_choose_folder">Or choose a whole backup folder</string>
+</resources>

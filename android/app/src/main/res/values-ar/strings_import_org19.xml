@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- ORG-19: import options, OneNote through a Microsoft account, backups. -->
+<resources>
+    <string name="import_opt_folders">الاحتفاظ ببنية المجلدات</string>
+    <string name="import_opt_folders_meta">تصبح المجلدات والمواد مجلدات في مكتبتك.</string>
+    <string name="import_opt_ink">الاحتفاظ بخط اليد كحبر</string>
+    <string name="import_opt_ink_meta">تبقى الخطوط قابلة للتعديل. أوقفه لنقل الصفحات كصور مسطحة.</string>
+    <string name="import_opt_audio">إحضار التسجيلات معها</string>
+    <string name="import_opt_audio_meta">يبقى الصوت مرتبطًا بلحظة الكتابة.</string>
+    <string name="import_opt_search">التعرف على خط اليد الآن</string>
+    <string name="import_opt_search_meta">يجعل كل شيء قابلًا للبحث فورًا. يستغرق وقتًا أطول ويستهلك بطارية أكثر.</string>
+    <string name="import_options_title">٣. الخيارات</string>
+    <string name="import_connect_title">٢. اربط حسابك</string>
+    <string name="import_onenote_sign_in">تسجيل الدخول باستخدام Microsoft</string>
+    <string name="import_onenote_read_only">للقراءة فقط: يقرأ Inkstead دفاترك مرة واحدة ثم ينسى تسجيل الدخول.</string>
+    <string name="import_onenote_use_file">أو اختر ملف OneNote ‏(.one، .onepkg، .mht)</string>
+    <string name="import_onenote_use_account">تسجيل الدخول باستخدام Microsoft بدلًا من ذلك</string>
+    <string name="import_onenote_signed_in">تم تسجيل الدخول إلى Microsoft</string>
+    <string name="import_onenote_sign_out">تسجيل الخروج</string>
+    <string name="import_onenote_none">لا يحتوي هذا الحساب على دفاتر.</string>
+    <string name="import_onenote_step1">سجّل الدخول بحساب Microsoft الذي يحتوي على دفاترك.</string>
+    <string name="import_onenote_step2">اختر الدفاتر التي تريد نقلها. لا يتغير شيء في OneNote.</string>
+    <string name="import_accepts_pdf_backup">ملفات PDF أو مجلد ملفات PDF أو نسخة احتياطية (.zip، .nbk)</string>
+    <string name="import_finding_open">فتح الصفحات</string>
+    <string name="import_finding_unlock">كيفية إلغاء القفل</string>
+    <string name="import_unlock_onenote">في OneNote، افتح القسم واختر مراجعة ثم كلمة المرور، وأزل كلمة المرور. ثم استورده مرة أخرى.</string>
+    <string name="import_unlock_evernote">في Evernote، افتح الملاحظة وفك تشفير النص بعبارة المرور واختر فك التشفير نهائيًا. ثم صدّرها مرة أخرى.</string>
+    <string name="import_unlock_other">افتح الملاحظات في %1$s وأزل كلمة المرور هناك ثم صدّرها مرة أخرى.</string>
+    <string name="import_how_to">كيفية التصدير من كل تطبيق</string>
+    <string name="import_how_to_onenote">أو سجّل الدخول باستخدام Microsoft في نافذة الاستيراد واختر الدفاتر.</string>
+    <string name="import_how_to_takes">يقبل Inkstead:‏ %1$s</string>
+    <string name="import_onenote_sections">%1$d أقسام</string>
+    <string name="import_onenote_page_of">الصفحة %1$d من %2$d</string>
+    <string name="import_not_configured">غير مُعد في هذا الإصدار</string>
+    <string name="imp_choose_folder">أو اختر مجلد نسخة احتياطية كاملًا</string>
+</resources>

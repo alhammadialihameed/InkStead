@@ -14,6 +14,8 @@ mod lz4;
 pub(crate) mod model;
 mod notability;
 mod paper;
+mod pdfink;
+pub(crate) mod pdflite;
 mod proto;
 mod write;
 
@@ -31,6 +33,9 @@ pub enum NotebookFormat {
     /// The handwriting of a OneNote page; written by the OneNote import
     /// (`exchange`), never picked by file name.
     OneNote,
+    /// The PDF export of another note app, with the ink recovered from it
+    /// ([`Library::import_pdf_export`]).
+    PdfExport,
 }
 
 impl NotebookFormat {
@@ -51,6 +56,7 @@ impl NotebookFormat {
             NotebookFormat::Goodnotes => "goodnotes",
             NotebookFormat::Notability => "notability",
             NotebookFormat::OneNote => "onenote",
+            NotebookFormat::PdfExport => "pdf",
         }
     }
 }
@@ -96,6 +102,32 @@ pub struct NotebookImport {
     pub issues: Vec<ImportIssue>,
 }
 
+/// The choices of the import sheet (flow 1, "3. Options"). Each applies
+/// where the source has it; the defaults keep everything.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ImportOptions {
+    /// Folders, sections and section groups become folders; off puts
+    /// everything into the one new folder.
+    pub keep_folders: bool,
+    /// Handwriting stays ink (strokes); off brings it over flat: pages as
+    /// a PDF, a OneNote page's handwriting as a picture in its note, a
+    /// PDF export as it is.
+    pub keep_ink: bool,
+    /// Recordings and videos attached to notes come along; off leaves
+    /// them out.
+    pub recordings: bool,
+}
+
+impl Default for ImportOptions {
+    fn default() -> Self {
+        ImportOptions {
+            keep_folders: true,
+            keep_ink: true,
+            recordings: true,
+        }
+    }
+}
+
 /// True for a file name this module can import.
 pub fn is_notebook_file(name: &str) -> bool {
     NotebookFormat::of_name(name).is_some()
@@ -116,7 +148,9 @@ fn read(path: &Path, format: NotebookFormat) -> Result<model::Book> {
     let mut book = match format {
         NotebookFormat::Goodnotes => goodnotes::read(&mut zip),
         NotebookFormat::Notability => notability::read(&mut zip),
-        NotebookFormat::OneNote => Err("not a notebook file".to_owned()),
+        NotebookFormat::OneNote | NotebookFormat::PdfExport => {
+            Err("not a notebook file".to_owned())
+        }
     }
     .map_err(bad)?;
     if book.title.trim().is_empty() {
@@ -144,6 +178,100 @@ impl Library {
         let book = read(path, format)?;
         write::write(self, book, parent, format)
     }
+
+    /// [`Library::import_notebook`] with the import sheet's options: with
+    /// `keep_ink` off the pages on paper come in as a PDF of how they
+    /// look, not as a notebook.
+    pub fn import_notebook_with(
+        &self,
+        source_path: &str,
+        parent: &str,
+        options: &ImportOptions,
+    ) -> Result<NotebookImport> {
+        let mut result = self.import_notebook(source_path, parent)?;
+        if !options.keep_ink {
+            self.flatten(&mut result, parent)?;
+        }
+        Ok(result)
+    }
+
+    /// Replaces the notebooks of an import by PDFs of their pages.
+    fn flatten(&self, result: &mut NotebookImport, parent: &str) -> Result<()> {
+        for item in &mut result.items {
+            if item.kind != crate::tree::ItemKind::Notebook {
+                continue;
+            }
+            let Some(id) = item
+                .notebook_id
+                .as_deref()
+                .and_then(|i| crate::NotebookId::parse(i).ok())
+            else {
+                continue;
+            };
+            let bytes = self.open_notebook(&id)?.pdf_bytes(&Default::default())?;
+            let name = format!("{}.pdf", crate::util::safe_file_stem(&result.title));
+            let pdf = self.import_bytes(&name, &bytes, parent)?;
+            // The notebook was only a step on the way: removed for good.
+            let entry = self.trash_item(&item.path)?;
+            self.delete_trash(&entry.id)?;
+            *item = pdf;
+        }
+        result.strokes = 0;
+        Ok(())
+    }
+
+    /// Imports the PDF export of another note app (Noteful, StarNote or
+    /// any app that writes handwriting into its PDFs) into `parent`. The
+    /// handwriting comes back as ink on the PDF's pages ([`pdfink`]) and is
+    /// taken out of the PDF itself, so it can be erased, moved and
+    /// recolored. A PDF without handwriting, one that cannot be read here,
+    /// or any PDF with `keep_ink` off, comes in as it is.
+    pub fn import_pdf_export(
+        &self,
+        source_path: &str,
+        parent: &str,
+        options: &ImportOptions,
+    ) -> Result<NotebookImport> {
+        let path = Path::new(source_path);
+        let bytes = std::fs::read(path).map_err(|source| Error::Io {
+            path: path.to_owned(),
+            source,
+        })?;
+        let name = path
+            .file_name()
+            .map(|n| crate::text::nfc(&n.to_string_lossy()))
+            .unwrap_or_default();
+        let title = crate::paths::split_ext(&name).0.to_owned();
+        let pages = pdflite::Doc::open(bytes.clone())
+            .map(|d| d.pages(usize::MAX).len() as u32)
+            .unwrap_or(0);
+        let recovered = if options.keep_ink {
+            pdfink::recover(bytes, &title)
+        } else {
+            None
+        };
+        let Some(recovered) = recovered else {
+            let item = self.import_file(source_path, parent)?;
+            return Ok(NotebookImport {
+                format: NotebookFormat::PdfExport.as_str().to_owned(),
+                title,
+                items: vec![item],
+                pages,
+                strokes: 0,
+                images: 0,
+                texts: 0,
+                issues: Vec::new(),
+            });
+        };
+        let mut result = write::write(self, recovered.book, parent, NotebookFormat::PdfExport)?;
+        result.pages = pages.max(result.pages);
+        Ok(result)
+    }
+}
+
+/// True for a PDF file name.
+pub fn is_pdf_file(name: &str) -> bool {
+    name.to_lowercase().ends_with(".pdf")
 }
 
 /// Writes a notebook read by another importer (the handwriting of a

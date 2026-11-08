@@ -35,12 +35,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -93,6 +97,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
@@ -109,7 +115,11 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.exchange.ExchangeBridge
 import org.inkstead.app.exchange.ImportReport
 import org.inkstead.app.library.ImportApp
+import org.inkstead.app.library.BackupFiles
 import org.inkstead.app.library.ImportApps
+import org.inkstead.app.library.ImportChoices
+import org.inkstead.app.library.ImportOption
+import org.inkstead.app.library.ImportOptionsBridge
 import org.inkstead.app.library.ImportGroup
 import org.inkstead.app.library.ImportOutcome
 import org.inkstead.app.library.ImportPick
@@ -122,6 +132,14 @@ import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.NotebookFiles
 import org.inkstead.app.library.NotebookImportBridge
 import org.inkstead.app.library.NotebookImportReport
+import org.inkstead.app.library.OneNoteConfig
+import org.inkstead.app.library.OneNoteNotebook
+import org.inkstead.app.library.OneNoteSession
+import org.inkstead.app.library.options
+import org.inkstead.app.library.signsIn
+import org.inkstead.app.library.takesBackup
+import org.inkstead.app.sync.CloudSignIn
+import org.inkstead.app.sync.OneNoteRedirects
 import org.inkstead.app.library.StatKind
 import java.io.File
 
@@ -187,6 +205,110 @@ class ImportFlow internal constructor(
     internal var pickDocuments: (Array<String>) -> Unit = {}
     internal var pickFolder: () -> Unit = {}
     internal var onShowFolder: (String) -> Unit = {}
+    internal var onOpenItem: (LibraryItem) -> Unit = {}
+
+    /** "3. Options" (ORG-19). */
+    var choices by mutableStateOf(ImportChoices())
+
+    /** "How to export from each app" is open. */
+    var howTo by mutableStateOf(false)
+
+    // OneNote through a Microsoft account.
+    var oneNote by mutableStateOf<OneNoteSession?>(null)
+        private set
+    var oneNoteBooks by mutableStateOf<List<OneNoteNotebook>>(emptyList())
+        private set
+    val chosenBooks = mutableStateListOf<String>()
+    var signingIn by mutableStateOf(false)
+        private set
+    var signInError by mutableStateOf<String?>(null)
+        private set
+
+    /** OneNote from a file (.one, .onepkg, .mht) instead of the account. */
+    var oneNoteFile by mutableStateOf(false)
+
+    /** Reading OneNote from the account: the progress counts pages. */
+    var readsAccount by mutableStateOf(false)
+        private set
+
+    /** True when OneNote is read from the account for this app. */
+    fun usesAccount(app: ImportApp): Boolean = app.signsIn && !oneNoteFile
+
+    val oneNoteConfigured: Boolean
+        get() = ImportOptionsBridge.oneNoteOverride != null ||
+            (ImportOptionsBridge.support != null && OneNoteConfig.isConfigured(oneNoteClientId))
+
+    private val oneNoteClientId: String
+        get() = OneNoteConfig.clientId(org.inkstead.app.BuildConfig.ONENOTE_CLIENT_ID, org.inkstead.app.BuildConfig.ONEDRIVE_CLIENT_ID)
+
+    fun canStart(app: ImportApp): Boolean =
+        if (usesAccount(app)) oneNote != null && chosenBooks.isNotEmpty() else picked != null
+
+    /** Opens Microsoft's sign-in in a Custom Tab; the redirect comes back through [OneNoteRedirects]. */
+    fun signInToMicrosoft() {
+        val service = ImportOptionsBridge.oneNote ?: return
+        signInError = null
+        signingIn = true
+        scope.launch {
+            val started = withContext(Dispatchers.IO) { runCatching { service.signInStart(oneNoteClientId, OneNoteConfig.REDIRECT_URI) } }
+            val request = started.getOrElse {
+                signingIn = false
+                signInError = it.message
+                return@launch
+            }
+            val redirect = if (ImportOptionsBridge.oneNoteOverride != null) {
+                "${OneNoteConfig.REDIRECT_URI}?code=stub&state=${request.state}"
+            } else {
+                OneNoteRedirects.take()
+                if (!CloudSignIn.open(context, request.url)) {
+                    signingIn = false
+                    signInError = context.getString(R.string.ex_import_failed)
+                    return@launch
+                }
+                OneNoteRedirects.urls.filterNotNull().first().also { OneNoteRedirects.take() }
+            }
+            val session = withContext(Dispatchers.IO) {
+                runCatching {
+                    val s = service.signInFinish(redirect)
+                    s to s.notebooks()
+                }
+            }
+            signingIn = false
+            session
+                .onSuccess { (s, books) ->
+                    oneNote = s
+                    oneNoteBooks = books
+                    chosenBooks.clear()
+                    chosenBooks.addAll(books.map { it.id })
+                }
+                .onFailure { signInError = it.message }
+        }
+    }
+
+    /** The person gave up waiting for the browser. */
+    fun cancelSignIn() {
+        signingIn = false
+    }
+
+    fun signOut() {
+        oneNote?.signOut()
+        oneNote = null
+        oneNoteBooks = emptyList()
+        chosenBooks.clear()
+    }
+
+    fun toggleBook(id: String) {
+        if (id in chosenBooks) chosenBooks.remove(id) else chosenBooks.add(id)
+    }
+
+    /** "Open pages" on a finding: closes the sheet and opens the item. */
+    fun openItem(path: String) {
+        open = false
+        scope.launch {
+            val item = withContext(Dispatchers.IO) { runCatching { repository.library.item(path) }.getOrNull() } ?: return@launch
+            onOpenItem(item)
+        }
+    }
 
     /** The apps this build can read: the core's importers decide. */
     val apps: List<ImportApp>
@@ -212,12 +334,19 @@ class ImportFlow internal constructor(
     fun choose(app: ImportApp) {
         this.app = app
         picked = null
+        choices = ImportChoices()
+        oneNoteFile = false
         step = ImportStep.Source
     }
 
     fun back() {
         picked = null
         step = ImportStep.Pick
+    }
+
+    /** A whole backup folder of a handwriting app (its folders are kept). */
+    fun chooseBackupFolder() {
+        pickFolder()
     }
 
     fun chooseExport() {
@@ -276,17 +405,34 @@ class ImportFlow internal constructor(
 
     fun run() {
         val app = app ?: return
-        val picked = picked ?: return
         if (step == ImportStep.Importing) return
+        val session = oneNote
+        if (usesAccount(app) && session != null) {
+            runOneNote(app, session, oneNoteBooks.map { it.id }.filter { it in chosenBooks })
+            return
+        }
+        val picked = picked ?: return
         step = ImportStep.Importing
+        readsAccount = false
         arrived.clear()
         pages = 0
         progress = ImportProgress(0, 0)
         RunningImport.progress = progress
         val parent = folder
+        val choices = choices
+        val options = ImportOptionsBridge.support
         scope.launch {
             val result = runCatching {
-                when (app.pick) {
+                when {
+                    // A backup folder of a handwriting app: the core keeps its folders.
+                    picked.tree && app.takesBackup && options != null -> importCore(app, picked.uris, parent) { _, dir, uri ->
+                        val source = copyTree(context, uri, dir)
+                        options.importBackup(repository.library, source.absolutePath, parent, choices)
+                    }
+                    app.pick == ImportPick.AppExport && options != null -> importCore(app, picked.uris, parent) { _, dir, uri ->
+                        options.importAppExport(repository.library, copyDocument(context, uri, dir).absolutePath, parent, choices)
+                    }
+                    else -> when (app.pick) {
                     ImportPick.Files -> importFiles(app, picked.uris, parent)
                     ImportPick.Folder -> importCore(app, picked.uris, parent) { support, dir, uri ->
                         val source = copyTree(context, uri, dir)
@@ -298,19 +444,73 @@ class ImportFlow internal constructor(
                     ImportPick.Archive -> importCore(app, picked.uris, parent) { support, dir, uri ->
                         support.importArchive(repository.library, copyDocument(context, uri, dir).absolutePath, parent)
                     }
+                    }
                 }
             }
             repository.changed()
             RunningImport.progress = null
             result
                 .onSuccess {
-                    outcome = it
-                    step = ImportStep.Report
-                    // Closed while it ran: the toast says it is done and offers the report.
-                    if (!open) toast(it)
+                    finished(it)
                 }
                 .onFailure {
                     android.util.Log.w("Inkstead", "Import failed", it)
+                    open = false
+                    step = ImportStep.Pick
+                    snackbar.showSnackbar(context.getString(R.string.ex_import_failed))
+                }
+        }
+    }
+
+    private fun finished(done: ImportOutcome) {
+        if (choices.recognizeNow) {
+            // The new notebooks go to the front of the handwriting queue.
+            org.inkstead.app.search.HandwritingQueue.libraryChanged()
+            org.inkstead.app.search.HandwritingQueue.setOpen(done.items.filter { it.kind == ItemKind.Notebook }.map { it.path })
+        }
+        outcome = done
+        step = ImportStep.Report
+        // Closed while it ran: the toast says it is done and offers the report.
+        if (!open) toast(done)
+    }
+
+    /** OneNote from the account: the core reads the pages; the progress counts them. */
+    private fun runOneNote(app: ImportApp, session: OneNoteSession, ids: List<String>) {
+        step = ImportStep.Importing
+        readsAccount = true
+        arrived.clear()
+        pages = 0
+        progress = ImportProgress(0, 0)
+        RunningImport.progress = progress
+        val parent = folder
+        val choices = choices
+        scope.launch {
+            val watcher = launch {
+                while (true) {
+                    val p = session.progress()
+                    if (p.pages > 0) {
+                        progress = ImportProgress(p.pagesDone, p.pages)
+                        RunningImport.progress = progress
+                    }
+                    kotlinx.coroutines.delay(300)
+                }
+            }
+            val result = withContext(Dispatchers.IO) { runCatching { session.import(repository.library, ids, parent, choices) } }
+            watcher.cancel()
+            val last = session.progress()
+            if (last.pages > 0) progress = ImportProgress(last.pages, last.pages)
+            session.signOut()
+            oneNote = null
+            repository.changed()
+            RunningImport.progress = null
+            result
+                .onSuccess { report ->
+                    pages = report.notes + report.notebooks
+                    withContext(Dispatchers.IO) { runCatching { repository.library.item(report.folder) }.getOrNull() }?.let { arrived += it }
+                    finished(ImportOutcome(app, report.folder, exchange = listOf(report), items = arrived.toList()))
+                }
+                .onFailure {
+                    android.util.Log.w("Inkstead", "OneNote import failed", it)
                     open = false
                     step = ImportStep.Pick
                     snackbar.showSnackbar(context.getString(R.string.ex_import_failed))
@@ -329,7 +529,12 @@ class ImportFlow internal constructor(
         uris.forEachIndexed { i, uri ->
             var report: NotebookImportReport? = null
             val item = withContext(Dispatchers.IO) {
-                runCatching { importUri(context, repository, uri, parent, { report = it }, { office += it }) }
+                runCatching {
+                    importUri(
+                        context, repository, uri, parent, { report = it }, { office += it },
+                        choices = choices, pdfExport = app == ImportApp.Noteful || app == ImportApp.StarNote,
+                    )
+                }
             }
             item
                 .onSuccess {
@@ -382,7 +587,12 @@ class ImportFlow internal constructor(
 
 /** The library's [ImportFlow] with its two pickers. */
 @Composable
-fun rememberImportFlow(repository: InkRepository, snackbar: SnackbarHostState, onShowFolder: (String) -> Unit): ImportFlow {
+fun rememberImportFlow(
+    repository: InkRepository,
+    snackbar: SnackbarHostState,
+    onShowFolder: (String) -> Unit,
+    onOpenItem: (LibraryItem) -> Unit = {},
+): ImportFlow {
     val context = LocalContext.current
     val flow = remember(repository) { ImportFlows.of(repository, context.applicationContext, snackbar) }
     flow.snackbar = snackbar
@@ -391,6 +601,7 @@ fun rememberImportFlow(repository: InkRepository, snackbar: SnackbarHostState, o
     flow.pickDocuments = { types -> documents.launch(types) }
     flow.pickFolder = { tree.launch(null) }
     flow.onShowFolder = onShowFolder
+    flow.onOpenItem = onOpenItem
     return flow
 }
 
@@ -445,6 +656,8 @@ internal fun importUri(
     folder: String,
     onNotebook: (NotebookImportReport) -> Unit,
     onOffice: (OfficeOutcome) -> Unit,
+    choices: ImportChoices? = null,
+    pdfExport: Boolean = false,
 ): LibraryItem {
     val name = displayName(context, uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Imported"
     val safe = LibraryPaths.cleanName(name) ?: "Imported"
@@ -454,6 +667,30 @@ internal fun importUri(
         context.contentResolver.openInputStream(uri)?.use { input ->
             temp.outputStream().use { input.copyTo(it) }
         } ?: throw java.io.FileNotFoundException(uri.toString())
+        // ORG-19: with the sheet's options, notebooks, PDF exports with their ink, and backups.
+        val options = if (choices != null) ImportOptionsBridge.support else null
+        if (options != null) {
+            if (NotebookFiles.isNotebook(safe)) {
+                val report = options.importNotebook(repository.library, temp.absolutePath, folder, choices!!)
+                onNotebook(report)
+                return report.items.first()
+            }
+            if (pdfExport && BackupFiles.isPdf(safe)) {
+                val report = options.importPdfExport(repository.library, temp.absolutePath, folder, choices!!)
+                onNotebook(report)
+                return report.items.first()
+            }
+            if (pdfExport && BackupFiles.isBackup(safe)) {
+                val report = options.importBackup(repository.library, temp.absolutePath, folder, choices!!)
+                onNotebook(
+                    NotebookImportReport(
+                        format = "backup", title = LibraryPaths.stem(report.folder), items = emptyList(),
+                        pages = 0, strokes = 0, images = 0, texts = 0, issues = emptyList(),
+                    ),
+                )
+                return repository.library.item(report.folder)
+            }
+        }
         val importer = NotebookImportBridge.importer
         if (NotebookFiles.isNotebook(safe) && importer.isNative) {
             val report = importer.importNotebook(repository.library, temp.absolutePath, folder)
@@ -632,6 +869,11 @@ private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
                 }
             }
         }
+        TextButton(onClick = { flow.howTo = true }, modifier = Modifier.testTag("importHowTo")) {
+            Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = ink.accent, modifier = Modifier.size(16.dp))
+            Text(stringResource(R.string.import_how_to), color = ink.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
+        }
+        if (flow.howTo) HowToExportDialog(apps) { flow.howTo = false }
         if (onExportLibrary != null) {
             TextButton(onClick = onExportLibrary, modifier = Modifier.align(Alignment.CenterHorizontally).testTag("exportFolder")) {
                 Icon(painterResource(R.drawable.ic_share), contentDescription = null, tint = ink.accent, modifier = Modifier.size(16.dp))
@@ -812,17 +1054,26 @@ private fun SourceStep(flow: ImportFlow) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             GroupTitle(stringResource(R.string.imp_get_out, app.name()))
-            app.steps.forEachIndexed { i, step ->
+            val steps = if (flow.usesAccount(app)) listOf(R.string.import_onenote_step1, R.string.import_onenote_step2) else app.steps
+            steps.forEachIndexed { i, step ->
                 Row {
                     Text("${i + 1}.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.width(20.dp))
                     Text(stringResource(step), style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (flow.usesAccount(app)) {
+            AccountStep(flow)
+        } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             GroupTitle(stringResource(R.string.imp_choose_export))
             if (picked == null) {
                 ChooseButton(app) { flow.chooseExport() }
+                if (app.takesBackup) {
+                    TextButton(onClick = { flow.chooseBackupFolder() }, modifier = Modifier.testTag("importChooseFolder")) {
+                        Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = ink.accent, modifier = Modifier.size(16.dp))
+                        Text(stringResource(R.string.imp_choose_folder), color = ink.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
             } else {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -849,9 +1100,15 @@ private fun SourceStep(flow: ImportFlow) {
                 }
             }
         }
+        if (app.signsIn && flow.oneNoteFile) {
+            TextButton(onClick = { flow.oneNoteFile = false }, modifier = Modifier.testTag("importOneNoteUseAccount")) {
+                Text(stringResource(R.string.import_onenote_use_account), color = ink.accent, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (app.options.isNotEmpty()) OptionsStep(flow, app)
         Button(
             onClick = { flow.run() },
-            enabled = picked != null,
+            enabled = flow.canStart(app),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ink.accent,
@@ -864,6 +1121,163 @@ private fun SourceStep(flow: ImportFlow) {
             Text(stringResource(R.string.imp_start), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
     }
+}
+
+/** "3. Options": what to keep, and whether to read the handwriting now. */
+@Composable
+private fun OptionsStep(flow: ImportFlow, app: ImportApp) {
+    val ink = LocalInkColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        GroupTitle(stringResource(R.string.import_options_title))
+        app.options.forEach { option ->
+            val on = option.isOn(flow.choices)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(value = on, role = Role.Switch) { flow.choices = option.toggled(flow.choices) }
+                    .padding(vertical = 4.dp)
+                    .testTag("importOption-${option.name}"),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(option.label), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(option.meta), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                }
+                Switch(checked = on, onCheckedChange = null)
+            }
+        }
+    }
+}
+
+@get:StringRes
+private val ImportOption.label: Int
+    get() = when (this) {
+        ImportOption.Folders -> R.string.import_opt_folders
+        ImportOption.Ink -> R.string.import_opt_ink
+        ImportOption.Recordings -> R.string.import_opt_audio
+        ImportOption.Recognize -> R.string.import_opt_search
+    }
+
+@get:StringRes
+private val ImportOption.meta: Int
+    get() = when (this) {
+        ImportOption.Folders -> R.string.import_opt_folders_meta
+        ImportOption.Ink -> R.string.import_opt_ink_meta
+        ImportOption.Recordings -> R.string.import_opt_audio_meta
+        ImportOption.Recognize -> R.string.import_opt_search_meta
+    }
+
+/** OneNote's step 2: sign in with Microsoft, then tick the notebooks. */
+@Composable
+private fun AccountStep(flow: ImportFlow) {
+    val ink = LocalInkColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        GroupTitle(stringResource(R.string.import_connect_title))
+        flow.signInError?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = ink.danger, modifier = Modifier.testTag("importOneNoteError"))
+        }
+        if (flow.oneNote == null) {
+            val configured = flow.oneNoteConfigured
+            Button(
+                onClick = { flow.signInToMicrosoft() },
+                enabled = configured && !flow.signingIn,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ink.accent,
+                    contentColor = ink.onAccent,
+                    disabledContainerColor = ink.outline,
+                    disabledContentColor = ink.onSurfaceMuted,
+                ),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("importOneNoteSignIn"),
+            ) {
+                if (flow.signingIn) {
+                    CircularProgressIndicator(Modifier.size(18.dp), color = ink.onAccent, strokeWidth = 2.dp)
+                } else {
+                    Icon(painterResource(R.drawable.ic_lock), contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+                Text(stringResource(R.string.import_onenote_sign_in), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Spacing.s2))
+            }
+            if (!configured) {
+                Text(
+                    stringResource(R.string.import_not_configured),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink.onSurfaceMuted,
+                    modifier = Modifier.testTag("importOneNoteNotConfigured"),
+                )
+            }
+            Text(stringResource(R.string.import_onenote_read_only), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        } else {
+            Surface(color = ink.surface, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, ink.outline)) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 14.dp)) {
+                        Text(stringResource(R.string.import_onenote_signed_in), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { flow.signOut() }, modifier = Modifier.testTag("importOneNoteSignOut")) {
+                            Text(stringResource(R.string.import_onenote_sign_out), color = ink.accent)
+                        }
+                    }
+                    if (flow.oneNoteBooks.isEmpty()) {
+                        Text(stringResource(R.string.import_onenote_none), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(14.dp))
+                    }
+                    flow.oneNoteBooks.forEach { book ->
+                        val on = book.id in flow.chosenBooks
+                        HorizontalDivider(color = ink.outline)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .toggleable(value = on, role = Role.Checkbox) { flow.toggleBook(book.id) }
+                                .padding(horizontal = 14.dp)
+                                .testTag("importOneNoteBook-${book.id}"),
+                        ) {
+                            Checkbox(checked = on, onCheckedChange = null)
+                            Column(Modifier.weight(1f)) {
+                                Text(book.name, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    stringResource(R.string.import_onenote_sections, book.sections.size),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ink.onSurfaceMuted,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        TextButton(onClick = { flow.oneNoteFile = true }, modifier = Modifier.testTag("importOneNoteUseFile")) {
+            Text(stringResource(R.string.import_onenote_use_file), color = ink.accent, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** "How to export from each app": every app with its two steps. */
+@Composable
+private fun HowToExportDialog(apps: List<ImportApp>, onDismiss: () -> Unit) {
+    val ink = LocalInkColors.current
+    org.inkstead.app.design.InkAlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("howToDone")) { Text(stringResource(R.string.done)) } },
+        title = { Text(stringResource(R.string.import_how_to)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()).testTag("importHowToList"), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                apps.forEach { app ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(app.name(), fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                        app.steps.forEachIndexed { i, step ->
+                            Text("${i + 1}. " + stringResource(step), style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (app.signsIn) {
+                            Text(stringResource(R.string.import_how_to_onenote), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                        }
+                        Text(stringResource(R.string.import_how_to_takes, stringResource(app.accepts)), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                    }
+                }
+            }
+        },
+    )
 }
 
 /** "Choose in Files" on a dashed field, with what the app's export looks like. */
@@ -1046,11 +1460,28 @@ private fun CountTile(value: String, label: String, modifier: Modifier = Modifie
 }
 
 /** A row under "N things need a look". */
-private data class LookRow(val icon: Int, val title: String, val detail: String, val entries: List<String> = emptyList())
+/** What the button beside a finding does: open the item, or say how to unlock it in the other app. */
+private sealed interface LookAction {
+    data class Open(val path: String) : LookAction
+    data class Unlock(val app: String) : LookAction
+}
+
+private data class LookRow(
+    val icon: Int,
+    val title: String,
+    val detail: String,
+    val entries: List<String> = emptyList(),
+    val action: LookAction? = null,
+)
 
 private fun lookRows(context: Context, outcome: ImportOutcome): List<LookRow> = buildList {
     outcome.notebooksWithIssues.forEach { report ->
-        add(LookRow(R.drawable.ic_notebook, report.title, report.issues.joinToString("\n") { NotebookFiles.issueLine(context.resources, it) }))
+        add(
+            LookRow(
+                R.drawable.ic_notebook, report.title, report.issues.joinToString("\n") { NotebookFiles.issueLine(context.resources, it) },
+                action = report.items.firstOrNull()?.let { LookAction.Open(it.path) },
+            ),
+        )
     }
     val report = outcome.exchange.firstOrNull()
     if (report != null) {
@@ -1062,7 +1493,14 @@ private fun lookRows(context: Context, outcome: ImportOutcome): List<LookRow> = 
                 "links", "appLinks" -> R.drawable.ic_link
                 else -> R.drawable.ic_alert
             }
-            add(LookRow(icon, title, detail, finding.entries.take(if (finding.id == "plugins") 0 else 3)))
+            val source = when {
+                outcome.app != ImportApp.Other -> outcome.app.title
+                report.source == org.inkstead.app.exchange.ImportSource.OneNote -> "OneNote"
+                report.source == org.inkstead.app.exchange.ImportSource.Evernote -> "Evernote"
+                else -> null
+            }
+            val action = if ((finding.id == "encrypted" || finding.id == "encryptedText") && source != null) LookAction.Unlock(source) else null
+            add(LookRow(icon, title, detail, finding.entries.take(if (finding.id == "plugins") 0 else 3), action))
         }
     }
     if (outcome.failed.isNotEmpty()) add(LookRow(R.drawable.ic_alert, context.getString(R.string.imp_failed_title), outcome.failed.joinToString(", ")))
@@ -1102,6 +1540,15 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
     val context = LocalContext.current
     val rows = remember(outcome) { lookRows(context, outcome) }
     val title = headline(outcome)
+    var unlockHelp by remember { mutableStateOf<String?>(null) }
+    unlockHelp?.let { help ->
+        org.inkstead.app.design.InkAlertDialog(
+            onDismissRequest = { unlockHelp = null },
+            confirmButton = { TextButton(onClick = { unlockHelp = null }) { Text(stringResource(android.R.string.ok)) } },
+            title = { Text(stringResource(R.string.import_finding_unlock)) },
+            text = { Text(help) },
+        )
+    }
     Column(Modifier.verticalScroll(rememberScrollState()).testTag("importReport")) {
         Box(
             Modifier
@@ -1180,7 +1627,12 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
                         Column {
                             rows.forEachIndexed { i, row ->
                                 if (i > 0) HorizontalDivider(color = ink.warningContainer)
-                                LookRowView(row, Modifier.testTag("finding-$i"))
+                                LookRowView(row, Modifier.testTag("finding-$i")) { action ->
+                                    when (action) {
+                                        is LookAction.Open -> flow.openItem(action.path)
+                                        is LookAction.Unlock -> unlockHelp = unlockSteps(context, action.app)
+                                    }
+                                }
                             }
                         }
                     }
@@ -1204,8 +1656,15 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
     }
 }
 
+/** How to remove a password in the app the notes came from. */
+private fun unlockSteps(context: Context, app: String): String = when (app) {
+    "OneNote" -> context.getString(R.string.import_unlock_onenote)
+    "Evernote" -> context.getString(R.string.import_unlock_evernote)
+    else -> context.getString(R.string.import_unlock_other, app)
+}
+
 @Composable
-private fun LookRowView(row: LookRow, modifier: Modifier) {
+private fun LookRowView(row: LookRow, modifier: Modifier, onAction: (LookAction) -> Unit = {}) {
     val ink = LocalInkColors.current
     Row(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = Spacing.s3), horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
         Box(Modifier.size(36.dp).background(ink.warningContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
@@ -1221,6 +1680,21 @@ private fun LookRowView(row: LookRow, modifier: Modifier) {
                     color = ink.onSurfaceMuted,
                     maxLines = 1,
                     overflow = TextOverflow.MiddleEllipsis,
+                )
+            }
+        }
+        row.action?.let { action ->
+            OutlinedButton(
+                onClick = { onAction(action) },
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, ink.outline),
+                modifier = Modifier.heightIn(min = 48.dp).testTag(if (action is LookAction.Open) "findingOpen" else "findingUnlock"),
+            ) {
+                Text(
+                    stringResource(if (action is LookAction.Open) R.string.import_finding_open else R.string.import_finding_unlock),
+                    color = ink.onSurface,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }

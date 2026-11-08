@@ -549,6 +549,14 @@ export struct LibraryView {
             this.folderPath = outcome.folder;
             this.showImportToast(outcome);
           },
+          onOpenPath: (path: string) => {
+            this.importOpen = false;
+            try {
+              this.onOpenItem(LibraryApi.of(getContext(this) as common.UIAbilityContext).raw().item(path));
+            } catch (e) {
+              // The item went away meanwhile.
+            }
+          },
           onExportLibrary: this.exchanges() ? () => {
             this.importOpen = false;
             this.exportItem(this.folderPath, 'zip');
