@@ -115,6 +115,37 @@ final class TouchInputUITests: XCTestCase {
         XCTAssertEqual(editor.frame.minY, spot.y, accuracy: 24)
     }
 
+    /// A table works with a finger alone (#173): a tap on a cell edits it,
+    /// and the bar over the keyboard adds rows and columns one after another
+    /// without tapping the cell again.
+    @MainActor
+    func testATableIsEditedWithAFingerAlone() throws {
+        let (app, canvas) = try openNotebook()
+        let spot = CGVector(dx: 0.3, dy: 0.62)
+        canvas.coordinate(withNormalizedOffset: spot).press(forDuration: 0.8)
+        let table = app.menuItems["Table"].firstMatch
+        XCTAssertTrue(table.waitForExistence(timeout: 5), "no menu after a long press")
+        table.tap()
+        // The table's top left is at the spot; its cells are 96 by 28 pt.
+        let scale = canvas.frame.width / 595.28
+        canvas.coordinate(withNormalizedOffset: spot).withOffset(CGVector(dx: 144 * scale, dy: 42 * scale)).tap()
+        let editor = app.textViews["canvas.textEditor"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "a finger tap on a cell did not edit it")
+        editor.typeText("Hi")
+        let rowBelow = app.buttons["Row below"].firstMatch
+        XCTAssertTrue(rowBelow.waitForExistence(timeout: 5), "no table bar while editing a cell")
+        rowBelow.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "adding a row closed the cell")
+        let columnAfter = app.buttons["Column after"].firstMatch
+        XCTAssertTrue(columnAfter.waitForExistence(timeout: 5), "the table bar went away after adding a row")
+        columnAfter.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "adding a column closed the cell")
+        let deleteRow = app.buttons["Delete row"].firstMatch
+        XCTAssertTrue(deleteRow.waitForExistence(timeout: 5), "the table bar went away after adding a column")
+        deleteRow.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "deleting a row closed the cell")
+    }
+
     /// The Draw with finger switch in the bar applies at once: a one-finger
     /// drag draws instead of scrolling, and off again it scrolls (#195).
     @MainActor
