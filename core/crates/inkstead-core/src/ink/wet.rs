@@ -365,10 +365,10 @@ impl WetOutline {
                 let mut all = all.clone();
                 all.extend_from_slice(predicted);
                 let expected = geometry::nodes(&self.style, &all);
-                for k in 0..n {
+                for (k, &want) in expected.iter().enumerate().take(n) {
                     assert_eq!(
                         node(k),
-                        expected[k],
+                        want,
                         "node {k} of {n}, settled {settled}, kept {}",
                         self.kept.len()
                     );
@@ -427,7 +427,7 @@ impl WetOutline {
 
         // A new piece once enough is settled.
         let (start, l0, r0) = self.from.unwrap_or((0, 0, 0));
-        if self.marks.len() >= start + PIECE + 1 {
+        if self.marks.len() > start + PIECE {
             let b = self.marks.len() - 1;
             let (l1, r1) = self.marks[b];
             let mut piece = Vec::with_capacity(l1 - l0 + r1 - r0 + 32);
