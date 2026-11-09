@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.ExecutorSaveScheduler
+import org.inkstead.app.ink.InkPoint
 import org.inkstead.app.ink.StubCore
 import org.inkstead.app.ink.ViewTransform
 import org.junit.Assert.assertEquals
@@ -191,5 +192,45 @@ class TouchRulesTest {
         // Again: back to the zoom before.
         doubleTap()
         assertEquals(zoomed, transform().scale, zoomed * 0.01f)
+    }
+
+    @Test
+    fun aScrollMovesThePageWithoutBuildingItAgain() {
+        // A full page: 300 strokes.
+        compose.runOnUiThread {
+            repeat(300) { k ->
+                controller.commitStroke((0..30).map { j -> InkPoint(40f + j * 15f, 40f + k * 2.5f, 0.5f, Float.NaN, Float.NaN, j * 8) })
+            }
+        }
+        // Until the page is quiet (saving and reading the new ink may draw it again).
+        var builds = -1
+        while (true) {
+            compose.waitForIdle()
+            SystemClock.sleep(1000)
+            var now = 0
+            compose.runOnUiThread { now = surface().dryBuilds }
+            if (now == builds) break
+            builds = now
+        }
+        val before = transform()
+        drag(at(0.5f, 0.7f), at(0.5f, 0.3f))
+        assertTrue("the page did not scroll", transform().offsetY < before.offsetY - 50f)
+        compose.runOnUiThread { assertEquals("a scroll built the page again", builds, surface().dryBuilds) }
+
+        // On the main thread, per event: moving the page against building it (as every scroll
+        // event did before #202).
+        var moveMs = 0.0
+        var buildMs = 0.0
+        compose.runOnUiThread {
+            val v = surface()
+            val start = System.nanoTime()
+            repeat(100) { k -> v.centreOn(300f, 300f + (k % 10) * 20f) }
+            moveMs = (System.nanoTime() - start) / 1e6 / 100
+            val start2 = System.nanoTime()
+            repeat(100) { v.refresh() }
+            buildMs = (System.nanoTime() - start2) / 1e6 / 100
+        }
+        android.util.Log.i("TouchRulesTest", "per scroll event: move %.3f ms, build %.3f ms".format(moveMs, buildMs))
+        assertTrue("moving ($moveMs ms) is not cheaper than building ($buildMs ms)", moveMs * 3 < buildMs)
     }
 }

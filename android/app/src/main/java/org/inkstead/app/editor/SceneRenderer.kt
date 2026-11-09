@@ -12,6 +12,7 @@ import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.RenderNode
 import org.inkstead.app.ink.Affine
 import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ink.InkRect
@@ -66,10 +67,21 @@ class TapMarksFrame(val lines: List<org.inkstead.app.audio.TapLines.Line>, val g
 class RenderStroke(val view: StrokeView, val path: Path, val argb: Int, val highlighter: Boolean)
 
 /**
- * Everything the dry layer needs for one frame. Immutable once built, so the render thread can
- * read it while the main thread prepares the next one.
+ * The page's template, art and ink recorded once (page coordinates) and drawn again for every
+ * frame that only scrolls or zooms (#202). Shared by the snapshots that differ only in their
+ * transform; [scale] is the zoom it was recorded at (hairlines and handles follow it).
  */
-class DrySnapshot(
+class DryContent(val scale: Float) {
+    /** Recorded on the render thread at the first frame that draws it. */
+    @Volatile internal var node: RenderNode? = null
+}
+
+/**
+ * Everything the dry layer needs for one frame. Immutable once built, so the render thread can
+ * read it while the main thread prepares the next one. A scroll or zoom makes a [copy] with a
+ * new [transform] that keeps [content].
+ */
+data class DrySnapshot(
     val transform: ViewTransform,
     val pageWidth: Float,
     val pageHeight: Float,
@@ -97,6 +109,7 @@ class DrySnapshot(
     /** Playback with a replay mode (AUD-03); null draws the page as it is. */
     val replay: ReplayFrame? = null,
     val tapMarks: TapMarksFrame? = null,
+    val content: DryContent = DryContent(transform.scale),
 )
 
 /** The wet layer: the stroke being written, a lasso loop or the eraser circle, in page coordinates. */
@@ -195,8 +208,65 @@ object SceneRenderer {
             p.line.strokeWidth = 1f / s.transform.scale
             canvas.drawRect(0f, 0f, s.pageWidth, s.pageHeight, p.line)
             s.backdrop?.invoke(canvas)
-            drawPattern(canvas, s.pattern, s.colors.templateLine, p)
         }
+        // Template, art and ink: recorded once and drawn again while the page only scrolls or
+        // zooms; drawn directly while it changes under the pen (erasing, dragging, replay).
+        val recordable = canvas.isHardwareAccelerated && s.eraseTrail == null && s.movingIds.isEmpty() && s.replay == null
+        if (recordable) {
+            val node = s.content.node ?: RenderNode("page").also { node ->
+                node.setPosition(0, 0, 1, 1)
+                node.clipToBounds = false
+                val recording = node.beginRecording()
+                try {
+                    drawContent(recording, s, p)
+                } finally {
+                    node.endRecording()
+                }
+                s.content.node = node
+            }
+            canvas.drawRenderNode(node)
+        } else {
+            drawContent(canvas, s, p)
+        }
+        val movingMatrix = if (s.movingIds.isNotEmpty()) s.moving.toMatrix() else null
+
+        s.tapMarks?.let { CanvasPainter.drawTapMarks(canvas, it, s.transform.scale, s.density) }
+
+        if (cv != null) {
+            CanvasPainter.drawEvents(canvas, cv.events, s.colors.accent)
+            CanvasPainter.drawPreview(canvas, cv.preview, s.colors.accent)
+            CanvasPainter.drawOverlay(canvas, cv.guides, s.transform.scale, s.density, cv.labelArgb, cv.labelBackArgb)
+        }
+
+        // Selection box and corner handles.
+        s.selection?.let { box ->
+            val shown = if (movingMatrix != null) s.moving.mapRect(box) else box
+            val pad = SELECTION_PADDING_DP * s.density / s.transform.scale
+            val r = RectF(shown.x - pad, shown.y - pad, shown.right + pad, shown.bottom + pad)
+            p.dash.color = s.colors.accent
+            p.dash.strokeWidth = 1.5f * s.density / s.transform.scale
+            val dashLen = 6f * s.density / s.transform.scale
+            p.dash.pathEffect = DashPathEffect(floatArrayOf(dashLen, dashLen * 0.8f), 0f)
+            canvas.drawRect(r, p.dash)
+            p.dash.pathEffect = null
+            val hr = HANDLE_RADIUS_DP * s.density / s.transform.scale
+            // The rotation handle sits above the box on a short stem (PEN-13, M4).
+            val rx = r.centerX()
+            val ry = r.top - ROTATE_HANDLE_OFFSET_DP * s.density / s.transform.scale
+            canvas.drawLine(rx, r.top, rx, ry, p.dash)
+            for ((hx, hy) in listOf(r.left to r.top, r.right to r.top, r.left to r.bottom, r.right to r.bottom, rx to ry)) {
+                p.fill.color = s.colors.handleFill
+                canvas.drawCircle(hx, hy, hr, p.fill)
+                canvas.drawCircle(hx, hy, hr, p.dash)
+            }
+        }
+        canvas.restore()
+    }
+
+    /** The template, art and ink, in page coordinates. */
+    private fun drawContent(canvas: Canvas, s: DrySnapshot, p: Paints) {
+        val cv = s.canvas
+        if (cv == null || !cv.whiteboard) drawPattern(canvas, s.pattern, s.colors.templateLine, p)
         cv?.art?.let { CanvasPainter.drawArt(canvas, it) }
 
         // Ink. The precise eraser preview cuts its path out of a separate layer.
@@ -230,38 +300,6 @@ object SceneRenderer {
             canvas.drawPath(s.eraseTrail!!, p.clear)
             canvas.restoreToCount(layer)
         }
-
-        s.tapMarks?.let { CanvasPainter.drawTapMarks(canvas, it, s.transform.scale, s.density) }
-
-        if (cv != null) {
-            CanvasPainter.drawEvents(canvas, cv.events, s.colors.accent)
-            CanvasPainter.drawPreview(canvas, cv.preview, s.colors.accent)
-            CanvasPainter.drawOverlay(canvas, cv.guides, s.transform.scale, s.density, cv.labelArgb, cv.labelBackArgb)
-        }
-
-        // Selection box and corner handles.
-        s.selection?.let { box ->
-            val shown = if (movingMatrix != null) s.moving.mapRect(box) else box
-            val pad = SELECTION_PADDING_DP * s.density / s.transform.scale
-            val r = RectF(shown.x - pad, shown.y - pad, shown.right + pad, shown.bottom + pad)
-            p.dash.color = s.colors.accent
-            p.dash.strokeWidth = 1.5f * s.density / s.transform.scale
-            val dashLen = 6f * s.density / s.transform.scale
-            p.dash.pathEffect = DashPathEffect(floatArrayOf(dashLen, dashLen * 0.8f), 0f)
-            canvas.drawRect(r, p.dash)
-            p.dash.pathEffect = null
-            val hr = HANDLE_RADIUS_DP * s.density / s.transform.scale
-            // The rotation handle sits above the box on a short stem (PEN-13, M4).
-            val rx = r.centerX()
-            val ry = r.top - ROTATE_HANDLE_OFFSET_DP * s.density / s.transform.scale
-            canvas.drawLine(rx, r.top, rx, ry, p.dash)
-            for ((hx, hy) in listOf(r.left to r.top, r.right to r.top, r.left to r.bottom, r.right to r.bottom, rx to ry)) {
-                p.fill.color = s.colors.handleFill
-                canvas.drawCircle(hx, hy, hr, p.fill)
-                canvas.drawCircle(hx, hy, hr, p.dash)
-            }
-        }
-        canvas.restore()
     }
 
     private fun drawPattern(canvas: Canvas, pattern: Templates.Pattern, color: Int, p: Paints) {
