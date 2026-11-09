@@ -469,14 +469,15 @@ export class CanvasInput {
   }
 
   /**
-   * Called on a timer while the pen is down: after holding still for the hold delay, the stroke
-   * snaps to a shape (PEN-18). True when the shape changed and the wet layer must redraw.
+   * Called on a timer while a drawing stroke is down. `shapeDue`: the core's touch model says the
+   * stroke has rested at its end for the hold to shape time (PEN-18, #203); then it snaps to a
+   * shape. True when the shape changed and the wet layer must redraw.
    */
-  tick(nowMs: number): boolean {
-    if (this.mode !== 'ink' || this.fit !== undefined || this.holdTried || !this.settings.holdForShape) {
+  tick(nowMs: number, shapeDue: boolean): boolean {
+    if (this.mode !== 'ink' || this.fit !== undefined || this.holdTried || !shapeDue) {
       return false;
     }
-    if (nowMs - this.stillSince < this.settings.holdDelayMs || this.points.length < 3) {
+    if (this.points.length < 3) {
       return false;
     }
     this.holdTried = true;

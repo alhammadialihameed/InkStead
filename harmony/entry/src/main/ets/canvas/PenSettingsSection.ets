@@ -20,11 +20,11 @@ export class PrefOption {
   }
 }
 
-function msOptions(values: number[]): PrefOption[] {
-  return values.map((v: number) => new PrefOption(`${v}`, $r('app.string.pen_ms', v)));
-}
-
-const HOLD_DELAYS: PrefOption[] = msOptions([300, 400, 600]);
+const HOLD_TO_SHAPE: PrefOption[] = [
+  new PrefOption('off', $r('app.string.hold_off')),
+  new PrefOption('short', $r('app.string.hold_short')),
+  new PrefOption('long', $r('app.string.hold_long'))
+];
 const ROUTES: PrefOption[] = [
   new PrefOption('straight', $r('app.string.pen_route_straight')),
   new PrefOption('elbow', $r('app.string.pen_route_elbow')),
@@ -54,9 +54,7 @@ export struct PenSettingsSection {
     Column() {
       this.groupTitle($r('app.string.pen_settings_pen'))
       Column() {
-        this.toggle($r('app.string.pen_set_hold_for_shape'), 'holdForShape', this.defaults.holdForShape, false)
-        Divider().color(this.c().outline)
-        this.choice($r('app.string.pen_set_hold_delay'), 'holdDelayMs', HOLD_DELAYS, `${this.defaults.holdDelayMs}`)
+        this.choice($r('app.string.pen_set_hold_to_shape'), 'holdToShape', HOLD_TO_SHAPE, CanvasPrefs.holdToShape())
         Divider().color(this.c().outline)
         this.toggle($r('app.string.pen_set_snap_angles'), 'snapAngles', this.defaults.snapAngles, false)
         Divider().color(this.c().outline)

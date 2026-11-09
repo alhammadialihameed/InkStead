@@ -259,6 +259,8 @@ export struct NotebookEditor {
   @StorageProp(FOCUS_KEY) focus: boolean = false;
   @State canvasTools: boolean = false;
   @State readMode: boolean = false;
+  /** Whether one finger draws on this device now (PEN-04): the bar's switch shows it. */
+  @State fingerDraws: boolean = DeviceSettings.fingerDraws();
   @State pageLocked: boolean = false;
   @State isBoard: boolean = false;
   @State plannerDate: string = '';
@@ -1245,7 +1247,11 @@ export struct NotebookEditor {
                 liveMathRevision: this.liveMathRevision,
                 revision: this.canvasRev,
                 editingId: this.editingId,
-                onToast: (message: ResourceStr) => this.toast(message),
+                onToast: (message: ResourceStr) => {
+                  // The first pen turns automatic finger drawing off: the bar's switch follows.
+                  this.fingerDraws = DeviceSettings.fingerDraws();
+                  this.toast(message);
+                },
                 onStateChanged: () => this.syncState(),
                 onPointerDown: () => this.closePanels(),
                 onOpenObject: (o: CanvasObject, view: Rect) => this.openObject(o, view),
@@ -2297,6 +2303,12 @@ export struct NotebookEditor {
       if (this.canvasTools) {
         this.barButton(CanvasIcons.read, $r('app.string.canvas_read_mode'), 'readMode', () => this.toggleReadMode())
       }
+      if (this.canvasTools && this.breakpoint !== Breakpoints.SM) {
+        // Draw with finger, at once and on this device only (#203, as on the iPad); a narrow bar keeps it
+        // in the menu and in Settings.
+        this.barButton(CanvasIcons.fingerDraw, $r('app.string.settings_draw_finger'), 'fingerDrawing',
+          () => this.toggleFingerDrawing())
+      }
       if (this.plannerDate.length > 0) {
         this.barButton(IconPaths.today, $r('app.string.planner_today'), 'plannerToday', () => this.plannerToday())
       }
@@ -2620,7 +2632,10 @@ export struct NotebookEditor {
     MenuItem({ content: label })
       .selected(DeviceSettings.fingerDrawing() === mode)
       .selectIcon(true)
-      .onClick(() => DeviceSettings.setFingerDrawing(mode))
+      .onClick(() => {
+        DeviceSettings.setFingerDrawing(mode);
+        this.fingerDraws = DeviceSettings.fingerDraws();
+      })
   }
 
   // The audio long-press menu (AUD-02 step 7): "Play from here" and "Copy time link".
@@ -3947,6 +3962,12 @@ export struct NotebookEditor {
 
   // Read mode, lock and planners
 
+  /** The bar's switch: always or never, so it stays as chosen even after a pen is seen. */
+  private toggleFingerDrawing(): void {
+    DeviceSettings.setFingerDrawing(DeviceSettings.fingerDraws() ? 'never' : 'always');
+    this.fingerDraws = DeviceSettings.fingerDraws();
+  }
+
   private toggleReadMode(): void {
     const c = this.controller;
     if (c === undefined) {
@@ -4106,6 +4127,9 @@ export struct NotebookEditor {
     }
     if (id === 'readMode') {
       return this.readMode;
+    }
+    if (id === 'fingerDrawing') {
+      return this.fingerDraws;
     }
     if (id === 'audioRecord') {
       return this.recording;

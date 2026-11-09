@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import { TouchModel, TouchPhase, TouchPointer, TouchRules } from 'libinkstead_ohos.so';
+import { palmSizeOf } from '../main/ets/common/DeviceSettings';
 import { defaultTouchRules, LONG_PRESS_MS, newPageTouchModel, palmRadiusFor, PEN_GUARD_MS,
   StubTouchModel } from '../main/ets/canvas/PageTouch';
 
@@ -273,6 +274,16 @@ export default function pageTouchTest() {
       const scroll = new StubTouchModel();
       play(scroll, [finger(1, 'down', 300, 300, 0), finger(1, 'move', 300, 200, 100)]);
       expect(scroll.shapeHoldIn(2000)).assertEqual(-1);
+    });
+
+    it('thePalmSizeReadsTheValuesOfBefore', 0, () => {
+      // The key pen.palmSensitivity once held high, normal or low.
+      expect(palmSizeOf('high')).assertEqual('small');
+      expect(palmSizeOf('normal')).assertEqual('medium');
+      expect(palmSizeOf('low')).assertEqual('large');
+      expect(palmSizeOf('large')).assertEqual('large');
+      expect(palmSizeOf('')).assertEqual('medium');
+      expect(palmRadiusFor(palmSizeOf('high'))).assertEqual(34);
     });
 
     it('withoutTheNativeCoreThePageUsesTheStub', 0, () => {

@@ -1,6 +1,22 @@
 {
   "string": [
     {
+      "name": "pen_set_hold_to_shape",
+      "value": "اضغط مطولًا لشكل"
+    },
+    {
+      "name": "hold_off",
+      "value": "إيقاف"
+    },
+    {
+      "name": "hold_short",
+      "value": "قصير (0.5 ث)"
+    },
+    {
+      "name": "hold_long",
+      "value": "طويل (1 ث)"
+    },
+    {
       "name": "canvas_add_link",
       "value": "إضافة رابط"
     },

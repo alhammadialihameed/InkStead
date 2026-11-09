@@ -1,6 +1,22 @@
 {
   "string": [
     {
+      "name": "pen_set_hold_to_shape",
+      "value": "Vasthouden voor een vorm"
+    },
+    {
+      "name": "hold_off",
+      "value": "Uit"
+    },
+    {
+      "name": "hold_short",
+      "value": "Kort (0,5 s)"
+    },
+    {
+      "name": "hold_long",
+      "value": "Lang (1 s)"
+    },
+    {
       "name": "canvas_add_link",
       "value": "Link toevoegen"
     },

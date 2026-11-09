@@ -23,8 +23,8 @@ export class ToolSettings {
   shapeKind: string = 'auto';
   shapeFill: string = '';
   heads: string = 'none';
-  holdForShape: boolean = true;
-  holdDelayMs: number = 400;
+  /** Hold to shape (PEN-18): 'off', 'short' (0.5 s) or 'long' (1 s); the core times it (#203). */
+  holdToShape: string = 'short';
   snapAngles: boolean = true;
   diagramMode: boolean = false;
   connectorRoute: string = 'elbow';

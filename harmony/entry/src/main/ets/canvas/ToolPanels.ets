@@ -128,11 +128,11 @@ export struct ShapePanel {
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Toggle({ type: ToggleType.Switch, isOn: this.settings.holdForShape })
+        Toggle({ type: ToggleType.Switch, isOn: this.settings.holdToShape !== 'off' })
           .selectedColor(this.c().accent)
           .onChange((on: boolean) => this.set(() => {
-            this.settings.holdForShape = on;
-            CanvasPrefs.set('holdForShape', on);
+            this.settings.holdToShape = on ? 'short' : 'off';
+            CanvasPrefs.set('holdToShape', this.settings.holdToShape);
           }))
       }
       .width('100%')
