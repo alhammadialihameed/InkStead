@@ -878,10 +878,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     // Hold to snap (PEN-18).
     private var holdTimer: Timer?
     /// When the pen will have rested long enough.
-    private var holdDeadline: TimeInterval = 0
     private var heldShape: InkShapeFit?
-    private var lastMoveTime: TimeInterval = 0
-    private var lastMovePoint: CGPoint = .zero
 
     // Selection.
     private(set) var selection = InkSelection.empty
@@ -1707,7 +1704,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             // Settings › Gestures and keyboard (flow 8).
             undoTap: AppSettings.shared.twoFingerTap, redoTap: AppSettings.shared.threeFingerTap,
             // In read mode nothing draws and the pen scrolls (#193).
-            readMode: readOnly
+            readMode: readOnly,
+            holdToShape: CanvasSettings.shared.holdToShape
         ))
         touchState.model.setWhiteboard(whiteboard)
     }
@@ -2051,12 +2049,17 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         maxTravel = 0
         isPencilGesture = pencil
         begin(roll: 0)
-        if pencil, gesture != .none { reportExternalPen(.down) }
+        if pencil, gesture != .none {
+            reportExternalPen(.down, at: sample.point)
+            // The hold timer started before the touch model knew the pen.
+            if gesture == .ink { armHoldTimer() }
+        }
     }
 
     func externalMove(_ new: [InkSample]) {
         guard gesture != .none else { return }
         for s in new { append(s) }
+        if externalPenDown, let last = new.last { reportExternalPen(.move, at: last.point) }
         move(predicted: [])
     }
 
@@ -2072,13 +2075,17 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     /// A pen stroke from the zoom window counts as the pen writing here.
-    /// Its lift is always reported, so the pen is never left down.
-    private func reportExternalPen(_ phase: PageTouchPhase) {
-        guard (phase == .down) != externalPenDown else { return }
-        externalPenDown = phase == .down
+    /// Its lift is always reported, so the pen is never left down. `point`
+    /// is a page point; the model gets it in window points like any touch.
+    private func reportExternalPen(_ phase: PageTouchPhase, at point: CGPoint? = nil) {
+        if phase != .move {
+            guard (phase == .down) != externalPenDown else { return }
+            externalPenDown = phase == .down
+        }
         let wasHeld = touchState.isHeld
+        let window = point.map { convert(CGPoint(x: $0.x - origin.x, y: $0.y - origin.y), to: nil) } ?? .zero
         _ = touchState.model.touch(
-            id: Self.externalPenID, pointer: .pen, phase: phase, at: .zero, radius: nil,
+            id: Self.externalPenID, pointer: .pen, phase: phase, at: window, radius: nil,
             timeMS: CACurrentMediaTime() * 1000, onObject: false
         )
         if phase == .down { noticeRestingFinger(wasHeld: wasHeld) }
@@ -2121,8 +2128,6 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             if gestureBehavior == .straightLine { straightFrom = 0 }
             updateWet(predicted: [])
             beginLiveStroke()
-            lastMoveTime = CACurrentMediaTime()
-            lastMovePoint = startPoint
             armHoldTimer()
         case .eraser:
             gesture = .erase
@@ -2187,11 +2192,6 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             } else {
                 updateWet(predicted: predicted)
                 sendLivePoints()
-                if hypot(point.x - lastMovePoint.x, point.y - lastMovePoint.y) > 3 {
-                    lastMovePoint = point
-                    lastMoveTime = CACurrentMediaTime()
-                    armHoldTimer()
-                }
             }
         case .erase:
             updateErase(at: point)
@@ -2569,31 +2569,22 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         CATransaction.commit()
     }
 
-    /// Restarts the hold timer: the pen resting still turns the stroke into a
-    /// shape. One timer per stroke; a move only pushes its deadline on (#190).
+    /// Hold to shape (PEN-18, #196): one timer per stroke, set by the core's
+    /// touch model, which says when the drawing stroke has rested at its end
+    /// long enough. Moving on only moves that moment; a scroll never gets
+    /// here, and tape, a straight line and a fill don't become shapes.
     private func armHoldTimer() {
-        let settings = CanvasSettings.shared
-        guard settings.holdForShape, penStyle.tool != .tape, samples.count > 4, straightFrom == nil, fillStroke == nil else {
-            holdTimer?.invalidate()
-            holdTimer = nil
-            return
-        }
-        let delay = Double(settings.shapeDelayMs) / 1000
-        holdDeadline = lastMoveTime + delay
-        if holdTimer?.isValid != true {
-            scheduleHold(in: delay)
-        }
-    }
-
-    private func scheduleHold(in delay: TimeInterval) {
-        holdTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            guard let self else { return }
-            let left = self.holdDeadline - CACurrentMediaTime()
-            if left > 0.001 {
-                self.scheduleHold(in: left)
-            } else {
+        holdTimer?.invalidate()
+        holdTimer = nil
+        guard penStyle.tool != .tape, straightFrom == nil, fillStroke == nil,
+              let wait = touchState.model.shapeHoldIn(atMS: CACurrentMediaTime() * 1000) else { return }
+        holdTimer = Timer.scheduledTimer(withTimeInterval: max(wait, 16) / 1000, repeats: false) { [weak self] _ in
+            guard let self, self.gesture == .ink, self.heldShape == nil else { return }
+            if self.samples.count > 4, self.touchState.model.shapeHoldIn(atMS: CACurrentMediaTime() * 1000) == 0 {
                 self.holdTimer = nil
                 self.holdElapsed()
+            } else {
+                self.armHoldTimer()
             }
         }
     }

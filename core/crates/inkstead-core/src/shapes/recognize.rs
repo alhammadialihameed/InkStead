@@ -871,6 +871,42 @@ pub(crate) mod tests {
         }
     }
 
+    /// Hold to shape (#196): each of the five shapes is recognized on its
+    /// own, not only on average.
+    #[test]
+    fn each_of_the_five_shapes_is_recognized() {
+        let shapes = shape_fixtures();
+        for (kind, name) in [
+            ("line", "straight line"),
+            ("ellipse", "circle or ellipse"),
+            ("rectangle", "rectangle"),
+            ("polygon", "triangle"),
+            ("arrow", "arrow"),
+        ] {
+            let tries: Vec<&Vec<P>> = shapes
+                .iter()
+                .filter(|(k, _)| {
+                    *k == kind
+                        || (kind == "ellipse" && *k == "circle")
+                        || (kind == "rectangle" && *k == "square")
+                })
+                .map(|(_, pts)| pts)
+                .collect();
+            assert!(!tries.is_empty(), "{name}");
+            let ok = tries
+                .iter()
+                .filter(|pts| {
+                    recognize(&pen(), &ink(pts), false).is_some_and(|f| kind_matches(kind, &f))
+                })
+                .count();
+            assert!(
+                ok * 10 >= tries.len() * 8,
+                "{name}: {ok} of {} recognized",
+                tries.len()
+            );
+        }
+    }
+
     #[test]
     fn same_points_same_shape() {
         let shapes = shape_fixtures();

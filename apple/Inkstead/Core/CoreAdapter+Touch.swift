@@ -20,9 +20,14 @@ final class CorePageTouchModel: PageTouchModel {
     private let model = InksteadCore.TouchModel()
 
     func setRules(_ rules: PageTouchRules) {
+        let hold: TouchHoldToShape = switch rules.holdToShape {
+        case .off: .off
+        case .short: .short
+        case .long: .long
+        }
         model.setRules(rules: TouchRules(
             fingerDrawing: rules.fingerDrawing, palmRadiusPt: Float(rules.palmRadius),
-            undoTap: rules.undoTap, redoTap: rules.redoTap, readMode: rules.readMode
+            undoTap: rules.undoTap, redoTap: rules.redoTap, readMode: rules.readMode, holdToShape: hold
         ))
     }
 
@@ -67,6 +72,11 @@ final class CorePageTouchModel: PageTouchModel {
 
     func longPress(atMS now: Double) -> Bool {
         model.longPress(nowMs: now)
+    }
+
+    func shapeHoldIn(atMS now: Double) -> Double? {
+        let wait = model.shapeHoldIn(nowMs: now)
+        return wait < 0 ? nil : wait
     }
 
     func tap(fingers: Int, taps: Int, startMS: Double, endMS: Double) -> PageTapAction {

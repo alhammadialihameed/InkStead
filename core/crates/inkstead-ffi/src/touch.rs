@@ -56,6 +56,19 @@ pub struct TouchRules {
     pub redo_tap: bool,
     /// Read mode: nothing draws, the pen scrolls like a finger.
     pub read_mode: bool,
+    /// Hold to shape: how long a drawing stroke rests before it becomes a
+    /// shape.
+    pub hold_to_shape: TouchHoldToShape,
+}
+
+/// Hold to shape (PEN-18).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum TouchHoldToShape {
+    Off,
+    /// Half a second.
+    Short,
+    /// A second.
+    Long,
 }
 
 /// The smallest and largest zoom of a page.
@@ -167,6 +180,11 @@ impl TouchModel {
             undo_tap: rules.undo_tap,
             redo_tap: rules.redo_tap,
             read_mode: rules.read_mode,
+            hold_to_shape: match rules.hold_to_shape {
+                TouchHoldToShape::Off => ct::HoldToShape::Off,
+                TouchHoldToShape::Short => ct::HoldToShape::Short,
+                TouchHoldToShape::Long => ct::HoldToShape::Long,
+            },
         });
     }
 
@@ -242,6 +260,13 @@ impl TouchModel {
             .unwrap_or_default()
     }
 
+    /// How long (ms) from `now_ms` until the drawing stroke has rested long
+    /// enough to become a shape; zero when it has, below zero when nothing
+    /// can (off, or no drawing stroke down).
+    pub fn shape_hold_in(&self, now_ms: f64) -> f64 {
+        lock(&self.inner).shape_hold_in(now_ms).unwrap_or(-1.0)
+    }
+
     /// Whether a finger has rested still long enough at `now_ms` to be a
     /// long press; that finger becomes it.
     pub fn long_press(&self, now_ms: f64) -> bool {
@@ -272,6 +297,7 @@ mod tests {
             undo_tap: true,
             redo_tap: true,
             read_mode: false,
+            hold_to_shape: TouchHoldToShape::Short,
         });
         let finger = |phase, t| {
             m.touch(
