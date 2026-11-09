@@ -221,6 +221,23 @@ extension CoreLibraryBackend: CanvasLibraryBackend {
         InksteadCore.snapRulerAngle(deg: degrees)
     }
 
+    func rulerOutline(_ pose: InkRulerPose) -> [CGPoint] {
+        Self.pairs(InksteadCore.rulerOutline(pose: pose.core))
+    }
+
+    func rulerTurned(_ pose: InkRulerPose, to degrees: Float) -> InkRulerPose {
+        let t = InksteadCore.rulerTurned(pose: pose.core, angleDeg: degrees)
+        return InkRulerPose(kind: t.kind, x: t.x, y: t.y, angleDeg: t.angleDeg, scale: t.scale)
+    }
+
+    func rulerStroke(_ points: [CGPoint], along pose: InkRulerPose) -> [CGPoint] {
+        Self.pairs(InksteadCore.rulerStroke(points: points.flatMap { [Float($0.x), Float($0.y)] }, pose: pose.core))
+    }
+
+    private static func pairs(_ xy: [Float]) -> [CGPoint] {
+        stride(from: 0, to: xy.count - 1, by: 2).map { CGPoint(x: CGFloat(xy[$0]), y: CGFloat(xy[$0 + 1])) }
+    }
+
     func resolveInkLink(_ target: String, from path: String) throws -> InkLinkTarget {
         try InkLinkTarget(library.resolveInkLink(target: target, fromPath: path))
     }

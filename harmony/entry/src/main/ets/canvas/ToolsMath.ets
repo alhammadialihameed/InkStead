@@ -10,17 +10,37 @@ import { MirrorAxis, RulerPose } from './CanvasApi';
 
 /** 1 mm in pt. */
 export const MM_PT = 72 / 25.4;
-/** The ruler is 16 cm long and 4 cm wide; the set square's long edge 16 cm. */
-export const RULER_LENGTH_PT = 160 * MM_PT;
+/**
+ * The tools as the core draws them (#168): the pose is where the measuring edge starts (the
+ * protractor's centre), the edge runs at the pose angle and the body lies below it. The ruler is
+ * 30 cm long and 4 cm wide, the set square's long edge 16 cm, the protractor's radius 8 cm.
+ */
+export const RULER_LENGTH_PT = 300 * MM_PT;
 export const RULER_WIDTH_PT = 40 * MM_PT;
+export const SET_SQUARE_PT = 160 * MM_PT;
+export const PROTRACTOR_RADIUS_PT = 80 * MM_PT;
 /** PEN-21: at least 2 cm of a tool stays on screen. */
 export const KEEP_VISIBLE_PT = 20 * MM_PT;
 /** PEN-21: angle snaps. */
 export const RULER_SNAPS: number[] = [0, 15, 30, 45, 60, 90];
 export const RULER_SNAP_WITHIN = 1.5;
 
+/** A new tool with its middle in the middle of the view. */
 export function defaultRuler(kind: string, view: Rect): RulerPose {
-  return { kind: kind, x: view.x + view.width / 2, y: view.y + view.height / 2, angleDeg: 0, scale: 1 };
+  const pose: RulerPose = { kind: kind, x: view.x + view.width / 2, y: view.y + view.height / 2, angleDeg: 0, scale: 1 };
+  const m = middleOf(rulerCorners(pose));
+  return { kind: kind, x: pose.x * 2 - m[0], y: pose.y * 2 - m[1], angleDeg: 0, scale: 1 };
+}
+
+function middleOf(body: number[]): number[] {
+  let x = 0;
+  let y = 0;
+  const n = body.length / 2;
+  for (let i = 0; i + 1 < body.length; i += 2) {
+    x += body[i];
+    y += body[i + 1];
+  }
+  return [x / n, y / n];
 }
 
 /**
@@ -41,16 +61,24 @@ export function snapAngleLocal(deg: number): number {
   return d;
 }
 
-/** Moves the ruler by a drag, keeping its center within the view grown by its half length. */
+/** Moves the ruler by a drag, keeping its middle within the view grown by its half length. */
 export function moveRuler(pose: RulerPose, dx: number, dy: number, view: Rect): RulerPose {
   const reach = RULER_LENGTH_PT / 2 - KEEP_VISIBLE_PT;
-  const x = Math.max(view.x - reach, Math.min(view.x + view.width + reach, pose.x + dx));
-  const y = Math.max(view.y - reach, Math.min(view.y + view.height + reach, pose.y + dy));
-  return { kind: pose.kind, x: x, y: y, angleDeg: pose.angleDeg, scale: pose.scale };
+  const m = middleOf(rulerCorners(pose));
+  const mx = Math.max(view.x - reach, Math.min(view.x + view.width + reach, m[0] + dx));
+  const my = Math.max(view.y - reach, Math.min(view.y + view.height + reach, m[1] + dy));
+  return { kind: pose.kind, x: pose.x + mx - m[0], y: pose.y + my - m[1], angleDeg: pose.angleDeg, scale: pose.scale };
 }
 
+/** The pose turned to `angleDeg` around the middle of the tool, as the core's rulerTurned. */
 export function rotateRuler(pose: RulerPose, angleDeg: number): RulerPose {
-  return { kind: pose.kind, x: pose.x, y: pose.y, angleDeg: ((angleDeg % 360) + 360) % 360, scale: pose.scale };
+  const to = ((angleDeg % 360) + 360) % 360;
+  const m = middleOf(rulerCorners(pose));
+  const d = (to - pose.angleDeg) * Math.PI / 180;
+  const vx = pose.x - m[0];
+  const vy = pose.y - m[1];
+  return { kind: pose.kind, x: m[0] + vx * Math.cos(d) - vy * Math.sin(d), y: m[1] + vx * Math.sin(d) + vy * Math.cos(d),
+    angleDeg: to, scale: pose.scale };
 }
 
 /** Angle of the line through two fingers, in degrees. */
@@ -110,16 +138,26 @@ export function rulerTicks(lengthPt: number, inches: boolean): number[] {
   return out;
 }
 
-/** The ruler's corners in page pt, for drawing and hit testing. */
+/**
+ * The tool's body in page pt as x, y pairs, for drawing and hit testing: the core's
+ * rulerOutline, which CanvasBridge asks first. The first two points are the measuring edge.
+ */
 export function rulerCorners(pose: RulerPose): number[] {
   const a = pose.angleDeg * Math.PI / 180;
   const cos = Math.cos(a);
   const sin = Math.sin(a);
-  const hw = RULER_LENGTH_PT / 2;
-  const hh = (pose.kind === 'ruler' ? RULER_WIDTH_PT : RULER_LENGTH_PT / 2) / 2;
-  const pts: number[] = pose.kind === 'setsquare' ?
-    [-hw, hh, hw, hh, 0, -hh] :
-    [-hw, -hh, hw, -hh, hw, hh, -hw, hh];
+  let pts: number[];
+  if (pose.kind === 'setsquare') {
+    pts = [0, 0, SET_SQUARE_PT, 0, SET_SQUARE_PT / 2, SET_SQUARE_PT / 2];
+  } else if (pose.kind === 'protractor') {
+    const r = PROTRACTOR_RADIUS_PT;
+    pts = [-r, 0, r, 0];
+    for (let i = 1; i < 36; i++) {
+      pts.push(r * Math.cos(Math.PI * i / 36), r * Math.sin(Math.PI * i / 36));
+    }
+  } else {
+    pts = [0, 0, RULER_LENGTH_PT, 0, RULER_LENGTH_PT, RULER_WIDTH_PT, 0, RULER_WIDTH_PT];
+  }
   const out: number[] = [];
   for (let i = 0; i < pts.length; i += 2) {
     out.push(pose.x + pts[i] * cos - pts[i + 1] * sin, pose.y + pts[i] * sin + pts[i + 1] * cos);
@@ -128,33 +166,52 @@ export function rulerCorners(pose: RulerPose): number[] {
 }
 
 /**
- * The ruled line of a stroke drawn along the ruler: within 4 mm of the long edge it becomes a
- * straight line along that edge, otherwise empty. The stub commits this; the canvas previews it.
+ * The ruled line of a stroke drawn along a straight edge of the tool: within 4 mm of that edge it
+ * becomes a straight line on it, otherwise empty. The stub commits this; with the core the canvas
+ * previews the core's rulerStroke instead.
  */
 export function alongRuler(pts: InkPoint[], pose: RulerPose): InkPoint[] {
-  const a = pose.angleDeg * Math.PI / 180;
-  const ux = Math.cos(a);
-  const uy = Math.sin(a);
-  const half = (pose.kind === 'ruler' ? RULER_WIDTH_PT : RULER_LENGTH_PT / 2) / 2;
-  const ex = pose.x - uy * half;
-  const ey = pose.y + ux * half;
+  if (pts.length < 2) {
+    return [];
+  }
+  const body = rulerCorners(pose);
+  const n = body.length / 2;
+  const sides = pose.kind === 'protractor' ? 1 : n;
   const reach = 4 * MM_PT;
-  for (const p of pts) {
-    const off = Math.abs((p.x - ex) * -uy + (p.y - ey) * ux);
-    if (off > reach * 2) {
-      return [];
+  for (let k = 0; k < sides; k++) {
+    const ax = body[k * 2];
+    const ay = body[k * 2 + 1];
+    const bx = body[((k + 1) % n) * 2];
+    const by = body[((k + 1) % n) * 2 + 1];
+    const len = Math.hypot(bx - ax, by - ay);
+    if (len < 50 * MM_PT) {
+      continue;
     }
+    const ux = (bx - ax) / len;
+    const uy = (by - ay) / len;
+    const along = (p: InkPoint): number => Math.max(0, Math.min(len, (p.x - ax) * ux + (p.y - ay) * uy));
+    let near = 0;
+    for (const p of pts) {
+      const t = along(p);
+      if (Math.hypot(p.x - (ax + ux * t), p.y - (ay + uy * t)) <= reach) {
+        near++;
+      }
+    }
+    if (near < pts.length * 0.8) {
+      continue;
+    }
+    const t0 = along(pts[0]);
+    const t1 = along(pts[pts.length - 1]);
+    const out: InkPoint[] = [];
+    for (let i = 0; i <= 8; i++) {
+      const t = t0 + (t1 - t0) * i / 8;
+      const src = pts[Math.round(i / 8 * (pts.length - 1))];
+      out.push({ x: ax + ux * t, y: ay + uy * t, pressure: src.pressure, altitude: src.altitude,
+        azimuth: src.azimuth, tMs: src.tMs });
+    }
+    return out;
   }
-  const t0 = (pts[0].x - ex) * ux + (pts[0].y - ey) * uy;
-  const t1 = (pts[pts.length - 1].x - ex) * ux + (pts[pts.length - 1].y - ey) * uy;
-  const out: InkPoint[] = [];
-  for (let i = 0; i <= 8; i++) {
-    const t = t0 + (t1 - t0) * i / 8;
-    const src = pts[Math.round(i / 8 * (pts.length - 1))];
-    out.push({ x: ex + ux * t, y: ey + uy * t, pressure: src.pressure, altitude: src.altitude,
-      azimuth: src.azimuth, tMs: src.tMs });
-  }
-  return out;
+  return [];
 }
 
 // Laser (PEN-23): points fade out after the fade time; a dot shows only the last point.

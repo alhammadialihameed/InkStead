@@ -211,6 +211,58 @@ pub struct CommitOptions {
     pub ruler: Option<RulerPose>,
 }
 
+impl RulerPose {
+    fn to_core(&self) -> core::measure::RulerPose {
+        core::measure::RulerPose {
+            kind: self.kind.clone(),
+            x: f64::from(self.x),
+            y: f64::from(self.y),
+            angle_deg: f64::from(self.angle_deg),
+            scale: f64::from(self.scale),
+        }
+    }
+}
+
+fn flat(points: &[(f64, f64)]) -> Vec<f32> {
+    points
+        .iter()
+        .flat_map(|p| [p.0 as f32, p.1 as f32])
+        .collect()
+}
+
+/// The tool's body in page points as x, y pairs (#168). Draw and hit-test
+/// exactly this: its edges are the ones a stroke snaps to. The first two
+/// points are the measuring edge.
+#[uniffi::export]
+pub fn ruler_outline(pose: RulerPose) -> Vec<f32> {
+    flat(&core::measure::outline(&pose.to_core()))
+}
+
+/// The pose turned to `angle_deg` around the middle of the tool.
+#[uniffi::export]
+pub fn ruler_turned(pose: RulerPose, angle_deg: f32) -> RulerPose {
+    let t = core::measure::turned(&pose.to_core(), f64::from(angle_deg));
+    RulerPose {
+        kind: t.kind,
+        x: t.x as f32,
+        y: t.y as f32,
+        angle_deg: t.angle_deg as f32,
+        scale: pose.scale,
+    }
+}
+
+/// What a stroke drawn so far becomes along the tool: the ruled
+/// centerline as x, y pairs, or empty when it is not along an edge. The
+/// same rule as the commit, for drawing it while the pen moves.
+#[uniffi::export]
+pub fn ruler_stroke(points: Vec<f32>, pose: RulerPose) -> Vec<f32> {
+    let pts: Vec<(f64, f64)> = points
+        .chunks_exact(2)
+        .map(|p| (f64::from(p[0]), f64::from(p[1])))
+        .collect();
+    core::measure::rule(&pts, &pose.to_core()).map_or_else(Vec::new, |r| flat(&r.centerline()))
+}
+
 impl CommitOptions {
     fn to_core(&self) -> pen::CommitOptions {
         pen::CommitOptions {
@@ -221,13 +273,7 @@ impl CommitOptions {
                 y: f64::from(m.y),
                 angle_deg: f64::from(m.angle_deg),
             }),
-            ruler: self.ruler.as_ref().map(|r| core::measure::RulerPose {
-                kind: r.kind.clone(),
-                x: f64::from(r.x),
-                y: f64::from(r.y),
-                angle_deg: f64::from(r.angle_deg),
-                scale: f64::from(r.scale),
-            }),
+            ruler: self.ruler.as_ref().map(RulerPose::to_core),
         }
     }
 }

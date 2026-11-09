@@ -192,13 +192,16 @@ final class CanvasSettings {
     }
 
     /// Where the ruler lay in a notebook (PEN-21: kept in app storage).
+    /// Since #168 the pose is where the measuring edge starts, not the
+    /// middle of the ruler; poses saved before then (`ruler.<id>`) are left
+    /// behind, so the ruler opens centred again instead of half off screen.
     func rulerPose(_ notebookID: String) -> InkRulerPose? {
-        guard let data = defaults.data(forKey: "ruler.\(notebookID)") else { return nil }
+        guard let data = defaults.data(forKey: "ruler.edge.\(notebookID)") else { return nil }
         return try? JSONDecoder().decode(InkRulerPose.self, from: data)
     }
 
     func setRulerPose(_ pose: InkRulerPose?, for notebookID: String) {
-        defaults.set(pose.flatMap { try? JSONEncoder().encode($0) }, forKey: "ruler.\(notebookID)")
+        defaults.set(pose.flatMap { try? JSONEncoder().encode($0) }, forKey: "ruler.edge.\(notebookID)")
     }
 }
 

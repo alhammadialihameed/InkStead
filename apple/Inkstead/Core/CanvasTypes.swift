@@ -457,6 +457,12 @@ protocol CanvasLibraryBackend: AnyObject {
     func adjustShape(_ fit: InkShapeFit, x: Float, y: Float) -> InkShapeFit
     func panelShape(kind: String, rect: CGRect) -> InkShapeFit
     func snapRulerAngle(_ degrees: Float) -> Float
+    /// The ruler's body in page points; its edges are the ones strokes snap to (#168).
+    func rulerOutline(_ pose: InkRulerPose) -> [CGPoint]
+    /// The pose turned to `degrees` around the middle of the tool.
+    func rulerTurned(_ pose: InkRulerPose, to degrees: Float) -> InkRulerPose
+    /// The ruled centerline of a stroke drawn so far, empty when it is not along an edge.
+    func rulerStroke(_ points: [CGPoint], along pose: InkRulerPose) -> [CGPoint]
 
     func resolveInkLink(_ target: String, from path: String) throws -> InkLinkTarget
     func pageBacklinks(notebookPath: String, pageID: String) throws -> [Mention]

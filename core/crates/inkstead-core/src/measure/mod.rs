@@ -113,8 +113,10 @@ pub fn eastern_arabic_digits(s: &str) -> String {
         .collect()
 }
 
-/// A ruler, set square or protractor on the page (PEN-21). `x`, `y` is the
-/// zero mark on the measuring edge, `angle_deg` the direction of that edge.
+/// A ruler, set square or protractor on the page (PEN-21). `x`, `y` is
+/// where the measuring edge starts (the zero mark; the centre for the
+/// protractor), `angle_deg` the direction of that edge. The body lies on
+/// the side of positive local y ("below" the edge at 0°).
 #[derive(Clone, Debug, PartialEq)]
 pub struct RulerPose {
     /// `ruler`, `setsquare` or `protractor`.
@@ -125,50 +127,133 @@ pub struct RulerPose {
     pub scale: f64,
 }
 
+/// The ruler: 30 cm long, 4 cm wide.
+pub const RULER_LENGTH_CM: f64 = 30.0;
+pub const RULER_WIDTH_CM: f64 = 4.0;
+/// The set square (geodriehoek): a 16 cm long edge, its corner 8 cm away.
+pub const SET_SQUARE_CM: f64 = 16.0;
+/// The protractor: a half circle with an 8 cm radius.
+pub const PROTRACTOR_RADIUS_CM: f64 = 8.0;
+
 /// The edges a pen can draw along: straight edges as segments, and the
-/// protractor's arc as `(center, radius)`.
+/// protractor's arc as center, radius, start angle and sweep (radians).
 pub struct Edges {
     pub lines: Vec<(P, P)>,
-    pub arcs: Vec<(P, f64)>,
+    pub arcs: Vec<(P, f64, f64, f64)>,
 }
 
-/// Ruler length 30 cm; set square hypotenuse 16 cm (a geodriehoek);
-/// protractor radius 6 cm. The tool lies on the side of positive local y.
-pub fn edges(pose: &RulerPose) -> Edges {
-    let a = pose.angle_deg.to_radians();
-    let (s, c) = a.sin_cos();
-    let at = |lx: f64, ly: f64| (pose.x + lx * c - ly * s, pose.y + lx * s + ly * c);
-    let cm = PT_PER_CM;
+/// A point of the tool in local centimetres, on the page.
+fn placed(pose: &RulerPose) -> impl Fn(f64, f64) -> P {
+    let (s, c) = pose.angle_deg.to_radians().sin_cos();
+    let (x, y) = (pose.x, pose.y);
+    move |lx: f64, ly: f64| {
+        let (lx, ly) = (lx * PT_PER_CM, ly * PT_PER_CM);
+        (x + lx * c - ly * s, y + lx * s + ly * c)
+    }
+}
+
+/// The tool's body in page points, a closed polygon (#168): the apps draw
+/// and hit-test exactly this, so the edges a stroke snaps to are the
+/// edges on screen. The first two points are the measuring edge (for the
+/// protractor: the ends of its straight edge).
+pub fn outline(pose: &RulerPose) -> Vec<P> {
+    let at = placed(pose);
     match pose.kind.as_str() {
-        "setsquare" => Edges {
-            lines: vec![
-                (at(-8.0 * cm, 0.0), at(8.0 * cm, 0.0)),
-                (at(-8.0 * cm, 0.0), at(0.0, 8.0 * cm)),
-                (at(8.0 * cm, 0.0), at(0.0, 8.0 * cm)),
-            ],
-            arcs: Vec::new(),
-        },
-        "protractor" => Edges {
-            lines: vec![(at(-6.0 * cm, 0.0), at(6.0 * cm, 0.0))],
-            arcs: vec![((pose.x, pose.y), 6.0 * cm)],
-        },
+        "setsquare" => vec![
+            at(0.0, 0.0),
+            at(SET_SQUARE_CM, 0.0),
+            at(SET_SQUARE_CM / 2.0, SET_SQUARE_CM / 2.0),
+        ],
+        "protractor" => {
+            let r = PROTRACTOR_RADIUS_CM;
+            // The straight edge, then the arc back through positive y.
+            let mut body = vec![at(-r, 0.0), at(r, 0.0)];
+            body.extend((1..36).map(|i| {
+                let a = std::f64::consts::PI * f64::from(i) / 36.0;
+                at(r * a.cos(), r * a.sin())
+            }));
+            body
+        }
+        _ => vec![
+            at(0.0, 0.0),
+            at(RULER_LENGTH_CM, 0.0),
+            at(RULER_LENGTH_CM, RULER_WIDTH_CM),
+            at(0.0, RULER_WIDTH_CM),
+        ],
+    }
+}
+
+/// Whether a page point lies on the tool's body.
+pub fn contains(body: &[P], p: P) -> bool {
+    let mut inside = false;
+    let n = body.len();
+    for i in 0..n {
+        let (a, b) = (body[i], body[(i + 1) % n]);
+        if (a.1 > p.1) != (b.1 > p.1) && p.0 < a.0 + (p.1 - a.1) * (b.0 - a.0) / (b.1 - a.1) {
+            inside = !inside;
+        }
+    }
+    inside
+}
+
+/// The pose turned to `angle_deg` around the middle of the tool, so it
+/// stays under the fingers that turn it.
+pub fn turned(pose: &RulerPose, angle_deg: f64) -> RulerPose {
+    let body = outline(pose);
+    let n = body.len() as f64;
+    let m = (
+        body.iter().map(|p| p.0).sum::<f64>() / n,
+        body.iter().map(|p| p.1).sum::<f64>() / n,
+    );
+    let d = (angle_deg - pose.angle_deg).to_radians();
+    let (s, c) = d.sin_cos();
+    let (vx, vy) = (pose.x - m.0, pose.y - m.1);
+    RulerPose {
+        x: m.0 + vx * c - vy * s,
+        y: m.1 + vx * s + vy * c,
+        angle_deg,
+        ..pose.clone()
+    }
+}
+
+/// The edges of the body a pen draws along: the ruler's two long edges,
+/// the set square's three sides, the protractor's straight edge and arc.
+pub fn edges(pose: &RulerPose) -> Edges {
+    let at = placed(pose);
+    match pose.kind.as_str() {
+        "setsquare" => {
+            let b = outline(pose);
+            Edges {
+                lines: vec![(b[0], b[1]), (b[1], b[2]), (b[2], b[0])],
+                arcs: Vec::new(),
+            }
+        }
+        "protractor" => {
+            let r = PROTRACTOR_RADIUS_CM;
+            let a = pose.angle_deg.to_radians();
+            Edges {
+                lines: vec![(at(-r, 0.0), at(r, 0.0))],
+                arcs: vec![((pose.x, pose.y), r * PT_PER_CM, a, std::f64::consts::PI)],
+            }
+        }
         _ => Edges {
             lines: vec![
-                (at(0.0, 0.0), at(30.0 * cm, 0.0)),
-                (at(0.0, 3.5 * cm), at(30.0 * cm, 3.5 * cm)),
+                (at(0.0, 0.0), at(RULER_LENGTH_CM, 0.0)),
+                (at(0.0, RULER_WIDTH_CM), at(RULER_LENGTH_CM, RULER_WIDTH_CM)),
             ],
             arcs: Vec::new(),
         },
     }
 }
 
+/// The nearest point on the segment `a`-`b` and the distance to it.
 fn project(p: P, a: P, b: P) -> (P, f64) {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let len2 = dx * dx + dy * dy;
     if len2 < 1e-12 {
         return (a, (p.0 - a.0).hypot(p.1 - a.1));
     }
-    let t = ((p.0 - a.0) * dx + (p.1 - a.1) * dy) / len2;
+    let t = (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / len2).clamp(0.0, 1.0);
     let q = (a.0 + t * dx, a.1 + t * dy);
     (q, (p.0 - q.0).hypot(p.1 - q.1))
 }
@@ -185,8 +270,27 @@ pub enum Ruled {
     Arc(P, f64, f64, f64),
 }
 
+impl Ruled {
+    /// The ruled stroke's centerline, for drawing it while the pen moves.
+    pub fn centerline(&self) -> Vec<P> {
+        match *self {
+            Ruled::Line(a, b) => vec![a, b],
+            Ruled::Arc(c, r, start, sweep) => {
+                let n = ((sweep.abs() / 3.0).ceil() as usize).max(2);
+                (0..=n)
+                    .map(|i| {
+                        let a = (start + sweep * i as f64 / n as f64).to_radians();
+                        (c.0 + r * a.cos(), c.1 + r * a.sin())
+                    })
+                    .collect()
+            }
+        }
+    }
+}
+
 /// Snaps a stroke to the nearest tool edge when most of it lies within
-/// 4 mm of that edge.
+/// 4 mm of that edge. The line runs along the edge from where the stroke
+/// started to where it ended, kept on the edge.
 pub fn rule(points: &[P], pose: &RulerPose) -> Option<Ruled> {
     if points.len() < 2 {
         return None;
@@ -199,16 +303,8 @@ pub fn rule(points: &[P], pose: &RulerPose) -> Option<Ruled> {
     for (a, b) in &e.lines {
         let share = near_share(&|p| project(p, *a, *b).1);
         if share >= 0.8 {
-            let dir = (b.0 - a.0, b.1 - a.1);
-            let len = dir.0.hypot(dir.1).max(1e-9);
-            let t: Vec<f64> = points
-                .iter()
-                .map(|p| ((p.0 - a.0) * dir.0 + (p.1 - a.1) * dir.1) / len)
-                .collect();
-            let t0 = t[0];
-            let t1 = t[t.len() - 1];
-            let pa = (a.0 + dir.0 / len * t0, a.1 + dir.1 / len * t0);
-            let pb = (a.0 + dir.0 / len * t1, a.1 + dir.1 / len * t1);
+            let pa = project(points[0], *a, *b).0;
+            let pb = project(points[points.len() - 1], *a, *b).0;
             let mean_d =
                 points.iter().map(|p| project(*p, *a, *b).1).sum::<f64>() / points.len() as f64;
             if best.as_ref().is_none_or(|(d, _)| mean_d < *d) {
@@ -216,10 +312,18 @@ pub fn rule(points: &[P], pose: &RulerPose) -> Option<Ruled> {
             }
         }
     }
-    for (c, r) in &e.arcs {
-        let d = |p: P| ((p.0 - c.0).hypot(p.1 - c.1) - r).abs();
+    for (c, r, from, span) in &e.arcs {
+        let ang = |p: P| (p.1 - c.1).atan2(p.0 - c.0);
+        // Only the drawn part of the circle guides the pen.
+        let on_arc = |p: P| (ang(p) - from).rem_euclid(std::f64::consts::TAU) <= *span;
+        let d = |p: P| {
+            if on_arc(p) {
+                ((p.0 - c.0).hypot(p.1 - c.1) - r).abs()
+            } else {
+                f64::INFINITY
+            }
+        };
         if near_share(&d) >= 0.8 {
-            let ang = |p: P| (p.1 - c.1).atan2(p.0 - c.0);
             let mut sweep = 0.0;
             for w in points.windows(2) {
                 let mut s = ang(w[1]) - ang(w[0]);
@@ -231,7 +335,12 @@ pub fn rule(points: &[P], pose: &RulerPose) -> Option<Ruled> {
                 }
                 sweep += s;
             }
-            let mean_d = points.iter().map(|p| d(*p)).sum::<f64>() / points.len() as f64;
+            let near: Vec<f64> = points
+                .iter()
+                .map(|p| d(*p))
+                .filter(|d| d.is_finite())
+                .collect();
+            let mean_d = near.iter().sum::<f64>() / near.len().max(1) as f64;
             if best.as_ref().is_none_or(|(m, _)| mean_d < *m) {
                 best = Some((
                     mean_d,
@@ -288,5 +397,177 @@ mod tests {
         }
         let far: Vec<P> = wobbly.iter().map(|p| (p.0, p.1 + 30.0)).collect();
         assert!(rule(&far, &pose).is_none());
+    }
+
+    /// A hand-drawn stroke along `a`→`b`, `off` pt outside the body, with wobble.
+    fn along(a: P, b: P, off: f64) -> Vec<P> {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let len = dx.hypot(dy);
+        let (ux, uy) = (dx / len, dy / len);
+        (0..=60)
+            .map(|i| {
+                let t = 0.1 + 0.8 * f64::from(i) / 60.0;
+                let w = off + (f64::from(i) * 0.7).sin() * 2.5;
+                (a.0 + dx * t + uy * w, a.1 + dy * t - ux * w)
+            })
+            .collect()
+    }
+
+    fn ruled_line(points: &[P], pose: &RulerPose) -> (P, P) {
+        match rule(points, pose) {
+            Some(Ruled::Line(a, b)) => (a, b),
+            other => panic!("not a line: {other:?}"),
+        }
+    }
+
+    fn on_line(p: P, a: P, b: P) -> bool {
+        let (_, d) = project(p, a, b);
+        d < 1e-6
+    }
+
+    #[test]
+    fn every_edge_of_the_drawn_body_guides_the_pen() {
+        // #168: the apps draw the body from `outline`; a stroke along any
+        // straight side of it (the ruler's far edge too) becomes a line on
+        // that side.
+        for kind in ["ruler", "setsquare"] {
+            for angle in [0.0, 30.0, 135.0] {
+                let pose = RulerPose {
+                    kind: kind.into(),
+                    x: 200.0,
+                    y: 300.0,
+                    angle_deg: angle,
+                    scale: 1.0,
+                };
+                let body = outline(&pose);
+                let n = body.len();
+                let sides: Vec<(P, P)> = (0..n).map(|i| (body[i], body[(i + 1) % n])).collect();
+                let long: Vec<&(P, P)> = sides
+                    .iter()
+                    .filter(|(a, b)| (b.0 - a.0).hypot(b.1 - a.1) > 5.0 * PT_PER_CM)
+                    .collect();
+                assert!(long.len() >= 2, "{kind}: {body:?}");
+                for (a, b) in long {
+                    // Outside the body: to the left of a→b when the outline runs clockwise on screen.
+                    let stroke = along(*a, *b, -3.0);
+                    let stroke = if stroke.iter().all(|p| !contains(&body, *p)) {
+                        stroke
+                    } else {
+                        along(*a, *b, 3.0)
+                    };
+                    let (p, q) = ruled_line(&stroke, &pose);
+                    assert!(
+                        on_line(p, *a, *b) && on_line(q, *a, *b),
+                        "{kind} {angle}°: {p:?} {q:?} not on {a:?}-{b:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_line_turns_with_the_ruler() {
+        let flat = RulerPose {
+            kind: "ruler".into(),
+            x: 100.0,
+            y: 100.0,
+            angle_deg: 0.0,
+            scale: 1.0,
+        };
+        let turned = RulerPose {
+            angle_deg: 30.0,
+            ..flat.clone()
+        };
+        let edge = |pose: &RulerPose| {
+            let b = outline(pose);
+            (b[0], b[1])
+        };
+        let (a, b) = edge(&turned);
+        let (p, q) = ruled_line(&along(a, b, -2.0), &turned);
+        let deg = (q.1 - p.1).atan2(q.0 - p.0).to_degrees();
+        assert!((deg - 30.0).abs() < 1e-6, "{deg}");
+        // The same stroke with the ruler back at 0° is away from it.
+        assert!(rule(&along(a, b, -2.0), &flat).is_none());
+        let moved = RulerPose {
+            x: 160.0,
+            ..turned.clone()
+        };
+        assert!(rule(&along(a, b, -2.0), &moved).is_none());
+    }
+
+    #[test]
+    fn strokes_away_from_the_tool_stay_as_drawn() {
+        let pose = RulerPose {
+            kind: "ruler".into(),
+            x: 100.0,
+            y: 100.0,
+            angle_deg: 0.0,
+            scale: 1.0,
+        };
+        let (a, b) = (outline(&pose)[0], outline(&pose)[1]);
+        // Past the end of the ruler, on the line through its edge.
+        let past: Vec<P> = along(a, b, -2.0)
+            .iter()
+            .map(|p| (p.0 + 40.0 * PT_PER_CM, p.1))
+            .collect();
+        assert!(rule(&past, &pose).is_none());
+        // A centimetre away.
+        assert!(rule(&along(a, b, -PT_PER_CM), &pose).is_none());
+        // Across the ruler.
+        let across: Vec<P> = (0..40)
+            .map(|i| (300.0, 60.0 + f64::from(i) * 4.0))
+            .collect();
+        assert!(rule(&across, &pose).is_none());
+    }
+
+    #[test]
+    fn the_protractor_rules_its_arc() {
+        let pose = RulerPose {
+            kind: "protractor".into(),
+            x: 300.0,
+            y: 300.0,
+            angle_deg: 0.0,
+            scale: 1.0,
+        };
+        let r = 8.0 * PT_PER_CM;
+        // Along the arc on the body side, 2 pt outside.
+        let arc: Vec<P> = (0..=40)
+            .map(|i| {
+                let a = (20.0 + f64::from(i) * 3.0_f64).to_radians();
+                (300.0 + (r + 2.0) * a.cos(), 300.0 + (r + 2.0) * a.sin())
+            })
+            .collect();
+        assert!(matches!(rule(&arc, &pose), Some(Ruled::Arc(..))));
+        // The same circle on the other side, where there is no protractor.
+        let other: Vec<P> = arc.iter().map(|p| (p.0, 600.0 - p.1)).collect();
+        assert!(rule(&other, &pose).is_none());
+    }
+
+    #[test]
+    fn turning_keeps_the_middle_in_place() {
+        for kind in ["ruler", "setsquare", "protractor"] {
+            let pose = RulerPose {
+                kind: kind.into(),
+                x: 100.0,
+                y: 200.0,
+                angle_deg: 10.0,
+                scale: 1.0,
+            };
+            let middle = |p: &RulerPose| {
+                let b = outline(p);
+                let n = b.len() as f64;
+                (
+                    b.iter().map(|q| q.0).sum::<f64>() / n,
+                    b.iter().map(|q| q.1).sum::<f64>() / n,
+                )
+            };
+            let t = turned(&pose, 55.0);
+            assert!((t.angle_deg - 55.0).abs() < 1e-9);
+            let (m0, m1) = (middle(&pose), middle(&t));
+            assert!(
+                (m0.0 - m1.0).abs() < 1e-6 && (m0.1 - m1.1).abs() < 1e-6,
+                "{kind}: {m0:?} {m1:?}"
+            );
+        }
     }
 }
