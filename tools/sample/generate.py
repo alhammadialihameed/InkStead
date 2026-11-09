@@ -254,15 +254,15 @@ def pages(lang: str) -> list[dict]:
     underline = path_px(78, 88, [bezier((2, 9), (72, 2), (172, 3), (328, 6))])[0]
     # A little right of the prototype, so wider handwriting fonts than Caveat stay clear of it.
     to_box = path_px(480, 262, [bezier((6, 8), (36, 8), (58, 22), (66, 48)), [(58, 40), (66, 49), (72, 38)]])
-    tips = [text_box(f"t{4 + i}", f"b{4 + i}", 104 * PX, (462 + 32 * i) * PX, 520 * PX, tip, 24, rtl, hand)
+    tips = [text_box(f"t{4 + i}", f"b0{4 + i}", 104 * PX, (462 + 32 * i) * PX, 520 * PX, tip, 24, rtl, hand)
             for i, tip in enumerate(t["tips"])]
     p1 = {
         "template": "blank",
         "objects": [
-            text_box("t1", "b0", 80 * PX, 34 * PX, 560 * PX, f"**{t['hi']}**", 40, rtl, hand, ON_SURFACE),
-            text_box("t2", "b1", 80 * PX, 124 * PX, 520 * PX, t["intro"], 15, rtl, "serif"),
-            text_box("t3", "b2", 80 * PX, 254 * PX, 440 * PX, t["try"], 26, rtl, hand, INK_BLUE),
-            text_box("t7", "b3", 80 * PX, 424 * PX, 520 * PX, f"**{t['know']}**", 28, rtl, hand, ON_SURFACE),
+            text_box("t1", "b00", 80 * PX, 34 * PX, 560 * PX, f"**{t['hi']}**", 40, rtl, hand, ON_SURFACE),
+            text_box("t2", "b01", 80 * PX, 124 * PX, 520 * PX, t["intro"], 15, rtl, "serif"),
+            text_box("t3", "b02", 80 * PX, 254 * PX, 440 * PX, t["try"], 26, rtl, hand, INK_BLUE),
+            text_box("t7", "b03", 80 * PX, 424 * PX, 520 * PX, f"**{t['know']}**", 28, rtl, hand, ON_SURFACE),
         ] + tips,
         "strokes": [
             stroke("001", "a0", m(underline), color=ACCENT, width=2.6),

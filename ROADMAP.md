@@ -462,6 +462,9 @@ Devices:
   (the pages beside show whole there, as on iPad), also in an Arabic notebook
 - [ ] Wet ink on the owner's iPad (#190): pen latency and dropped frames while writing a full page, measured with
   Instruments before and after; on the simulator the work per touch event no longer grows with the stroke
+- [ ] Tape with a real pen and a finger (#169): a strip over handwriting and over typed text hides both, on a new
+  notebook and on a welcome notebook made by beta build 2; a tap opens it, a second tap closes it, and it is closed
+  again after reopening the notebook (iPad, Android, HarmonyOS)
 - [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
   the card's process), and a hypium UI test of safe mode there
 - [ ] The pressure curve with a real pen, and dragging an image out of a note and the lasso between two sides with a
