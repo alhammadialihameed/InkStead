@@ -61,21 +61,6 @@ struct FingerModifierSettings: Equatable {
     }
 }
 
-/// What the canvas does with a finger touch.
-enum FingerVerdict: Equatable {
-    case modifier, gesture, ignore, released
-}
-
-/// Follows the finger touches of one canvas (the core's tracker).
-protocol FingerTracking: AnyObject {
-    func down(id: UInt64, at point: CGPoint, radius: CGFloat?, onPage: Bool) -> FingerVerdict
-    func move(id: UInt64, to point: CGPoint) -> FingerVerdict
-    func up(id: UInt64) -> FingerVerdict
-    var isHeld: Bool { get }
-    var heldAt: CGPoint? { get }
-    func reset()
-}
-
 /// A fill being drawn (the wet fill). Rings in page points, filled with the
 /// nonzero rule.
 protocol FillStrokeBackend: AnyObject {
@@ -169,15 +154,6 @@ enum InkTools {
     static let fillOpacity: Float = 0.6
     static let mmPerPoint: Float = 25.4 / 72
 
-    /// A tracker for one canvas: the core's when it is linked.
-    static func makeTracker() -> FingerTracking {
-        #if canImport(InksteadCore)
-        return CoreFingerTracker()
-        #else
-        return StubFingerTracker()
-        #endif
-    }
-
     /// The end of a straight line snapped to 15° steps, length kept.
     static func snapStraight(from start: CGPoint, to end: CGPoint) -> CGPoint {
         #if canImport(InksteadCore)
@@ -242,47 +218,3 @@ extension InkObject {
 
 // MARK: - Stubs (no core linked)
 
-final class StubFingerTracker: FingerTracking {
-    private var held: (id: UInt64, start: CGPoint)?
-    private var gestures: Set<UInt64> = []
-    private let moveLimit: CGFloat = 10
-    private let palmRadius: CGFloat = 30
-
-    func down(id: UInt64, at point: CGPoint, radius: CGFloat?, onPage: Bool) -> FingerVerdict {
-        if let radius, radius >= palmRadius { return .ignore }
-        if !onPage || held != nil {
-            gestures.insert(id)
-            return .gesture
-        }
-        held = (id, point)
-        return .modifier
-    }
-
-    func move(id: UInt64, to point: CGPoint) -> FingerVerdict {
-        if let held, held.id == id {
-            if hypot(point.x - held.start.x, point.y - held.start.y) > moveLimit {
-                self.held = nil
-                gestures.insert(id)
-                return .gesture
-            }
-            return .modifier
-        }
-        return gestures.contains(id) ? .gesture : .ignore
-    }
-
-    func up(id: UInt64) -> FingerVerdict {
-        if held?.id == id {
-            held = nil
-            return .released
-        }
-        return gestures.remove(id) != nil ? .gesture : .ignore
-    }
-
-    var isHeld: Bool { held != nil }
-    var heldAt: CGPoint? { held?.start }
-
-    func reset() {
-        held = nil
-        gestures.removeAll()
-    }
-}

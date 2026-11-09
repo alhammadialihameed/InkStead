@@ -76,6 +76,7 @@ pub mod tasks;
 pub mod template;
 pub mod templates;
 pub mod text;
+pub mod touch;
 pub mod trash;
 pub mod tree;
 mod util;

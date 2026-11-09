@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The touch model (ADR 0001): the app reports every touch on a page and
+//! the core says what it is.
+
+use std::sync::{Arc, Mutex};
+
+use inkstead_core::touch as ct;
+
+use crate::ink::lock;
+
+/// What touched the page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum TouchPointer {
+    Pen,
+    Finger,
+    Mouse,
+}
+
+/// Where a touch is in its life.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum TouchPhase {
+    Down,
+    Move,
+    Up,
+    /// The system took the touch away.
+    Cancel,
+}
+
+/// What a touch is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum TouchMeaning {
+    DrawingStroke,
+    Scroll,
+    /// Ignored.
+    Palm,
+    /// Changes the pen's stroke; it never scrolls or zooms.
+    HeldFinger,
+}
+
+/// The settings the rules read; a change applies at once.
+#[derive(Clone, Copy, Debug, PartialEq, uniffi::Record)]
+pub struct TouchRules {
+    /// One finger draws instead of scrolling.
+    pub finger_drawing: bool,
+    /// Touches with a contact radius from this size (pt) are a palm.
+    pub palm_radius_pt: f32,
+}
+
+impl From<TouchPointer> for ct::Pointer {
+    fn from(p: TouchPointer) -> Self {
+        match p {
+            TouchPointer::Pen => ct::Pointer::Pen,
+            TouchPointer::Finger => ct::Pointer::Finger,
+            TouchPointer::Mouse => ct::Pointer::Mouse,
+        }
+    }
+}
+
+impl From<TouchPhase> for ct::Phase {
+    fn from(p: TouchPhase) -> Self {
+        match p {
+            TouchPhase::Down => ct::Phase::Down,
+            TouchPhase::Move => ct::Phase::Move,
+            TouchPhase::Up => ct::Phase::Up,
+            TouchPhase::Cancel => ct::Phase::Cancel,
+        }
+    }
+}
+
+impl From<ct::Meaning> for TouchMeaning {
+    fn from(m: ct::Meaning) -> Self {
+        match m {
+            ct::Meaning::DrawingStroke => TouchMeaning::DrawingStroke,
+            ct::Meaning::Scroll => TouchMeaning::Scroll,
+            ct::Meaning::Palm => TouchMeaning::Palm,
+            ct::Meaning::HeldFinger => TouchMeaning::HeldFinger,
+        }
+    }
+}
+
+/// Follows the touches of one page. Positions and radius in pt, time in
+/// ms on the app's clock (the same clock for `touch` and
+/// `scroll_blocked`).
+#[derive(uniffi::Object)]
+pub struct TouchModel {
+    inner: Mutex<ct::TouchModel>,
+}
+
+#[uniffi::export]
+impl TouchModel {
+    #[uniffi::constructor]
+    pub fn new() -> Arc<Self> {
+        Arc::new(TouchModel {
+            inner: Mutex::new(ct::TouchModel::new()),
+        })
+    }
+
+    pub fn set_rules(&self, rules: TouchRules) {
+        lock(&self.inner).set_settings(ct::TouchSettings {
+            finger_drawing: rules.finger_drawing,
+            palm_radius_pt: f64::from(rules.palm_radius_pt),
+        });
+    }
+
+    /// Reports one touch and answers what it is. `radius` is the contact
+    /// radius when the platform reports one.
+    #[allow(clippy::too_many_arguments)]
+    pub fn touch(
+        &self,
+        id: u64,
+        pointer: TouchPointer,
+        phase: TouchPhase,
+        x: f32,
+        y: f32,
+        radius: Option<f32>,
+        t_ms: f64,
+    ) -> TouchMeaning {
+        lock(&self.inner)
+            .touch(ct::Touch {
+                id,
+                pointer: pointer.into(),
+                phase: phase.into(),
+                at: (f64::from(x), f64::from(y)),
+                radius: radius.map(f64::from),
+                t_ms,
+            })
+            .into()
+    }
+
+    /// Where the held finger landed (`[x, y]`), for the chip; empty when
+    /// there is none.
+    pub fn held_finger(&self) -> Vec<f32> {
+        lock(&self.inner)
+            .held_finger()
+            .map(|p| vec![p.0 as f32, p.1 as f32])
+            .unwrap_or_default()
+    }
+
+    /// Whether finger scrolling and zooming must wait at `now_ms`.
+    pub fn scroll_blocked(&self, now_ms: f64) -> bool {
+        lock(&self.inner).scroll_blocked(now_ms)
+    }
+
+    /// Forgets the touches that are down.
+    pub fn reset(&self) {
+        lock(&self.inner).reset();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_held_finger_through_the_binding() {
+        let m = TouchModel::new();
+        m.set_rules(TouchRules {
+            finger_drawing: false,
+            palm_radius_pt: 40.0,
+        });
+        let finger = |phase, t| m.touch(2, TouchPointer::Finger, phase, 40.0, 50.0, Some(10.0), t);
+        assert_eq!(finger(TouchPhase::Down, 0.0), TouchMeaning::Scroll);
+        assert_eq!(finger(TouchPhase::Up, 10.0), TouchMeaning::Scroll);
+        assert_eq!(
+            m.touch(1, TouchPointer::Pen, TouchPhase::Down, 0.0, 0.0, None, 20.0),
+            TouchMeaning::DrawingStroke
+        );
+        assert!(m.scroll_blocked(21.0));
+        assert_eq!(finger(TouchPhase::Down, 30.0), TouchMeaning::HeldFinger);
+        assert_eq!(m.held_finger(), vec![40.0, 50.0]);
+        m.reset();
+        assert!(m.held_finger().is_empty());
+    }
+}

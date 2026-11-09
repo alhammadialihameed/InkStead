@@ -438,6 +438,8 @@ Devices:
   Android's folder picker with a provider other than the tablet's own storage
 - [ ] Finger modifiers (PEN-31) with a pen and a held finger on an Android and a HarmonyOS tablet, and the M10
   screens (fill, live math, the answer card) on a HarmonyOS device
+- [ ] Touch input (#179) on the owner's iPad: one finger scrolls without "Straight line", and a finger resting
+  while the pen writes (or before it lands) still straightens the stroke (#189)
 - [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
   the card's process), and a hypium UI test of safe mode there
 - [ ] The pressure curve with a real pen, and dragging an image out of a note and the lasso between two sides with a
