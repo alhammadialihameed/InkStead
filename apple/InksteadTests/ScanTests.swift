@@ -105,7 +105,8 @@ final class ScanTests: XCTestCase {
     func testTheReviewAndSaveLinesReadAsThePrototype() {
         XCTAssertEqual(ScanRules.reviewLine(pages: 4, destination: .pdf, folder: "School", notebook: nil), "4 pages · New PDF in School")
         XCTAssertEqual(ScanRules.reviewLine(pages: 1, destination: .notebook, folder: "", notebook: "Physics lab"), "1 page · Into Physics lab")
-        XCTAssertEqual(ScanRules.sizeLine(pages: 4, bytes: 2_400_000), "4 pages, 2.4 MB")
+        // Its own locale: the simulator's region decides the decimal mark otherwise.
+        XCTAssertEqual(ScanRules.sizeLine(pages: 4, bytes: 2_400_000, locale: Locale(identifier: "en_US")), "4 pages, 2.4 MB")
         XCTAssertEqual(ScanRules.seconds(pages: 4), 20)
         XCTAssertEqual(ScanSaver.fit(CGSize(width: 100, height: 200), in: CGSize(width: 600, height: 600)), CGRect(x: 150, y: 0, width: 300, height: 600))
         XCTAssertEqual(ScanRules.pdfPageSize(for: CGSize(width: 1000, height: 1414)).height, 842)
