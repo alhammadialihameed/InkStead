@@ -447,3 +447,34 @@ fn object_json_for_the_apps() {
     let both = ["y = a x + b".to_owned(), "(t, c t)".to_owned()];
     assert_eq!(graph::parameters(&both, &s()), ["a", "b", "c"]);
 }
+
+/// #171: a lone `x` with spaces on both sides between two operands is the
+/// times sign written by hand (or by the text recognizer reading it), not
+/// the variable x.
+#[test]
+fn a_spaced_x_between_operands_is_times() {
+    let latex = |src: &str| normalize_latex(src, &s()).unwrap();
+    assert_eq!(latex("a x b"), "a \\times b");
+    assert_eq!(latex("3 x 4"), "3 \\times 4");
+    assert!(close(value("3 x 4"), 12.0));
+    assert_eq!(latex("2 x (a+1)"), "2 \\times \\left(a+1\\right)");
+    // Still the variable: no spaces, next to an operator, at either end.
+    assert_eq!(latex("2x + 1"), "2x+1");
+    assert_eq!(latex("2 x + 1"), "2x+1");
+    assert_eq!(latex("x + y"), "x+y");
+    assert_eq!(latex("a + x"), "a+x");
+    assert_eq!(latex("x^2 - 4 = 0"), "x^{2}-4=0");
+    // Written together, "ax" stays a times x.
+    assert_eq!(latex("ax b"), "ax \\cdot b");
+    assert_eq!(latex("a \\times b"), "a \\times b");
+    assert_eq!(latex("2 × 3"), "2 \\times 3");
+}
+
+/// #171: the text recognizer's words for a handwritten "a x b" (three
+/// separate words) read as a times b.
+#[test]
+fn recognized_words_a_x_b_read_as_times() {
+    let file = text_file(vec![word("a", &[]), word("x", &[]), word("b", &[])]);
+    let c = candidates_from_text(&file, &s());
+    assert_eq!(c[0].latex, "a \\times b");
+}

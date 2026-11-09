@@ -779,6 +779,7 @@ fn fill_values(e: &Expr, values: &dyn Fn(&str) -> Option<f64>, decimals: u32) ->
         Expr::Add(a, b) => Expr::Add(f(a), f(b)),
         Expr::Sub(a, b) => Expr::Sub(f(a), f(b)),
         Expr::Mul(a, b) => Expr::Mul(f(a), f(b)),
+        Expr::Times(a, b) => Expr::Times(f(a), f(b)),
         Expr::Div(a, b) => Expr::Div(f(a), f(b)),
         Expr::Pow(a, b) => Expr::Pow(f(a), f(b)),
         Expr::Func(func, args) => Expr::Func(
