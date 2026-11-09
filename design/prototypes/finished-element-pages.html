@@ -1,0 +1,394 @@
+<title>Finished element pages</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,600&display=swap">
+<style>
+/* Layout: the page wears Inkstead's own light and dark tokens; each element stage wears the theme it shows. */
+:root {
+  --bg: #f6f8f8; --raised: #ffffff; --sunken: #e9eeee; --line: #d3dcdc; --line-strong: #6f8284;
+  --fg: #152022; --muted: #4b5b5d; --accent: #00687a; --on-accent: #ffffff; --accent-soft: #d2edf1;
+  --pass: #1d5d9e; --fail: #b3261e; --pending: #7d4f00;
+  --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --word: "Literata", Georgia, "Times New Roman", serif;
+  --mono: ui-monospace, "SF Mono", "IBM Plex Mono", Menlo, monospace;
+  --spring: cubic-bezier(0.25, 1.1, 0.4, 1);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121718; --raised: #1b2223; --sunken: #0b0f10; --line: #2c3637; --line-strong: #7b8e90;
+  --fg: #e5eded; --muted: #a3b2b3; --accent: #5cc8d6; --on-accent: #00262d; --accent-soft: #123f47;
+  --pass: #8fbaf0; --fail: #ff8f80; --pending: #f0b44b; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121718; --raised: #1b2223; --sunken: #0b0f10; --line: #2c3637; --line-strong: #7b8e90;
+  --fg: #e5eded; --muted: #a3b2b3; --accent: #5cc8d6; --on-accent: #00262d; --accent-soft: #123f47;
+  --pass: #8fbaf0; --fail: #ff8f80; --pending: #f0b44b; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--ui); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px 120px; }
+h1 { font: 600 28px/1.2 var(--word); margin: 0; text-wrap: balance; }
+h2 { font-size: 19px; margin: 0 0 4px; text-wrap: balance; }
+h3 { font-size: 15px; margin: 0 0 6px; }
+p { margin: 0; max-width: 68ch; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.mono { font-family: var(--mono); font-size: 12.5px; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header.top { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: end; justify-content: space-between; padding-bottom: 20px; border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+.proto-note { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--pending); font-weight: 600; margin-bottom: 6px; }
+.seg { display: inline-flex; background: var(--sunken); border-radius: 10px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.seg button { font: 500 14px var(--ui); color: var(--muted); background: none; border: 0; border-radius: 8px; padding: 7px 14px; min-height: 36px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--raised); color: var(--fg); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+.controls label { font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+
+section.block { padding: 22px 0; border-top: 1px solid var(--line); display: grid; gap: 14px; }
+section.block:first-of-type { border-top: 0; padding-top: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: start; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 12px; white-space: nowrap; }
+td.num { white-space: nowrap; }
+.r { font-weight: 600; }
+.r.pass { color: var(--pass); } .r.fail { color: var(--fail); } .r.pending { color: var(--pending); }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.chip.pass { color: var(--pass); } .chip.fail { color: var(--fail); } .chip.pending { color: var(--pending); }
+
+/* The element itself, drawn from the stage's theme variables. */
+.stage { background: var(--c-surface); color: var(--c-on-surface); border-radius: 12px; padding: 14px; display: grid; gap: 10px; min-width: 0; }
+.stage .cap { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--c-on-surface-muted); font-weight: 600; }
+.card { background: var(--c-surface-raised); border-radius: 10px; box-shadow: 0 0 0 1px var(--c-outline); }
+.srow { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 14px; }
+.srow .lbl { flex: 1; min-width: 0; font-size: var(--fs, 17px); line-height: 1.3; }
+.srow .hint { display: block; font-size: calc(var(--fs, 17px) * .76); color: var(--c-on-surface-muted); }
+.sw { position: relative; flex: none; width: 51px; height: 31px; border-radius: 16px; background: var(--c-surface-sunken); box-shadow: inset 0 0 0 1.5px var(--c-outline-strong); cursor: pointer; transition: background .3s var(--spring), box-shadow .3s var(--spring); }
+.sw .knob { position: absolute; top: 3px; inset-inline-start: 3px; width: 25px; height: 25px; border-radius: 50%; background: var(--c-outline-strong); transition: inset-inline-start .3s var(--spring), width .3s var(--spring), background .3s var(--spring); }
+.sw.on { background: var(--c-accent); box-shadow: inset 0 0 0 1.5px var(--c-accent); }
+.sw.on .knob { inset-inline-start: 23px; background: var(--c-on-accent); }
+.sw.pressed .knob { width: 31px; }
+.sw.on.pressed .knob { inset-inline-start: 17px; }
+.sw.focused, .btn.focused { outline: 2px solid var(--c-focus-ring); outline-offset: 2px; }
+.sw.disabled, .btn.disabled { opacity: .5; cursor: default; }
+.sw.m-reduced, .sw.m-reduced .knob, .sw.m-eink, .sw.m-eink .knob { transition: none; }
+.sw.m-reduced.fade { animation: fade 120ms ease-out; }
+@keyframes fade { from { opacity: .35 } to { opacity: 1 } }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 10px; font: 600 var(--fs, 15px)/1.2 var(--ui); cursor: pointer; transition: transform .12s ease-out; }
+.btn.primary { background: var(--c-accent); color: var(--c-on-accent); }
+.btn.secondary { background: var(--c-surface-raised); color: var(--c-on-surface); box-shadow: inset 0 0 0 1px var(--c-outline-strong); }
+.btn.pressed { transform: scale(.97); }
+.brow { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px; align-items: center; }
+
+/* Variant B: matrix */
+.matrix { display: grid; grid-template-columns: minmax(110px, auto) repeat(6, minmax(150px, 1fr)); gap: 6px; min-width: 1040px; }
+.matrix .h { font-size: 12px; font-weight: 600; color: var(--muted); padding: 4px 2px; align-self: end; }
+.cell { border: 0; padding: 0; background: none; text-align: start; cursor: pointer; border-radius: 12px; font: inherit; }
+.cell[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cell .stage { padding: 10px; gap: 6px; }
+.cell .srow { padding: 4px 10px; min-height: 40px; }
+.cell .srow .lbl { font-size: 13px; }
+.cell .tag { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--c-on-surface-muted); }
+.inspector { background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.tabs button { font: 500 14px var(--ui); background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: 8px 12px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+
+/* Variant C: playground */
+.play { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .play { grid-template-columns: 1fr; } }
+.bigstage { min-height: 260px; place-content: center; padding: 28px; }
+.checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.checklist li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+
+/* Prototype switcher, not part of the design. */
+.switcher { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 4px; background: #0b0f10; color: #f6f8f8; border-radius: 999px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.35); z-index: 20; font-size: 14px; }
+.switcher button { background: #2c3637; color: #f6f8f8; border: 0; width: 36px; height: 36px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+.switcher span { padding: 0 12px; white-space: nowrap; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .sw, .sw .knob, .btn { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="proto-note">Prototype · three layouts to choose from</div>
+      <h1>Finished element pages</h1>
+      <p class="muted small">How the design system shows one finished element: every part, every state, all six themes, Arabic, large text, motion, screen readers and the control on each platform. Contrast is computed live from the tokens in <span class="mono">design/tokens</span>.</p>
+    </div>
+    <div class="seg" role="group" aria-label="Element" id="elementPick">
+      <button type="button" data-el="switch" aria-pressed="true">Switch</button>
+      <button type="button" data-el="button" aria-pressed="false">Button</button>
+    </div>
+  </header>
+  <main id="view"></main>
+</div>
+
+<nav class="switcher" aria-label="Prototype layouts">
+  <button type="button" id="prev" aria-label="Previous layout">‹</button>
+  <span id="varLabel">A · Spec sheet</span>
+  <button type="button" id="next" aria-label="Next layout">›</button>
+</nav>
+
+<script>
+const THEMES = {"light": {"surface": "#f6f8f8", "surface-raised": "#ffffff", "surface-sunken": "#e9eeee", "outline": "#d3dcdc", "outline-strong": "#6f8284", "on-surface": "#152022", "on-surface-muted": "#4b5b5d", "accent": "#00687a", "on-accent": "#ffffff", "accent-container": "#d2edf1", "on-accent-container": "#003842", "danger": "#b3261e", "on-danger": "#ffffff", "focus-ring": "#00687a"}, "dark": {"surface": "#121718", "surface-raised": "#1b2223", "surface-sunken": "#0b0f10", "outline": "#2c3637", "outline-strong": "#7b8e90", "on-surface": "#e5eded", "on-surface-muted": "#a3b2b3", "accent": "#5cc8d6", "on-accent": "#00262d", "accent-container": "#123f47", "on-accent-container": "#c8f0f5", "danger": "#ff8f80", "on-danger": "#3b0905", "focus-ring": "#5cc8d6"}, "paper": {"surface": "#f5f0e6", "surface-raised": "#fbf8f1", "surface-sunken": "#ebe4d5", "outline": "#d9cfbb", "outline-strong": "#857a64", "on-surface": "#28231a", "on-surface-muted": "#5b5344", "accent": "#005f6f", "on-accent": "#ffffff", "accent-container": "#d5e7e2", "on-accent-container": "#00353e", "danger": "#a8281f", "on-danger": "#ffffff", "focus-ring": "#005f6f"}, "hc-light": {"surface": "#ffffff", "surface-raised": "#ffffff", "surface-sunken": "#eeeeee", "outline": "#595959", "outline-strong": "#000000", "on-surface": "#000000", "on-surface-muted": "#2e2e2e", "accent": "#004753", "on-accent": "#ffffff", "accent-container": "#c9eaef", "on-accent-container": "#00232a", "danger": "#8a1209", "on-danger": "#ffffff", "focus-ring": "#000000"}, "hc-dark": {"surface": "#000000", "surface-raised": "#0e0e0e", "surface-sunken": "#000000", "outline": "#8a8a8a", "outline-strong": "#ffffff", "on-surface": "#ffffff", "on-surface-muted": "#d9d9d9", "accent": "#8fe3ee", "on-accent": "#000000", "accent-container": "#003a43", "on-accent-container": "#e0fafd", "danger": "#ffb4a8", "on-danger": "#000000", "focus-ring": "#ffffff"}, "eink": {"surface": "#ffffff", "surface-raised": "#ffffff", "surface-sunken": "#d0d0d0", "outline": "#000000", "outline-strong": "#000000", "on-surface": "#000000", "on-surface-muted": "#000000", "accent": "#000000", "on-accent": "#ffffff", "accent-container": "#d0d0d0", "on-accent-container": "#000000", "danger": "#000000", "on-danger": "#ffffff", "focus-ring": "#000000"}};
+const THEME_NAMES = { light: "Light", dark: "Dark", paper: "Paper", "hc-light": "High contrast light", "hc-dark": "High contrast dark", eink: "E-ink" };
+const ORDER = Object.keys(THEME_NAMES);
+const HC = new Set(["hc-light", "hc-dark"]);
+const MAP = "https://github.com/alhammadialihameed/InkStead/issues/";
+
+// Theme classes for the stages.
+(function () {
+  let css = "";
+  for (const t of ORDER) css += ".t-" + t + "{" + Object.entries(THEMES[t]).map(([k, v]) => "--c-" + k + ":" + v).join(";") + "}";
+  const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s);
+})();
+
+// WCAG contrast, the formula of tools/tokens/test_contrast.py.
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const lum = c => { const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const mix = (fg, a, bg) => fg.map((v, i) => Math.round(v * a + bg[i] * (1 - a)));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// A check: a foreground token against a background token ("surfaces" = the worse of surface and surface-raised).
+function check(t, part, fg, bg, min, opts = {}) {
+  const T = THEMES[t]; const alpha = opts.alpha ?? 1; const raised = rgb(T["surface-raised"]);
+  const fgC = c => alpha < 1 ? mix(rgb(c), alpha, raised) : rgb(c);
+  let r, against;
+  if (bg === "surfaces") {
+    r = Math.min(ratio(fgC(T[fg]), rgb(T.surface)), ratio(fgC(T[fg]), raised)); against = "surface, surface-raised";
+  } else { r = ratio(fgC(T[fg]), fgC(T[bg])); against = bg; }
+  const need = min == null ? null : (opts.text && HC.has(t) ? 7 : min);
+  return { part, fg, against, r, need, status: need == null ? "pending" : r >= need ? "pass" : "fail" };
+}
+
+const ELEMENTS = {
+  switch: {
+    name: "Switch",
+    purpose: "An on/off setting in a settings row. The row carries a title in body and an optional hint in footnote.",
+    states: [
+      { key: "off", label: "Off" }, { key: "on", label: "On" }, { key: "pressed", label: "Pressed" },
+      { key: "focused", label: "Focused" }, { key: "disabled-off", label: "Disabled, off" }, { key: "disabled-on", label: "Disabled, on" }
+    ],
+    parts: ["Track", "Track edge", "Knob", "Focus ring"],
+    checks(t, s) {
+      const on = s === "on" || s === "pressed" || s === "disabled-on";
+      const dis = s.startsWith("disabled"); const o = dis ? { alpha: 0.5 } : {}; const m = v => dis ? null : v;
+      const out = on
+        ? [check(t, "Track", "accent", "surfaces", m(3), o), check(t, "Knob", "on-accent", "accent", m(3), o)]
+        : [check(t, "Track edge", "outline-strong", "surfaces", m(3), o), check(t, "Knob", "outline-strong", "surface-sunken", m(3), o)];
+      if (s === "focused") out.push(check(t, "Focus ring", "focus-ring", "surfaces", 3));
+      return out;
+    },
+    draw(s, o = {}) {
+      const on = s === "on" || s === "pressed" || s === "disabled-on";
+      const cls = ["sw", on && "on", s === "pressed" && "pressed", s === "focused" && "focused", s.startsWith("disabled") && "disabled", o.mode && "m-" + o.mode].filter(Boolean).join(" ");
+      const label = o.rtl ? "إظهار سلسلة الأيام" : "Show streak";
+      const hint = o.rtl ? "على شاشة الدراسة" : "On the Study screen";
+      return `<div class="card"><div class="srow"><span class="lbl">${label}<span class="hint">${hint}</span></span><span class="${cls}" role="switch" aria-checked="${on}" aria-label="${label}" ${s.startsWith("disabled") ? 'aria-disabled="true"' : 'tabindex="0"'} data-sw><span class="knob"></span></span></div></div>`;
+    },
+    reader: [
+      ["iPad and iPhone (VoiceOver)", "“Show streak, On the Study screen, switch button, on. Double-tap to toggle setting.”"],
+      ["Android (TalkBack)", "“On, Show streak, On the Study screen, switch. Double-tap to toggle.”"],
+      ["HarmonyOS (ScreenReader)", "“Show streak, switch, on.”"]
+    ],
+    platforms: [
+      ["iPad and iPhone", "SwiftUI <span class='mono'>Toggle</span> with <span class='mono'>InkSwitchStyle</span>, drawn by us: the system switch only takes a tint for the on track, so its off track and knob can't be colored.", "pending", "Draft, waits for this page"],
+      ["Android", "Material 3 <span class='mono'>Switch</span>: checked track <span class='mono'>accent</span>, checked thumb <span class='mono'>on-accent</span>, unchecked track <span class='mono'>surface-sunken</span>, unchecked border and thumb <span class='mono'>outline-strong</span>.", "pass", "Matches"],
+      ["HarmonyOS", "ArkUI <span class='mono'>Toggle({ type: ToggleType.Switch })</span>, <span class='mono'>selectedColor</span> <span class='mono'>accent</span>. Knob and off track colors still open.", "fail", "White knob on accent, 1.96:1 dark"]
+    ],
+    motion: "The knob slides with spring-snappy (response 0.3 s, damping 0.85) and the track crossfades with it. Pressing widens the knob. With reduced motion the knob jumps and the switch crossfades in duration-short (120 ms). In e-ink mode it changes at once."
+  },
+  button: {
+    name: "Button",
+    purpose: "A labeled action. Primary for the one main action on a screen or sheet, secondary for the others. Labels are verbs that say what happens.",
+    states: [
+      { key: "primary", label: "Primary" }, { key: "primary-pressed", label: "Primary, pressed" }, { key: "primary-focused", label: "Primary, focused" }, { key: "primary-disabled", label: "Primary, disabled" },
+      { key: "secondary", label: "Secondary" }, { key: "secondary-pressed", label: "Secondary, pressed" }, { key: "secondary-focused", label: "Secondary, focused" }, { key: "secondary-disabled", label: "Secondary, disabled" }
+    ],
+    parts: ["Fill", "Edge", "Label", "Focus ring"],
+    checks(t, s) {
+      const dis = s.endsWith("disabled"); const o = dis ? { alpha: 0.5 } : {}; const m = v => dis ? null : v;
+      const out = s.startsWith("primary")
+        ? [check(t, "Fill", "accent", "surfaces", m(3), o), check(t, "Label", "on-accent", "accent", m(4.5), { ...o, text: true })]
+        : [check(t, "Edge", "outline-strong", "surfaces", m(3), o), check(t, "Label", "on-surface", "surface-raised", m(4.5), { ...o, text: true })];
+      if (s.endsWith("focused")) out.push(check(t, "Focus ring", "focus-ring", "surfaces", 3));
+      return out;
+    },
+    draw(s, o = {}) {
+      const kind = s.startsWith("primary") ? "primary" : "secondary";
+      const cls = ["btn", kind, s.endsWith("pressed") && "pressed", s.endsWith("focused") && "focused", s.endsWith("disabled") && "disabled"].filter(Boolean).join(" ");
+      const label = o.rtl ? (kind === "primary" ? "استيراد PDF" : "اختيار مجلد") : (kind === "primary" ? "Import PDF" : "Choose folder");
+      return `<div class="card"><div class="brow"><span class="${cls}" role="button" ${s.endsWith("disabled") ? 'aria-disabled="true"' : 'tabindex="0"'}>${label}</span></div></div>`;
+    },
+    reader: [
+      ["iPad and iPhone (VoiceOver)", "“Import PDF, button.” Disabled: “Import PDF, dimmed, button.”"],
+      ["Android (TalkBack)", "“Import PDF, button. Double-tap to activate.” Disabled: “disabled”."],
+      ["HarmonyOS (ScreenReader)", "“Import PDF, button.”"]
+    ],
+    platforms: [
+      ["iPad and iPhone", "Primary: <span class='mono'>InkProminentButtonStyle</span> (borderedProminent, tint <span class='mono'>accent</span>, label <span class='mono'>on-accent</span>). Secondary: <span class='mono'>InkBarButtonStyle</span> with an <span class='mono'>outline-strong</span> edge.", "pending", "11 raw prominent buttons and the outline edge are in the draft"],
+      ["Android", "Material 3 <span class='mono'>Button</span> (container <span class='mono'>accent</span>, content <span class='mono'>on-accent</span>) and <span class='mono'>OutlinedButton</span> (border <span class='mono'>outline-strong</span>).", "pending", "Edges in outline on 49 elements"],
+      ["HarmonyOS", "ArkUI <span class='mono'>Button({ type: ButtonType.Normal })</span>, background <span class='mono'>accent</span>, font color <span class='mono'>on-accent</span>; secondary with border <span class='mono'>outline-strong</span>.", "pending", "Edges in outline on 57 elements"]
+    ],
+    motion: "Pressing scales the button to 0.97 in duration-short (120 ms) and back on release. With reduced motion nothing scales; the press shows as a crossfade. In e-ink mode there is no animation. The colors stay the same while pressed: a pressed color is an open question for the contrast rules."
+  }
+};
+
+const POINTS = [
+  ["Every part", "Each part named, with its token."],
+  ["Every state", "Rest, pressed, selected or on, disabled, focused."],
+  ["All six themes", "Each part meets its minimum in every theme."],
+  ["Arabic", "Mirrored for right-to-left."],
+  ["Large text", "Rows grow with the system text size; the control keeps its size."],
+  ["Motion", "Animation, reduced motion and e-ink."],
+  ["Screen reader", "What each platform announces."],
+  ["Each platform", "The native control and its colors."]
+];
+
+let el = "switch";
+try { el = localStorage.getItem("fep-el") || "switch"; } catch (e) {}
+const VARIANTS = [["a", "Spec sheet"], ["b", "State matrix"], ["c", "Playground"]];
+const cur = () => { const h = location.hash.slice(1); return VARIANTS.some(v => v[0] === h) ? h : "a"; };
+
+function rcell(c) {
+  const mark = c.status === "pass" ? "✓" : c.status === "fail" ? "✕" : "·";
+  const need = c.need == null ? "no rule yet" : "needs " + c.need;
+  return `<span class="r ${c.status}" title="${esc(c.fg)} on ${esc(c.against)}, ${need}">${c.r.toFixed(2)} ${mark}</span>`;
+}
+function allChecks(E) { const out = []; for (const t of ORDER) for (const s of E.states) for (const c of E.checks(t, s.key)) out.push({ t, s: s.key, ...c }); return out; }
+function summary(E) {
+  const all = allChecks(E).filter(c => c.need != null);
+  const fail = all.filter(c => c.status === "fail");
+  return fail.length ? `<span class="chip fail">✕ ${fail.length} of ${all.length} checks under the minimum</span>` : `<span class="chip pass">✓ All ${all.length} checks meet the minimum</span>`;
+}
+function pointStatus(E) {
+  const themesOk = !allChecks(E).some(c => c.status === "fail");
+  const plat = E.platforms.every(p => p[2] === "pass");
+  return [["pass"], ["pending", "Pressed and disabled colors wait for “Contrast rules for each part and state”."], [themesOk ? "pass" : "fail"], ["pass"], ["pass"], ["pass"], ["pass"], [plat ? "pass" : "pending", "Waits for “What can each platform's native controls be colored with?”."]];
+}
+
+const sec = (title, body, note = "") => `<section class="block"><div><h2>${title}</h2>${note ? `<p class="muted small">${note}</p>` : ""}</div>${body}</section>`;
+const stage = (E, s, t, o = {}) => `<div class="stage t-${t}" ${o.rtl ? 'dir="rtl" lang="ar"' : ""} style="${o.fs ? "--fs:" + o.fs + "px" : ""}">${o.cap ? `<div class="cap">${esc(o.cap)}</div>` : ""}${E.draw(s, o)}</div>`;
+const readerTable = E => `<div class="scroll"><table><thead><tr><th>Platform</th><th>Expected announcement</th></tr></thead><tbody>${E.reader.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</tbody></table></div>`;
+const platformTable = E => `<div class="scroll"><table><thead><tr><th>Platform</th><th>Control and colors</th><th>Today</th></tr></thead><tbody>${E.platforms.map(p => `<tr><td>${p[0]}</td><td>${p[1]}</td><td><span class="chip ${p[2]}">${p[3]}</span></td></tr>`).join("")}</tbody></table></div><p class="muted small">Touch target: 44 pt on iPad and iPhone, 48 dp on Android, 48 vp on HarmonyOS, 56 in e-ink mode.</p>`;
+const rtlBlock = E => `<div class="grid2">${stage(E, E.states[1].key, "light", { rtl: true, cap: "Arabic, light" })}${stage(E, E.states[1].key, "dark", { rtl: true, cap: "Arabic, dark" })}</div>`;
+const largeBlock = E => `<div class="grid2">${stage(E, E.states[1].key, "light", { cap: "Default text size", fs: E === ELEMENTS.switch ? 17 : 15 })}${stage(E, E.states[1].key, "light", { cap: "Largest accessibility size (200 %)", fs: E === ELEMENTS.switch ? 34 : 30 })}</div>`;
+const motionBlock = E => {
+  if (E !== ELEMENTS.switch) return `<p>${E.motion}</p><div class="grid2">${stage(E, "primary", "light", { cap: "Rest" })}${stage(E, "primary-pressed", "light", { cap: "Pressed (scaled to 0.97)" })}</div>`;
+  return `<p>${E.motion}</p><div class="grid2">${["normal", "reduced", "eink"].map(m => stage(E, "off", m === "eink" ? "eink" : "light", { mode: m, cap: { normal: "Normal: tap to try", reduced: "Reduced motion: tap to try", eink: "E-ink: tap to try" }[m] })).join("")}</div>`;
+};
+
+// A: one long spec sheet, document first.
+function variantA(E) {
+  const rows = [];
+  for (const s of E.states) {
+    const per = ORDER.map(t => E.checks(t, s.key));
+    per[0].forEach((c, i) => rows.push(`<tr><td>${i === 0 ? `<strong>${s.label}</strong>` : ""}</td><td>${c.part}</td><td class="mono">${c.fg}</td><td class="mono">${c.against}</td><td class="num">${c.need == null ? '<span class="r pending">no rule yet</span>' : c.need + (c.need === 4.5 ? " (7 hc)" : "")}</td>${per.map(p => `<td class="num">${rcell(p[i])}</td>`).join("")}</tr>`));
+  }
+  return `
+  <div style="display:grid;gap:8px;margin-bottom:8px"><h2 style="font-size:24px">${E.name}</h2><p>${E.purpose}</p><div>${summary(E)}</div></div>
+  ${sec("Anatomy", `<div class="grid2">${E.states.slice(0, 2).map(s => stage(E, s.key, "light", { cap: s.label })).join("")}</div><p class="small">Parts: ${E.parts.join(", ")}.</p>`)}
+  ${sec("Parts by state and theme", `<div class="scroll"><table><thead><tr><th>State</th><th>Part</th><th>Token</th><th>Against</th><th>Minimum</th>${ORDER.map(t => `<th>${THEME_NAMES[t]}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`, "Contrast ratio per part. Disabled parts are shown at 50 % opacity; their minimum is decided in “Contrast rules for each part and state”.")}
+  ${sec("All six themes", `<div class="grid2">${ORDER.map(t => stage(E, E.states[1].key, t, { cap: THEME_NAMES[t] })).join("")}</div>`)}
+  ${sec("Arabic", rtlBlock(E), "The control sits at the trailing edge, which is the left in Arabic. On moves the knob to the leading side of the track.")}
+  ${sec("Large text", largeBlock(E), "The row grows and the label wraps; the control keeps its size.")}
+  ${sec("Motion", motionBlock(E))}
+  ${sec("Screen reader", readerTable(E))}
+  ${sec("Each platform", platformTable(E))}`;
+}
+
+// B: the state matrix, pictures first, numbers on demand.
+let pick = { s: null, t: "dark" }, tab = "Arabic";
+function variantB(E) {
+  if (!E.states.some(s => s.key === pick.s)) pick.s = E.states[1].key;
+  const cells = E.states.map(s => `<div class="h">${s.label}</div>` + ORDER.map(t => {
+    return `<button type="button" class="cell" data-s="${s.key}" data-t="${t}" aria-pressed="${pick.s === s.key && pick.t === t}" aria-label="${s.label}, ${THEME_NAMES[t]}">${stage(E, s.key, t)}</button>`;
+  }).join("")).join("");
+  const ins = E.checks(pick.t, pick.s);
+  const T = THEMES[pick.t];
+  const insp = `<div class="inspector"><h3>${E.states.find(s => s.key === pick.s).label} · ${THEME_NAMES[pick.t]}</h3>
+    <div class="scroll"><table><thead><tr><th>Part</th><th>Token</th><th>Color</th><th>Against</th><th>Ratio</th><th>Minimum</th></tr></thead><tbody>
+    ${ins.map(c => `<tr><td>${c.part}</td><td class="mono">${c.fg}</td><td class="mono">${T[c.fg]}</td><td class="mono">${c.against}</td><td class="num">${rcell(c)}</td><td class="num">${c.need ?? "no rule yet"}</td></tr>`).join("")}
+    </tbody></table></div></div>`;
+  const TABS = { "Arabic": rtlBlock(E), "Large text": largeBlock(E), "Motion": motionBlock(E), "Screen reader": readerTable(E), "Each platform": platformTable(E) };
+  if (!TABS[tab]) tab = "Arabic";
+  return `
+  <div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:16px"><div><h2 style="font-size:24px">${E.name}</h2><p class="muted small">${E.purpose}</p></div>${summary(E)}</div>
+  <p class="small muted" style="margin-bottom:10px">Every state in every theme. Pick a cell to see its parts.</p>
+  <div class="scroll" style="padding:4px"><div class="matrix"><div></div>${ORDER.map(t => `<div class="h">${THEME_NAMES[t]}</div>`).join("")}${cells}</div></div>
+  <div style="margin-top:16px">${insp}</div>
+  <div style="margin-top:24px"><div class="tabs" role="tablist">${Object.keys(TABS).map(k => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}">${k}</button>`).join("")}</div><div style="padding-top:16px">${TABS[tab]}</div></div>`;
+}
+
+// C: one live element with controls, the checklist beside it.
+let pc = { t: "dark", s: null, rtl: false, fs: 100, mode: "normal" };
+function variantC(E) {
+  if (!E.states.some(s => s.key === pc.s)) pc.s = E.states[0].key;
+  const base = E === ELEMENTS.switch ? 17 : 15;
+  const st = pc.status = pointStatus(E);
+  const checks = E.checks(pc.t, pc.s);
+  return `
+  <div class="play">
+    <div style="display:grid;gap:14px;min-width:0">
+      <div><h2 style="font-size:24px">${E.name}</h2><p class="muted small">${E.purpose}</p></div>
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Theme">${ORDER.map(t => `<button type="button" data-ct="${t}" aria-pressed="${pc.t === t}">${THEME_NAMES[t]}</button>`).join("")}</div>
+      </div>
+      <div class="controls">
+        <div class="seg" role="group" aria-label="State">${E.states.map(s => `<button type="button" data-cs="${s.key}" aria-pressed="${pc.s === s.key}">${s.label}</button>`).join("")}</div>
+      </div>
+      <div class="controls">
+        <label><input type="checkbox" id="cRtl" ${pc.rtl ? "checked" : ""}> Arabic</label>
+        <label><input type="checkbox" id="cMotion" ${pc.mode === "reduced" ? "checked" : ""}> Reduced motion</label>
+        <label for="cFs">Text size <input type="range" id="cFs" min="100" max="200" step="25" value="${pc.fs}"> <span class="mono">${pc.fs} %</span></label>
+      </div>
+      <div class="stage t-${pc.t} bigstage" ${pc.rtl ? 'dir="rtl" lang="ar"' : ""} style="--fs:${base * pc.fs / 100}px"><div style="width:min(440px,100%)">${E.draw(pc.s, { rtl: pc.rtl, mode: pc.mode === "reduced" ? "reduced" : pc.t === "eink" ? "eink" : "" })}</div></div>
+      <div class="inspector"><h3>Parts in this state</h3><div class="scroll"><table><thead><tr><th>Part</th><th>Token</th><th>Against</th><th>Ratio</th></tr></thead><tbody>${checks.map(c => `<tr><td>${c.part}</td><td class="mono">${c.fg}</td><td class="mono">${c.against}</td><td class="num">${rcell(c)} <span class="muted small">${c.need == null ? "no rule yet" : "min " + c.need}</span></td></tr>`).join("")}</tbody></table></div>
+      <p class="small muted">${E.motion}</p></div>
+    </div>
+    <div style="display:grid;gap:12px;min-width:0">
+      <h3>Finished element</h3>
+      <ul class="checklist">${POINTS.map((p, i) => `<li><span class="chip ${st[i][0]}">${st[i][0] === "pass" ? "✓ Done" : st[i][0] === "fail" ? "✕ Fails" : "Open"}</span><div><strong>${p[0]}</strong><div class="small muted">${st[i][1] || p[1]}</div></div></li>`).join("")}</ul>
+      <details><summary class="small">Screen reader</summary><div style="padding-top:8px">${readerTable(E)}</div></details>
+      <details><summary class="small">Each platform</summary><div style="padding-top:8px">${platformTable(E)}</div></details>
+    </div>
+  </div>`;
+}
+
+function render() {
+  const E = ELEMENTS[el]; const v = cur();
+  document.querySelectorAll("#elementPick button").forEach(b => b.setAttribute("aria-pressed", b.dataset.el === el));
+  document.getElementById("view").innerHTML = v === "a" ? variantA(E) : v === "b" ? variantB(E) : variantC(E);
+  const i = VARIANTS.findIndex(x => x[0] === v);
+  document.getElementById("varLabel").textContent = VARIANTS[i][0].toUpperCase() + " · " + VARIANTS[i][1];
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button, [data-sw]"); if (!b) return;
+  if (b.dataset.el) { el = b.dataset.el; try { localStorage.setItem("fep-el", el); } catch (x) {} render(); return; }
+  if (b.classList.contains("cell")) { pick = { s: b.dataset.s, t: b.dataset.t }; render(); return; }
+  if (b.dataset.tab) { tab = b.dataset.tab; render(); return; }
+  if (b.dataset.ct) { pc.t = b.dataset.ct; render(); return; }
+  if (b.dataset.cs) { pc.s = b.dataset.cs; render(); return; }
+  if (b.hasAttribute("data-sw") && !b.classList.contains("disabled")) {
+    b.classList.toggle("on"); b.setAttribute("aria-checked", b.classList.contains("on"));
+    if (b.classList.contains("m-reduced")) { b.classList.remove("fade"); void b.offsetWidth; b.classList.add("fade"); }
+    if (cur() === "c" && el === "switch") { pc.s = b.classList.contains("on") ? "on" : "off"; setTimeout(render, 320); }
+  }
+});
+document.addEventListener("keydown", e => {
+  const tgt = e.target;
+  if ((e.key === " " || e.key === "Enter") && tgt.hasAttribute && tgt.hasAttribute("data-sw")) { e.preventDefault(); tgt.click(); return; }
+  if (tgt.closest && tgt.closest("input, textarea, [contenteditable]")) return;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") step(e.key === "ArrowRight" ? 1 : -1);
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "cRtl") { pc.rtl = e.target.checked; render(); }
+  if (e.target.id === "cMotion") { pc.mode = e.target.checked ? "reduced" : "normal"; render(); }
+});
+document.addEventListener("input", e => { if (e.target.id === "cFs") { pc.fs = +e.target.value; render(); document.getElementById("cFs").focus(); } });
+function step(d) { const i = VARIANTS.findIndex(x => x[0] === cur()); location.hash = VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length][0]; }
+document.getElementById("prev").onclick = () => step(-1);
+document.getElementById("next").onclick = () => step(1);
+window.addEventListener("hashchange", render);
+render();
+</script>
