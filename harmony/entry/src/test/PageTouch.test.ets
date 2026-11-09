@@ -1,0 +1,283 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The touch model on HarmonyOS (#203): the recorded touches of the core's tests
+// (core/crates/inkstead-core/src/touch.rs) give the same meanings here.
+
+import { describe, expect, it } from '@ohos/hypium';
+import { TouchModel, TouchPhase, TouchPointer, TouchRules } from 'libinkstead_ohos.so';
+import { defaultTouchRules, LONG_PRESS_MS, newPageTouchModel, palmRadiusFor, PEN_GUARD_MS,
+  StubTouchModel } from '../main/ets/canvas/PageTouch';
+
+/** A recorded touch: who, pointer, phase, x, y, radius, time. */
+class Rec {
+  id: number;
+  pointer: TouchPointer;
+  phase: TouchPhase;
+  x: number;
+  y: number;
+  radius: number | null;
+  t: number;
+
+  constructor(id: number, pointer: TouchPointer, phase: TouchPhase, x: number, y: number, radius: number | null,
+    t: number) {
+    this.id = id;
+    this.pointer = pointer;
+    this.phase = phase;
+    this.x = x;
+    this.y = y;
+    this.radius = radius;
+    this.t = t;
+  }
+}
+
+function pen(id: number, phase: TouchPhase, x: number, y: number, t: number): Rec {
+  return new Rec(id, 'pen', phase, x, y, null, t);
+}
+
+function finger(id: number, phase: TouchPhase, x: number, y: number, t: number, radius: number = 12): Rec {
+  return new Rec(id, 'finger', phase, x, y, radius, t);
+}
+
+/** The page in these recordings has one object, a table, at 1000..1200. */
+function play(model: TouchModel, recorded: Rec[]): string {
+  return recorded.map((r: Rec) => {
+    const onObject = r.x >= 1000 && r.x < 1200 && r.y >= 1000 && r.y < 1200;
+    return model.touch(r.id, r.pointer, r.phase, r.x, r.y, r.radius, r.t, onObject);
+  }).join(' ');
+}
+
+function rules(change: (r: TouchRules) => void): TouchRules {
+  const r = defaultTouchRules();
+  change(r);
+  return r;
+}
+
+export default function pageTouchTest() {
+  describe('PageTouch', () => {
+    it('aFingerDragWithoutAPenIsAScroll', 0, () => {
+      const m = new StubTouchModel();
+      expect(play(m, [finger(1, 'down', 300, 500, 0), finger(1, 'move', 300, 480, 16),
+        finger(1, 'move', 300, 420, 32), finger(1, 'up', 300, 400, 48)])).assertEqual('scroll scroll scroll scroll');
+    });
+
+    it('aStillFingerWhileThePenWritesIsAHeldFinger', 0, () => {
+      const m = new StubTouchModel();
+      expect(play(m, [pen(1, 'down', 100, 100, 0), pen(1, 'move', 120, 102, 8), finger(2, 'down', 400, 600, 20),
+        pen(1, 'move', 200, 110, 40), finger(2, 'move', 403, 602, 50), pen(1, 'up', 260, 112, 80),
+        finger(2, 'up', 403, 602, 120)]))
+        .assertEqual('drawingStroke drawingStroke heldFinger drawingStroke heldFinger drawingStroke heldFinger');
+    });
+
+    it('aFingerJustAfterThePenLiftsIsAPalm', 0, () => {
+      const m = new StubTouchModel();
+      expect(play(m, [pen(1, 'down', 100, 100, 0), pen(1, 'up', 200, 100, 100), finger(2, 'down', 300, 300, 250),
+        finger(2, 'move', 300, 200, 450), finger(2, 'up', 300, 150, 500),
+        finger(3, 'down', 300, 300, 100 + PEN_GUARD_MS + 1)]))
+        .assertEqual('drawingStroke drawingStroke palm palm palm scroll');
+    });
+
+    it('aLargeContactIsAPalmAndThePalmSizeSetsHowLarge', 0, () => {
+      const m = new StubTouchModel();
+      expect(play(m, [finger(1, 'down', 300, 500, 0, 45), finger(1, 'move', 300, 400, 16, 45),
+        finger(2, 'down', 600, 500, 20, 35), finger(1, 'up', 300, 400, 32, 45), finger(2, 'up', 600, 500, 40, 35)]))
+        .assertEqual('palm palm scroll palm scroll');
+      m.setRules(rules((r: TouchRules) => {
+        r.palmRadiusPt = palmRadiusFor('small');
+      }));
+      expect(play(m, [finger(3, 'down', 600, 500, 100, 35)])).assertEqual('palm');
+      expect(palmRadiusFor('medium')).assertEqual(40);
+      expect(palmRadiusFor('large')).assertEqual(52);
+    });
+
+    it('withFingerDrawingOneFingerDraws', 0, () => {
+      const m = new StubTouchModel();
+      m.setRules(rules((r: TouchRules) => {
+        r.fingerDrawing = true;
+      }));
+      expect(play(m, [finger(1, 'down', 300, 500, 0), finger(1, 'move', 340, 500, 16), finger(2, 'down', 600, 500, 20),
+        finger(2, 'up', 600, 500, 30), finger(1, 'up', 380, 500, 32)]))
+        .assertEqual('drawingStroke drawingStroke scroll scroll drawingStroke');
+      expect(m.heldFinger().length).assertEqual(0);
+    });
+
+    it('aHeldFingerThatMovesOrASecondFingerIsAPalm', 0, () => {
+      const m = new StubTouchModel();
+      expect(play(m, [pen(1, 'down', 100, 100, 0), finger(2, 'down', 400, 600, 10), finger(3, 'down', 500, 600, 12),
+        finger(2, 'move', 406, 606, 20)])).assertEqual('drawingStroke heldFinger palm heldFinger');
+      expect(m.heldFinger().join(',')).assertEqual('400,600');
+      expect(play(m, [finger(2, 'move', 400, 640, 30), finger(2, 'move', 400, 600, 40)])).assertEqual('palm palm');
+      expect(m.heldFinger().length).assertEqual(0);
+    });
+
+    it('aFingerOnItsOwnIsNeverAHeldFinger', 0, () => {
+      const m = new StubTouchModel();
+      expect(play(m, [finger(1, 'down', 400, 600, 0), finger(1, 'move', 401, 600, 500)])).assertEqual('scroll scroll');
+      expect(m.heldFinger().length).assertEqual(0);
+    });
+
+    it('aStillFingerRestingWhenThePenLandsBecomesTheHeldFinger', 0, () => {
+      const m = new StubTouchModel();
+      expect(play(m, [finger(1, 'down', 400, 600, 0), finger(1, 'move', 404, 603, 300), pen(2, 'down', 100, 100, 600),
+        finger(1, 'move', 405, 603, 610)])).assertEqual('scroll scroll drawingStroke heldFinger');
+      // One that already scrolled stays a scroll.
+      const n = new StubTouchModel();
+      expect(play(n, [finger(1, 'down', 400, 600, 0), finger(1, 'move', 400, 560, 50), finger(1, 'move', 400, 600, 100),
+        pen(2, 'down', 100, 100, 200), finger(1, 'move', 400, 600, 210)]))
+        .assertEqual('scroll scroll scroll drawingStroke scroll');
+    });
+
+    it('scrollingWaitsWhileThePenWritesOrAPalmRests', 0, () => {
+      const m = new StubTouchModel();
+      expect(m.scrollBlocked(0)).assertFalse();
+      play(m, [pen(1, 'down', 100, 100, 0)]);
+      expect(m.scrollBlocked(10)).assertTrue();
+      play(m, [pen(1, 'up', 100, 100, 100)]);
+      expect(m.scrollBlocked(100 + PEN_GUARD_MS - 1)).assertTrue();
+      expect(m.scrollBlocked(100 + PEN_GUARD_MS + 1)).assertFalse();
+      play(m, [finger(2, 'down', 300, 300, 1000, 50)]);
+      expect(m.scrollBlocked(1010)).assertTrue();
+      play(m, [finger(2, 'up', 300, 300, 1100, 50), finger(3, 'down', 300, 300, 1200)]);
+      expect(m.scrollBlocked(1210)).assertFalse();
+    });
+
+    it('aMouseDrawsAndLeavesFingersAlone', 0, () => {
+      const m = new StubTouchModel();
+      expect(play(m, [new Rec(1, 'mouse', 'down', 100, 100, null, 0), finger(2, 'down', 400, 600, 10),
+        new Rec(1, 'mouse', 'up', 200, 100, null, 50), finger(3, 'down', 400, 600, 60)]))
+        .assertEqual('drawingStroke scroll drawingStroke scroll');
+    });
+
+    it('twoFingersUndoAndThreeRedoButNotWhileThePenWrites', 0, () => {
+      const m = new StubTouchModel();
+      expect(m.tap(2, 1, 0, 0)).assertEqual('undo');
+      expect(m.tap(3, 1, 10, 10)).assertEqual('redo');
+      play(m, [pen(1, 'down', 100, 100, 100)]);
+      expect(m.tap(2, 1, 150, 150)).assertEqual('nothing');
+      play(m, [pen(1, 'up', 200, 100, 400)]);
+      expect(m.tap(2, 1, 400 + PEN_GUARD_MS - 1, 400 + PEN_GUARD_MS - 1)).assertEqual('nothing');
+      expect(m.tap(2, 1, 400 + PEN_GUARD_MS + 1, 400 + PEN_GUARD_MS + 1)).assertEqual('undo');
+      m.setRules(rules((r: TouchRules) => {
+        r.undoTap = false;
+      }));
+      expect(m.tap(2, 1, 5000, 5000)).assertEqual('nothing');
+    });
+
+    it('theDoubleTapTakesOneFingerOrTwoWithFingerDrawing', 0, () => {
+      const m = new StubTouchModel();
+      expect(m.tap(1, 2, 0, 0)).assertEqual('switchZoom');
+      expect(m.tap(2, 2, 0, 0)).assertEqual('nothing');
+      m.setRules(rules((r: TouchRules) => {
+        r.fingerDrawing = true;
+      }));
+      expect(m.doubleTapFingers()).assertEqual(2);
+      expect(m.tap(2, 2, 0, 0)).assertEqual('switchZoom');
+      m.setWhiteboard(true);
+      expect(m.tap(2, 2, 0, 0)).assertEqual('fitEverything');
+    });
+
+    it('aDoubleTapSwitchesBetweenPageWidthAndTheZoomBefore', 0, () => {
+      const m = new StubTouchModel();
+      expect(m.switchZoom(1, 1)).assertEqual(1);
+      expect(m.switchZoom(2.5, 1)).assertEqual(1);
+      expect(m.switchZoom(1, 1)).assertEqual(2.5);
+      expect(m.switchZoom(1.005, 1)).assertEqual(2.5);
+      // Another page size: its page width, not the old zoom.
+      expect(m.switchZoom(0.8, 0.8)).assertEqual(0.8);
+    });
+
+    it('aTapWithAPalmOrDuringAStrokeIsIgnored', 0, () => {
+      const m = new StubTouchModel();
+      play(m, [pen(1, 'down', 100, 100, 0), finger(2, 'down', 400, 600, 100), finger(3, 'down', 450, 600, 105),
+        pen(1, 'up', 200, 100, 150), finger(2, 'up', 400, 600, 500), finger(3, 'up', 450, 600, 505)]);
+      expect(m.tap(2, 1, 100, 505)).assertEqual('nothing');
+      play(m, [finger(4, 'down', 400, 600, 2000, 50), finger(5, 'down', 450, 600, 2010),
+        finger(4, 'up', 400, 600, 2100, 50), finger(5, 'up', 450, 600, 2110)]);
+      expect(m.tap(2, 1, 2000, 2110)).assertEqual('nothing');
+      play(m, [finger(7, 'down', 400, 600, 5000), finger(8, 'down', 450, 600, 5010), finger(7, 'up', 400, 600, 5100),
+        finger(8, 'up', 450, 600, 5110)]);
+      expect(m.tap(2, 1, 5000, 5110)).assertEqual('undo');
+    });
+
+    it('fingerAndPenTapsOnObjects', 0, () => {
+      const m = new StubTouchModel();
+      expect(play(m, [finger(1, 'down', 1050, 1050, 0), finger(1, 'move', 1053, 1052, 40),
+        finger(1, 'up', 1054, 1052, 90)])).assertEqual('scroll scroll objectTap');
+      // A drag on an object still scrolls; a slow press is no tap.
+      expect(play(m, [finger(2, 'down', 1050, 1050, 1000), finger(2, 'move', 1050, 1020, 1030),
+        finger(2, 'up', 1050, 1049, 1060)])).assertEqual('scroll scroll scroll');
+      expect(play(m, [finger(3, 'down', 1050, 1050, 2000), finger(3, 'up', 1050, 1050, 2600)]))
+        .assertEqual('scroll scroll');
+      // A pen tap is an object tap; a short dash is a stroke.
+      expect(play(m, [pen(4, 'down', 1050, 1050, 3000), pen(4, 'up', 1051, 1051, 3060)]))
+        .assertEqual('drawingStroke objectTap');
+      expect(play(m, [pen(5, 'down', 1050, 1100, 4000), pen(5, 'move', 1058, 1100, 4020),
+        pen(5, 'up', 1058, 1100, 4040)])).assertEqual('drawingStroke drawingStroke drawingStroke');
+      // Two fingers on an object are a gesture.
+      expect(play(m, [finger(6, 'down', 1050, 1050, 5000), finger(7, 'down', 1100, 1050, 5010),
+        finger(6, 'up', 1050, 1050, 5080), finger(7, 'up', 1100, 1050, 5090)])).assertEqual('scroll scroll scroll scroll');
+    });
+
+    it('inReadModeThePenScrollsAndTapsObjects', 0, () => {
+      const m = new StubTouchModel();
+      m.setRules(rules((r: TouchRules) => {
+        r.readMode = true;
+        r.fingerDrawing = true;
+      }));
+      expect(play(m, [pen(1, 'down', 300, 500, 0), pen(1, 'move', 300, 400, 16), pen(1, 'up', 300, 300, 32),
+        pen(2, 'down', 1050, 1050, 100), pen(2, 'up', 1050, 1050, 140), finger(3, 'down', 300, 500, 150)]))
+        .assertEqual('scroll scroll scroll scroll objectTap scroll');
+      expect(m.scrollBlocked(150)).assertFalse();
+    });
+
+    it('zoomStaysBetweenTheLimits', 0, () => {
+      const m = new StubTouchModel();
+      const notebook = m.zoomLimits(1.2, null);
+      expect(notebook.min).assertEqual(0.6);
+      expect(notebook.max).assertEqual(4.8);
+      expect(m.zoomLimits(1.2, 0.5).min).assertEqual(0.5);
+      m.setWhiteboard(true);
+      expect(m.zoomLimits(1.2, null).min).assertEqual(0.1);
+      expect(m.zoomLimits(1.2, null).max).assertEqual(8);
+    });
+
+    it('aStillFingerBecomesALongPress', 0, () => {
+      const m = new StubTouchModel();
+      play(m, [finger(1, 'down', 1050, 1050, 0), finger(1, 'move', 1053, 1051, 200)]);
+      expect(m.longPress(LONG_PRESS_MS - 1)).assertFalse();
+      expect(m.longPress(LONG_PRESS_MS + 10)).assertTrue();
+      expect(m.scrollBlocked(LONG_PRESS_MS + 20)).assertTrue();
+      expect(play(m, [finger(1, 'move', 1053, 900, 700), finger(1, 'up', 1053, 900, 720)]))
+        .assertEqual('longPress longPress');
+      // Not with two fingers, nor while the pen writes, nor in read mode.
+      const two = new StubTouchModel();
+      play(two, [finger(1, 'down', 300, 300, 0), finger(2, 'down', 400, 300, 10)]);
+      expect(two.longPress(800)).assertFalse();
+      const withPen = new StubTouchModel();
+      play(withPen, [pen(1, 'down', 100, 100, 0), finger(2, 'down', 400, 300, 10)]);
+      expect(withPen.longPress(800)).assertFalse();
+    });
+
+    it('aDrawingStrokeThatRestsBecomesAShapeAndAScrollNever', 0, () => {
+      const m = new StubTouchModel();
+      play(m, [pen(1, 'down', 100, 100, 0), pen(1, 'move', 200, 100, 100), pen(1, 'move', 201, 100, 200)]);
+      expect(m.shapeHoldIn(300)).assertEqual(300);
+      expect(m.shapeHoldIn(700)).assertEqual(0);
+      m.setRules(rules((r: TouchRules) => {
+        r.holdToShape = 'long';
+      }));
+      expect(m.shapeHoldIn(700)).assertEqual(400);
+      m.setRules(rules((r: TouchRules) => {
+        r.holdToShape = 'off';
+      }));
+      expect(m.shapeHoldIn(700)).assertEqual(-1);
+      const scroll = new StubTouchModel();
+      play(scroll, [finger(1, 'down', 300, 300, 0), finger(1, 'move', 300, 200, 100)]);
+      expect(scroll.shapeHoldIn(2000)).assertEqual(-1);
+    });
+
+    it('withoutTheNativeCoreThePageUsesTheStub', 0, () => {
+      const m = newPageTouchModel();
+      expect(play(m, [finger(1, 'down', 300, 500, 0), finger(1, 'up', 300, 400, 48)])).assertEqual('scroll scroll');
+    });
+  });
+}

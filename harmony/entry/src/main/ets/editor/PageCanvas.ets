@@ -8,7 +8,6 @@ import { pasteboard } from '@kit.BasicServicesKit';
 import {
   FillStroke,
   FingerModifiers,
-  FingerModifierTracker,
   InkPoint,
   ItemReplay,
   LiveMathLine,
@@ -17,7 +16,12 @@ import {
   PenTool,
   Rect,
   ReplaySettings,
-  StrokeView
+  StrokeView,
+  TouchMeaning,
+  TouchModel,
+  TouchPointer,
+  TouchRules,
+  TouchTapAction
 } from 'libinkstead_ohos.so';
 import {
   CanvasObject,
@@ -41,6 +45,7 @@ import { handlesOf } from '../canvas/SelectionMath';
 import { liveLayers } from '../canvas/LayerModel';
 import { ToolSettings } from '../canvas/ToolSettings';
 import { CanvasPrefs } from '../canvas/CanvasPrefs';
+import { defaultTouchRules, newPageTouchModel } from '../canvas/PageTouch';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import {
@@ -85,7 +90,6 @@ import {
   defaultFingerModifiers,
   joinNames,
   modifierFor,
-  newModifierTracker,
   noLiveMath,
   NOTHING,
   ringsPath
@@ -100,19 +104,13 @@ interface ScreenPoint {
   y: number;
 }
 
-/** PEN-04: finger touches are ignored this long after the pen lifts. */
-const PALM_GUARD_MS = 300;
 /** PEN-05: a two- or three-finger tap must land and lift within this time and move less. */
 const TAP_MAX_MS = 250;
 const TAP_MAX_MOVE_VP = 10;
 /** A finger held still this long is a long press (the audio menu, AUD-02). */
 const LONG_PRESS_MS = 500;
+/** The second tap of a double tap lands within this time of the first one lifting. */
 const DOUBLE_TAP_MS = 300;
-const MIN_ZOOM = 0.5;
-const MAX_ZOOM = 6;
-/** PAG-14: a whiteboard zooms from 5 % to 1000 % (pt to vp). */
-const BOARD_MIN_SCALE = 0.05;
-const BOARD_MAX_SCALE = 10;
 /** Space around the page at the fitted zoom. */
 const PAGE_MARGIN_VP = 16;
 /** The small card beside strokes that became a flashcard. */
@@ -253,9 +251,12 @@ export struct PageCanvas {
   private drawId: number = -1;
   private drawStartNs: number = 0;
   private penDown: boolean = false;
-  private penUpAt: number = 0;
   // M10: the held finger (PEN-31), the fill (PEN-32) and live math (AUD-21).
-  private tracker: FingerModifierTracker = newModifierTracker();
+  /** What each touch is: the core's touch model (ADR 0001, #203). */
+  private touches: TouchModel = newPageTouchModel();
+  /** The pointer of each touch that is down, and where (page pt) it landed. */
+  private pointerOf: Map<number, TouchPointer> = new Map();
+  private landedAt: Map<number, ScreenPoint> = new Map();
   private modifierFinger: number = -1;
   private fingerSettings: FingerModifiers = defaultFingerModifiers();
   private fillGapMm: number = 2;
@@ -287,8 +288,19 @@ export struct PageCanvas {
   private tapStartMs: number = 0;
   private tapMaxFingers: number = 0;
   private tapMoved: boolean = false;
-  private lastTwoTapMs: number = 0;
+  /** The last finger tap, for a double tap: its finger count, start and end (ms). */
+  private lastTapFingers: number = 0;
+  private lastTapStartMs: number = 0;
+  private lastTapEndMs: number = 0;
   private twoTapTimer: number = -1;
+  /**
+   * While fingers scroll or zoom, the dry page is a picture of itself moved and scaled, not drawn
+   * again per event (#203); it is drawn sharp when the fingers lift.
+   */
+  private gestureSnap: image.PixelMap | null = null;
+  private snapOx: number = 0;
+  private snapOy: number = 0;
+  private snapScale: number = 1;
   /** Fingers on the ruler move and turn it instead of the page (PEN-21). */
   private rulerGesture: boolean = false;
   private rulerStartX: number = 0;
@@ -346,6 +358,8 @@ export struct PageCanvas {
       clearTimeout(this.liveTimer);
     }
     this.stopTicks();
+    this.gestureSnap?.release();
+    this.gestureSnap = null;
     this.images.forEach((pm: image.PixelMap | null) => {
       if (pm !== null) {
         pm.release();
@@ -970,7 +984,10 @@ export struct PageCanvas {
       return;
     }
     const k = Math.min((this.viewW - 4 * PAGE_MARGIN_VP) / b.width, (this.viewH - 4 * PAGE_MARGIN_VP) / b.height);
-    this.viewScale = Math.max(BOARD_MIN_SCALE, Math.min(BOARD_MAX_SCALE, k));
+    // 10 % to 800 %: the core's whiteboard limits.
+    this.touches.setWhiteboard(true);
+    const limits = this.touches.zoomLimits(1, null);
+    this.viewScale = Math.max(limits.min, Math.min(limits.max, k));
     this.ox = (this.viewW - b.width * this.viewScale) / 2 - b.x * this.viewScale;
     this.oy = (this.viewH - b.height * this.viewScale) / 2 - b.y * this.viewScale;
   }
@@ -1825,6 +1842,10 @@ export struct PageCanvas {
 
   // Input
 
+  /**
+   * Every touch goes through the core's touch model first (ADR 0001, #203): it says whether the touch
+   * draws, scrolls, is a palm or the held finger, and the page acts on that.
+   */
   private handleTouch(event: TouchEvent): void {
     if (event.changedTouches.length === 0) {
       return;
@@ -1832,65 +1853,43 @@ export struct PageCanvas {
     const touch = event.changedTouches[0];
     const isPen = event.sourceTool === SourceTool.Pen;
     const isMouse = event.source === SourceType.Mouse;
+    const now = Date.now();
+    const p = this.toPage(touch.x, touch.y);
     switch (touch.type) {
-      case TouchType.Down:
+      case TouchType.Down: {
         this.onPointerDown();
         this.pasteAt = [];
-        if (!isPen && this.drawId >= 0 && this.penDown) {
-          // A finger landing while the pen writes may be the modifier (PEN-31).
-          this.modifierDown(touch);
-          break;
+        if (this.pointerOf.size === 0) {
+          // A new hand on the page: the settings as they are now (a change applies at once).
+          this.applyTouchRules();
         }
-        if (this.liveMathTap(touch.x, touch.y)) {
-          // A live math answer: its card opens or closes (AUD-21, card A1).
-          break;
-        }
-        if (isPen) {
-          if (DeviceSettings.markPenSeen() && DeviceSettings.fingerDrawing() === 'auto') {
-            this.onToast($r('app.string.toast_pen_found'));
-          }
-          // A finger resting on the page as the pen lands is the modifier (PEN-31).
-          const resting = this.fingers.size === 1 && !this.tapMoved && this.tracker.isHeld() ?
-            Array.from(this.fingers.keys())[0] : -1;
-          this.abandonFingers();
-          this.startDrawing(event, touch, true);
-          if (resting >= 0) {
-            this.modifierFinger = resting;
-          } else if (this.modifierFinger < 0) {
-            this.tracker.reset();
-          }
-          if (this.modifierFinger >= 0) {
-            this.startModifier(touch.x, touch.y);
-          }
-        } else if (isMouse) {
-          this.startDrawing(event, touch, false);
-        } else {
-          if (this.fingers.size === 0 && this.modifierFinger < 0) {
-            this.tracker.reset();
-          }
-          const p = this.toPage(touch.x, touch.y);
-          this.tracker.fingerDown(touch.id, p.x, p.y, this.radiusPt(touch), true);
-          this.fingerDown(event, touch);
-        }
+        const pointer: TouchPointer = isPen ? 'pen' : isMouse ? 'mouse' : 'finger';
+        this.pointerOf.set(touch.id, pointer);
+        this.landedAt.set(touch.id, p);
+        const meaning = this.touches.touch(touch.id, pointer, 'down', p.x, p.y, this.radiusPt(touch), now, false);
+        this.touchLanded(event, touch, meaning, isPen);
         break;
+      }
       case TouchType.Move:
-        this.trackModifier(event);
+        this.reportMoves(event, now);
         if (touch.id === this.drawId || (this.drawId >= 0 && (isPen || isMouse))) {
           this.moveDrawing(event);
         } else if (touch.id !== this.modifierFinger) {
-          this.fingerMove(event);
+          this.fingerMove(event, now);
         }
         break;
       case TouchType.Up:
+        this.touches.touch(touch.id, this.pointerOf.get(touch.id) ?? 'finger', 'up', p.x, p.y, this.radiusPt(touch),
+          now, false);
+        this.pointerOf.delete(touch.id);
+        this.landedAt.delete(touch.id);
         if (touch.id === this.drawId) {
           this.endDrawing(false);
           this.scheduleLiveMath();
         } else if (touch.id === this.modifierFinger) {
-          this.tracker.fingerUp(touch.id);
           this.endModifier();
         } else {
-          this.tracker.fingerUp(touch.id);
-          this.fingerUp(event, touch);
+          this.fingerUp(event, touch, now);
         }
         break;
       case TouchType.Cancel:
@@ -1898,16 +1897,111 @@ export struct PageCanvas {
         if (touch.id === this.drawId) {
           this.endDrawing(true);
         }
-        this.tracker.reset();
+        this.touches.reset();
+        this.pointerOf.clear();
+        this.landedAt.clear();
         this.endModifier();
         this.fingers.clear();
         this.rulerGesture = false;
+        this.endGesture();
         break;
       default:
         break;
     }
     // Toasts wait while the pen writes (design/motion.md, rule 4).
     InkPen.setDown(this.drawId >= 0);
+  }
+
+  /** What a touch that landed does, as the touch model said. */
+  private touchLanded(event: TouchEvent, touch: TouchObject, meaning: TouchMeaning, isPen: boolean): void {
+    if (meaning === 'palm') {
+      return;
+    }
+    if (meaning === 'heldFinger') {
+      // A still finger while the pen writes changes the pen's stroke (PEN-31).
+      if (this.modifierFinger < 0) {
+        this.modifierFinger = touch.id;
+        this.startModifier(touch.x, touch.y);
+      }
+      return;
+    }
+    if (this.liveMathTap(touch.x, touch.y)) {
+      // A live math answer: its card opens or closes (AUD-21, card A1).
+      return;
+    }
+    if (meaning === 'drawingStroke') {
+      if (isPen) {
+        if (DeviceSettings.markPenSeen() && DeviceSettings.fingerDrawing() === 'auto') {
+          this.onToast($r('app.string.toast_pen_found'));
+        }
+        this.abandonFingers();
+      } else if (this.fingers.size > 0 || this.drawId >= 0) {
+        // One finger draws at a time; the core already counts this one as the drawing stroke.
+        return;
+      }
+      this.startDrawing(event, touch, isPen);
+      if (isPen) {
+        this.pickUpHeldFinger();
+      }
+      return;
+    }
+    this.fingerDown(event, touch);
+  }
+
+  /** The settings the touch rules read, as they are now. */
+  private applyTouchRules(): void {
+    const rules: TouchRules = defaultTouchRules();
+    rules.fingerDrawing = DeviceSettings.fingerDraws();
+    rules.undoTap = AppSettings.twoFingerTap() !== 'none';
+    rules.redoTap = AppSettings.threeFingerTap() !== 'none';
+    rules.readMode = this.controller?.canvas.readMode === true;
+    rules.holdToShape = this.settings.holdForShape ? 'short' : 'off';
+    this.touches.setRules(rules);
+    this.touches.setWhiteboard(this.isBoard());
+  }
+
+  /** The pen landed while a finger rested still: the core made that finger the held finger. */
+  private pickUpHeldFinger(): void {
+    const held = this.touches.heldFinger();
+    if (held.length !== 2 || this.modifierFinger >= 0) {
+      return;
+    }
+    this.landedAt.forEach((at: ScreenPoint, id: number) => {
+      if (this.modifierFinger < 0 && id !== this.drawId && at.x === held[0] && at.y === held[1]) {
+        this.modifierFinger = id;
+      }
+    });
+    if (this.modifierFinger >= 0) {
+      this.fingers.delete(this.modifierFinger);
+      const s = this.toScreen(held[0], held[1]);
+      this.startModifier(s.x, s.y);
+    }
+  }
+
+  /** Every touch that moved, to the touch model; the held finger lets go past 10 pt. */
+  private reportMoves(event: TouchEvent, now: number): void {
+    for (const t of event.touches) {
+      const pointer = this.pointerOf.get(t.id);
+      if (pointer === undefined) {
+        continue;
+      }
+      const p = this.toPage(t.x, t.y);
+      const meaning = this.touches.touch(t.id, pointer, 'move', p.x, p.y, this.radiusPt(t), now, false);
+      if (meaning === 'palm' && t.id === this.modifierFinger) {
+        // It moved: the pen goes back to its own behavior, and the finger never scrolls.
+        this.input?.dropBehavior();
+        this.endModifier();
+        this.redrawWet();
+      } else if (meaning === 'palm' && this.fingers.has(t.id)) {
+        // It grew to palm size: it leaves the scroll or pinch.
+        this.fingers.delete(t.id);
+        this.beginGesture();
+      }
+    }
+  }
+
+  private toScreen(x: number, y: number): ScreenPoint {
+    return { x: x * this.viewScale + this.ox, y: y * this.viewScale + this.oy };
   }
 
   // M10: finger modifiers (PEN-31), fill within lines (PEN-32) and live math (AUD-21)
@@ -1936,31 +2030,6 @@ export struct PageCanvas {
    */
   private radiusPt(touch: TouchObject): number | null {
     return null;
-  }
-
-  private modifierDown(touch: TouchObject): void {
-    const p = this.toPage(touch.x, touch.y);
-    const v = this.tracker.fingerDown(touch.id, p.x, p.y, this.radiusPt(touch), true);
-    if (v === 'modifier' && this.modifierFinger < 0) {
-      this.modifierFinger = touch.id;
-      this.startModifier(touch.x, touch.y);
-    }
-  }
-
-  /** The held finger: past 10 pt it becomes a normal gesture and the stroke goes on as it was. */
-  private trackModifier(event: TouchEvent): void {
-    for (const t of event.touches) {
-      if (t.id === this.drawId) {
-        continue;
-      }
-      const p = this.toPage(t.x, t.y);
-      const v = this.tracker.fingerMove(t.id, p.x, p.y);
-      if (t.id === this.modifierFinger && v === 'gesture') {
-        this.input?.dropBehavior();
-        this.endModifier();
-        this.redrawWet();
-      }
-    }
   }
 
   /** The finger is held: the stroke takes the tool's second behavior, and the chip shows it. */
@@ -2322,36 +2391,39 @@ export struct PageCanvas {
     .id('liveMathCard')
   }
 
+  /** A finger that scrolls (the touch model said so): a scroll, pinch or finger tap begins. */
   private fingerDown(event: TouchEvent, touch: TouchObject): void {
     const now = Date.now();
-    // PEN-04: no finger input while the pen is down or just lifted.
-    if (this.penDown || now - this.penUpAt < PALM_GUARD_MS) {
-      return;
-    }
     const p = this.toPage(touch.x, touch.y);
     const input = this.input;
     if (this.fingers.size === 0 && this.drawId < 0 && input !== undefined && input.onRuler(p.x, p.y)) {
       this.rulerGesture = true;
     }
-    const drawsWithFinger = DeviceSettings.fingerDraws();
-    // One finger draws when finger drawing is on, or moves a lasso selection it lands on.
-    if (!this.rulerGesture && this.fingers.size === 0 && this.drawId < 0 &&
-      (drawsWithFinger || this.hitsSelection(touch.x, touch.y))) {
+    // One finger moves a lasso selection it lands on.
+    if (!this.rulerGesture && this.fingers.size === 0 && this.drawId < 0 && this.hitsSelection(touch.x, touch.y)) {
       this.startDrawing(event, touch, false);
       return;
     }
-    if (this.drawId >= 0 && !this.penDown) {
-      // A second finger joins a finger stroke: it was the start of a gesture after all.
+    const first = this.fingers.size === 0;
+    const drawingFinger = this.drawId;
+    if (drawingFinger >= 0 && !this.penDown) {
+      // A second finger joins a finger stroke: it was the start of a two-finger scroll after all.
       this.cancelPointer();
       this.redrawAll();
+      for (const t of event.touches) {
+        if (t.id === drawingFinger) {
+          this.fingers.set(t.id, { x: t.x, y: t.y });
+        }
+      }
     }
-    if (this.fingers.size === 0) {
+    if (first) {
       this.tapStartMs = now;
       this.tapMaxFingers = 0;
       this.tapMoved = false;
     }
+    // Only fingers the touch model counts as scrolling take part; palms and the held finger don't.
     for (const t of event.touches) {
-      if (t.id !== this.drawId) {
+      if (this.fingers.has(t.id)) {
         this.fingers.set(t.id, { x: t.x, y: t.y });
       }
     }
@@ -2361,6 +2433,9 @@ export struct PageCanvas {
   }
 
   private beginGesture(): void {
+    if (this.fingers.size > 0 && !this.rulerGesture) {
+      this.takeGestureSnap();
+    }
     this.gestureStart = new Map(this.fingers);
     this.gestureScale = this.viewScale;
     this.gestureOx = this.ox;
@@ -2378,8 +2453,18 @@ export struct PageCanvas {
     }
   }
 
-  private fingerMove(event: TouchEvent): void {
+  private fingerMove(event: TouchEvent, now: number): void {
     if (this.fingers.size === 0) {
+      return;
+    }
+    if (this.touches.scrollBlocked(now)) {
+      // The pen writes or just lifted, or a palm rests: the view waits, and goes on from here after.
+      for (const t of event.touches) {
+        if (this.fingers.has(t.id)) {
+          this.fingers.set(t.id, { x: t.x, y: t.y });
+        }
+      }
+      this.beginGesture();
       return;
     }
     for (const t of event.touches) {
@@ -2403,16 +2488,65 @@ export struct PageCanvas {
     }
     // Moving the page by hand ends following.
     CollabCenter.unfollow();
-    const board = this.isBoard();
-    const lo = board ? BOARD_MIN_SCALE : this.fitScale * MIN_ZOOM;
-    const hi = board ? BOARD_MAX_SCALE : this.fitScale * MAX_ZOOM;
-    const newScale = Math.max(lo, Math.min(hi, this.gestureScale * k));
+    // 50 % to 400 % of page width, 10 % to 800 % on a whiteboard: the core's limits (#203).
+    const limits = this.touches.zoomLimits(this.fitScale, null);
+    const newScale = Math.max(limits.min, Math.min(limits.max, this.gestureScale * k));
     const real = newScale / this.gestureScale;
     // Zoom around the starting midpoint, then follow the midpoint (pan).
     this.ox = mid.x - (this.gestureMid.x - this.gestureOx) * real;
     this.oy = mid.y - (this.gestureMid.y - this.gestureOy) * real;
     this.viewScale = newScale;
     this.clampView();
+    this.redrawDuringGesture();
+  }
+
+  /** A picture of the dry page for this scroll or pinch, taken once when it starts. */
+  private takeGestureSnap(): void {
+    if (this.gestureSnap !== null || !this.dryReady || this.viewW <= 0 || this.viewH <= 0) {
+      return;
+    }
+    try {
+      this.gestureSnap = this.dry.getPixelMap(0, 0, this.viewW, this.viewH);
+      this.snapOx = this.ox;
+      this.snapOy = this.oy;
+      this.snapScale = this.viewScale;
+    } catch (e) {
+      this.gestureSnap = null;
+    }
+  }
+
+  /**
+   * The view moved under the fingers: the dry page is its picture moved and scaled (one image, not
+   * every stroke again); the overlays follow. Without a picture it is drawn as usual.
+   */
+  private redrawDuringGesture(): void {
+    const snap = this.gestureSnap;
+    if (snap === null || !this.dryReady) {
+      this.redrawAll();
+      return;
+    }
+    const ctx = this.dry;
+    const k = this.viewScale / this.snapScale;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.viewW, this.viewH);
+    if (this.isBoard()) {
+      ctx.fillStyle = this.paint().page;
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+    }
+    // A point at s on the picture is at s * k + (o - o0 * k) now.
+    ctx.drawImage(snap, this.ox - this.snapOx * k, this.oy - this.snapOy * k, this.viewW * k, this.viewH * k);
+    this.redrawPeers();
+    this.redrawWet();
+  }
+
+  /** The fingers lifted: the page is drawn sharp at the new view. */
+  private endGesture(): void {
+    const snap = this.gestureSnap;
+    if (snap === null) {
+      return;
+    }
+    this.gestureSnap = null;
+    snap.release();
     this.redrawAll();
   }
 
@@ -2435,7 +2569,7 @@ export struct PageCanvas {
     this.redrawWet();
   }
 
-  private fingerUp(event: TouchEvent, touch: TouchObject): void {
+  private fingerUp(event: TouchEvent, touch: TouchObject, now: number): void {
     if (!this.fingers.has(touch.id)) {
       return;
     }
@@ -2444,54 +2578,107 @@ export struct PageCanvas {
       this.beginGesture();
       return;
     }
+    this.endGesture();
     if (this.rulerGesture) {
       this.rulerGesture = false;
       return;
     }
-    const downMs = Date.now() - this.tapStartMs;
+    const downMs = now - this.tapStartMs;
     // Settings › Gestures and keyboard › Tap timeout (flow 8): 250 ms unless changed.
     const quick = downMs <= (AppSettings.tapTimeout() || TAP_MAX_MS) && !this.tapMoved;
     if (this.tapMaxFingers === 1 && !this.tapMoved && downMs >= LONG_PRESS_MS) {
       const p = this.toPage(touch.x, touch.y);
       this.onAudioLongPress(p.x, p.y);
-    } else if (quick && this.tapMaxFingers === 1 && this.input !== undefined) {
-      const p = this.toPage(touch.x, touch.y);
-      this.input.tapReach = TAP_REACH_VP / this.viewScale;
-      this.input.fingerTap(p.x, p.y);
-    } else if (quick && this.tapMaxFingers === 2) {
-      this.twoFingerTap();
-    } else if (quick && this.tapMaxFingers === 3 && AppSettings.threeFingerTap() !== 'none') {
-      // Settings › Gestures and keyboard › Three-finger tap (flow 8).
-      this.controller?.redo();
-      this.onStateChanged();
+    } else if (quick) {
+      this.fingersTapped(this.tapMaxFingers, touch.x, touch.y, this.tapStartMs, now);
     }
   }
 
-  /** Two-finger tap undoes; a second one right after zooms back to page width (or fits a board). */
-  private twoFingerTap(): void {
-    const now = Date.now();
-    if (this.twoTapTimer >= 0 && now - this.lastTwoTapMs <= DOUBLE_TAP_MS) {
-      clearTimeout(this.twoTapTimer);
-      this.twoTapTimer = -1;
-      this.fitPage(true);
-      this.redrawAll();
+  /**
+   * A tap with fingers: the core says whether it undoes, redoes or is a double tap (PEN-05, #203).
+   * A double tap takes one finger, or two while finger drawing is on.
+   */
+  private fingersTapped(fingers: number, sx: number, sy: number, startMs: number, endMs: number): void {
+    const doubleFingers = this.touches.doubleTapFingers();
+    if (fingers === doubleFingers && this.lastTapFingers === fingers &&
+      startMs - this.lastTapEndMs <= DOUBLE_TAP_MS) {
+      if (this.twoTapTimer >= 0) {
+        clearTimeout(this.twoTapTimer);
+        this.twoTapTimer = -1;
+      }
+      this.lastTapFingers = 0;
+      this.runTap(this.touches.tap(fingers, 2, this.lastTapStartMs, endMs), sx, sy);
       return;
     }
-    this.lastTwoTapMs = now;
-    this.twoTapTimer = setTimeout(() => {
-      this.twoTapTimer = -1;
-      const c = this.controller;
-      // Settings › Gestures and keyboard › Two-finger tap (flow 8); a double tap still fits the page.
-      if (c !== undefined && c.canUndo && AppSettings.twoFingerTap() !== 'none') {
-        c.undo();
-        this.onToast($r('app.string.toast_undone'));
+    this.lastTapFingers = fingers;
+    this.lastTapStartMs = startMs;
+    this.lastTapEndMs = endMs;
+    if (fingers === 1) {
+      // A finger tap acts on what is under it at once; a second tap on an empty spot makes it a double tap.
+      const input = this.input;
+      if (input !== undefined) {
+        const p = this.toPage(sx, sy);
+        input.tapReach = TAP_REACH_VP / this.viewScale;
+        input.fingerTap(p.x, p.y);
       }
-      this.onStateChanged();
-    }, DOUBLE_TAP_MS);
+      return;
+    }
+    const single = this.touches.tap(fingers, 1, startMs, endMs);
+    if (fingers === doubleFingers) {
+      // Two fingers while finger drawing is on: wait whether a second tap makes it a double tap.
+      this.twoTapTimer = setTimeout(() => {
+        this.twoTapTimer = -1;
+        this.lastTapFingers = 0;
+        this.runTap(single, sx, sy);
+      }, DOUBLE_TAP_MS);
+      return;
+    }
+    this.runTap(single, sx, sy);
+  }
+
+  private runTap(action: TouchTapAction, sx: number, sy: number): void {
+    const c = this.controller;
+    switch (action) {
+      case 'undo':
+        if (c !== undefined && c.canUndo) {
+          c.undo();
+          this.onToast($r('app.string.toast_undone'));
+        }
+        this.onStateChanged();
+        break;
+      case 'redo':
+        c?.redo();
+        this.onStateChanged();
+        break;
+      case 'switchZoom':
+        this.switchZoomAt(sx, sy);
+        break;
+      case 'fitEverything':
+        this.fitContent();
+        this.redrawAll();
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** Page width, or back to the zoom before it, around the point tapped. */
+  private switchZoomAt(sx: number, sy: number): void {
+    if (this.fitScale <= 0) {
+      return;
+    }
+    const p = this.toPage(sx, sy);
+    const next = this.touches.switchZoom(this.viewScale, this.fitScale);
+    this.viewScale = next;
+    this.ox = sx - p.x * next;
+    this.oy = sy - p.y * next;
+    this.clampView();
+    this.redrawAll();
   }
 
   private abandonFingers(): void {
     this.fingers.clear();
+    this.endGesture();
     this.gestureStart.clear();
     this.rulerGesture = false;
   }
@@ -2580,9 +2767,6 @@ export struct PageCanvas {
       } else {
         input.up(Date.now());
       }
-    }
-    if (this.penDown) {
-      this.penUpAt = Date.now();
     }
     this.drawId = -1;
     this.penDown = false;

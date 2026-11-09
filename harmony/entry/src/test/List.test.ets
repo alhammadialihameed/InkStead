@@ -29,6 +29,7 @@ import backupFolderSyncTest from './BackupFolderSync.test';
 import historyTest from './History.test';
 import exchangeTest from './Exchange.test';
 import paperTest from './Paper.test';
+import pageTouchTest from './PageTouch.test';
 import encryptionTest from './Encryption.test';
 import biometricTest from './Biometric.test';
 import locationTest from './Location.test';
@@ -134,4 +135,5 @@ export default function testsuite() {
   inkToolsTest();
   editorExtrasTest();
   paperTest();
+  pageTouchTest();
 }
