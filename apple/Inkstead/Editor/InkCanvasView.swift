@@ -1766,7 +1766,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         updateTouchRules()
         var stroke: UITouch?
         // The pen first, so a finger in the same event lands while it writes.
-        for touch in touches.sorted(by: { $0.type == .pencil && $1.type != .pencil }) {
+        // A secondary click (right button) draws nothing (#197).
+        let secondary = event.map { !$0.buttonMask.isEmpty && $0.buttonMask != .primary } ?? false
+        for touch in touches.sorted(by: { $0.type == .pencil && $1.type != .pencil })
+        where !(touch.type == .indirectPointer && secondary) {
             let wasHeld = touchState.isHeld
             if report(touch, .down) == .drawingStroke, stroke == nil, activeTouch == nil {
                 stroke = touch
