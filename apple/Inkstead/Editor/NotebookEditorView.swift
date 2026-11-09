@@ -672,8 +672,9 @@ private struct EditorTitleBar: View {
             }
             .disabled(!model.canRedo)
             .keyboardShortcut("z", modifiers: [.command, .shift])
-            // Draw with finger, on this device, at once (#195).
-            if model.hasCanvas {
+            // Draw with finger, on this device, at once (#195). A phone's
+            // bar has no room; its switch is in Settings.
+            if model.hasCanvas, !isCompact {
                 BarButton(text: Text(canvas: "Draw with finger"), id: "editor.fingerDrawing", isOn: model.fingerDraws,
                           action: model.toggleFingerDrawing) {
                     Image(systemName: "hand.draw").font(.body.weight(.medium))
