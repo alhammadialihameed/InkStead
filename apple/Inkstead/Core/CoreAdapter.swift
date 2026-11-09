@@ -176,8 +176,26 @@ final class CoreLibraryBackend: LibraryBackend, SampleNotebookBackend {
         (try? InksteadCore.strokeOutline(style: style.core, points: points.map(\.core))) ?? []
     }
 
+    func wetStroke(style: InkStyle) -> WetInkStroke {
+        CoreWetStroke(style: style)
+    }
+
     func builtinTemplates() -> [String] {
         (try? InksteadCore.builtinTemplates()) ?? PaperTemplate.fallbackNames
+    }
+}
+
+/// The core's wet ink (#190): only the new samples cross over per event.
+final class CoreWetStroke: WetInkStroke {
+    private let stroke: WetStroke
+
+    init(style: InkStyle) {
+        stroke = WetStroke(style: style.core)
+    }
+
+    func add(_ samples: [InkSample], predicted: [InkSample]) -> WetInkUpdate {
+        let ink = stroke.add(points: samples.map(\.core), predicted: predicted.map(\.core))
+        return WetInkUpdate(restart: ink.restart, piece: ink.piece, live: ink.live)
     }
 }
 

@@ -186,7 +186,55 @@ protocol LibraryBackend: FolderBackend, SyncBackend, SyncTransportBackend, Backu
     func setPenPresets(_ presets: [InkPreset]) throws
     /// The outline polygon for a stroke in progress.
     func strokeOutline(style: InkStyle, points: [InkSample]) -> [Float]
+    /// The stroke the pen is drawing, as wet ink (#190).
+    func wetStroke(style: InkStyle) -> WetInkStroke
     func builtinTemplates() -> [String]
+}
+
+extension LibraryBackend {
+    func wetStroke(style: InkStyle) -> WetInkStroke {
+        WholeOutlineWetStroke(style: style) { [weak self] style, points in
+            self?.strokeOutline(style: style, points: points) ?? []
+        }
+    }
+}
+
+/// What changed in the wet ink since the last touch event (#190). Polygons
+/// as from `strokeOutline`, filled with the nonzero rule.
+struct WetInkUpdate: Equatable {
+    /// Drop the pieces received so far. Rare.
+    var restart = false
+    /// A new piece that no longer changes, or empty: keep it until the pen lifts.
+    var piece: [Float] = []
+    /// The rest of the stroke, replacing the previous live polygon.
+    var live: [Float] = []
+}
+
+/// The stroke the pen is drawing (#190). Each event costs the same however
+/// long the stroke is: finished pieces come once, then only the tail
+/// changes. The pieces and the live polygon overlap a little, so they are
+/// filled in one opaque color with the stroke's opacity on the group.
+protocol WetInkStroke: AnyObject {
+    /// Adds the samples since the last call; `predicted` ones are drawn this once.
+    func add(_ samples: [InkSample], predicted: [InkSample]) -> WetInkUpdate
+}
+
+/// Wet ink from the whole outline on every event: for a backend without
+/// the core's incremental outline (the stub).
+final class WholeOutlineWetStroke: WetInkStroke {
+    private let style: InkStyle
+    private let outline: (InkStyle, [InkSample]) -> [Float]
+    private var samples: [InkSample] = []
+
+    init(style: InkStyle, outline: @escaping (InkStyle, [InkSample]) -> [Float]) {
+        self.style = style
+        self.outline = outline
+    }
+
+    func add(_ samples: [InkSample], predicted: [InkSample]) -> WetInkUpdate {
+        self.samples += samples
+        return WetInkUpdate(live: outline(style, self.samples + predicted))
+    }
 }
 
 protocol NotebookBackend: AnyObject {
