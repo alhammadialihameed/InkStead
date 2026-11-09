@@ -161,6 +161,9 @@ pub enum Expr {
     Add(Box<Expr>, Box<Expr>),
     Sub(Box<Expr>, Box<Expr>),
     Mul(Box<Expr>, Box<Expr>),
+    /// A product written with a times sign (`×`, a handwritten `x`): the
+    /// same value as `Mul`, and the sign stays in LaTeX (#171).
+    Times(Box<Expr>, Box<Expr>),
     Div(Box<Expr>, Box<Expr>),
     Pow(Box<Expr>, Box<Expr>),
     Func(Func, Vec<Expr>),
@@ -275,6 +278,7 @@ impl Expr {
             Expr::Add(a, b)
             | Expr::Sub(a, b)
             | Expr::Mul(a, b)
+            | Expr::Times(a, b)
             | Expr::Div(a, b)
             | Expr::Pow(a, b) => {
                 a.collect_vars(out);
@@ -299,6 +303,7 @@ impl Expr {
             Expr::Add(a, b)
             | Expr::Sub(a, b)
             | Expr::Mul(a, b)
+            | Expr::Times(a, b)
             | Expr::Div(a, b)
             | Expr::Pow(a, b) => a.uses_trig() || b.uses_trig(),
             _ => false,
@@ -324,7 +329,9 @@ impl Expr {
             Expr::Neg(a) => -a.eval(lookup, degrees)?,
             Expr::Add(a, b) => a.eval(lookup, degrees)? + b.eval(lookup, degrees)?,
             Expr::Sub(a, b) => a.eval(lookup, degrees)? - b.eval(lookup, degrees)?,
-            Expr::Mul(a, b) => a.eval(lookup, degrees)? * b.eval(lookup, degrees)?,
+            Expr::Mul(a, b) | Expr::Times(a, b) => {
+                a.eval(lookup, degrees)? * b.eval(lookup, degrees)?
+            }
             Expr::Div(a, b) => {
                 let d = b.eval(lookup, degrees)?;
                 let n = a.eval(lookup, degrees)?;
@@ -583,7 +590,7 @@ fn var_plain(name: &str) -> String {
 fn prec(e: &Expr) -> u8 {
     match e {
         Expr::Add(..) | Expr::Sub(..) => 1,
-        Expr::Mul(..) | Expr::Div(..) => 2,
+        Expr::Mul(..) | Expr::Times(..) | Expr::Div(..) => 2,
         Expr::Neg(..) => 3,
         Expr::Pow(..) => 4,
         Expr::Num(v) if *v < 0.0 => 3,
@@ -649,6 +656,7 @@ pub fn to_latex(e: &Expr) -> String {
                 format!("{} \\cdot {}", wrap(a, 2), wrap(b, 3))
             }
         }
+        Expr::Times(a, b) => format!("{} \\times {}", wrap(a, 2), wrap(b, 3)),
         Expr::Div(a, b) => format!("\\frac{{{}}}{{{}}}", to_latex(a), to_latex(b)),
         Expr::Pow(a, b) => format!("{}^{{{}}}", wrap(a, 5), to_latex(b)),
         Expr::Func(f, args) => {
@@ -738,6 +746,7 @@ pub fn to_display(e: &Expr) -> String {
                 format!("{} × {}", wrap(a, 2), wrap(b, 3))
             }
         }
+        Expr::Times(a, b) => format!("{} × {}", wrap(a, 2), wrap(b, 3)),
         Expr::Div(a, b) => format!("{}/{}", wrap(a, 4), wrap(b, 4)),
         Expr::Pow(a, b) => {
             let exp = to_display(b);

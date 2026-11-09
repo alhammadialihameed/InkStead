@@ -116,10 +116,13 @@ struct MathSheet: View {
                 .environment(\.layoutDirection, .leftToRight)
                 .accessibilityIdentifier("math.formula")
             if let preview {
+                // At most its own size: the snapshot is drawn at the screen's
+                // scale, and stretching it to the row blurred it (#171).
                 Image(uiImage: preview)
                     .resizable()
                     .scaledToFit()
-                    .frame(maxWidth: .infinity, maxHeight: 120)
+                    .frame(maxWidth: preview.size.width, maxHeight: min(120, preview.size.height))
+                    .frame(maxWidth: .infinity)
                     .accessibilityLabel(MathL10n.tr("Formula") + ": " + formula)
             } else if latex != nil, let text = try? engine.displayText(formula, settings: settings) {
                 Text(verbatim: text)
@@ -317,7 +320,7 @@ struct MathSheet: View {
         guard !Task.isCancelled else { return }
         if output.isValid {
             preview = await RenderService.shared.mathImage(
-                html: output.markup, fontSize: 24, color: UIColor(colors.onSurface), display: true, key: key
+                html: output.markup, fontSize: 32, color: UIColor(colors.onSurface), display: true, key: key
             )
         } else {
             preview = nil

@@ -471,6 +471,9 @@ Devices:
 - [ ] Whiteboard overview on the owner's iPad (#187): in light and dark theme, and with "Pages in dark theme" on,
   the overview shows the board's page color with its ink readable; dragging the outlined view moves the board
   with the finger, and a tap jumps there
+- [ ] Formula from handwriting on the owner's iPad (#171): "a x b" with the x written apart reads as a × b, "2x + 1"
+  keeps x as the variable; the formula sheet's preview is sharp in light and dark theme (the KaTeX snapshot doesn't
+  render in the simulator, so the preview was only checked in code)
 - [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
   the card's process), and a hypium UI test of safe mode there
 - [ ] The pressure curve with a real pen, and dragging an image out of a note and the lasso between two sides with a

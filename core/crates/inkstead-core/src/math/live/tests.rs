@@ -41,7 +41,8 @@ fn declarations_formulas_and_plain_expressions() {
     assert_eq!(e.name.as_deref(), Some("e"));
     assert_eq!(e.uses, vec!["S", "n", "t_1"]);
     assert_eq!(e.filled, "e = 1600/(3 × 2²) =");
-    assert_eq!(e.latex, "e=\\frac{S}{t_{1}n^{2}}=");
+    // The written × stays a sign (#171).
+    assert_eq!(e.latex, "e=\\frac{S}{t_{1} \\times n^{2}}=");
     assert_eq!(answer(&p, 5), "32.75");
     assert_eq!(answer(&p, 7), "300");
     assert_eq!(p.line(7).unwrap().uses, vec!["ISO"]);
@@ -453,4 +454,14 @@ mod notebook {
         book.set_live_math_mode(&page, LiveMathMode::Off).unwrap();
         assert!(!editor.lock().unwrap().svg().contains("<text"));
     }
+}
+
+/// #171: on a page that declares x, "a x b" multiplies by x; elsewhere a
+/// spaced x between two numbers is the times sign.
+#[test]
+fn a_declared_x_stays_the_variable() {
+    let p = page(&["x = 2", "a = 3", "b = 5", "a x b ="]);
+    assert_eq!(answer(&p, 3), "30");
+    let q = page(&["3 x 4 ="]);
+    assert_eq!(answer(&q, 0), "12");
 }
