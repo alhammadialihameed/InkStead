@@ -598,77 +598,104 @@ impl PageEditor {
         self.index_envelope()
     }
 
-    /// A small SVG of where things are (PAG-11 minimap): the cells of a
-    /// 64 by 64 grid over the content that hold ink or an object, and
-    /// frames as outlines. A stroke marks every cell its line passes
-    /// through and an object every cell of its box, so a long stroke shows
-    /// as a line and a large picture as a block, not as one dot.
+    /// A small SVG picture of the whole board (PAG-13 minimap, #187): the
+    /// ink of the visible layers along its lines in its own colors, at
+    /// least 1 % of the board wide so it shows at the minimap's size;
+    /// objects as soft boxes and frames as outlines. The view box is the
+    /// content box moved to 0, 0. There is no background: the app paints
+    /// the page color it uses for the canvas, in either theme.
     pub fn minimap_svg(&self) -> String {
+        use std::fmt::Write as _;
         let Some(b) = self.content_bounds() else {
             return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"></svg>\n".into();
         };
         let (w, h) = ((b[2] - b[0]).max(1.0), (b[3] - b[1]).max(1.0));
-        let n = 64usize;
-        let cell = w.max(h) / n as f64;
-        let mut occupied: HashSet<(usize, usize)> = HashSet::new();
-        let mut frames = String::new();
-        let at = |v: f64, lo: f64| (((v - lo) / cell).max(0.0) as usize).min(n - 1);
-        // Every cell of a box.
-        let mark_box = |occupied: &mut HashSet<(usize, usize)>, bb: [f64; 4]| {
-            for i in at(bb[0], b[0])..=at(bb[2], b[0]) {
-                for j in at(bb[1], b[1])..=at(bb[3], b[1]) {
-                    occupied.insert((i, j));
-                }
-            }
+        let min_width = w.max(h) / 100.0;
+        // Points closer than this are one point at the minimap's size.
+        let step = min_width / 2.0;
+        let shown = |layer: &str| {
+            let id =
+                crate::ids::LayerId::parse(layer).unwrap_or_else(|_| crate::ids::LayerId::main());
+            let l = self.layer_state(&id);
+            l.visible && !l.deleted
         };
-        for e in self.entries.values() {
-            let pts = &e.centerline;
-            if pts.len() < 2 {
-                mark_box(&mut occupied, e.view.bbox);
-                continue;
+        let mut out =
+            format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {w:.1} {h:.1}\">");
+        let mut entries: Vec<_> = self
+            .entries
+            .values()
+            .filter(|e| shown(e.stroke.layer.as_str()))
+            .collect();
+        entries.sort_by(|a, b| {
+            (a.stroke.z.as_str(), a.stroke.id.as_str())
+                .cmp(&(b.stroke.z.as_str(), b.stroke.id.as_str()))
+        });
+        let mut objects: Vec<_> = self
+            .objects
+            .values()
+            .filter(|o| shown(&o.view.layer))
+            .collect();
+        objects.sort_by(|a, b| {
+            (a.view.z.as_str(), a.view.id.as_str()).cmp(&(b.view.z.as_str(), b.view.id.as_str()))
+        });
+        for o in &objects {
+            let v = &o.view;
+            let bb = super::view_bbox(v);
+            let (x, y, bw, bh) = (bb[0] - b[0], bb[1] - b[1], bb[2] - bb[0], bb[3] - bb[1]);
+            if v.kind == ObjectKind::Frame {
+                let _ = write!(
+                    out,
+                    "<rect x=\"{x:.1}\" y=\"{y:.1}\" width=\"{bw:.1}\" height=\"{bh:.1}\" fill=\"none\" stroke=\"#6B6B6B\" stroke-width=\"{min_width:.1}\"/>"
+                );
+            } else {
+                let _ = write!(
+                    out,
+                    "<rect x=\"{x:.1}\" y=\"{y:.1}\" width=\"{bw:.1}\" height=\"{bh:.1}\" fill=\"#8A8A8A\" fill-opacity=\"0.35\"/>"
+                );
             }
-            // Walk each segment in steps under half a cell.
-            for seg in pts.windows(2) {
-                let ((x0, y0), (x1, y1)) = (seg[0], seg[1]);
-                let len = ((x1 - x0).powi(2) + (y1 - y0).powi(2)).sqrt();
-                let steps = ((len / (cell * 0.5)).ceil() as usize).clamp(1, 4 * n);
-                for k in 0..=steps {
-                    let t = k as f64 / steps as f64;
-                    occupied.insert((at(x0 + (x1 - x0) * t, b[0]), at(y0 + (y1 - y0) * t, b[1])));
+        }
+        for e in entries {
+            let pts = &e.centerline;
+            let Some(&first) = pts.first() else { continue };
+            let color = e.stroke.style.color.as_str().get(..7).unwrap_or("#000000");
+            let opacity = e.view.opacity
+                * e.stroke
+                    .style
+                    .color
+                    .as_str()
+                    .get(7..9)
+                    .and_then(|a| u8::from_str_radix(a, 16).ok())
+                    .map_or(1.0, |a| f64::from(a) / 255.0);
+            let width = (e.half_width * 2.0).max(min_width);
+            let mut kept = vec![first];
+            for &p in &pts[1..] {
+                let last = kept[kept.len() - 1];
+                if (p.0 - last.0).hypot(p.1 - last.1) >= step {
+                    kept.push(p);
                 }
             }
-        }
-        for o in self.objects.values() {
-            if o.view.kind == ObjectKind::Frame {
-                frames.push_str(&format!(
-                    "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"none\" stroke=\"#6B6B6B\" stroke-width=\"{:.1}\"/>",
-                    o.view.x - b[0],
-                    o.view.y - b[1],
-                    o.view.w,
-                    o.view.h.max(0.0),
-                    cell * 0.3
-                ));
-            } else {
-                mark_box(&mut occupied, super::view_bbox(&o.view));
+            if let Some(&end) = pts.last()
+                && kept.len() > 1
+                && kept[kept.len() - 1] != end
+            {
+                kept.push(end);
             }
+            if kept.len() == 1 {
+                // A dot.
+                kept.push(first);
+            }
+            let mut points = String::new();
+            for p in kept {
+                let _ = write!(points, "{:.1},{:.1} ", p.0 - b[0], p.1 - b[1]);
+            }
+            let _ = write!(
+                out,
+                "<polyline points=\"{}\" fill=\"none\" stroke=\"{color}\" stroke-opacity=\"{opacity:.2}\" stroke-width=\"{width:.1}\"/>",
+                points.trim_end()
+            );
         }
-        let mut cells: Vec<(usize, usize)> = occupied.into_iter().collect();
-        cells.sort();
-        let mut d = String::new();
-        for (i, j) in cells {
-            d.push_str(&format!(
-                "M{:.1} {:.1}h{:.1}v{:.1}h-{:.1}Z",
-                i as f64 * cell,
-                j as f64 * cell,
-                cell,
-                cell,
-                cell
-            ));
-        }
-        format!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {:.1} {:.1}\"><path fill=\"#1A1A1A\" fill-opacity=\"0.6\" d=\"{d}\"/>{frames}</svg>\n",
-            w, h
-        )
+        out.push_str("</svg>\n");
+        out
     }
 
     fn index_envelope(&self) -> Option<[f64; 4]> {
@@ -799,35 +826,79 @@ mod tests {
         let b = ed.content_bounds().unwrap();
         assert!(b[0] < 1.0 && b[2] >= 600.0 && b[3] >= 580.0);
         let svg = ed.minimap_svg();
-        assert!(svg.contains("<rect") && svg.contains("<path"));
+        assert!(svg.contains("<rect") && svg.contains("<polyline"));
     }
 
-    /// The number of filled cells in a minimap.
-    fn minimap_cells(svg: &str) -> usize {
-        svg.matches('M').count()
+    /// The `stroke-width` values in a minimap.
+    fn widths(svg: &str) -> Vec<f64> {
+        svg.split("stroke-width=\"")
+            .skip(1)
+            .filter_map(|r| r.split('"').next()?.parse().ok())
+            .collect()
     }
 
     #[test]
-    fn minimap_draws_large_items_across_their_cells() {
+    fn the_minimap_is_a_picture_of_the_ink() {
+        // #187: the ink in its own colors (not grey blocks that vanish on a
+        // dark panel), thick enough to see at the minimap's size; objects
+        // as soft boxes; frames as outlines. No background: the app paints
+        // the page color it uses for the canvas.
         let (_dir, mut ed) = editor();
-        // A stroke across the whole board, and a dot in a corner to fix
-        // the bounds.
+        let blue = crate::ink::StrokeStyle::for_pen(
+            crate::ink::Tool::Ballpoint,
+            crate::ink::Color::rgba(0x1F, 0x5F, 0xBF, 255),
+            1.0,
+        );
         let long: Vec<InkPoint> = (0..=100)
-            .map(|i| InkPoint::new(f64::from(i) * 10.0, 0.0, i as u32 * 4).with_pressure(0.5))
+            .map(|i| InkPoint::new(f64::from(i) * 100.0, 0.0, i as u32 * 4).with_pressure(0.5))
             .collect();
-        ed.add_stroke(pen(), long).unwrap();
-        ed.add_stroke(pen(), horizontal(1000.0)).unwrap();
-        let svg = ed.minimap_svg();
-        // The long stroke covers a whole row of the 64 cells, not just the
-        // cell at its centre.
-        assert!(minimap_cells(&svg) >= 64, "{svg}");
-        // A big image fills its box: a quarter of the board is about 32 by
-        // 32 cells.
-        let (_dir2, mut ed2) = editor();
-        ed2.add_stroke(pen(), horizontal(1000.0)).unwrap();
-        ed2.add_object(r#"{"type":"image","src":"assets/x.png","x":0,"y":0,"w":500,"h":500}"#)
+        ed.add_stroke(blue, long).unwrap();
+        ed.add_stroke(pen(), horizontal(8000.0)).unwrap();
+        ed.add_object(r#"{"type":"image","src":"assets/x.png","x":0,"y":2000,"w":2500,"h":2500}"#)
             .unwrap();
-        let svg = ed2.minimap_svg();
-        assert!(minimap_cells(&svg) > 900, "{}", minimap_cells(&svg));
+        ed.add_object(r#"{"type":"frame","x":5000,"y":3000,"w":2000,"h":2000,"title":"A"}"#)
+            .unwrap();
+        let svg = ed.minimap_svg();
+        assert!(svg.contains("stroke=\"#1F5FBF\""), "{svg}");
+        assert!(svg.contains("stroke=\"#000000\""), "{svg}");
+        assert!(!svg.contains("#1A1A1A"), "{svg}");
+        // 10,000 pt wide: a 1 pt line would be a hundredth of a pixel in a
+        // 180 pt panel; it is drawn at least 1 % of the board wide.
+        let b = ed.content_bounds().unwrap();
+        let side = (b[2] - b[0]).max(b[3] - b[1]);
+        assert!(
+            widths(&svg).iter().all(|w| *w >= side / 100.0 - 0.05),
+            "{:?}",
+            widths(&svg)
+        );
+        // The long stroke is one line across, not a dot.
+        assert!(svg.contains("<polyline"), "{svg}");
+        // The image is a box of its size, the frame an outline.
+        assert!(svg.contains("width=\"2500.0\" height=\"2500.0\""), "{svg}");
+        assert!(svg.contains("fill=\"none\""), "{svg}");
+        // The view box is the content box, from 0.
+        assert!(
+            svg.contains(&format!(
+                "viewBox=\"0 0 {:.1} {:.1}\"",
+                b[2] - b[0],
+                b[3] - b[1]
+            )),
+            "{svg}"
+        );
+    }
+
+    #[test]
+    fn the_minimap_stays_small() {
+        let (_dir, mut ed) = editor();
+        // A long wobbly stroke keeps only the points that matter at this size.
+        let wobble: Vec<InkPoint> = (0..=5000)
+            .map(|i| {
+                InkPoint::new(f64::from(i), (f64::from(i) * 0.3).sin() * 2.0, i as u32)
+                    .with_pressure(0.5)
+            })
+            .collect();
+        ed.add_stroke(pen(), wobble).unwrap();
+        let svg = ed.minimap_svg();
+        assert!(svg.len() < 20_000, "{}", svg.len());
     }
 }

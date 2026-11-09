@@ -468,6 +468,9 @@ Devices:
 - [ ] Tape with a real pen and a finger (#169): a strip over handwriting and over typed text hides both, on a new
   notebook and on a welcome notebook made by beta build 2; a tap opens it, a second tap closes it, and it is closed
   again after reopening the notebook (iPad, Android, HarmonyOS)
+- [ ] Whiteboard overview on the owner's iPad (#187): in light and dark theme, and with "Pages in dark theme" on,
+  the overview shows the board's page color with its ink readable; dragging the outlined view moves the board
+  with the finger, and a tap jumps there
 - [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
   the card's process), and a hypium UI test of safe mode there
 - [ ] The pressure curve with a real pen, and dragging an image out of a note and the lasso between two sides with a
