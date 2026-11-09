@@ -67,6 +67,12 @@ protocol InkCanvasDelegate: AnyObject {
     func canvasMenu(_ action: CanvasMenuAction, at point: CGPoint)
     func canvasSnapRulerAngle(_ degrees: CGFloat) -> CGFloat
     func canvasRulerMoved(_ pose: InkRulerPose)
+    /// The ruler's body in page points, from the core: the edges strokes snap to (#168).
+    func canvasRulerOutline(_ pose: InkRulerPose) -> [CGPoint]
+    /// The pose turned to `degrees` around the middle of the tool.
+    func canvasTurnRuler(_ pose: InkRulerPose, to degrees: CGFloat) -> InkRulerPose
+    /// The ruled centerline of the stroke drawn so far; empty when it is not along an edge.
+    func canvasRulerStroke(_ points: [CGPoint], along pose: InkRulerPose) -> [CGPoint]
     func canvasViewportChanged(_ rect: CGRect)
     func canvasTextEdited(_ id: String, cell: String?, range: NSRange, text: String)
     func canvasTextEditingEnded(_ id: String, cell: String?)
@@ -107,6 +113,14 @@ extension InkCanvasDelegate {
         WholeOutlineWetStroke(style: style) { [weak self] style, points in
             self?.canvasOutline(style: style, points: points) ?? []
         }
+    }
+
+    func canvasRulerOutline(_ pose: InkRulerPose) -> [CGPoint] { StubCanvasMath.rulerOutline(pose) }
+    func canvasTurnRuler(_ pose: InkRulerPose, to degrees: CGFloat) -> InkRulerPose {
+        StubCanvasMath.rulerTurned(pose, to: Float(degrees))
+    }
+    func canvasRulerStroke(_ points: [CGPoint], along pose: InkRulerPose) -> [CGPoint] {
+        StubCanvasMath.ruledLine(points, along: pose)
     }
 
     var canvasAudioTaps: Bool { false }
@@ -266,7 +280,6 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     private let rulerRotate = UIRotationGestureRecognizer()
     private let oneFingerDoubleTap = TimedTapGestureRecognizer()
     private let twoFingerDoubleTap = TimedTapGestureRecognizer()
-    private var rulerStart: InkRulerPose?
     private var rulerAngleStart: CGFloat = 0
     private var lastSnappedAngle: CGFloat?
     private lazy var rulerFeedback = UICanvasFeedbackGenerator(view: self)
@@ -816,16 +829,15 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     @objc private func moveRuler(_ pan: UIPanGestureRecognizer) {
         guard var pose = delegate?.rulerPose else { return }
         switch pan.state {
-        case .began:
-            rulerStart = pose
         case .changed:
-            guard let start = rulerStart else { return }
+            // Step by step: turning (around the middle) moves the pose too.
             let t = pan.translation(in: pageView)
-            pose.x = start.x + Float(t.x)
-            pose.y = start.y + Float(t.y)
+            pan.setTranslation(.zero, in: pageView)
+            pose.x += Float(t.x)
+            pose.y += Float(t.y)
             delegate?.canvasRulerMoved(pose)
         default:
-            rulerStart = nil
+            break
         }
     }
 
@@ -847,7 +859,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             } else {
                 lastSnappedAngle = nil
             }
-            pose.angleDeg = Float(snapped)
+            pose = delegate.canvasTurnRuler(pose, to: snapped)
             delegate.canvasRulerMoved(pose)
         default:
             break
@@ -926,6 +938,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private var wetMirror: InkMirror?
     /// Samples given to `wetStroke` so far.
     private var wetSent = 0
+    /// The stroke has followed the ruler: one haptic tick per stroke.
+    private var wasRuled = false
     /// Samples drawn into the eraser's trail so far.
     private var trailSent = 0
     private let previewLayer = CAShapeLayer()
@@ -2698,6 +2712,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private func clearWetInk() {
         wetStroke = nil
         wetSent = 0
+        wasRuled = false
         wetInk.clear()
         wetMirrorInk.clear()
     }
@@ -2738,10 +2753,21 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         wetInk.apply(update)
         wetMirrorInk.apply(update)
         var ruled: [InkSample]?
-        if let pose = delegate.rulerPose, let first = samples.first, let last = guess.last ?? samples.last {
-            // Near the ruler the line follows its edge (PEN-21).
-            ruled = StubCanvasMath.ruled([first, last], along: pose)
-            if ruled != nil, samples.count == 2 { canvas?.rulerSnapped(at: location) }
+        if let pose = delegate.rulerPose, let first = samples.first {
+            // Near the ruler the line follows its edge (PEN-21), by the core's
+            // rule, so it ends where the commit puts it.
+            let line = delegate.canvasRulerStroke((samples + guess).map(\.point), along: pose)
+            if line.count >= 2 {
+                ruled = line.map { p in
+                    var sample = first
+                    sample.x = Float(p.x)
+                    sample.y = Float(p.y)
+                    return sample
+                }
+                // One tick per stroke, the first time it follows the ruler.
+                if !wasRuled { canvas?.rulerSnapped(at: location) }
+                wasRuled = true
+            }
         }
         let path = ruled.map { delegate.canvasOutline(style: strokeStyle, points: $0) }.flatMap { $0.count >= 6 ? InkGeometry.path(outline: $0) : nil }
         for layer in [wetInk, wetMirrorInk] {
@@ -3020,29 +3046,19 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     // MARK: Ruler and mirror
 
-    private static let rulerLength: CGFloat = 640
-    private static let rulerThickness: CGFloat = 64
+    /// The tool's body in page points, as the core gives it (#168): the
+    /// edges on screen are the edges strokes snap to.
+    private func rulerOutline(_ pose: InkRulerPose) -> [CGPoint] {
+        delegate?.canvasRulerOutline(pose) ?? []
+    }
 
-    /// The ruler body as a polygon in page points: its edge runs through the
-    /// pose point at the pose angle, the body lies below the edge.
     private func rulerShape(_ pose: InkRulerPose) -> CGPath {
-        let t = CGAffineTransform(translationX: CGFloat(pose.x), y: CGFloat(pose.y))
-            .rotated(by: CGFloat(pose.angleDeg) * .pi / 180)
         let path = CGMutablePath()
-        switch pose.kind {
-        case "protractor":
-            let r = Self.rulerLength / 3
-            path.move(to: CGPoint(x: -r, y: 0))
-            path.addArc(center: .zero, radius: r, startAngle: .pi, endAngle: 0, clockwise: false)
-            path.closeSubpath()
-        case "setsquare":
-            let side = Self.rulerLength / 2
-            path.addLines(between: [CGPoint(x: -side / 2, y: 0), CGPoint(x: side / 2, y: 0), CGPoint(x: -side / 2, y: side)])
-            path.closeSubpath()
-        default:
-            path.addRect(CGRect(x: -Self.rulerLength / 2, y: 0, width: Self.rulerLength, height: Self.rulerThickness))
-        }
-        return path.copy(using: [t]) ?? path
+        let body = rulerOutline(pose)
+        guard body.count >= 3 else { return path }
+        path.addLines(between: body)
+        path.closeSubpath()
+        return path
     }
 
     func rulerContains(_ point: CGPoint) -> Bool {
@@ -3066,10 +3082,14 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             .rotated(by: CGFloat(pose.angleDeg) * .pi / 180)
         let ticks = CGMutablePath()
         rulerTicksLayer.sublayers?.forEach { $0.removeFromSuperlayer() }
+        // In the tool's own frame: the measuring edge runs from the pose
+        // along x, the body lies at positive y.
+        let body = rulerOutline(pose)
+        let edge = body.count >= 2 ? hypot(body[1].x - body[0].x, body[1].y - body[0].y) : 0
         if pose.kind == "protractor" {
-            let r = Self.rulerLength / 3
+            let r = edge / 2
             for degree in stride(from: 0, through: 180, by: 5) {
-                let a = CGFloat(degree) * .pi / 180 + .pi
+                let a = .pi - CGFloat(degree) * .pi / 180
                 let long: CGFloat = degree % 10 == 0 ? 12 : 6
                 ticks.move(to: CGPoint(x: cos(a) * r, y: sin(a) * r))
                 ticks.addLine(to: CGPoint(x: cos(a) * (r - long), y: sin(a) * (r - long)))
@@ -3079,15 +3099,14 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 }
             }
         } else {
-            // A tick per millimetre (or sixteenth of an inch), a number per centimetre (or inch).
+            // A tick per millimetre (or sixteenth of an inch), a number per centimetre (or inch),
+            // from the zero mark at the pose.
             let imperial = settings.rulerImperial
             let unit: CGFloat = imperial ? 72 / 16 : CGFloat(Units.pointsPerMM)
             let perLabel = imperial ? 16 : 10
-            let length = pose.kind == "setsquare" ? Self.rulerLength / 2 : Self.rulerLength
-            let count = Int(length / unit)
-            let startX = -length / 2
-            for i in 0...count {
-                let x = startX + CGFloat(i) * unit
+            let count = Int(edge / unit + 0.001)
+            for i in 0...max(count, 0) {
+                let x = CGFloat(i) * unit
                 let long: CGFloat = i % perLabel == 0 ? 14 : (i % (perLabel / 2) == 0 ? 9 : 5)
                 ticks.move(to: CGPoint(x: x, y: 0))
                 ticks.addLine(to: CGPoint(x: x, y: long))
@@ -3101,7 +3120,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             // The angle of the ruler, at its middle.
             var shown = Double(pose.angleDeg).truncatingRemainder(dividingBy: 360)
             if shown < 0 { shown += 360 }
-            addRulerLabel(RulerLabels.decimal(shown, eastern: settings.easternDigits) + "°", at: CGPoint(x: 0, y: 44), transform: t, bold: true)
+            addRulerLabel(RulerLabels.decimal(shown, eastern: settings.easternDigits) + "°", at: CGPoint(x: edge / 2, y: 44), transform: t, bold: true)
         }
         rulerTicksLayer.path = ticks.copy(using: [t])
     }

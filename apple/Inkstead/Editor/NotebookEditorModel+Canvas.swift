@@ -1239,9 +1239,20 @@ extension NotebookEditorModel {
                 var pose = pose
                 pose.kind = kind
                 return pose
-            } ?? InkRulerPose(kind: kind, x: Float(center.x), y: Float(center.y), angleDeg: 0, scale: Float(CanvasSettings.shared.rulerScale))
+            } ?? centred(InkRulerPose(kind: kind, x: Float(center.x), y: Float(center.y), angleDeg: 0, scale: Float(CanvasSettings.shared.rulerScale)), at: center)
         }
         canvas?.rulerChanged()
+    }
+
+    /// The pose moved so the middle of the tool is at `center`.
+    private func centred(_ pose: InkRulerPose, at center: CGPoint) -> InkRulerPose {
+        let body = canvasRulerOutline(pose)
+        guard !body.isEmpty else { return pose }
+        let n = CGFloat(body.count)
+        var out = pose
+        out.x += Float(center.x - body.map(\.x).reduce(0, +) / n)
+        out.y += Float(center.y - body.map(\.y).reduce(0, +) / n)
+        return out
     }
 
     func moveRuler(_ pose: InkRulerPose) {
@@ -1514,6 +1525,18 @@ extension NotebookEditorModel {
 
     func canvasRulerMoved(_ pose: InkRulerPose) {
         moveRuler(pose)
+    }
+
+    func canvasRulerOutline(_ pose: InkRulerPose) -> [CGPoint] {
+        libraryCanvas?.rulerOutline(pose) ?? StubCanvasMath.rulerOutline(pose)
+    }
+
+    func canvasTurnRuler(_ pose: InkRulerPose, to degrees: CGFloat) -> InkRulerPose {
+        libraryCanvas?.rulerTurned(pose, to: Float(degrees)) ?? StubCanvasMath.rulerTurned(pose, to: Float(degrees))
+    }
+
+    func canvasRulerStroke(_ points: [CGPoint], along pose: InkRulerPose) -> [CGPoint] {
+        libraryCanvas?.rulerStroke(points, along: pose) ?? StubCanvasMath.ruledLine(points, along: pose)
     }
 
     func canvasViewportChanged(_ rect: CGRect) {

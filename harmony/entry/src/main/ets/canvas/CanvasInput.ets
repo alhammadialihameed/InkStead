@@ -10,7 +10,7 @@ import {
   snapStraight,
   STRAIGHT_LINE
 } from '../editor/InkTools';
-import { adjustShape, panelShape, recognizeShape } from './CanvasBridge';
+import { adjustShape, panelShape, recognizeShape, rulerOutline, rulerStroke } from './CanvasBridge';
 import {
   CanvasObject,
   CanvasTool,
@@ -47,7 +47,7 @@ import {
 } from './SelectionMath';
 import { isLineShape, shapeDragRect } from './ShapeCatalog';
 import { ALL_PENS, ToolSettings } from './ToolSettings';
-import { alongRuler, LaserTrail, mirrorPoints, rulerCorners, spaceDelta, TapeState } from './ToolsMath';
+import { LaserTrail, mirrorPoints, spaceDelta, TapeState } from './ToolsMath';
 
 // The drawing pointer of the canvas as a state machine without UI: what a pen (or mouse, or a
 // drawing finger) does with each tool, from pen-down to pen-up. PageCanvas turns touch events
@@ -736,7 +736,7 @@ export class CanvasInput {
     }
     const ruler = this.settings.ruler;
     if (ruler !== undefined && this.points.length > 1) {
-      const ruled = alongRuler(this.points, ruler);
+      const ruled = rulerStroke(this.points, ruler);
       if (ruled.length > 0) {
         return ruled;
       }
@@ -772,7 +772,7 @@ export class CanvasInput {
     if (ruler === undefined) {
       return false;
     }
-    return pointInPoly(rulerCorners(ruler), x, y);
+    return pointInPoly(rulerOutline(ruler), x, y);
   }
 
   // Internals

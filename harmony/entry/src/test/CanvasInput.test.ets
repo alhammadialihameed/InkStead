@@ -288,15 +288,20 @@ export default function canvasInputTest() {
       const settings = new ToolSettings();
       settings.ruler = { kind: 'ruler', x: 300, y: 300, angleDeg: 0, scale: 1 };
       const input = new CanvasInput(host, settings);
-      const edgeY = 300 + 20 * MM_PT;
-      input.down(pt(200, edgeY + 3, 0), 1000);
-      input.move(pt(260, edgeY + 5, 10), 1010);
-      input.move(pt(320, edgeY + 2, 20), 1020);
+      // Along the ruler's far edge, 4 cm below the measuring edge (#168).
+      const edgeY = 300 + 40 * MM_PT;
+      input.down(pt(320, edgeY + 3, 0), 1000);
+      input.move(pt(380, edgeY + 5, 10), 1010);
+      input.move(pt(440, edgeY + 2, 20), 1020);
       const live = input.livePoints();
       expect(live[0].y).assertClose(edgeY, 1e-6);
-      expect(live[live.length - 1].x).assertClose(320, 1e-6);
+      expect(live[live.length - 1].x).assertClose(440, 1e-6);
       expect(alongRuler(live, settings.ruler).length).assertLarger(0);
-      expect(input.onRuler(300, 300)).assertTrue();
+      // Past the end of the ruler, on the line through its edge: drawn as is.
+      expect(alongRuler([pt(100, edgeY + 2, 0), pt(160, edgeY + 3, 10), pt(220, edgeY + 2, 20)],
+        settings.ruler).length).assertEqual(0);
+      expect(input.onRuler(400, 300 + 20 * MM_PT)).assertTrue();
+      expect(input.onRuler(400, 300 - 20 * MM_PT)).assertFalse();
       input.up(1030);
       settings.ruler = undefined;
       settings.mirror = { kind: 'vertical', x: 300, y: 0, angleDeg: 0 };
