@@ -1017,6 +1017,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         let press = UILongPressGestureRecognizer(target: self, action: #selector(fingerPressed(_:)))
         press.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
         press.cancelsTouchesInView = false
+        // Just past the core's half second, so the core agrees when it fires (#194).
+        press.minimumPressDuration = 0.55
         addGestureRecognizer(press)
 
         // A container: the page itself, then its text boxes and images (UI-20 item 8).
