@@ -69,17 +69,18 @@ class RenderStroke(val view: StrokeView, val path: Path, val argb: Int, val high
 /**
  * The page's template, art and ink recorded once (page coordinates) and drawn again for every
  * frame that only scrolls or zooms (#202). Shared by the snapshots that differ only in their
- * transform; [scale] is the zoom it was recorded at (hairlines and handles follow it).
+ * transform; [scale] is the zoom it is recorded at (hairlines and handles follow it).
  */
 class DryContent(val scale: Float) {
-    /** Recorded on the render thread at the first frame that draws it. */
+    /** Recorded by the first frame that draws it (the render thread, or the main thread without the front buffer). */
     @Volatile internal var node: RenderNode? = null
 }
 
 /**
- * Everything the dry layer needs for one frame. Immutable once built, so the render thread can
- * read it while the main thread prepares the next one. A scroll or zoom makes a [copy] with a
- * new [transform] that keeps [content].
+ * Everything the dry layer needs for one frame. Built once and not changed after, so the render
+ * thread can read it while the main thread prepares the next one; only [content]'s recording is
+ * filled in when it is first drawn. A scroll or zoom makes a [copy] with a new [transform] that
+ * keeps [content].
  */
 data class DrySnapshot(
     val transform: ViewTransform,
@@ -213,20 +214,30 @@ object SceneRenderer {
         // zooms; drawn directly while it changes under the pen (erasing, dragging, replay).
         val recordable = canvas.isHardwareAccelerated && s.eraseTrail == null && s.movingIds.isEmpty() && s.replay == null
         if (recordable) {
+            // The recording covers the page, or the whole board (around the origin): text is
+            // laid out only within the clip it is recorded with.
+            val board = cv != null && cv.whiteboard
+            val reach = if (board) BOARD_REACH else 0
             val node = s.content.node ?: RenderNode("page").also { node ->
-                node.setPosition(0, 0, 1, 1)
+                val w = if (board) 2 * BOARD_REACH else kotlin.math.ceil(s.pageWidth).toInt() + 1
+                val h = if (board) 2 * BOARD_REACH else kotlin.math.ceil(s.pageHeight).toInt() + 1
+                node.setPosition(0, 0, w, h)
                 node.clipToBounds = false
                 val recording = node.beginRecording()
                 try {
-                    drawContent(recording, s, p)
+                    recording.translate(reach.toFloat(), reach.toFloat())
+                    drawContent(recording, s, p, s.content.scale)
                 } finally {
                     node.endRecording()
                 }
                 s.content.node = node
             }
+            canvas.save()
+            canvas.translate(-reach.toFloat(), -reach.toFloat())
             canvas.drawRenderNode(node)
+            canvas.restore()
         } else {
-            drawContent(canvas, s, p)
+            drawContent(canvas, s, p, s.transform.scale)
         }
         val movingMatrix = if (s.movingIds.isNotEmpty()) s.moving.toMatrix() else null
 
@@ -264,7 +275,7 @@ object SceneRenderer {
     }
 
     /** The template, art and ink, in page coordinates. */
-    private fun drawContent(canvas: Canvas, s: DrySnapshot, p: Paints) {
+    private fun drawContent(canvas: Canvas, s: DrySnapshot, p: Paints, scale: Float) {
         val cv = s.canvas
         if (cv == null || !cv.whiteboard) drawPattern(canvas, s.pattern, s.colors.templateLine, p)
         cv?.art?.let { CanvasPainter.drawArt(canvas, it) }
@@ -274,7 +285,7 @@ object SceneRenderer {
         val movingMatrix = if (s.movingIds.isNotEmpty()) s.moving.toMatrix() else null
         if (cv != null) {
             for (l in cv.layers) {
-                CanvasPainter.drawLayer(canvas, l, cv, s.transform.scale, s.density, s.hidden, s.movingIds, movingMatrix, p.highlighter, layer >= 0, s.replay)
+                CanvasPainter.drawLayer(canvas, l, cv, scale, s.density, s.hidden, s.movingIds, movingMatrix, p.highlighter, layer >= 0, s.replay)
             }
         }
         if (cv == null) for (stroke in s.strokes) {
@@ -356,4 +367,7 @@ object SceneRenderer {
     /** Distance from the selection box's top edge to the rotation handle. */
     const val ROTATE_HANDLE_OFFSET_DP = 28f
     const val SELECTION_PADDING_DP = 8f
+
+    /** How far a whiteboard's recording reaches from the origin, pt (the core allows ±500,000). */
+    private const val BOARD_REACH = 1 shl 19
 }

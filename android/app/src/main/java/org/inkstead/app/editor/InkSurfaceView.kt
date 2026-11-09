@@ -140,6 +140,10 @@ class InkSurfaceView(
 
     @Volatile private var dry: DrySnapshot? = null
 
+    /** How often the dry frame was built from the page, for tests. */
+    internal var dryBuilds = 0
+        private set
+
     @Volatile private var lastWet: WetFrame? = null
     private var holdDryRender = false
     private val pathCache = HashMap<StrokeView, RenderStroke>()
@@ -741,7 +745,7 @@ class InkSurfaceView(
             fitScale = transform.scale
         }
         gestures?.scale = transform.scale
-        if (!force && builtVersion == scene.version && mode != Mode.Erase && mode != Mode.MoveSelection && mode != Mode.ScaleSelection && mode != Mode.RotateSelection) return
+        if (!force && builtVersion == scene.version && !inkChanging) return
         builtVersion = scene.version
         dryBuilds++
         val ordered = scene.renderOrder()
@@ -769,10 +773,7 @@ class InkSurfaceView(
             replay = replay,
             tapMarks = tapMarks,
         )
-        if (reportedTransform != transform) {
-            reportedTransform = transform
-            onTransformChanged?.invoke(transform)
-        }
+        reportTransform()
         renderDry()
     }
 
@@ -1065,7 +1066,9 @@ class InkSurfaceView(
             val id = e.getPointerId(k)
             val meaning = report(e, k, TouchPhase.Move) ?: continue
             if (id == modifierFinger && meaning != TouchMeaning.HeldFinger) endModifier(cancelFill = true)
-            if (meaning == TouchMeaning.Palm && fingers.remove(id) != null) resetGestureBaseline()
+            if (meaning == TouchMeaning.Palm && fingers.remove(id) != null) {
+                if (fingers.isEmpty()) settleDry() else resetGestureBaseline()
+            }
         }
     }
 
@@ -1914,8 +1917,11 @@ class InkSurfaceView(
     private var animation: Runnable? = null
 
     private fun stopFling() {
-        animation?.let { removeCallbacks(it) }
+        val running = animation ?: return
+        removeCallbacks(running)
         animation = null
+        // A zoom stopped halfway is recorded at the zoom it stopped at.
+        if (fingers.isEmpty()) settleDry()
     }
 
     private fun endFingerGesture(cancelled: Boolean) {
@@ -1947,19 +1953,26 @@ class InkSurfaceView(
     private fun moveDry() {
         val d = dry
         val c = controller
-        val same = d != null && c != null && builtVersion == c.scene.version &&
-            mode != Mode.Erase && mode != Mode.MoveSelection && mode != Mode.ScaleSelection && mode != Mode.RotateSelection
+        val same = d != null && c != null && builtVersion == c.scene.version && !inkChanging
         val zooming = fingers.isNotEmpty() || animation != null
         if (!same || d == null || (d.content.scale != transform.scale && !zooming)) {
             rebuildDry(force = true)
             return
         }
         dry = d.copy(transform = transform, backdrop = backdrop?.frame(transform, width, height))
+        reportTransform()
+        renderDry()
+    }
+
+    /** The ink changes with every event while erasing or dragging a selection. */
+    private val inkChanging: Boolean
+        get() = mode == Mode.Erase || mode == Mode.MoveSelection || mode == Mode.ScaleSelection || mode == Mode.RotateSelection
+
+    private fun reportTransform() {
         if (reportedTransform != transform) {
             reportedTransform = transform
             onTransformChanged?.invoke(transform)
         }
-        renderDry()
     }
 
     /** A zoom gesture ended: the page is recorded again at the zoom it ended at. */
@@ -1968,9 +1981,6 @@ class InkSurfaceView(
         if (d.content.scale != transform.scale) rebuildDry(force = true)
     }
 
-    /** How often the dry frame was built from the page, for tests. */
-    internal var dryBuilds = 0
-        private set
 
     /** Shows a page point in the middle of the view, keeping the zoom (minimap, outline). */
     fun centreOn(x: Float, y: Float) {
