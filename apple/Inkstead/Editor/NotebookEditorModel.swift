@@ -60,27 +60,32 @@ struct EditorToast: Identifiable, Equatable {
     static func == (a: EditorToast, b: EditorToast) -> Bool { a.id == b.id }
 }
 
-/// How readily a wide touch counts as a resting palm (PEN-04).
-enum PalmSensitivity: String, CaseIterable, Identifiable {
-    case low, normal, high
+/// How large a touch must be to count as a resting palm (PEN-04): Small,
+/// Medium (40 pt, the default) or Large. The radius is the core's.
+enum PalmSize: String, CaseIterable, Identifiable {
+    case small, medium, large
 
     var id: String { rawValue }
 
-    /// Touches at least this wide (major radius, points) are a palm. High
-    /// stays above the simulator's synthesized touches, about 32 pt.
-    var radius: CGFloat {
-        switch self {
-        case .low: 52
-        case .normal: 40
-        case .high: 34
-        }
-    }
+    /// Touches at least this wide (major radius, points) are a palm.
+    var radius: CGFloat { PageTouches.palmRadius(self) }
 
     var title: String {
         switch self {
-        case .low: L10n.tr("Low")
-        case .normal: L10n.tr("Normal")
-        case .high: L10n.tr("High")
+        case .small: L10n.tr("Small")
+        case .medium: L10n.tr("Medium")
+        case .large: L10n.tr("Large")
+        }
+    }
+
+    /// A stored value, also from before palm size had its name (palm
+    /// sensitivity: high was the small palm).
+    init?(stored: String) {
+        switch stored {
+        case "small", "high": self = .small
+        case "medium", "normal": self = .medium
+        case "large", "low": self = .large
+        default: return nil
         }
     }
 }
@@ -90,7 +95,9 @@ enum PenInputSettings {
     static let seenPencilKey = "pen.seenPencil"
     static let fingerDrawingKey = "pen.fingerDrawing"  // automatic, always, never
 
-    static let palmSensitivityKey = "pen.palmSensitivity"  // low, normal, high
+    /// Small, medium or large; on this device only. Values from before
+    /// were low, normal and high.
+    static let palmSizeKey = "pen.palmSensitivity"
 
     static var fingerDrawing: String {
         get { UserDefaults.standard.string(forKey: fingerDrawingKey) ?? "automatic" }
@@ -103,13 +110,13 @@ enum PenInputSettings {
         }
     }
 
-    static var palmSensitivity: PalmSensitivity {
-        get { PalmSensitivity(rawValue: UserDefaults.standard.string(forKey: palmSensitivityKey) ?? "") ?? .normal }
+    static var palmSize: PalmSize {
+        get { PalmSize(stored: UserDefaults.standard.string(forKey: palmSizeKey) ?? "") ?? .medium }
         set {
-            if newValue == .normal {
-                UserDefaults.standard.removeObject(forKey: palmSensitivityKey)
+            if newValue == .medium {
+                UserDefaults.standard.removeObject(forKey: palmSizeKey)
             } else {
-                UserDefaults.standard.set(newValue.rawValue, forKey: palmSensitivityKey)
+                UserDefaults.standard.set(newValue.rawValue, forKey: palmSizeKey)
             }
         }
     }
@@ -267,6 +274,7 @@ final class NotebookEditorModel {
     @ObservationIgnored private var dirty = false
     @ObservationIgnored let thumbnails = ThumbnailCache()
     @ObservationIgnored private var windowObserver: NSObjectProtocol?
+    @ObservationIgnored private var defaultsObserver: NSObjectProtocol?
     @ObservationIgnored private var windowFollow: DispatchWorkItem?
     private static let saveQueue = DispatchQueue(label: "org.inkstead.save", qos: .utility)
 
@@ -303,6 +311,16 @@ final class NotebookEditorModel {
             guard let self, info[WindowSync.notebookKey] == self.notebookID else { return }
             self.followOtherWindow(page: info[WindowSync.pageKey] ?? "")
         }
+        // Draw with finger changed in Settings while the notebook is open (#195).
+        defaultsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.refreshFingerDrawing()
+        }
+    }
+
+    deinit {
+        if let defaultsObserver { NotificationCenter.default.removeObserver(defaultsObserver) }
     }
 
     private var lastPageKey: String { "editor.lastPage.\(notebookID)" }
@@ -929,12 +947,27 @@ extension NotebookEditorModel: InkCanvasDelegate {
     func canvasDidSeePencil() {
         guard !PenInputSettings.seenPencil else { return }
         PenInputSettings.seenPencil = true
-        let draws = PenInputSettings.fingerDraws
-        if draws != fingerDraws {
-            fingerDraws = draws
-            canvas?.updateFingerMode()
+        if refreshFingerDrawing() {
             toast = EditorToast(message: L10n.tr("Apple Pencil writes, fingers scroll and zoom"))
         }
+    }
+
+    /// Draw with finger from the editor's bar (#195): on or off on this
+    /// device, at once.
+    func toggleFingerDrawing() {
+        PenInputSettings.fingerDrawing = fingerDraws ? "never" : "always"
+        refreshFingerDrawing()
+    }
+
+    /// Follows the device's Draw with finger setting, also when Settings
+    /// changes it while the notebook is open. Returns whether it changed.
+    @discardableResult
+    func refreshFingerDrawing() -> Bool {
+        let draws = PenInputSettings.fingerDraws
+        guard draws != fingerDraws else { return false }
+        fingerDraws = draws
+        canvas?.updateFingerMode()
+        return true
     }
 
     func canvasUndo() {

@@ -5,6 +5,16 @@ import CoreGraphics
 import Foundation
 import InksteadCore
 
+/// The core's palm radius for a palm size (PEN-04).
+func corePalmRadius(_ size: PalmSize) -> CGFloat {
+    let core: TouchPalmSize = switch size {
+    case .small: .small
+    case .medium: .medium
+    case .large: .large
+    }
+    return CGFloat(palmRadiusPt(size: core))
+}
+
 /// The page's touch model through the core (ADR 0001).
 final class CorePageTouchModel: PageTouchModel {
     private let model = InksteadCore.TouchModel()

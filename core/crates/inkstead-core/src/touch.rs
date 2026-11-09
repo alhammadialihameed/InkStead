@@ -103,6 +103,29 @@ pub enum TapAction {
 /// large are a palm (PEN-04, Medium).
 pub const PALM_RADIUS_PT: f64 = 40.0;
 
+/// The palm size setting (PEN-04), per device.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum PalmSize {
+    /// Smaller contacts already count as a palm.
+    Small,
+    #[default]
+    Medium,
+    /// Only large contacts count as a palm.
+    Large,
+}
+
+impl PalmSize {
+    /// Touches with at least this contact radius (pt) are a palm. Small
+    /// stays above the iPad simulator's synthesized touches, about 32 pt.
+    pub fn radius_pt(self) -> f64 {
+        match self {
+            PalmSize::Small => 34.0,
+            PalmSize::Medium => PALM_RADIUS_PT,
+            PalmSize::Large => 52.0,
+        }
+    }
+}
+
 /// The settings the rules read; the app sets them and a change applies at
 /// once.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1206,5 +1229,26 @@ mod tests {
             &[(1, FINGER, Down, 300.0, 300.0, Some(12.0), 0.0)],
         );
         assert!(!model.long_press(800.0));
+    }
+
+    #[test]
+    fn the_palm_size_sets_how_large_a_palm_is() {
+        assert_eq!(PalmSize::default().radius_pt(), PALM_RADIUS_PT);
+        assert!(PalmSize::Small.radius_pt() < PALM_RADIUS_PT);
+        assert!(PalmSize::Large.radius_pt() > PALM_RADIUS_PT);
+        let contact = Some(45.0);
+        for (size, palm) in [
+            (PalmSize::Small, true),
+            (PalmSize::Medium, true),
+            (PalmSize::Large, false),
+        ] {
+            let mut model = TouchModel::new();
+            model.set_settings(TouchSettings {
+                palm_radius_pt: size.radius_pt(),
+                ..TouchSettings::default()
+            });
+            let meanings = play(&mut model, &[(1, FINGER, Down, 300.0, 300.0, contact, 0.0)]);
+            assert_eq!(meanings[0] == Meaning::Palm, palm, "{size:?}");
+        }
     }
 }

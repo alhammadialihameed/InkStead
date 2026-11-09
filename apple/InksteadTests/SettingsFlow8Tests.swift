@@ -117,11 +117,11 @@ final class SettingsFlow8Tests: XCTestCase {
     func testRestorePenPutsBackFingerPalmAndPencilGestures() {
         let canvas = CanvasSettings.shared
         PenInputSettings.fingerDrawing = "never"
-        PenInputSettings.palmSensitivity = .high
+        PenInputSettings.palmSize = .small
         canvas.doubleTapAction = "undo"
         SettingsRestore.restore(.pen)
         XCTAssertEqual(PenInputSettings.fingerDrawing, "automatic")
-        XCTAssertEqual(PenInputSettings.palmSensitivity, .normal)
+        XCTAssertEqual(PenInputSettings.palmSize, .medium)
         XCTAssertEqual(canvas.doubleTapAction, "system")
     }
 
@@ -195,11 +195,16 @@ final class SettingsFlow8Tests: XCTestCase {
         XCTAssertFalse(finger.pencil)
     }
 
-    func testPalmSensitivityMovesThePalmSize() {
-        XCTAssertGreaterThan(PalmSensitivity.low.radius, PalmSensitivity.normal.radius)
-        XCTAssertGreaterThan(PalmSensitivity.normal.radius, PalmSensitivity.high.radius)
-        // The simulator's synthesized touches (about 32 pt) still draw at High.
-        XCTAssertGreaterThan(PalmSensitivity.high.radius, 32)
-        XCTAssertEqual(PalmSensitivity.normal.radius, 40)
+    func testPalmSizeMovesThePalmRadius() {
+        XCTAssertGreaterThan(PalmSize.large.radius, PalmSize.medium.radius)
+        XCTAssertGreaterThan(PalmSize.medium.radius, PalmSize.small.radius)
+        // The simulator's synthesized touches (about 32 pt) still draw at Small.
+        XCTAssertGreaterThan(PalmSize.small.radius, 32)
+        XCTAssertEqual(PalmSize.medium.radius, 40)
+        // Values stored as palm sensitivity read as palm sizes.
+        XCTAssertEqual(PalmSize(stored: "high"), .small)
+        XCTAssertEqual(PalmSize(stored: "normal"), .medium)
+        XCTAssertEqual(PalmSize(stored: "low"), .large)
+        XCTAssertEqual(PalmSize(stored: "large"), .large)
     }
 }

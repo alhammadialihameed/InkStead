@@ -426,7 +426,7 @@ struct PracticeStrip: UIViewRepresentable {
             switch touch.type {
             case .pencil: true
             case .direct:
-                touch.majorRadius < PenInputSettings.palmSensitivity.radius
+                touch.majorRadius < PenInputSettings.palmSize.radius
                     && (fingerMode || PenInputSettings.fingerDraws)
             default: false
             }
@@ -578,7 +578,7 @@ private final class PalmWatcher: UIGestureRecognizer, UIGestureRecognizerDelegat
 
     private func look(_ touches: Set<UITouch>) {
         guard let strip, let window = view else { return }
-        for touch in touches where touch.type == .direct && touch.majorRadius >= PenInputSettings.palmSensitivity.radius {
+        for touch in touches where touch.type == .direct && touch.majorRadius >= PenInputSettings.palmSize.radius {
             strip.palm(at: touch.location(in: window), time: touch.timestamp)
         }
     }

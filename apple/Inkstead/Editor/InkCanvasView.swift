@@ -1682,7 +1682,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// Touches at least this wide (major radius, points) are a palm. Fingertips
     /// are usually 10 to 25 pt; the simulator's synthesized touches are about 32.
     /// Palm sensitivity in Settings moves it (flow 8).
-    private static var palmRadius: CGFloat { PenInputSettings.palmSensitivity.radius }
+    private static var palmRadius: CGFloat { PenInputSettings.palmSize.radius }
 
     /// The id the touch model knows a stroke from the zoom window by.
     private static let externalPenID = UInt64.max

@@ -209,7 +209,12 @@ struct CanvasSettingsView: View {
     @Bindable private var settings = CanvasSettings.shared
     @Environment(\.pushSettingsPage) private var push
     @AppStorage(PenInputSettings.fingerDrawingKey) private var fingerDrawing = "automatic"
-    @AppStorage(PenInputSettings.palmSensitivityKey) private var palm = PalmSensitivity.normal.rawValue
+    @AppStorage(PenInputSettings.palmSizeKey) private var palmStored = PalmSize.medium.rawValue
+
+    /// The palm size, read also from values stored before it had its name.
+    private var palm: Binding<PalmSize> {
+        Binding(get: { PalmSize(stored: palmStored) ?? .medium }, set: { palmStored = $0.rawValue })
+    }
 
     private func toggle(_ key: String, _ value: Binding<Bool>) -> some View {
         Toggle(isOn: value) { Text(canvas: key) }
@@ -260,12 +265,12 @@ struct CanvasSettingsView: View {
                 }
                 .settingsRow("settings.finger")
                 HStack {
-                    SettingLabel(Text(verbatim: L10n.tr("Palm sensitivity")), scope: .thisDevice)
+                    SettingLabel(Text(verbatim: L10n.tr("Palm size")), scope: .thisDevice)
                     Spacer(minLength: Tokens.Spacing.s3)
-                    Picker(selection: $palm) {
-                        ForEach(PalmSensitivity.allCases) { Text(verbatim: $0.title).tag($0.rawValue) }
+                    Picker(selection: palm) {
+                        ForEach(PalmSize.allCases) { Text(verbatim: $0.title).tag($0) }
                     } label: {
-                        Text(verbatim: L10n.tr("Palm sensitivity"))
+                        Text(verbatim: L10n.tr("Palm size"))
                     }
                     .pickerStyle(.segmented)
                     .fixedSize()

@@ -60,7 +60,7 @@ enum SettingsRestore {
             DisplaySettings.shared.setEink(false)
         case .pen:
             PenInputSettings.fingerDrawing = "automatic"
-            PenInputSettings.palmSensitivity = .normal
+            PenInputSettings.palmSize = .medium
             PenPressure.set(.standard)
             let canvas = CanvasSettings.shared
             canvas.doubleTapAction = "system"
