@@ -439,7 +439,8 @@ Devices:
 - [ ] Finger modifiers (PEN-31) with a pen and a held finger on an Android and a HarmonyOS tablet, and the M10
   screens (fill, live math, the answer card) on a HarmonyOS device
 - [ ] Touch input (#179) on the owner's iPad: one finger scrolls without "Straight line", and a finger resting
-  while the pen writes (or before it lands) still straightens the stroke (#189)
+  while the pen writes (or before it lands) still straightens the stroke (#189); taps with the hand while writing
+  never undo, and a double tap switches between page width and the previous zoom (#191)
 - [ ] Wet ink on the owner's iPad (#190): pen latency and dropped frames while writing a full page, measured with
   Instruments before and after; on the simulator the work per touch event no longer grows with the stroke
 - [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
