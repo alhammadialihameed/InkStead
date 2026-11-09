@@ -702,21 +702,44 @@ impl PageEditor {
     }
 
     /// The `z` key for a new item on top of `layer`.
+    /// A key above everything on `layer`, malformed keys too: the apps
+    /// draw in byte order of whatever key an item carries, so a new stroke
+    /// keyed after the well-formed ones only could end up under text boxes
+    /// with older keys (#169).
     pub(crate) fn top_z(&self, layer: &LayerId) -> Result<String> {
         let top_stroke = self
             .entries
             .values()
-            .filter(|e| &e.stroke.layer == layer && crate::order::is_valid_key(&e.stroke.z))
+            .filter(|e| &e.stroke.layer == layer && !e.stroke.z.is_empty())
             .map(|e| e.stroke.z.as_str())
             .max();
         let top_object = self
             .objects
             .values()
-            .filter(|o| o.view.layer == layer.as_str() && crate::order::is_valid_key(&o.view.z))
+            .filter(|o| o.view.layer == layer.as_str() && !o.view.z.is_empty())
             .map(|o| o.view.z.as_str())
             .max();
         let top = top_stroke.max(top_object);
-        crate::order::key_after(top).map_err(|e| Error::InvalidArgument(e.to_string()))
+        top.map_or_else(|| crate::order::key_after(None), crate::order::key_above)
+            .or_else(|_| {
+                // Nothing well formed sorts after this key: after the
+                // well-formed ones, as before.
+                let valid = self
+                    .entries
+                    .values()
+                    .filter(|e| &e.stroke.layer == layer)
+                    .map(|e| e.stroke.z.as_str())
+                    .chain(
+                        self.objects
+                            .values()
+                            .filter(|o| o.view.layer == layer.as_str())
+                            .map(|o| o.view.z.as_str()),
+                    )
+                    .filter(|z| crate::order::is_valid_key(z))
+                    .max();
+                crate::order::key_after(valid)
+            })
+            .map_err(|e| Error::InvalidArgument(e.to_string()))
     }
 
     /// A new stroke on `layer` with order key `z`, not yet committed.
