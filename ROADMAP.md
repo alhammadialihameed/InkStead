@@ -448,6 +448,13 @@ Devices:
   with finger drawing on) turns the page like a book, in portrait and landscape and in an Arabic (right-to-left) notebook, and the setting
   reaches the owner's other devices (#199); with VoiceOver on, writing is quiet and the page label is read
   when the page changes (#200)
+- [ ] Touch input on a HarmonyOS tablet (#203): the same checks as on the iPad, with the core's touch model. A lone
+  finger scrolls, a resting finger only straightens the pen's stroke, a palm (from API 15 by its contact size, in
+  vp as assumed) and taps while writing do nothing; one-finger double tap, pinch within 50-400 % of page width,
+  and no hitches while scrolling (the page moves as a picture); finger taps on objects and the long press menu;
+  the Draw with finger switch, palm size and hold to shape; a mouse wheel, a trackpad scroll and pinch on a
+  HarmonyOS PC, and a right click; the vertical page flow (pictures of the pages around, the pen writes at once
+  on one) and the horizontal flow, also in an Arabic notebook
 - [ ] Wet ink on the owner's iPad (#190): pen latency and dropped frames while writing a full page, measured with
   Instruments before and after; on the simulator the work per touch event no longer grows with the stroke
 - [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
