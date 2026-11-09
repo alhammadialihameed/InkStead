@@ -229,6 +229,8 @@ final class NotebookEditorModel {
     var linkedFrom: [Mention] = []
     var readMode = false
     var opensInRead = false
+    /// How the pages follow each other (PAG-09, #199): a notebook setting.
+    var flowDirection: FlowDirection = .vertical
     var shapeKind: InkShapeKind = .rectangle {
         didSet { canvas?.pageView.currentShapeKind = shapeKind }
     }
@@ -549,6 +551,9 @@ final class NotebookEditorModel {
     func reloadPages() throws {
         pages = try notebook.pages().sorted { $0.index < $1.index }
         refreshPapers()
+        // Also synced from another device.
+        let flow = notebookCanvas?.pageFlow() ?? .vertical
+        if flow != flowDirection { flowDirection = flow }
         // Moved, added, removed or synced pages: the page flow follows.
         canvas?.refreshFlow()
     }
@@ -986,6 +991,8 @@ extension NotebookEditorModel: InkCanvasDelegate {
     }
 
     var canvasFlowPages: [InkPageInfo] { pages }
+    var canvasFlowDirection: FlowDirection { flowDirection }
+    var canvasFlowRightToLeft: Bool { isRightToLeft }
 
     func canvasOpenFlowPage(_ id: String) {
         go(toPage: id)

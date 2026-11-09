@@ -3,7 +3,8 @@
 import SwiftUI
 
 /// Notebook settings (flow 2, More → Notebook settings): the paper new pages
-/// get, the reading direction and live math for every page. The boards have
+/// get, the reading direction, the page flow (#199) and live math for every
+/// page. The boards have
 /// no drawing of this sheet ("not part of this prototype yet"); it is built
 /// from the Add page sheet's parts: the same header, group titles, radios,
 /// chips and switch.
@@ -24,6 +25,7 @@ struct NotebookSettingsSheet: View {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
                     newPages
                     direction
+                    pageFlow
                     if model.hasInkTools { liveMath }
                 }
                 .padding(.horizontal, Tokens.Spacing.s6)
@@ -140,6 +142,23 @@ struct NotebookSettingsSheet: View {
                 id: { "notebookSettings.direction.\($0)" }
             ) { model.setRightToLeft($0 == "rtl") }
             Text("Lined paper has its margin on the side you start from.")
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    // MARK: Page flow (PAG-09, #199)
+
+    private var pageFlow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            groupTitle("Page flow")
+            FlowChips(
+                items: ["vertical", "horizontal"], selected: model.flowDirection == .horizontal ? "horizontal" : "vertical",
+                title: { $0 == "horizontal" ? L10n.tr("Horizontal") : L10n.tr("Vertical") },
+                id: { "notebookSettings.pageFlow.\($0)" }
+            ) { model.setFlowDirection($0 == "horizontal" ? .horizontal : .vertical) }
+            Text("Vertical: pages below each other. Horizontal: one page at a time, like a book; swipe sideways to turn the page.")
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .fixedSize(horizontal: false, vertical: true)

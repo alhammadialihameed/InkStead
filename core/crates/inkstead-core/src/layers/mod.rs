@@ -439,15 +439,31 @@ impl Notebook {
 
     /// The notebook opens in read mode (PAG-20, `view.openIn`).
     pub fn open_in_read(&self) -> bool {
-        let book = self.to_book();
-        book.extra
-            .get("view")
-            .and_then(|v| v.get("openIn"))
+        self.view_setting("openIn")
+            .as_ref()
             .and_then(serde_json::Value::as_str)
             == Some("read")
     }
 
     pub fn set_open_in_read(&self, read: bool) -> Result<()> {
+        self.set_view_setting("openIn", read.then(|| json!("read")))
+    }
+
+    /// One of the notebook's view settings (`meta.view`, PAG-09, PAG-20).
+    pub(crate) fn view_setting(&self, key: &str) -> Option<serde_json::Value> {
+        self.to_book()
+            .extra
+            .get("view")
+            .and_then(|v| v.get(key))
+            .cloned()
+    }
+
+    /// Sets (or with `None` removes) one view setting, keeping the others.
+    pub(crate) fn set_view_setting(
+        &self,
+        key: &str,
+        value: Option<serde_json::Value>,
+    ) -> Result<()> {
         let book = self.to_book();
         let mut view = book
             .extra
@@ -455,11 +471,10 @@ impl Notebook {
             .and_then(serde_json::Value::as_object)
             .cloned()
             .unwrap_or_default();
-        if read {
-            view.insert("openIn".into(), json!("read"));
-        } else {
-            view.remove("openIn");
-        }
+        match value {
+            Some(value) => view.insert(key.into(), value),
+            None => view.remove(key),
+        };
         {
             let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
             if view.is_empty() {

@@ -444,7 +444,9 @@ Devices:
   checkboxes with a tap, and in read mode a pen drag scrolls and a pen tap follows a link (#193); pinch zoom
   follows the fingers with no jumps or hitches in Instruments, also with a palm coming down, and ink is sharp
   after it (#192); scrolling through 20 pages has no hitches, memory stays flat through 100 pages, and the pen
-  writes at once on any visible page (#198)
+  writes at once on any visible page (#198); in the horizontal page flow a sideways swipe with one finger (two
+  with finger drawing on) turns the page like a book, also in an Arabic (right-to-left) notebook, and the setting
+  reaches the owner's other devices (#199)
 - [ ] Wet ink on the owner's iPad (#190): pen latency and dropped frames while writing a full page, measured with
   Instruments before and after; on the simulator the work per touch event no longer grows with the stroke
 - [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
