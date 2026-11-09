@@ -1692,8 +1692,16 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         let tapped = touchesLifted(touches, .up)
         // A finger that tapped an object acts on it, whatever the tool (#193).
-        for touch in tapped where touch !== activeTouch && touch.type == .direct {
-            _ = tapObjectWithFinger(at: pagePoint(fromView: touch.location(in: self)))
+        for touch in tapped where touch !== activeTouch {
+            let point = pagePoint(fromView: touch.location(in: self))
+            if touch.type == .pencil {
+                // Read mode: the pen scrolls, and its tap follows links and
+                // opens tape.
+                _ = handleTap(at: point)
+            } else if delegate?.canvasAudioTaps != true {
+                // In replay a finger tap goes to the audio first (fingerTapped).
+                _ = tapObjectWithFinger(at: point)
+            }
         }
         guard let touch = activeTouch, touches.contains(touch) else {
             super.touchesEnded(touches, with: event)
@@ -2640,8 +2648,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         let point = pagePoint(fromView: tap.location(in: self))
         if delegate.canvasAudioTaps, delegate.canvasAudioTap(at: point) { return }
         guard !delegate.fingerDraws || delegate.canvasReadOnly || delegate.canvasAudioTaps else { return }
-        // A tap on an object is the touch model's (#193).
-        guard !hasTapTarget(at: point) else { return }
+        if hasTapTarget(at: point) {
+            // A tap on an object is the touch model's (#193); in replay the
+            // audio had it first, and the object only when it wanted none.
+            if delegate.canvasAudioTaps { tapObjectWithFinger(at: point) }
+            return
+        }
         guard !delegate.canvasReadOnly else { return }
         toolTap(at: point)
     }
