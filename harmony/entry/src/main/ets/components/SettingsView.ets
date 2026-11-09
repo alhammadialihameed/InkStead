@@ -52,7 +52,7 @@ import { ReaderSettings } from '../document/EpubBook';
 import { BackupCenter } from '../backup/BackupCenter';
 import { coreCrates } from './SettingsParts';
 import { afterLabel, AppLockScreen } from '../encryption/AppLockView';
-import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
+import { DeviceSettings, FingerDrawing, palmSizeOf } from '../common/DeviceSettings';
 import { WritingHand } from '../common/Onboarding';
 import { PenPressure, PRESSURE_CHOICES, PressureCurveChoice } from '../common/PenPressure';
 import { StartupChoice, TapAction } from '../common/SettingsChoices';
@@ -138,6 +138,12 @@ const FINGER: Choice[] = [
   new Choice('never', $r('app.string.finger_never'))
 ];
 
+const PALM: Choice[] = [
+  new Choice('small', $r('app.string.palm_small')),
+  new Choice('medium', $r('app.string.palm_medium')),
+  new Choice('large', $r('app.string.palm_large'))
+];
+
 const TWO_TAP: Choice[] = [
   new Choice('undo', $r('app.string.tap_undo')),
   new Choice('none', $r('app.string.tap_nothing'))
@@ -178,6 +184,7 @@ export struct SettingsView {
   @State startup: string = AppSettings.startup();
   @State resume: boolean = AppSettings.resume();
   @State finger: string = DeviceSettings.fingerDrawing();
+  @State palm: string = DeviceSettings.palmSize();
   // Flow 11.
   @State hand: WritingHand = DeviceSettings.writingHand();
   @StorageProp('inkstead.pressureCurve') pressureCurve: string = PenPressure.choice() ?? 'custom';
@@ -1039,6 +1046,7 @@ export struct SettingsView {
         .fontColor(this.c().onSurfaceMuted)
         .width('100%')
         .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s3))
+      this.segmentRow($r('app.string.settings_palm_size'), PALM, this.palm, 'palm', 'device')
     }
     .width('100%')
     .borderRadius(Radius.l)
@@ -1838,6 +1846,7 @@ export struct SettingsView {
     this.startup = AppSettings.startup();
     this.resume = AppSettings.resume();
     this.finger = DeviceSettings.fingerDrawing();
+    this.palm = DeviceSettings.palmSize();
     this.hand = DeviceSettings.writingHand();
     this.tipsOn = DeviceSettings.tips.on();
     this.twoTap = AppSettings.twoFingerTap();
@@ -1978,6 +1987,8 @@ export struct SettingsView {
         return this.startup === id;
       case 'finger':
         return this.finger === id;
+      case 'palm':
+        return this.palm === id;
       case 'twoTap':
         return this.twoTap === id;
       case 'threeTap':
@@ -2013,6 +2024,10 @@ export struct SettingsView {
       case 'finger':
         this.finger = id;
         DeviceSettings.setFingerDrawing(id as FingerDrawing);
+        break;
+      case 'palm':
+        this.palm = id;
+        DeviceSettings.setPalmSize(palmSizeOf(id));
         break;
       case 'twoTap':
         this.twoTap = id;

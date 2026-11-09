@@ -74,10 +74,18 @@ export class CanvasPrefs {
     }
   }
 
+  /** Hold to shape: off, short or long; the on/off of before reads as short or off. */
+  static holdToShape(): string {
+    const stored = CanvasPrefs.str('holdToShape', '');
+    if (stored === 'off' || stored === 'short' || stored === 'long') {
+      return stored;
+    }
+    return CanvasPrefs.bool('holdForShape', true) ? 'short' : 'off';
+  }
+
   /** The remembered choices on top of an editor's settings (the spec's defaults otherwise). */
   static applyTo(s: ToolSettings): void {
-    s.holdForShape = CanvasPrefs.bool('holdForShape', s.holdForShape);
-    s.holdDelayMs = CanvasPrefs.num('holdDelayMs', s.holdDelayMs);
+    s.holdToShape = CanvasPrefs.holdToShape();
     s.snapAngles = CanvasPrefs.bool('snapAngles', s.snapAngles);
     s.diagramMode = CanvasPrefs.bool('diagramMode', s.diagramMode);
     s.connectorRoute = CanvasPrefs.str('connectorRoute', s.connectorRoute);

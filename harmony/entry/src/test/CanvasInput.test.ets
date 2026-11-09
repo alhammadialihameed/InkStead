@@ -123,8 +123,9 @@ export default function canvasInputTest() {
         t += 10;
         input.move(pt(c[i], c[i + 1], t - 1000), t);
       }
-      expect(input.tick(t + 100)).assertFalse();
-      expect(input.tick(t + 500)).assertTrue();
+      // The core's touch model times the hold (#203); the canvas snaps when it says so.
+      expect(input.tick(t + 100, false)).assertFalse();
+      expect(input.tick(t + 500, true)).assertTrue();
       expect(input.fit === undefined).assertFalse();
       input.up(t + 520);
       expect(host.strokes.length).assertEqual(1);

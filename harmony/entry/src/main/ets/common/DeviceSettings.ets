@@ -8,6 +8,23 @@ import { parseHand, TipSession, Tips, TipStore, WritingHand } from './Onboarding
 /** PEN-04 "Draw with finger". */
 export type FingerDrawing = 'auto' | 'always' | 'never';
 
+/** PEN-04 "Palm size": from which contact size a touch is a palm (Medium: 40 pt). */
+export type PalmSize = 'small' | 'medium' | 'large';
+
+/** The palm size stored, also from the values before it had its name (high, normal, low). */
+export function palmSizeOf(stored: string): PalmSize {
+  switch (stored) {
+    case 'small':
+    case 'high':
+      return 'small';
+    case 'large':
+    case 'low':
+      return 'large';
+    default:
+      return 'medium';
+  }
+}
+
 /** The tips' settings in this tablet's preferences: ui.tips (default on) and ui.tips.seen. */
 class DeviceTipStore implements TipStore {
   readOn(): boolean {
@@ -43,6 +60,7 @@ class DeviceTipStore implements TipStore {
 export class DeviceSettings {
   private static store: preferences.Preferences | undefined = undefined;
   private static fingerMode: FingerDrawing = 'auto';
+  private static palm: PalmSize = 'medium';
   private static seenPen: boolean = false;
   private static libraryDir: string = '';
   private static homeDir: string = '';
@@ -60,6 +78,8 @@ export class DeviceSettings {
       const mode = store.getSync('pen.fingerDrawing', 'auto') as string;
       DeviceSettings.fingerMode = mode === 'always' || mode === 'never' ? mode as FingerDrawing : 'auto';
       DeviceSettings.seenPen = store.getSync('pen.seen', false) as boolean;
+      // The key keeps the name it had on the iPad and Android: pen.palmSensitivity.
+      DeviceSettings.palm = palmSizeOf(store.getSync('pen.palmSensitivity', 'medium') as string);
       DeviceSettings.libraryDir = store.getSync('library.path', '') as string;
       DeviceSettings.homeDir = store.getSync('library.home', '') as string;
       DeviceSettings.libraryUriValue = store.getSync('library.uri', '') as string;
@@ -79,6 +99,15 @@ export class DeviceSettings {
   static setFingerDrawing(mode: FingerDrawing): void {
     DeviceSettings.fingerMode = mode;
     DeviceSettings.write('pen.fingerDrawing', mode);
+  }
+
+  static palmSize(): PalmSize {
+    return DeviceSettings.palm;
+  }
+
+  static setPalmSize(size: PalmSize): void {
+    DeviceSettings.palm = size;
+    DeviceSettings.write('pen.palmSensitivity', size);
   }
 
   static penSeen(): boolean {

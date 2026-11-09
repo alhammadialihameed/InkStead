@@ -64,7 +64,7 @@ export struct InkBlockEditor {
       this.failed = true;
       return;
     }
-    this.settings.holdForShape = true;
+    this.settings.holdToShape = 'short';
     this.model.onChanged = () => this.layout();
     const input = new CanvasInput(this.model, this.settings);
     input.onRedrawDry = () => this.redraw();

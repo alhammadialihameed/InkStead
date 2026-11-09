@@ -46,7 +46,7 @@ import { handlesOf } from '../canvas/SelectionMath';
 import { liveLayers } from '../canvas/LayerModel';
 import { ToolSettings } from '../canvas/ToolSettings';
 import { CanvasPrefs } from '../canvas/CanvasPrefs';
-import { defaultTouchRules, newPageTouchModel } from '../canvas/PageTouch';
+import { defaultTouchRules, newPageTouchModel, palmRadiusFor } from '../canvas/PageTouch';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import {
@@ -221,6 +221,10 @@ export struct PageCanvas {
   /** Where a long press on an empty spot opened its menu (page pt); empty when closed. */
   @State private menuAt: number[] = [];
   private longPressTimer: number = -1;
+  /** A secondary mouse button went down: its touch draws nothing. */
+  private secondaryClick: boolean = false;
+  private pointerScrolling: boolean = false;
+  private pointerPinching: boolean = false;
   @State private layerList: LayerInfo[] = [];
   private dropId: string = `pageDrop${nextDropId++}`;
 
@@ -404,6 +408,18 @@ export struct PageCanvas {
           this.redrawWet();
         })
         .onTouch((event: TouchEvent) => this.handleTouch(event))
+        .onMouse((event: MouseEvent) => this.mouseButton(event))
+        // A mouse wheel or two fingers on a trackpad scroll, a trackpad pinch zooms (#203, as on the
+        // iPad and the Mac); touches on the screen go through handleTouch only.
+        .parallelGesture(GestureGroup(GestureMode.Parallel,
+          PanGesture({ fingers: 1, distance: 1 })
+            .onActionStart((event: GestureEvent) => this.pointerScrollStart(event))
+            .onActionUpdate((event: GestureEvent) => this.pointerScroll(event))
+            .onActionEnd(() => this.pointerGestureEnd()),
+          PinchGesture({ fingers: 2 })
+            .onActionStart((event: GestureEvent) => this.pointerPinchStart(event))
+            .onActionUpdate((event: GestureEvent) => this.pointerPinch(event))
+            .onActionEnd(() => this.pointerGestureEnd())))
         // The page for the screen reader (UI-20): its number, and the handwriting the core recognized.
         .accessibilityText(this.revision >= 0 ? this.pageLabelText() : '')
         .accessibilityDescription(this.revision >= 0 ? this.pageStateText() : '')
@@ -1907,6 +1923,10 @@ export struct PageCanvas {
           this.applyTouchRules();
         }
         const pointer: TouchPointer = isPen ? 'pen' : isMouse ? 'mouse' : 'finger';
+        if (isMouse && this.secondaryClick) {
+          // A right click: no stroke, nothing selected.
+          break;
+        }
         this.pointerOf.set(touch.id, pointer);
         this.landedAt.set(touch.id, p);
         const onObject = this.input?.hasTapTarget(p.x, p.y) === true;
@@ -1923,6 +1943,9 @@ export struct PageCanvas {
         }
         break;
       case TouchType.Up: {
+        if (isMouse) {
+          this.secondaryClick = false;
+        }
         const lifted = this.touches.touch(touch.id, this.pointerOf.get(touch.id) ?? 'finger', 'up', p.x, p.y,
           this.radiusPt(touch), now, false);
         this.pointerOf.delete(touch.id);
@@ -2003,7 +2026,8 @@ export struct PageCanvas {
     rules.undoTap = AppSettings.twoFingerTap() !== 'none';
     rules.redoTap = AppSettings.threeFingerTap() !== 'none';
     rules.readMode = this.controller?.canvas.readMode === true;
-    rules.holdToShape = this.settings.holdForShape ? 'short' : 'off';
+    rules.holdToShape = this.settings.holdToShape;
+    rules.palmRadiusPt = palmRadiusFor(DeviceSettings.palmSize());
     this.touches.setRules(rules);
     this.touches.setWhiteboard(this.isBoard());
   }
@@ -2048,6 +2072,86 @@ export struct PageCanvas {
     }
   }
 
+  /** A secondary click never draws (#203): it ends a mouse stroke it started. */
+  private mouseButton(event: MouseEvent): void {
+    if (event.button !== MouseButton.Right) {
+      return;
+    }
+    if (event.action === MouseAction.Release) {
+      this.secondaryClick = false;
+      return;
+    }
+    if (event.action !== MouseAction.Press) {
+      return;
+    }
+    this.secondaryClick = true;
+    if (this.drawId >= 0 && !this.penDown) {
+      this.cancelPointer();
+      this.redrawAll();
+    }
+  }
+
+  /** A wheel or a trackpad, not a finger on the screen. */
+  private isPointerGesture(event: GestureEvent): boolean {
+    return event.source === SourceType.Mouse || event.sourceTool === SourceTool.TOUCHPAD;
+  }
+
+  private pointerScrollStart(event: GestureEvent): void {
+    // Only the wheel and a trackpad's two-finger scroll; a mouse drag draws.
+    const axis = (event.axisVertical ?? 0) !== 0 || (event.axisHorizontal ?? 0) !== 0;
+    this.pointerScrolling = this.isPointerGesture(event) && axis && this.drawId < 0;
+    if (this.pointerScrolling) {
+      CollabCenter.unfollow();
+      this.takeGestureSnap();
+      this.gestureOx = this.ox;
+      this.gestureOy = this.oy;
+    }
+  }
+
+  private pointerScroll(event: GestureEvent): void {
+    if (!this.pointerScrolling) {
+      return;
+    }
+    this.ox = this.gestureOx + event.offsetX;
+    this.oy = this.gestureOy + event.offsetY;
+    this.clampView();
+    this.redrawDuringGesture();
+  }
+
+  private pointerPinchStart(event: GestureEvent): void {
+    this.pointerPinching = this.isPointerGesture(event) && this.drawId < 0;
+    if (this.pointerPinching) {
+      CollabCenter.unfollow();
+      this.takeGestureSnap();
+      this.gestureScale = this.viewScale;
+      this.gestureOx = this.ox;
+      this.gestureOy = this.oy;
+      this.gestureMid = { x: event.pinchCenterX, y: event.pinchCenterY };
+    }
+  }
+
+  private pointerPinch(event: GestureEvent): void {
+    if (!this.pointerPinching) {
+      return;
+    }
+    const limits = this.touches.zoomLimits(this.fitScale, null);
+    const next = Math.max(limits.min, Math.min(limits.max, this.gestureScale * event.scale));
+    const real = next / this.gestureScale;
+    this.ox = this.gestureMid.x - (this.gestureMid.x - this.gestureOx) * real;
+    this.oy = this.gestureMid.y - (this.gestureMid.y - this.gestureOy) * real;
+    this.viewScale = next;
+    this.clampView();
+    this.redrawDuringGesture();
+  }
+
+  private pointerGestureEnd(): void {
+    if (this.pointerScrolling || this.pointerPinching) {
+      this.pointerScrolling = false;
+      this.pointerPinching = false;
+      this.endGesture();
+    }
+  }
+
   private toScreen(x: number, y: number): ScreenPoint {
     return { x: x * this.viewScale + this.ox, y: y * this.viewScale + this.oy };
   }
@@ -2073,11 +2177,15 @@ export struct PageCanvas {
   }
 
   /**
-   * A touch's contact radius in pt, for the palm rule. TouchObject has no contact size before API 15,
-   * so it is unknown here; palms are kept out by the palm guard after the pen lifts (PEN-04).
+   * A touch's contact radius (vp), for the palm rule and the palm size (PEN-04): half the larger side
+   * of the area pressed, which HarmonyOS reports from API 15. Unknown before; the core then keeps
+   * palms out by the pen guard alone.
    */
   private radiusPt(touch: TouchObject): number | null {
-    return null;
+    const w = touch.width ?? 0;
+    const h = touch.height ?? 0;
+    const side = Math.max(w, h);
+    return side > 0 ? side / 2 : null;
   }
 
   /** The finger is held: the stroke takes the tool's second behavior, and the chip shows it. */
@@ -2926,7 +3034,8 @@ export struct PageCanvas {
         return;
       }
       const now = Date.now();
-      let redraw = input.tick(now);
+      // Hold to shape: the core says when the drawing stroke has rested long enough (#203).
+      let redraw = input.tick(now, this.drawId >= 0 && this.touches.shapeHoldIn(now) === 0);
       if (input.laser.points.length > 0) {
         input.laser.prune(now);
         redraw = true;

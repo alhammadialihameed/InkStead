@@ -1,6 +1,22 @@
 {
   "string": [
     {
+      "name": "settings_palm_size",
+      "value": "Palm size"
+    },
+    {
+      "name": "palm_small",
+      "value": "Small"
+    },
+    {
+      "name": "palm_medium",
+      "value": "Medium"
+    },
+    {
+      "name": "palm_large",
+      "value": "Large"
+    },
+    {
       "name": "module_desc",
       "value": "The Inkstead app."
     },

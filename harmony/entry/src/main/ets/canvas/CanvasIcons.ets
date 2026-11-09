@@ -41,6 +41,10 @@ export class CanvasIcons {
   static readonly sticker: string = 'M 4.5 4.5 L 19.5 4.5 L 19.5 13 L 13 19.5 L 4.5 19.5 Z M 13 19.5 L 13 13 ' +
     'L 19.5 13';
   static readonly frame: string = 'M 4.5 7 L 19.5 7 L 19.5 19.5 L 4.5 19.5 Z M 4.5 3.5 L 11 3.5';
+  /** Draw with finger: a finger and a stroke. */
+  static readonly fingerDraw: string = 'M 10 20.5 L 10 10 C 10 9.172 10.672 8.5 11.5 8.5 C 12.328 8.5 13 9.172 13 10 ' +
+    'L 13 14 L 16.5 14.5 C 17.6 14.7 18.3 15.7 18.1 16.8 L 17.5 20.5 M 3.5 6 C 5 3.5 7 8 8.5 5.5 C 10 3 12 6.5 ' +
+    '13.5 4.5';
   static readonly read: string = 'M 3.5 5.5 C 6.5 5 9.5 5.5 12 7 C 14.5 5.5 17.5 5 20.5 5.5 L 20.5 18.5 C 17.5 18 ' +
     '14.5 18.5 12 20 C 9.5 18.5 6.5 18 3.5 18.5 Z M 12 7 L 12 20';
   static readonly zoom: string = 'M 10.5 4.5 C 13.814 4.5 16.5 7.186 16.5 10.5 C 16.5 13.814 13.814 16.5 10.5 16.5 ' +

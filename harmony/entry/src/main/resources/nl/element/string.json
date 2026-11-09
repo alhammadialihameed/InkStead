@@ -1,6 +1,22 @@
 {
   "string": [
     {
+      "name": "settings_palm_size",
+      "value": "Grootte van de handpalm"
+    },
+    {
+      "name": "palm_small",
+      "value": "Klein"
+    },
+    {
+      "name": "palm_medium",
+      "value": "Middel"
+    },
+    {
+      "name": "palm_large",
+      "value": "Groot"
+    },
+    {
       "name": "module_desc",
       "value": "De Inkstead-app."
     },

@@ -1,6 +1,22 @@
 {
   "string": [
     {
+      "name": "settings_palm_size",
+      "value": "حجم راحة اليد"
+    },
+    {
+      "name": "palm_small",
+      "value": "صغير"
+    },
+    {
+      "name": "palm_medium",
+      "value": "متوسط"
+    },
+    {
+      "name": "palm_large",
+      "value": "كبير"
+    },
+    {
       "name": "module_desc",
       "value": "تطبيق Inkstead."
     },
