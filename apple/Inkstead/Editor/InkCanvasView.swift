@@ -237,7 +237,11 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         scrollView.bouncesZoom = true
         let directOnly = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
         scrollView.panGestureRecognizer.allowedTouchTypes = directOnly
-        scrollView.pinchGestureRecognizer?.allowedTouchTypes = directOnly
+        // A mouse or trackpad (#197): two-finger scroll and the wheel scroll,
+        // a trackpad pinch zooms; a click and drag draws (the touch model's
+        // mouse), so pointer clicks never move the page.
+        scrollView.panGestureRecognizer.allowedScrollTypesMask = .all
+        scrollView.pinchGestureRecognizer?.allowedTouchTypes = directOnly + [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
         scrollView.frame = bounds
         scrollView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(scrollView)
@@ -373,9 +377,12 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         // The core says how many fingers a double tap takes.
         pageView.updateTouchRules()
         oneFingerDoubleTap.isEnabled = pageView.touchState.model.doubleTapFingers == 1
-        // In read mode the pen scrolls too (#193).
+        // In read mode the pen scrolls too (#193), and a click and drag (#197).
         var types = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
-        if readOnly { types.append(NSNumber(value: UITouch.TouchType.pencil.rawValue)) }
+        if readOnly {
+            types.append(NSNumber(value: UITouch.TouchType.pencil.rawValue))
+            types.append(NSNumber(value: UITouch.TouchType.indirectPointer.rawValue))
+        }
         scrollView.panGestureRecognizer.allowedTouchTypes = types
     }
 
@@ -1684,14 +1691,20 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// The id the touch model knows a stroke from the zoom window by.
     private static let externalPenID = UInt64.max
 
-    /// The touch model reads the pen and fingers; other touches (a trackpad
-    /// pointer) go on to the system as before.
-    private static func pointer(of touch: UITouch) -> PageTouchPointer? {
-        switch touch.type {
+    /// What touched the page, for the touch model: a click with a mouse or
+    /// trackpad is the mouse, which draws (#197). Other touches go on to the
+    /// system.
+    static func pointer(of type: UITouch.TouchType) -> PageTouchPointer? {
+        switch type {
         case .pencil: .pen
         case .direct: .finger
+        case .indirectPointer: .mouse
         default: nil
         }
+    }
+
+    private static func pointer(of touch: UITouch) -> PageTouchPointer? {
+        pointer(of: touch.type)
     }
 
     /// Hands the rules their settings before a touch or tap counts, so a
@@ -1753,7 +1766,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         updateTouchRules()
         var stroke: UITouch?
         // The pen first, so a finger in the same event lands while it writes.
-        for touch in touches.sorted(by: { $0.type == .pencil && $1.type != .pencil }) {
+        // A secondary click (right button) draws nothing (#197).
+        let secondary = event.map { !$0.buttonMask.isEmpty && $0.buttonMask != .primary } ?? false
+        for touch in touches.sorted(by: { $0.type == .pencil && $1.type != .pencil })
+        where !(touch.type == .indirectPointer && secondary) {
             let wasHeld = touchState.isHeld
             if report(touch, .down) == .drawingStroke, stroke == nil, activeTouch == nil {
                 stroke = touch
