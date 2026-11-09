@@ -964,6 +964,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }()
     private let cursorLayer = CAShapeLayer()
     private let laserLayer = CAShapeLayer()
+    private let laserDotLayer = CAShapeLayer()
     private let zoomBoxLayer = CAShapeLayer()
     /// Other people's pens and strokes in progress (M8, SYN-26).
     private let peersLayer = CALayer()
@@ -1156,8 +1157,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         mirrorLayer.fillColor = nil
         mirrorLayer.lineDashPattern = [8, 6]
         mirrorLayer.lineWidth = 1
-        laserLayer.lineCap = .round
-        laserLayer.lineJoin = .round
+        laserLayer.addSublayer(laserDotLayer)
         zoomBoxLayer.fillColor = nil
         zoomBoxLayer.lineWidth = 1.5
 
@@ -2890,12 +2890,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private func startLaser() {
         guard laserLink == nil else { return }
         let color = CanvasRenderer.cgColor(CanvasSettings.shared.laserColor, fallback: UIColor.systemRed.cgColor)
-        laserLayer.strokeColor = color
-        laserLayer.fillColor = color
-        laserLayer.shadowColor = color
-        laserLayer.shadowOpacity = 0.8
-        laserLayer.shadowRadius = 6 / max(zoom, 0.1)
-        laserLayer.shadowOffset = .zero
+        LaserLook.style(trail: laserLayer, dot: laserDotLayer, color: color, zoom: zoom)
         let link = CADisplayLink(target: self, selector: #selector(laserTick))
         link.add(to: .main, forMode: .common)
         laserLink = link
@@ -2915,21 +2910,17 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             laserLink?.invalidate()
             laserLink = nil
             setPath(laserLayer, nil)
+            setPath(laserDotLayer, nil)
             return
         }
         let width = 4 / max(zoom, 0.1)
-        let path = CGMutablePath()
-        if settings.laserTrail, laserPoints.count > 1 {
-            path.addLines(between: laserPoints.map { $0.point })
-        }
-        if let last = laserPoints.last?.point, down || now - (laserPoints.last?.time ?? 0) < fade {
-            path.addEllipse(in: CGRect(x: last.x - width * 1.5, y: last.y - width * 1.5, width: width * 3, height: width * 3))
-        }
+        let showDot = down || now - (laserPoints.last?.time ?? 0) < fade
+        let paths = LaserLook.paths(points: laserPoints.map(\.point), trail: settings.laserTrail, dot: showDot, width: width)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         laserLayer.lineWidth = width
-        laserLayer.fillColor = laserLayer.strokeColor
-        laserLayer.path = path
+        laserLayer.path = paths.trail
+        laserDotLayer.path = paths.dot
         let newest = laserPoints.last?.time ?? now
         laserLayer.opacity = down ? 1 : Float(max(0, 1 - (now - newest) / fade))
         CATransaction.commit()
@@ -3652,5 +3643,36 @@ extension InkPageView {
         }
         audioLayer.sublayers = layers.isEmpty ? nil : layers
         CATransaction.commit()
+    }
+}
+
+/// How the laser pointer looks (PEN-23, #170): the trail is a glowing line
+/// along the pen, stroked and never filled (a filled path turned a straight
+/// move into a triangle and a loop into a disc); only the dot at the tip is
+/// filled. The dot is a sublayer of the trail, so both fade together.
+enum LaserLook {
+    static func style(trail: CAShapeLayer, dot: CAShapeLayer, color: CGColor, zoom: CGFloat) {
+        trail.strokeColor = color
+        trail.fillColor = nil
+        trail.lineCap = .round
+        trail.lineJoin = .round
+        trail.shadowColor = color
+        trail.shadowOpacity = 0.8
+        trail.shadowRadius = 6 / max(zoom, 0.1)
+        trail.shadowOffset = .zero
+        dot.fillColor = color
+        dot.strokeColor = nil
+    }
+
+    /// The trail through `points` (empty when the trail is off or too short)
+    /// and the dot at the last point, `width` thick.
+    static func paths(points: [CGPoint], trail: Bool, dot: Bool, width: CGFloat) -> (trail: CGPath, dot: CGPath?) {
+        let line = CGMutablePath()
+        if trail, points.count > 1 {
+            line.addLines(between: points)
+        }
+        guard dot, let last = points.last else { return (line, nil) }
+        let r = width * 1.5
+        return (line, CGPath(ellipseIn: CGRect(x: last.x - r, y: last.y - r, width: r * 2, height: r * 2), transform: nil))
     }
 }
