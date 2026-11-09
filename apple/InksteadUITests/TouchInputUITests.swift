@@ -73,6 +73,21 @@ final class TouchInputUITests: XCTestCase {
         XCTAssertTrue((editor.value as? String ?? "").contains("Swipe left for the next page"), "\(editor.value ?? "")")
     }
 
+    @MainActor
+    func testPinchZoomStopsAtFourHundredPercentOfPageWidth() throws {
+        let (app, canvas) = try openNotebook()
+        let pageWidth = canvas.frame.width
+        let window = app.windows.firstMatch
+        // Far in: 400 % of page width at most (the core's limit).
+        window.pinch(withScale: 8, velocity: 2)
+        XCTAssertTrue(wait { canvas.frame.width > pageWidth * 1.5 }, "the pinch did not zoom in")
+        window.pinch(withScale: 8, velocity: 2)
+        XCTAssertTrue(wait { abs(canvas.frame.width / pageWidth - 4) < 0.05 },
+                      "not 400 %: \(canvas.frame.width / pageWidth)")
+        // 50 %: XCUITest's own pinch in does not zoom this page out, so the
+        // lower limit is checked by the unit tests and by hand (argent).
+    }
+
     /// The sample notebook, with finger drawing off. Portrait: the page fills
     /// the width and is taller than the view.
     @MainActor

@@ -70,6 +70,11 @@ pub enum Meaning {
     ObjectTap,
 }
 
+/// Zoom limits in a notebook, as fractions of page width (50 % to 400 %).
+pub const NOTEBOOK_ZOOM: (f64, f64) = (0.5, 4.0);
+/// Zoom limits on a whiteboard (10 % to 800 %).
+pub const WHITEBOARD_ZOOM: (f64, f64) = (0.1, 8.0);
+
 /// A zoom within this fraction of page width counts as page width.
 pub const PAGE_WIDTH_TOLERANCE: f64 = 0.02;
 
@@ -230,7 +235,7 @@ impl TouchModel {
     fn landed(&mut self, touch: &Touch) -> Meaning {
         if self.settings.read_mode {
             // Nothing draws: the pen and the mouse scroll like a finger.
-            return if touch.pointer == Pointer::Finger && self.is_palm_sized(touch) {
+            return if touch.pointer == Pointer::Finger && self.is_palm_sized_touch(touch) {
                 Meaning::Palm
             } else {
                 Meaning::Scroll
@@ -244,7 +249,7 @@ impl TouchModel {
             }
             // Click and drag draws, as on the Mac; it leaves fingers alone.
             Pointer::Mouse => Meaning::DrawingStroke,
-            Pointer::Finger if self.is_palm_sized(touch) => Meaning::Palm,
+            Pointer::Finger if self.is_palm_sized_touch(touch) => Meaning::Palm,
             // One held finger at a time; any other finger is a palm.
             Pointer::Finger if self.pen.is_some() && self.held_finger().is_none() => {
                 Meaning::HeldFinger
@@ -274,17 +279,21 @@ impl TouchModel {
         }
     }
 
-    fn is_palm_sized(&self, touch: &Touch) -> bool {
-        touch
-            .radius
-            .is_some_and(|r| r >= self.settings.palm_radius_pt)
+    fn is_palm_sized_touch(&self, touch: &Touch) -> bool {
+        touch.radius.is_some_and(|r| self.is_palm_sized(r))
+    }
+
+    /// Whether a contact of this radius (pt) is a palm by its size alone,
+    /// so a scroll or pinch never takes it in.
+    pub fn is_palm_sized(&self, radius: f64) -> bool {
+        radius >= self.settings.palm_radius_pt
     }
 
     /// A held finger that moves past [`MOVE_LIMIT_PT`] lets go and is a palm
     /// from then on: it never scrolls. A finger that grows to palm size (a
     /// hand coming down) is a palm from then on.
     fn moved(&mut self, touch: &Touch) -> Meaning {
-        let palm_sized = touch.pointer == Pointer::Finger && self.is_palm_sized(touch);
+        let palm_sized = touch.pointer == Pointer::Finger && self.is_palm_sized_touch(touch);
         let Some(d) = self.down.iter_mut().find(|d| d.id == touch.id) else {
             return Meaning::Palm;
         };
@@ -387,6 +396,17 @@ impl TouchModel {
         match self.previous_zoom {
             Some((zoom, width)) if (width / page_width - 1.0).abs() < PAGE_WIDTH_TOLERANCE => zoom,
             _ => page_width,
+        }
+    }
+
+    /// The smallest and largest zoom: of page width (`page_width` is the
+    /// zoom at which the page fills the view) in a notebook, absolute on a
+    /// whiteboard.
+    pub fn zoom_limits(&self, page_width: f64) -> (f64, f64) {
+        if self.whiteboard {
+            WHITEBOARD_ZOOM
+        } else {
+            (NOTEBOOK_ZOOM.0 * page_width, NOTEBOOK_ZOOM.1 * page_width)
         }
     }
 
@@ -1037,5 +1057,27 @@ mod tests {
             [Scroll, Scroll, Scroll, Scroll, ObjectTap, Scroll]
         );
         assert!(!model.scroll_blocked(150.0));
+    }
+
+    #[test]
+    fn zoom_stays_between_the_limits() {
+        let mut model = TouchModel::new();
+        // A notebook: 50 % to 400 % of page width.
+        assert_eq!(model.zoom_limits(1.2), (0.6, 4.8));
+        // A whiteboard: 10 % to 800 %.
+        model.set_whiteboard(true);
+        assert_eq!(model.zoom_limits(1.2), (0.1, 8.0));
+    }
+
+    #[test]
+    fn a_palm_sized_contact_never_joins_a_scroll_or_pinch() {
+        let mut model = TouchModel::new();
+        assert!(model.is_palm_sized(45.0));
+        assert!(!model.is_palm_sized(20.0));
+        model.set_settings(TouchSettings {
+            palm_radius_pt: 52.0,
+            ..TouchSettings::default()
+        });
+        assert!(!model.is_palm_sized(45.0));
     }
 }

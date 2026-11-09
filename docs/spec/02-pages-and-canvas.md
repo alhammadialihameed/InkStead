@@ -515,7 +515,7 @@ Web addresses are plain URLs. The core's search index keeps a table of all links
 
 **Behavior**
 1. "New" → "Whiteboard" creates a notebook with a single whiteboard page (Q-PAG-10). A whiteboard can also be inserted as a page in a normal notebook.
-2. The canvas is unbounded. Pan with two fingers (or one, if finger drawing is off), zoom from 5 % to 1,000 %.
+2. The canvas is unbounded. Pan with two fingers (or one, if finger drawing is off), zoom from 10 % to 800 % (#179).
 3. Background: blank, dots (default) or grid. The pattern adapts to zoom (finer when zoomed in, coarser when zoomed out).
 4. A minimap at the bottom right (bottom left in RTL) shows where you are; tap or drag in it to move. It can be hidden.
 5. A "fit content" button zooms to show everything. Two-finger double tap toggles between "everything" and the previous view.

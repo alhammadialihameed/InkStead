@@ -623,8 +623,8 @@ On a 60 Hz display each latency target may be 8 ms higher.
 3. While pinching, existing tiles are scaled (briefly a bit blurry). Sharp tiles at the new level appear within 100 ms of release.
 4. Only visible pages plus one above and one below are rendered. Beyond that, thumbnails only.
 5. Level of detail: below 50 % zoom, strokes thinner than 0.5 px are merged into a simplified line with fewer points. At 25 % and below, a precomputed image per page is used.
-6. Zoom range: numbered pages 25 % to 800 %, whiteboard (PAG-13) 5 % to 1,000 %. "100 %" means real paper size (an A4 page is 210 mm wide on screen if the screen is big enough). Pages open at page width by default.
-7. Two-finger double tap toggles between page width and the last custom zoom. The zoom menu offers page width, whole page, 100 %, 200 %.
+6. Zoom range: numbered pages 50 % to 400 % of page width, whiteboard (PAG-13) 10 % to 800 % (#179). Pinch zoom follows the fingers continuously, around the point between them; the dry page is not redrawn during a pinch, and ink is redrawn sharp when it ends. "100 %" means real paper size (an A4 page is 210 mm wide on screen if the screen is big enough). Pages open at page width by default.
+7. A double tap (one finger, two while finger drawing is on) toggles between page width and the previous zoom. The zoom menu offers page width, whole page, 100 %, 200 %.
 8. Draw order per page: paper color, template (PAG-03), PDF content (DOC), layers bottom to top (PEN-20). Within a layer: highlights first, then ink and shapes, then objects by z-order. Tape on top. Selection and guides as an overlay.
 
 **Settings:**
