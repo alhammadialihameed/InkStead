@@ -561,3 +561,77 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod tape_tests {
+    use super::*;
+    use crate::ink::Color;
+
+    /// #169: the welcome notebook that beta users have was written with
+    /// object keys `b0`..`b6`, which are not well-formed order keys. New
+    /// strokes were keyed after the last stroke only (`a7`) and sorted
+    /// under every text box, so tape covered nothing.
+    #[test]
+    fn tape_covers_the_welcome_notebooks_text() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = crate::Library::open(dir.path()).unwrap();
+        let item = lib
+            .add_sample_notebook(
+                "",
+                include_str!("../../tests/fixtures/sample-notebook.json"),
+            )
+            .unwrap();
+        let book = lib
+            .open_notebook(&crate::NotebookId::parse(&item.notebook_id.unwrap()).unwrap())
+            .unwrap();
+        let page = book.open_page(&book.pages()[0].id).unwrap();
+        let mut ed = PageEditor::new(page, "blank", false);
+        let objects = ed.objects();
+        assert!(
+            objects.iter().any(|o| !crate::order::is_valid_key(&o.z)),
+            "the old keys"
+        );
+        let tape = StrokeStyle::for_pen(Tool::Tape, Color::rgba(255, 233, 168, 255), 22.7);
+        let pts = vec![
+            InkPoint::new(80.0, 470.0, 0),
+            InkPoint::new(400.0, 470.0, 300),
+        ];
+        let r = ed
+            .commit_stroke(tape, &PenExtras::default(), pts, &CommitOptions::default())
+            .unwrap();
+        let z = r.change.added[0].z.clone();
+        assert!(crate::order::is_valid_key(&z), "{z}");
+        for o in &objects {
+            assert!(
+                z.as_str() > o.z.as_str(),
+                "tape {z} under {:?} {}",
+                o.kind,
+                o.z
+            );
+        }
+        for s in ed.strokes().iter().filter(|s| s.id != r.change.added[0].id) {
+            assert!(z > s.z, "tape {z} under stroke {}", s.z);
+        }
+        // Bringing an old stroke to the front puts it above the text boxes too.
+        let first = ed.strokes()[0].id.clone();
+        let sel = crate::edit::Selection {
+            strokes: vec![first.clone()],
+            ..Default::default()
+        };
+        ed.reorder(&sel, "front").unwrap();
+        let moved = ed.strokes().into_iter().find(|s| s.id == first).unwrap();
+        assert!(
+            objects.iter().all(|o| moved.z.as_str() > o.z.as_str()),
+            "{}",
+            moved.z
+        );
+        // The next stroke goes on top of everything.
+        let next = ed
+            .add_stroke(
+                crate::edit::tests::pen(),
+                crate::edit::tests::horizontal(500.0),
+            )
+            .unwrap();
+        assert!(next.z > z, "{} after {z}", next.z);
+    }
+}

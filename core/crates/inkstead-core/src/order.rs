@@ -257,6 +257,46 @@ pub fn key_after(last: Option<&str>) -> Result<String, OrderKeyError> {
     key_between(last, None)
 }
 
+/// Returns a well-formed key that sorts after `key`, even when `key` is not
+/// well formed (files from older versions or other apps, #169). The apps
+/// order items by plain byte comparison of whatever key they carry, so a new
+/// item on top has to sort after malformed keys too.
+pub fn key_above(key: &str) -> Result<String, OrderKeyError> {
+    if is_valid_key(key) {
+        return key_after(Some(key));
+    }
+    let bytes = key.as_bytes();
+    let Some(&head) = bytes.first() else {
+        return key_after(None);
+    };
+    // Too short for its head (`b0` for `b00`): pad the integer with zeros.
+    if let Ok(len) = integer_length(head)
+        && bytes.len() < len
+        && bytes.iter().all(|&c| digit(c).is_ok())
+    {
+        let mut padded = bytes.to_vec();
+        padded.resize(len, ZERO);
+        if validate(&padded).is_ok() {
+            return Ok(padded.into_iter().map(char::from).collect());
+        }
+    }
+    // Otherwise the first integer whose head sorts after this key's first
+    // byte; every key starting with that byte sorts before it.
+    let next = match head {
+        h if h < b'A' => b'A',
+        h if h < b'Z' => h + 1,
+        h if h < b'a' => b'a',
+        h if h < b'z' => h + 1,
+        _ => return err(format!("no order key sorts after {key:?}")),
+    };
+    let mut out = vec![next];
+    out.resize(integer_length(next)?, ZERO);
+    if out == SMALLEST_INTEGER {
+        out.push(b'V');
+    }
+    Ok(out.into_iter().map(char::from).collect())
+}
+
 /// Checks that `key` is a well-formed order key.
 pub fn is_valid_key(key: &str) -> bool {
     validate(key.as_bytes()).is_ok()
@@ -330,5 +370,20 @@ mod tests {
         // Appended keys stay in ascending order.
         let appended: Vec<_> = keys[51..].to_vec();
         assert!(appended.windows(2).all(|w| w[0] < w[1]));
+    }
+
+    #[test]
+    fn a_key_above_a_malformed_key() {
+        for bad in [
+            "b0", "b1", "b6", "c", "a", "?x", "Z", "y00", "zz", "a0 ", "A",
+        ] {
+            let k = key_above(bad).unwrap();
+            assert!(is_valid_key(&k), "{bad} -> {k}");
+            assert!(k.as_str() > bad, "{bad} -> {k}");
+        }
+        assert_eq!(key_above("b0").unwrap(), "b00");
+        assert_eq!(key_above("a5").unwrap(), "a6");
+        assert_eq!(key_above("").unwrap(), "a0");
+        assert!(key_above("\u{7f}").is_err());
     }
 }
