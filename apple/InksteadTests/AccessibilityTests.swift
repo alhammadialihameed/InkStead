@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 @testable import Inkstead
+import UIKit
 import XCTest
 
 /// The page description and when VoiceOver hears about saving and sync
@@ -130,5 +131,95 @@ final class AccessibilityTests: XCTestCase {
         XCTAssertTrue(settings.announceRemoteChanges)
         settings.setFlag(SyncedSetting.announceRemoteChanges, false)
         XCTAssertFalse(AppSettings(defaults: defaults).announceRemoteChanges, "kept on this device")
+    }
+}
+
+/// The page's label is news when the page changes, not after each stroke
+/// (#200): VoiceOver and the other spoken or on-screen features stay quiet
+/// while writing.
+final class PageAnnouncementTests: XCTestCase {
+    private var folder: URL!
+    private var model: NotebookEditorModel!
+    private var canvas: InkCanvasView!
+    private var window: UIWindow!
+    private var posts = 0
+
+    override func setUpWithError() throws {
+        folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("inkstead-label-\(UUID().uuidString)", isDirectory: true)
+        let library = try CoreBridge.openLibrary(path: folder.path(percentEncoded: false))
+        let item = try library.createNotebook(title: "Label")
+        model = try NotebookEditorModel(library: library, notebookID: item.id)
+        window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1032, height: 1376))
+        canvas = InkCanvasView(frame: window.bounds)
+        window.addSubview(canvas)
+        canvas.pageView.postLayoutChanged = { [weak self] in self?.posts += 1 }
+        model.attach(canvas, appearance: CanvasAppearance(page: .white, templateLine: .lightGray, lasso: .systemTeal, surface: .systemBackground))
+        canvas.layoutIfNeeded()
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private var summary: UIAccessibilityElement? {
+        canvas.pageView.accessibilityElements?.first as? UIAccessibilityElement
+    }
+
+    private func stroke(at y: Float) {
+        let samples = (0..<20).map { i in
+            InkSample(x: Float(40 + i * 5), y: y, pressure: 0.5, altitude: 1, azimuth: 0, tMs: UInt32(i * 8))
+        }
+        let page = canvas.pageView
+        page.externalBegin(samples[0], pencil: true)
+        page.externalMove(Array(samples.dropFirst()))
+        page.externalEnd()
+    }
+
+    func testAStrokeUpdatesTheValueWithoutALayoutChange() {
+        posts = 0
+        let before = summary?.accessibilityValue
+        stroke(at: 100)
+        stroke(at: 140)
+        stroke(at: 180)
+        XCTAssertEqual(posts, 0, "no layout change per stroke")
+        XCTAssertNotEqual(summary?.accessibilityValue, before, "the stroke count still updates")
+        XCTAssertTrue(summary?.accessibilityValue?.hasPrefix("3 ") == true, summary?.accessibilityValue ?? "")
+    }
+
+    func testANewPageChangesTheLabelAndSaysSo() {
+        let first = summary?.accessibilityLabel
+        posts = 0
+        model.addPage(template: "blank")
+        XCTAssertEqual(model.pages.count, 2)
+        XCTAssertNotEqual(summary?.accessibilityLabel, first)
+        XCTAssertEqual(summary?.accessibilityLabel, PageDescription.label(number: 2, count: 2))
+        XCTAssertEqual(posts, 1, "one layout change for the new page")
+        posts = 0
+        model.go(to: 0)
+        XCTAssertEqual(summary?.accessibilityLabel, PageDescription.label(number: 1, count: 2))
+        XCTAssertEqual(posts, 1, "one layout change for the other page")
+    }
+
+    func testATextBoxComingIsALayoutChange() {
+        posts = 0
+        model.addTextBox(at: CGPoint(x: 100, y: 300), text: "milk", edit: false)
+        XCTAssertEqual(posts, 1, "a new element on the page")
+        // Moved, its frame changes: news too. The same box again is not.
+        guard var box = model.canvasContent(for: model.currentPage!).objects.first else { return XCTFail("no text box") }
+        posts = 0
+        canvas.pageView.apply(InkPageChange(addedObjects: [box]))
+        XCTAssertEqual(posts, 0, "unchanged")
+        box.x += 40
+        canvas.pageView.apply(InkPageChange(addedObjects: [box]))
+        XCTAssertEqual(posts, 1, "moved")
+    }
+
+    func testRecognizedHandwritingOnTheSamePageIsNoLayoutChange() {
+        stroke(at: 100)
+        posts = 0
+        canvas.pageView.describe(number: 1, count: 1, recognized: "milk")
+        XCTAssertEqual(posts, 0, "the editor says the result itself")
+        XCTAssertTrue(summary?.accessibilityValue?.contains("milk") == true, summary?.accessibilityValue ?? "")
     }
 }
