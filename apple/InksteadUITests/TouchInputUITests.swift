@@ -88,6 +88,30 @@ final class TouchInputUITests: XCTestCase {
         // lower limit is checked by the unit tests and by hand (argent).
     }
 
+    /// A long press on an empty spot opens a menu there; Text box puts a
+    /// text box at that spot (#194). The press makes no stroke and no scroll.
+    @MainActor
+    func testALongPressOnAnEmptySpotInsertsThere() throws {
+        let (app, canvas) = try openNotebook()
+        let top = canvas.frame.minY
+        let strokesBefore = strokes(canvas)
+        // Low on the page, under the welcome text: empty paper.
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.62)).press(forDuration: 0.8)
+        let textBox = app.menuItems["Text box"].firstMatch
+        XCTAssertTrue(textBox.waitForExistence(timeout: 5), "no menu after a long press")
+        XCTAssertTrue(app.menuItems["Table"].firstMatch.exists)
+        XCTAssertTrue(app.menuItems["Image"].firstMatch.exists)
+        XCTAssertEqual(strokes(canvas), strokesBefore, "the long press made a stroke")
+        XCTAssertEqual(canvas.frame.minY, top, accuracy: 1, "the long press scrolled")
+        textBox.tap()
+        let editor = app.textViews["canvas.textEditor"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "Text box did not start a text box")
+        // At the spot: the editor's top left is where the finger rested.
+        let spot = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.62)).screenPoint
+        XCTAssertEqual(editor.frame.minX, spot.x, accuracy: 24)
+        XCTAssertEqual(editor.frame.minY, spot.y, accuracy: 24)
+    }
+
     /// The sample notebook, with finger drawing off. Portrait: the page fills
     /// the width and is taller than the view.
     @MainActor

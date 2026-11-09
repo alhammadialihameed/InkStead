@@ -39,6 +39,8 @@ pub enum TouchMeaning {
     /// A tap on an object: the app acts on the object. Said when the touch
     /// lifts.
     ObjectTap,
+    /// A finger that rested still; it never scrolls, draws or taps.
+    LongPress,
 }
 
 /// The settings the rules read; a change applies at once.
@@ -116,6 +118,7 @@ impl From<ct::Meaning> for TouchMeaning {
             ct::Meaning::Palm => TouchMeaning::Palm,
             ct::Meaning::HeldFinger => TouchMeaning::HeldFinger,
             ct::Meaning::ObjectTap => TouchMeaning::ObjectTap,
+            ct::Meaning::LongPress => TouchMeaning::LongPress,
         }
     }
 }
@@ -217,6 +220,12 @@ impl TouchModel {
             .held_finger()
             .map(|p| vec![p.0 as f32, p.1 as f32])
             .unwrap_or_default()
+    }
+
+    /// Whether a finger has rested still long enough at `now_ms` to be a
+    /// long press; that finger becomes it.
+    pub fn long_press(&self, now_ms: f64) -> bool {
+        lock(&self.inner).long_press(now_ms)
     }
 
     /// Whether finger scrolling and zooming must wait at `now_ms`.

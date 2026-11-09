@@ -22,6 +22,8 @@ enum PageTouchMeaning: Equatable {
     case drawingStroke, scroll, palm, heldFinger
     /// A quick tap on an object; said when the touch lifts (#193).
     case objectTap
+    /// A finger that rested still: the page shows its menu (#194).
+    case longPress
 }
 
 /// What a tap with fingers does.
@@ -56,6 +58,9 @@ protocol PageTouchModel: AnyObject {
     var heldFinger: CGPoint? { get }
     /// Whether finger scrolling and zooming must wait now.
     func scrollBlocked(atMS now: Double) -> Bool
+    /// Whether a finger has rested still long enough to be a long press; it
+    /// becomes one and no longer scrolls, draws or taps.
+    func longPress(atMS now: Double) -> Bool
     /// What a tap with `fingers` fingers, `taps` times, from its first touch
     /// to its end does. It counts only without the pen, a palm or a held
     /// finger during it.
@@ -195,7 +200,18 @@ final class StubPageTouchModel: PageTouchModel {
     var heldFinger: CGPoint? { down.first { $0.meaning == .heldFinger }?.start }
 
     func scrollBlocked(atMS now: Double) -> Bool {
-        pen != nil || justLifted(now) || down.contains { $0.meaning == .palm || $0.meaning == .heldFinger }
+        pen != nil || justLifted(now) || down.contains { $0.meaning == .palm || $0.meaning == .heldFinger || $0.meaning == .longPress }
+    }
+
+    func longPress(atMS now: Double) -> Bool {
+        guard !rules.readMode, pen == nil, !justLifted(now) else { return false }
+        let fingers = down.indices.filter { down[$0].pointer == .finger && down[$0].meaning != .palm }
+        guard fingers.count == 1, let i = fingers.first else { return false }
+        let d = down[i]
+        guard !d.crowded, !d.travelled, d.farthest <= moveLimit, d.meaning == .scroll || d.meaning == .drawingStroke,
+              now - d.startMS >= 500 else { return false }
+        down[i].meaning = .longPress
+        return true
     }
 
     func tap(fingers: Int, taps: Int, startMS: Double, endMS: Double) -> PageTapAction {

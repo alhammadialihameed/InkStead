@@ -100,6 +100,8 @@ extension InkCanvasDelegate {
 /// The short menu over a selection (UIEditMenuInteraction); the lasso bar has the rest.
 enum CanvasMenuAction: String, CaseIterable {
     case cut, copy, paste, delete, duplicate, bringToFront, sendToBack, lock, unlock
+    /// A long press on an empty spot inserts there (#194).
+    case textBox, image, table
 
     var title: String {
         switch self {
@@ -112,6 +114,9 @@ enum CanvasMenuAction: String, CaseIterable {
         case .sendToBack: CanvasL10n.tr("Send to back")
         case .lock: CanvasL10n.tr("Lock")
         case .unlock: CanvasL10n.tr("Unlock")
+        case .textBox: CanvasL10n.tr("Text box")
+        case .image: CanvasL10n.tr("Image")
+        case .table: CanvasL10n.tr("Table")
         }
     }
 
@@ -126,6 +131,9 @@ enum CanvasMenuAction: String, CaseIterable {
         case .sendToBack: "square.3.layers.3d.bottom.filled"
         case .lock: "lock"
         case .unlock: "lock.open"
+        case .textBox: "textformat"
+        case .image: "photo"
+        case .table: "tablecells"
         }
     }
 }
@@ -2775,20 +2783,31 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
     }
 
+    /// A finger resting still (#194): on an empty spot a menu to paste or
+    /// insert there, on an object that object's menu. The core says whether
+    /// it counts: one finger on its own, with the pen away. It never starts
+    /// a stroke or a scroll.
     @objc private func fingerPressed(_ press: UILongPressGestureRecognizer) {
-        guard press.state == .began, gesture == .none else { return }
-        if let delegate, delegate.canvasAudioTaps, let canvas,
+        guard press.state == .began, let delegate else { return }
+        if delegate.canvasAudioTaps, let canvas,
            delegate.canvasAudioPress(at: pagePoint(fromView: press.location(in: self)), viewPoint: press.location(in: canvas)) {
             return
         }
-        guard delegate?.canvasReadOnly == false else { return }
-        let point = press.location(in: self)
-        if !selection.isEmpty, selectionBounds.applying(selectionTransform).contains(pagePoint(fromView: point)) {
-            showEditMenu(at: pagePoint(fromView: point))
-        } else if UIPasteboard.general.hasStrings || UIPasteboard.general.hasImages
-                    || UIPasteboard.general.contains(pasteboardTypes: [CanvasPasteboard.fragmentType]) {
+        guard !delegate.canvasReadOnly, touchState.model.longPress(atMS: CACurrentMediaTime() * 1000) else { return }
+        // A finger that draws started a stroke: the press is none.
+        if activeTouch?.type == .direct { cancelInput() }
+        guard gesture == .none else { return }
+        let viewPoint = press.location(in: self)
+        let point = pagePoint(fromView: viewPoint)
+        let hit = objectHit(at: point)
+        if !selection.isEmpty, selectionBounds.applying(selectionTransform).contains(point) {
+            showEditMenu(at: point)
+        } else if let object = hit.objects.last {
+            select(InkSelection(objects: [object]))
+            showEditMenu(at: point)
+        } else {
             clearSelection(notify: true)
-            showPasteMenu(at: point)
+            showPasteMenu(at: viewPoint)
         }
     }
 
@@ -3185,7 +3204,13 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         let point = pagePoint(fromView: configuration.sourcePoint)
         let locked = selectionIsLocked
         var actions: [CanvasMenuAction] = locked ? [.copy, .unlock] : [.cut, .copy, .duplicate, .delete, .bringToFront, .sendToBack, .lock]
-        if selection.isEmpty { actions = [.paste] }
+        if selection.isEmpty {
+            // An empty spot: paste when there is something, or insert there.
+            let pasteboard = UIPasteboard.general
+            let canPaste = pasteboard.hasStrings || pasteboard.hasImages
+                || pasteboard.contains(pasteboardTypes: [CanvasPasteboard.fragmentType])
+            actions = (canPaste ? [.paste] : []) + [.textBox, .image, .table]
+        }
         return UIMenu(children: actions.map { action in
             UIAction(title: action.title, image: UIImage(systemName: action.symbol),
                      attributes: action == .delete ? .destructive : []) { [weak delegate] _ in
@@ -3194,7 +3219,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         })
     }
 
-    /// Long press with a finger on empty page: Paste.
+    /// Long press with a finger on an empty spot: paste or insert there.
     func showPasteMenu(at viewPoint: CGPoint) {
         editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: viewPoint))
     }

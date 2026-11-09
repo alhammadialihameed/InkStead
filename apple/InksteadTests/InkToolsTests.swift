@@ -74,6 +74,27 @@ final class InkToolsTests: XCTestCase {
         XCTAssertEqual(touch(10, .pen, .up, 300, 10040), .objectTap)
     }
 
+    /// Long press (#194), the same with the core and the stub.
+    func testAStillFingerBecomesALongPress() {
+        let model = PageTouches.makeModel()
+        model.setRules(PageTouchRules())
+        func touch(_ id: UInt64, _ phase: PageTouchPhase, _ y: CGFloat, _ t: Double) -> PageTouchMeaning {
+            model.touch(id: id, pointer: .finger, phase: phase, at: CGPoint(x: 300, y: y), radius: 12, timeMS: t, onObject: false)
+        }
+        XCTAssertEqual(touch(1, .down, 300, 0), .scroll)
+        XCTAssertFalse(model.longPress(atMS: 400))
+        XCTAssertTrue(model.longPress(atMS: 520))
+        XCTAssertTrue(model.scrollBlocked(atMS: 530))
+        // It never scrolls afterwards.
+        XCTAssertEqual(touch(1, .move, 200, 600), .longPress)
+        XCTAssertEqual(touch(1, .up, 200, 620), .longPress)
+        // A finger that moved is no long press.
+        XCTAssertEqual(touch(2, .down, 300, 1000), .scroll)
+        XCTAssertEqual(touch(2, .move, 340, 1100), .scroll)
+        XCTAssertEqual(touch(2, .move, 300, 1200), .scroll)
+        XCTAssertFalse(model.longPress(atMS: 1600))
+    }
+
     func testAFingerOnItsOwnScrollsAndAStillOneWhileThePenWritesIsHeld() {
         let model = PageTouches.makeModel()
         model.setRules(PageTouchRules())
