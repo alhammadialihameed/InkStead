@@ -455,3 +455,13 @@ mod notebook {
         assert!(!editor.lock().unwrap().svg().contains("<text"));
     }
 }
+
+/// #171: on a page that declares x, "a x b" multiplies by x; elsewhere a
+/// spaced x between two numbers is the times sign.
+#[test]
+fn a_declared_x_stays_the_variable() {
+    let p = page(&["x = 2", "a = 3", "b = 5", "a x b ="]);
+    assert_eq!(answer(&p, 3), "30");
+    let q = page(&["3 x 4 ="]);
+    assert_eq!(answer(&q, 0), "12");
+}

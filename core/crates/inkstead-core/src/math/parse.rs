@@ -256,7 +256,8 @@ fn subscript_digit(c: char) -> Option<char> {
 }
 
 /// Whether the `x` at `i` stands alone between spaces, after an operand and
-/// before one: then it is the times sign, not the variable (#171).
+/// before one: then it is the times sign, not the variable (#171). On a
+/// live math page that declares `x`, it stays the variable.
 fn spaced_cross(chars: &[char], i: usize, before: Option<&Tok>) -> bool {
     let spaced = |c: Option<&char>| c.is_some_and(|c| c.is_whitespace());
     if i == 0 || !spaced(chars.get(i - 1)) || !spaced(chars.get(i + 1)) {
@@ -329,7 +330,7 @@ fn tokenize(src: &str, decimal_comma: bool, known: &Known) -> Result<Vec<Tok>, M
             continue;
         }
         // A handwritten times sign read as the letter: `a x b`, `3 x 4`.
-        if c == 'x' && spaced_cross(&chars, i, out.last()) {
+        if c == 'x' && !known.has("x") && spaced_cross(&chars, i, out.last()) {
             out.push(Tok::Cross);
             i += 1;
             continue;
