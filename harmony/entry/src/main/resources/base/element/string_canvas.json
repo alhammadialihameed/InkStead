@@ -165,6 +165,14 @@
       "value": "Page %d"
     },
     {
+      "name": "canvas_menu_text_box",
+      "value": "Text box"
+    },
+    {
+      "name": "canvas_menu_image",
+      "value": "Image"
+    },
+    {
       "name": "canvas_paste",
       "value": "Paste"
     },

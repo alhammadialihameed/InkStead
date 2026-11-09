@@ -26,6 +26,7 @@ import {
 import {
   CanvasObject,
   CanvasTool,
+  emptySelection,
   LayerInfo,
   PageChangeM4,
   penStyle,
@@ -36,9 +37,9 @@ import {
 } from '../canvas/CanvasApi';
 import { snapRulerAngle } from '../canvas/CanvasBridge';
 import { CanvasHandle } from '../canvas/CanvasHandle';
-import { CanvasInput, canvasClipboard, CanvasToast, selectionOfChange } from '../canvas/CanvasInput';
+import { CanvasInput, canvasClipboard, CanvasToast, newTextBox, selectionOfChange } from '../canvas/CanvasInput';
 import { encodeImage, PickedImage } from '../canvas/EditorKits';
-import { imageSize, newImage, newTextWith } from '../canvas/Inserts';
+import { imageSize, newImage, newTable, newTextWith } from '../canvas/Inserts';
 import { drawOrder, objectRect } from '../canvas/CanvasObjects';
 import { drawItems, drawTemplateArt, outlinePath, RenderEnv } from '../canvas/CanvasRenderer';
 import { handlesOf } from '../canvas/SelectionMath';
@@ -192,8 +193,12 @@ export struct PageCanvas {
   /** A finger tap that hit no link, checkbox or tape; the editor does the audio hit test. */
   onAudioTap: (x: number, y: number) => void = () => {
   };
-  /** A finger long press; the editor shows the audio menu. */
-  onAudioLongPress: (x: number, y: number) => void = () => {
+  /** A finger long press; the editor shows the audio menu and says true when it did. */
+  onAudioLongPress: (x: number, y: number) => boolean = () => {
+    return false;
+  };
+  /** "Image" in the long press menu: the editor picks a photo and places it at (x, y) pt. */
+  onInsertImageAt: (x: number, y: number) => void = () => {
   };
   /** AUD-03: the dry layer replays these while a recording plays. */
   @Prop replayActive: boolean = false;
@@ -213,6 +218,9 @@ export struct PageCanvas {
   /** The lasso's shape, mirrored from the settings for the selection bar. */
   @State private lassoRect: boolean = false;
   @State private pasteAt: number[] = [];
+  /** Where a long press on an empty spot opened its menu (page pt); empty when closed. */
+  @State private menuAt: number[] = [];
+  private longPressTimer: number = -1;
   @State private layerList: LayerInfo[] = [];
   private dropId: string = `pageDrop${nextDropId++}`;
 
@@ -358,6 +366,7 @@ export struct PageCanvas {
       clearTimeout(this.liveTimer);
     }
     this.stopTicks();
+    this.cancelLongPressCheck();
     this.gestureSnap?.release();
     this.gestureSnap = null;
     this.images.forEach((pm: image.PixelMap | null) => {
@@ -445,6 +454,9 @@ export struct PageCanvas {
             this.pasteAt = [];
             this.input?.paste(at[0], at[1]);
           })
+      }
+      if (this.menuAt.length === 2) {
+        this.longPressMenu()
       }
       if (this.chipBehavior.length > 0) {
         this.fingerChip()
@@ -1826,6 +1838,36 @@ export struct PageCanvas {
     this.label(ctx, `${shownAngle(pose.angleDeg)}°`, pose.x, pose.y);
   }
 
+  /** A long press on an empty spot: Paste (when there is something), Text box, Image, Table (#203). */
+  @Builder
+  longPressMenu() {
+    Row({ space: Spacing.s1 }) {
+      if (canvasClipboard().length > 0) {
+        this.menuButton($r('app.string.canvas_paste'), 'longPressPaste', 'paste')
+      }
+      this.menuButton($r('app.string.canvas_menu_text_box'), 'longPressText', 'text')
+      this.menuButton($r('app.string.canvas_menu_image'), 'longPressImage', 'image')
+      this.menuButton($r('app.string.canvas_insert_table'), 'longPressTable', 'table')
+    }
+    .padding(Spacing.s1)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline, radius: Radius.m })
+    .position({ x: Math.max(8, this.menuAt[0] * this.viewScale + this.ox - 120),
+      y: Math.max(8, this.menuAt[1] * this.viewScale + this.oy - Size.hitTarget - 16) })
+    .id('longPressMenu')
+  }
+
+  @Builder
+  menuButton(label: Resource, id: string, kind: string) {
+    Button(label)
+      .fontSize(TypeSize.callout)
+      .fontColor(this.c().accent)
+      .backgroundColor(Color.Transparent)
+      .height(Size.hitTarget)
+      .id(id)
+      .onClick(() => this.insertFromMenu(kind))
+  }
+
   /** A small pill with text, centered on a point. */
   private label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number): void {
     const k = 1 / this.viewScale;
@@ -1859,6 +1901,7 @@ export struct PageCanvas {
       case TouchType.Down: {
         this.onPointerDown();
         this.pasteAt = [];
+        this.menuAt = [];
         if (this.pointerOf.size === 0) {
           // A new hand on the page: the settings as they are now (a change applies at once).
           this.applyTouchRules();
@@ -1866,7 +1909,8 @@ export struct PageCanvas {
         const pointer: TouchPointer = isPen ? 'pen' : isMouse ? 'mouse' : 'finger';
         this.pointerOf.set(touch.id, pointer);
         this.landedAt.set(touch.id, p);
-        const meaning = this.touches.touch(touch.id, pointer, 'down', p.x, p.y, this.radiusPt(touch), now, false);
+        const onObject = this.input?.hasTapTarget(p.x, p.y) === true;
+        const meaning = this.touches.touch(touch.id, pointer, 'down', p.x, p.y, this.radiusPt(touch), now, onObject);
         this.touchLanded(event, touch, meaning, isPen);
         break;
       }
@@ -1878,9 +1922,9 @@ export struct PageCanvas {
           this.fingerMove(event, now);
         }
         break;
-      case TouchType.Up:
-        this.touches.touch(touch.id, this.pointerOf.get(touch.id) ?? 'finger', 'up', p.x, p.y, this.radiusPt(touch),
-          now, false);
+      case TouchType.Up: {
+        const lifted = this.touches.touch(touch.id, this.pointerOf.get(touch.id) ?? 'finger', 'up', p.x, p.y,
+          this.radiusPt(touch), now, false);
         this.pointerOf.delete(touch.id);
         this.landedAt.delete(touch.id);
         if (touch.id === this.drawId) {
@@ -1889,9 +1933,10 @@ export struct PageCanvas {
         } else if (touch.id === this.modifierFinger) {
           this.endModifier();
         } else {
-          this.fingerUp(event, touch, now);
+          this.fingerUp(event, touch, now, lifted === 'objectTap');
         }
         break;
+      }
       case TouchType.Cancel:
         // Treat a cancelled pen like a lifted one: what was written stays (PEN-01).
         if (touch.id === this.drawId) {
@@ -1942,6 +1987,9 @@ export struct PageCanvas {
       this.startDrawing(event, touch, isPen);
       if (isPen) {
         this.pickUpHeldFinger();
+      } else if (this.pointerOf.get(touch.id) === 'finger') {
+        // A finger that draws may rest still instead: the long press menu.
+        this.armLongPressCheck(touch.x, touch.y);
       }
       return;
     }
@@ -2429,6 +2477,11 @@ export struct PageCanvas {
     }
     this.fingers.set(touch.id, { x: touch.x, y: touch.y });
     this.tapMaxFingers = Math.max(this.tapMaxFingers, this.fingers.size);
+    if (this.fingers.size === 1 && !this.rulerGesture && this.pointerOf.get(touch.id) === 'finger') {
+      this.armLongPressCheck(touch.x, touch.y);
+    } else {
+      this.cancelLongPressCheck();
+    }
     this.beginGesture();
   }
 
@@ -2569,10 +2622,11 @@ export struct PageCanvas {
     this.redrawWet();
   }
 
-  private fingerUp(event: TouchEvent, touch: TouchObject, now: number): void {
+  private fingerUp(event: TouchEvent, touch: TouchObject, now: number, objectTap: boolean): void {
     if (!this.fingers.has(touch.id)) {
       return;
     }
+    this.cancelLongPressCheck();
     this.fingers.delete(touch.id);
     if (this.fingers.size > 0) {
       this.beginGesture();
@@ -2586,12 +2640,93 @@ export struct PageCanvas {
     const downMs = now - this.tapStartMs;
     // Settings › Gestures and keyboard › Tap timeout (flow 8): 250 ms unless changed.
     const quick = downMs <= (AppSettings.tapTimeout() || TAP_MAX_MS) && !this.tapMoved;
-    if (this.tapMaxFingers === 1 && !this.tapMoved && downMs >= LONG_PRESS_MS) {
-      const p = this.toPage(touch.x, touch.y);
-      this.onAudioLongPress(p.x, p.y);
-    } else if (quick) {
+    // A finger tap on an object may take a little longer (the core's rule, #203).
+    if (quick || (objectTap && this.tapMaxFingers === 1)) {
       this.fingersTapped(this.tapMaxFingers, touch.x, touch.y, this.tapStartMs, now);
     }
+  }
+
+  /** One finger resting: ask the core when it could have become a long press (#203). */
+  private armLongPressCheck(sx: number, sy: number): void {
+    this.cancelLongPressCheck();
+    this.longPressTimer = setTimeout(() => {
+      this.longPressTimer = -1;
+      if (this.touches.longPress(Date.now())) {
+        this.longPressed(sx, sy);
+      }
+    }, LONG_PRESS_MS + 20);
+  }
+
+  private cancelLongPressCheck(): void {
+    if (this.longPressTimer >= 0) {
+      clearTimeout(this.longPressTimer);
+      this.longPressTimer = -1;
+    }
+  }
+
+  /**
+   * A finger rested still: on an object or selection its menu, on an empty spot Paste, Text box,
+   * Image and Table there (#203, as on the iPad). It never scrolls or draws; the audio panel's
+   * "Play from here" comes first when it has a recording there.
+   */
+  private longPressed(sx: number, sy: number): void {
+    if (this.drawId >= 0 && !this.penDown) {
+      // With finger drawing on, the finger was drawing: no stroke after all.
+      this.cancelPointer();
+    }
+    this.fingers.clear();
+    this.gestureStart.clear();
+    this.endGesture();
+    this.redrawAll();
+    const p = this.toPage(sx, sy);
+    if (this.onAudioLongPress(p.x, p.y)) {
+      return;
+    }
+    const c = this.controller;
+    const input = this.input;
+    if (c === undefined || input === undefined) {
+      return;
+    }
+    const objects = c.canvas.objectsAt(p.x, p.y);
+    const top = objects.length > 0 ? objects[0] : undefined;
+    if (top !== undefined && !top.locked && !c.canvas.readMode) {
+      const sel = emptySelection();
+      sel.objects = [top.id];
+      input.setSelection(sel);
+      this.redrawWet();
+      return;
+    }
+    if (input.hasSelection() && this.hitsSelection(sx, sy)) {
+      return;
+    }
+    if (c.canvas.readMode || c.canvas.pageLocked) {
+      return;
+    }
+    this.pasteAt = [];
+    this.menuAt = [p.x, p.y];
+  }
+
+  /** The long press menu on an empty spot: what it inserts there. */
+  private insertFromMenu(kind: string): void {
+    const at = this.menuAt;
+    this.menuAt = [];
+    const c = this.controller;
+    if (at.length !== 2 || c === undefined) {
+      return;
+    }
+    if (kind === 'paste') {
+      this.input?.paste(at[0], at[1]);
+    } else if (kind === 'text') {
+      const o = c.canvas.addObject(newTextBox(at[0], at[1]));
+      if (o !== undefined) {
+        this.onOpenObject(o, this.viewRectOf(objectRect(o)));
+      }
+    } else if (kind === 'table') {
+      c.canvas.addObject(newTable(3, 3, at[0], at[1], AppSettings.isRtl()));
+    } else {
+      this.onInsertImageAt(at[0], at[1]);
+    }
+    this.onStateChanged();
   }
 
   /**
@@ -2677,6 +2812,7 @@ export struct PageCanvas {
   }
 
   private abandonFingers(): void {
+    this.cancelLongPressCheck();
     this.fingers.clear();
     this.endGesture();
     this.gestureStart.clear();
@@ -2759,6 +2895,7 @@ export struct PageCanvas {
   }
 
   private endDrawing(cancelled: boolean): void {
+    this.cancelLongPressCheck();
     this.shareStrokeEnd();
     const input = this.input;
     if (input !== undefined) {
