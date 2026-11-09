@@ -21,10 +21,10 @@
     <string name="finger_automatic">Automatic</string>
     <string name="finger_always">Always</string>
     <string name="finger_never">Never</string>
-    <string name="settings_palm">Palm sensitivity</string>
-    <string name="palm_low">Low</string>
-    <string name="palm_normal">Normal</string>
-    <string name="palm_high">High</string>
+    <string name="settings_palm">Palm size</string>
+    <string name="palm_small">Small</string>
+    <string name="palm_medium">Medium</string>
+    <string name="palm_large">Large</string>
     <string name="settings_check_pen">Check your pen</string>
     <string name="settings_pen_test">Test page and pressure</string>
     <string name="settings_pen_test_detail">Write on a page and see pressure and tilt as you go.</string>

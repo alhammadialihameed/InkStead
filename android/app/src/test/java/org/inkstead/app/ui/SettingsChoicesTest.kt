@@ -41,11 +41,15 @@ class SettingsChoicesTest {
     }
 
     @Test
-    fun higherPalmSensitivityIgnoresSmallerTouches() {
-        assertTrue(PalmSensitivity.High.majorDp < PalmSensitivity.Normal.majorDp)
-        assertTrue(PalmSensitivity.Normal.majorDp < PalmSensitivity.Low.majorDp)
-        // Normal is what the page used before the setting.
-        assertEquals(40f, PalmSensitivity.fromStored(null).majorDp)
+    fun aLargerPalmSizeIgnoresOnlyLargerTouchesAndOldValuesStillRead() {
+        assertTrue(PalmSize.Small.radius < PalmSize.Medium.radius)
+        assertTrue(PalmSize.Medium.radius < PalmSize.Large.radius)
+        assertEquals(PalmSize.Medium, PalmSize.fromStored(null))
+        assertEquals(40f, PalmSize.fromStored(null).radius)
+        // Palm sensitivity before #195: high was the small palm.
+        assertEquals(PalmSize.Small, PalmSize.fromStored("high"))
+        assertEquals(PalmSize.Large, PalmSize.fromStored("low"))
+        assertEquals(PalmSize.Medium, PalmSize.fromStored("normal"))
     }
 
     @Test

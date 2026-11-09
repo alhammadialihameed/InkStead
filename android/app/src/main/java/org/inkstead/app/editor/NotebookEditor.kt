@@ -1505,8 +1505,8 @@ class PenPrefs(context: Context, private val firstPen: () -> Unit) : InkSurfaceV
     override val fingerWrites: Boolean
         get() = org.inkstead.app.ui.FingerDrawing.fromStored(settings.getString(org.inkstead.app.ui.AppSettings.KEY_FINGER, null)).writes(seen)
 
-    override val palmMajorDp: Float
-        get() = org.inkstead.app.ui.PalmSensitivity.fromStored(settings.getString(org.inkstead.app.ui.AppSettings.KEY_PALM, null)).majorDp
+    override val palmRadius: Float
+        get() = org.inkstead.app.ui.PalmSize.fromStored(settings.getString(org.inkstead.app.ui.AppSettings.KEY_PALM, null)).radius
 
     override val twoFingerUndo: Boolean
         get() = settings.getString(org.inkstead.app.ui.AppSettings.KEY_TWO_TAP, null) != org.inkstead.app.ui.TapAction.Nothing.synced

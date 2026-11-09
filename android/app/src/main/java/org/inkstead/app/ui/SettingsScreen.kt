@@ -461,10 +461,10 @@ private fun GroupContent(
                 }
                 HorizontalDivider(color = ink.outline)
                 Column(mark(SettingsTarget.Palm)) {
-                    val choices = PalmSensitivity.entries
+                    val choices = PalmSize.entries
                     SettingSegmentedRow(
                         stringResource(R.string.settings_palm),
-                        listOf(R.string.palm_low, R.string.palm_normal, R.string.palm_high).map { stringResource(it) },
+                        listOf(R.string.palm_small, R.string.palm_medium, R.string.palm_large).map { stringResource(it) },
                         choices.indexOf(settings.palm),
                         { settings.updatePalm(choices[it]) },
                         "settingsPalm",

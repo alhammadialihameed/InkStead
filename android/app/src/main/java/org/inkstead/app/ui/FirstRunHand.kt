@@ -111,7 +111,7 @@ internal fun HandStep(onContinue: () -> Unit) {
         else -> R.string.hand_hint_palm
     }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-        PracticeStrip(finger = finger, palmDp = settings.palm.majorDp, onPalm = { if (settings.writingHand == null) guess = it })
+        PracticeStrip(finger = finger, palmRadiusDp = settings.palm.radius, onPalm = { if (settings.writingHand == null) guess = it })
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             Icon(painterResource(R.drawable.ic_kb_pen), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.padding(top = 2.dp).size(16.dp))
             Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.testTag("handHint"))
@@ -209,7 +209,7 @@ internal fun HandPicture(hand: WritingHand, modifier: Modifier) {
 @OptIn(ExperimentalComposeUiApi::class)
 @SuppressLint("ClickableViewAccessibility")
 @Composable
-private fun PracticeStrip(finger: Boolean, palmDp: Float, onPalm: (WritingHand) -> Unit) {
+private fun PracticeStrip(finger: Boolean, palmRadiusDp: Float, onPalm: (WritingHand) -> Unit) {
     val ink = LocalInkColors.current
     val density = LocalDensity.current.density
     val strokes = remember { mutableStateListOf<List<Offset>>() }
@@ -232,7 +232,7 @@ private fun PracticeStrip(finger: Boolean, palmDp: Float, onPalm: (WritingHand) 
             Modifier
                 .fillMaxSize()
                 .pointerInteropFilter { e ->
-                    fun big(i: Int) = e.getToolType(i) == MotionEvent.TOOL_TYPE_FINGER && e.getTouchMajor(i) > palmDp * density
+                    fun big(i: Int) = e.getToolType(i) == MotionEvent.TOOL_TYPE_FINGER && e.getTouchMajor(i) / 2f >= palmRadiusDp * density
                     fun index(id: Int) = e.findPointerIndex(id)
                     fun guess() {
                         val pen = index(drawing)
