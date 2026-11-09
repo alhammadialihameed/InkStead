@@ -29,12 +29,12 @@ extension InkCanvasView {
             rightToLeft: delegate?.canvasFlowRightToLeft ?? false
         )
         // Side by side, a swipe goes one way and comes to rest quickly.
-        scrollView.isDirectionalLockEnabled = isPaged
-        scrollView.decelerationRate = isPaged ? .fast : .normal
+        scrollView.isDirectionalLockEnabled = isHorizontalFlow
+        scrollView.decelerationRate = isHorizontalFlow ? .fast : .normal
     }
 
     /// The horizontal page flow: one page at a time.
-    var isPaged: Bool { flow?.isRow == true }
+    var isHorizontalFlow: Bool { flow?.isRow == true }
 
     /// The live page's place in the flow.
     var liveFlowIndex: Int? { flowPages.firstIndex { $0.id == livePageID } }
@@ -64,25 +64,37 @@ extension InkCanvasView {
     /// The view along the flow (down, or across side by side), in flow points.
     private var visibleAlongFlow: (start: CGFloat, length: CGFloat) {
         let visible = visibleFlowRect
-        return isPaged ? (visible.minX, visible.width) : (visible.minY, visible.height)
+        return isHorizontalFlow ? (visible.minX, visible.width) : (visible.minY, visible.height)
     }
 
     /// Side by side: shows the live page from its leading edge (its right
-    /// edge in a right-to-left notebook), centred when it fits, from its top.
+    /// edge in a right-to-left notebook), centred when it fits; from its top
+    /// when it is taller than the view, else centred like a swiped-to page.
     func showLivePageInRow() {
-        guard isPaged, let flow, let k = liveFlowIndex else { return }
+        guard isHorizontalFlow, let flow, let k = liveFlowIndex else { return }
         let zoom = scrollView.zoomScale
         let length = scrollView.bounds.width / max(zoom, 0.01)
         let slot = pageView.frame
         let leading = (delegate?.canvasFlowRightToLeft ?? false) ? slot.maxX - length : slot.minX
         let x = flow.rest(page: k, start: leading, length: length) * zoom
-        let y = slot.minY * zoom - scrollView.contentInset.top
+        let fits = contentSize.height * zoom <= scrollView.bounds.height - scrollView.contentInset.top - scrollView.contentInset.bottom
+        let y = (fits ? 0 : slot.minY * zoom) - scrollView.contentInset.top
         scrollView.setContentOffset(CGPoint(x: x, y: y), animated: false)
     }
 
-    /// A swipe side by side lifts: where it comes to rest is the core's.
+    /// A swipe side by side starts: on the page the view is on, which is
+    /// ahead of the live page while a previous swipe still glides.
+    func flowWillBeginDragging() {
+        guard let flow, flow.isRow else { return }
+        let view = visibleAlongFlow
+        flowSwipeFrom = flow.page(atStart: view.start, length: view.length)
+    }
+
+    /// A swipe side by side lifts: where it comes to rest is the core's. Also
+    /// when the two fingers of a swipe zoomed a little on the way.
     func flowWillEndDragging(velocity: CGPoint, target: UnsafeMutablePointer<CGPoint>) {
-        guard let flow, flow.isRow, !isZooming, let from = liveFlowIndex else { return }
+        defer { flowSwipeFrom = nil }
+        guard let flow, flow.isRow, let from = flowSwipeFrom ?? liveFlowIndex else { return }
         let zoom = max(scrollView.zoomScale, 0.01)
         let visible = visibleFlowRect
         // UIKit gives points per millisecond; the core takes views per second.
@@ -90,6 +102,30 @@ extension InkCanvasView {
         let rest = flow.settle(from: from, start: visible.minX, projected: target.pointee.x / zoom, length: visible.width, speed: speed)
         target.pointee.x = rest.start * zoom
         flowRestX = target.pointee.x
+    }
+
+    /// A pinch or double tap side by side ended: the view comes to rest on
+    /// the page it is on, never between two.
+    func flowDidEndZooming() {
+        // Not after the app zoomed to a place (a link, following).
+        guard let flow, flow.isRow, !flowKeepsLive, !scrollView.isDragging else { return }
+        let view = visibleAlongFlow
+        let k = flow.page(atStart: view.start, length: view.length)
+        let x = flow.rest(page: k, start: view.start, length: view.length) * scrollView.zoomScale
+        if abs(x - scrollView.contentOffset.x) > 0.5 {
+            scrollView.setContentOffset(CGPoint(x: x, y: scrollView.contentOffset.y), animated: true)
+        } else {
+            flowDidSettle()
+        }
+    }
+
+    /// The live page's slot moved (an endless page before it was trimmed,
+    /// the reading direction turned the row around): the view moves with it,
+    /// so the page stays where it was on screen.
+    func keepLivePageOnScreen(slotWas before: CGPoint) {
+        let zoom = scrollView.zoomScale
+        scrollView.contentOffset.x += (pageView.frame.minX - before.x) * zoom
+        scrollView.contentOffset.y += (pageView.frame.minY - before.y) * zoom
     }
 
     /// A swipe lifted without speed: UIKit leaves the view where it is, so
@@ -168,11 +204,7 @@ extension InkCanvasView {
         delegate?.canvasOpenFlowPage(id)
         isActivatingFlowPage = false
         guard livePageID == id else { return false }
-        if let before {
-            let zoom = scrollView.zoomScale
-            scrollView.contentOffset.x += (pageView.frame.minX - before.x) * zoom
-            scrollView.contentOffset.y += (pageView.frame.minY - before.y) * zoom
-        }
+        if let before { keepLivePageOnScreen(slotWas: before) }
         return true
     }
 
@@ -188,12 +220,12 @@ extension InkCanvasView {
     /// page flow changed (here or synced), the view fits the live page anew.
     func refreshFlow() {
         guard !isWhiteboard, let id = livePageID, let page = delegate?.canvasFlowPages.first(where: { $0.id == id }) else { return }
-        let wasPaged = isPaged
+        let wasPaged = isHorizontalFlow
         let visible = visibleFlowRect
         let fromLive = CGPoint(x: visible.minX - pageView.frame.minX, y: visible.minY - pageView.frame.minY)
         layOutFlow(around: page, size: pageSize)
         placeFlow()
-        if isPaged != wasPaged {
+        if isHorizontalFlow != wasPaged {
             refit()
         } else {
             let zoom = scrollView.zoomScale

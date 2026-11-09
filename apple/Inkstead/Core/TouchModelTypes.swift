@@ -97,7 +97,9 @@ protocol PageTouchModel: AnyObject {
     /// How many fingers a double tap takes.
     var doubleTapFingers: Int { get }
     /// The smallest and largest zoom; in a notebook relative to `pageWidth`.
-    func zoomLimits(pageWidth: CGFloat) -> ClosedRange<CGFloat>
+    /// `wholePage`, in the horizontal page flow, the zoom at which the whole
+    /// page fits: always within reach.
+    func zoomLimits(pageWidth: CGFloat, wholePage: CGFloat?) -> ClosedRange<CGFloat>
     /// Whether a contact of this radius is a palm by its size alone.
     func isPalmSized(radius: CGFloat) -> Bool
     /// Whether a touch that lands now would draw a stroke; asking changes nothing.
@@ -284,8 +286,8 @@ final class StubPageTouchModel: PageTouchModel {
 
     var doubleTapFingers: Int { rules.fingerDrawing ? 2 : 1 }
 
-    func zoomLimits(pageWidth: CGFloat) -> ClosedRange<CGFloat> {
-        whiteboard ? 0.1...8 : (0.5 * pageWidth)...(4 * pageWidth)
+    func zoomLimits(pageWidth: CGFloat, wholePage: CGFloat?) -> ClosedRange<CGFloat> {
+        whiteboard ? 0.1...8 : min(0.5 * pageWidth, wholePage ?? .infinity)...(4 * pageWidth)
     }
 
     func isPalmSized(radius: CGFloat) -> Bool { radius >= rules.palmRadius }

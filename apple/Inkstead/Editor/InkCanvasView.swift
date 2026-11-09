@@ -234,6 +234,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     var contentSize: CGSize { flow?.size ?? pageSize }
     /// Side by side: where a swipe that lifted comes to rest (content offset x).
     var flowRestX: CGFloat?
+    /// Side by side: the page a swipe started on (the one the view was on).
+    var flowSwipeFrom: Int?
     /// The largest page: the widest width and the tallest height.
     var largestPage: CGSize {
         guard let slots = flow?.slots, !slots.isEmpty else { return pageSize }
@@ -255,6 +257,9 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 
     /// Room under the page for the tool tray.
     static let trayClearance: CGFloat = 120
+
+    /// Room under the page for the tool tray, and the zoom window when open.
+    private var bottomClearance: CGFloat { Self.trayClearance + (zoomWindow == nil ? 0 : zoomWindowHeight) }
 
     // Ruler moving (PEN-21): one or two fingers on the ruler.
     private let rulerPan = UIPanGestureRecognizer()
@@ -392,10 +397,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             didFitInitially = false
         }
         placeFlow()
-        if let slotBefore, !sizeChanged, pageView.frame.origin != slotBefore {
-            let zoom = scrollView.zoomScale
-            scrollView.contentOffset.x += (pageView.frame.minX - slotBefore.x) * zoom
-            scrollView.contentOffset.y += (pageView.frame.minY - slotBefore.y) * zoom
+        if let slotBefore, !sizeChanged {
+            keepLivePageOnScreen(slotWas: slotBefore)
         }
         pageView.load(
             template: page.template, size: pageSize, origin: origin, whiteboard: isWhiteboard,
@@ -410,7 +413,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             // its top; one the view is already on stays where it is.
             if !isActivatingFlowPage, !samePage {
                 if sizeChanged { layoutIfNeeded() }
-                if isPaged {
+                if isHorizontalFlow {
                     showLivePageInRow()
                 } else {
                     let top = pageView.frame.minY * scrollView.zoomScale - scrollView.contentInset.top
@@ -484,11 +487,11 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         return max(0.1, (bounds.width - 2 * margin) / largestPage.width)
     }
 
-    /// The zoom a page opens at: page width, or side by side the whole page
-    /// above the tool tray (PAG-09: fit to screen when paging).
+    /// The zoom a page opens at: page width, or in the horizontal flow the
+    /// whole page above the tool tray (PAG-09: fit to screen).
     private var fitScale: CGFloat {
-        guard isPaged else { return fitWidthScale }
-        let height = bounds.height - 2 * Tokens.Spacing.s4 - Self.trayClearance
+        guard isHorizontalFlow else { return fitWidthScale }
+        let height = bounds.height - 2 * Tokens.Spacing.s4 - bottomClearance
         return max(0.1, min(fitWidthScale, height / largestPage.height))
     }
 
@@ -517,7 +520,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0 else { return }
         if isWhiteboard {
-            setZoomLimits(pageView.touchState.model.zoomLimits(pageWidth: 1))
+            setZoomLimits(pageView.touchState.model.zoomLimits(pageWidth: 1, wholePage: nil))
             scrollView.contentInset = .zero
             if !didFitInitially {
                 didFitInitially = true
@@ -537,9 +540,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         let zoomBefore = scrollView.zoomScale
         let flowTop = scrollView.contentOffset.y / max(zoomBefore, 0.01)
         lastFit = fit
-        // Side by side the whole page may be smaller than half page width.
-        let limits = pageView.touchState.model.zoomLimits(pageWidth: fitWidthScale)
-        setZoomLimits(min(limits.lowerBound, fit)...limits.upperBound)
+        setZoomLimits(pageView.touchState.model.zoomLimits(pageWidth: fitWidthScale, wholePage: isHorizontalFlow ? fit : nil))
         let firstFit = !didFitInitially
         if wasAtFit {
             scrollView.zoomScale = fit
@@ -547,7 +548,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             pageView.updateResolution(zoom: fit)
         }
         centerPage()
-        if isPaged, firstFit || abs(scrollView.zoomScale - zoomBefore) > 0.001 {
+        if isHorizontalFlow, firstFit || abs(scrollView.zoomScale - zoomBefore) > 0.001 {
             showLivePageInRow()
         } else if firstFit {
             // The live page's top: a notebook opens at its last page.
@@ -562,16 +563,15 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 
     private func centerPage() {
         guard !isWhiteboard else { return }
-        if isPaged, let slots = flow?.slots, let first = slots.min(by: { $0.minX < $1.minX }),
-           let last = slots.max(by: { $0.maxX < $1.maxX }) {
-            // Side by side: room for the first and last page to rest centred,
-            // and the pages centred above the tool tray.
+        if isHorizontalFlow, let slots = flow?.slots, let leftmost = slots.min(by: { $0.minX < $1.minX }),
+           let rightmost = slots.max(by: { $0.maxX < $1.maxX }) {
+            // Side by side: room for the outer pages to rest centred, and the
+            // pages centred above the tool tray.
             let zoom = scrollView.zoomScale
-            let tray = Self.trayClearance + (zoomWindow == nil ? 0 : zoomWindowHeight)
-            let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - tray - contentSize.height * zoom) / 2)
+            let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - bottomClearance - contentSize.height * zoom) / 2)
             scrollView.contentInset = UIEdgeInsets(
-                top: vertical, left: max(0, (scrollView.bounds.width - first.width * zoom) / 2),
-                bottom: vertical + tray, right: max(0, (scrollView.bounds.width - last.width * zoom) / 2)
+                top: vertical, left: max(0, (scrollView.bounds.width - leftmost.width * zoom) / 2),
+                bottom: vertical + bottomClearance, right: max(0, (scrollView.bounds.width - rightmost.width * zoom) / 2)
             )
             return
         }
@@ -579,7 +579,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         let horizontal = max(0, (scrollView.bounds.width - content.width) / 2)
         let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - content.height) / 2)
         // Room at the bottom so the last lines can be scrolled above the tool tray.
-        let bottom = vertical + Self.trayClearance + (zoomWindow == nil ? 0 : zoomWindowHeight)
+        let bottom = vertical + bottomClearance
         scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal, bottom: bottom, right: horizontal)
     }
 
@@ -633,6 +633,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     }
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
+        flowDidEndZooming()
         pageView.updateResolution(zoom: scale)
         pageView.viewportDidChange()
         reportViewport()
@@ -694,6 +695,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     }
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        flowWillBeginDragging()
         flowKeepsLive = false
         onUserMove?()
     }

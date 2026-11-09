@@ -10,7 +10,7 @@ import Foundation
 // follows the same rules.
 
 /// How a notebook's pages follow each other; a notebook setting that syncs.
-enum FlowDirection: Equatable {
+enum FlowDirection: String, CaseIterable {
     case vertical
     case horizontal
 }

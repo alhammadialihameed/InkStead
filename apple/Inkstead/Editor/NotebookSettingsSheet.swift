@@ -4,10 +4,9 @@ import SwiftUI
 
 /// Notebook settings (flow 2, More → Notebook settings): the paper new pages
 /// get, the reading direction, the page flow (#199) and live math for every
-/// page. The boards have
-/// no drawing of this sheet ("not part of this prototype yet"); it is built
-/// from the Add page sheet's parts: the same header, group titles, radios,
-/// chips and switch.
+/// page. The boards have no drawing of this sheet ("not part of this
+/// prototype yet"); it is built from the Add page sheet's parts: the same
+/// header, group titles, radios, chips and switch.
 struct NotebookSettingsSheet: View {
     let model: NotebookEditorModel
 
@@ -154,10 +153,10 @@ struct NotebookSettingsSheet: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             groupTitle("Page flow")
             FlowChips(
-                items: ["vertical", "horizontal"], selected: model.flowDirection == .horizontal ? "horizontal" : "vertical",
-                title: { $0 == "horizontal" ? L10n.tr("Horizontal") : L10n.tr("Vertical") },
+                items: FlowDirection.allCases.map(\.rawValue), selected: model.flowDirection.rawValue,
+                title: { L10n.tr($0 == FlowDirection.horizontal.rawValue ? "Horizontal" : "Vertical") },
                 id: { "notebookSettings.pageFlow.\($0)" }
-            ) { model.setFlowDirection($0 == "horizontal" ? .horizontal : .vertical) }
+            ) { model.setFlowDirection(FlowDirection(rawValue: $0) ?? .vertical) }
             Text("Vertical: pages below each other. Horizontal: one page at a time, like a book; swipe sideways to turn the page.")
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
