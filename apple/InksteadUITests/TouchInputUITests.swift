@@ -51,7 +51,9 @@ final class TouchInputUITests: XCTestCase {
         let screen = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         screen.doubleTap()
         XCTAssertTrue(wait { abs(canvas.frame.width - pageWidth) < 2 }, "not back to page width: \(canvas.frame.width)")
-        screen.doubleTap()
+        // At page width the middle is on a text box, which takes the tap
+        // (#193); lower down the page is empty.
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).doubleTap()
         XCTAssertTrue(wait { abs(canvas.frame.width - zoomed) < zoomed * 0.03 },
                       "not back to the previous zoom: \(canvas.frame.width), was \(zoomed)")
         XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "the double tap changed the page")
