@@ -4035,3 +4035,53 @@ export const onenoteProgress: (handle: string) => OneNoteProgress;
 export const onenoteCancel: (handle: string) => void;
 /** Forgets the account and its tokens. */
 export const onenoteSignOut: (handle: string) => void;
+
+// The touch model (ADR 0001, #203): the app reports every touch on a page and the core says what it is.
+
+export type TouchPointer = 'pen' | 'finger' | 'mouse';
+export type TouchPhase = 'down' | 'move' | 'up' | 'cancel';
+export type TouchMeaning = 'drawingStroke' | 'scroll' | 'palm' | 'heldFinger' | 'objectTap' | 'longPress';
+export type TouchTapAction = 'undo' | 'redo' | 'switchZoom' | 'fitEverything' | 'nothing';
+
+/** The settings the rules read; a change applies at once. holdToShape: 'off', 'short' or 'long'. */
+export interface TouchRules {
+  fingerDrawing: boolean;
+  palmRadiusPt: number;
+  undoTap: boolean;
+  redoTap: boolean;
+  readMode: boolean;
+  holdToShape: string;
+}
+
+export interface TouchZoomLimits {
+  min: number;
+  max: number;
+}
+
+/** Follows the touches of one page. Positions and radius in vp, time in ms on the app's clock. */
+export interface TouchModel {
+  setRules(rules: TouchRules): void;
+  setWhiteboard(whiteboard: boolean): void;
+  /** onObject: an object is under the touch (read on 'down'). */
+  touch(id: number, pointer: TouchPointer, phase: TouchPhase, x: number, y: number, radius: number | null,
+    tMs: number, onObject: boolean): TouchMeaning;
+  tap(fingers: number, taps: number, startMs: number, endMs: number): TouchTapAction;
+  /** wholePage: in the horizontal page flow, the zoom at which the whole page fits. */
+  zoomLimits(pageWidth: number, wholePage: number | null): TouchZoomLimits;
+  switchZoom(current: number, pageWidth: number): number;
+  doubleTapFingers(): number;
+  wouldDraw(pointer: TouchPointer, radius: number | null, tMs: number): boolean;
+  isPalmSized(radius: number): boolean;
+  /** [x, y] where the held finger landed; empty when none. */
+  heldFinger(): number[];
+  /** Ms until the drawing stroke becomes a shape; 0 when it has, below 0 when nothing can. */
+  shapeHoldIn(nowMs: number): number;
+  longPress(nowMs: number): boolean;
+  scrollBlocked(nowMs: number): boolean;
+  reset(): void;
+}
+
+export const newTouchModel: () => TouchModel;
+
+/** The contact radius (pt) from which a touch is a palm, for 'small', 'medium' or 'large'. */
+export const palmRadiusPt: (size: string) => number;
