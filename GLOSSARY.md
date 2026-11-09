@@ -60,3 +60,23 @@ _Avoid_: fit, zoom to fit (for notebooks)
 How a notebook's pages follow each other: vertical (pages below each other, scrolling continuously) by default,
 or horizontal (one page at a time, like a book).
 _Avoid_: scroll mode, paging
+
+## Design system
+
+**Element**:
+One finished piece of the design system that the apps show: a button, a switch, a flashcard, the recording bar.
+Apps use elements; they never draw their own.
+_Avoid_: widget, custom control, component (for app-made pieces)
+
+**Part**:
+One drawn piece of an element, with its own color: track, knob, label, edge, fill.
+_Avoid_: layer, sub-element
+
+**State**:
+How an element looks at a moment: rest, pressed, selected (or on), disabled, focused.
+_Avoid_: mode, variant (a variant is a different element style, such as primary or quiet)
+
+**Finished element**:
+An element described and drawn for every part, every state, all six themes, left-to-right and Arabic, large text,
+motion and reduced motion, what a screen reader says, and the native control it becomes on each platform.
+_Avoid_: done, complete (without this meaning)
