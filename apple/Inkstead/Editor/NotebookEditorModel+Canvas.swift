@@ -1016,6 +1016,23 @@ extension NotebookEditorModel {
         }
         canvas?.endTextEditing()
         run { try board.tableEdit(id, op: op, index: index, to: to) }
+        // Keep editing, in the cell the action leaves you in, so the bar stays
+        // and a finger can add or remove several rows and columns (#173).
+        guard let updated = canvas?.pageView.object(id) else { return }
+        let after = TableLayout(updated)
+        guard !after.rows.isEmpty, !after.columns.isEmpty else { return }
+        var target = (row: row, column: column)
+        switch op {
+        case "insertRow": target.row = row + 1
+        case "insertCol": target.column = column + 1
+        case "moveRow": target.row = to
+        default: break
+        }
+        target.row = min(max(target.row, 0), after.rows.count - 1)
+        target.column = min(max(target.column, 0), after.columns.count - 1)
+        if let key = after.cellKey(row: target.row, column: target.column) {
+            beginEditing(updated, cell: key)
+        }
     }
 
     /// Tab and Shift-Tab in a cell, as on Android: the next or previous cell,

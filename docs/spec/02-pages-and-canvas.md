@@ -632,7 +632,7 @@ Content is a markdown subset (CommonMark inline, headings, lists, tasks) so it s
 
 **Behavior**
 1. "Insert" → "Table": pick a grid up to 20 × 10. The table appears at the last tap or in the center.
-2. Tap a cell to type (inline markdown: bold, italic, link). Tab moves to the next cell, Shift+Tab back, Enter in the last cell adds a row.
+2. Tap a cell to type (inline markdown: bold, italic, link), with a finger or the pen. Tab moves to the next cell, Shift+Tab back, Enter in the last cell adds a row. While a cell is open, the bar above the keyboard adds, moves and deletes rows and columns; editing stays open in the new (or neighbouring) cell, so a finger alone can build the table (#173).
 3. Plus buttons at the edges add rows and columns; long press a row or column header to insert, delete or move.
 4. Drag grid lines to resize. Double tap a line to fit the column.
 5. Style: header row (bold, background), alternating row colors, borders (all, horizontal only, none), per-cell background.
