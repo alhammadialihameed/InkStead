@@ -52,8 +52,8 @@ A tap with two fingers; it undoes the last change. A tap with three fingers redo
 _Avoid_: two-finger gesture
 
 **Page width**:
-The zoom at which a notebook page fills the width of the view. A double tap with one finger switches between page
-width and the previous zoom; on a whiteboard it fits everything.
+The zoom at which a notebook page fills the width of the view. A double tap with one finger (two while finger
+drawing is on) switches between page width and the previous zoom; on a whiteboard it fits everything.
 _Avoid_: fit, zoom to fit (for notebooks)
 
 **Page flow**:

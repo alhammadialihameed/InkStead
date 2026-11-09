@@ -100,7 +100,10 @@ enum TapTimeout: Int, CaseIterable, Identifiable {
 /// A tap of two or three fingers that counts only when the fingers come up
 /// within the tap timeout.
 final class TimedTapGestureRecognizer: UITapGestureRecognizer {
-    private var began: TimeInterval?
+    /// When the first touch of the tap landed (seconds, `UITouch.timestamp`).
+    private(set) var began: TimeInterval?
+    /// False for a double tap, which takes longer than one tap.
+    var enforcesTimeout = true
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         if began == nil { began = event.timestamp }
@@ -108,7 +111,7 @@ final class TimedTapGestureRecognizer: UITapGestureRecognizer {
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-        if let began, event.timestamp - began > AppSettings.shared.tapTimeout.seconds {
+        if enforcesTimeout, let began, event.timestamp - began > AppSettings.shared.tapTimeout.seconds {
             state = .failed
             return
         }

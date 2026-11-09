@@ -9,8 +9,15 @@ import InksteadCore
 final class CorePageTouchModel: PageTouchModel {
     private let model = InksteadCore.TouchModel()
 
-    func setRules(fingerDrawing: Bool, palmRadius: CGFloat) {
-        model.setRules(rules: TouchRules(fingerDrawing: fingerDrawing, palmRadiusPt: Float(palmRadius)))
+    func setRules(_ rules: PageTouchRules) {
+        model.setRules(rules: TouchRules(
+            fingerDrawing: rules.fingerDrawing, palmRadiusPt: Float(rules.palmRadius),
+            undoTap: rules.undoTap, redoTap: rules.redoTap
+        ))
+    }
+
+    func setWhiteboard(_ whiteboard: Bool) {
+        model.setWhiteboard(whiteboard: whiteboard)
     }
 
     func touch(id: UInt64, pointer: PageTouchPointer, phase: PageTouchPhase, at point: CGPoint, radius: CGFloat?, timeMS: Double) -> PageTouchMeaning {
@@ -44,6 +51,22 @@ final class CorePageTouchModel: PageTouchModel {
 
     func scrollBlocked(atMS now: Double) -> Bool {
         model.scrollBlocked(nowMs: now)
+    }
+
+    func tap(fingers: Int, taps: Int, startMS: Double, endMS: Double) -> PageTapAction {
+        switch model.tap(fingers: UInt32(max(0, fingers)), taps: UInt32(max(0, taps)), startMs: startMS, endMs: endMS) {
+        case .undo: .undo
+        case .redo: .redo
+        case .switchZoom: .switchZoom
+        case .fitEverything: .fitEverything
+        case .nothing: .nothing
+        }
+    }
+
+    var doubleTapFingers: Int { Int(model.doubleTapFingers()) }
+
+    func switchZoom(current: CGFloat, pageWidth: CGFloat) -> CGFloat {
+        CGFloat(model.switchZoom(current: Double(current), pageWidth: Double(pageWidth)))
     }
 
     func reset() { model.reset() }

@@ -22,16 +22,43 @@ enum PageTouchMeaning: Equatable {
     case drawingStroke, scroll, palm, heldFinger
 }
 
+/// What a tap with fingers does.
+enum PageTapAction: Equatable {
+    case undo, redo
+    /// A double tap in a notebook: page width, or back to the previous zoom.
+    case switchZoom
+    /// A double tap on a whiteboard: fit everything.
+    case fitEverything
+    case nothing
+}
+
+/// The settings the touch rules read.
+struct PageTouchRules: Equatable {
+    var fingerDrawing = false
+    var palmRadius: CGFloat = 40
+    var undoTap = true
+    var redoTap = true
+}
+
 /// The touch model of one page. Positions and radius in pt, time in ms on
 /// the clock of `UITouch.timestamp` and `CACurrentMediaTime()`.
 protocol PageTouchModel: AnyObject {
     /// The rules' settings; a change applies to the next touch.
-    func setRules(fingerDrawing: Bool, palmRadius: CGFloat)
+    func setRules(_ rules: PageTouchRules)
+    func setWhiteboard(_ whiteboard: Bool)
     func touch(id: UInt64, pointer: PageTouchPointer, phase: PageTouchPhase, at point: CGPoint, radius: CGFloat?, timeMS: Double) -> PageTouchMeaning
     /// Where the held finger landed, while there is one.
     var heldFinger: CGPoint? { get }
     /// Whether finger scrolling and zooming must wait now.
     func scrollBlocked(atMS now: Double) -> Bool
+    /// What a tap with `fingers` fingers, `taps` times, from its first touch
+    /// to its end does. It counts only without the pen, a palm or a held
+    /// finger during it.
+    func tap(fingers: Int, taps: Int, startMS: Double, endMS: Double) -> PageTapAction
+    /// How many fingers a double tap takes.
+    var doubleTapFingers: Int { get }
+    /// The zoom a double tap goes to from `current`.
+    func switchZoom(current: CGFloat, pageWidth: CGFloat) -> CGFloat
     func reset()
 }
 
@@ -49,22 +76,34 @@ enum PageTouches {
 // MARK: - Stub (no core linked)
 
 final class StubPageTouchModel: PageTouchModel {
-    private var fingerDrawing = false
-    private var palmRadius: CGFloat = 40
+    private var rules = PageTouchRules()
+    private var whiteboard = false
+    private var previousZoom: (zoom: CGFloat, pageWidth: CGFloat)?
+    private var palmMS: Double?
+    private let pageWidthTolerance: CGFloat = 0.02
     private var down: [(id: UInt64, meaning: PageTouchMeaning, start: CGPoint, travelled: Bool)] = []
     private var pen: UInt64?
     private var penUpMS: Double?
     private let guardMS: Double = 300
     private let moveLimit: CGFloat = 10
 
-    func setRules(fingerDrawing: Bool, palmRadius: CGFloat) {
-        self.fingerDrawing = fingerDrawing
-        self.palmRadius = palmRadius
+    func setRules(_ rules: PageTouchRules) {
+        self.rules = rules
+    }
+
+    func setWhiteboard(_ whiteboard: Bool) {
+        self.whiteboard = whiteboard
     }
 
     func touch(id: UInt64, pointer: PageTouchPointer, phase: PageTouchPhase, at point: CGPoint, radius: CGFloat?, timeMS: Double) -> PageTouchMeaning {
+        let meaning = meaning(id: id, pointer: pointer, phase: phase, at: point, radius: radius, timeMS: timeMS)
+        if meaning == .palm || meaning == .heldFinger { palmMS = timeMS }
+        return meaning
+    }
+
+    private func meaning(id: UInt64, pointer: PageTouchPointer, phase: PageTouchPhase, at point: CGPoint, radius: CGFloat?, timeMS: Double) -> PageTouchMeaning {
         let index = down.firstIndex { $0.id == id }
-        var meaning: PageTouchMeaning
+        let meaning: PageTouchMeaning
         switch phase {
         case .down:
             meaning = landed(pointer: pointer, radius: radius, timeMS: timeMS, id: id)
@@ -74,7 +113,7 @@ final class StubPageTouchModel: PageTouchModel {
             if hypot(point.x - down[index].start.x, point.y - down[index].start.y) > moveLimit {
                 down[index].travelled = true
             }
-            let palmSized = pointer == .finger && (radius ?? 0) >= palmRadius
+            let palmSized = pointer == .finger && (radius ?? 0) >= rules.palmRadius
             let current = down[index].meaning
             if current == .scroll || current == .heldFinger,
                palmSized || (current == .heldFinger && down[index].travelled) {
@@ -104,10 +143,10 @@ final class StubPageTouchModel: PageTouchModel {
         case .mouse:
             return .drawingStroke
         case .finger:
-            if let radius, radius >= palmRadius { return .palm }
+            if let radius, radius >= rules.palmRadius { return .palm }
             if pen != nil { return heldFinger == nil ? .heldFinger : .palm }
             if justLifted(timeMS) { return .palm }
-            if fingerDrawing, !down.contains(where: { $0.meaning == .drawingStroke && $0.id != pen }) {
+            if rules.fingerDrawing, !down.contains(where: { $0.meaning == .drawingStroke && $0.id != pen }) {
                 return .drawingStroke
             }
             return .scroll
@@ -122,6 +161,30 @@ final class StubPageTouchModel: PageTouchModel {
 
     func scrollBlocked(atMS now: Double) -> Bool {
         pen != nil || justLifted(now) || down.contains { $0.meaning == .palm || $0.meaning == .heldFinger }
+    }
+
+    func tap(fingers: Int, taps: Int, startMS: Double, endMS: Double) -> PageTapAction {
+        let penDuring = pen != nil || penUpMS.map { $0 + guardMS > startMS && $0 <= endMS } ?? false
+        let palmDuring = down.contains { $0.meaning == .palm || $0.meaning == .heldFinger }
+            || palmMS.map { $0 >= startMS && $0 <= endMS } ?? false
+        guard !penDuring, !palmDuring else { return .nothing }
+        switch (fingers, taps) {
+        case (2, 1) where rules.undoTap: return .undo
+        case (3, 1) where rules.redoTap: return .redo
+        case (doubleTapFingers, 2): return whiteboard ? .fitEverything : .switchZoom
+        default: return .nothing
+        }
+    }
+
+    var doubleTapFingers: Int { rules.fingerDrawing ? 2 : 1 }
+
+    func switchZoom(current: CGFloat, pageWidth: CGFloat) -> CGFloat {
+        if abs(current / pageWidth - 1) >= pageWidthTolerance {
+            previousZoom = (current, pageWidth)
+            return pageWidth
+        }
+        guard let previousZoom, abs(previousZoom.pageWidth / pageWidth - 1) < pageWidthTolerance else { return pageWidth }
+        return previousZoom.zoom
     }
 
     func reset() {
