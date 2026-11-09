@@ -18,7 +18,7 @@ import org.inkstead.core.palmRadiusPt
  * finds this object by name; it is compiled only when the bindings carry the touch model (see
  * app/build.gradle.kts).
  */
-object NativePageTouch : PageTouchFactory, PalmRadii {
+object NativePageTouch : PageTouchFactory {
     override fun newModel(): PageTouchModel = Model(TouchModel())
 
     override fun palmRadius(size: PalmSize): Float = palmRadiusPt(

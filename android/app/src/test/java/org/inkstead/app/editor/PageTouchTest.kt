@@ -127,6 +127,5 @@ class PageTouchTest {
     @Test
     fun withoutTheCoreTheStubIsUsed() {
         assertNull(PageTouches.load(coreIsNative = false))
-        assertTrue(PageTouches.newModel() is PageTouchModel)
     }
 }

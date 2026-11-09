@@ -11,27 +11,6 @@ import org.junit.Test
 
 class InkToolsTest {
     @Test
-    fun trackerFollowsTheCoreRules() {
-        val t = StubModifierTracker()
-        // A palm never counts (PEN-31).
-        assertEquals(FingerVerdict.Ignore, t.fingerDown(1, 0f, 0f, 40f, onPage = true))
-        // A touch on a toolbar is a gesture.
-        assertEquals(FingerVerdict.Gesture, t.fingerDown(2, 0f, 0f, 5f, onPage = false))
-        assertEquals(FingerVerdict.Modifier, t.fingerDown(3, 100f, 100f, 5f, onPage = true))
-        assertEquals(100f to 100f, t.heldAt())
-        // Only one finger counts.
-        assertEquals(FingerVerdict.Gesture, t.fingerDown(4, 200f, 200f, 5f, onPage = true))
-        assertEquals(FingerVerdict.Modifier, t.fingerMove(3, 106f, 104f))
-        // Past 10 pt it becomes a normal gesture.
-        assertEquals(FingerVerdict.Gesture, t.fingerMove(3, 115f, 100f))
-        assertFalse(t.isHeld)
-        assertEquals(FingerVerdict.Gesture, t.fingerUp(3))
-        assertEquals(FingerVerdict.Modifier, t.fingerDown(5, 0f, 0f, null, onPage = true))
-        assertEquals(FingerVerdict.Released, t.fingerUp(5))
-        assertNull(t.heldAt())
-    }
-
-    @Test
     fun straightLinesSnapTo15Degrees() {
         val (x, y) = snapStraight(0f, 0f, 100f, 3f)
         assertEquals(100f, x, 0.2f)

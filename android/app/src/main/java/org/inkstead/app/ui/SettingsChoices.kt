@@ -67,10 +67,10 @@ enum class FingerDrawing(val stored: String) {
  * Settings › Pen and handwriting › Palm size (#195): how wide a touch must be to count as a
  * resting palm and be ignored. Stays on this device. The radius is the core's.
  */
-enum class PalmSize(val stored: String, val stubRadius: Float) {
-    Small("small", 34f),
-    Medium("medium", 40f),
-    Large("large", 52f),
+enum class PalmSize(val stored: String) {
+    Small("small"),
+    Medium("medium"),
+    Large("large"),
     ;
 
     /** Touches at least this wide (major radius, dp) are a palm. */

@@ -228,7 +228,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
         write(KEY_FINGER, choice.stored)
     }
 
-    /** Settings › Pen and handwriting › Palm sensitivity. This device only. */
+    /** Settings › Pen and handwriting › Palm size. This device only. */
     var palm: PalmSize by mutableStateOf(PalmSize.fromStored(read(KEY_PALM)))
         private set
 

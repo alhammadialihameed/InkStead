@@ -109,9 +109,12 @@ interface PageTouchModel {
     fun reset()
 }
 
-/** Gives the page its touch model: the core's when its bindings are there. */
-fun interface PageTouchFactory {
+/** Gives the page its touch model, and the palm sizes: the core's when its bindings are there. */
+interface PageTouchFactory {
     fun newModel(): PageTouchModel
+
+    /** Touches at least this wide (major radius, dp) are a palm. */
+    fun palmRadius(size: org.inkstead.app.ui.PalmSize): Float
 }
 
 object PageTouches {
@@ -122,7 +125,14 @@ object PageTouches {
     fun newModel(): PageTouchModel = factory?.newModel() ?: StubPageTouchModel()
 
     /** Touches at least this wide (major radius, dp) are a palm: the core's size for each setting. */
-    fun palmRadius(size: org.inkstead.app.ui.PalmSize): Float = (factory as? PalmRadii)?.palmRadius(size) ?: size.stubRadius
+    fun palmRadius(size: org.inkstead.app.ui.PalmSize): Float = factory?.palmRadius(size) ?: stubPalmRadius(size)
+
+    /** The palm sizes without the core: the core's values. */
+    internal fun stubPalmRadius(size: org.inkstead.app.ui.PalmSize): Float = when (size) {
+        org.inkstead.app.ui.PalmSize.Small -> 34f
+        org.inkstead.app.ui.PalmSize.Medium -> 40f
+        org.inkstead.app.ui.PalmSize.Large -> 52f
+    }
 
     internal fun load(className: String = NATIVE_CLASS, coreIsNative: Boolean = CoreBridge.core.isNative): PageTouchFactory? {
         if (!coreIsNative) return null
@@ -136,11 +146,6 @@ object PageTouches {
             null
         }
     }
-}
-
-/** The core's palm sizes, when it has them. */
-interface PalmRadii {
-    fun palmRadius(size: org.inkstead.app.ui.PalmSize): Float
 }
 
 /** The core's touch rules in Kotlin, for builds without the core. */
@@ -202,22 +207,12 @@ class StubPageTouchModel : PageTouchModel {
             }
             TouchPhase.Move -> {
                 d ?: return TouchMeaning.Palm
-                val distance = hypot(x - d.startX, y - d.startY)
-                d.farthest = max(d.farthest, distance)
-                if (hypot(x - d.restX, y - d.restY) > 3f) {
-                    d.restX = x
-                    d.restY = y
-                    d.restMs = timeMs
-                }
-                if (distance > MOVE_LIMIT) d.travelled = true
-                val palmSized = pointer == TouchPointer.Finger && (radius ?: 0f) >= rules.palmRadius
-                val current = d.meaning
-                if ((current == TouchMeaning.Scroll || current == TouchMeaning.HeldFinger) && (palmSized || (current == TouchMeaning.HeldFinger && d.travelled))) {
-                    d.meaning = TouchMeaning.Palm
-                }
+                moved(d, pointer, x, y, radius, timeMs)
                 d.meaning
             }
             TouchPhase.Up, TouchPhase.Cancel -> {
+                // The last position counts as a move first, as in the core.
+                if (d != null) moved(d, pointer, x, y, radius, timeMs)
                 var meaning = d?.meaning ?: TouchMeaning.Palm
                 if (phase == TouchPhase.Up && d != null) {
                     // A quick tap on an object without moving is an object tap.
@@ -241,10 +236,28 @@ class StubPageTouchModel : PageTouchModel {
         }
     }
 
+    /** A touch moved: how far it went, where it rests, and whether it became a palm. */
+    private fun moved(d: Down, pointer: TouchPointer, x: Float, y: Float, radius: Float?, timeMs: Double) {
+        val distance = hypot(x - d.startX, y - d.startY)
+        d.farthest = max(d.farthest, distance)
+        if (hypot(x - d.restX, y - d.restY) > 3f) {
+            d.restX = x
+            d.restY = y
+            d.restMs = timeMs
+        }
+        if (distance > MOVE_LIMIT) d.travelled = true
+        val current = d.meaning
+        if ((current == TouchMeaning.Scroll || current == TouchMeaning.HeldFinger) &&
+            ((pointer == TouchPointer.Finger && isPalmSized(radius ?: 0f)) || (current == TouchMeaning.HeldFinger && d.travelled))
+        ) {
+            d.meaning = TouchMeaning.Palm
+        }
+    }
+
     private fun landed(pointer: TouchPointer, radius: Float?, timeMs: Double, id: Long): TouchMeaning {
         if (rules.readMode) {
             // Nothing draws: the pen and the mouse scroll like a finger.
-            if (pointer == TouchPointer.Finger && radius != null && radius >= rules.palmRadius) return TouchMeaning.Palm
+            if (pointer == TouchPointer.Finger && radius != null && isPalmSized(radius)) return TouchMeaning.Palm
             return TouchMeaning.Scroll
         }
         return when (pointer) {
@@ -256,14 +269,17 @@ class StubPageTouchModel : PageTouchModel {
             }
             TouchPointer.Mouse -> TouchMeaning.DrawingStroke
             TouchPointer.Finger -> when {
-                radius != null && radius >= rules.palmRadius -> TouchMeaning.Palm
+                radius != null && isPalmSized(radius) -> TouchMeaning.Palm
                 pen != null -> if (heldFinger == null) TouchMeaning.HeldFinger else TouchMeaning.Palm
                 justLifted(timeMs) -> TouchMeaning.Palm
-                rules.fingerDrawing && down.none { it.meaning == TouchMeaning.DrawingStroke && it.id != pen } -> TouchMeaning.DrawingStroke
+                fingerMayDraw() -> TouchMeaning.DrawingStroke
                 else -> TouchMeaning.Scroll
             }
         }
     }
+
+    /** One finger draws while finger drawing is on and no other finger draws. */
+    private fun fingerMayDraw(): Boolean = rules.fingerDrawing && down.none { it.meaning == TouchMeaning.DrawingStroke && it.id != pen }
 
     private fun justLifted(timeMs: Double): Boolean = penUpMs?.let { timeMs - it < GUARD_MS } ?: false
 
@@ -317,9 +333,9 @@ class StubPageTouchModel : PageTouchModel {
         return when (pointer) {
             TouchPointer.Pen, TouchPointer.Mouse -> true
             TouchPointer.Finger -> when {
-                radius != null && radius >= rules.palmRadius -> false
+                radius != null && isPalmSized(radius) -> false
                 pen != null || justLifted(nowMs) -> false
-                else -> rules.fingerDrawing && down.none { it.meaning == TouchMeaning.DrawingStroke && it.id != pen }
+                else -> fingerMayDraw()
             }
         }
     }

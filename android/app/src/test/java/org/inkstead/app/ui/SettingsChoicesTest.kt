@@ -42,10 +42,11 @@ class SettingsChoicesTest {
 
     @Test
     fun aLargerPalmSizeIgnoresOnlyLargerTouchesAndOldValuesStillRead() {
-        assertTrue(PalmSize.Small.radius < PalmSize.Medium.radius)
-        assertTrue(PalmSize.Medium.radius < PalmSize.Large.radius)
+        val radius = org.inkstead.app.editor.PageTouches::stubPalmRadius
+        assertTrue(radius(PalmSize.Small) < radius(PalmSize.Medium))
+        assertTrue(radius(PalmSize.Medium) < radius(PalmSize.Large))
         assertEquals(PalmSize.Medium, PalmSize.fromStored(null))
-        assertEquals(40f, PalmSize.fromStored(null).radius)
+        assertEquals(40f, radius(PalmSize.fromStored(null)))
         // Palm sensitivity before #195: high was the small palm.
         assertEquals(PalmSize.Small, PalmSize.fromStored("high"))
         assertEquals(PalmSize.Large, PalmSize.fromStored("low"))
