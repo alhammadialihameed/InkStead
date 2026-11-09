@@ -42,6 +42,7 @@ final class CorePageTouchModel: PageTouchModel {
         case .palm: .palm
         case .heldFinger: .heldFinger
         case .objectTap: .objectTap
+        case .longPress: .longPress
         }
     }
 
@@ -52,6 +53,10 @@ final class CorePageTouchModel: PageTouchModel {
 
     func scrollBlocked(atMS now: Double) -> Bool {
         model.scrollBlocked(nowMs: now)
+    }
+
+    func longPress(atMS now: Double) -> Bool {
+        model.longPress(nowMs: now)
     }
 
     func tap(fingers: Int, taps: Int, startMS: Double, endMS: Double) -> PageTapAction {

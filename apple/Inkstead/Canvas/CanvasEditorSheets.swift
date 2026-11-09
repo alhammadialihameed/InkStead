@@ -42,6 +42,9 @@ struct CanvasEditorSheets: ViewModifier {
                     case .photos:
                         PhotoPicker { data, ext in model.insertImage(data: data, ext: ext) }
                             .ignoresSafeArea()
+                    case .photosAt(let x, let y):
+                        PhotoPicker { data, ext in model.insertImage(data: data, ext: ext, at: CGPoint(x: x, y: y)) }
+                            .ignoresSafeArea()
                     case .camera:
                         CameraPicker { data, ext in model.insertImage(data: data, ext: ext) }
                             .ignoresSafeArea()

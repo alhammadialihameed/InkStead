@@ -16,6 +16,9 @@ enum CanvasSheet: Identifiable, Hashable {
     /// M5: the math sheet and the graph sheet (Math/MathSheet.swift). A new
     /// graph is removed again when its sheet closes without Save.
     case math(MathSource), graph(String, isNew: Bool = false)
+    /// Photos, for Image in the long press menu: the picture goes where
+    /// the finger rested (#194).
+    case photosAt(x: Double, y: Double)
 
     var id: String {
         switch self {
@@ -798,8 +801,8 @@ extension NotebookEditorModel {
         }
     }
 
-    func addTable(rows: Int = 3, columns: Int = 3) {
-        let at = defaultInsertPoint
+    func addTable(rows: Int = 3, columns: Int = 3, at point: CGPoint? = nil) {
+        let at = point ?? defaultInsertPoint
         let rowIDs = (0..<rows).map { _ in "r" + UUID().uuidString.prefix(6).lowercased() }
         let columnIDs = (0..<columns).map { _ in "c" + UUID().uuidString.prefix(6).lowercased() }
         var order = 0
@@ -1485,6 +1488,10 @@ extension NotebookEditorModel {
         case .sendToBack: reorderSelection("back")
         case .lock: setSelectionLocked(true)
         case .unlock: setSelectionLocked(false)
+        case .textBox: addTextBox(at: point)
+        case .table: addTable(at: point)
+        case .image:
+            canvasSheet = .photosAt(x: point.x, y: point.y)
         }
     }
 

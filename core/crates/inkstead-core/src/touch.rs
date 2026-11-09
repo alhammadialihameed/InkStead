@@ -21,6 +21,9 @@ pub const FINGER_TAP_MS: f64 = 500.0;
 pub const PEN_TAP_MS: f64 = 350.0;
 pub const PEN_TAP_SLOP_PT: f64 = 4.0;
 
+/// A finger resting still this long (ms) is a long press.
+pub const LONG_PRESS_MS: f64 = 500.0;
+
 /// What touched the page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pointer {
@@ -68,6 +71,9 @@ pub enum Meaning {
     /// touch lifts; until then it is what it would otherwise be, so a drag
     /// on an object still scrolls or draws.
     ObjectTap,
+    /// A finger that rested still: the page shows its menu. It never
+    /// scrolls, draws or taps afterwards.
+    LongPress,
 }
 
 /// Zoom limits in a notebook, as fractions of page width (50 % to 400 %).
@@ -421,10 +427,42 @@ impl TouchModel {
     pub fn scroll_blocked(&self, now_ms: f64) -> bool {
         self.pen.is_some()
             || self.just_lifted(now_ms)
-            || self
-                .down
-                .iter()
-                .any(|d| matches!(d.meaning, Meaning::Palm | Meaning::HeldFinger))
+            || self.down.iter().any(|d| {
+                matches!(
+                    d.meaning,
+                    Meaning::Palm | Meaning::HeldFinger | Meaning::LongPress
+                )
+            })
+    }
+
+    /// Whether a finger has rested still long enough at `now_ms` to be a
+    /// long press: one finger on its own, at most [`MOVE_LIMIT_PT`] from
+    /// where it landed, for [`LONG_PRESS_MS`], with the pen neither writing
+    /// nor just lifted, outside read mode. That finger becomes the long
+    /// press.
+    pub fn long_press(&mut self, now_ms: f64) -> bool {
+        if self.settings.read_mode || self.pen.is_some() || self.just_lifted(now_ms) {
+            return false;
+        }
+        let fingers: Vec<usize> = (0..self.down.len())
+            .filter(|&i| {
+                self.down[i].pointer == Pointer::Finger && self.down[i].meaning != Meaning::Palm
+            })
+            .collect();
+        let [i] = fingers[..] else {
+            return false;
+        };
+        let d = &mut self.down[i];
+        let still = !d.crowded && !d.travelled && d.farthest <= MOVE_LIMIT_PT;
+        if still
+            && matches!(d.meaning, Meaning::Scroll | Meaning::DrawingStroke)
+            && now_ms - d.start_ms >= LONG_PRESS_MS
+        {
+            d.meaning = Meaning::LongPress;
+            true
+        } else {
+            false
+        }
     }
 
     /// Forgets the touches that are down (the page lost its touches).
@@ -1079,5 +1117,94 @@ mod tests {
             ..TouchSettings::default()
         });
         assert!(!model.is_palm_sized(45.0));
+    }
+
+    #[test]
+    fn a_still_finger_becomes_a_long_press_that_neither_scrolls_nor_taps() {
+        let mut model = TouchModel::new();
+        play(
+            &mut model,
+            &[
+                (1, FINGER, Down, 1050.0, 1050.0, Some(12.0), 0.0),
+                (1, FINGER, Move, 1053.0, 1051.0, Some(12.0), 200.0),
+            ],
+        );
+        assert!(!model.long_press(LONG_PRESS_MS - 1.0));
+        assert!(model.long_press(LONG_PRESS_MS + 10.0));
+        assert!(model.scroll_blocked(LONG_PRESS_MS + 20.0));
+        let meanings = play(
+            &mut model,
+            &[
+                (1, FINGER, Move, 1053.0, 900.0, Some(12.0), 700.0),
+                (1, FINGER, Up, 1053.0, 900.0, Some(12.0), 720.0),
+            ],
+        );
+        assert_eq!(meanings, [Meaning::LongPress, Meaning::LongPress]);
+        assert!(!model.scroll_blocked(800.0));
+    }
+
+    #[test]
+    fn a_long_press_with_finger_drawing_is_no_stroke() {
+        let mut model = TouchModel::new();
+        model.set_settings(TouchSettings {
+            finger_drawing: true,
+            ..TouchSettings::default()
+        });
+        play(
+            &mut model,
+            &[(1, FINGER, Down, 300.0, 300.0, Some(12.0), 0.0)],
+        );
+        assert!(model.long_press(600.0));
+        let meanings = play(
+            &mut model,
+            &[(1, FINGER, Up, 300.0, 300.0, Some(12.0), 650.0)],
+        );
+        assert_eq!(meanings, [Meaning::LongPress]);
+    }
+
+    #[test]
+    fn no_long_press_after_a_move_with_two_fingers_or_with_the_pen() {
+        // It moved.
+        let mut model = TouchModel::new();
+        play(
+            &mut model,
+            &[
+                (1, FINGER, Down, 300.0, 300.0, Some(12.0), 0.0),
+                (1, FINGER, Move, 300.0, 330.0, Some(12.0), 100.0),
+                (1, FINGER, Move, 300.0, 300.0, Some(12.0), 200.0),
+            ],
+        );
+        assert!(!model.long_press(800.0));
+        // Two fingers.
+        let mut model = TouchModel::new();
+        play(
+            &mut model,
+            &[
+                (1, FINGER, Down, 300.0, 300.0, Some(12.0), 0.0),
+                (2, FINGER, Down, 400.0, 300.0, Some(12.0), 10.0),
+            ],
+        );
+        assert!(!model.long_press(800.0));
+        // A finger resting while the pen writes is the held finger.
+        let mut model = TouchModel::new();
+        play(
+            &mut model,
+            &[
+                (1, PEN, Down, 100.0, 100.0, None, 0.0),
+                (2, FINGER, Down, 400.0, 300.0, Some(12.0), 10.0),
+            ],
+        );
+        assert!(!model.long_press(800.0));
+        // Read mode has no menu.
+        let mut model = TouchModel::new();
+        model.set_settings(TouchSettings {
+            read_mode: true,
+            ..TouchSettings::default()
+        });
+        play(
+            &mut model,
+            &[(1, FINGER, Down, 300.0, 300.0, Some(12.0), 0.0)],
+        );
+        assert!(!model.long_press(800.0));
     }
 }
