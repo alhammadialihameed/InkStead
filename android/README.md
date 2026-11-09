@@ -174,16 +174,25 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   stub, recovery code, add a device, a new notebook opens
   the ink editor, a new note opens the Markdown editor, trash and restore, search finds a note,
   the sidebar on the right in right-to-left) and `NotebookEditorTest` (a synthesized stylus stroke is added and undone, adding
-  a grid page and the pages panel, the pen box).
+  a grid page and the pages panel, the pen box). `TouchRulesTest` (#202, on a tablet emulator): a one-finger drag
+  scrolls and draws nothing, a palm neither scrolls nor draws, a two-finger tap undoes the pen's
+  stroke, a flick glides on, and a double tap switches between page width and the previous zoom.
+  `PageTouchTest` (JVM) checks the stub's touch rules.
 
 ## Input and rendering
 
 - A stylus (`TOOL_TYPE_STYLUS`) writes, erases or lassos; the eraser end (`TOOL_TYPE_ERASER`)
   and the held side button erase. Every historical sample is kept, with pressure, tilt and
   orientation (as altitude and azimuth); unknown values are passed as NaN.
-- Fingers: one scrolls, two pan and zoom, a two-finger tap undoes and a three-finger tap redoes.
-  Touches larger than 40dp, `FLAG_CANCELED` touches, and fingers during and 300 ms after the pen
-  are ignored. Until a pen has been used on the device, one finger writes (Automatic mode).
+- The core's touch model says what each touch is (ADR 0001): `editor/PageTouch.kt` with the
+  core adapter in `src/nativetouch` and a stub that follows the same rules. Fingers: one scrolls,
+  two pan and zoom within the core's limits (50 to 400 % of page width, 10 to 800 % on a
+  whiteboard), and the page glides on after a scroll. A two-finger tap undoes, a three-finger tap
+  redoes, and a double tap switches between page width and the previous zoom. A touch at least
+  the palm size wide (radius; Small, Medium, Large) is a palm, and fingers during and 300 ms
+  after the pen are palms too, except one held finger while the pen writes (PEN-31). Until a pen
+  has been used on the device, one finger writes (Automatic mode). A mouse draws; its wheel or a
+  trackpad scrolls, with Ctrl it zooms, and only a primary click draws.
 - Wet ink is drawn with `CanvasFrontBufferedRenderer` (androidx.graphics) from the core's
   outline of the points so far plus a short predicted tail; on pen-up the stroke goes to the core
   and `commit()` moves it into the multi-buffered layer. If the front buffer cannot start, the

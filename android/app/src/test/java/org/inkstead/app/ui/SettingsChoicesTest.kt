@@ -41,11 +41,16 @@ class SettingsChoicesTest {
     }
 
     @Test
-    fun higherPalmSensitivityIgnoresSmallerTouches() {
-        assertTrue(PalmSensitivity.High.majorDp < PalmSensitivity.Normal.majorDp)
-        assertTrue(PalmSensitivity.Normal.majorDp < PalmSensitivity.Low.majorDp)
-        // Normal is what the page used before the setting.
-        assertEquals(40f, PalmSensitivity.fromStored(null).majorDp)
+    fun aLargerPalmSizeIgnoresOnlyLargerTouchesAndOldValuesStillRead() {
+        val radius = org.inkstead.app.editor.PageTouches::stubPalmRadius
+        assertTrue(radius(PalmSize.Small) < radius(PalmSize.Medium))
+        assertTrue(radius(PalmSize.Medium) < radius(PalmSize.Large))
+        assertEquals(PalmSize.Medium, PalmSize.fromStored(null))
+        assertEquals(40f, radius(PalmSize.fromStored(null)))
+        // Palm sensitivity before #195: high was the small palm.
+        assertEquals(PalmSize.Small, PalmSize.fromStored("high"))
+        assertEquals(PalmSize.Large, PalmSize.fromStored("low"))
+        assertEquals(PalmSize.Medium, PalmSize.fromStored("normal"))
     }
 
     @Test

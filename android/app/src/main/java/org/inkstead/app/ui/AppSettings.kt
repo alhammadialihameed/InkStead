@@ -228,11 +228,11 @@ class AppSettings(private val prefs: SharedPreferences?) {
         write(KEY_FINGER, choice.stored)
     }
 
-    /** Settings › Pen and handwriting › Palm sensitivity. This device only. */
-    var palm: PalmSensitivity by mutableStateOf(PalmSensitivity.fromStored(read(KEY_PALM)))
+    /** Settings › Pen and handwriting › Palm size. This device only. */
+    var palm: PalmSize by mutableStateOf(PalmSize.fromStored(read(KEY_PALM)))
         private set
 
-    fun updatePalm(choice: PalmSensitivity) {
+    fun updatePalm(choice: PalmSize) {
         palm = choice
         write(KEY_PALM, choice.stored)
     }
@@ -444,7 +444,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
             }
             SettingsGroup.Pen -> {
                 updateFingerDrawing(FingerDrawing.Automatic)
-                updatePalm(PalmSensitivity.Normal)
+                updatePalm(PalmSize.Medium)
                 updatePressureCurve(PressureCurveChoice.Default)
                 updateWritingHand(null)
             }

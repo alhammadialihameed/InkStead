@@ -228,6 +228,18 @@ val hasInkToolsBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the core's touch model (#179, ADR 0001). NativePageTouch then
+ * compiles; without it PageTouches gives the stub, which follows the same rules.
+ */
+val hasTouchBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("scrollBlocked", "longPress", "shapeHoldIn", "palmRadiusPt").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        } && bindings.contains(Regex("fun `?zoomLimits`?\\(`?pageWidth`?: kotlin.Double, `?wholePage`?"))
+    } == true
+
+/**
  * True when the bindings also carry OCR of scans (DOC-13: `ocrPage`, `ocrPlan`, `ocrProgress`,
  * `ocrText`). NativeOcr then compiles; without it scans save without text (OcrBridge is empty).
  */
@@ -531,6 +543,7 @@ android {
             if (hasGraphBindings) kotlin.directories += "src/nativegraph/kotlin"
             // NativeInkTools adapts the M10 ink tools and live math (InkToolsBridge loads it by name).
             if (hasInkToolsBindings) kotlin.directories += "src/nativeinktools/kotlin"
+            if (hasTouchBindings) kotlin.directories += "src/nativetouch/kotlin"
             // NativePaper adapts paper options, notebook settings and handwriting headings (PaperBridge).
             if (hasPaperBindings) kotlin.directories += "src/nativepaper/kotlin"
             // NativeDisplay adapts the M9 display API (DisplayBridge loads it by name).

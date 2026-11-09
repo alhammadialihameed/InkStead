@@ -10,7 +10,11 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import android.view.InputDevice
+import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.ViewConfiguration
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -59,9 +63,12 @@ import kotlin.math.hypot
  * the page and its committed strokes live in the multi-buffered layer (PEN-01). If the
  * front-buffered renderer cannot start, frames are drawn with a plain locked surface canvas.
  *
- * Input: a stylus (or the eraser end) writes, erases or lassos. Fingers scroll and zoom, and a
- * two- or three-finger tap undoes or redoes (PEN-04, PEN-05). Until a pen has been seen, one
- * finger writes ("Automatic" in PEN-04).
+ * Input: the core's touch model says what each touch is (ADR 0001, #179, #202). The pen (or
+ * its eraser end) and a mouse write, erase or lasso. Fingers scroll, zoom within the core's
+ * limits and glide on; a two- or three-finger tap undoes or redoes, and a double tap switches
+ * between page width and the previous zoom (PEN-04, PEN-05). A palm is ignored, and a finger
+ * held while the pen writes gives the pen its second behavior (PEN-31). Until a pen has been
+ * seen, one finger writes ("Automatic" in PEN-04).
  */
 @SuppressLint("ViewConstructor")
 class InkSurfaceView(
@@ -79,12 +86,15 @@ class InkSurfaceView(
         /** One finger writes (Draw with finger: Automatic until a pen is seen, Always, Never). */
         val fingerWrites: Boolean get() = !penSeen
 
-        /** A touch larger than this, in dp, is a resting palm (Palm sensitivity). */
-        val palmMajorDp: Float get() = 40f
+        /** A touch at least this wide (major radius, dp) is a resting palm (Palm size). */
+        val palmRadius: Float get() = 40f
 
         /** A two-finger tap undoes; a three-finger tap redoes (Gestures and keyboard). */
         val twoFingerUndo: Boolean get() = true
         val threeFingerRedo: Boolean get() = true
+
+        /** Hold to shape (PEN-18): how long a stroke rests at its end before it becomes a shape. */
+        val holdToShape: HoldToShape get() = HoldToShape.Short
 
         /** How long a finger tap may take, in ms (Gestures and keyboard › Tap timeout). */
         val tapTimeoutMs: Long get() = TAP_TIMEOUT_MS
@@ -142,7 +152,6 @@ class InkSurfaceView(
     private var penPointerId = NO_POINTER
     private var penIsFinger = false
     private val input = StrokeInput()
-    private var penUpAt = 0L
     private var eraseHidden = HashSet<String>()
     private var eraseTrail: Path? = null
     private var dragStartX = 0f
@@ -232,8 +241,13 @@ class InkSurfaceView(
     private var presenceStroke = false
     private var presenceSent = 0
 
+    // The touch model (ADR 0001, #179): what each touch is, the held finger, palms and taps.
+    private val touchModel: PageTouchModel = PageTouches.newModel()
+    /** The pointers reported to [touchModel] that are down. */
+    private val reported = HashSet<Int>()
+    private val velocity: VelocityTracker = VelocityTracker.obtain()
+
     // M10 finger modifiers (PEN-31) and fill within lines (PEN-32)
-    private var tracker: org.inkstead.app.inktools.ModifierTracker? = null
     private var modifierFinger = NO_POINTER
     /** The second behavior of the stroke in progress (`nothing`, `fill`, `straightLine`, ...). */
     private var behavior = org.inkstead.app.inktools.FingerModifiers.NOTHING
@@ -272,7 +286,11 @@ class InkSurfaceView(
         controller?.addSceneListener(sceneListener)
         controller?.addStateListener(stateListener)
         controller?.addRecognitionListener(recognitionListener)
-        tracker = controller?.let { runCatching { it.inkTools.newTracker() }.getOrNull() }
+        touchModel.reset()
+        reported.clear()
+        stopFling()
+        cancelPendingUndo()
+        lastTap = null
         modifierFinger = NO_POINTER
         fittedFor = null
         pathCache.clear()
@@ -363,6 +381,9 @@ class InkSurfaceView(
         removeCallbacks(holdCheck)
         removeCallbacks(laserFrame)
         removeCallbacks(dropResizeCover)
+        stopFling()
+        cancelPendingUndo()
+        lastTap = null
         resizeCover = null
         if (InkPen.down) InkPen.down = false
         super.onDetachedFromWindow()
@@ -821,89 +842,75 @@ class InkSurfaceView(
                 }
             }
         }
+        if (e.actionMasked == MotionEvent.ACTION_SCROLL && controller != null && fixedTransform == null) {
+            // A mouse wheel or a trackpad's two-finger scroll moves the page; with Ctrl it zooms
+            // around the pointer (#197).
+            val v = e.getAxisValue(MotionEvent.AXIS_VSCROLL)
+            val h = e.getAxisValue(MotionEvent.AXIS_HSCROLL)
+            stopFling()
+            if ((e.metaState and KeyEvent.META_CTRL_ON) != 0) {
+                updateTouchRules()
+                val limits = zoomLimits()
+                setTransform(transform.zoom(Math.pow(WHEEL_ZOOM, v.toDouble()).toFloat(), e.x, e.y, limits.start, limits.endInclusive))
+            } else {
+                setTransform(transform.pan(-h * WHEEL_STEP_DP * density, v * WHEEL_STEP_DP * density))
+            }
+            return true
+        }
         return super.onGenericMotionEvent(e)
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val c = controller ?: return false
-        if (passFingers && penPointerId == NO_POINTER && e.getToolType(e.actionIndex) == MotionEvent.TOOL_TYPE_FINGER) return false
+        if (passFingers && penPointerId == NO_POINTER && e.getToolType(e.actionIndex) == MotionEvent.TOOL_TYPE_FINGER) {
+            // The lift of a finger the model knows still counts, so it is not kept as down.
+            val lift = e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_POINTER_UP
+            if (lift) report(e, e.actionIndex, TouchPhase.Up)
+            return false
+        }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val i = e.actionIndex
                 val type = e.getToolType(i)
-                val reading = canvasController?.state?.readMode == true
-                if (isPen(type) && reading) {
-                    // Read mode (PAG-20): the pen scrolls and taps like a finger, and never writes.
+                // Only a primary click draws (#197).
+                if (e.isFromSource(InputDevice.SOURCE_MOUSE) && (e.buttonState and MotionEvent.BUTTON_PRIMARY.inv()) != 0) return true
+                // A touch stops the glide of a fling or a zoom.
+                stopFling()
+                if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                    velocity.clear()
+                    // The first touch of a new gesture: nothing is down any more, also when a lift was missed.
+                    touchModel.reset()
+                    reported.clear()
+                }
+                if (isTrackpadGesture(e)) {
+                    // A trackpad's two-finger scroll or pinch moves the page, it never draws (#197).
                     if (penPointerId == NO_POINTER) fingerDown(e, i)
-                } else if (isPen(type)) {
-                    if (penPointerId == NO_POINTER) {
-                        if (!settings.penSeen) {
-                            settings.penSeen = true
-                            settings.onFirstPen()
-                        }
-                        // A finger that rests on the page as the pen lands is the modifier (PEN-31).
-                        val restingFinger = fingers.keys.singleOrNull()?.takeIf { !gestureMoved && tracker?.isHeld == true }
-                        // A pen down stops any finger scroll (PEN-04).
-                        endFingerGesture(cancelled = true)
-                        requestUnbufferedDispatch(e)
-                        penDown(c, e, i, type, isFinger = false)
-                        if (restingFinger != null) {
-                            modifierFinger = restingFinger
-                            startModifier(c, e)
-                        } else {
-                            tracker?.reset()
-                        }
+                    return true
+                }
+                updateTouchRules()
+                val wasHeld = touchModel.heldFinger != null
+                // The core says what the touch is (ADR 0001, #179).
+                when (report(e, i, TouchPhase.Down)) {
+                    TouchMeaning.DrawingStroke -> if (type == MotionEvent.TOOL_TYPE_FINGER) fingerLands(c, e, i, draws = true) else penLands(c, e, i, type, wasHeld)
+                    TouchMeaning.Scroll -> if (type == MotionEvent.TOOL_TYPE_FINGER) {
+                        fingerLands(c, e, i, draws = false)
+                    } else if (penPointerId == NO_POINTER && fingers.isEmpty()) {
+                        // Read mode (PAG-20): the pen and the mouse scroll and tap like a finger.
+                        fingerDown(e, i)
                     }
-                } else if (type == MotionEvent.TOOL_TYPE_FINGER) {
-                    if (isPalm(e, i)) return true
-                    if (penPointerId != NO_POINTER && !penIsFinger) {
-                        // A finger landing while the pen writes may be the modifier (PEN-31).
-                        val v = tracker?.fingerDown(e.getPointerId(i).toLong(), pageX(e.getX(i)), pageY(e.getY(i)), radiusPt(e, i), onPage = true)
-                        if (v == org.inkstead.app.inktools.FingerVerdict.Modifier && modifierFinger == NO_POINTER) {
-                            modifierFinger = e.getPointerId(i)
-                            startModifier(c, e)
-                        }
-                        return true
+                    TouchMeaning.HeldFinger -> if (penPointerId != NO_POINTER && !penIsFinger && modifierFinger == NO_POINTER) {
+                        // A finger landing while the pen writes is the held finger (PEN-31).
+                        modifierFinger = e.getPointerId(i)
+                        startModifier(c, e)
                     }
-                    if (SystemClock.uptimeMillis() - penUpAt < PEN_GRACE_MS) return true
-                    val selection = c.state.selection
-                    val g = gestures
-                    if (g != null && penPointerId == NO_POINTER && (rulerDrag || (fingers.isEmpty() && g.rulerHit(pageX(e.getX(i)), pageY(e.getY(i)))))) {
-                        // Fingers on the ruler move and turn it (PEN-21).
-                        fingers[e.getPointerId(i)] = floatArrayOf(e.getX(i), e.getY(i))
-                        rulerDrag = true
-                        g.rulerDragStart(rulerFingers())
-                        return true
-                    }
-                    when {
-                        penPointerId != NO_POINTER -> {
-                            // A second finger turns finger writing into a scroll or zoom.
-                            val first = e.findPointerIndex(penPointerId)
-                            abandonPen()
-                            if (first >= 0) fingerDown(e, first)
-                            fingerDown(e, i)
-                        }
-                        // Read mode (PAG-20): a finger only scrolls and taps, it never writes or drags.
-                        !reading && fingers.isEmpty() && selection != null && (hitsSelection(selection.bounds, e.getX(i), e.getY(i)) || hitsRotateHandle(selection.bounds, e.getX(i), e.getY(i))) -> {
-                            requestUnbufferedDispatch(e)
-                            penDown(c, e, i, type, isFinger = true)
-                        }
-                        !reading && fingers.isEmpty() && settings.fingerWrites -> {
-                            requestUnbufferedDispatch(e)
-                            penDown(c, e, i, type, isFinger = true)
-                        }
-                        else -> {
-                            if (fingers.isEmpty()) tracker?.reset()
-                            // The first finger may turn out to be a modifier when the pen lands.
-                            tracker?.fingerDown(e.getPointerId(i).toLong(), pageX(e.getX(i)), pageY(e.getY(i)), radiusPt(e, i), onPage = true)
-                            fingerDown(e, i)
-                        }
-                    }
+                    // A palm, or a pointer the rules don't read.
+                    else -> Unit
                 }
             }
             MotionEvent.ACTION_MOVE -> {
-                trackFingers(c, e)
+                velocity.addMovement(e)
+                reportMoves(e)
                 if (rulerDrag) {
                     for (k in 0 until e.pointerCount) fingers[e.getPointerId(k)]?.let { it[0] = e.getX(k); it[1] = e.getY(k) }
                     gestures?.rulerDrag(rulerFingers())
@@ -919,6 +926,8 @@ class InkSurfaceView(
                 val i = e.actionIndex
                 val id = e.getPointerId(i)
                 val canceled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && (e.flags and MotionEvent.FLAG_CANCELED) != 0
+                velocity.addMovement(e)
+                report(e, i, if (canceled) TouchPhase.Cancel else TouchPhase.Up)
                 if (rulerDrag && fingers.containsKey(id)) {
                     fingers.remove(id)
                     if (fingers.isEmpty()) {
@@ -930,15 +939,14 @@ class InkSurfaceView(
                 } else if (id == penPointerId) {
                     if (canceled && penIsFinger) abandonPen() else penUp(c, e, i)
                 } else if (id == modifierFinger) {
-                    tracker?.fingerUp(id.toLong())
                     endModifier()
                 } else if (fingers.containsKey(id)) {
-                    tracker?.fingerUp(id.toLong())
                     if (canceled) endFingerGesture(cancelled = true) else fingerUp(c, e, id)
                 }
             }
             MotionEvent.ACTION_CANCEL -> {
-                tracker?.reset()
+                touchModel.reset()
+                reported.clear()
                 endModifier()
                 if (rulerDrag) { rulerDrag = false; gestures?.rulerDragEnd() }
                 // The stroke so far is kept as a normal stroke (PEN-01). Finger work is dropped.
@@ -954,20 +962,109 @@ class InkSurfaceView(
 
     private fun rulerFingers(): List<Pair<Float, Float>> = fingers.values.map { pageX(it[0]) to pageY(it[1]) }
 
-    /** A touch's contact radius in pt, for the palm rule of the modifier; null when unknown. */
-    private fun radiusPt(e: MotionEvent, i: Int): Float? = e.getTouchMajor(i).takeIf { it > 0f }?.let { it / 2f / transform.scale }
+    /** The pen (or the mouse) lands and draws; a finger resting still as it lands is the held finger (PEN-31). */
+    private fun penLands(c: EditorController, e: MotionEvent, i: Int, type: Int, wasHeld: Boolean) {
+        // The pen wins over a finger that writes (PEN-04); a second pen or mouse waits.
+        if (penPointerId != NO_POINTER && penIsFinger) abandonPen()
+        if (penPointerId != NO_POINTER) return
+        if (isPen(type) && !settings.penSeen) {
+            settings.penSeen = true
+            settings.onFirstPen()
+        }
+        // An undo tap waiting for a possible double tap no longer counts (the core's rule).
+        cancelPendingUndo()
+        // The held finger: one still held from the stroke before, or a finger resting as the pen lands.
+        val restingFinger = when {
+            modifierFinger != NO_POINTER -> modifierFinger
+            !wasHeld && touchModel.heldFinger != null -> fingers.keys.singleOrNull()
+            else -> null
+        }
+        // A pen down stops any finger scroll (PEN-04).
+        endFingerGesture(cancelled = true)
+        requestUnbufferedDispatch(e)
+        penDown(c, e, i, type, isFinger = false)
+        if (restingFinger != null) {
+            modifierFinger = restingFinger
+            startModifier(c, e)
+        }
+    }
 
-    /** Follows resting fingers: past 10 pt the modifier finger becomes a normal gesture (PEN-31). */
-    private fun trackFingers(c: EditorController, e: MotionEvent) {
-        val t = tracker ?: return
-        for (k in 0 until e.pointerCount) {
-            if (e.getToolType(k) != MotionEvent.TOOL_TYPE_FINGER) continue
-            val id = e.getPointerId(k)
-            val v = t.fingerMove(id.toLong(), pageX(e.getX(k)), pageY(e.getY(k)))
-            if (id == modifierFinger && v == org.inkstead.app.inktools.FingerVerdict.Gesture) {
-                // The finger moved off: the stroke goes on as it was, without the second behavior.
-                endModifier(cancelFill = true)
+    /** A finger lands that the rules let draw ([draws]) or scroll. */
+    private fun fingerLands(c: EditorController, e: MotionEvent, i: Int, draws: Boolean) {
+        val reading = canvasController?.state?.readMode == true
+        val selection = c.state.selection
+        val g = gestures
+        if (g != null && penPointerId == NO_POINTER && (rulerDrag || (fingers.isEmpty() && g.rulerHit(pageX(e.getX(i)), pageY(e.getY(i)))))) {
+            // Fingers on the ruler move and turn it (PEN-21).
+            fingers[e.getPointerId(i)] = floatArrayOf(e.getX(i), e.getY(i))
+            rulerDrag = true
+            g.rulerDragStart(rulerFingers())
+            return
+        }
+        when {
+            // The mouse draws on; fingers leave it alone (#197).
+            penPointerId != NO_POINTER && !penIsFinger -> Unit
+            penPointerId != NO_POINTER -> {
+                // A second finger turns finger writing into a scroll or zoom.
+                val first = e.findPointerIndex(penPointerId)
+                abandonPen()
+                if (first >= 0) fingerDown(e, first)
+                fingerDown(e, i)
             }
+            // Read mode (PAG-20): a finger only scrolls and taps, it never writes or drags.
+            !reading && fingers.isEmpty() && selection != null && (hitsSelection(selection.bounds, e.getX(i), e.getY(i)) || hitsRotateHandle(selection.bounds, e.getX(i), e.getY(i))) -> {
+                requestUnbufferedDispatch(e)
+                penDown(c, e, i, e.getToolType(i), isFinger = true)
+            }
+            draws && fingers.isEmpty() -> {
+                cancelPendingUndo()
+                requestUnbufferedDispatch(e)
+                penDown(c, e, i, e.getToolType(i), isFinger = true)
+            }
+            else -> fingerDown(e, i)
+        }
+    }
+
+    /** Hands the rules their settings before a touch or tap counts, so a change applies at once. */
+    private fun updateTouchRules() {
+        val reading = canvasController?.state?.readMode == true
+        touchModel.setRules(
+            PageTouchRules(
+                fingerDrawing = settings.fingerWrites && !reading,
+                palmRadius = settings.palmRadius,
+                undoTap = settings.twoFingerUndo,
+                redoTap = settings.threeFingerRedo,
+                readMode = reading,
+                holdToShape = settings.holdToShape,
+            ),
+        )
+        touchModel.setWhiteboard(controller?.state?.currentPage?.isWhiteboard == true)
+    }
+
+    /** Reports a touch to the touch model and answers what it is; null for pointers it doesn't read. */
+    private fun report(e: MotionEvent, i: Int, phase: TouchPhase): TouchMeaning? {
+        val pointer = touchPointer(e, i) ?: return null
+        val id = e.getPointerId(i)
+        when (phase) {
+            TouchPhase.Down -> reported += id
+            TouchPhase.Move -> if (id !in reported) return null
+            TouchPhase.Up, TouchPhase.Cancel -> if (!reported.remove(id)) return null
+        }
+        // Screen dp: the move and palm limits are sizes on the glass.
+        val radius = if (pointer == TouchPointer.Finger) e.getTouchMajor(i).takeIf { it > 0f }?.let { it / 2f / density } else null
+        return touchModel.touch(id.toLong(), pointer, phase, e.getX(i) / density, e.getY(i) / density, radius, e.eventTime.toDouble(), onObject = false)
+    }
+
+    /**
+     * Reports every moving touch. A held finger that moved off ends the second behavior (the
+     * stroke goes on as it was, PEN-31); a finger that grew into a palm leaves the scroll.
+     */
+    private fun reportMoves(e: MotionEvent) {
+        for (k in 0 until e.pointerCount) {
+            val id = e.getPointerId(k)
+            val meaning = report(e, k, TouchPhase.Move) ?: continue
+            if (id == modifierFinger && meaning != TouchMeaning.HeldFinger) endModifier(cancelFill = true)
+            if (meaning == TouchMeaning.Palm && fingers.remove(id) != null) resetGestureBaseline()
         }
     }
 
@@ -989,10 +1086,10 @@ class InkSurfaceView(
             org.inkstead.app.inktools.FingerModifiers.FILL -> startFill(c, wholeStroke = true)
             org.inkstead.app.inktools.FingerModifiers.STRAIGHT_LINE -> straightFrom = (input.points.size - 1).coerceAtLeast(0)
         }
-        val at = tracker?.heldAt()
+        val at = touchModel.heldFinger
         val k = e.findPointerIndex(modifierFinger)
-        val sx = if (k >= 0) e.getX(k) else at?.first?.let { transform.toScreenX(it) } ?: 0f
-        val sy = if (k >= 0) e.getY(k) else at?.second?.let { transform.toScreenY(it) } ?: 0f
+        val sx = if (k >= 0) e.getX(k) else at?.first?.let { it * density } ?: 0f
+        val sy = if (k >= 0) e.getY(k) else at?.second?.let { it * density } ?: 0f
         onModifierChip?.invoke(b, sx, sy)
         performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         if (mode == Mode.Canvas) {
@@ -1082,7 +1179,20 @@ class InkSurfaceView(
 
     private fun isPen(type: Int) = type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER
 
-    private fun isPalm(e: MotionEvent, i: Int): Boolean = e.getTouchMajor(i) > settings.palmMajorDp * density
+    private fun touchPointer(e: MotionEvent, i: Int): TouchPointer? = when (e.getToolType(i)) {
+        MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.TOOL_TYPE_ERASER -> TouchPointer.Pen
+        // A trackpad's click and drag reports a finger from a mouse source: it is the mouse.
+        MotionEvent.TOOL_TYPE_FINGER -> if (e.isFromSource(InputDevice.SOURCE_MOUSE)) TouchPointer.Mouse else TouchPointer.Finger
+        MotionEvent.TOOL_TYPE_MOUSE -> TouchPointer.Mouse
+        else -> null
+    }
+
+    /** A trackpad's two-finger scroll or pinch, which Android 14 sends as made-up fingers. */
+    private fun isTrackpadGesture(e: MotionEvent): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
+        return e.classification == MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE ||
+            e.classification == MotionEvent.CLASSIFICATION_PINCH
+    }
 
     private fun pageX(sx: Float) = transform.toPageX(sx)
     private fun pageY(sy: Float) = transform.toPageY(sy)
@@ -1327,7 +1437,6 @@ class InkSurfaceView(
                 }
                 if (left.isEmpty) clearWet() else postOnAnimation(laserFrame)
             }
-            penUpAt = SystemClock.uptimeMillis()
             return
         }
         if (mode == Mode.Ink || mode == Mode.Erase || mode == Mode.Lasso) {
@@ -1344,8 +1453,6 @@ class InkSurfaceView(
         reportPresence(c)
         endPresenceStroke()
         val finished = mode
-        // The palm grace only follows a stylus; in finger writing it would drop quick strokes.
-        if (!penIsFinger) penUpAt = SystemClock.uptimeMillis()
         val wasFinger = penIsFinger
         mode = Mode.None
         penPointerId = NO_POINTER
@@ -1590,9 +1697,12 @@ class InkSurfaceView(
 
     private fun fingerDown(e: MotionEvent, i: Int) {
         if (fingers.isEmpty()) {
-            gestureStart = SystemClock.uptimeMillis()
+            // Event time: taps are timed as they happened, also when they arrive late.
+            gestureStart = e.eventTime
             gestureMaxFingers = 0
             gestureMoved = false
+            gestureScrolled = false
+            gestureByFinger = e.getToolType(i) == MotionEvent.TOOL_TYPE_FINGER
         }
         fingers[e.getPointerId(i)] = floatArrayOf(e.getX(i), e.getY(i))
         gestureMaxFingers = maxOf(gestureMaxFingers, fingers.size)
@@ -1618,27 +1728,46 @@ class InkSurfaceView(
         val span = if (pts.size >= 2) pts.map { hypot(it[0] - cx, it[1] - cy) }.average().toFloat() else 0f
         if (!gestureMoved && hypot(cx - startCx, cy - startCy) > TAP_SLOP_DP * density) gestureMoved = true
         if (!gestureMoved && pts.size >= 2 && abs(span - lastSpan) > TAP_SLOP_DP * density) gestureMoved = true
-        if (!gestureMoved || fixedTransform != null) return
+        // While the pen writes, a palm rests or a finger is held, fingers don't move the page
+        // (the core's rule); the page doesn't jump when they may again.
+        if (!gestureMoved || fixedTransform != null || touchModel.scrollBlocked(e.eventTime.toDouble())) {
+            lastCx = cx; lastCy = cy; lastSpan = span
+            return
+        }
+        gestureScrolled = true
         var t = transform.pan(cx - lastCx, cy - lastCy)
         if (pts.size >= 2 && lastSpan > 0f && span > 0f) {
-            val whiteboard = controller?.state?.currentPage?.isWhiteboard == true
-            val limits = if (whiteboard) WhiteboardMath.scaleLimits(density) else fitScale * MIN_ZOOM..fitScale * MAX_ZOOM
+            val limits = zoomLimits()
             t = t.zoom(span / lastSpan, cx, cy, limits.start, limits.endInclusive)
         }
         lastCx = cx; lastCy = cy; lastSpan = span
         setTransform(t)
     }
 
+    /**
+     * The core's zoom limits (#192): 50 % to 400 % of page width in a notebook, 10 % to 800 % on
+     * a whiteboard (1:1 is one pt per dp there).
+     */
+    private fun zoomLimits(): ClosedFloatingPointRange<Float> {
+        val whiteboard = controller?.state?.currentPage?.isWhiteboard == true
+        val limits = touchModel.zoomLimits(if (whiteboard) density else fitScale, null)
+        return if (whiteboard) limits.start * density..limits.endInclusive * density else limits
+    }
+
     private fun fingerUp(c: EditorController, e: MotionEvent, id: Int) {
+        // The last finger lifts from a scroll that moved the page: it glides on (#192).
+        var glide: Pair<Float, Float>? = null
+        if (fingers.size == 1 && gestureScrolled) {
+            velocity.computeCurrentVelocity(1000)
+            glide = velocity.getXVelocity(id) to velocity.getYVelocity(id)
+        }
         fingers.remove(id)
         if (fingers.isEmpty()) {
-            val quick = SystemClock.uptimeMillis() - gestureStart <= settings.tapTimeoutMs
+            val now = e.eventTime
+            val quick = now - gestureStart <= settings.tapTimeoutMs
             if (quick && !gestureMoved) {
-                when (gestureMaxFingers) {
-                    1 -> onTap?.invoke(pageX(startCx), pageY(startCy))
-                    2 -> if (settings.twoFingerUndo) c.undo()
-                    3 -> if (settings.threeFingerRedo) c.redo()
-                }
+                // Read mode: a pen or mouse tap acts on what it touches, as a one-finger tap.
+                if (gestureByFinger) fingerTapped(c, gestureMaxFingers, now) else onTap?.invoke(pageX(startCx), pageY(startCy))
             } else if (!gestureMoved && gestureMaxFingers == 1 && SystemClock.uptimeMillis() - gestureStart >= LONG_PRESS_MS) {
                 // A long press on stamped ink opens its menu while the player is open (AUD-02).
                 // A long press on a locked item unlocks it (PAG-19).
@@ -1654,11 +1783,133 @@ class InkSurfaceView(
             val swipe = gestureMoved && gestureMaxFingers == 1 &&
                 SystemClock.uptimeMillis() - gestureStart <= SWIPE_TIMEOUT_MS &&
                 abs(dx) > SWIPE_MIN_DP * density && abs(dx) > 2 * abs(dy)
-            if (swipe) onSwipePage?.invoke(if (dx < 0) 1 else -1)
+            if (swipe && onSwipePage != null) {
+                onSwipePage?.invoke(if (dx < 0) 1 else -1)
+            } else if (glide != null && !touchModel.scrollBlocked(now.toDouble())) {
+                startFling(glide.first, glide.second)
+            }
             endFingerGesture(cancelled = false)
         } else {
             resetGestureBaseline()
         }
+    }
+
+    /**
+     * A quick tap with [count] fingers, by the core's rules (#191): two undo and three redo,
+     * and a double tap (one finger, two while one finger draws) switches between page width and
+     * the previous zoom, or fits everything on a whiteboard. A two-finger tap waits for a
+     * possible second tap when it can be the first of a double tap, so it never undoes twice.
+     */
+    private fun fingerTapped(c: EditorController, count: Int, now: Long) {
+        val first = lastTap
+        val second = first != null && first.fingers == count && now - first.at <= DOUBLE_TAP_MS &&
+            hypot(startCx - first.x, startCy - first.y) <= DOUBLE_TAP_SLOP_DP * density
+        if (second && count == touchModel.doubleTapFingers) {
+            lastTap = null
+            cancelPendingUndo()
+            when (touchModel.tap(count, 2, first.start.toDouble(), now.toDouble())) {
+                PageTapAction.SwitchZoom -> switchZoom(startCx, startCy)
+                PageTapAction.FitEverything -> fitContent()
+                else -> Unit
+            }
+            return
+        }
+        lastTap = null
+        when (touchModel.tap(count, 1, gestureStart.toDouble(), now.toDouble())) {
+            PageTapAction.Undo -> if (count == touchModel.doubleTapFingers) {
+                lastTap = LastTap(count, now, gestureStart, startCx, startCy)
+                val undo = Runnable { pendingUndo = null; c.undo() }
+                pendingUndo = undo
+                postDelayed(undo, DOUBLE_TAP_MS)
+            } else {
+                c.undo()
+            }
+            PageTapAction.Redo -> c.redo()
+            else -> if (count == 1) {
+                // A tap that acted on something (a link, a checkbox) is not the first of a double tap.
+                val acted = onTap?.invoke(pageX(startCx), pageY(startCy)) == true
+                if (!acted && count == touchModel.doubleTapFingers) lastTap = LastTap(count, now, gestureStart, startCx, startCy)
+            } else if (count == touchModel.doubleTapFingers) {
+                lastTap = LastTap(count, now, gestureStart, startCx, startCy)
+            }
+        }
+    }
+
+    /** The first tap of a possible double tap: its fingers, when it ended and began, and where (px). */
+    private class LastTap(val fingers: Int, val at: Long, val start: Long, val x: Float, val y: Float)
+
+    private var lastTap: LastTap? = null
+    private var pendingUndo: Runnable? = null
+
+    private fun cancelPendingUndo() {
+        pendingUndo?.let { removeCallbacks(it) }
+        pendingUndo = null
+    }
+
+    /** The page moved during the finger gesture (a blocked one leaves it still and doesn't glide). */
+    private var gestureScrolled = false
+
+    /** The gesture began with a finger (not the pen or the mouse scrolling in read mode). */
+    private var gestureByFinger = true
+
+    /** Page width, or back to the previous zoom, around the view point ([sx], [sy]), the core's choice. */
+    private fun switchZoom(sx: Float, sy: Float) {
+        if (fixedTransform != null) return
+        val limits = zoomLimits()
+        val target = touchModel.switchZoom(transform.scale, fitScale).coerceIn(limits.start, limits.endInclusive)
+        if (abs(target - transform.scale) < 0.001f) return
+        animateZoom(target, sx, sy)
+    }
+
+    /** Zooms to [target] around ([sx], [sy]) over a short animation. */
+    private fun animateZoom(target: Float, sx: Float, sy: Float) {
+        stopFling()
+        val from = transform
+        val start = SystemClock.uptimeMillis()
+        val step = object : Runnable {
+            override fun run() {
+                val f = ((SystemClock.uptimeMillis() - start) / ZOOM_ANIMATION_MS.toFloat()).coerceIn(0f, 1f)
+                val eased = 1f - (1f - f) * (1f - f) * (1f - f)
+                val scale = from.scale + (target - from.scale) * eased
+                setTransform(from.zoom(scale / from.scale, sx, sy, minOf(from.scale, target), maxOf(from.scale, target)))
+                if (f < 1f) postOnAnimation(this) else animation = null
+            }
+        }
+        animation = step
+        postOnAnimation(step)
+    }
+
+    /** The glide after a scroll (#192), in px per second, slowing as a scroll view does. */
+    private fun startFling(vx: Float, vy: Float) {
+        stopFling()
+        if (fixedTransform != null || hypot(vx, vy) < ViewConfiguration.get(context).scaledMinimumFlingVelocity) return
+        var speedX = vx
+        var speedY = vy
+        var last = SystemClock.uptimeMillis()
+        val step = object : Runnable {
+            override fun run() {
+                val now = SystemClock.uptimeMillis()
+                val dt = (now - last).coerceAtLeast(1) / 1000f
+                last = now
+                val before = transform
+                setTransform(transform.pan(speedX * dt, speedY * dt))
+                val decay = Math.pow(FLING_DECAY_PER_S, dt.toDouble()).toFloat()
+                speedX *= decay
+                speedY *= decay
+                val moved = transform.offsetX != before.offsetX || transform.offsetY != before.offsetY
+                if (moved && hypot(speedX, speedY) > FLING_STOP_PX_S * density) postOnAnimation(this) else animation = null
+            }
+        }
+        animation = step
+        postOnAnimation(step)
+    }
+
+    /** The running fling or zoom animation. */
+    private var animation: Runnable? = null
+
+    private fun stopFling() {
+        animation?.let { removeCallbacks(it) }
+        animation = null
     }
 
     private fun endFingerGesture(cancelled: Boolean) {
@@ -1708,7 +1959,6 @@ class InkSurfaceView(
         private const val RESIZE_COVER_MAX_MS = 1000L
         private const val NO_POINTER = -1
         private const val NO_OBJECT = -1
-        private const val PEN_GRACE_MS = 300L
         /** The wet fill's opacity, close to the dry fill's (PEN-32). */
         private const val FILL_WET_ALPHA = 0.45f
         private const val DRY_TIMEOUT_MS = 1000L
@@ -1724,8 +1974,14 @@ class InkSurfaceView(
 
         /** Room under the page for the pen tray. */
         const val BOTTOM_MARGIN_DP = 128f
-        private const val MIN_ZOOM = 0.5f
-        private const val MAX_ZOOM = 6f
+        private const val WHEEL_STEP_DP = 64f
+        private const val WHEEL_ZOOM = 1.1
+        private const val DOUBLE_TAP_MS = 300L
+        private const val DOUBLE_TAP_SLOP_DP = 40f
+        private const val ZOOM_ANIMATION_MS = 220L
+        /** What is left of a fling's speed after a second, as a scroll view's normal deceleration. */
+        private const val FLING_DECAY_PER_S = 0.135
+        private const val FLING_STOP_PX_S = 20f
         private const val HOLD_POLL_MS = 60L
         private const val SIDE_CLICK_MS = 350L
         private const val LONG_PRESS_MS = 500L

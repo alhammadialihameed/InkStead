@@ -12,14 +12,12 @@ import org.inkstead.app.ink.InkPageHandle
 import org.inkstead.app.ink.InkPoint
 import org.inkstead.app.ink.InkRect
 import org.inkstead.core.FillStroke
-import org.inkstead.core.FingerModifierTracker
 import org.inkstead.core.InkLibrary
 import org.inkstead.core.MathSettings
 import org.inkstead.core.Rect
 import org.inkstead.core.fingerModifierFor
 import org.inkstead.core.snapStraightLine
 import org.inkstead.core.FingerModifiers as FfiFingerModifiers
-import org.inkstead.core.FingerVerdict as FfiFingerVerdict
 import org.inkstead.core.LiveMathLine as FfiLiveMathLine
 
 /**
@@ -41,7 +39,6 @@ object NativeInkTools : InkToolsFactory {
 
         override fun setFillGapMm(mm: Float) = lib.setFillGapMm(mm)
 
-        override fun newTracker(): ModifierTracker = Tracker(FingerModifierTracker())
 
         override fun behaviorFor(settings: FingerModifiers, tool: String, fingerDrawing: Boolean, readMode: Boolean): String =
             fingerModifierFor(settings.toFfi(), tool, fingerDrawing, readMode)
@@ -83,20 +80,6 @@ object NativeInkTools : InkToolsFactory {
         }
     }
 
-    private class Tracker(private val t: FingerModifierTracker) : ModifierTracker {
-        override fun fingerDown(id: Long, x: Float, y: Float, radius: Float?, onPage: Boolean): FingerVerdict =
-            t.fingerDown(id.toULong(), x, y, radius, onPage).toApp()
-
-        override fun fingerMove(id: Long, x: Float, y: Float): FingerVerdict = t.fingerMove(id.toULong(), x, y).toApp()
-
-        override fun fingerUp(id: Long): FingerVerdict = t.fingerUp(id.toULong()).toApp()
-
-        override val isHeld: Boolean get() = t.isHeld()
-
-        override fun heldAt(): Pair<Float, Float>? = t.heldAt().takeIf { it.size == 2 }?.let { it[0] to it[1] }
-
-        override fun reset() = t.reset()
-    }
 
     private class Fill(val inner: FillStroke) : FillSession {
         override fun addPoints(points: List<InkPoint>): FloatArray = inner.addPoints(points.map { it.toFfi() }).toFloatArray()
@@ -107,12 +90,6 @@ object NativeInkTools : InkToolsFactory {
     }
 }
 
-private fun FfiFingerVerdict.toApp(): FingerVerdict = when (this) {
-    FfiFingerVerdict.MODIFIER -> FingerVerdict.Modifier
-    FfiFingerVerdict.GESTURE -> FingerVerdict.Gesture
-    FfiFingerVerdict.IGNORE -> FingerVerdict.Ignore
-    FfiFingerVerdict.RELEASED -> FingerVerdict.Released
-}
 
 private fun FfiFingerModifiers.toApp() = FingerModifiers(enabled, highlighter, pen, eraser, lasso, shapes)
 

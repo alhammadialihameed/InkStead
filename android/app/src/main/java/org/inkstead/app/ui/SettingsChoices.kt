@@ -64,17 +64,25 @@ enum class FingerDrawing(val stored: String) {
 }
 
 /**
- * Settings › Pen and handwriting › Palm sensitivity: how large a touch must be to count as a
- * resting palm and be ignored. High ignores smaller touches. Stays on this device.
+ * Settings › Pen and handwriting › Palm size (#195): how wide a touch must be to count as a
+ * resting palm and be ignored. Stays on this device. The radius is the core's.
  */
-enum class PalmSensitivity(val stored: String, val majorDp: Float) {
-    Low("low", 56f),
-    Normal("normal", 40f),
-    High("high", 28f),
+enum class PalmSize(val stored: String) {
+    Small("small"),
+    Medium("medium"),
+    Large("large"),
     ;
 
+    /** Touches at least this wide (major radius, dp) are a palm. */
+    val radius: Float get() = org.inkstead.app.editor.PageTouches.palmRadius(this)
+
     companion object {
-        fun fromStored(value: String?): PalmSensitivity = entries.firstOrNull { it.stored == value } ?: Normal
+        /** A stored value, also from before palm size had its name (palm sensitivity: high was the small palm). */
+        fun fromStored(value: String?): PalmSize = when (value) {
+            "small", "high" -> Small
+            "large", "low" -> Large
+            else -> Medium
+        }
     }
 }
 

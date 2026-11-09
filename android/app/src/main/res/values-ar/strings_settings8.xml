@@ -21,10 +21,10 @@
     <string name="finger_automatic">تلقائي</string>
     <string name="finger_always">دائمًا</string>
     <string name="finger_never">أبدًا</string>
-    <string name="settings_palm">حساسية راحة اليد</string>
-    <string name="palm_low">منخفضة</string>
-    <string name="palm_normal">عادية</string>
-    <string name="palm_high">عالية</string>
+    <string name="settings_palm">حجم راحة اليد</string>
+    <string name="palm_small">صغير</string>
+    <string name="palm_medium">متوسط</string>
+    <string name="palm_large">كبير</string>
     <string name="settings_check_pen">افحص قلمك</string>
     <string name="settings_pen_test">صفحة الاختبار والضغط</string>
     <string name="settings_pen_test_detail">اكتب على صفحة وشاهد الضغط والميل أثناء الكتابة.</string>

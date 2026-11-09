@@ -21,10 +21,10 @@
     <string name="finger_automatic">Automatisch</string>
     <string name="finger_always">Altijd</string>
     <string name="finger_never">Nooit</string>
-    <string name="settings_palm">Gevoeligheid voor handpalm</string>
-    <string name="palm_low">Laag</string>
-    <string name="palm_normal">Normaal</string>
-    <string name="palm_high">Hoog</string>
+    <string name="settings_palm">Grootte van de handpalm</string>
+    <string name="palm_small">Klein</string>
+    <string name="palm_medium">Middel</string>
+    <string name="palm_large">Groot</string>
     <string name="settings_check_pen">Je pen controleren</string>
     <string name="settings_pen_test">Testpagina en druk</string>
     <string name="settings_pen_test_detail">Schrijf op een pagina en zie meteen de druk en de hoek.</string>

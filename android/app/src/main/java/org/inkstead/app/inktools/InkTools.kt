@@ -86,21 +86,6 @@ data class FingerModifiers(
     }
 }
 
-/** What the app does with a finger touch. */
-enum class FingerVerdict { Modifier, Gesture, Ignore, Released }
-
-/** Follows the finger touches of one canvas and says which one is the modifier (pt). */
-interface ModifierTracker {
-    fun fingerDown(id: Long, x: Float, y: Float, radius: Float?, onPage: Boolean): FingerVerdict
-    fun fingerMove(id: Long, x: Float, y: Float): FingerVerdict
-    fun fingerUp(id: Long): FingerVerdict
-    val isHeld: Boolean
-
-    /** Where the modifier finger touched down, for the chip; null when none is held. */
-    fun heldAt(): Pair<Float, Float>?
-    fun reset()
-}
-
 /** A fill being drawn: rings `x0, y0, x1, y1, ...` separated by one `NaN, NaN` pair, nonzero rule. */
 interface FillSession {
     fun addPoints(points: List<InkPoint>): FloatArray
@@ -170,7 +155,6 @@ interface InkToolsApi {
     fun fillGapMm(): Float
     fun setFillGapMm(mm: Float)
 
-    fun newTracker(): ModifierTracker
 
     /** The second behavior a held finger gives [tool] now (`nothing` when off). */
     fun behaviorFor(settings: FingerModifiers, tool: String, fingerDrawing: Boolean, readMode: Boolean): String
@@ -218,60 +202,6 @@ object InkToolsBridge {
     }
 }
 
-/** The core's tracker rules in Kotlin: the first finger on the page is the modifier until it moves 10 pt. */
-class StubModifierTracker : ModifierTracker {
-    private var held: Triple<Long, Float, Float>? = null
-    private val gestures = HashSet<Long>()
-
-    override fun fingerDown(id: Long, x: Float, y: Float, radius: Float?, onPage: Boolean): FingerVerdict {
-        if (radius != null && radius >= PALM_RADIUS_PT) return FingerVerdict.Ignore
-        if (!onPage || held != null) {
-            gestures += id
-            return FingerVerdict.Gesture
-        }
-        held = Triple(id, x, y)
-        return FingerVerdict.Modifier
-    }
-
-    override fun fingerMove(id: Long, x: Float, y: Float): FingerVerdict {
-        val h = held
-        return when {
-            h != null && h.first == id ->
-                if (hypot(x - h.second, y - h.third) > MOVE_LIMIT_PT) {
-                    held = null
-                    gestures += id
-                    FingerVerdict.Gesture
-                } else {
-                    FingerVerdict.Modifier
-                }
-            id in gestures -> FingerVerdict.Gesture
-            else -> FingerVerdict.Ignore
-        }
-    }
-
-    override fun fingerUp(id: Long): FingerVerdict {
-        if (held?.first == id) {
-            held = null
-            return FingerVerdict.Released
-        }
-        return if (gestures.remove(id)) FingerVerdict.Gesture else FingerVerdict.Ignore
-    }
-
-    override val isHeld: Boolean get() = held != null
-
-    override fun heldAt(): Pair<Float, Float>? = held?.let { it.second to it.third }
-
-    override fun reset() {
-        held = null
-        gestures.clear()
-    }
-
-    companion object {
-        const val MOVE_LIMIT_PT = 10f
-        const val PALM_RADIUS_PT = 30f
-    }
-}
-
 /** Straight lines in 15° steps, as the core snaps them. */
 fun snapStraight(x0: Float, y0: Float, x1: Float, y1: Float): Pair<Float, Float> {
     val len = hypot(x1 - x0, y1 - y0)
@@ -292,7 +222,6 @@ class StubInkTools : InkToolsApi {
     override fun setFingerModifiers(value: FingerModifiers) { modifiers = value }
     override fun fillGapMm(): Float = gap
     override fun setFillGapMm(mm: Float) { gap = mm.coerceIn(0f, 5f) }
-    override fun newTracker(): ModifierTracker = StubModifierTracker()
 
     override fun behaviorFor(settings: FingerModifiers, tool: String, fingerDrawing: Boolean, readMode: Boolean): String {
         if (!settings.enabled || fingerDrawing || readMode) return FingerModifiers.NOTHING
