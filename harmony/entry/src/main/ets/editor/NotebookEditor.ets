@@ -261,6 +261,8 @@ export struct NotebookEditor {
   @State readMode: boolean = false;
   /** Whether one finger draws on this device now (PEN-04): the bar's switch shows it. */
   @State fingerDraws: boolean = DeviceSettings.fingerDraws();
+  /** PAG-09: how this notebook's pages follow each other. */
+  @State pageFlow: string = 'vertical';
   @State pageLocked: boolean = false;
   @State isBoard: boolean = false;
   @State plannerDate: string = '';
@@ -2570,6 +2572,11 @@ export struct NotebookEditor {
           .selected(this.opensInRead())
           .selectIcon(true)
           .onClick(() => this.controller?.canvas.setOpenInRead(!this.opensInRead()))
+        // PAG-09: the pages below each other, or one at a time like a book (#203).
+        MenuItemGroup({ header: $r('app.string.page_flow') }) {
+          this.flowItem($r('app.string.page_flow_vertical'), 'vertical')
+          this.flowItem($r('app.string.page_flow_horizontal'), 'horizontal')
+        }
         MenuItem({ content: $r('app.string.link_linked_from') })
           .onClick(() => this.openSheet('linkedFrom'))
         MenuItem({ content: $r('app.string.tape_show_all') })
@@ -2625,6 +2632,19 @@ export struct NotebookEditor {
           })
       }
     }
+  }
+
+  @Builder
+  flowItem(label: Resource, flow: string) {
+    MenuItem({ content: label })
+      .selected(this.pageFlow === flow)
+      .selectIcon(true)
+      .id(`pageFlow-${flow}`)
+      .onClick(() => {
+        this.controller?.canvas.setPageFlow(flow);
+        this.pageFlow = this.controller?.canvas.pageFlow() ?? 'vertical';
+        this.canvasRev++;
+      })
   }
 
   @Builder
@@ -4393,6 +4413,7 @@ export struct NotebookEditor {
       this.dismissTip();
     }
     this.readMode = c.canvas.readMode;
+    this.pageFlow = c.canvas.pageFlow();
     this.pageLocked = c.canvas.pageLocked;
     this.isBoard = c.canvas.pageKind === 'whiteboard';
     const page = c.currentPage;

@@ -16,12 +16,16 @@ import {
   PenTool,
   Rect,
   ReplaySettings,
+  PageFlowLayout,
+  PageFlowSlot,
+  PageSummary,
   StrokeView,
   TouchMeaning,
   TouchModel,
   TouchPointer,
   TouchRules,
-  TouchTapAction
+  TouchTapAction,
+  TouchZoomLimits
 } from 'libinkstead_ohos.so';
 import {
   CanvasObject,
@@ -47,6 +51,7 @@ import { liveLayers } from '../canvas/LayerModel';
 import { ToolSettings } from '../canvas/ToolSettings';
 import { CanvasPrefs } from '../canvas/CanvasPrefs';
 import { defaultTouchRules, newPageTouchModel, palmRadiusFor } from '../canvas/PageTouch';
+import { newFlowLayout, pageSize } from '../canvas/PageFlow';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import {
@@ -104,6 +109,19 @@ interface ScreenPoint {
   x: number;
   y: number;
 }
+
+/** A page of the flow near the view, shown as its saved picture (PAG-09, #203); vp on screen. */
+class FlowPicture {
+  id: string = '';
+  uri: string = '';
+  x: number = 0;
+  y: number = 0;
+  w: number = 0;
+  h: number = 0;
+}
+
+/** The page number shows this long after the flow stops moving (PAG-09). */
+const FLOW_LABEL_MS = 2000;
 
 /** PEN-05: a two- or three-finger tap must land and lift within this time and move less. */
 const TAP_MAX_MS = 250;
@@ -247,7 +265,32 @@ export struct PageCanvas {
   private viewW: number = 0;
   private viewH: number = 0;
   private viewScale: number = 1;
+  /** The zoom of page width, or in the horizontal flow of the whole page, where pages open. */
   private fitScale: number = 1;
+  /** The zoom at which the page fills the view's width (the zoom limits count from it). */
+  private pageWidthScale: number = 1;
+  /**
+   * Page flow (PAG-09, #203): the notebook's pages laid out by the core, below each other or side by
+   * side. The open page is drawn live where its slot is; the pages near it show their saved picture.
+   */
+  private flow: PageFlowLayout | undefined = undefined;
+  private flowKey: string = '';
+  /** Flow slot -> page index (whiteboards are not in the flow). */
+  private flowIndex: number[] = [];
+  /** The open page's slot; -1 without a flow. */
+  private flowSlot: number = -1;
+  private horizontal: boolean = false;
+  /** Opening the page the view came to rest on: keep the view where it is. */
+  private keepFlowView: boolean = false;
+  private keptOrigin: ScreenPoint = { x: 0, y: 0 };
+  private flowUris: Map<string, string> = new Map();
+  /** Along the horizontal flow: where the view started at the last move (pt) and how fast (views/s). */
+  private flowStart: number = 0;
+  private flowStartMs: number = 0;
+  private flowSpeed: number = 0;
+  @State private flowPages: FlowPicture[] = [];
+  @State private flowLabel: string = '';
+  private flowLabelTimer: number = -1;
   private ox: number = 0;
   private oy: number = 0;
   private pageW: number = 595.28;
@@ -371,6 +414,9 @@ export struct PageCanvas {
     }
     this.stopTicks();
     this.cancelLongPressCheck();
+    if (this.flowLabelTimer >= 0) {
+      clearTimeout(this.flowLabelTimer);
+    }
     this.gestureSnap?.release();
     this.gestureSnap = null;
     this.images.forEach((pm: image.PixelMap | null) => {
@@ -383,6 +429,18 @@ export struct PageCanvas {
 
   build() {
     Stack({ alignContent: Alignment.Top }) {
+      // The pages of the flow near the view, under the live page (PAG-09, #203).
+      ForEach(this.flowPages, (f: FlowPicture) => {
+        Image(f.uri)
+          .position({ x: f.x, y: f.y })
+          .width(f.w)
+          .height(f.h)
+          .objectFit(ImageFit.Fill)
+          .backgroundColor(this.paint().page)
+          .hitTestBehavior(HitTestMode.None)
+          .accessibilityLevel('no')
+      }, (f: FlowPicture) => `${f.id}:${f.uri}`)
+
       Canvas(this.dry)
         .width('100%')
         .height('100%')
@@ -473,6 +531,17 @@ export struct PageCanvas {
       }
       if (this.menuAt.length === 2) {
         this.longPressMenu()
+      }
+      if (this.flowLabel.length > 0) {
+        Text(this.flowLabel)
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurface)
+          .backgroundColor(this.c().surfaceRaised)
+          .borderRadius(Radius.full)
+          .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s1, bottom: Spacing.s1 })
+          .position(AppSettings.isRtl() ? { x: Spacing.s4, y: this.viewH - 48 } :
+            { x: this.viewW - 96, y: this.viewH - 48 })
+          .id('flowPageNumber')
       }
       if (this.chipBehavior.length > 0) {
         this.fingerChip()
@@ -889,7 +958,20 @@ export struct PageCanvas {
       input?.tape.reset();
       this.pasteAt = [];
       this.loadArt(c, page.id);
-      this.fitPage(true);
+      this.flowUris.clear();
+      this.horizontal = c.canvas.pageFlow() === 'horizontal';
+      this.ensureFlow();
+      const live = this.liveSlot();
+      if (this.keepFlowView && live !== undefined) {
+        // The page the view came to rest on: it stays exactly where it was in the flow.
+        this.ox = this.keptOrigin.x + live.x * this.viewScale;
+        this.oy = this.keptOrigin.y + live.y * this.viewScale;
+        this.updateFitScales();
+        this.clampView();
+      } else {
+        this.fitPage(true);
+      }
+      this.keepFlowView = false;
       // Live math of the page that came on screen (AUD-21).
       this.liveMath = noLiveMath();
       this.liveCard = null;
@@ -928,6 +1010,14 @@ export struct PageCanvas {
     const c = this.controller;
     if (c !== undefined) {
       this.layerList = liveLayers(c.canvas.layers);
+      // Pages added, moved or resized, or the page flow switched (PAG-09).
+      const horizontal = c.canvas.pageFlow() === 'horizontal';
+      const switched = horizontal !== this.horizontal;
+      this.horizontal = horizontal;
+      this.ensureFlow();
+      if (switched) {
+        this.fitPage(true);
+      }
     }
     this.redrawAll();
   }
@@ -989,15 +1079,29 @@ export struct PageCanvas {
       }
       return;
     }
-    const fit = Math.max(0.05, (this.viewW - 2 * PAGE_MARGIN_VP) / this.pageW);
     const zoom = reset ? 1 : this.viewScale / this.fitScale;
-    this.fitScale = fit;
+    this.updateFitScales();
+    const fit = this.fitScale;
     this.viewScale = fit * (Number.isFinite(zoom) && zoom > 0 ? zoom : 1);
     if (reset) {
       this.ox = (this.viewW - this.pageW * this.viewScale) / 2;
-      this.oy = PAGE_MARGIN_VP;
+      // A page opens from its top; in the horizontal flow it rests centred, the whole page in view.
+      this.oy = this.horizontal ? (this.viewH - this.pageH * this.viewScale) / 2 : PAGE_MARGIN_VP;
     }
     this.clampView();
+  }
+
+  /** Page width, and the zoom pages open at: page width, or the whole page in the horizontal flow. */
+  private updateFitScales(): void {
+    const width = Math.max(0.05, (this.viewW - 2 * PAGE_MARGIN_VP) / this.pageW);
+    const whole = Math.max(0.05, Math.min(width, (this.viewH - 2 * PAGE_MARGIN_VP) / this.pageH));
+    this.pageWidthScale = width;
+    this.fitScale = this.horizontal ? whole : width;
+  }
+
+  /** The zoom limits: of page width, with the whole page within reach in the horizontal flow. */
+  private zoomLimits(): TouchZoomLimits {
+    return this.touches.zoomLimits(this.pageWidthScale, this.horizontal && !this.isBoard() ? this.fitScale : null);
   }
 
   /** Whiteboard: fit everything on it, or 100 % at the origin when it is empty (PAG-14). */
@@ -1005,6 +1109,7 @@ export struct PageCanvas {
     const c = this.controller;
     const b = c?.canvas.contentBounds();
     this.fitScale = 1;
+    this.pageWidthScale = 1;
     if (b === undefined || b.width <= 0 || b.height <= 0) {
       this.viewScale = 1;
       this.ox = PAGE_MARGIN_VP;
@@ -1020,17 +1125,36 @@ export struct PageCanvas {
     this.oy = (this.viewH - b.height * this.viewScale) / 2 - b.y * this.viewScale;
   }
 
-  /** Keeps the page in view: centered when it is narrower than the view, never dragged off. */
+  /**
+   * Keeps the pages in view: centered when narrower than the view, never dragged off. In a page flow
+   * the bounds are the whole flow, so the view scrolls on to the pages around the open one.
+   */
   private clampView(): void {
     if (this.isBoard()) {
       return;
     }
-    const w = this.pageW * this.viewScale;
-    const h = this.pageH * this.viewScale;
-    if (w + 2 * PAGE_MARGIN_VP <= this.viewW) {
+    const flow = this.flow;
+    const live = this.liveSlot();
+    if (flow !== undefined && live !== undefined) {
+      const k = this.viewScale;
+      this.ox -= live.x * k;
+      this.oy -= live.y * k;
+      // In the horizontal flow the first and last page can rest centred too.
+      const pad = this.horizontal ? Math.max(PAGE_MARGIN_VP, (this.viewW - live.width * k) / 2) : PAGE_MARGIN_VP;
+      this.clampBox(flow.width() * k, flow.height() * k, pad);
+      this.ox += live.x * k;
+      this.oy += live.y * k;
+      return;
+    }
+    this.clampBox(this.pageW * this.viewScale, this.pageH * this.viewScale, PAGE_MARGIN_VP);
+  }
+
+  /** Clamps ox, oy for content w by h vp at ox, oy, with padX vp of room left and right. */
+  private clampBox(w: number, h: number, padX: number): void {
+    if (w + 2 * padX <= this.viewW) {
       this.ox = (this.viewW - w) / 2;
     } else {
-      this.ox = Math.min(PAGE_MARGIN_VP, Math.max(this.viewW - w - PAGE_MARGIN_VP, this.ox));
+      this.ox = Math.min(padX, Math.max(this.viewW - w - padX, this.ox));
     }
     if (h + 2 * PAGE_MARGIN_VP <= this.viewH) {
       this.oy = Math.min(Math.max(this.oy, PAGE_MARGIN_VP), this.viewH - h - PAGE_MARGIN_VP);
@@ -1119,6 +1243,7 @@ export struct PageCanvas {
   // Drawing
 
   private redrawAll(): void {
+    this.placeFlow();
     this.redrawDry();
     this.redrawPeers();
     this.redrawWet();
@@ -1912,7 +2037,7 @@ export struct PageCanvas {
     const isPen = event.sourceTool === SourceTool.Pen;
     const isMouse = event.source === SourceType.Mouse;
     const now = Date.now();
-    const p = this.toPage(touch.x, touch.y);
+    let p = this.toPage(touch.x, touch.y);
     switch (touch.type) {
       case TouchType.Down: {
         this.onPointerDown();
@@ -1926,6 +2051,14 @@ export struct PageCanvas {
         if (isMouse && this.secondaryClick) {
           // A right click: no stroke, nothing selected.
           break;
+        }
+        if (this.drawId < 0 && this.touches.wouldDraw(pointer, this.radiusPt(touch), now)) {
+          // A drawing touch on a page shown as a picture: that page opens and the touch writes on it.
+          const slot = this.flowSlotAt(touch.x, touch.y);
+          if (slot >= 0) {
+            this.makeLive(slot);
+            p = this.toPage(touch.x, touch.y);
+          }
         }
         this.pointerOf.set(touch.id, pointer);
         this.landedAt.set(touch.id, p);
@@ -2134,7 +2267,7 @@ export struct PageCanvas {
     if (!this.pointerPinching) {
       return;
     }
-    const limits = this.touches.zoomLimits(this.fitScale, null);
+    const limits = this.zoomLimits();
     const next = Math.max(limits.min, Math.min(limits.max, this.gestureScale * event.scale));
     const real = next / this.gestureScale;
     this.ox = this.gestureMid.x - (this.gestureMid.x - this.gestureOx) * real;
@@ -2149,6 +2282,7 @@ export struct PageCanvas {
       this.pointerScrolling = false;
       this.pointerPinching = false;
       this.endGesture();
+      this.settleFlow();
     }
   }
 
@@ -2650,7 +2784,7 @@ export struct PageCanvas {
     // Moving the page by hand ends following.
     CollabCenter.unfollow();
     // 50 % to 400 % of page width, 10 % to 800 % on a whiteboard: the core's limits (#203).
-    const limits = this.touches.zoomLimits(this.fitScale, null);
+    const limits = this.zoomLimits();
     const newScale = Math.max(limits.min, Math.min(limits.max, this.gestureScale * k));
     const real = newScale / this.gestureScale;
     // Zoom around the starting midpoint, then follow the midpoint (pan).
@@ -2684,6 +2818,7 @@ export struct PageCanvas {
     const snap = this.gestureSnap;
     if (snap === null || !this.dryReady) {
       this.redrawAll();
+      this.flowMoved();
       return;
     }
     const ctx = this.dry;
@@ -2696,8 +2831,194 @@ export struct PageCanvas {
     }
     // A point at s on the picture is at s * k + (o - o0 * k) now.
     ctx.drawImage(snap, this.ox - this.snapOx * k, this.oy - this.snapOy * k, this.viewW * k, this.viewH * k);
+    this.placeFlow();
+    this.flowMoved();
     this.redrawPeers();
     this.redrawWet();
+  }
+
+  // Page flow (PAG-09, #203)
+
+  /** Lays out the notebook's pages again when they or the page flow changed. */
+  private ensureFlow(): void {
+    const c = this.controller;
+    if (c === undefined || this.isBoard()) {
+      this.flow = undefined;
+      this.flowSlot = -1;
+      return;
+    }
+    const index: number[] = [];
+    const sizes: PageFlowSlot[] = [];
+    c.pages.forEach((p: PageSummary, i: number) => {
+      if (p.kind !== 'whiteboard') {
+        index.push(i);
+        sizes.push(pageSize(p.width > 0 ? p.width : 595.28, p.height > 0 ? p.height : 841.89));
+      }
+    });
+    const key = `${this.horizontal}|${c.direction}|${index.join(',')}|` +
+      sizes.map((z: PageFlowSlot) => `${z.width}x${z.height}`).join(',');
+    if (key !== this.flowKey || this.flow === undefined) {
+      this.flow = newFlowLayout(sizes, this.horizontal, c.direction === 'rtl');
+      this.flowKey = key;
+      this.flowIndex = index;
+    }
+    this.flowSlot = this.flowIndex.indexOf(c.pageIndex);
+  }
+
+  /** The open page's place in the flow (pt). */
+  private liveSlot(): PageFlowSlot | undefined {
+    const flow = this.flow;
+    if (flow === undefined || this.flowSlot < 0) {
+      return undefined;
+    }
+    const slots = flow.slots();
+    return this.flowSlot < slots.length ? slots[this.flowSlot] : undefined;
+  }
+
+  /** Where the flow's top left is on screen (vp). */
+  private flowOrigin(): ScreenPoint {
+    const live = this.liveSlot();
+    if (live === undefined) {
+      return { x: this.ox, y: this.oy };
+    }
+    return { x: this.ox - live.x * this.viewScale, y: this.oy - live.y * this.viewScale };
+  }
+
+  /** The view along the flow (pt): its start and length. */
+  private flowView(): number[] {
+    const o = this.flowOrigin();
+    const k = this.viewScale;
+    return this.horizontal ? [-o.x / k, this.viewW / k] : [-o.y / k, this.viewH / k];
+  }
+
+  /** The pages near the view, other than the open one, as their pictures. */
+  private placeFlow(): void {
+    const flow = this.flow;
+    const c = this.controller;
+    if (flow === undefined || c === undefined || this.flowSlot < 0) {
+      if (this.flowPages.length > 0) {
+        this.flowPages = [];
+      }
+      return;
+    }
+    const view = this.flowView();
+    const near = flow.near(view[0], view[1], view[1]);
+    const slots = flow.slots();
+    const o = this.flowOrigin();
+    const k = this.viewScale;
+    const list: FlowPicture[] = [];
+    for (let i = near.start; i < near.end && i < slots.length; i++) {
+      const page = c.pages[this.flowIndex[i]];
+      if (i === this.flowSlot || page === undefined) {
+        continue;
+      }
+      let uri = this.flowUris.get(page.id);
+      if (uri === undefined) {
+        uri = c.thumbnailUri(page.id);
+        this.flowUris.set(page.id, uri);
+      }
+      const f = new FlowPicture();
+      f.id = page.id;
+      f.uri = uri;
+      f.x = o.x + slots[i].x * k;
+      f.y = o.y + slots[i].y * k;
+      f.w = slots[i].width * k;
+      f.h = slots[i].height * k;
+      list.push(f);
+    }
+    this.flowPages = list;
+  }
+
+  /** While the flow moves: the page number, and how fast it goes along a horizontal flow. */
+  private flowMoved(): void {
+    const flow = this.flow;
+    const c = this.controller;
+    if (flow === undefined || c === undefined || this.flowSlot < 0) {
+      return;
+    }
+    const view = this.flowView();
+    const now = Date.now();
+    const dt = now - this.flowStartMs;
+    if (this.flowStartMs > 0 && dt > 0 && dt < 200 && view[1] > 0) {
+      // Views per second, smoothed a little.
+      const speed = (view[0] - this.flowStart) / view[1] / (dt / 1000);
+      this.flowSpeed = 0.5 * this.flowSpeed + 0.5 * speed;
+    } else {
+      this.flowSpeed = 0;
+    }
+    this.flowStart = view[0];
+    this.flowStartMs = now;
+    const at = flow.pageAt(view[0], view[1]);
+    const index = at < this.flowIndex.length ? this.flowIndex[at] : c.pageIndex;
+    this.flowLabel = `${index + 1} / ${c.pages.length}`;
+    if (this.flowLabelTimer >= 0) {
+      clearTimeout(this.flowLabelTimer);
+    }
+    this.flowLabelTimer = setTimeout(() => {
+      this.flowLabelTimer = -1;
+      this.flowLabel = '';
+    }, FLOW_LABEL_MS);
+  }
+
+  /**
+   * The scroll came to rest: the page under the view's middle becomes the open page. In the
+   * horizontal flow a swipe turns one page at a time, or scrolls a zoomed page to its edge (the
+   * core's settle).
+   */
+  private settleFlow(): void {
+    const flow = this.flow;
+    if (flow === undefined || this.flowSlot < 0 || this.drawId >= 0) {
+      return;
+    }
+    const view = this.flowView();
+    let page = flow.pageAt(view[0], view[1]);
+    if (this.horizontal) {
+      const speed = Date.now() - this.flowStartMs < 120 ? this.flowSpeed : 0;
+      const projected = view[0] + speed * view[1] * 0.3;
+      const rest = flow.settle(this.flowSlot, view[0], projected, view[1], speed);
+      // Move along the row to where it rests.
+      this.ox += (view[0] - rest.start) * this.viewScale;
+      this.clampView();
+      page = rest.page;
+    }
+    this.flowStartMs = 0;
+    this.flowSpeed = 0;
+    if (page !== this.flowSlot) {
+      this.makeLive(page);
+    } else {
+      this.redrawAll();
+    }
+  }
+
+  /** Opens the page in flow slot `slot` where it is, without moving the view. */
+  private makeLive(slot: number): void {
+    const c = this.controller;
+    if (c === undefined || slot < 0 || slot >= this.flowIndex.length) {
+      return;
+    }
+    this.keptOrigin = this.flowOrigin();
+    this.keepFlowView = true;
+    c.openPageAt(this.flowIndex[slot]);
+    this.keepFlowView = false;
+  }
+
+  /** The flow slot under a screen point that is not the open page; -1 elsewhere. */
+  private flowSlotAt(sx: number, sy: number): number {
+    const flow = this.flow;
+    if (flow === undefined || this.flowSlot < 0) {
+      return -1;
+    }
+    const o = this.flowOrigin();
+    const x = (sx - o.x) / this.viewScale;
+    const y = (sy - o.y) / this.viewScale;
+    const slots = flow.slots();
+    for (let i = 0; i < slots.length; i++) {
+      const r = slots[i];
+      if (i !== this.flowSlot && x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height) {
+        return i;
+      }
+    }
+    return -1;
   }
 
   /** The fingers lifted: the page is drawn sharp at the new view. */
@@ -2744,6 +3065,9 @@ export struct PageCanvas {
     if (this.rulerGesture) {
       this.rulerGesture = false;
       return;
+    }
+    if (this.tapMoved) {
+      this.settleFlow();
     }
     const downMs = now - this.tapStartMs;
     // Settings › Gestures and keyboard › Tap timeout (flow 8): 250 ms unless changed.
@@ -2907,11 +3231,11 @@ export struct PageCanvas {
 
   /** Page width, or back to the zoom before it, around the point tapped. */
   private switchZoomAt(sx: number, sy: number): void {
-    if (this.fitScale <= 0) {
+    if (this.pageWidthScale <= 0) {
       return;
     }
     const p = this.toPage(sx, sy);
-    const next = this.touches.switchZoom(this.viewScale, this.fitScale);
+    const next = this.touches.switchZoom(this.viewScale, this.pageWidthScale);
     this.viewScale = next;
     this.ox = sx - p.x * next;
     this.oy = sy - p.y * next;

@@ -1084,6 +1084,26 @@ impl InkNotebook {
         Ok(lock(&self.inner).set_open_in_read(read).js()?)
     }
 
+    /// How the pages follow each other (PAG-09): `vertical` or `horizontal`.
+    #[napi]
+    pub fn page_flow(&self) -> String {
+        match lock(&self.inner).page_flow() {
+            core::pageflow::FlowDirection::Horizontal => "horizontal",
+            core::pageflow::FlowDirection::Vertical => "vertical",
+        }
+        .to_owned()
+    }
+
+    #[napi]
+    pub fn set_page_flow(&self, flow: String) -> Result<()> {
+        let flow = if flow == "horizontal" {
+            core::pageflow::FlowDirection::Horizontal
+        } else {
+            core::pageflow::FlowDirection::Vertical
+        };
+        Ok(lock(&self.inner).set_page_flow(flow).js()?)
+    }
+
     #[napi]
     /// Inserts a whiteboard page (no edges) at position `at`.
     pub fn add_whiteboard_page(&self, at: u32) -> Result<PageSummary> {

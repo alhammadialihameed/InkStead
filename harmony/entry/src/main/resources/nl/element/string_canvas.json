@@ -1,6 +1,18 @@
 {
   "string": [
     {
+      "name": "page_flow",
+      "value": "Paginaverloop"
+    },
+    {
+      "name": "page_flow_vertical",
+      "value": "Verticaal"
+    },
+    {
+      "name": "page_flow_horizontal",
+      "value": "Horizontaal"
+    },
+    {
       "name": "pen_set_hold_to_shape",
       "value": "Vasthouden voor een vorm"
     },

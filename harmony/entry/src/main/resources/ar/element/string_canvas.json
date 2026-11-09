@@ -1,6 +1,18 @@
 {
   "string": [
     {
+      "name": "page_flow",
+      "value": "تتابع الصفحات"
+    },
+    {
+      "name": "page_flow_vertical",
+      "value": "عمودي"
+    },
+    {
+      "name": "page_flow_horizontal",
+      "value": "أفقي"
+    },
+    {
       "name": "pen_set_hold_to_shape",
       "value": "اضغط مطولًا لشكل"
     },

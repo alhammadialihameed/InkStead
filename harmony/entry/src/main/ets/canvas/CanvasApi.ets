@@ -163,6 +163,9 @@ export interface CanvasNotebook {
   setPageLocked(pageId: string, locked: boolean): void;
   openInRead(): boolean;
   setOpenInRead(read: boolean): void;
+  /** PAG-09: 'vertical' or 'horizontal'. Missing from older cores. */
+  pageFlow?: () => string;
+  setPageFlow?: (flow: string) => void;
   addWhiteboardPage(at: number): PageSummaryM4;
   outline(): OutlineItem[];
   addOutline(title: string, pageId: string, y: number, parent: string): OutlineItem;

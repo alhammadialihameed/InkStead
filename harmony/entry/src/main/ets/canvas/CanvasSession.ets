@@ -467,6 +467,22 @@ export class CanvasSession {
     this.onMeta();
   }
 
+  /** How the pages follow each other (PAG-09): 'vertical' (default) or 'horizontal'. */
+  pageFlow(): string {
+    const book = this.book;
+    if (book === undefined || book.pageFlow === undefined) {
+      return 'vertical';
+    }
+    return this.call('page flow', () => book.pageFlow !== undefined ? book.pageFlow() : 'vertical', 'vertical');
+  }
+
+  setPageFlow(flow: string): void {
+    this.call('set page flow', () => {
+      this.book?.setPageFlow?.(flow);
+      return true;
+    }, false);
+  }
+
   setOpenInRead(read: boolean): void {
     this.call('open in read mode', () => {
       this.book?.setOpenInRead(read);

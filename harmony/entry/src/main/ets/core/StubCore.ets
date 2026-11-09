@@ -2658,6 +2658,16 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
     this.readMode = read;
   }
 
+  private flow: string = 'vertical';
+
+  pageFlow(): string {
+    return this.flow;
+  }
+
+  setPageFlow(flow: string): void {
+    this.flow = flow === 'horizontal' ? 'horizontal' : 'vertical';
+  }
+
   addWhiteboardPage(at: number): PageSummaryM4 {
     const page = this.newPage('dots');
     page.kind = 'whiteboard';

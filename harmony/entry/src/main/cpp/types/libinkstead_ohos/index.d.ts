@@ -1663,6 +1663,9 @@ export interface InkNotebook {
   setPageLocked(pageId: string, locked: boolean): void;
   openInRead(): boolean;
   setOpenInRead(read: boolean): void;
+  /** PAG-09: 'vertical' (pages below each other, default) or 'horizontal' (one page at a time). Missing from older cores. */
+  pageFlow?: () => string;
+  setPageFlow?: (flow: string) => void;
   addWhiteboardPage(at: number): PageSummary;
   outline(): OutlineItem[];
   addOutline(title: string, pageId: string, y: number, parent: string): OutlineItem;
@@ -4085,3 +4088,39 @@ export const newTouchModel: () => TouchModel;
 
 /** The contact radius (pt) from which a touch is a palm, for 'small', 'medium' or 'large'. */
 export const palmRadiusPt: (size: string) => number;
+
+// Page flow (PAG-09, #203): where a notebook's pages sit, below each other or side by side.
+
+/** A page's place (or, as input, its size): top left and size in pt. */
+export interface PageFlowSlot {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface PageFlowRange {
+  start: number;
+  end: number;
+}
+
+export interface PageFlowRest {
+  page: number;
+  start: number;
+}
+
+/** Along the flow: start and length are y and height below each other, x and width side by side. */
+export interface PageFlowLayout {
+  slots(): PageFlowSlot[];
+  width(): number;
+  height(): number;
+  pageAt(start: number, length: number): number;
+  near(start: number, length: number, margin: number): PageFlowRange;
+  rest(page: number, start: number, length: number): number;
+  /** speed: views per second along the flow, positive towards larger coordinates. */
+  settle(from: number, start: number, projected: number, length: number, speed: number): PageFlowRest;
+}
+
+export const pageFlowGap: () => number;
+export const newPageFlow: (sizes: PageFlowSlot[], gap: number) => PageFlowLayout;
+export const newPageFlowRow: (sizes: PageFlowSlot[], gap: number, rtl: boolean) => PageFlowLayout;

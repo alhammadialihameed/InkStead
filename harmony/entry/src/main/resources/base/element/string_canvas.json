@@ -1,6 +1,18 @@
 {
   "string": [
     {
+      "name": "page_flow",
+      "value": "Page flow"
+    },
+    {
+      "name": "page_flow_vertical",
+      "value": "Vertical"
+    },
+    {
+      "name": "page_flow_horizontal",
+      "value": "Horizontal"
+    },
+    {
       "name": "pen_set_hold_to_shape",
       "value": "Hold to shape"
     },
