@@ -461,3 +461,38 @@ fn the_welcome_notebook_can_be_added_again_to_an_open_library() {
     assert_eq!(book.page_ids().len(), 4);
     assert!(lib.add_sample_notebook("", "{}").is_err());
 }
+
+#[test]
+fn the_page_flow_is_a_notebook_setting_that_syncs() {
+    use inkstead_core::pageflow::FlowDirection;
+    let dir_a = tempfile::tempdir().unwrap();
+    let dir_b = tempfile::tempdir().unwrap();
+    let lib_a = Library::open_with(dir_a.path(), device("d-a")).unwrap();
+    let id = notebook_id(&lib_a.create_notebook("Book").unwrap());
+    let a = lib_a.open_notebook(&id).unwrap();
+    a.set_open_in_read(true).unwrap();
+    copy_dir(dir_a.path(), dir_b.path());
+    let lib_b = Library::open_with(dir_b.path(), device("d-b")).unwrap();
+    let b = lib_b.open_notebook(&id).unwrap();
+
+    // Vertical by default; horizontal is `view.layout: "paged"`, next to
+    // the other view settings.
+    assert_eq!(a.page_flow(), FlowDirection::Vertical);
+    a.set_page_flow(FlowDirection::Horizontal).unwrap();
+    assert_eq!(a.page_flow(), FlowDirection::Horizontal);
+    assert!(a.open_in_read());
+    let json = fs::read_to_string(a.dir().join("book.json")).unwrap();
+    assert!(json.contains("\"layout\": \"paged\""), "{json}");
+
+    // The other device gets it.
+    b.apply_update(&a.encode_since(&b.state_vector()).unwrap())
+        .unwrap();
+    assert_eq!(b.page_flow(), FlowDirection::Horizontal);
+
+    // Back to vertical leaves the default: no `layout`.
+    a.set_page_flow(FlowDirection::Vertical).unwrap();
+    assert_eq!(a.page_flow(), FlowDirection::Vertical);
+    let json = fs::read_to_string(a.dir().join("book.json")).unwrap();
+    assert!(!json.contains("\"layout\""), "{json}");
+    assert!(a.open_in_read());
+}

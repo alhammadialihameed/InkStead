@@ -31497,6 +31497,74 @@
         }
       }
     },
+    "Page flow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paginaverloop"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تتابع الصفحات"
+          }
+        }
+      }
+    },
+    "Vertical" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verticaal"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عمودي"
+          }
+        }
+      }
+    },
+    "Horizontal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horizontaal"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أفقي"
+          }
+        }
+      }
+    },
+    "Vertical: pages below each other. Horizontal: one page at a time, like a book; swipe sideways to turn the page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verticaal: pagina's onder elkaar. Horizontaal: één pagina tegelijk, zoals een boek; veeg opzij om de pagina om te slaan."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عمودي: الصفحات تحت بعضها. أفقي: صفحة واحدة في كل مرة مثل الكتاب؛ اسحب جانبًا لقلب الصفحة."
+          }
+        }
+      }
+    },
     "Live math" : {
       "extractionState" : "manual",
       "localizations" : {

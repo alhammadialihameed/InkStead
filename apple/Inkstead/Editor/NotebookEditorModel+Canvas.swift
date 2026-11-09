@@ -218,6 +218,18 @@ extension NotebookEditorModel {
         }
     }
 
+    /// Vertical or horizontal page flow for this notebook (#199).
+    func setFlowDirection(_ direction: FlowDirection) {
+        guard direction != flowDirection else { return }
+        do {
+            try notebookCanvas?.setPageFlow(direction)
+            flowDirection = direction
+            canvas?.refreshFlow()
+        } catch {
+            report(error)
+        }
+    }
+
     func togglePageLock() {
         guard let page = currentPage, let notebookCanvas else { return }
         do {

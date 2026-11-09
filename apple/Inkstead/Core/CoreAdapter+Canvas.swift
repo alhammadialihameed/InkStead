@@ -357,6 +357,14 @@ extension CoreNotebookBackend: CanvasNotebookBackend {
         try notebook.setOpenInRead(read: read)
     }
 
+    func pageFlow() -> FlowDirection {
+        FlowDirection(notebook.pageFlow())
+    }
+
+    func setPageFlow(_ flow: FlowDirection) throws {
+        try notebook.setPageFlow(flow: flow.core)
+    }
+
     func addWhiteboardPage(at index: Int) throws -> InkPageInfo {
         try InkPageInfo(notebook.addWhiteboardPage(at: u32(index)))
     }

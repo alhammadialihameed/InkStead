@@ -211,9 +211,11 @@ final class InkToolsTests: XCTestCase {
 
     func testZoomStaysBetweenTheLimits() {
         let model = PageTouches.makeModel()
-        XCTAssertEqual(model.zoomLimits(pageWidth: 1.2), 0.6...4.8)
+        XCTAssertEqual(model.zoomLimits(pageWidth: 1.2, wholePage: nil), 0.6...4.8)
+        // Side by side the whole page stays within reach (#199).
+        XCTAssertEqual(model.zoomLimits(pageWidth: 1.2, wholePage: 0.5), 0.5...4.8)
         model.setWhiteboard(true)
-        XCTAssertEqual(model.zoomLimits(pageWidth: 1.2), 0.1...8)
+        XCTAssertEqual(model.zoomLimits(pageWidth: 1.2, wholePage: nil), 0.1...8)
     }
 
     func testStraightLinesSnapToFifteenDegrees() {

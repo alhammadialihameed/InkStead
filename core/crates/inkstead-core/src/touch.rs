@@ -489,12 +489,17 @@ impl TouchModel {
 
     /// The smallest and largest zoom: of page width (`page_width` is the
     /// zoom at which the page fills the view) in a notebook, absolute on a
-    /// whiteboard.
-    pub fn zoom_limits(&self, page_width: f64) -> (f64, f64) {
+    /// whiteboard. `whole_page`, in the horizontal page flow, is the zoom at
+    /// which the whole page fits the view: never out of reach (PAG-09).
+    pub fn zoom_limits(&self, page_width: f64, whole_page: Option<f64>) -> (f64, f64) {
         if self.whiteboard {
             WHITEBOARD_ZOOM
         } else {
-            (NOTEBOOK_ZOOM.0 * page_width, NOTEBOOK_ZOOM.1 * page_width)
+            let min = NOTEBOOK_ZOOM.0 * page_width;
+            (
+                whole_page.map_or(min, |w| min.min(w)),
+                NOTEBOOK_ZOOM.1 * page_width,
+            )
         }
     }
 
@@ -1200,10 +1205,14 @@ mod tests {
     fn zoom_stays_between_the_limits() {
         let mut model = TouchModel::new();
         // A notebook: 50 % to 400 % of page width.
-        assert_eq!(model.zoom_limits(1.2), (0.6, 4.8));
+        assert_eq!(model.zoom_limits(1.2, None), (0.6, 4.8));
+        // In the horizontal page flow the whole page always fits (#199),
+        // also when that is under half page width.
+        assert_eq!(model.zoom_limits(1.2, Some(0.5)), (0.5, 4.8));
+        assert_eq!(model.zoom_limits(1.2, Some(1.0)), (0.6, 4.8));
         // A whiteboard: 10 % to 800 %.
         model.set_whiteboard(true);
-        assert_eq!(model.zoom_limits(1.2), (0.1, 8.0));
+        assert_eq!(model.zoom_limits(1.2, None), (0.1, 8.0));
     }
 
     #[test]

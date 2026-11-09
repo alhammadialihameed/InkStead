@@ -206,7 +206,7 @@ Top level:
 | Field | Type | Meaning |
 |---|---|---|
 | `outline` | array | The notebook outline (PAG-13): items `{ id, title, page, y, parent, order }`, `id` `u-<ULID>`, `y` in pt from the top of the page, `parent` the id of the parent item. An item whose page is deleted stays and comes back with the page. |
-| `view` | object | `{ "openIn": "read" }`: the notebook opens in read mode. |
+| `view` | object | `{ "openIn": "read" }`: the notebook opens in read mode. `"layout": "paged"`: the horizontal page flow, one page at a time (PAG-09); missing, or a layout this version does not know, is the vertical flow. |
 | `planner` | object | The notebook is a planner: `{ from, to, pages, weekStart, locale, hijri, style, paper, weekLayout }`, see [Planners](#planners). |
 
 M5 adds `audioReplay` (object): the stroke replay setting during playback (AUD-03), see [audio-format.md](audio-format.md#in-the-notebook-document). It is a key of `meta` in the CRDT document.

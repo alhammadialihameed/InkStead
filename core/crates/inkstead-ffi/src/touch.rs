@@ -201,9 +201,10 @@ impl TouchModel {
     }
 
     /// The zoom limits: 50 % to 400 % of `page_width` in a notebook, 10 %
-    /// to 800 % on a whiteboard.
-    pub fn zoom_limits(&self, page_width: f64) -> TouchZoomLimits {
-        let (min, max) = lock(&self.inner).zoom_limits(page_width);
+    /// to 800 % on a whiteboard; in the horizontal page flow down to
+    /// `whole_page`, where the whole page fits.
+    pub fn zoom_limits(&self, page_width: f64, whole_page: Option<f64>) -> TouchZoomLimits {
+        let (min, max) = lock(&self.inner).zoom_limits(page_width, whole_page);
         TouchZoomLimits { min, max }
     }
 
@@ -340,6 +341,9 @@ mod tests {
         assert!(m.held_finger().is_empty());
         assert_eq!(m.double_tap_fingers(), 1);
         assert_eq!(m.switch_zoom(2.0, 1.0), 1.0);
-        assert_eq!(m.zoom_limits(2.0), TouchZoomLimits { min: 1.0, max: 8.0 });
+        assert_eq!(
+            m.zoom_limits(2.0, None),
+            TouchZoomLimits { min: 1.0, max: 8.0 }
+        );
     }
 }

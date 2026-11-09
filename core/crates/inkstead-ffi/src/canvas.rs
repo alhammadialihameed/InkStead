@@ -1034,6 +1034,18 @@ impl InkNotebook {
         Ok(lock(&self.inner).set_open_in_read(read)?)
     }
 
+    /// How the pages follow each other (PAG-09, #199).
+    pub fn page_flow(&self) -> crate::pageflow::PageFlowDirection {
+        lock(&self.inner).page_flow().into()
+    }
+
+    pub fn set_page_flow(
+        &self,
+        flow: crate::pageflow::PageFlowDirection,
+    ) -> Result<(), InksteadError> {
+        Ok(lock(&self.inner).set_page_flow(flow.into())?)
+    }
+
     /// Inserts a whiteboard page (no edges) at position `at`.
     pub fn add_whiteboard_page(&self, at: u32) -> Result<PageSummary, InksteadError> {
         Ok(lock(&self.inner).add_whiteboard_page(at as usize)?.into())

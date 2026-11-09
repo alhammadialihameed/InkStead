@@ -496,6 +496,8 @@ protocol CanvasNotebookBackend: AnyObject {
     func setPageLocked(_ pageID: String, locked: Bool) throws
     func opensInRead() -> Bool
     func setOpensInRead(_ read: Bool) throws
+    func pageFlow() -> FlowDirection
+    func setPageFlow(_ flow: FlowDirection) throws
     func addWhiteboardPage(at index: Int) throws -> InkPageInfo
 
     func outline() throws -> [InkOutlineItem]

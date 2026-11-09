@@ -390,7 +390,7 @@ What you write on: notebooks and pages, paper sizes and templates, the infinite 
 - "Gap between pages": 8 pt (default) or 0 pt (joined).
 
 **Edge cases:**
-- Pages of different sizes in one book: in the vertical flow each page is centred on the widest; with horizontal paging each page fits the screen.
+- Pages of different sizes in one book: in the vertical flow each page is centred on the widest; with horizontal paging each page fits the screen. iPad fits the largest page, so the zoom does not jump when the page turns; in the horizontal flow the zoom can go below 50 % of page width so the whole page always fits.
 - RTL notebook (`direction: "rtl"` in `book.json`): with horizontal paging the next page is on the left, and spreads start on the right. This follows the notebook, not the device language.
 - Whiteboard (PAG-13) has no pages, so the page number and paging are off.
 - Last position points to a deleted page: go to the nearest existing page.

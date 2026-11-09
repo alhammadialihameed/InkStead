@@ -143,7 +143,7 @@ Settings (separate screen or window)
 **Settings:**
 - `ui.editor.inspectorDefault`: inspector open or closed by default. Default closed.
 - `md.defaultView`: source or WYSIWYG. Default WYSIWYG.
-- `ink.scrollDirection`: vertical or horizontal. Default vertical.
+- Page flow (vertical or horizontal, default vertical) is a notebook setting that syncs, in Notebook settings (PAG-09).
 - `doc.pdf.layout`: continuous or single page. Default continuous.
 - `ui.editor.showTitleBarInFocus`: show the title bar in focus mode. Default off.
 

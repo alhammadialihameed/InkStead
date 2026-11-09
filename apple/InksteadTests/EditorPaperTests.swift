@@ -138,8 +138,54 @@ final class EditorPaperTests: XCTestCase {
         XCTAssertEqual(model.currentPage?.id, ids[2])
     }
 
+    // MARK: Page flow (PAG-09, #199)
+
+    func testThePageFlowIsANotebookSettingThatFollowsSync() throws {
+        XCTAssertEqual(model.flowDirection, .vertical)
+        model.setFlowDirection(.horizontal)
+        XCTAssertEqual(model.flowDirection, .horizontal)
+        XCTAssertEqual(model.notebookCanvas?.pageFlow(), .horizontal, "kept in the notebook")
+        // Another device turned it back: the next reload follows.
+        try model.notebookCanvas?.setPageFlow(.vertical)
+        try model.reloadPages()
+        XCTAssertEqual(model.flowDirection, .vertical)
+    }
+
+    func testSideBySideASwipeTurnsOnePageInTheReadingDirection() {
+        let a4 = CGSize(width: 595, height: 842)
+        let ltr = PageFlow.layout([a4, a4, a4], direction: .horizontal)
+        XCTAssertTrue(ltr.isRow)
+        XCTAssertEqual(ltr.slots.map(\.minX), [0, 603, 1206])
+        // A flick past the page's edge turns to the next page, centred.
+        let next = ltr.settle(from: 1, start: 610.5, projected: 900, length: 700, speed: 0.8)
+        XCTAssertEqual(next.page, 2)
+        XCTAssertEqual(next.start, 1153.5, accuracy: 0.01)
+        // A slow short drag springs back.
+        XCTAssertEqual(ltr.settle(from: 1, start: 650.5, projected: 655, length: 700, speed: 0.05).page, 1)
+        // Right to left: the first page on the right, the next to its left.
+        let rtl = PageFlow.layout([a4, a4, a4], direction: .horizontal, rightToLeft: true)
+        XCTAssertEqual(rtl.slots.map(\.minX), [1206, 603, 0])
+        XCTAssertEqual(rtl.settle(from: 1, start: 530, projected: 300, length: 700, speed: -0.8).page, 2)
+        XCTAssertEqual(rtl.page(atStart: 1206, length: 595), 0)
+        XCTAssertEqual(rtl.rest(page: 0, start: 0, length: 700), 1153.5, accuracy: 0.01)
+        // Vertical: below each other, as before.
+        XCTAssertFalse(PageFlow.layout([a4, a4]).isRow)
+    }
+
     #if canImport(InksteadCore)
     // MARK: The real core
+
+    func testCoreKeepsThePageFlow() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inkstead-flow-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = try CoreBridge.openLibrary(path: folder.path(percentEncoded: false))
+        let item = try library.createNotebook(title: "Book")
+        let notebook = try XCTUnwrap(try library.openNotebook(id: item.id) as? CanvasNotebookBackend)
+        XCTAssertEqual(notebook.pageFlow(), .vertical)
+        try notebook.setPageFlow(.horizontal)
+        let again = try XCTUnwrap(try library.openNotebook(id: item.id) as? CanvasNotebookBackend)
+        XCTAssertEqual(again.pageFlow(), .horizontal)
+    }
 
     func testCoreKeepsPaperDefaultsAndDirection() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inkstead-paper-\(UUID().uuidString)", isDirectory: true)

@@ -181,6 +181,57 @@ final class TouchInputUITests: XCTestCase {
         XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "scrolling changed a page")
     }
 
+    /// Page flow (PAG-09, #199): horizontal in Notebook settings, then a
+    /// sideways swipe with one finger turns the page, both ways.
+    @MainActor
+    func testSidewaysSwipesTurnThePageInTheHorizontalFlow() throws {
+        let (app, canvas) = try openNotebook()
+        try chooseInNotebookSettings(app, ["notebookSettings.pageFlow.horizontal"])
+        let number = app.staticTexts["editor.pageNumber"].firstMatch
+        XCTAssertTrue(number.label.hasPrefix("Page 1"), number.label)
+        let right = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+        let left = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        // One finger to the left: the next page; to the right: back.
+        right.press(forDuration: 0.05, thenDragTo: left)
+        XCTAssertTrue(wait { number.label.hasPrefix("Page 2") }, "the swipe did not turn the page: \(number.label)")
+        left.press(forDuration: 0.05, thenDragTo: right)
+        XCTAssertTrue(wait { number.label.hasPrefix("Page 1") }, "the swipe did not turn back: \(number.label)")
+        XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "swiping changed a page")
+    }
+
+    /// In a right-to-left notebook the next page is on the left: a swipe to
+    /// the right turns to it (PAG-09).
+    @MainActor
+    func testInARightToLeftNotebookTheNextPageIsOnTheLeft() throws {
+        let (app, canvas) = try openNotebook()
+        try chooseInNotebookSettings(app, ["notebookSettings.direction.rtl", "notebookSettings.pageFlow.horizontal"])
+        let number = app.staticTexts["editor.pageNumber"].firstMatch
+        XCTAssertTrue(number.label.hasPrefix("Page 1"), number.label)
+        let right = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+        let left = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        right.press(forDuration: 0.05, thenDragTo: left)
+        XCTAssertTrue(wait { number.label.hasPrefix("Page 1") }, "nothing comes before page 1: \(number.label)")
+        left.press(forDuration: 0.05, thenDragTo: right)
+        XCTAssertTrue(wait { number.label.hasPrefix("Page 2") }, "the swipe did not turn the page: \(number.label)")
+    }
+
+    /// Opens Notebook settings from More, taps the choices, and closes it.
+    @MainActor
+    private func chooseInNotebookSettings(_ app: XCUIApplication, _ choices: [String]) throws {
+        app.buttons["editor.more"].firstMatch.tap()
+        let settings = app.buttons["editor.more.settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "no Notebook settings")
+        settings.tap()
+        for id in choices {
+            let choice = app.buttons[id].firstMatch
+            XCTAssertTrue(choice.waitForExistence(timeout: 5), "no \(id)")
+            choice.tap()
+        }
+        let close = app.buttons["notebookSettings.close"].firstMatch
+        close.tap()
+        XCTAssertTrue(wait { !close.exists }, "Notebook settings stayed open")
+    }
+
     /// The sample notebook, with finger drawing off. Portrait: the page fills
     /// the width and is taller than the view.
     @MainActor

@@ -91,8 +91,8 @@ final class CorePageTouchModel: PageTouchModel {
 
     var doubleTapFingers: Int { Int(model.doubleTapFingers()) }
 
-    func zoomLimits(pageWidth: CGFloat) -> ClosedRange<CGFloat> {
-        let limits = model.zoomLimits(pageWidth: Double(pageWidth))
+    func zoomLimits(pageWidth: CGFloat, wholePage: CGFloat?) -> ClosedRange<CGFloat> {
+        let limits = model.zoomLimits(pageWidth: Double(pageWidth), wholePage: wholePage.map(Double.init))
         return CGFloat(limits.min)...CGFloat(max(limits.min, limits.max))
     }
 

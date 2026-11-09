@@ -80,6 +80,7 @@ struct StubNotebookCanvas {
     var layers: [StubLayer] = [StubLayer(id: StubNotebookCanvas.firstLayerID, name: "Layer 1")]
     var outline: [InkOutlineItem] = []
     var openInRead = false
+    var pageFlow: FlowDirection = .vertical
 }
 
 /// Files the stub "stores" (assets and stickers), in a temporary folder.
@@ -353,6 +354,14 @@ extension StubNotebookBackend: CanvasNotebookBackend {
 
     func setOpensInRead(_ read: Bool) throws {
         locked { canvas.openInRead = read }
+    }
+
+    func pageFlow() -> FlowDirection {
+        locked { canvas.pageFlow }
+    }
+
+    func setPageFlow(_ flow: FlowDirection) throws {
+        locked { canvas.pageFlow = flow }
     }
 
     func addWhiteboardPage(at index: Int) throws -> InkPageInfo {
