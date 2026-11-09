@@ -409,7 +409,7 @@ struct LiveMathCard: View {
                 }
                 HStack(spacing: 8) {
                     Button(action: keep) { Text(math: "Keep as ink").frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.inkProminent)
                         .accessibilityIdentifier("livemath.keep")
                     Button(action: copy) { Text(math: "Copy").frame(maxWidth: .infinity) }
                         .buttonStyle(.bordered)

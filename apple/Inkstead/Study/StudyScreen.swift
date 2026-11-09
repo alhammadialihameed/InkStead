@@ -257,8 +257,7 @@ struct StudyScreen: View {
                 Text(s: "Write cards in any note tagged #flashcards, as Question::Answer, or lasso handwriting and choose Make flashcard.")
             } actions: {
                 Button { naming = true } label: { Text(s: "New deck") }
-                    .buttonStyle(.borderedProminent)
-                    .tint(colors.accent)
+                    .buttonStyle(.inkProminent)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {

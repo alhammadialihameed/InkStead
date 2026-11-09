@@ -316,7 +316,7 @@ struct TemplateGallerySheet: View {
             .accessibilityIdentifier(asking.isEmpty ? "template.use" : "template.continue")
         }
         let toggle = Toggle(isOn: isDefault) { Text(k: "Use as the default for this folder").font(.subheadline) }
-            .toggleStyle(.switch)
+            .toggleStyle(.inkSwitch)
             .fixedSize()
             .accessibilityIdentifier("template.default")
         return ViewThatFits(in: .horizontal) {

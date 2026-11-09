@@ -61,6 +61,8 @@ private struct InkThemed: ViewModifier {
             .environment(\.locale, settings.localeOverride ?? locale)
             .environment(\.layoutDirection, settings.layoutDirectionOverride ?? layoutDirection)
             .tint(colors.accent)
+            // The design system's Switch colors on every toggle (InkSwitch.swift).
+            .toggleStyle(.inkSwitch)
             // `.secondary` and `.tertiary` text (list footers and headers)
             // is the token's muted color: the system's gray is about 3.3:1
             // on a grouped list in light mode (UI-22). List rows reset this,
@@ -120,7 +122,8 @@ extension PrimitiveButtonStyle where Self == InkProminentButtonStyle {
 
 /// The buttons of a screen's title bar in the prototypes (flows 1 and 9): 44
 /// high, the `m` radius, the label in semibold. Prominent is the accent with
-/// `on-accent`; outlined is the raised surface with the outline.
+/// `on-accent`; outlined is the raised surface with `outline-strong`, the edge
+/// the design system asks for on every control (`outline` is about 1.3:1).
 struct InkBarButtonStyle: ButtonStyle {
     var prominent = false
 
@@ -136,7 +139,7 @@ struct InkBarButtonStyle: ButtonStyle {
             .padding(.horizontal, Tokens.Spacing.s4)
             .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
             .background(shape.fill(prominent ? colors.accent : colors.surfaceRaised))
-            .overlay { if !prominent { shape.strokeBorder(colors.outline, lineWidth: 1) } }
+            .overlay { if !prominent { shape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
             .contentShape(shape)
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
