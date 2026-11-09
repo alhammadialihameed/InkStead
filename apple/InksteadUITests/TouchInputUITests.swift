@@ -24,9 +24,10 @@ final class TouchInputUITests: XCTestCase {
 
         let strokesBefore = strokes(canvas)
         let top = canvas.frame.minY
-        // The finger rests a moment, as a hand does, and then drags up.
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
-        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        // The finger rests a moment, as a hand does, and then drags up; not so
+        // far that the next page becomes the one being edited (#198).
+        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
         start.press(forDuration: 0.3, thenDragTo: end, withVelocity: 600, thenHoldForDuration: 0.1)
 
         XCTAssertFalse(app.staticTexts["Straight line"].exists, "a finger on its own showed the held finger's chip")
@@ -43,17 +44,19 @@ final class TouchInputUITests: XCTestCase {
     func testADoubleTapSwitchesBetweenPageWidthAndThePreviousZoom() throws {
         let (app, canvas) = try openNotebook()
         let pageWidth = canvas.frame.width
+        // Bring the empty lower half of the first page to the middle, where
+        // no text box takes the tap (#193).
+        let window = app.windows.firstMatch
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.75))
+            .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.45)),
+                   withVelocity: 300, thenHoldForDuration: 0.3)
         // Zoom in with a pinch, then double tap: page width, and back.
-        app.windows.firstMatch.pinch(withScale: 3, velocity: 1)
+        window.pinch(withScale: 3, velocity: 1)
         XCTAssertTrue(wait { canvas.frame.width > pageWidth * 1.1 }, "the pinch did not zoom in: \(canvas.frame.width)")
         let zoomed = canvas.frame.width
-        // The middle of the window is on the page at any zoom.
-        let screen = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        screen.doubleTap()
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
         XCTAssertTrue(wait { abs(canvas.frame.width - pageWidth) < 2 }, "not back to page width: \(canvas.frame.width)")
-        // At page width the middle is on a text box, which takes the tap
-        // (#193); lower down the page is empty.
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).doubleTap()
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
         XCTAssertTrue(wait { abs(canvas.frame.width - zoomed) < zoomed * 0.03 },
                       "not back to the previous zoom: \(canvas.frame.width), was \(zoomed)")
         XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "the double tap changed the page")
@@ -160,6 +163,22 @@ final class TouchInputUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 400, thenHoldForDuration: 1.5)
         XCTAssertEqual(strokes(canvas), before, "the scroll made a stroke or a shape")
         XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "the scroll changed the page")
+    }
+
+    /// Page flow (PAG-09, #198): the pages are below each other; scrolling
+    /// down goes on to the next page, which becomes the page being edited.
+    @MainActor
+    func testScrollingDownGoesOnToTheNextPage() throws {
+        let (app, canvas) = try openNotebook()
+        let number = app.staticTexts["editor.pageNumber"].firstMatch
+        XCTAssertTrue(number.label.hasPrefix("Page 1"), number.label)
+        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+        // A slow drag that comes to rest, then a flick that glides on.
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 800, thenHoldForDuration: 0.2)
+        start.press(forDuration: 0.05, thenDragTo: end)
+        XCTAssertTrue(wait { !number.label.hasPrefix("Page 1") }, "the view did not go on to a next page: \(number.label)")
+        XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "scrolling changed a page")
     }
 
     /// The sample notebook, with finger drawing off. Portrait: the page fills

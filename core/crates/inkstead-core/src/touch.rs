@@ -296,6 +296,31 @@ impl TouchModel {
     }
 
     fn landed(&mut self, touch: &Touch) -> Meaning {
+        let meaning = self.landing(touch);
+        if touch.pointer == Pointer::Pen && meaning == Meaning::DrawingStroke {
+            self.pen = Some(touch.id);
+            self.hold_a_resting_finger();
+        }
+        meaning
+    }
+
+    /// Whether a touch that lands now would draw a stroke; asking changes
+    /// nothing (#198: a pen on a page shown as a picture makes it live).
+    pub fn would_draw(&self, pointer: Pointer, radius: Option<f64>, t_ms: f64) -> bool {
+        let touch = Touch {
+            id: u64::MAX,
+            pointer,
+            phase: Phase::Down,
+            at: (0.0, 0.0),
+            radius,
+            t_ms,
+            on_object: false,
+        };
+        self.landing(&touch) == Meaning::DrawingStroke
+    }
+
+    /// What a touch that lands now is.
+    fn landing(&self, touch: &Touch) -> Meaning {
         if self.settings.read_mode {
             // Nothing draws: the pen and the mouse scroll like a finger.
             return if touch.pointer == Pointer::Finger && self.is_palm_sized_touch(touch) {
@@ -305,11 +330,7 @@ impl TouchModel {
             };
         }
         match touch.pointer {
-            Pointer::Pen => {
-                self.pen = Some(touch.id);
-                self.hold_a_resting_finger();
-                Meaning::DrawingStroke
-            }
+            Pointer::Pen => Meaning::DrawingStroke,
             // Click and drag draws, as on the Mac; it leaves fingers alone.
             Pointer::Mouse => Meaning::DrawingStroke,
             Pointer::Finger if self.is_palm_sized_touch(touch) => Meaning::Palm,
@@ -1390,5 +1411,30 @@ mod tests {
             ],
         );
         assert_eq!(model.shape_hold_in(600.0), Some(0.0));
+    }
+
+    #[test]
+    fn whether_a_touch_landing_now_would_draw() {
+        let mut model = TouchModel::new();
+        assert!(model.would_draw(PEN, None, 0.0));
+        assert!(!model.would_draw(FINGER, Some(12.0), 0.0));
+        model.set_settings(TouchSettings {
+            finger_drawing: true,
+            ..TouchSettings::default()
+        });
+        assert!(model.would_draw(FINGER, Some(12.0), 0.0));
+        assert!(!model.would_draw(FINGER, Some(50.0), 0.0), "a palm");
+        // While the pen writes a finger never draws; asking changes nothing.
+        play(&mut model, &[(1, PEN, Down, 100.0, 100.0, None, 10.0)]);
+        assert!(!model.would_draw(FINGER, Some(12.0), 20.0));
+        assert_eq!(model.held_finger(), None);
+        model.set_settings(TouchSettings {
+            read_mode: true,
+            ..TouchSettings::default()
+        });
+        assert!(
+            !model.would_draw(PEN, None, 30.0),
+            "the pen scrolls in read mode"
+        );
     }
 }
