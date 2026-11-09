@@ -45,6 +45,34 @@ pub struct TouchRules {
     pub finger_drawing: bool,
     /// Touches with a contact radius from this size (pt) are a palm.
     pub palm_radius_pt: f32,
+    /// A tap with two fingers undoes.
+    pub undo_tap: bool,
+    /// A tap with three fingers redoes.
+    pub redo_tap: bool,
+}
+
+/// What a tap with fingers does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum TouchTapAction {
+    Undo,
+    Redo,
+    /// A double tap in a notebook: page width, or back to the previous zoom.
+    SwitchZoom,
+    /// A double tap on a whiteboard: fit everything.
+    FitEverything,
+    Nothing,
+}
+
+impl From<ct::TapAction> for TouchTapAction {
+    fn from(a: ct::TapAction) -> Self {
+        match a {
+            ct::TapAction::Undo => TouchTapAction::Undo,
+            ct::TapAction::Redo => TouchTapAction::Redo,
+            ct::TapAction::SwitchZoom => TouchTapAction::SwitchZoom,
+            ct::TapAction::FitEverything => TouchTapAction::FitEverything,
+            ct::TapAction::Nothing => TouchTapAction::Nothing,
+        }
+    }
 }
 
 impl From<TouchPointer> for ct::Pointer {
@@ -100,7 +128,32 @@ impl TouchModel {
         lock(&self.inner).set_settings(ct::TouchSettings {
             finger_drawing: rules.finger_drawing,
             palm_radius_pt: f64::from(rules.palm_radius_pt),
+            undo_tap: rules.undo_tap,
+            redo_tap: rules.redo_tap,
         });
+    }
+
+    pub fn set_whiteboard(&self, whiteboard: bool) {
+        lock(&self.inner).set_whiteboard(whiteboard);
+    }
+
+    /// What a tap with `fingers` fingers, `taps` times, from its first
+    /// touch at `start_ms` to its end at `end_ms` does.
+    pub fn tap(&self, fingers: u32, taps: u32, start_ms: f64, end_ms: f64) -> TouchTapAction {
+        lock(&self.inner)
+            .tap(fingers, taps, start_ms, end_ms)
+            .into()
+    }
+
+    /// How many fingers a double tap takes.
+    pub fn double_tap_fingers(&self) -> u32 {
+        lock(&self.inner).double_tap_fingers()
+    }
+
+    /// The zoom a double tap goes to from `current`: page width, or back to
+    /// the previous zoom.
+    pub fn switch_zoom(&self, current: f64, page_width: f64) -> f64 {
+        lock(&self.inner).switch_zoom(current, page_width)
     }
 
     /// Reports one touch and answers what it is. `radius` is the contact
@@ -158,6 +211,8 @@ mod tests {
         m.set_rules(TouchRules {
             finger_drawing: false,
             palm_radius_pt: 40.0,
+            undo_tap: true,
+            redo_tap: true,
         });
         let finger = |phase, t| m.touch(2, TouchPointer::Finger, phase, 40.0, 50.0, Some(10.0), t);
         assert_eq!(finger(TouchPhase::Down, 0.0), TouchMeaning::Scroll);
@@ -169,7 +224,10 @@ mod tests {
         assert!(m.scroll_blocked(21.0));
         assert_eq!(finger(TouchPhase::Down, 30.0), TouchMeaning::HeldFinger);
         assert_eq!(m.held_finger(), vec![40.0, 50.0]);
+        assert_eq!(m.tap(2, 1, 40.0, 40.0), TouchTapAction::Nothing);
         m.reset();
         assert!(m.held_finger().is_empty());
+        assert_eq!(m.double_tap_fingers(), 1);
+        assert_eq!(m.switch_zoom(2.0, 1.0), 1.0);
     }
 }

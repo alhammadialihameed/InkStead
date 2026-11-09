@@ -229,7 +229,7 @@ On a 60 Hz display each latency target may be 8 ms higher.
 | Two-finger drag | Pan, including horizontally |
 | Two-finger tap | Undo (PEN-14) |
 | Three-finger tap | Redo |
-| Two-finger double tap | Zoom back to page width |
+| Double tap: one finger, two while finger drawing is on | Page width, or back to the previous zoom; fit everything on a whiteboard |
 | One-finger long press | Context menu: paste, page actions |
 | Finger held down while dragging a selection | Temporarily disable smart alignment (PEN-24) |
 

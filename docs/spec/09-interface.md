@@ -870,7 +870,7 @@ Settings (separate screen or window)
 1. Two-finger tap on the canvas: undo. A short label "Undo: pen stroke" shows at the top for 1 second.
 2. Three-finger tap: redo.
 3. Two-finger tap and hold (fingers stay down after the tap): keeps undoing, faster over time (every 300 ms at first, every 100 ms after 1 second). Lifting stops it.
-4. One-finger drag scrolls (when finger drawing is off). Two-finger drag always scrolls. Pinch zooms. Two-finger double tap zooms to fit width and back.
+4. One-finger drag scrolls (when finger drawing is off). Two-finger drag always scrolls. Pinch zooms. A double tap with one finger (two while finger drawing is on) switches between page width and the previous zoom; on a whiteboard it fits everything (#179).
 5. Long press with one finger on an object or selection: context menu.
 6. Two-finger swipe from the page edge in the page direction: next or previous page (with horizontal scrolling).
 7. Pen gestures (double tap, squeeze, pen button) are in 01. This section covers fingers only.

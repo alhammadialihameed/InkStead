@@ -32,7 +32,7 @@ final class InkToolsTests: XCTestCase {
 
     func testAFingerOnItsOwnScrollsAndAStillOneWhileThePenWritesIsHeld() {
         let model = PageTouches.makeModel()
-        model.setRules(fingerDrawing: false, palmRadius: 40)
+        model.setRules(PageTouchRules())
         func touch(_ id: UInt64, _ pointer: PageTouchPointer, _ phase: PageTouchPhase, _ x: CGFloat, _ y: CGFloat, _ t: Double) -> PageTouchMeaning {
             model.touch(id: id, pointer: pointer, phase: phase, at: CGPoint(x: x, y: y), radius: pointer == .finger ? 12 : nil, timeMS: t)
         }
@@ -59,6 +59,33 @@ final class InkToolsTests: XCTestCase {
         XCTAssertEqual(touch(6, .finger, .down, 500, 500, 2000), .scroll)
         XCTAssertEqual(touch(7, .pen, .down, 100, 100, 2400), .drawingStroke)
         XCTAssertEqual(model.heldFinger, CGPoint(x: 500, y: 500))
+    }
+
+    func testTapsWaitForThePenAndTheDoubleTapFollowsFingerDrawing() {
+        let model = PageTouches.makeModel()
+        model.setRules(PageTouchRules())
+        XCTAssertEqual(model.tap(fingers: 2, taps: 1, startMS: 0, endMS: 0), .undo)
+        XCTAssertEqual(model.tap(fingers: 3, taps: 1, startMS: 0, endMS: 0), .redo)
+        XCTAssertEqual(model.doubleTapFingers, 1)
+        XCTAssertEqual(model.tap(fingers: 1, taps: 2, startMS: 0, endMS: 0), .switchZoom)
+        // While the pen writes, a tap with the hand does nothing.
+        _ = model.touch(id: 1, pointer: .pen, phase: .down, at: .zero, radius: nil, timeMS: 100)
+        XCTAssertEqual(model.tap(fingers: 2, taps: 1, startMS: 150, endMS: 150), .nothing)
+        _ = model.touch(id: 1, pointer: .pen, phase: .up, at: .zero, radius: nil, timeMS: 200)
+        XCTAssertEqual(model.tap(fingers: 2, taps: 1, startMS: 250, endMS: 250), .nothing)
+        // A tap that began while the pen wrote does nothing either.
+        XCTAssertEqual(model.tap(fingers: 2, taps: 1, startMS: 150, endMS: 700), .nothing)
+        XCTAssertEqual(model.tap(fingers: 2, taps: 1, startMS: 600, endMS: 600), .undo)
+        // Finger drawing: two fingers double tap; the switch turns undo off.
+        model.setRules(PageTouchRules(fingerDrawing: true, undoTap: false))
+        XCTAssertEqual(model.doubleTapFingers, 2)
+        XCTAssertEqual(model.tap(fingers: 2, taps: 2, startMS: 600, endMS: 600), .switchZoom)
+        XCTAssertEqual(model.tap(fingers: 2, taps: 1, startMS: 600, endMS: 600), .nothing)
+        model.setWhiteboard(true)
+        XCTAssertEqual(model.tap(fingers: 2, taps: 2, startMS: 600, endMS: 600), .fitEverything)
+        // Page width and back.
+        XCTAssertEqual(model.switchZoom(current: 2.5, pageWidth: 1), 1)
+        XCTAssertEqual(model.switchZoom(current: 1, pageWidth: 1), 2.5)
     }
 
     func testStraightLinesSnapToFifteenDegrees() {

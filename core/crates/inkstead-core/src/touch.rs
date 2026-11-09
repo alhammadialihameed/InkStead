@@ -52,6 +52,24 @@ pub enum Meaning {
     HeldFinger,
 }
 
+/// A zoom within this fraction of page width counts as page width.
+pub const PAGE_WIDTH_TOLERANCE: f64 = 0.02;
+
+/// What a tap with fingers does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TapAction {
+    /// An undo tap: two fingers.
+    Undo,
+    /// Three fingers.
+    Redo,
+    /// A double tap in a notebook: page width, or back to the previous zoom.
+    SwitchZoom,
+    /// A double tap on a whiteboard: fit everything.
+    FitEverything,
+    /// The tap means nothing now (or the pen is writing).
+    Nothing,
+}
+
 /// The palm size by default (pt of contact radius): touches at least this
 /// large are a palm (PEN-04, Medium).
 pub const PALM_RADIUS_PT: f64 = 40.0;
@@ -64,6 +82,10 @@ pub struct TouchSettings {
     pub finger_drawing: bool,
     /// Touches with a contact radius from this size (pt) are a palm.
     pub palm_radius_pt: f64,
+    /// A tap with two fingers undoes.
+    pub undo_tap: bool,
+    /// A tap with three fingers redoes.
+    pub redo_tap: bool,
 }
 
 impl Default for TouchSettings {
@@ -71,6 +93,8 @@ impl Default for TouchSettings {
         TouchSettings {
             finger_drawing: false,
             palm_radius_pt: PALM_RADIUS_PT,
+            undo_tap: true,
+            redo_tap: true,
         }
     }
 }
@@ -95,6 +119,12 @@ pub struct TouchModel {
     pen: Option<u64>,
     /// When the pen last lifted.
     pen_up_ms: Option<f64>,
+    /// When a palm or held finger last landed, changed or lifted.
+    palm_ms: Option<f64>,
+    /// The page is a whiteboard.
+    whiteboard: bool,
+    /// The zoom a double tap left for page width, with that page width.
+    previous_zoom: Option<(f64, f64)>,
 }
 
 impl TouchModel {
@@ -106,11 +136,16 @@ impl TouchModel {
         self.settings = settings;
     }
 
+    pub fn set_whiteboard(&mut self, whiteboard: bool) {
+        self.whiteboard = whiteboard;
+    }
+
     /// Reports one touch and answers what it is.
     pub fn touch(&mut self, touch: Touch) -> Meaning {
         let meaning = match touch.phase {
             Phase::Down => {
                 let meaning = self.landed(&touch);
+                self.note_palm(meaning, touch.t_ms);
                 self.down.push(DownTouch {
                     id: touch.id,
                     meaning,
@@ -119,8 +154,16 @@ impl TouchModel {
                 });
                 meaning
             }
-            Phase::Move => self.moved(&touch),
-            Phase::Up | Phase::Cancel => self.meaning_of(touch.id),
+            Phase::Move => {
+                let meaning = self.moved(&touch);
+                self.note_palm(meaning, touch.t_ms);
+                meaning
+            }
+            Phase::Up | Phase::Cancel => {
+                let meaning = self.meaning_of(touch.id);
+                self.note_palm(meaning, touch.t_ms);
+                meaning
+            }
         };
         if matches!(touch.phase, Phase::Up | Phase::Cancel) {
             self.down.retain(|d| d.id != touch.id);
@@ -196,6 +239,12 @@ impl TouchModel {
         d.meaning
     }
 
+    fn note_palm(&mut self, meaning: Meaning, t_ms: f64) {
+        if matches!(meaning, Meaning::Palm | Meaning::HeldFinger) {
+            self.palm_ms = Some(t_ms);
+        }
+    }
+
     /// Whether the pen lifted less than [`PEN_GUARD_MS`] before `t_ms`.
     fn just_lifted(&self, t_ms: f64) -> bool {
         self.pen_up_ms.is_some_and(|up| t_ms - up < PEN_GUARD_MS)
@@ -213,6 +262,53 @@ impl TouchModel {
         self.down
             .iter()
             .any(|d| d.meaning == Meaning::DrawingStroke && Some(d.id) != self.pen)
+    }
+
+    /// What a tap with `fingers` fingers, `taps` times, from its first
+    /// touch at `start_ms` to its end at `end_ms` does. A tap counts only
+    /// when the pen did not write during it or just before it, and no palm
+    /// or held finger was part of it.
+    pub fn tap(&self, fingers: u32, taps: u32, start_ms: f64, end_ms: f64) -> TapAction {
+        let pen_during = self.pen.is_some()
+            || self
+                .pen_up_ms
+                .is_some_and(|up| up + PEN_GUARD_MS > start_ms && up <= end_ms);
+        let palm_during = self
+            .down
+            .iter()
+            .any(|d| matches!(d.meaning, Meaning::Palm | Meaning::HeldFinger))
+            || self.palm_ms.is_some_and(|t| t >= start_ms && t <= end_ms);
+        if pen_during || palm_during {
+            return TapAction::Nothing;
+        }
+        match (fingers, taps) {
+            (2, 1) if self.settings.undo_tap => TapAction::Undo,
+            (3, 1) if self.settings.redo_tap => TapAction::Redo,
+            (f, 2) if f == self.double_tap_fingers() && self.whiteboard => TapAction::FitEverything,
+            (f, 2) if f == self.double_tap_fingers() => TapAction::SwitchZoom,
+            _ => TapAction::Nothing,
+        }
+    }
+
+    /// The zoom a double tap goes to from `current`: page width, or back
+    /// to the previous zoom when it is at page width already. The previous
+    /// zoom only counts for the page width it was left at.
+    pub fn switch_zoom(&mut self, current: f64, page_width: f64) -> f64 {
+        let at_page_width = (current / page_width - 1.0).abs() < PAGE_WIDTH_TOLERANCE;
+        if !at_page_width {
+            self.previous_zoom = Some((current, page_width));
+            return page_width;
+        }
+        match self.previous_zoom {
+            Some((zoom, width)) if (width / page_width - 1.0).abs() < PAGE_WIDTH_TOLERANCE => zoom,
+            _ => page_width,
+        }
+    }
+
+    /// How many fingers a double tap takes: one, or two when one finger
+    /// draws.
+    pub fn double_tap_fingers(&self) -> u32 {
+        if self.settings.finger_drawing { 2 } else { 1 }
     }
 
     /// Whether finger scrolling and zooming must wait at `now_ms`: the pen
@@ -540,5 +636,147 @@ mod tests {
         );
         use Meaning::{DrawingStroke as D, Scroll};
         assert_eq!(meanings, [D, Scroll, D, Scroll]);
+    }
+
+    #[test]
+    fn two_fingers_undo_and_three_redo_but_not_while_the_pen_writes() {
+        let mut model = TouchModel::new();
+        assert_eq!(model.tap(2, 1, 0.0, 0.0), TapAction::Undo);
+        assert_eq!(model.tap(3, 1, 10.0, 10.0), TapAction::Redo);
+        play(&mut model, &[(1, PEN, Down, 100.0, 100.0, None, 100.0)]);
+        // The hand taps the glass while the pen writes.
+        assert_eq!(model.tap(2, 1, 150.0, 150.0), TapAction::Nothing);
+        assert_eq!(model.tap(3, 1, 160.0, 160.0), TapAction::Nothing);
+        play(&mut model, &[(1, PEN, Up, 200.0, 100.0, None, 400.0)]);
+        assert_eq!(
+            model.tap(2, 1, 400.0 + PEN_GUARD_MS - 1.0, 400.0 + PEN_GUARD_MS - 1.0),
+            TapAction::Nothing
+        );
+        assert_eq!(
+            model.tap(2, 1, 400.0 + PEN_GUARD_MS + 1.0, 400.0 + PEN_GUARD_MS + 1.0),
+            TapAction::Undo
+        );
+    }
+
+    #[test]
+    fn the_tap_switches_turn_undo_and_redo_off() {
+        let mut model = TouchModel::new();
+        model.set_settings(TouchSettings {
+            undo_tap: false,
+            ..TouchSettings::default()
+        });
+        assert_eq!(model.tap(2, 1, 0.0, 0.0), TapAction::Nothing);
+        assert_eq!(model.tap(3, 1, 0.0, 0.0), TapAction::Redo);
+        model.set_settings(TouchSettings {
+            redo_tap: false,
+            ..TouchSettings::default()
+        });
+        assert_eq!(model.tap(2, 1, 0.0, 0.0), TapAction::Undo);
+        assert_eq!(model.tap(3, 1, 0.0, 0.0), TapAction::Nothing);
+    }
+
+    #[test]
+    fn the_double_tap_finger_count_follows_finger_drawing() {
+        let mut model = TouchModel::new();
+        assert_eq!(model.double_tap_fingers(), 1);
+        assert_eq!(model.tap(1, 2, 0.0, 0.0), TapAction::SwitchZoom);
+        assert_eq!(model.tap(2, 2, 0.0, 0.0), TapAction::Nothing);
+        model.set_settings(TouchSettings {
+            finger_drawing: true,
+            ..TouchSettings::default()
+        });
+        assert_eq!(model.double_tap_fingers(), 2);
+        assert_eq!(model.tap(2, 2, 0.0, 0.0), TapAction::SwitchZoom);
+        assert_eq!(model.tap(1, 2, 0.0, 0.0), TapAction::Nothing);
+        // Not while the pen writes.
+        play(&mut model, &[(1, PEN, Down, 100.0, 100.0, None, 10.0)]);
+        assert_eq!(model.tap(2, 2, 20.0, 20.0), TapAction::Nothing);
+    }
+
+    #[test]
+    fn on_a_whiteboard_a_double_tap_fits_everything() {
+        let mut model = TouchModel::new();
+        model.set_whiteboard(true);
+        assert_eq!(model.tap(1, 2, 0.0, 0.0), TapAction::FitEverything);
+        assert_eq!(model.tap(2, 1, 0.0, 0.0), TapAction::Undo);
+    }
+
+    #[test]
+    fn a_double_tap_switches_between_page_width_and_the_zoom_before() {
+        let mut model = TouchModel::new();
+        // At page width with nothing before, it stays.
+        assert_eq!(model.switch_zoom(1.0, 1.0), 1.0);
+        // Zoomed in: to page width, then back.
+        assert_eq!(model.switch_zoom(2.5, 1.0), 1.0);
+        assert_eq!(model.switch_zoom(1.0, 1.0), 2.5);
+        assert_eq!(model.switch_zoom(2.5, 1.0), 1.0);
+        // Almost page width counts as page width.
+        assert_eq!(model.switch_zoom(1.005, 1.0), 2.5);
+        // Zoomed out, the same.
+        assert_eq!(model.switch_zoom(0.6, 1.0), 1.0);
+        assert_eq!(model.switch_zoom(1.0, 1.0), 0.6);
+    }
+
+    #[test]
+    fn the_previous_zoom_belongs_to_one_page_width() {
+        let mut model = TouchModel::new();
+        assert_eq!(model.switch_zoom(2.5, 1.0), 1.0);
+        // Another page size: its page width, not the old zoom.
+        assert_eq!(model.switch_zoom(0.8, 0.8), 0.8);
+        assert_eq!(model.switch_zoom(2.0, 0.8), 0.8);
+        assert_eq!(model.switch_zoom(0.8, 0.8), 2.0);
+    }
+
+    #[test]
+    fn a_tap_with_a_palm_or_during_a_stroke_is_ignored() {
+        let mut model = TouchModel::new();
+        // Two fingers tap while the pen writes: a held finger and a palm.
+        play(
+            &mut model,
+            &[
+                (1, PEN, Down, 100.0, 100.0, None, 0.0),
+                (2, FINGER, Down, 400.0, 600.0, Some(12.0), 100.0),
+                (3, FINGER, Down, 450.0, 600.0, Some(12.0), 105.0),
+                (1, PEN, Up, 200.0, 100.0, None, 150.0),
+                (2, FINGER, Up, 400.0, 600.0, Some(12.0), 500.0),
+                (3, FINGER, Up, 450.0, 600.0, Some(12.0), 505.0),
+            ],
+        );
+        // It ends well after the guard, but began while the pen wrote.
+        assert_eq!(model.tap(2, 1, 100.0, 505.0), TapAction::Nothing);
+
+        // A palm and a finger tap together.
+        play(
+            &mut model,
+            &[
+                (4, FINGER, Down, 400.0, 600.0, Some(50.0), 2000.0),
+                (5, FINGER, Down, 450.0, 600.0, Some(12.0), 2010.0),
+                (4, FINGER, Up, 400.0, 600.0, Some(50.0), 2100.0),
+                (5, FINGER, Up, 450.0, 600.0, Some(12.0), 2110.0),
+            ],
+        );
+        assert_eq!(model.tap(2, 1, 2000.0, 2110.0), TapAction::Nothing);
+
+        // The first tap of a double tap came just after the pen.
+        play(
+            &mut model,
+            &[
+                (6, PEN, Down, 100.0, 100.0, None, 3000.0),
+                (6, PEN, Up, 200.0, 100.0, None, 3100.0),
+            ],
+        );
+        assert_eq!(model.tap(1, 2, 3200.0, 3600.0), TapAction::Nothing);
+
+        // Two clean fingers well after the pen: an undo tap.
+        play(
+            &mut model,
+            &[
+                (7, FINGER, Down, 400.0, 600.0, Some(12.0), 5000.0),
+                (8, FINGER, Down, 450.0, 600.0, Some(12.0), 5010.0),
+                (7, FINGER, Up, 400.0, 600.0, Some(12.0), 5100.0),
+                (8, FINGER, Up, 450.0, 600.0, Some(12.0), 5110.0),
+            ],
+        );
+        assert_eq!(model.tap(2, 1, 5000.0, 5110.0), TapAction::Undo);
     }
 }

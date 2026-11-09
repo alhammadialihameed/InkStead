@@ -22,6 +22,8 @@ protocol InkCanvasDelegate: AnyObject {
     func canvasDidSeePencil()
     func canvasUndo()
     func canvasRedo()
+    /// A double tap on a whiteboard: show everything on it (PAG-13).
+    func canvasFitEverything()
     func canvasPencilTap()
     func canvasPencilSqueeze()
 
@@ -195,6 +197,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     // Ruler moving (PEN-21): one or two fingers on the ruler.
     private let rulerPan = UIPanGestureRecognizer()
     private let rulerRotate = UIRotationGestureRecognizer()
+    private let oneFingerDoubleTap = TimedTapGestureRecognizer()
+    private let twoFingerDoubleTap = TimedTapGestureRecognizer()
     private var rulerStart: InkRulerPose?
     private var rulerAngleStart: CGFloat = 0
     private var lastSnappedAngle: CGFloat?
@@ -234,20 +238,31 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         scrollView.contentSize = pageSize
 
         // Settings › Gestures and keyboard › Tap timeout (flow 8).
-        let undoTap = TimedTapGestureRecognizer(target: self, action: #selector(twoFingerTap))
+        let undoTap = TimedTapGestureRecognizer(target: self, action: #selector(twoFingerTap(_:)))
         undoTap.numberOfTouchesRequired = 2
         undoTap.allowedTouchTypes = directOnly
         scrollView.addGestureRecognizer(undoTap)
-        let redoTap = TimedTapGestureRecognizer(target: self, action: #selector(threeFingerTap))
+        let redoTap = TimedTapGestureRecognizer(target: self, action: #selector(threeFingerTap(_:)))
         redoTap.numberOfTouchesRequired = 3
         redoTap.allowedTouchTypes = directOnly
         scrollView.addGestureRecognizer(redoTap)
-        let resetZoom = UITapGestureRecognizer(target: self, action: #selector(twoFingerDoubleTap))
-        resetZoom.numberOfTouchesRequired = 2
-        resetZoom.numberOfTapsRequired = 2
-        resetZoom.allowedTouchTypes = directOnly
-        scrollView.addGestureRecognizer(resetZoom)
-        undoTap.require(toFail: resetZoom)
+        // A double tap: with one finger, or with two when one finger draws
+        // (the core decides). The two-finger one always waits, so it never
+        // undoes twice.
+        for (doubleTap, fingers) in [(twoFingerDoubleTap, 2), (oneFingerDoubleTap, 1)] {
+            doubleTap.addTarget(self, action: #selector(doubleTapped(_:)))
+            doubleTap.numberOfTouchesRequired = fingers
+            doubleTap.numberOfTapsRequired = 2
+            doubleTap.enforcesTimeout = false
+            doubleTap.allowedTouchTypes = directOnly
+            doubleTap.delegate = self
+            scrollView.addGestureRecognizer(doubleTap)
+        }
+        undoTap.require(toFail: twoFingerDoubleTap)
+        // One finger also scrolls and rests: the page sees its touches as they come.
+        oneFingerDoubleTap.delaysTouchesEnded = false
+        oneFingerDoubleTap.cancelsTouchesInView = false
+        pageView.waitForDoubleTap(oneFingerDoubleTap)
 
         rulerPan.addTarget(self, action: #selector(moveRuler(_:)))
         rulerPan.allowedTouchTypes = directOnly
@@ -342,6 +357,9 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     func updateFingerMode() {
         let draws = (delegate?.fingerDraws ?? false) && !(delegate?.canvasReadOnly ?? false) && !(delegate?.canvasAudioTaps ?? false)
         scrollView.panGestureRecognizer.minimumNumberOfTouches = draws ? 2 : 1
+        // The core says how many fingers a double tap takes.
+        pageView.updateTouchRules()
+        oneFingerDoubleTap.isEnabled = pageView.touchState.model.doubleTapFingers == 1
     }
 
     var strokeCount: Int { pageView.strokeCount }
@@ -511,11 +529,6 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         if scrollView.pinchGestureRecognizer?.state == .began { onUserMove?() }
     }
 
-    func zoomToFitWidth() {
-        guard !isWhiteboard else { return }
-        scrollView.setZoomScale(fitWidthScale, animated: true)
-    }
-
     // MARK: - Zoom window (PEN-26)
 
     private var zoomWindowHeight: CGFloat { min(260, bounds.height * 0.32) }
@@ -542,19 +555,39 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 
     // MARK: - Gestures
 
-    @objc private func twoFingerTap() {
-        // Settings › Gestures and keyboard (flow 8).
-        guard AppSettings.shared.twoFingerTap else { return }
+    // Taps count only when the core says so: never while the pen writes or
+    // just after it lifts (#179).
+
+    @objc private func twoFingerTap(_ tap: TimedTapGestureRecognizer) {
+        guard pageView.tapAction(of: tap) == .undo else { return }
         delegate?.canvasUndo()
     }
 
-    @objc private func threeFingerTap() {
-        guard AppSettings.shared.threeFingerTap else { return }
+    @objc private func threeFingerTap(_ tap: TimedTapGestureRecognizer) {
+        guard pageView.tapAction(of: tap) == .redo else { return }
         delegate?.canvasRedo()
     }
 
-    @objc private func twoFingerDoubleTap() {
-        zoomToFitWidth()
+    @objc private func doubleTapped(_ tap: TimedTapGestureRecognizer) {
+        switch pageView.tapAction(of: tap) {
+        case .switchZoom:
+            switchZoom(around: tap.location(in: pageView))
+        case .fitEverything:
+            delegate?.canvasFitEverything()
+        default:
+            break
+        }
+    }
+
+    /// Page width, or back to the previous zoom, around `point` (page view
+    /// points).
+    private func switchZoom(around point: CGPoint) {
+        let target = pageView.touchState.model.switchZoom(current: scrollView.zoomScale, pageWidth: fitWidthScale)
+        let zoom = min(scrollView.maximumZoomScale, max(scrollView.minimumZoomScale, target))
+        guard abs(zoom - scrollView.zoomScale) > 0.001 else { return }
+        let size = CGSize(width: scrollView.bounds.width / zoom, height: scrollView.bounds.height / zoom)
+        scrollView.zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2,
+                                   width: size.width, height: size.height), animated: true)
     }
 
     func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
@@ -574,10 +607,28 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     // MARK: Ruler
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        // A double tap the core ignores fails, so a finger tap under it still acts.
+        if let doubleTap = gestureRecognizer as? TimedTapGestureRecognizer,
+           doubleTap === oneFingerDoubleTap || doubleTap === twoFingerDoubleTap {
+            return pageView.tapAction(of: doubleTap) != .nothing
+        }
         guard gestureRecognizer === rulerPan || gestureRecognizer === rulerRotate else { return true }
         guard delegate?.rulerPose != nil else { return false }
         let point = pageView.pagePoint(fromView: gestureRecognizer.location(in: pageView))
         return pageView.rulerContains(point)
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard gestureRecognizer === oneFingerDoubleTap else { return true }
+        // A finger on a text box being edited, a control or an object acts on
+        // it at once (a link, tape, a checkbox) instead of waiting for a
+        // second tap.
+        var view = touch.view
+        while let v = view, v !== pageView {
+            if v is UITextView || v is UIControl { return false }
+            view = v.superview
+        }
+        return !pageView.hasTapTarget(at: pageView.pagePoint(fromView: touch.location(in: pageView)))
     }
 
     func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool {
@@ -721,6 +772,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private let peersLayer = CALayer()
     /// What each touch on the page is (the core's touch model, ADR 0001).
     let touchState = PageTouchState()
+    /// A finger tap on a link, tape or checkbox (PAG-12, PEN-22).
+    private let fingerTap = UITapGestureRecognizer()
     /// M10: the fill being drawn and its brush ring (PEN-32), and the live
     /// math answers (AUD-21).
     private var fillStroke: FillStrokeBackend?
@@ -919,10 +972,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         addGestureRecognizer(hover)
 
         // Finger taps follow links and open tape when fingers don't draw (PAG-12, PEN-22).
-        let tap = UITapGestureRecognizer(target: self, action: #selector(fingerTapped(_:)))
-        tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
-        tap.cancelsTouchesInView = false
-        addGestureRecognizer(tap)
+        fingerTap.addTarget(self, action: #selector(fingerTapped(_:)))
+        fingerTap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        fingerTap.cancelsTouchesInView = false
+        addGestureRecognizer(fingerTap)
         let press = UILongPressGestureRecognizer(target: self, action: #selector(fingerPressed(_:)))
         press.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
         press.cancelsTouchesInView = false
@@ -1528,11 +1581,42 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
     }
 
-    /// Hands the rules their settings before a touch lands, so a change
-    /// applies at once.
-    private func updateTouchRules() {
+    /// Hands the rules their settings before a touch or tap counts, so a
+    /// change applies at once.
+    func updateTouchRules() {
         let draws = (delegate?.fingerDraws ?? false) && delegate?.canvasReadOnly != true && delegate?.canvasAudioTaps != true
-        touchState.model.setRules(fingerDrawing: draws, palmRadius: Self.palmRadius)
+        touchState.model.setRules(PageTouchRules(
+            fingerDrawing: draws, palmRadius: Self.palmRadius,
+            // Settings › Gestures and keyboard (flow 8).
+            undoTap: AppSettings.shared.twoFingerTap, redoTap: AppSettings.shared.threeFingerTap
+        ))
+        touchState.model.setWhiteboard(whiteboard)
+    }
+
+    /// A finger tap waits until it is not the first tap of a double tap.
+    func waitForDoubleTap(_ doubleTap: UIGestureRecognizer) {
+        fingerTap.require(toFail: doubleTap)
+    }
+
+    /// What a tap that ends now does (the core's rule).
+    func tapAction(of tap: TimedTapGestureRecognizer) -> PageTapAction {
+        updateTouchRules()
+        let now = CACurrentMediaTime() * 1000
+        return touchState.model.tap(
+            fingers: tap.numberOfTouchesRequired, taps: tap.numberOfTapsRequired,
+            startMS: tap.began.map { $0 * 1000 } ?? now, endMS: now
+        )
+    }
+
+    /// Whether a finger tap at `point` (page points) acts on something: a live
+    /// math answer, a link, an event, tape or an object.
+    func hasTapTarget(at point: CGPoint) -> Bool {
+        guard let delegate else { return false }
+        if liveMathLayer.answer(at: point) != nil { return true }
+        if art?.hotspots.contains(where: { $0.rect.contains(point) }) == true { return true }
+        if events.contains(where: { $0.rect.contains(point) }) { return true }
+        let hit = delegate.canvasHit(at: point, radius: 6 / max(zoom, 0.25))
+        return !hit.objects.isEmpty || hit.strokes.contains { strokes[$0]?.style.tool == .tape }
     }
 
     /// Reports a touch to the touch model and answers what it is; nil for

@@ -943,6 +943,10 @@ extension NotebookEditorModel: InkCanvasDelegate {
     }
     func canvasRedo() { redo() }
 
+    func canvasFitEverything() {
+        fitContent()
+    }
+
     /// Pencil double tap: the setting, or the system preference (PEN-06).
     func canvasPencilTap() {
         handleDoubleTap()

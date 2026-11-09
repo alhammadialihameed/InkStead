@@ -5,8 +5,9 @@ import XCTest
 
 /// Touch input (#179, ADR 0001): with finger drawing off, one finger on its
 /// own scrolls the page. It makes no stroke and never shows the held finger's
-/// chip ("Straight line"). The held finger with the pen needs a real Apple
-/// Pencil; its rule is covered by the core's tests.
+/// chip ("Straight line"). A one-finger double tap switches between page width
+/// and the previous zoom. The held finger and taps while the pen writes need a
+/// real Apple Pencil; their rules are covered by the core's tests.
 final class TouchInputUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -19,18 +20,7 @@ final class TouchInputUITests: XCTestCase {
 
     @MainActor
     func testAOneFingerDragScrollsWithoutAStrokeOrTheChip() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad editor")
-        // Portrait: the page fills the width and is taller than the view.
-        XCUIDevice.shared.orientation = .portrait
-        let app = XCUIApplication()
-        app.launchArguments += ["-pen.fingerDrawing", "never"]
-        app.launchArguments += UITestLaunch.fresh()
-        app.launch()
-        let notebook = app.buttons["library.notebook"].firstMatch
-        XCTAssertTrue(notebook.waitForExistence(timeout: 20), "no notebook in All notes")
-        notebook.tap()
-        let canvas = app.otherElements["editor.canvas"].firstMatch
-        XCTAssertTrue(canvas.waitForExistence(timeout: 30), "canvas not shown")
+        let (app, canvas) = try openNotebook()
 
         let strokesBefore = strokes(canvas)
         let top = canvas.frame.minY
@@ -47,6 +37,47 @@ final class TouchInputUITests: XCTestCase {
                        "the page did not scroll (top \(top), now \(canvas.frame.minY))")
         XCTAssertEqual(strokes(canvas), strokesBefore, "the drag made a stroke")
         XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "the drag changed the page")
+    }
+
+    @MainActor
+    func testADoubleTapSwitchesBetweenPageWidthAndThePreviousZoom() throws {
+        let (app, canvas) = try openNotebook()
+        let pageWidth = canvas.frame.width
+        // Zoom in with a pinch, then double tap: page width, and back.
+        app.windows.firstMatch.pinch(withScale: 3, velocity: 1)
+        XCTAssertTrue(wait { canvas.frame.width > pageWidth * 1.1 }, "the pinch did not zoom in: \(canvas.frame.width)")
+        let zoomed = canvas.frame.width
+        // The middle of the window is on the page at any zoom.
+        let screen = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        screen.doubleTap()
+        XCTAssertTrue(wait { abs(canvas.frame.width - pageWidth) < 2 }, "not back to page width: \(canvas.frame.width)")
+        screen.doubleTap()
+        XCTAssertTrue(wait { abs(canvas.frame.width - zoomed) < zoomed * 0.03 },
+                      "not back to the previous zoom: \(canvas.frame.width), was \(zoomed)")
+        XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "the double tap changed the page")
+    }
+
+    /// The sample notebook, with finger drawing off. Portrait: the page fills
+    /// the width and is taller than the view.
+    @MainActor
+    private func openNotebook() throws -> (XCUIApplication, XCUIElement) {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad editor")
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments += ["-pen.fingerDrawing", "never"]
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 20), "no notebook in All notes")
+        notebook.tap()
+        let canvas = app.otherElements["editor.canvas"].firstMatch
+        XCTAssertTrue(canvas.waitForExistence(timeout: 30), "canvas not shown")
+        return (app, canvas)
+    }
+
+    private func wait(_ condition: @escaping () -> Bool) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
+        return XCTWaiter().wait(for: [expectation], timeout: 5) == .completed
     }
 
     private func strokes(_ canvas: XCUIElement) -> Int {
