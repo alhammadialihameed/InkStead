@@ -89,6 +89,26 @@ impl From<ct::TapAction> for TouchTapAction {
     }
 }
 
+/// The palm size setting, per device.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum TouchPalmSize {
+    Small,
+    Medium,
+    Large,
+}
+
+/// Touches with at least this contact radius (pt) are a palm, for a palm
+/// size. Hand it to the touch model in `TouchRules.palm_radius_pt`.
+#[uniffi::export]
+pub fn palm_radius_pt(size: TouchPalmSize) -> f32 {
+    let size = match size {
+        TouchPalmSize::Small => ct::PalmSize::Small,
+        TouchPalmSize::Medium => ct::PalmSize::Medium,
+        TouchPalmSize::Large => ct::PalmSize::Large,
+    };
+    size.radius_pt() as f32
+}
+
 impl From<TouchPointer> for ct::Pointer {
     fn from(p: TouchPointer) -> Self {
         match p {

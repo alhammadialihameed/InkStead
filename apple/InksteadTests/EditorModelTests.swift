@@ -22,6 +22,27 @@ final class EditorModelTests: XCTestCase {
         }
     }
 
+    /// Draw with finger applies to the open notebook at once, from the bar
+    /// and from Settings, and stays on this device (#195).
+    func testDrawWithFingerAppliesAtOnce() {
+        let saved = UserDefaults.standard.string(forKey: PenInputSettings.fingerDrawingKey)
+        defer { UserDefaults.standard.set(saved, forKey: PenInputSettings.fingerDrawingKey) }
+        PenInputSettings.fingerDrawing = "never"
+        model.refreshFingerDrawing()
+        XCTAssertFalse(model.fingerDraws)
+        model.toggleFingerDrawing()
+        XCTAssertTrue(model.fingerDraws)
+        XCTAssertEqual(PenInputSettings.fingerDrawing, "always")
+        // Settings changes it while the notebook is open.
+        PenInputSettings.fingerDrawing = "never"
+        let followed = expectation(description: "the open notebook follows Settings")
+        DispatchQueue.main.async {
+            XCTAssertFalse(self.model.fingerDraws)
+            followed.fulfill()
+        }
+        wait(for: [followed], timeout: 2)
+    }
+
     func testOpensOnTheFirstPage() {
         XCTAssertEqual(model.title, "Physics lab")
         XCTAssertEqual(model.pages.count, 1)

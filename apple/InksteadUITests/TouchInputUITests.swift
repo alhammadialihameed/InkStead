@@ -112,6 +112,43 @@ final class TouchInputUITests: XCTestCase {
         XCTAssertEqual(editor.frame.minY, spot.y, accuracy: 24)
     }
 
+    /// The Draw with finger switch in the bar applies at once: a one-finger
+    /// drag draws instead of scrolling, and off again it scrolls (#195).
+    @MainActor
+    func testTheDrawWithFingerSwitchAppliesAtOnce() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad editor")
+        XCUIDevice.shared.orientation = .portrait
+        // No -pen.fingerDrawing here: a launch argument would outrank the switch.
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 20), "no notebook in All notes")
+        notebook.tap()
+        let canvas = app.otherElements["editor.canvas"].firstMatch
+        XCTAssertTrue(canvas.waitForExistence(timeout: 30), "canvas not shown")
+        let toggle = app.buttons["editor.fingerDrawing"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no Draw with finger in the bar")
+        // Whatever it starts as, turn it on.
+        if !toggle.isSelected { toggle.tap() }
+        XCTAssertTrue(wait { toggle.isSelected }, "the switch did not turn on")
+        let before = strokes(canvas)
+        let top = canvas.frame.minY
+        let drag = { (canvas: XCUIElement) in
+            canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.65))
+                .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)))
+        }
+        drag(canvas)
+        XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "a finger did not draw: \(strokes(canvas))")
+        XCTAssertEqual(canvas.frame.minY, top, accuracy: 1, "the drag scrolled")
+        // Off: the same drag scrolls and draws nothing.
+        toggle.tap()
+        XCTAssertTrue(wait { !toggle.isSelected }, "the switch did not turn off")
+        drag(canvas)
+        XCTAssertTrue(wait { canvas.frame.minY < top - 20 }, "the drag did not scroll")
+        XCTAssertEqual(strokes(canvas), before + 1, "the drag drew")
+    }
+
     /// The sample notebook, with finger drawing off. Portrait: the page fills
     /// the width and is taller than the view.
     @MainActor

@@ -77,6 +77,20 @@ protocol PageTouchModel: AnyObject {
 }
 
 enum PageTouches {
+    /// Touches at least this wide (major radius, points) are a palm: the
+    /// core's size for each palm size setting.
+    static func palmRadius(_ size: PalmSize) -> CGFloat {
+        #if canImport(InksteadCore)
+        return corePalmRadius(size)
+        #else
+        switch size {
+        case .small: return 34
+        case .medium: return 40
+        case .large: return 52
+        }
+        #endif
+    }
+
     /// The page's touch model: the core's when it is linked.
     static func makeModel() -> PageTouchModel {
         #if canImport(InksteadCore)
