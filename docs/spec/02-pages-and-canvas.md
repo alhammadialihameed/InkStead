@@ -370,25 +370,27 @@ What you write on: notebooks and pages, paper sizes and templates, the infinite 
 **Milestone:** M1
 
 **Behavior**
-1. View modes:
-   - *Continuous vertical* (default): pages stacked, free scrolling.
-   - *Horizontal paging*: one page at a time, swipe to the next.
-   - *Two-page spread*: in landscape, like an open book.
-2. The page number ("12 / 48") sits bottom right (bottom left in RTL) and hides after 2 s without scrolling.
-3. Drag the page indicator to scrub through the book; a thumbnail of the target page appears while dragging.
-4. Tap the page number to jump to a number.
-5. Keyboard and pedals: arrows, Page Up/Down, space. Bluetooth page-turn pedals send these keys too.
-6. After following a link (PAG-12) or an outline item, a "← Back to page 12" button appears.
-7. The pen can scroll and turn pages in read mode (PAG-20), never in write mode.
-8. A notebook opens at the last page and position, even if that was on another device (SYN).
+1. Page flow (words as in `GLOSSARY.md`):
+   - *Vertical* (default): the pages below each other, scrolling continuously, each centred on the widest page.
+   - *Horizontal*: one page at a time, like a book; swipe to the next.
+   - *Two-page spread*: in landscape, like an open book. Later; not part of the touch input decisions (#179).
+2. In the vertical flow the editor shows several pages and draws only those near the view. The page the view comes to rest on becomes the live page; a drawing touch on a page near it makes that page live and writes on it. A whiteboard (PAG-13) is not in the flow and shows alone.
+3. The page number ("12 / 48") sits bottom right (bottom left in RTL) and hides after 2 s without scrolling.
+4. Drag the page indicator to scrub through the book; a thumbnail of the target page appears while dragging.
+5. Tap the page number to jump to a number.
+6. Keyboard and pedals: arrows, Page Up/Down, space. Bluetooth page-turn pedals send these keys too.
+7. After following a link (PAG-12) or an outline item, a "← Back to page 12" button appears.
+8. The pen can scroll and turn pages in read mode (PAG-20), never in write mode. One finger scrolls unless finger drawing is on; two fingers always scroll (PEN-05).
+9. A notebook opens at the last page and position, even if that was on another device (SYN).
+10. Screen readers hear the page's label ("Page 3 of 12") when the page changes, not after every stroke (UI-20).
 
 **Settings:**
-- View mode: continuous vertical (default), horizontal paging, two-page spread. Per notebook, synced.
+- Page flow: vertical (default), horizontal, two-page spread (later). Per notebook, synced.
 - Paging direction: follows the notebook's reading direction (default).
 - "Gap between pages": 8 pt (default) or 0 pt (joined).
 
 **Edge cases:**
-- Pages of different sizes in one book: each page is shown at page width (continuous) or fit to screen (paging).
+- Pages of different sizes in one book: in the vertical flow each page is centred on the widest; with horizontal paging each page fits the screen.
 - RTL notebook (`direction: "rtl"` in `book.json`): with horizontal paging the next page is on the left, and spreads start on the right. This follows the notebook, not the device language.
 - Whiteboard (PAG-13) has no pages, so the page number and paging are off.
 - Last position points to a deleted page: go to the nearest existing page.

@@ -870,22 +870,25 @@ Settings (separate screen or window)
 1. Two-finger tap on the canvas: undo. A short label "Undo: pen stroke" shows at the top for 1 second.
 2. Three-finger tap: redo.
 3. Two-finger tap and hold (fingers stay down after the tap): keeps undoing, faster over time (every 300 ms at first, every 100 ms after 1 second). Lifting stops it.
-4. One-finger drag scrolls (when finger drawing is off). Two-finger drag always scrolls. Pinch zooms. A double tap with one finger (two while finger drawing is on) switches between page width and the previous zoom; on a whiteboard it fits everything (#179).
-5. Long press with one finger on an object or selection: context menu.
-6. Two-finger swipe from the page edge in the page direction: next or previous page (with horizontal scrolling).
-7. Pen gestures (double tap, squeeze, pen button) are in 01. This section covers fingers only.
-8. Every gesture has an equivalent button or shortcut. Gestures are a shortcut, never the only way.
+4. One-finger drag scrolls (when finger drawing is off). Two-finger drag always scrolls. Pinch zoom follows the fingers around the point between them, from 50 % to 400 % of page width in a notebook and 10 % to 800 % on a whiteboard (PEN-15). A double tap with one finger (two while finger drawing is on) switches between page width and the previous zoom; on a whiteboard it fits everything (#179).
+5. Long press with one finger (500 ms, resting still) on an object or selection: its menu. On an empty spot: Paste (when there is something to paste), Text box, Image and Table, each inserting at that spot. A long press never scrolls or draws.
+6. One-finger tap on an object (text box, table cell, link, checkbox, tape, image): acts on it, also while one finger scrolls. A drag that starts on an object scrolls (or draws).
+7. One still finger resting on the page while the pen writes is the held finger (PEN-31). A finger on its own never is.
+8. Two-finger swipe from the page edge in the page direction: next or previous page (with the horizontal page flow, PAG-09).
+9. Pen gestures (double tap, squeeze, pen button) are in 01. This section covers fingers, and a mouse or trackpad: click and drag draws, a two-finger scroll scrolls, a pinch zooms, a secondary click never draws.
+10. Every gesture has an equivalent button or shortcut. Gestures are a shortcut, never the only way.
 
-**Recognition rules**
-- A tap counts when all fingers land and lift within 250 ms and move less than 10 pt.
+**Recognition rules** (in the core, the same on every platform; ADR 0001)
+- A tap counts when all fingers land and lift within the tap timeout (250 ms by default) and move less than 10 pt. A one-finger tap on an object may take up to 500 ms.
 - Fingers landing within 80 ms of each other count as one gesture.
-- A palm (large contact area, or flagged by the system) doesn't count as a finger.
-- Finger taps are ignored while the pen touches the screen.
+- A palm (a contact radius of at least the palm size, PEN-04, or flagged by the system) doesn't count as a finger.
+- Finger taps are ignored while the pen writes and for 300 ms after it lifts, and when a palm or the held finger took part in them.
 
 **Settings:**
-- `ui.gestures.twoFingerUndo`: on or off. Default on.
-- `ui.gestures.threeFingerRedo`: on or off. Default on.
-- `ui.gestures.fingerDrawing`: draw with a finger. Default off on tablets with a pen, on for phones without one. When on, scrolling takes two fingers.
+- `gestures.twoFingerTap`: the undo tap, on or off. Default on.
+- `gestures.threeFingerTap`: the redo tap, on or off. Default on.
+- Draw with finger: the device setting `pen.fingerDrawing` of PEN-04 (automatic, always, never), also a switch in the editor's toolbar. Automatic draws with a finger until a pen is seen on the device, so phones without a pen draw with a finger. When on, scrolling takes two fingers. Not synced: it belongs to the device.
+- Palm size (PEN-04) and hold to shape (PEN-18) are with the pen settings.
 - `ui.gestures.tapTimeout`: 200, 250 or 350 ms. Default 250 (the longer value helps users with motor impairments).
 
 **Edge cases:**
@@ -896,7 +899,7 @@ Settings (separate screen or window)
 - Undo across sync: undo only affects your own edits on this device, never another device's (08, Yrs undo manager).
 - RTL: no effect on taps; page swipes follow the binding direction.
 
-**Data:** `ui.gestures.*` in the synced `settings` document (SYN-10), synced. Undo history is in memory per document and per device (Yrs `UndoManager` with the device's own client ID as origin).
+**Data:** `gestures.twoFingerTap`, `gestures.threeFingerTap` and `ui.gestures.tapTimeout` in the synced `settings` document (SYN-10). `pen.fingerDrawing` stays on the device (PEN-04). Undo history is in memory per document and per device (Yrs `UndoManager` with the device's own client ID as origin).
 
 **Platform notes**
 - iPad: `UITapGestureRecognizer` with `numberOfTouchesRequired = 2` and `3`, `allowedTouchTypes = [.direct]` (no pen). System three-finger gestures off via `editingInteractionConfiguration = .none` on the canvas responder. Palm via `UITouch.majorRadius`. Undo through our own bridge to the core, also registered with `UndoManager` so ⌘Z and the system menu stay correct.
