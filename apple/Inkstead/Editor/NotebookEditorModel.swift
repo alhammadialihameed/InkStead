@@ -848,6 +848,10 @@ extension NotebookEditorModel: InkCanvasDelegate {
         library.strokeOutline(style: style, points: points)
     }
 
+    func canvasWetStroke(style: InkStyle) -> WetInkStroke {
+        library.wetStroke(style: style)
+    }
+
     func canvasCommitStroke(style: InkStyle, points: [InkSample]) -> InkStroke? {
         guard let page, !points.isEmpty else { return nil }
         do {

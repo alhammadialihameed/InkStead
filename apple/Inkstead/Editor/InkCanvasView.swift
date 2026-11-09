@@ -12,6 +12,8 @@ protocol InkCanvasDelegate: AnyObject {
     var fingerDraws: Bool { get }
 
     func canvasOutline(style: InkStyle, points: [InkSample]) -> [Float]
+    /// The stroke the pen starts drawing, as wet ink (#190).
+    func canvasWetStroke(style: InkStyle) -> WetInkStroke
     func canvasCommitStroke(style: InkStyle, points: [InkSample]) -> InkStroke?
     func canvasErase(path: [InkSample], radius: Float, partial: Bool) -> InkPageChange
     func canvasLasso(polygon: [Float]) -> [String]
@@ -82,6 +84,12 @@ protocol InkCanvasDelegate: AnyObject {
 }
 
 extension InkCanvasDelegate {
+    func canvasWetStroke(style: InkStyle) -> WetInkStroke {
+        WholeOutlineWetStroke(style: style) { [weak self] style, points in
+            self?.canvasOutline(style: style, points: points) ?? []
+        }
+    }
+
     var canvasAudioTaps: Bool { false }
     func canvasAudioTap(at point: CGPoint) -> Bool { false }
     func canvasAudioPress(at point: CGPoint, viewPoint: CGPoint) -> Bool { false }
@@ -166,9 +174,9 @@ struct CanvasPageContent {
 ///
 /// Rendering uses Core Graphics and Core Animation: committed content lives in
 /// one bitmap ("dry" layer) that is extended stroke by stroke, and the stroke in
-/// progress is a shape layer above it ("wet" layer), rebuilt from the core's
-/// outline on every input event. A whiteboard (PAG-13) renders only the part
-/// around the viewport.
+/// progress is drawn above it ("wet" ink, `WetInkLayer`): finished pieces of it
+/// stay, and only its tail is redrawn on each input event (#190). A whiteboard
+/// (PAG-13) renders only the part around the viewport.
 final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDelegate, UIGestureRecognizerDelegate {
     weak var delegate: InkCanvasDelegate?
 
@@ -672,9 +680,18 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private let eventsLayer = CALayer()
     private let selectionContentLayer = CALayer()
     private let guidesLayer = CAShapeLayer()
-    private let trailLayer = CAShapeLayer()
+    private let trailLayer = EraserTrailLayer()
+    /// The highlighter's fill while it is drawn (PEN-32).
     private let wetLayer = CAShapeLayer()
     private let wetMirrorLayer = CAShapeLayer()
+    /// The stroke the pen is drawing and its mirror images (#190).
+    private let wetInk = WetInkLayer()
+    private let wetMirrorInk = WetInkLayer()
+    private var wetStroke: WetInkStroke?
+    /// Samples given to `wetStroke` so far.
+    private var wetSent = 0
+    /// Samples drawn into the eraser's trail so far.
+    private var trailSent = 0
     private let previewLayer = CAShapeLayer()
     private let rulerLayer = CAShapeLayer()
     private let rulerTicksLayer = CAShapeLayer()
@@ -768,6 +785,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     // Hold to snap (PEN-18).
     private var holdTimer: Timer?
+    /// When the pen will have rested long enough.
+    private var holdDeadline: TimeInterval = 0
     private var heldShape: InkShapeFit?
     private var lastMoveTime: TimeInterval = 0
     private var lastMovePoint: CGPoint = .zero
@@ -794,6 +813,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     // samples of the stroke in progress already reported.
     weak var presence: CollabBackend?
     private var liveSent = 0
+    private var liveSentTime: CFTimeInterval = 0
     private var liveStroke = false
 
     // Text editing.
@@ -833,7 +853,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         contentLayer.position = .zero
         contentLayer.actions = quiet
         layer.addSublayer(contentLayer)
-        for sublayer in [dryLayer, liveMathLayer, audioLayer, audioMarksLayer, searchLayer, currentSearchLayer, cardMarksLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer,
+        for sublayer in [dryLayer, liveMathLayer, audioLayer, audioMarksLayer, searchLayer, currentSearchLayer, cardMarksLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer, wetInk, wetMirrorInk,
                          previewLayer, fillRingLayer, rulerLayer, rulerTicksLayer, mirrorLayer, lassoLayer, selectionBoxLayer,
                          cursorLayer, laserLayer, zoomBoxLayer, peersLayer] {
             sublayer.anchorPoint = .zero
@@ -862,9 +882,6 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         fillRingLayer.strokeColor = UIColor(red: 0, green: 0.408, blue: 0.478, alpha: 0.9).cgColor
         fillRingLayer.lineWidth = 1.2
         fillRingLayer.lineDashPattern = [4, 4]
-        trailLayer.fillColor = nil
-        trailLayer.lineCap = .round
-        trailLayer.lineJoin = .round
         previewLayer.fillColor = nil
         previewLayer.lineCap = .round
         previewLayer.lineJoin = .round
@@ -949,11 +966,16 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         presence.presenceStrokeBegin(color: strokeStyle.argb, width: strokeStyle.width)
         liveStroke = true
         liveSent = 0
-        sendLivePoints()
+        sendLivePoints(now: true)
     }
 
-    private func sendLivePoints() {
+    /// Sends the new samples to the others, about 30 times a second: more
+    /// only costs the network while the pen writes (#190).
+    private func sendLivePoints(now: Bool = false) {
         guard liveStroke, let presence, samples.count > liveSent else { return }
+        let time = CACurrentMediaTime()
+        guard now || time - liveSentTime >= 1.0 / 30 else { return }
+        liveSentTime = time
         var points: [Float] = []
         points.reserveCapacity((samples.count - liveSent) * 3)
         for sample in samples[liveSent...] {
@@ -967,7 +989,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     private func endLiveStroke() {
         guard liveStroke else { return }
-        sendLivePoints()
+        sendLivePoints(now: true)
         liveStroke = false
         presence?.presenceStrokeEnd()
     }
@@ -1670,6 +1692,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         holdTimer = nil
         wetLayer.fillColor = fillColor(strokeStyle, opacity: InkTools.fillOpacity)
         wetMirrorLayer.path = nil
+        clearWetInk()
         updateFill()
     }
 
@@ -1739,8 +1762,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         CATransaction.setDisableActions(true)
         wetLayer.path = nil
         wetMirrorLayer.path = nil
+        clearWetInk()
         fillRingLayer.path = nil
-        trailLayer.path = nil
+        trailLayer.clear()
         lassoLayer.path = nil
         cursorLayer.path = nil
         previewLayer.path = nil
@@ -1865,9 +1889,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             if roll != 0, penStyle.tool == .calligraphy || penStyle.tool == .brush {
                 penStyle.nibAngle = (penStyle.nibAngle + roll).truncatingRemainder(dividingBy: 180)
             }
-            let opacity = StubGeometry.opacity(for: strokeStyle.tool)
-            wetLayer.fillColor = fillColor(strokeStyle, opacity: opacity * penStyle.opacity)
-            wetMirrorLayer.fillColor = wetLayer.fillColor
+            startWetStroke()
             previewLayer.strokeColor = fillColor(strokeStyle, opacity: 1)
             previewLayer.lineWidth = CGFloat(strokeStyle.width)
             if strokeStyle.tool == .highlighter, delegate.highlighterFills || gestureBehavior == .fill {
@@ -1883,6 +1905,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         case .eraser:
             gesture = .erase
             erasedPreview = []
+            trailSent = 0
             trailLayer.lineWidth = CGFloat(delegate.eraserRadius) * 2
             updateErase(at: startPoint)
         case .lasso:
@@ -2036,6 +2059,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             if let fill, let change = delegate.canvasCommitFill(fill, style: strokeStyle) { apply(change) }
             wetLayer.path = nil
             wetMirrorLayer.path = nil
+            clearWetInk()
             fillRingLayer.path = nil
             CATransaction.commit()
             fillStroke = nil
@@ -2047,6 +2071,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 previewLayer.path = nil
                 wetLayer.path = nil
                 wetMirrorLayer.path = nil
+                clearWetInk()
                 CATransaction.commit()
             } else if isTap, handleTap(at: startPoint) {
                 clearWet()
@@ -2058,6 +2083,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 // stroke never blinks.
                 wetLayer.path = nil
                 wetMirrorLayer.path = nil
+                clearWetInk()
                 CATransaction.commit()
             }
             heldShape = nil
@@ -2067,12 +2093,14 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             let partial = (delegate.eraserMode == .precise) != flip
             let change = delegate.canvasErase(path: points, radius: delegate.eraserRadius, partial: partial)
             erasedPreview = []
+            let wasHidden = hiddenIDs
             hiddenIDs = Set(selection.ids)
             apply(change)
-            if change.isEmpty { renderAll() }
+            // Strokes the preview hid come back when nothing was erased.
+            if change.isEmpty, hiddenIDs != wasHidden { renderAll() }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            trailLayer.path = nil
+            trailLayer.clear()
             cursorLayer.path = nil
             CATransaction.commit()
         case .lasso:
@@ -2156,6 +2184,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         CATransaction.setDisableActions(true)
         wetLayer.path = nil
         wetMirrorLayer.path = nil
+        clearWetInk()
         previewLayer.path = nil
         fillRingLayer.path = nil
         CATransaction.commit()
@@ -2203,40 +2232,97 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     // MARK: Ink
 
+    /// Starts the wet ink of a pen stroke (#190).
+    private func startWetStroke() {
+        guard let delegate else { return }
+        wetStroke = delegate.canvasWetStroke(style: strokeStyle)
+        wetSent = 0
+        let color = fillColor(strokeStyle, opacity: StubGeometry.opacity(for: strokeStyle.tool) * penStyle.opacity)
+        wetInk.begin(color: color, transforms: [.identity])
+        wetMirrorInk.begin(color: color, transforms: delegate.mirrorAxis.map { StubCanvasMath.mirrorTransforms($0) } ?? [])
+    }
+
+    private func clearWetInk() {
+        wetStroke = nil
+        wetSent = 0
+        wetInk.clear()
+        wetMirrorInk.clear()
+    }
+
+    /// The end of the straight line a held finger draws from `straightFrom`
+    /// on, snapped to 15° steps; nil before the pen has moved on from there.
+    private func straightTail() -> InkSample? {
+        guard let k = straightFrom, k < samples.count - 1, let last = samples.last else { return nil }
+        let end = InkTools.snapStraight(from: samples[k].point, to: last.point)
+        var tail = last
+        tail.x = Float(end.x)
+        tail.y = Float(end.y)
+        return tail
+    }
+
+    /// Draws the new samples. Only they go to the wet stroke, so the work per
+    /// event stays the same however long the stroke gets (#190).
     private func updateWet(predicted: [InkSample]) {
         guard let delegate else { return }
-        var points = straightFrom == nil ? samples + predicted : straightened(samples)
-        if let pose = delegate.rulerPose, let ruled = StubCanvasMath.ruled(points, along: pose) {
-            // Near the ruler the line follows its edge (PEN-21).
-            if samples.count == 2 { canvas?.rulerSnapped(at: location) }
-            points = ruled
+        if wetStroke == nil { startWetStroke() }
+        // A straight line: the samples up to its start stay, its end is drawn
+        // like a prediction.
+        let end = straightFrom.map { min($0 + 1, samples.count) } ?? samples.count
+        let guess = straightFrom == nil ? predicted : (straightTail().map { [$0] } ?? [])
+        if wetSent > end {
+            // The line starts before what was drawn: draw it again.
+            wetStroke = delegate.canvasWetStroke(style: strokeStyle)
+            wetSent = 0
+            wetInk.removePieces()
+            wetMirrorInk.removePieces()
         }
-        let outline = delegate.canvasOutline(style: strokeStyle, points: points)
-        let path = outline.count >= 6 ? InkGeometry.path(outline: outline) : nil
+        guard let wetStroke else { return }
+        let update = wetStroke.add(wetSent < end ? Array(samples[wetSent..<end]) : [], predicted: guess)
+        wetSent = end
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        wetLayer.path = path
-        if let mirror = delegate.mirrorAxis, let path {
-            let mirrored = CGMutablePath()
-            for t in StubCanvasMath.mirrorTransforms(mirror) {
-                mirrored.addPath(path, transform: t)
-            }
-            wetMirrorLayer.path = mirrored
-        } else {
-            wetMirrorLayer.path = nil
+        wetInk.apply(update)
+        wetMirrorInk.apply(update)
+        var ruled: [InkSample]?
+        if let pose = delegate.rulerPose, let first = samples.first, let last = guess.last ?? samples.last {
+            // Near the ruler the line follows its edge (PEN-21).
+            ruled = StubCanvasMath.ruled([first, last], along: pose)
+            if ruled != nil, samples.count == 2 { canvas?.rulerSnapped(at: location) }
+        }
+        let path = ruled.map { delegate.canvasOutline(style: strokeStyle, points: $0) }.flatMap { $0.count >= 6 ? InkGeometry.path(outline: $0) : nil }
+        for layer in [wetInk, wetMirrorInk] {
+            layer.piecesHidden = ruled != nil
+            if ruled != nil { layer.setLive(path: path) }
         }
         CATransaction.commit()
     }
 
-    /// Restarts the hold timer: the pen resting still turns the stroke into a shape.
+    /// Restarts the hold timer: the pen resting still turns the stroke into a
+    /// shape. One timer per stroke; a move only pushes its deadline on (#190).
     private func armHoldTimer() {
-        holdTimer?.invalidate()
-        holdTimer = nil
         let settings = CanvasSettings.shared
-        guard settings.holdForShape, penStyle.tool != .tape, samples.count > 4, straightFrom == nil, fillStroke == nil else { return }
+        guard settings.holdForShape, penStyle.tool != .tape, samples.count > 4, straightFrom == nil, fillStroke == nil else {
+            holdTimer?.invalidate()
+            holdTimer = nil
+            return
+        }
         let delay = Double(settings.shapeDelayMs) / 1000
+        holdDeadline = lastMoveTime + delay
+        if holdTimer?.isValid != true {
+            scheduleHold(in: delay)
+        }
+    }
+
+    private func scheduleHold(in delay: TimeInterval) {
         holdTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            self?.holdElapsed()
+            guard let self else { return }
+            let left = self.holdDeadline - CACurrentMediaTime()
+            if left > 0.001 {
+                self.scheduleHold(in: left)
+            } else {
+                self.holdTimer = nil
+                self.holdElapsed()
+            }
         }
     }
 
@@ -2249,6 +2335,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         CATransaction.setDisableActions(true)
         wetLayer.path = nil
         wetMirrorLayer.path = nil
+        clearWetInk()
         CATransaction.commit()
         showShapePreview(fit)
     }
@@ -2281,33 +2368,31 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     // MARK: Eraser
 
+    /// Moves the eraser on. Only the new samples are drawn and tested (#190).
     private func updateErase(at location: CGPoint) {
         guard let delegate else { return }
         let radius = CGFloat(delegate.eraserRadius)
-        let path = CGMutablePath()
-        if let first = samples.first {
-            path.move(to: first.point)
-            for s in samples.dropFirst() { path.addLine(to: s.point) }
-            if samples.count == 1 { path.addLine(to: first.point) }
-        }
+        let fresh = samples.dropFirst(trailSent).map(\.point)
+        trailSent = samples.count
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         cursorLayer.path = CGPath(ellipseIn: CGRect(x: location.x - radius, y: location.y - radius,
                                                     width: 2 * radius, height: 2 * radius), transform: nil)
         if delegate.eraserMode == .precise {
-            trailLayer.path = path
+            trailLayer.add(fresh)
         }
         CATransaction.commit()
 
-        if delegate.eraserMode == .wholeStroke {
+        if delegate.eraserMode == .wholeStroke, !fresh.isEmpty {
             // Preview: strokes the eraser touched disappear right away; the core
             // erases them all in one step when the pen lifts. The filter (PEN-11)
             // is checked here too, so the preview matches.
             let filter = CanvasSettings.shared.eraserFilter
+            let reach = fresh.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }.insetBy(dx: -radius, dy: -radius)
             var newlyHit = false
-            for (id, stroke) in strokes where !erasedPreview.contains(id) && !hiddenIDs.contains(id) {
+            for (id, stroke) in strokes where stroke.bbox.intersects(reach) && !erasedPreview.contains(id) && !hiddenIDs.contains(id) {
                 guard Self.passes(stroke, filter) else { continue }
-                if InkGeometry.outline(stroke.outline, isWithin: radius, of: location) {
+                if fresh.contains(where: { InkGeometry.outline(stroke.outline, isWithin: radius, of: $0) }) {
                     erasedPreview.insert(id)
                     newlyHit = true
                 }
@@ -2605,7 +2690,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     /// The stroke in progress, for the zoom window.
     var wetPath: (path: CGPath?, color: CGColor?) {
-        (wetLayer.path, wetLayer.fillColor)
+        fillStroke != nil ? (wetLayer.path, wetLayer.fillColor) : (wetInk.path, wetInk.color)
     }
 
     // MARK: Lasso and selection

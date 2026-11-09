@@ -12,6 +12,7 @@ pub mod modifier;
 pub mod points;
 pub mod pressure;
 pub mod svg;
+pub mod wet;
 
 use std::fmt;
 

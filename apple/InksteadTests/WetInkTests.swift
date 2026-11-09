@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+import XCTest
+@testable import Inkstead
+
+/// Wet ink on the iPad (#190): the work per touch event must not grow with
+/// the length of the stroke. A long handwriting stroke goes through the
+/// canvas the way the zoom window feeds it (page points, two samples per
+/// event, as an Apple Pencil at 240 Hz on a 120 Hz display), against the
+/// real core when it is linked. Each event includes Core Animation's commit.
+/// The numbers are printed; the device numbers are on #190.
+final class WetInkTests: XCTestCase {
+    private var folder: URL!
+    private var model: NotebookEditorModel!
+    private var canvas: InkCanvasView!
+    private var window: UIWindow!
+
+    override func setUpWithError() throws {
+        folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("inkstead-wet-\(UUID().uuidString)", isDirectory: true)
+        let library = try CoreBridge.openLibrary(path: folder.path(percentEncoded: false))
+        let item = try library.createNotebook(title: "Wet ink")
+        model = try NotebookEditorModel(library: library, notebookID: item.id)
+        window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1032, height: 1376))
+        canvas = InkCanvasView(frame: window.bounds)
+        window.addSubview(canvas)
+        window.isHidden = false
+        model.attach(canvas, appearance: CanvasAppearance(page: .white, templateLine: .lightGray, lasso: .systemTeal, surface: .systemBackground))
+        canvas.layoutIfNeeded()
+    }
+
+    override func tearDownWithError() throws {
+        window.isHidden = true
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// Cursive-like handwriting: loops moving right, lines wrapping down,
+    /// pressure and tilt changing, 4 ms between samples.
+    static func handwriting(_ n: Int) -> [InkSample] {
+        (0..<n).map { i in
+            let t = Double(i) * 0.09
+            let line = Double(i / 700)
+            let x = 40 + Double(i % 700) * 0.7 + 6 * cos(t)
+            let y = 80 + line * 40 + 9 * sin(t) + 2 * sin(t * 0.37)
+            return InkSample(
+                x: Float(x), y: Float(y),
+                pressure: Float(0.45 + 0.25 * sin(t * 0.5)),
+                altitude: Float((55 + 10 * cos(t * 0.2)) * .pi / 180),
+                azimuth: Float((40 + 20 * sin(t * 0.1)) * .pi / 180),
+                tMs: UInt32(i * 4)
+            )
+        }
+    }
+
+    /// Writes `samples` as one stroke. Returns the time of each event with
+    /// the stroke's length at that event, and the time of the pen lift.
+    private func write(_ samples: [InkSample]) -> (events: [(count: Int, seconds: Double)], lift: Double) {
+        let page = canvas.pageView
+        page.externalBegin(samples[0], pencil: true)
+        CATransaction.flush()
+        var events: [(Int, Double)] = []
+        var end = 1
+        while end < samples.count {
+            let next = min(end + 2, samples.count)
+            let start = CACurrentMediaTime()
+            page.externalMove(Array(samples[end..<next]))
+            CATransaction.flush()
+            events.append((next, CACurrentMediaTime() - start))
+            end = next
+        }
+        let start = CACurrentMediaTime()
+        page.externalEnd()
+        CATransaction.flush()
+        return (events, CACurrentMediaTime() - start)
+    }
+
+    private func median(_ values: [Double]) -> Double {
+        let sorted = values.sorted()
+        return sorted[sorted.count / 2]
+    }
+
+    /// Median time per event near 200 and near 2,000 samples, over a few runs.
+    private func measure(_ name: String) -> (early: Double, late: Double, lift: Double) {
+        let samples = Self.handwriting(2000)
+        _ = write(Array(samples.prefix(300)))
+        var perEvent: [Int: [Double]] = [:]
+        var lifts: [Double] = []
+        for _ in 0..<3 {
+            let run = write(samples)
+            for (count, seconds) in run.events { perEvent[count, default: []].append(seconds) }
+            lifts.append(run.lift)
+        }
+        let medians = perEvent.mapValues(median)
+        let early = median(medians.filter { (150..<250).contains($0.key) }.map(\.value))
+        let late = median(medians.filter { (1900...2000).contains($0.key) }.map(\.value))
+        let lift = median(lifts)
+        print(String(format: "%@ (%@): %.1f µs per event at 200 samples, %.1f µs at 2000 (%.1fx); pen lift %.1f ms",
+                     name, CoreBridge.isLinked ? "core" : "stub", early * 1e6, late * 1e6, late / early, lift * 1e3))
+        return (early, late, lift)
+    }
+
+    func testInkWorkPerEventDoesNotGrowWithTheStroke() {
+        let result = measure("wet ink")
+        // The old way grew about 10x over this stroke; timing is noisy on a
+        // busy machine, so 2.5x still tells the two apart.
+        XCTAssertLessThan(result.late / result.early, 2.5)
+    }
+
+    /// Handwriting is many short strokes: what a pen lift costs once the
+    /// page already has a lot of ink. Printed only.
+    func testShortStrokeLift() {
+        let word = Array(Self.handwriting(40))
+        var lifts: [Double] = []
+        for i in 0..<120 {
+            let dy = Float(i / 12) * 60, dx = Float(i % 12) * 40
+            let shifted = word.map { var s = $0; s.x += dx; s.y += dy; return s }
+            lifts.append(write(shifted).lift)
+        }
+        let early = median(Array(lifts[5..<25])), late = median(Array(lifts[100...]))
+        print(String(format: "short stroke lift (%@): %.2f ms with 10 strokes on the page, %.2f ms with 110", CoreBridge.isLinked ? "core" : "stub", early * 1e3, late * 1e3))
+    }
+
+    func testEraserTrailWorkPerEventDoesNotGrowWithTheStroke() {
+        model.selectTool(.eraser)
+        model.eraserMode = .precise
+        let result = measure("eraser trail")
+        XCTAssertLessThan(result.late / result.early, 2.5)
+    }
+}

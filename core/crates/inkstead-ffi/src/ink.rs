@@ -325,6 +325,64 @@ pub fn stroke_outline(style: StrokeStyle, points: Vec<InkPoint>) -> Vec<f32> {
     core::ink::geometry::outline(&style, &core_points(points), None)
 }
 
+/// What changed in the wet ink since the last event. Polygons in the format
+/// of `stroke_outline`, filled with the nonzero rule.
+#[derive(Clone, Debug, Default, PartialEq, uniffi::Record)]
+pub struct WetInk {
+    /// Drop the pieces received so far; the settled part changed. Rare.
+    pub restart: bool,
+    /// A new piece that is final, or empty. Keep it until the pen lifts.
+    pub piece: Vec<f32>,
+    /// The rest of the stroke, replacing the previous live polygon.
+    pub live: Vec<f32>,
+}
+
+/// The stroke the pen is drawing, as wet ink (#190): each event costs the
+/// same however long the stroke is. Together, the pieces and the live
+/// polygon cover exactly what `stroke_outline` of all points so far covers.
+/// They overlap a little, so fill them in one opaque color and apply the
+/// stroke's opacity to them as a group.
+#[derive(uniffi::Object)]
+pub struct WetStroke {
+    /// `None` for an invalid style: it draws nothing.
+    inner: Mutex<Option<core::ink::wet::WetOutline>>,
+}
+
+#[uniffi::export]
+impl WetStroke {
+    #[uniffi::constructor]
+    pub fn new(style: StrokeStyle) -> Arc<Self> {
+        let wet = style
+            .to_core()
+            .ok()
+            .map(|style| core::ink::wet::WetOutline::new(&style));
+        Arc::new(WetStroke {
+            inner: Mutex::new(wet),
+        })
+    }
+
+    /// Adds the points the pen gave since the last call; `predicted` points
+    /// are drawn this once and not kept.
+    pub fn add(&self, points: Vec<InkPoint>, predicted: Vec<InkPoint>) -> WetInk {
+        let mut wet = lock(&self.inner);
+        let Some(wet) = wet.as_mut() else {
+            return WetInk::default();
+        };
+        let update = wet.add(&core_points(points), &core_points(predicted));
+        let flat = |polygon: Vec<(f64, f64)>| {
+            polygon
+                .into_iter()
+                .flat_map(|(x, y)| [x as f32, y as f32])
+                .collect()
+        };
+        WetInk {
+            restart: update.restart,
+            piece: flat(update.piece),
+            live: flat(update.live),
+        }
+    }
+}
+
 /// The built-in paper templates: `blank`, `lined`, `dotted`, `grid`.
 #[uniffi::export]
 pub fn builtin_templates() -> Vec<String> {
