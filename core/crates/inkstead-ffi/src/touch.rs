@@ -56,6 +56,13 @@ pub struct TouchRules {
     pub read_mode: bool,
 }
 
+/// The smallest and largest zoom of a page.
+#[derive(Clone, Copy, Debug, PartialEq, uniffi::Record)]
+pub struct TouchZoomLimits {
+    pub min: f64,
+    pub max: f64,
+}
+
 /// What a tap with fingers does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum TouchTapAction {
@@ -150,6 +157,18 @@ impl TouchModel {
         lock(&self.inner)
             .tap(fingers, taps, start_ms, end_ms)
             .into()
+    }
+
+    /// The zoom limits: 50 % to 400 % of `page_width` in a notebook, 10 %
+    /// to 800 % on a whiteboard.
+    pub fn zoom_limits(&self, page_width: f64) -> TouchZoomLimits {
+        let (min, max) = lock(&self.inner).zoom_limits(page_width);
+        TouchZoomLimits { min, max }
+    }
+
+    /// Whether a contact of this radius (pt) is a palm by its size alone.
+    pub fn is_palm_sized(&self, radius: f32) -> bool {
+        lock(&self.inner).is_palm_sized(f64::from(radius))
     }
 
     /// How many fingers a double tap takes.
@@ -260,5 +279,6 @@ mod tests {
         assert!(m.held_finger().is_empty());
         assert_eq!(m.double_tap_fingers(), 1);
         assert_eq!(m.switch_zoom(2.0, 1.0), 1.0);
+        assert_eq!(m.zoom_limits(2.0), TouchZoomLimits { min: 1.0, max: 8.0 });
     }
 }

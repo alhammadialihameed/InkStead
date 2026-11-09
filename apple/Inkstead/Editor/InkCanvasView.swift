@@ -187,6 +187,9 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 
     private var pageSize = Units.a4
     private var didFitInitially = false
+    /// The zoom of page width at the last layout. A page shown at page width
+    /// keeps page width when the view's width changes (rotation, split view).
+    private var lastPageWidth: CGFloat = 0
     private(set) var isWhiteboard = false
     private var pendingFocus: CGPoint?
 
@@ -326,6 +329,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         setNeedsLayout()
         if !isWhiteboard {
             scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: -scrollView.contentInset.top), animated: false)
+            pageView.refreshSharp()
         }
     }
 
@@ -387,12 +391,26 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         return max(0.1, (bounds.width - 2 * margin) / pageSize.width)
     }
 
+    /// The core's zoom limits (#179). A zoom left outside them, after a
+    /// rotation say, moves inside at once instead of at the next pinch.
+    private func setZoomLimits(_ limits: ClosedRange<CGFloat>) {
+        scrollView.minimumZoomScale = limits.lowerBound
+        scrollView.maximumZoomScale = limits.upperBound
+        let zoom = min(limits.upperBound, max(limits.lowerBound, scrollView.zoomScale))
+        if didFitInitially, !isZooming, abs(zoom - scrollView.zoomScale) > 0.001 {
+            scrollView.zoomScale = zoom
+            pageView.updateResolution(zoom: zoom)
+        }
+    }
+
+    /// Whether a pinch or its bounce is changing the zoom now.
+    var isZooming: Bool { scrollView.isZooming || scrollView.isZoomBouncing }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0 else { return }
         if isWhiteboard {
-            scrollView.minimumZoomScale = 0.05
-            scrollView.maximumZoomScale = 8
+            setZoomLimits(pageView.touchState.model.zoomLimits(pageWidth: 1))
             scrollView.contentInset = .zero
             if !didFitInitially {
                 didFitInitially = true
@@ -407,9 +425,9 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             return
         }
         let fit = fitWidthScale
-        let wasAtFit = abs(scrollView.zoomScale - scrollView.minimumZoomScale * 2) < 0.001 || !didFitInitially
-        scrollView.minimumZoomScale = fit * 0.5
-        scrollView.maximumZoomScale = fit * 6
+        let wasAtFit = abs(scrollView.zoomScale - lastPageWidth) < 0.001 || !didFitInitially
+        lastPageWidth = fit
+        setZoomLimits(pageView.touchState.model.zoomLimits(pageWidth: fit))
         let firstFit = !didFitInitially
         if wasAtFit {
             scrollView.zoomScale = fit
@@ -421,6 +439,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             scrollView.contentOffset = CGPoint(x: -scrollView.contentInset.left, y: -scrollView.contentInset.top)
         }
         zoomWindow?.frame = zoomWindowFrame
+        pageView.refreshSharp()
     }
 
     private func centerPage() {
@@ -724,6 +743,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     // Layers, bottom to top. All but the content layer live in page points.
     private let contentLayer = CALayer()
     private let dryLayer = CALayer()
+    /// The visible part drawn sharp when zoomed in further than the page
+    /// bitmap allows (#192), and the page rect it covers.
+    private let sharpLayer = CALayer()
+    private var sharpContext: CGContext?
+    private var sharpRect: CGRect = .zero
     /// M5: dotted underlines under stamped ink and the Follow highlight (AUD-02, AUD-03).
     private let audioLayer = CALayer()
     private let audioMarksLayer = CAShapeLayer()
@@ -913,7 +937,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         contentLayer.position = .zero
         contentLayer.actions = quiet
         layer.addSublayer(contentLayer)
-        for sublayer in [dryLayer, liveMathLayer, audioLayer, audioMarksLayer, searchLayer, currentSearchLayer, cardMarksLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer, wetInk, wetMirrorInk,
+        for sublayer in [dryLayer, sharpLayer, liveMathLayer, audioLayer, audioMarksLayer, searchLayer, currentSearchLayer, cardMarksLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer, wetInk, wetMirrorInk,
                          previewLayer, fillRingLayer, rulerLayer, rulerTicksLayer, mirrorLayer, lassoLayer, selectionBoxLayer,
                          cursorLayer, laserLayer, zoomBoxLayer, peersLayer] {
             sublayer.anchorPoint = .zero
@@ -922,6 +946,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             contentLayer.addSublayer(sublayer)
         }
         dryLayer.contentsGravity = .resize
+        sharpLayer.contentsGravity = .resize
         audioMarksLayer.fillColor = nil
         audioMarksLayer.lineWidth = 1.5
         audioMarksLayer.lineDashPattern = [1.5, 3]
@@ -1119,6 +1144,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         self.pageSize = size
         self.origin = origin
         self.whiteboard = whiteboard
+        touchState.model.setWhiteboard(whiteboard)
         self.appearance = appearance
         backgroundColor = appearance.page
         sequence = [:]
@@ -1151,6 +1177,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         audioLayer.sublayers = nil
         audioMarksLayer.path = nil
         renderRect = whiteboard ? .zero : CGRect(origin: .zero, size: size)
+        clearSharp()
         applyLayerColors()
         layoutLayers()
         if !whiteboard { renderAll() }
@@ -1240,6 +1267,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         if canDrawOnTop(change, topZ: topZ), replayHidden.isEmpty, renderContext.replayOpacity.isEmpty, let ctx = dryContext {
             for stroke in change.added { CanvasRenderer.drawStroke(stroke, in: ctx, context: renderContext) }
             commitDryImage()
+            if let sharp = sharpContext {
+                for stroke in change.added { CanvasRenderer.drawStroke(stroke, in: sharp, context: renderContext) }
+                commitSharpImage()
+            }
         } else {
             renderAll()
         }
@@ -1400,6 +1431,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         } else if dryContext == nil || abs(wanted - renderScale) / renderScale > 0.1 {
             renderScale = wanted
             renderAll()
+        } else {
+            renderSharp()
         }
         if !selection.isEmpty { renderSelectionContent() }
         updateSelectionBox()
@@ -1415,7 +1448,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     /// Scrolling a whiteboard: redraw once the viewport leaves the drawn area.
     func viewportDidScroll() {
-        guard whiteboard, let canvas else { return }
+        // Not while a pinch zooms: the end of the pinch draws once (#192).
+        guard whiteboard, let canvas, !canvas.isZooming else { return }
         let visible = canvas.visiblePageRect
         if !renderRect.contains(visible) {
             renderRect = wantedRenderRect
@@ -1428,6 +1462,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     func viewportDidChange() {
         guard let canvas else { return }
         if whiteboard { viewportDidScroll() }
+        refreshSharp()
         delegate?.canvasViewportChanged(canvas.visiblePageRect)
         updateZoomBox()
     }
@@ -1453,6 +1488,14 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         let rect = renderRect
         guard rect.width > 0, rect.height > 0, let ctx = makeContext(size: rect.size, scale: renderScale, opaque: true) else { return }
         ctx.translateBy(x: -rect.minX, y: -rect.minY)
+        drawPage(in: ctx, rect: rect, clip: whiteboard)
+        dryContext = ctx
+        commitDryImage()
+        if !whiteboard { renderSharp() }
+    }
+
+    /// Page, template and everything shown in `rect` (page points).
+    private func drawPage(in ctx: CGContext, rect: CGRect, clip: Bool) {
         ctx.setFillColor(appearance.page.cgColor)
         ctx.fill(rect)
         let line = appearance.templateLine.cgColor
@@ -1471,13 +1514,69 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         let groups = CanvasRenderer.groups(
             strokes: shown, objects: objects, sequence: sequence, layers: layers, hidden: hiddenIDs.union(replayHidden)
         )
-        CanvasRenderer.draw(groups, in: ctx, context: renderContext, clip: whiteboard ? rect : nil)
+        // Ink reaches past its centre line: strokes just outside still count.
+        CanvasRenderer.draw(groups, in: ctx, context: renderContext, clip: clip ? rect.insetBy(dx: -64, dy: -64) : nil)
         drawnAssets = Set(objects.values.compactMap { object in
             object.string("src").map { renderContext.assetPath($0) }.flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil }
         })
         drawLockBadges(in: ctx)
-        dryContext = ctx
-        commitDryImage()
+    }
+
+    /// The pixels per point the zoom wants on this screen.
+    private var wantedScale: CGFloat { max(traitCollection.displayScale, 1) * max(zoom, 0.05) }
+
+    /// The page bitmap is less sharp than the zoom wants.
+    private var sharpWanted: Bool { !whiteboard && wantedScale > renderScale * 1.1 }
+
+    /// Draws the sharp part again when the view left it (a scroll, a page
+    /// load, a rotation) or the zoom no longer needs it.
+    func refreshSharp() {
+        guard !whiteboard else { return }
+        let stale = sharpWanted ? !sharpRect.contains(sharpVisibleRect) : sharpContext != nil
+        if stale { renderSharp() }
+    }
+
+    /// The visible part of the page, in page points.
+    private var sharpVisibleRect: CGRect {
+        guard let canvas else { return .null }
+        return canvas.visiblePageRect.intersection(CGRect(origin: .zero, size: pageSize))
+    }
+
+    /// Zoomed in further than the page bitmap allows (its long side stays
+    /// under 4096 pixels), the visible part and a margin are drawn sharp on
+    /// top. Only when a pinch or scroll ends, never during one (#192).
+    private func renderSharp() {
+        let visible = sharpVisibleRect
+        guard sharpWanted, !visible.isNull, visible.width > 0, visible.height > 0 else { return clearSharp() }
+        // A small margin: the bitmap is about the screen's pixels, and copied
+        // once per stroke written.
+        let rect = visible.insetBy(dx: -visible.width / 10, dy: -visible.height / 10)
+            .intersection(CGRect(origin: .zero, size: pageSize))
+        let scale = min(wantedScale, 4096 / max(rect.width, rect.height, 1))
+        guard scale > renderScale * 1.05, let ctx = makeContext(size: rect.size, scale: scale, opaque: true) else { return clearSharp() }
+        ctx.translateBy(x: -rect.minX, y: -rect.minY)
+        drawPage(in: ctx, rect: rect, clip: true)
+        sharpContext = ctx
+        sharpRect = rect
+        commitSharpImage()
+    }
+
+    private func clearSharp() {
+        guard sharpContext != nil || sharpLayer.contents != nil else { return }
+        sharpContext = nil
+        sharpRect = .zero
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        sharpLayer.contents = nil
+        CATransaction.commit()
+    }
+
+    private func commitSharpImage() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        sharpLayer.frame = sharpRect
+        sharpLayer.contents = sharpContext?.makeImage()
+        CATransaction.commit()
     }
 
     private func drawLockBadges(in ctx: CGContext) {
@@ -2937,7 +3036,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private func renderSelectionContent() {
         guard !selectionBounds.isNull else { return }
         let box = selectionBounds.insetBy(dx: -2, dy: -2).integral
-        let scale = min(renderScale, 4096 / max(box.width, box.height, 1))
+        let scale = min(max(renderScale, whiteboard ? renderScale : wantedScale), 4096 / max(box.width, box.height, 1))
         guard let ctx = makeContext(size: box.size, scale: scale, opaque: false) else { return }
         ctx.translateBy(x: -box.minX, y: -box.minY)
         let chosenStrokes = Dictionary(uniqueKeysWithValues: selection.strokes.compactMap { id in strokes[id].map { (id, $0) } })
@@ -3150,6 +3249,20 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 /// held; PEN-04). A finger on the ruler moves the ruler instead.
 final class InkScrollView: UIScrollView {
     weak var pageView: InkPageView?
+
+    /// A palm that comes down during a pinch or scroll never joins it, so the
+    /// pinch's centre and scale don't jump (#181). UIScrollView answers this
+    /// itself; its answer is kept for every other touch.
+    @objc func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gestureRecognizer === panGestureRecognizer || gestureRecognizer === pinchGestureRecognizer,
+           touch.type == .direct, pageView?.touchState.model.isPalmSized(radius: touch.majorRadius) == true {
+            return false
+        }
+        let selector = NSSelectorFromString("gestureRecognizer:shouldReceiveTouch:")
+        guard UIScrollView.instancesRespond(to: selector) else { return true }
+        typealias Answer = @convention(c) (AnyObject, Selector, UIGestureRecognizer, UITouch) -> Bool
+        return unsafeBitCast(UIScrollView.instanceMethod(for: selector), to: Answer.self)(self, selector, gestureRecognizer, touch)
+    }
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         if gestureRecognizer === panGestureRecognizer || gestureRecognizer === pinchGestureRecognizer {

@@ -66,9 +66,16 @@ final class CorePageTouchModel: PageTouchModel {
 
     var doubleTapFingers: Int { Int(model.doubleTapFingers()) }
 
+    func zoomLimits(pageWidth: CGFloat) -> ClosedRange<CGFloat> {
+        let limits = model.zoomLimits(pageWidth: Double(pageWidth))
+        return CGFloat(limits.min)...CGFloat(max(limits.min, limits.max))
+    }
+
     func switchZoom(current: CGFloat, pageWidth: CGFloat) -> CGFloat {
         CGFloat(model.switchZoom(current: Double(current), pageWidth: Double(pageWidth)))
     }
+
+    func isPalmSized(radius: CGFloat) -> Bool { model.isPalmSized(radius: Float(radius)) }
 
     func reset() { model.reset() }
 }

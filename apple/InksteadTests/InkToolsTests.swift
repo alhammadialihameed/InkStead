@@ -132,6 +132,13 @@ final class InkToolsTests: XCTestCase {
         XCTAssertEqual(model.switchZoom(current: 1, pageWidth: 1), 2.5)
     }
 
+    func testZoomStaysBetweenTheLimits() {
+        let model = PageTouches.makeModel()
+        XCTAssertEqual(model.zoomLimits(pageWidth: 1.2), 0.6...4.8)
+        model.setWhiteboard(true)
+        XCTAssertEqual(model.zoomLimits(pageWidth: 1.2), 0.1...8)
+    }
+
     func testStraightLinesSnapToFifteenDegrees() {
         let end = InkTools.snapStraight(from: .zero, to: CGPoint(x: 100, y: 27))
         XCTAssertEqual(atan2(end.y, end.x) * 180 / .pi, 15, accuracy: 1e-6)

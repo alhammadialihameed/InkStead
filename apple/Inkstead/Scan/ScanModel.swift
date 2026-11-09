@@ -233,9 +233,9 @@ enum ScanRules {
     }
 
     /// "4 pages, 2.4 MB".
-    static func sizeLine(pages: Int, bytes: Int) -> String {
+    static func sizeLine(pages: Int, bytes: Int, locale: Locale = AppSettings.shared.locale) -> String {
         let mb = max(0.1, Double(bytes) / 1_000_000)
-        return ScanL10n.format("%lld pages", pages) + ", " + ScanL10n.format("%@ MB", mb.formatted(.number.precision(.fractionLength(1)).locale(AppSettings.shared.locale)))
+        return ScanL10n.format("%lld pages", pages) + ", " + ScanL10n.format("%@ MB", mb.formatted(.number.precision(.fractionLength(1)).locale(locale)))
     }
 
     /// Text recognition takes about five seconds a page on a tablet.
