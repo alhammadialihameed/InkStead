@@ -7,7 +7,7 @@ Everything to do with the pen: how ink gets on screen, which pens and tools exis
 - **Wet ink** is a stroke still being drawn (pen on the glass). **Dry ink** is a committed stroke (after pen-up).
 - **Latency** is the time from the pen tip touching or moving on the glass to the matching pixel lighting up. Measured with a high-speed camera (240 fps or better) and with in-app timestamps.
 - **Units:** millimeters in the UI (inches for the en-US locale), points in files (pt, 1/72 inch). 1 mm = 2.8346 pt.
-- **Synced settings** live in the library's CRDT settings and are mirrored to the synced `settings` document (SYN-10), so they follow you to every device. **Device settings** (palm sensitivity, for example) live in the app's own storage (UserDefaults, DataStore, Preferences) and stay on the device.
+- **Synced settings** live in the library's CRDT settings and are mirrored to the synced `settings` document (SYN-10), so they follow you to every device. **Device settings** (palm size, for example) live in the app's own storage (UserDefaults, DataStore, Preferences) and stay on the device.
 - **Shared logic in the core.** Anything that decides how a stroke looks or changes (smoothing, stroke geometry, erasing, shape recognition, scribble detection) lives in the Rust core, so the result is identical on iPad, Android and HarmonyOS. The platform only handles input and pixels.
 - Cross-references: `PAG-xx` (pages and canvas), `AUD-xx` (audio and recognition), `SYN-xx` (sync), `UI-xx` (interface), `LRN-xx` (study), `PLT-xx` (platforms).
 
@@ -45,7 +45,7 @@ Everything to do with the pen: how ink gets on screen, which pens and tools exis
 | [PEN-28](#pen-28-calligraphy-pen-and-extra-brushes) | Calligraphy pen and extra brushes | M4 |
 | [PEN-29](#pen-29-mirrored-ink) | Mirrored ink | M4 |
 | [PEN-30](#pen-30-stroke-replay) | Stroke replay | M5 |
-| [PEN-31](#pen-31-finger-modifiers-while-writing) | Finger modifiers while writing | M10 |
+| [PEN-31](#pen-31-held-finger-while-writing) | Held finger while writing | M10 |
 | [PEN-32](#pen-32-fill-within-lines) | Fill within lines | M10 |
 
 ---
@@ -181,19 +181,22 @@ On a 60 Hz display each latency target may be 8 ms higher.
 **Goal:** rest your hand on the screen like on paper. Only the pen writes; fingers scroll and zoom.
 **Milestone:** M1
 
+The core decides what each touch is (ADR 0001); words as in `GLOSSARY.md` (Touch input).
+
 **Behavior**
-1. The default mode is "Automatic". Until a pen has been used on this device, fingers draw. The moment the app sees a pen it switches to "Pen only" and says so once, with a short explanation.
-2. In "Pen only": one finger scrolls, two fingers zoom and pan, a finger never draws.
-3. Palm: touches the system marks as palm, or that exceed the size threshold, are ignored entirely. They don't scroll either.
-4. While the pen is touching, and for 300 ms after pen-up, new finger touches on the canvas are ignored. The same applies while the pen hovers.
-5. If a finger starts scrolling and the pen comes down within 150 ms, scrolling stops and the pen writes.
+1. Finger drawing is "Automatic" by default: until a pen has been seen on this device, one finger draws. The moment the app sees a pen, finger drawing turns off and the app says so once, with a short explanation.
+2. Finger drawing off: one finger scrolls, two fingers scroll and pinch zoom, and the pen always applies the current tool and never scrolls or zooms. A finger never draws. Finger drawing on: one finger draws and scrolling takes two fingers.
+3. Palm: a touch whose contact radius is at least the palm size (Medium: 40 pt), or that the system marks as a palm, is ignored entirely; it doesn't scroll, zoom or tap. A finger that grows to palm size (a hand coming down) is a palm from then on.
+4. While the pen writes, and for 300 ms after it lifts, a finger that lands is a palm, except the held finger (PEN-31): one still finger resting on the page while the pen writes, or resting there when the pen lands. A finger on its own is never a held finger; it scrolls.
+5. When the pen lands while a finger rests still, that finger becomes the held finger. A finger that has already scrolled keeps scrolling, and the pen writes.
 6. A palm landing before the pen (the normal posture) doesn't block the pen.
 7. Fingers always work on the toolbar; these rules only apply on the canvas.
+8. A change to any of these settings applies at once, also to a notebook that is open.
 
 **Settings:**
-- "Draw with finger": automatic (default), always, never. Device setting.
+- "Draw with finger": automatic (default), always, never. Device setting. The editor's toolbar has a "Draw with finger" switch for it (not on a narrow toolbar, where it stays in Settings).
 - "Writing hand": right (default) or left. Decides which side palm touches are expected on and where popups appear so your hand doesn't cover them. Synced, since it belongs to the person.
-- "Palm sensitivity": low, normal (default), high. Device setting.
+- "Palm size": Small (34 pt), Medium (40 pt, default) or Large (52 pt), the contact radius from which a touch is a palm. Small already catches smaller contacts. Device setting.
 
 **Edge cases:**
 - No pen paired and mode "never": a short message explains how to write ("Pair a pen or turn on finger drawing").
@@ -201,10 +204,11 @@ On a 60 Hz display each latency target may be 8 ms higher.
 - Two pens at once (two people presenting): both write, each with its own wet ink.
 - RTL languages: menu placement follows the writing hand, not the language.
 
-**Data:** `pen.fingerDrawing` and `pen.palmSensitivity` in app storage. `pen.handedness` in the synced `settings` document (SYN-10).
+**Data:** in app storage, per device: `pen.fingerDrawing` (`automatic`, `always`, `never`) and `pen.palmSensitivity` (`small`, `medium`, `large`; the key keeps its first name, and the old values `high`, `normal` and `low` read as small, medium and large). `pen.handedness` in the synced `settings` document (SYN-10).
 
 **Platform notes**
-- iPad: distinguish via `UITouch.type` (`.pencil` vs `.direct`). Detect large touches with `majorRadius` (default threshold 30 pt). Respect the system setting "Only Draw with Apple Pencil" via `UIPencilInteraction.prefersPencilOnlyDrawing`; it seeds Automatic.
+- All platforms: the app reports each touch on the page (pen, finger or mouse; position; contact radius; time; phase; whether an object is under it) and the core answers what it is: drawing stroke, scroll, palm, held finger, object tap or long press (ADR 0001).
+- iPad: distinguish via `UITouch.type` (`.pencil` vs `.direct`; `.indirectPointer`, a mouse or trackpad, draws like on the Mac). The contact radius is `majorRadius`. Respect the system setting "Only Draw with Apple Pencil" via `UIPencilInteraction.prefersPencilOnlyDrawing`; it seeds Automatic.
 - Android: `MotionEvent.getToolType()` (`TOOL_TYPE_STYLUS`, `TOOL_TYPE_ERASER`, `TOOL_TYPE_FINGER`). Palm via `FLAG_CANCELED` (Android 13+) and `ACTION_CANCEL`, plus `getTouchMajor()` above the threshold. Track hover with `ACTION_HOVER_ENTER` and `ACTION_HOVER_EXIT`.
 - HarmonyOS: `sourceTool` of the touch point (finger or pen). Touch size where the API provides it; otherwise only the "no finger during pen or hover" rule.
 
@@ -225,28 +229,35 @@ On a 60 Hz display each latency target may be 8 ms higher.
 | Gesture | Action (default) |
 |---|---|
 | One-finger drag | Scroll (or draw, if finger drawing is on) |
-| Two-finger pinch | Zoom around the midpoint of the fingers |
-| Two-finger drag | Pan, including horizontally |
-| Two-finger tap | Undo (PEN-14) |
+| Two-finger pinch | Pinch zoom around the point between the fingers (PEN-15) |
+| Two-finger drag | Scroll, including horizontally |
+| Two-finger tap (undo tap) | Undo (PEN-14) |
 | Three-finger tap | Redo |
 | Double tap: one finger, two while finger drawing is on | Page width, or back to the previous zoom; fit everything on a whiteboard |
-| One-finger long press | Context menu: paste, page actions |
+| One-finger tap on an object | Act on it: edit a text box or table cell, follow a link, toggle a checkbox or tape, select an image (also while one finger scrolls) |
+| One-finger long press on an empty spot | Menu: Paste (when there is something to paste), Text box, Image, Table; each inserts at that spot |
+| One-finger long press on an object or selection | That object's or selection's menu |
+| One still finger resting while the pen writes | Held finger: the pen's second behavior (PEN-31) |
 | Finger held down while dragging a selection | Temporarily disable smart alignment (PEN-24) |
 
-1. A two-finger tap only counts if both fingers land and lift within 250 ms and move less than 10 pt.
-2. After an undo, a short toast appears at the bottom ("Undone: stroke") with a "Redo" button.
+1. A two- or three-finger tap only counts if all fingers land and lift within the tap timeout (250 ms by default, UI-19) and move less than 10 pt.
+2. Taps (undo, redo, double tap) do nothing while the pen writes and for 300 ms after it lifts, and a tap that a palm or the held finger took part in doesn't count, so a resting hand never undoes.
+3. A long press is a finger resting still for 500 ms. It never scrolls, draws or taps afterwards.
+4. After an undo, a short toast appears at the bottom ("Undone: stroke") with a "Redo" button.
 
-**Settings:** each gesture can be turned on or off. All on by default. Synced.
+**Settings:** the undo tap and the three-finger tap can each be turned on or off (UI-19). On by default. Synced.
 
 **Edge cases:**
 - System gestures: on iPad four and five fingers belong to the system and Inkstead doesn't use them. The iPadOS three-finger swipe undo is routed to our own undo.
 - Android gesture navigation: an edge swipe means back. The canvas requests exclusion for the edges where you write, within the system limit.
 - A palm never counts as a finger for gestures (PEN-04).
-- In read mode (PAG-20) only scroll and zoom work.
+- In read mode (PAG-20) only scroll and zoom work; the pen scrolls too, and a tap on a link or tape still acts on it.
+- A mouse or trackpad (iPad with a keyboard, the Mac): click and drag draws, a two-finger scroll scrolls, a pinch zooms; a secondary click never draws.
 
-**Data:** `gestures.*` in the synced `settings` document (SYN-10).
+**Data:** `gestures.twoFingerTap` and `gestures.threeFingerTap` in the synced `settings` document (SYN-10).
 
 **Platform notes**
+- All platforms: the core says whether a tap undoes, redoes, switches the zoom or does nothing (PEN-04, ADR 0001).
 - iPad: `UITapGestureRecognizer` with `numberOfTouchesRequired`, `allowedTouchTypes` set to `.direct` only. System undo goes through the responder's `undoManager`, so Cmd+Z and Cmd+Shift+Z work too.
 - Android: a custom Compose gesture detector (`pointerInput`) that only counts `PointerType.Touch`. `View.setSystemGestureExclusionRects` for the canvas edges. Keyboard: Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y.
 - HarmonyOS: ArkUI `TapGesture({ fingers: 2 })` and `PinchGesture`, filtered on finger `sourceTool`.
@@ -624,7 +635,7 @@ On a 60 Hz display each latency target may be 8 ms higher.
 4. Only visible pages plus one above and one below are rendered. Beyond that, thumbnails only.
 5. Level of detail: below 50 % zoom, strokes thinner than 0.5 px are merged into a simplified line with fewer points. At 25 % and below, a precomputed image per page is used.
 6. Zoom range: numbered pages 50 % to 400 % of page width, whiteboard (PAG-13) 10 % to 800 % (#179). Pinch zoom follows the fingers continuously, around the point between them; the dry page is not redrawn during a pinch, and ink is redrawn sharp when it ends. "100 %" means real paper size (an A4 page is 210 mm wide on screen if the screen is big enough). Pages open at page width by default.
-7. A double tap (one finger, two while finger drawing is on) toggles between page width and the previous zoom. The zoom menu offers page width, whole page, 100 %, 200 %.
+7. A double tap (one finger, two while finger drawing is on) toggles between page width and the previous zoom; on a whiteboard it fits everything. The zoom menu offers page width, whole page, 100 %, 200 %.
 8. Draw order per page: paper color, template (PAG-03), PDF content (DOC), layers bottom to top (PEN-20). Within a layer: highlights first, then ink and shapes, then objects by z-order. Tape on top. Selection and guides as an overlay.
 
 **Settings:**
@@ -809,17 +820,16 @@ On a 60 Hz display each latency target may be 8 ms higher.
 **Milestone:** M4
 
 **Behavior**
-1. The user draws a shape and holds the pen still at the end (at least 400 ms, under 1 mm movement).
+1. Hold to shape: the user draws a shape and keeps the drawing stroke still at its end for the hold to shape time (Short: 0.5 s, the default; Long: 1 s), moving less than 3 pt. Only drawing strokes can do this: with the pen, or with one finger while finger drawing is on. A scroll, also one that pauses, never becomes a shape or a stroke. The core times the hold, the same on every platform.
 2. The core recognizes the shape and replaces the stroke with a clean version, with a haptic tap where supported.
 3. While the pen stays down, moving it adjusts the shape: size (circle, rectangle) or end point (line, arrow).
-4. Recognized shapes: straight line, arrow (single and double), circle, ellipse, arc, rectangle, square, diamond, triangle, polygon up to eight corners, star, and a smooth curve (if nothing else fits, the line just gets smoother).
+4. Every platform recognizes at least these five reliably: straight line, circle, rectangle, triangle and arrow (#179). All recognized shapes: straight line, arrow (single and double), circle, ellipse, arc, rectangle, square, diamond, triangle, polygon up to eight corners, star, and a smooth curve (if nothing else fits, the line just gets smoother).
 5. Snapping: lines snap to 0°, 45° and 90° within 5°. An ellipse becomes a circle when its axes differ by less than 10 %. Rectangles are squared up when less than 5° off.
 6. "Convert to shape" in the lasso menu does the same for existing strokes.
 7. "Always shapes" mode: in the shape tool (PEN-19) every stroke is recognized right away, without holding.
 
-**Settings** (synced):
-- "Hold for shape": on (default).
-- Delay: 300, 400 (default), 600 ms.
+**Settings:**
+- "Hold to shape": Off, Short (0.5 s, default), Long (1 s). `canvas.holdToShape` (`off`, `short`, `long`); the earlier on/off `canvas.holdForShape` reads as Short or Off.
 - "Snap to angles": on (default).
 
 **Edge cases:**
@@ -1220,13 +1230,13 @@ On a 60 Hz display each latency target may be 8 ms higher.
 
 ---
 
-### PEN-31 Finger modifiers while writing
+### PEN-31 Held finger while writing
 
-**Goal:** change what the pen does without reaching for the toolbar. A finger held on the screen works like Shift or Alt on a keyboard: hold it and the pen switches to a second behavior, lift it and the pen goes back.
+**Goal:** change what the pen does without reaching for the toolbar. A held finger works like Shift or Alt on a keyboard: hold it and the pen switches to a second behavior, lift it and the pen goes back.
 **Milestone:** M10
 
 **Behavior**
-1. While the pen is on the glass or about to touch it, the user rests one finger anywhere on the page (not on a toolbar or panel). That finger is the modifier.
+1. While the pen writes, or just before it lands, the user rests one finger still anywhere on the page (not on a toolbar or panel). That finger is the held finger. A held finger exists only with the pen: a finger on its own scrolls and never shows the chip, and a finger resting before the pen lands only becomes the held finger when the pen lands (PEN-04).
 2. A small chip appears just above the finger: a pill on the raised surface with the behavior's icon in the accent color and its name ("Fill", "Straight line", "Whole stroke"), so it is clear what will happen. It fades out when the finger lifts. Near the screen edge it shifts inward so it stays whole.
 3. The default second behavior per tool:
 
@@ -1239,28 +1249,28 @@ On a 60 Hz display each latency target may be 8 ms higher.
 | Shape tools | Keep proportions (circle, square) |
 
 4. The finger may land just before the pen or while the pen is already drawing. Landing mid-stroke switches the behavior from that point (for Fill, the whole stroke becomes a fill).
-5. The finger must stay still: if it moves more than 10 pt it becomes a normal gesture (scroll, zoom) and the stroke ends as it was.
+5. The finger must stay still: if it moves more than 10 pt it lets go, and the pen goes back to its normal behavior. Until it lifts, that finger counts as a palm: a held finger never scrolls or zooms.
 
-**Settings:** finger modifiers: **on**. Per tool, the second behavior can be changed or turned off in Settings → Pen and handwriting → Finger held: one switch for the feature, then one row per tool showing its second behavior; tapping a row lists what that tool can do, with Nothing last. Synced: `gestures.fingerModifier` (the switch) and `gestures.fingerModifier.<tool>` for `highlighter` (fill, straight line), `pen` (straight line), `eraser` (the other eraser mode), `lasso` (add to, or take away from, the selection) and `shapes` (keep proportions, or grow from the center), each with Nothing as the last choice.
+**Settings:** held finger: **on**. Per tool, the second behavior can be changed or turned off in Settings → Pen and handwriting → Finger held: one switch for the feature, then one row per tool showing its second behavior; tapping a row lists what that tool can do, with Nothing last. Synced: `gestures.fingerModifier` (the switch) and `gestures.fingerModifier.<tool>` for `highlighter` (fill, straight line), `pen` (straight line), `eraser` (the other eraser mode), `lasso` (add to, or take away from, the selection) and `shapes` (keep proportions, or grow from the center), each with Nothing as the last choice.
 
 **Edge cases:**
-- Palm: a palm never counts (PEN-04). A touch with a contact area above the palm threshold is ignored, also as a modifier.
-- Finger drawing on (Q-PEN-12): finger modifiers are off, because a finger can't be both the pen and the modifier.
-- Two fingers held: reserved; in 1.0 only one finger counts.
+- Palm: a palm never counts (PEN-04). A touch with a contact radius of at least the palm size is ignored, also as a held finger.
+- Finger drawing on (Q-PEN-12): a held finger has no second behavior, because a finger can't be both the pen and the held finger.
+- Two fingers held: reserved; in 1.0 only one finger counts, and any other finger landing while the pen writes is a palm.
 - PEN-05 already uses a held finger to switch off smart alignment while dragging a selection; that stays, it is the same idea.
-- Read mode (PAG-20): no modifiers.
+- Read mode (PAG-20): no held finger; the pen scrolls.
 
 **Data:** nothing new on the page; the result is whatever the second behavior writes. Settings in the synced `settings` document (SYN-10).
 
 **Platform notes**
-- iPad: `UITouch.type` (`.pencil` vs `.direct`) on the same canvas view; the modifier touch is tracked next to the pencil touch.
+- iPad: `UITouch.type` (`.pencil` vs `.direct`) on the same canvas view; the held finger is tracked next to the pencil touch.
 - Android: multi-pointer `MotionEvent` with `getToolType(i)` (`TOOL_TYPE_STYLUS` vs `TOOL_TYPE_FINGER`).
 - HarmonyOS: `TouchEvent.touches` with `sourceTool` (`Pen` vs `Finger`).
-- The rule "which behavior for which tool" lives in the core, so all three apps agree.
+- Whether a finger is the held finger, and the rule "which behavior for which tool", live in the core, so all apps agree (ADR 0001).
 
 **Done when:**
 - With a pen and one held finger, the second behavior starts in 98 of 100 attempts and never causes a scroll or zoom.
-- A resting palm never triggers a modifier on the reference tablets.
+- A resting palm never becomes a held finger on the reference tablets.
 
 ---
 
