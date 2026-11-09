@@ -102,6 +102,15 @@ final class CorePageTouchModel: PageTouchModel {
 
     func isPalmSized(radius: CGFloat) -> Bool { model.isPalmSized(radius: Float(radius)) }
 
+    func wouldDraw(pointer: PageTouchPointer, radius: CGFloat?, atMS now: Double) -> Bool {
+        let kind: TouchPointer = switch pointer {
+        case .pen: .pen
+        case .finger: .finger
+        case .mouse: .mouse
+        }
+        return model.wouldDraw(pointer: kind, radius: radius.map { Float($0) }, tMs: now)
+    }
+
     func reset() { model.reset() }
 }
 #endif

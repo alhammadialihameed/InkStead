@@ -100,6 +100,8 @@ protocol PageTouchModel: AnyObject {
     func zoomLimits(pageWidth: CGFloat) -> ClosedRange<CGFloat>
     /// Whether a contact of this radius is a palm by its size alone.
     func isPalmSized(radius: CGFloat) -> Bool
+    /// Whether a touch that lands now would draw a stroke; asking changes nothing.
+    func wouldDraw(pointer: PageTouchPointer, radius: CGFloat?, atMS now: Double) -> Bool
     /// The zoom a double tap goes to from `current`.
     func switchZoom(current: CGFloat, pageWidth: CGFloat) -> CGFloat
     func reset()
@@ -287,6 +289,18 @@ final class StubPageTouchModel: PageTouchModel {
     }
 
     func isPalmSized(radius: CGFloat) -> Bool { radius >= rules.palmRadius }
+
+    func wouldDraw(pointer: PageTouchPointer, radius: CGFloat?, atMS now: Double) -> Bool {
+        guard !rules.readMode else { return false }
+        switch pointer {
+        case .pen, .mouse:
+            return true
+        case .finger:
+            if let radius, radius >= rules.palmRadius { return false }
+            if pen != nil || justLifted(now) { return false }
+            return rules.fingerDrawing && !down.contains { $0.meaning == .drawingStroke && $0.id != pen }
+        }
+    }
 
     func switchZoom(current: CGFloat, pageWidth: CGFloat) -> CGFloat {
         if abs(current / pageWidth - 1) >= pageWidthTolerance {

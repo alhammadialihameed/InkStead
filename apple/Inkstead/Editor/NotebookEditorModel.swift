@@ -273,6 +273,9 @@ final class NotebookEditorModel {
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     @ObservationIgnored private var dirty = false
     @ObservationIgnored let thumbnails = ThumbnailCache()
+    /// Pictures of the pages around the one being edited (PAG-09 page flow):
+    /// a few at a time, so memory stays flat in a long notebook.
+    @ObservationIgnored let flowImages = ThumbnailCache(countLimit: 12)
     @ObservationIgnored private var windowObserver: NSObjectProtocol?
     @ObservationIgnored private var defaultsObserver: NSObjectProtocol?
     @ObservationIgnored private var windowFollow: DispatchWorkItem?
@@ -546,6 +549,8 @@ final class NotebookEditorModel {
     func reloadPages() throws {
         pages = try notebook.pages().sorted { $0.index < $1.index }
         refreshPapers()
+        // Moved, added, removed or synced pages: the page flow follows.
+        canvas?.refreshFlow()
     }
 
     private func open(index: Int) throws {
@@ -980,6 +985,22 @@ extension NotebookEditorModel: InkCanvasDelegate {
         fitContent()
     }
 
+    var canvasFlowPages: [InkPageInfo] { pages }
+
+    func canvasOpenFlowPage(_ id: String) {
+        go(toPage: id)
+    }
+
+    func canvasFlowImage(_ page: InkPageInfo, size: CGSize, done: @escaping (UIImage) -> Void) {
+        let look = appearance.map { paperAppearance($0, for: page) }
+        flowImages.load(
+            page, size: size, background: look?.page ?? .white, line: look?.templateLine ?? .lightGray,
+            svg: { [weak self] in self?.pageSVG(page.id) },
+            pictures: { [weak self] in self?.thumbnailPicture($0) },
+            done: done
+        )
+    }
+
     /// Pencil double tap: the setting, or the system preference (PEN-06).
     func canvasPencilTap() {
         handleDoubleTap()
@@ -1027,6 +1048,11 @@ extension NotebookEditorModel: InkCanvasDelegate {
 /// page and modification time.
 final class ThumbnailCache {
     private let cache = NSCache<NSString, UIImage>()
+
+    /// `countLimit` 0 keeps as many as memory allows.
+    init(countLimit: Int = 0) {
+        cache.countLimit = countLimit
+    }
     private let queue = DispatchQueue(label: "org.inkstead.thumbnails", qos: .utility, attributes: .concurrent)
     private var generation: [String: Int] = [:]
 

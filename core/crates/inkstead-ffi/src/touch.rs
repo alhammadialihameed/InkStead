@@ -207,6 +207,12 @@ impl TouchModel {
         TouchZoomLimits { min, max }
     }
 
+    /// Whether a touch that lands now would draw a stroke; asking changes
+    /// nothing.
+    pub fn would_draw(&self, pointer: TouchPointer, radius: Option<f32>, t_ms: f64) -> bool {
+        lock(&self.inner).would_draw(pointer.into(), radius.map(f64::from), t_ms)
+    }
+
     /// Whether a contact of this radius (pt) is a palm by its size alone.
     pub fn is_palm_sized(&self, radius: f32) -> bool {
         lock(&self.inner).is_palm_sized(f64::from(radius))
