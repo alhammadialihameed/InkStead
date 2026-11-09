@@ -2,6 +2,7 @@
 
 package org.inkstead.app.canvas
 
+import org.inkstead.app.editor.HoldToShape
 import org.inkstead.app.ink.EraseFilter
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.SelectKinds
@@ -13,8 +14,8 @@ import org.inkstead.app.ink.SelectKinds
  */
 data class CanvasPrefs(
     // Shapes (PEN-18)
-    val holdForShape: Boolean = true,
-    val holdDelayMs: Int = 400,
+    /** Hold to shape (PEN-18, #196): Off, Short (0.5 s) or Long (1 s); the core times it. */
+    val holdToShape: HoldToShape = HoldToShape.Short,
     val snapAngles: Boolean = true,
     /** Diagram mode (PAG-21): drawn boxes become shapes with text, lines become connectors. */
     val diagramMode: Boolean = false,
@@ -79,8 +80,7 @@ data class CanvasPrefs(
     val newLayerAbove: Boolean = true,
 ) {
     fun toMap(): Map<String, String> = linkedMapOf(
-        "holdForShape" to holdForShape.toString(),
-        "holdDelayMs" to holdDelayMs.toString(),
+        "holdToShape" to holdToShape.stored,
         "snapAngles" to snapAngles.toString(),
         "diagramMode" to diagramMode.toString(),
         "connectorRoute" to connectorRoute,
@@ -142,8 +142,9 @@ data class CanvasPrefs(
             fun s(k: String, def: String, allowed: Collection<String>? = null) =
                 m[k]?.takeIf { allowed == null || it in allowed } ?: def
             return CanvasPrefs(
-                holdForShape = b("holdForShape", d.holdForShape),
-                holdDelayMs = i("holdDelayMs", d.holdDelayMs).takeIf { it in listOf(300, 400, 600) } ?: d.holdDelayMs,
+                // Before #196 a switch and a delay: off stays off, any delay becomes Short.
+                holdToShape = m["holdToShape"]?.let { HoldToShape.fromStored(it) }
+                    ?: if (m["holdForShape"] == "false") HoldToShape.Off else d.holdToShape,
                 snapAngles = b("snapAngles", d.snapAngles),
                 diagramMode = b("diagramMode", d.diagramMode),
                 connectorRoute = s("connectorRoute", d.connectorRoute, listOf("straight", "elbow", "curved")),

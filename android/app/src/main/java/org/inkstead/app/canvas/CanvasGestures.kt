@@ -316,7 +316,6 @@ class CanvasGestures(private val canvas: CanvasController) {
 
     // Ink strokes (PEN-18, PEN-21, PEN-29, LRN-01)
 
-    private val hold = HoldDetector()
     private var held: ShapeFit? = null
     private var ruled = false
 
@@ -324,9 +323,6 @@ class CanvasGestures(private val canvas: CanvasController) {
 
     /** Pen-down with a pen: starts the hold timer and checks for the ruler edge. */
     fun inkDown(x: Float, y: Float, tMs: Long) {
-        hold.delayMs = canvas.state.prefs.holdDelayMs
-        hold.reset()
-        hold.sample(x, y, tMs)
         held = null
         ruled = canvas.state.ruler?.let { RulerMath.nearEdge(it, x, y) } == true
     }
@@ -342,16 +338,18 @@ class CanvasGestures(private val canvas: CanvasController) {
             held = adjusted
             return shapeOverlay(adjusted, style)
         }
-        hold.sample(last.x, last.y, nowMs)
         if (ruled) return rulerPreview(pts, style)
         return mirrorPreview(liveOutline, style)
     }
 
-    /** Called on a timer while the pen rests; returns the shape once the hold is long enough. */
-    fun inkHold(pts: List<InkPoint>, style: PenStyle, nowMs: Long): Overlay? {
-        if (held != null || ruled || !canvas.state.prefs.holdForShape || !canvas.isAvailable) return null
+    /**
+     * The stroke has rested long enough to become a shape (the core's hold-to-shape rule);
+     * returns the shape, or null when the stroke doesn't become one.
+     */
+    fun inkHold(pts: List<InkPoint>, style: PenStyle): Overlay? {
+        if (held != null || ruled || !canvas.isAvailable) return null
         if (style.tool == PenTool.Tape || style.tool == PenTool.SoftPaint || style.tool == PenTool.Brush) return null
-        if (!hold.held(nowMs) || pts.size < 3) return null
+        if (pts.size < 3) return null
         val fit = geometry?.recognizeShape(style, pts, false) ?: return null
         held = fit
         return shapeOverlay(fit, style)
@@ -520,8 +518,5 @@ class CanvasGestures(private val canvas: CanvasController) {
         const val LABEL_GAP_PX = 18f
         const val LASER_DOT_PX = 7f
         const val LASER_TRAIL_PX = 4f
-
-        /** The time a still pen rests before a stroke can turn into a shape. */
-        fun holdTimer(prefs: CanvasPrefs): Long = max(100, prefs.holdDelayMs).toLong()
     }
 }

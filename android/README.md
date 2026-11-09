@@ -177,7 +177,9 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   a grid page and the pages panel, the pen box). `TouchRulesTest` (#202, on a tablet emulator): a one-finger drag
   scrolls and draws nothing, a palm neither scrolls nor draws, a two-finger tap undoes the pen's
   stroke, a flick glides on, a double tap switches between page width and the previous zoom,
-  and a scroll over 300 strokes moves the page without building it again.
+  a scroll over 300 strokes moves the page without building it again, a long press on an
+  empty spot offers a text box there that a finger tap then edits, and the bar switch lets one
+  finger draw.
   `PageTouchTest` (JVM) checks the stub's touch rules.
 
 ## Input and rendering
@@ -194,6 +196,12 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   after the pen are palms too, except one held finger while the pen writes (PEN-31). Until a pen
   has been used on the device, one finger writes (Automatic mode). A mouse draws; its wheel or a
   trackpad scrolls, with Ctrl it zooms, and only a primary click draws.
+- A finger tap on a text box or a table cell edits it and on an image selects it (#193), as on
+  links, checkboxes and tape. A finger resting still is a long press when the core says so
+  (#194): on stamped ink with the player open its menu, on a locked object it unlocks, on another
+  object it selects it, and on an empty spot a menu offers Paste, Text box, Image and Table there.
+  Draw with finger has a switch in the bar on a tablet (#195). Hold to shape is Off, Short
+  (0.5 s) or Long (1 s), and the core says when a resting stroke becomes a shape (#196).
 - A scroll or zoom gives the dry frame only a new transform (#202): the page's template, art
   and ink are recorded once in a `RenderNode` (`DryContent`) and drawn again for each frame. While
   fingers zoom, the recording is scaled; it is recorded again at the new zoom when the gesture

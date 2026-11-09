@@ -93,9 +93,6 @@ class InkSurfaceView(
         val twoFingerUndo: Boolean get() = true
         val threeFingerRedo: Boolean get() = true
 
-        /** Hold to shape (PEN-18): how long a stroke rests at its end before it becomes a shape. */
-        val holdToShape: HoldToShape get() = HoldToShape.Short
-
         /** How long a finger tap may take, in ms (Gestures and keyboard › Tap timeout). */
         val tapTimeoutMs: Long get() = TAP_TIMEOUT_MS
     }
@@ -235,6 +232,12 @@ class InkSurfaceView(
      */
     var onFingerLongPress: ((Float, Float) -> Boolean)? = null
 
+    /** A long press on an empty spot (#194): the screen shows its menu there (page coordinates). */
+    var onLongPressMenu: ((Float, Float) -> Unit)? = null
+
+    /** Whether a tap at a page point would act on something (#193); the touch model reads it. */
+    var hasTapTarget: ((Float, Float) -> Boolean)? = null
+
     /** Extra things the screen draws on the dry layer (the zoom window's frame). */
     var extraGuides: (() -> Overlay)? = null
 
@@ -270,7 +273,6 @@ class InkSurfaceView(
     private var hover: Overlay? = null
     private var sideButtonDownAt = 0L
     private var rulerDrag = false
-    private var holdStartAt = 0L
 
     private val sceneListener: () -> Unit = { onSceneChanged() }
     private val stateListener: (EditorState) -> Unit = { onStateChanged() }
@@ -383,6 +385,8 @@ class InkSurfaceView(
         canvasController?.removeListener(canvasListener)
         images?.shutdown()
         removeCallbacks(holdCheck)
+        removeCallbacks(longPressCheck)
+        removeCallbacks(fingerHold)
         removeCallbacks(laserFrame)
         removeCallbacks(dropResizeCover)
         stopFling()
@@ -929,8 +933,13 @@ class InkSurfaceView(
                 val id = e.getPointerId(i)
                 val canceled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && (e.flags and MotionEvent.FLAG_CANCELED) != 0
                 velocity.addMovement(e)
-                report(e, i, if (canceled) TouchPhase.Cancel else TouchPhase.Up)
-                if (rulerDrag && fingers.containsKey(id)) {
+                val meaning = report(e, i, if (canceled) TouchPhase.Cancel else TouchPhase.Up)
+                if (meaning == TouchMeaning.ObjectTap && fingers.keys.singleOrNull() == id && gestureMaxFingers == 1 && gestureByFinger) {
+                    // A quick tap on an object acts on it, by the core's rule (#193): up to 500 ms.
+                    lastTap = null
+                    onTap?.invoke(pageX(startCx), pageY(startCy))
+                    endFingerGesture(cancelled = false)
+                } else if (rulerDrag && fingers.containsKey(id)) {
                     fingers.remove(id)
                     if (fingers.isEmpty()) {
                         rulerDrag = false
@@ -1037,7 +1046,8 @@ class InkSurfaceView(
                 undoTap = settings.twoFingerUndo,
                 redoTap = settings.threeFingerRedo,
                 readMode = reading,
-                holdToShape = settings.holdToShape,
+                // Hold to shape (PEN-18, #196) is a canvas setting.
+                holdToShape = canvasController?.state?.prefs?.holdToShape ?: HoldToShape.Short,
             ),
         )
         touchModel.setWhiteboard(controller?.state?.currentPage?.isWhiteboard == true)
@@ -1054,7 +1064,8 @@ class InkSurfaceView(
         }
         // Screen dp: the move and palm limits are sizes on the glass.
         val radius = if (pointer == TouchPointer.Finger) e.getTouchMajor(i).takeIf { it > 0f }?.let { it / 2f / density } else null
-        return touchModel.touch(id.toLong(), pointer, phase, e.getX(i) / density, e.getY(i) / density, radius, e.eventTime.toDouble(), onObject = false)
+        val onObject = phase == TouchPhase.Down && hasTapTarget?.invoke(pageX(e.getX(i)), pageY(e.getY(i))) == true
+        return touchModel.touch(id.toLong(), pointer, phase, e.getX(i) / density, e.getY(i) / density, radius, e.eventTime.toDouble(), onObject)
     }
 
     /**
@@ -1259,6 +1270,14 @@ class InkSurfaceView(
     private fun penDown(c: EditorController, e: MotionEvent, i: Int, type: Int, isFinger: Boolean) {
         penPointerId = e.getPointerId(i)
         penIsFinger = isFinger
+        // A finger that draws, erases or lassos and then rests still is a long press (#194).
+        removeCallbacks(fingerHold)
+        if (isFinger) {
+            fingerDownX = e.getX(i)
+            fingerDownY = e.getY(i)
+            fingerDownAt = e.eventTime
+            postDelayed(fingerHold, LONG_PRESS_MS)
+        }
         resetBehavior()
         // Inside a scrolling note (a handwriting block) the scroll took the stroke over after
         // the touch slop, so only its first few points were drawn. The pen keeps this view.
@@ -1317,12 +1336,11 @@ class InkSurfaceView(
                         presenceSent = 0
                     }
                     gestures?.inkDown(pageX(sx), pageY(sy), e.eventTime)
-                    holdStartAt = e.eventTime
+                    shapeTried = false
                     removeCallbacks(holdCheck)
                     postDelayed(holdCheck, HOLD_POLL_MS)
                     // A finger that writes can still hold still on stamped ink for its menu.
-                    removeCallbacks(fingerHold)
-                    if (isFinger && onFingerLongPress != null) postDelayed(fingerHold, LONG_PRESS_MS)
+
                 }
                 reportPresence(c)
                 updateWet(c)
@@ -1339,32 +1357,55 @@ class InkSurfaceView(
         }
     }
 
-    private val fingerHold: Runnable = Runnable {
-        if (mode != Mode.Ink || !penIsFinger || penPointerId == NO_POINTER) return@Runnable
-        val pts = input.points
-        if (pts.isEmpty() || StrokeInput.length(pts) * transform.scale >= TAP_SLOP_DP * density) return@Runnable
-        if (onFingerLongPress?.invoke(pts.first().x, pts.first().y) == true) {
+    /** Where and when the finger that writes landed (screen px, uptime). */
+    private var fingerDownX = 0f
+    private var fingerDownY = 0f
+    private var fingerDownAt = 0L
+
+    /** A finger that writes and rests still: a long press (#194), as the core says; the dot goes. */
+    private val fingerHold: Runnable = object : Runnable {
+        override fun run() {
+            val c = controller ?: return
+            if (!penIsFinger || penPointerId == NO_POINTER) return
+            val now = SystemClock.uptimeMillis()
+            if (!touchModel.longPress(now.toDouble())) {
+                if (now - fingerDownAt < LONG_PRESS_MS * 2) postDelayed(this, HOLD_POLL_MS)
+                return
+            }
+            val x = pageX(fingerDownX)
+            val y = pageY(fingerDownY)
             abandonPen()
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            longPressed(c, x, y)
         }
     }
 
-    /** While the pen rests, checks whether the stroke should become a shape (PEN-18). */
+    /** The resting stroke was already read for a shape. */
+    private var shapeTried = false
+
+    /**
+     * While the stroke rests, asks the core when it has rested long enough to become a shape
+     * (PEN-18, #196: Off, Short or Long); then the shape snaps once. A move asks again.
+     */
     private val holdCheck: Runnable = object : Runnable {
         override fun run() {
             val c = controller ?: return
             val g = gestures ?: return
-            if (mode != Mode.Ink || penPointerId == NO_POINTER) return
-            val pts = input.points
-            val style = canvasController?.penStyle(c.state.penStyle) ?: return
-            val shape = g.inkHold(pts, style, SystemClock.uptimeMillis())
-            if (shape != null) {
-                // A short tick when the shape snaps (PEN-06 haptics).
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                renderWet(WetFrame(transform, colors = colors, density = density, overlay = shape))
-            } else if (!g.holding) {
-                postDelayed(this, HOLD_POLL_MS)
+            if (mode != Mode.Ink || penPointerId == NO_POINTER || g.holding) return
+            val wait = touchModel.shapeHoldIn(SystemClock.uptimeMillis().toDouble()) ?: return
+            if (wait > 0.0) {
+                // Still resting toward a shape: a new rest, which may be tried again.
+                shapeTried = false
+                postDelayed(this, kotlin.math.ceil(wait).toLong().coerceAtLeast(HOLD_POLL_MS))
+                return
             }
+            // Once per rest: a stroke that is no shape is not read again until it moves on.
+            if (shapeTried) return
+            shapeTried = true
+            val style = canvasController?.penStyle(c.state.penStyle) ?: return
+            val shape = g.inkHold(input.points, style) ?: return
+            // A short tick when the shape snaps (PEN-06 haptics).
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            renderWet(WetFrame(transform, colors = colors, density = density, overlay = shape))
         }
     }
 
@@ -1713,6 +1754,45 @@ class InkSurfaceView(
         resetGestureBaseline()
         startCx = lastCx
         startCy = lastCy
+        // One finger resting still may become a long press (#194, the core's rule).
+        removeCallbacks(longPressCheck)
+        if (fingers.size == 1 && gestureByFinger) postDelayed(longPressCheck, LONG_PRESS_MS)
+    }
+
+    /** Asks the core whether the resting finger is a long press, until it moves or lifts. */
+    private val longPressCheck: Runnable = object : Runnable {
+        override fun run() {
+            val c = controller ?: return
+            if (fingers.size != 1 || gestureMoved || penPointerId != NO_POINTER) return
+            val now = SystemClock.uptimeMillis()
+            if (!touchModel.longPress(now.toDouble())) {
+                // The core may count from a little later; it never says yes in read mode.
+                if (now - gestureStart < LONG_PRESS_MS * 2) postDelayed(this, HOLD_POLL_MS)
+                return
+            }
+            val x = pageX(startCx)
+            val y = pageY(startCy)
+            // The finger no longer scrolls or taps.
+            fingers.clear()
+            gestureMoved = true
+            longPressed(c, x, y)
+        }
+    }
+
+    /**
+     * A long press at ([x], [y]): on stamped ink with the player open its menu (AUD-02), on a
+     * locked object it unlocks (PAG-19), on another object it selects it, and on an empty spot
+     * the screen shows its menu (#194).
+     */
+    private fun longPressed(c: EditorController, x: Float, y: Float) {
+        val acted = onFingerLongPress?.invoke(x, y) == true || canvasController?.unlockAt(x, y) == true || c.selectObjectAt(x, y)
+        val menu = onLongPressMenu
+        if (acted) {
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        } else if (menu != null) {
+            menu(x, y)
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        }
     }
 
     private fun resetGestureBaseline() {
@@ -1772,15 +1852,6 @@ class InkSurfaceView(
             if (quick && !gestureMoved) {
                 // Read mode: a pen or mouse tap acts on what it touches, as a one-finger tap.
                 if (gestureByFinger) fingerTapped(c, gestureMaxFingers, now) else onTap?.invoke(pageX(startCx), pageY(startCy))
-            } else if (!gestureMoved && gestureMaxFingers == 1 && SystemClock.uptimeMillis() - gestureStart >= LONG_PRESS_MS) {
-                // A long press on stamped ink opens its menu while the player is open (AUD-02).
-                // A long press on a locked item unlocks it (PAG-19).
-                // A long press on any other object selects it.
-                if (onFingerLongPress?.invoke(pageX(startCx), pageY(startCy)) == true ||
-                    canvasController?.unlockAt(pageX(startCx), pageY(startCy)) == true || c.selectObjectAt(pageX(startCx), pageY(startCy))
-                ) {
-                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                }
             }
             val dx = lastCx - startCx
             val dy = lastCy - startCy
@@ -1925,6 +1996,7 @@ class InkSurfaceView(
     }
 
     private fun endFingerGesture(cancelled: Boolean) {
+        removeCallbacks(longPressCheck)
         fingers.clear()
         if (cancelled) gestureMoved = true
         settleDry()
@@ -1953,9 +2025,8 @@ class InkSurfaceView(
     private fun moveDry() {
         val d = dry
         val c = controller
-        val same = d != null && c != null && builtVersion == c.scene.version && !inkChanging
         val zooming = fingers.isNotEmpty() || animation != null
-        if (!same || d == null || (d.content.scale != transform.scale && !zooming)) {
+        if (d == null || c == null || builtVersion != c.scene.version || inkChanging || (d.content.scale != transform.scale && !zooming)) {
             rebuildDry(force = true)
             return
         }

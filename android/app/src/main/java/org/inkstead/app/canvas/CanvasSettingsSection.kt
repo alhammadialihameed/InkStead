@@ -33,6 +33,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.HoldToShape
 
 /**
  * The M4 settings (pen, shapes, erasing, ruler, tape, pen gestures, text and images, structure).
@@ -51,14 +52,15 @@ fun CanvasSettingsSection() {
     }
 
     Group(stringResource(R.string.cv_settings_pen)) {
-        Toggle(R.string.cv_set_hold_for_shape, p.holdForShape) { set(p.copy(holdForShape = it)) }
-        if (p.holdForShape) {
-            Choices(
-                R.string.cv_set_hold_delay,
-                listOf(300, 400, 600).map { it.toString() to stringResource(R.string.cv_ms, it) },
-                p.holdDelayMs.toString(),
-            ) { set(p.copy(holdDelayMs = it.toInt())) }
-        }
+        Choices(
+            R.string.cv_set_hold_for_shape,
+            listOf(
+                HoldToShape.Off.stored to stringResource(R.string.cv_off),
+                HoldToShape.Short.stored to stringResource(R.string.cv_hold_short),
+                HoldToShape.Long.stored to stringResource(R.string.cv_hold_long),
+            ),
+            p.holdToShape.stored,
+        ) { set(p.copy(holdToShape = HoldToShape.fromStored(it))) }
         Toggle(R.string.cv_set_snap_angles, p.snapAngles) { set(p.copy(snapAngles = it)) }
         Toggle(R.string.cv_set_diagram_mode, p.diagramMode) { set(p.copy(diagramMode = it)) }
         Choices(

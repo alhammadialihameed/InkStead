@@ -2,41 +2,6 @@
 
 package org.inkstead.app.canvas
 
-import org.inkstead.app.ink.PenDefaults
-import kotlin.math.hypot
-
-/**
- * Hold to snap (PEN-18): the pen counts as held when it stayed within [stillPt] (1 mm) for
- * [delayMs]. Fires once per hold; moving on starts a new wait.
- */
-class HoldDetector(var delayMs: Int = 400, private val stillPt: Float = PenDefaults.mm(1f)) {
-    private var ax = Float.NaN
-    private var ay = Float.NaN
-    private var at = 0L
-    private var fired = false
-
-    fun reset() {
-        ax = Float.NaN
-        ay = Float.NaN
-        fired = false
-    }
-
-    fun sample(x: Float, y: Float, tMs: Long) {
-        if (ax.isNaN() || hypot(x - ax, y - ay) > stillPt) {
-            ax = x
-            ay = y
-            at = tMs
-            fired = false
-        }
-    }
-
-    /** True once when the pen has been still long enough at [nowMs]. */
-    fun held(nowMs: Long): Boolean {
-        if (fired || ax.isNaN() || nowMs - at < delayMs) return false
-        fired = true
-        return true
-    }
-}
 
 /**
  * The laser pointer's trail (PEN-23): points fade out over [fadeMs]. In dot mode only the newest
