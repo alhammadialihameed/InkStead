@@ -22,7 +22,14 @@ final class WetInkTests: XCTestCase {
         let library = try CoreBridge.openLibrary(path: folder.path(percentEncoded: false))
         let item = try library.createNotebook(title: "Wet ink")
         model = try NotebookEditorModel(library: library, notebookID: item.id)
-        window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1032, height: 1376))
+        // In the test host's scene, so the window is really drawn.
+        if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
+            window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 1032, height: 1376)
+        } else {
+            window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1032, height: 1376))
+        }
+        window.windowLevel = .alert + 1
         canvas = InkCanvasView(frame: window.bounds)
         window.addSubview(canvas)
         window.isHidden = false
@@ -119,6 +126,48 @@ final class WetInkTests: XCTestCase {
         }
         let early = median(Array(lifts[5..<25])), late = median(Array(lifts[100...]))
         print(String(format: "short stroke lift (%@): %.2f ms with 10 strokes on the page, %.2f ms with 110", CoreBridge.isLinked ? "core" : "stub", early * 1e3, late * 1e3))
+    }
+
+    /// The color on screen at a page point, while the pen is still down.
+    private func screenColor(atPage point: CGPoint) -> (red: CGFloat, green: CGFloat, blue: CGFloat) {
+        let at = canvas.viewPoint(ofPage: point)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        pixel.withUnsafeMutableBytes { bytes in
+            guard let ctx = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            // UIKit's y runs down; move the point to the pixel's spot.
+            ctx.translateBy(x: -at.x, y: at.y + 1)
+            ctx.scaleBy(x: 1, y: -1)
+            UIGraphicsPushContext(ctx)
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            UIGraphicsPopContext()
+        }
+        return (CGFloat(pixel[0]) / 255, CGFloat(pixel[1]) / 255, CGFloat(pixel[2]) / 255)
+    }
+
+    /// Translucent wet ink (the highlighter) shows while the pen is down:
+    /// its pieces and tail are drawn opaque with the alpha on the group.
+    func testTranslucentWetInkShowsWhileWriting() {
+        model.highlighterFills = false
+        model.selectTool(.pen(.highlighter))
+        let samples = (0..<300).map { i in
+            InkSample(x: 60 + Float(i) * 1.2, y: 200, pressure: 0.5, altitude: 1.0, azimuth: 0.5, tMs: UInt32(i * 4))
+        }
+        let page = canvas.pageView
+        page.externalBegin(samples[0], pencil: true)
+        for chunk in stride(from: 1, to: samples.count, by: 2) {
+            page.externalMove(Array(samples[chunk..<min(chunk + 2, samples.count)]))
+        }
+        CATransaction.flush()
+        let blank = screenColor(atPage: CGPoint(x: 200, y: 400))
+        // Early (a settled piece) and late (the live tail) along the stroke.
+        for x in [CGFloat(90), 380] {
+            let ink = screenColor(atPage: CGPoint(x: x, y: 200))
+            XCTAssertLessThan(ink.blue, blank.blue - 0.1, "no highlighter at x \(x): \(ink) vs paper \(blank)")
+            XCTAssertGreaterThan(ink.blue, 0.2, "highlighter at x \(x) is not translucent: \(ink)")
+        }
+        page.externalEnd()
     }
 
     func testEraserTrailWorkPerEventDoesNotGrowWithTheStroke() {

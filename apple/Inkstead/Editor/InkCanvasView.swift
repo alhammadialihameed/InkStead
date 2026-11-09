@@ -688,6 +688,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private let wetInk = WetInkLayer()
     private let wetMirrorInk = WetInkLayer()
     private var wetStroke: WetInkStroke?
+    /// The mirror axis the wet ink is drawn with.
+    private var wetMirror: InkMirror?
     /// Samples given to `wetStroke` so far.
     private var wetSent = 0
     /// Samples drawn into the eraser's trail so far.
@@ -2237,9 +2239,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         guard let delegate else { return }
         wetStroke = delegate.canvasWetStroke(style: strokeStyle)
         wetSent = 0
+        wetMirror = delegate.mirrorAxis
         let color = fillColor(strokeStyle, opacity: StubGeometry.opacity(for: strokeStyle.tool) * penStyle.opacity)
         wetInk.begin(color: color, transforms: [.identity])
-        wetMirrorInk.begin(color: color, transforms: delegate.mirrorAxis.map { StubCanvasMath.mirrorTransforms($0) } ?? [])
+        wetMirrorInk.begin(color: color, transforms: wetMirror.map { StubCanvasMath.mirrorTransforms($0) } ?? [])
     }
 
     private func clearWetInk() {
@@ -2264,7 +2267,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// event stays the same however long the stroke gets (#190).
     private func updateWet(predicted: [InkSample]) {
         guard let delegate else { return }
-        if wetStroke == nil { startWetStroke() }
+        // The mirror changed while the pen is down: draw the stroke again.
+        if wetStroke == nil || delegate.mirrorAxis != wetMirror { startWetStroke() }
         // A straight line: the samples up to its start stay, its end is drawn
         // like a prediction.
         let end = straightFrom.map { min($0 + 1, samples.count) } ?? samples.count
@@ -2390,7 +2394,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             let filter = CanvasSettings.shared.eraserFilter
             let reach = fresh.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }.insetBy(dx: -radius, dy: -radius)
             var newlyHit = false
-            for (id, stroke) in strokes where stroke.bbox.intersects(reach) && !erasedPreview.contains(id) && !hiddenIDs.contains(id) {
+            for (id, stroke) in strokes where !erasedPreview.contains(id) && !hiddenIDs.contains(id) {
+                // The box holds the stroke's centerline; its edge can be up
+                // to 2.2 widths out (a tilted pencil).
+                let edge = CGFloat(stroke.style.width) * 2.2
+                guard stroke.bbox.insetBy(dx: -edge, dy: -edge).intersects(reach) else { continue }
                 guard Self.passes(stroke, filter) else { continue }
                 if fresh.contains(where: { InkGeometry.outline(stroke.outline, isWithin: radius, of: $0) }) {
                     erasedPreview.insert(id)
