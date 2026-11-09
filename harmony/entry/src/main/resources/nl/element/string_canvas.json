@@ -165,6 +165,14 @@
       "value": "Pagina %d"
     },
     {
+      "name": "canvas_menu_text_box",
+      "value": "Tekstvak"
+    },
+    {
+      "name": "canvas_menu_image",
+      "value": "Afbeelding"
+    },
+    {
       "name": "canvas_paste",
       "value": "Plakken"
     },

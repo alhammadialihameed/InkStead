@@ -367,5 +367,41 @@ export default function canvasInputTest() {
       const sel = emptySelection();
       expect(sel.strokes.length).assertEqual(0);
     });
+
+    it('aFingerTapActsOnObjectsWhateverTheTool', 0, () => {
+      // #203: a finger tap edits a text box or table, selects an image; the touch model asks first.
+      const host = new TestHost(false);
+      const text = host.canvas.addObject(newTextBox(100, 100));
+      const image = host.canvas.addObject('{"type":"image","x":300,"y":300,"w":80,"h":60,"src":"assets/a.png"}');
+      expect(text === undefined || image === undefined).assertFalse();
+      const input = new CanvasInput(host, new ToolSettings());
+      input.tool = 'ballpoint';
+      let opened = '';
+      input.onOpenObject = (o: CanvasObject) => {
+        opened = o.id;
+      };
+      expect(input.hasTapTarget(110, 105)).assertTrue();
+      expect(input.hasTapTarget(320, 320)).assertTrue();
+      expect(input.hasTapTarget(600, 600)).assertFalse();
+      expect(input.fingerTap(110, 105)).assertTrue();
+      expect(opened).assertEqual(text?.id ?? '-');
+      expect(input.fingerTap(320, 320)).assertTrue();
+      expect(input.selection.objects.join(',')).assertEqual(image?.id ?? '-');
+      expect(input.fingerTap(600, 600)).assertFalse();
+      expect(host.strokes.length).assertEqual(0);
+    });
+
+    it('inReadModeAFingerTapNeitherEditsNorSelects', 0, () => {
+      const host = new TestHost(false);
+      host.canvas.addObject(newTextBox(100, 100));
+      host.canvas.readMode = true;
+      const input = new CanvasInput(host, new ToolSettings());
+      let opened = false;
+      input.onOpenObject = (o: CanvasObject) => {
+        opened = true;
+      };
+      input.fingerTap(110, 105);
+      expect(opened).assertFalse();
+    });
   });
 }

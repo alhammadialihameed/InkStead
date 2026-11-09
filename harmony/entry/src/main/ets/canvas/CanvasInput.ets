@@ -1084,6 +1084,37 @@ export class CanvasInput {
   }
 
   /** A one-finger tap: fingers follow links and planner tabs (PAG-12 step 4), tick boxes, open tape. */
+  /**
+   * Whether a tap at (x, y) would act on something: a text box, table, link, checkbox, image, tape or
+   * a planner link. The touch model reads it when a touch lands (#203): a finger tap on one is an
+   * object tap, also while one finger scrolls.
+   */
+  hasTapTarget(x: number, y: number): boolean {
+    const s = this.session;
+    if (!s.available) {
+      return false;
+    }
+    for (const h of this.hotspots) {
+      const r = h.rect;
+      if (x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height) {
+        return true;
+      }
+    }
+    if (s.objectsAt(x, y).length > 0) {
+      return true;
+    }
+    const hit = s.hit(x, y, this.tapReach);
+    return hit.strokes.some((id: string) => {
+      const st = this.host.strokes.find((v: StrokeView) => v.id === id);
+      return st !== undefined && (st.style.tool as string) === 'tape';
+    });
+  }
+
+  /**
+   * A finger tap: on an object it acts on it whatever the tool (#203): edits a text box or table,
+   * follows a link, ticks a checkbox, selects an image, opens or closes tape. Elsewhere it plays the
+   * recording from there when the audio panel is open.
+   */
   fingerTap(x: number, y: number): boolean {
     const s = this.session;
     if (!s.available) {
@@ -1106,6 +1137,17 @@ export class CanvasInput {
       }
       if (top.kind === 'checkbox' && !s.pageLocked) {
         s.toggleCheckbox(top.id);
+        return true;
+      }
+      const editing = !s.readMode && !s.pageLocked;
+      if (editing && (top.kind === 'text' || top.kind === 'table')) {
+        this.onOpenObject(top);
+        return true;
+      }
+      if (editing && top.kind === 'image' && !top.locked) {
+        const sel = emptySelection();
+        sel.objects = [top.id];
+        this.setSelection(sel);
         return true;
       }
     }

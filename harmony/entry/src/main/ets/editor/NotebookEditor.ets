@@ -707,14 +707,14 @@ export struct NotebookEditor {
     }
   }
 
-  /** A finger long press: show the "Play from here / Copy time link" menu. */
-  private onAudioLongPress(x: number, y: number): void {
+  /** A finger long press: show the "Play from here / Copy time link" menu; true when it did. */
+  private onAudioLongPress(x: number, y: number): boolean {
     if (!this.audioActive() || this.controller === undefined) {
-      return;
+      return false;
     }
     const hit = this.audioHitAt(x, y);
     if (hit === null) {
-      return;
+      return false;
     }
     this.audioMenuHit = hit;
     // The long-press arrives in page points; the menu is positioned in the canvas view.
@@ -722,6 +722,7 @@ export struct NotebookEditor {
     this.audioMenuX = view[0];
     this.audioMenuY = view[1];
     this.audioMenuOpen = true;
+    return true;
   }
 
   private audioHitAt(x: number, y: number): AudioHit | null {
@@ -1251,7 +1252,8 @@ export struct NotebookEditor {
                 onFollowLink: (target: string) => this.followLink(target),
                 onSelectionAction: (action: string) => this.selectionAction(action),
                 onAudioTap: (x: number, y: number) => this.onAudioTap(x, y),
-                onAudioLongPress: (x: number, y: number) => this.onAudioLongPress(x, y),
+                onAudioLongPress: (x: number, y: number): boolean => this.onAudioLongPress(x, y),
+                onInsertImageAt: (x: number, y: number) => this.insertImage([x, y]),
                 replayActive: this.audioPlaying && this.selectedRec.length > 0 && this.replay.mode !== 'off',
                 replayRec: this.selectedRec,
                 replayMs: this.audioPositionMs,
@@ -3602,7 +3604,8 @@ export struct NotebookEditor {
     });
   }
 
-  private insertImage(): void {
+  /** at: where it goes (page pt, its top left), from the long press menu; else the visible area. */
+  private insertImage(at: number[] = []): void {
     pickPhoto(this.settings.optimizeImages).then((picked: PickedImage | undefined) => {
       const c = this.controller;
       if (picked === undefined || c === undefined) {
@@ -3614,8 +3617,8 @@ export struct NotebookEditor {
         return;
       }
       const size = imageSize(picked.width, picked.height, this.currentPageSize()[0]);
-      const at = this.placeFor(size[0], size[1]);
-      c.canvas.addObject(newImage(src, at[0], at[1], size[0], size[1], ''));
+      const place = at.length === 2 ? at : this.placeFor(size[0], size[1]);
+      c.canvas.addObject(newImage(src, place[0], place[1], size[0], size[1], ''));
     }).catch((e: Error) => {
       hilog.warn(0x0000, 'Inkstead', 'insert image: %{public}s', e.message);
       this.toast($r('app.string.toast_failed'));
