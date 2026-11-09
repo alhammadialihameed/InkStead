@@ -41,7 +41,8 @@ fn declarations_formulas_and_plain_expressions() {
     assert_eq!(e.name.as_deref(), Some("e"));
     assert_eq!(e.uses, vec!["S", "n", "t_1"]);
     assert_eq!(e.filled, "e = 1600/(3 × 2²) =");
-    assert_eq!(e.latex, "e=\\frac{S}{t_{1}n^{2}}=");
+    // The written × stays a sign (#171).
+    assert_eq!(e.latex, "e=\\frac{S}{t_{1} \\times n^{2}}=");
     assert_eq!(answer(&p, 5), "32.75");
     assert_eq!(answer(&p, 7), "300");
     assert_eq!(p.line(7).unwrap().uses, vec!["ISO"]);

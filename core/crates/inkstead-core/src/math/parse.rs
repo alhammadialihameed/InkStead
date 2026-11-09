@@ -20,6 +20,9 @@ enum Tok {
     Plus,
     Minus,
     Star,
+    /// A written times sign: `×`, `\times`, or a lone `x` with spaces on
+    /// both sides between two operands (#171). Kept as a sign in LaTeX.
+    Cross,
     Slash,
     Caret,
     LParen,
@@ -45,7 +48,7 @@ fn describe(t: &Tok) -> String {
         Tok::Func(f) => f.name().to_owned(),
         Tok::Plus => "+".into(),
         Tok::Minus => "−".into(),
-        Tok::Star => "×".into(),
+        Tok::Star | Tok::Cross => "×".into(),
         Tok::Slash => "/".into(),
         Tok::Caret => "^".into(),
         Tok::LParen => "(".into(),
@@ -152,7 +155,8 @@ fn command_token(name: &str) -> Result<Option<Tok>, MathError> {
     Ok(Some(match name {
         "frac" | "dfrac" | "tfrac" => Tok::Frac,
         "sqrt" => Tok::Sqrt,
-        "cdot" | "times" | "ast" => Tok::Star,
+        "times" => Tok::Cross,
+        "cdot" | "ast" => Tok::Star,
         "div" => Tok::Slash,
         "pi" => Tok::Ident("pi".into()),
         "vert" | "lvert" | "rvert" | "mid" => Tok::Bar,
@@ -251,6 +255,25 @@ fn subscript_digit(c: char) -> Option<char> {
     }
 }
 
+/// Whether the `x` at `i` stands alone between spaces, after an operand and
+/// before one: then it is the times sign, not the variable (#171).
+fn spaced_cross(chars: &[char], i: usize, before: Option<&Tok>) -> bool {
+    let spaced = |c: Option<&char>| c.is_some_and(|c| c.is_whitespace());
+    if i == 0 || !spaced(chars.get(i - 1)) || !spaced(chars.get(i + 1)) {
+        return false;
+    }
+    let after_operand = matches!(
+        before,
+        Some(
+            Tok::Num(_) | Tok::Ident(_) | Tok::Name(_) | Tok::RParen | Tok::RBrace | Tok::RBracket
+        )
+    );
+    let next = chars[i + 1..].iter().find(|c| !c.is_whitespace());
+    let before_operand = next
+        .is_some_and(|c| c.is_alphanumeric() || matches!(c, '(' | '[' | '{' | '\\' | '√' | '.'));
+    after_operand && before_operand
+}
+
 fn tokenize(src: &str, decimal_comma: bool, known: &Known) -> Result<Vec<Tok>, MathError> {
     let chars: Vec<char> = src.chars().collect();
     let mut out: Vec<Tok> = Vec::new();
@@ -303,6 +326,12 @@ fn tokenize(src: &str, decimal_comma: bool, known: &Known) -> Result<Vec<Tok>, M
             out.push(Tok::LParen);
             out.extend(tokenize(&text, false, &Known::default())?);
             out.push(Tok::RParen);
+            continue;
+        }
+        // A handwritten times sign read as the letter: `a x b`, `3 x 4`.
+        if c == 'x' && spaced_cross(&chars, i, out.last()) {
+            out.push(Tok::Cross);
+            i += 1;
             continue;
         }
         if c == '\\' {
@@ -426,7 +455,8 @@ fn tokenize(src: &str, decimal_comma: bool, known: &Known) -> Result<Vec<Tok>, M
         let t = match c {
             '+' => Tok::Plus,
             '-' | '−' | '–' | '—' => Tok::Minus,
-            '*' | '×' | '·' | '⋅' | '∙' | '✕' => Tok::Star,
+            '×' | '✕' => Tok::Cross,
+            '*' | '·' | '⋅' | '∙' => Tok::Star,
             '/' | '÷' | '∕' => Tok::Slash,
             '^' => Tok::Caret,
             '(' => Tok::LParen,
@@ -554,6 +584,9 @@ impl Parser {
             if self.eat(&Tok::Star) {
                 let right = self.unary()?;
                 left = Expr::bin(Expr::Mul, left, right);
+            } else if self.eat(&Tok::Cross) {
+                let right = self.unary()?;
+                left = Expr::bin(Expr::Times, left, right);
             } else if self.eat(&Tok::Slash) {
                 let right = self.unary()?;
                 left = Expr::bin(Expr::Div, left, right);
