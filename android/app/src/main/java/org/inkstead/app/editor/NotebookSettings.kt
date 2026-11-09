@@ -72,6 +72,7 @@ fun NotebookSettingsDialog(
     val ink = LocalInkColors.current
     val defaults = controller.pageDefaults()
     var direction by remember { mutableStateOf(controller.state.direction) }
+    var flow by remember { mutableStateOf(controller.state.flowDirection) }
     var liveMath by remember { mutableStateOf(controller.liveMathMode() == LiveMathMode.Notebook) }
     InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -153,6 +154,19 @@ fun NotebookSettingsDialog(
                             direction = controller.state.direction
                         }
                         Text(stringResource(R.string.reading_direction_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                    }
+                    // Page flow (PAG-09, #199): per notebook, synced.
+                    Group(R.string.page_flow) {
+                        Chips(
+                            items = FlowDirection.entries.map { it.stored },
+                            selected = flow.stored,
+                            label = { stringResource(if (it == FlowDirection.Horizontal.stored) R.string.page_flow_horizontal else R.string.page_flow_vertical) },
+                            tag = { "pageFlow-$it" },
+                        ) { stored ->
+                            controller.setFlowDirection(FlowDirection.entries.first { it.stored == stored })
+                            flow = controller.state.flowDirection
+                        }
+                        Text(stringResource(R.string.page_flow_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                     }
                     if (hasLiveMath) {
                         Group(R.string.live_math_group) {

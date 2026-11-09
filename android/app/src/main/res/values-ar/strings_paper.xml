@@ -37,4 +37,9 @@
     <string name="outline_in_handwriting">في خط يدك</string>
     <string name="outline_found_hint">عناوين وُجدت في خط يدك. اضغط على أحدها للانتقال إليه.</string>
     <string name="outline_found_row">%1$s، صفحة %2$d</string>
+    <string name="page_flow">تتابع الصفحات</string>
+    <string name="page_flow_vertical">عمودي</string>
+    <string name="page_flow_horizontal">أفقي</string>
+    <string name="page_flow_hint">عمودي: الصفحات تحت بعضها. أفقي: صفحة واحدة في كل مرة مثل الكتاب؛ اسحب جانبًا لقلب الصفحة.</string>
+    <string name="page_flow_number">%1$d / %2$d</string>
 </resources>

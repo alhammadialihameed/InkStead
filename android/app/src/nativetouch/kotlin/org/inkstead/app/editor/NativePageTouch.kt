@@ -2,7 +2,14 @@
 
 package org.inkstead.app.editor
 
+import org.inkstead.app.core.NativeNotebook
+import org.inkstead.app.ink.InkNotebookHandle
+import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ui.PalmSize
+import org.inkstead.core.PageFlowDirection
+import org.inkstead.core.PageFlowLayout
+import org.inkstead.core.PageFlowSize
+import org.inkstead.core.pageFlowGap
 import org.inkstead.core.TouchHoldToShape
 import org.inkstead.core.TouchMeaning as FfiMeaning
 import org.inkstead.core.TouchModel
@@ -28,6 +35,41 @@ object NativePageTouch : PageTouchFactory {
             PalmSize.Large -> TouchPalmSize.LARGE
         },
     )
+
+    override fun pageFlow(sizes: List<Pair<Float, Float>>, row: Boolean, rightToLeft: Boolean): NotebookPageFlow {
+        val ffi = sizes.map { (w, h) -> PageFlowSize(w.toDouble(), h.toDouble()) }
+        return Flow(if (row) PageFlowLayout.row(ffi, pageFlowGap(), rightToLeft) else PageFlowLayout(ffi, pageFlowGap()), row)
+    }
+
+    override fun flowDirection(notebook: InkNotebookHandle): FlowDirection? =
+        (notebook as? NativeNotebook)?.nb?.pageFlow()?.let { if (it == PageFlowDirection.HORIZONTAL) FlowDirection.Horizontal else FlowDirection.Vertical }
+
+    override fun setFlowDirection(notebook: InkNotebookHandle, direction: FlowDirection): Boolean {
+        val nb = (notebook as? NativeNotebook)?.nb ?: return false
+        nb.setPageFlow(if (direction == FlowDirection.Horizontal) PageFlowDirection.HORIZONTAL else PageFlowDirection.VERTICAL)
+        return true
+    }
+
+    private class Flow(private val layout: PageFlowLayout, override val isRow: Boolean) : NotebookPageFlow {
+        override val slots: List<InkRect> = layout.slots().map { InkRect(it.x.toFloat(), it.y.toFloat(), it.width.toFloat(), it.height.toFloat()) }
+        override val width: Float = layout.width().toFloat()
+        override val height: Float = layout.height().toFloat()
+
+        override fun pageAt(start: Float, length: Float): Int = layout.pageAt(start.toDouble(), length.toDouble()).toInt()
+
+        override fun near(start: Float, length: Float, margin: Float): IntRange {
+            val r = layout.near(start.toDouble(), length.toDouble(), margin.toDouble())
+            return r.start.toInt() until maxOf(r.start, r.end).toInt()
+        }
+
+        override fun rest(page: Int, start: Float, length: Float): Float =
+            layout.rest(page.coerceAtLeast(0).toUInt(), start.toDouble(), length.toDouble()).toFloat()
+
+        override fun settle(from: Int, start: Float, projected: Float, length: Float, speed: Float): Pair<Int, Float> {
+            val r = layout.settle(from.coerceAtLeast(0).toUInt(), start.toDouble(), projected.toDouble(), length.toDouble(), speed.toDouble())
+            return r.page.toInt() to r.start.toFloat()
+        }
+    }
 
     private class Model(private val model: TouchModel) : PageTouchModel {
         override fun setRules(rules: PageTouchRules) = model.setRules(

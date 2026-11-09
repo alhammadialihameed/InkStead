@@ -115,12 +115,21 @@ interface PageTouchFactory {
 
     /** Touches at least this wide (major radius, dp) are a palm. */
     fun palmRadius(size: org.inkstead.app.ui.PalmSize): Float
+
+    /** The page flow's layout for pages of these sizes (pt). */
+    fun pageFlow(sizes: List<Pair<Float, Float>>, row: Boolean, rightToLeft: Boolean): NotebookPageFlow
+
+    /** The notebook's page flow; null when this notebook is not the core's. */
+    fun flowDirection(notebook: org.inkstead.app.ink.InkNotebookHandle): FlowDirection?
+
+    /** Sets it; false when this notebook is not the core's. */
+    fun setFlowDirection(notebook: org.inkstead.app.ink.InkNotebookHandle, direction: FlowDirection): Boolean
 }
 
 object PageTouches {
     internal const val NATIVE_CLASS = "org.inkstead.app.editor.NativePageTouch"
 
-    private val factory: PageTouchFactory? by lazy { load() }
+    internal val factory: PageTouchFactory? by lazy { load() }
 
     fun newModel(): PageTouchModel = factory?.newModel() ?: StubPageTouchModel()
 

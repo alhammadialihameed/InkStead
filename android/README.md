@@ -179,8 +179,9 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   stroke, a flick glides on, a double tap switches between page width and the previous zoom,
   a scroll over 300 strokes moves the page without building it again, a long press on an
   empty spot offers a text box there that a finger tap then edits, and the bar switch lets one
-  finger draw.
-  `PageTouchTest` (JVM) checks the stub's touch rules.
+  finger draw. `PageFlowTest`: scrolling on opens the next page, the pen writes on the page below
+  and that page opens, and side by side a swipe turns the page both ways, also right to left.
+  `PageTouchTest` and `StubPageFlowTest` (JVM) check the stubs' touch and page flow rules.
 
 ## Input and rendering
 
@@ -202,6 +203,13 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   object it selects it, and on an empty spot a menu offers Paste, Text box, Image and Table there.
   Draw with finger has a switch in the bar on a tablet (#195). Hold to shape is Off, Short
   (0.5 s) or Long (1 s), and the core says when a resting stroke becomes a shape (#196).
+- Page flow (PAG-09, #198, #199), a notebook setting in Notebook settings: the core's layout
+  (`editor/PageFlow.kt`) puts the pages below each other or side by side (right to left in an
+  Arabic notebook). The pages around the open one show their saved picture (`FlowPictures`);
+  when a scroll comes to rest the page under the view's middle opens where it is, and the pen
+  landing on a picture opens that page and writes on it. Side by side the page fits the screen
+  and a swipe turns one page at a time, as the core's `settle` says. Whiteboards stay out of
+  the flow; the PDF reader and ink blocks keep one page.
 - A scroll or zoom gives the dry frame only a new transform (#202): the page's template, art
   and ink are recorded once in a `RenderNode` (`DryContent`) and drawn again for each frame. While
   fingers zoom, the recording is scaled; it is recorded again at the new zoom when the gesture

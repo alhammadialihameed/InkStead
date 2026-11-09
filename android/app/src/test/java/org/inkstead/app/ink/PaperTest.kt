@@ -99,6 +99,18 @@ class PaperTest {
     }
 
     @Test
+    fun thePageFlowIsANotebookSettingThatFollowsAnotherDevice() {
+        assertEquals(org.inkstead.app.editor.FlowDirection.Vertical, controller.state.flowDirection)
+        controller.setFlowDirection(org.inkstead.app.editor.FlowDirection.Horizontal)
+        assertEquals(org.inkstead.app.editor.FlowDirection.Horizontal, controller.state.flowDirection)
+        assertEquals(org.inkstead.app.editor.FlowDirection.Horizontal, nb.pageFlow)
+        // Another device turned it back.
+        nb.pageFlow = org.inkstead.app.editor.FlowDirection.Vertical
+        controller.remoteChanged()
+        assertEquals(org.inkstead.app.editor.FlowDirection.Vertical, controller.state.flowDirection)
+    }
+
+    @Test
     fun anEndlessPageGrowsUnderTheInkAndTrimsWhenLeft() {
         controller.addPage(PagePaper("lined", PagePaper.ENDLESS), AddPosition.AtEnd)
         assertEquals(PenDefaults.A4_HEIGHT, controller.state.currentPage.height)

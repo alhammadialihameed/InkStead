@@ -414,7 +414,7 @@ private class StubNote(private val library: StubLibrary, private val node: StubT
     }
 }
 
-internal class StubNotebook(override val id: String, title: String) : InkNotebookHandle {
+internal class StubNotebook(override val id: String, title: String) : InkNotebookHandle, org.inkstead.app.editor.FlowSetting {
     @Volatile
     override var title: String = title
 
@@ -424,6 +424,10 @@ internal class StubNotebook(override val id: String, title: String) : InkNoteboo
     /** Paper options (Paper.kt): the paper for new pages, the direction, headings for tests. */
     internal var paperDefaults: PagePaper? = null
     internal var direction = "ltr"
+
+    /** The page flow (PAG-09, #199), a notebook setting. */
+    @Volatile
+    override var pageFlow = org.inkstead.app.editor.FlowDirection.Vertical
     internal var headings: List<HandwritingHeading> = emptyList()
 
     init {

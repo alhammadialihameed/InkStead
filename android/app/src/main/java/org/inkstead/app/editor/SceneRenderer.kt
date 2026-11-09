@@ -110,6 +110,8 @@ data class DrySnapshot(
     /** Playback with a replay mode (AUD-03); null draws the page as it is. */
     val replay: ReplayFrame? = null,
     val tapMarks: TapMarksFrame? = null,
+    /** The pages around this one in the page flow (PAG-09), as pictures. */
+    val flowPictures: List<FlowPicture> = emptyList(),
     val content: DryContent = DryContent(transform.scale),
 )
 
@@ -174,6 +176,7 @@ object SceneRenderer {
     private class Paints {
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        val bitmap = Paint(Paint.FILTER_BITMAP_FLAG)
         val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
@@ -203,6 +206,16 @@ object SceneRenderer {
             val step = org.inkstead.app.canvas.WhiteboardMath.dotSpacing(t.scale)
             CanvasPainter.drawBoardDots(canvas, t.toPageX(0f), t.toPageY(0f), t.toPageX(viewWidthOf(canvas)), t.toPageY(viewHeightOf(canvas)), step, 1.2f / t.scale, s.colors.templateLine)
         } else {
+            // The pages around this one (PAG-09): their pictures, or their paper until drawn.
+            for (pic in s.flowPictures) {
+                val r = RectF(pic.rect.x, pic.rect.y, pic.rect.right, pic.rect.bottom)
+                p.fill.color = pic.paper
+                canvas.drawRect(r, p.fill)
+                pic.bitmap?.let { canvas.drawBitmap(it, null, r, p.bitmap) }
+                p.line.color = s.colors.pageEdge
+                p.line.strokeWidth = 1f / s.transform.scale
+                canvas.drawRect(r, p.line)
+            }
             p.fill.color = s.colors.page
             canvas.drawRect(0f, 0f, s.pageWidth, s.pageHeight, p.fill)
             p.line.color = s.colors.pageEdge
