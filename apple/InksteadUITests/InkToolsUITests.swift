@@ -57,14 +57,48 @@ final class InkToolsUITests: XCTestCase {
         XCTAssertEqual(strokes(canvas), before, "a fill is an object, not a stroke")
     }
 
+    /// The ⋯ menu (#174): a short top level that fits without scrolling,
+    /// native menu rows, and one submenu each for the page, the notebook and
+    /// study.
+    @MainActor
+    func testTheMoreMenuFitsAndGroupsItsItems() throws {
+        let app = try openNotebook()
+        app.buttons["editor.more"].firstMatch.tap()
+        let top = ["editor.find", "editor.addPage", "editor.bookmark", "editor.exportPDF",
+                   "editor.more.page", "editor.more.notebook", "editor.more.study", "editor.deletePage"]
+        XCTAssertTrue(app.buttons[top[0]].firstMatch.waitForExistence(timeout: 5), "the menu did not open")
+        let window = app.windows.firstMatch.frame
+        for id in top {
+            let item = app.buttons[id].firstMatch
+            XCTAssertTrue(item.exists, "\(id) is not on the top level")
+            XCTAssertTrue(window.contains(item.frame), "\(id) is outside the window: \(item.frame)")
+            XCTAssertTrue(item.isHittable, "\(id) needs scrolling")
+            // A native iPad menu row is 38 pt (44 pt on iPhone); the owner chose
+            // the system menu over a custom 44 pt one (#174).
+            XCTAssertGreaterThanOrEqual(item.frame.height, 37, "\(id) is \(item.frame.height) pt high")
+        }
+        // Items that moved into a submenu are not on the top level.
+        XCTAssertFalse(app.buttons["editor.liveMath"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["editor.studyTimer"].firstMatch.exists)
+        for (submenu, item) in [("editor.more.page", "editor.lockPage"), ("editor.more.notebook", "editor.more.info"),
+                                ("editor.more.study", "editor.studyTimer")] {
+            if !app.buttons[submenu].firstMatch.exists { app.buttons["editor.more"].firstMatch.tap() }
+            app.buttons[submenu].firstMatch.tap()
+            let inside = app.buttons[item].firstMatch
+            XCTAssertTrue(inside.waitForExistence(timeout: 5), "\(item) is not in \(submenu)")
+            XCTAssertGreaterThanOrEqual(inside.frame.height, 37, "\(item) is \(inside.frame.height) pt high")
+            app.buttons["editor.more"].firstMatch.tap()
+        }
+    }
+
     @MainActor
     func testThePageMenuHasTheLiveMathSwitch() throws {
         let app = try openNotebook()
         app.buttons["editor.more"].firstMatch.tap()
+        app.buttons["editor.more.page"].firstMatch.tap()
         let row = app.buttons["editor.liveMath"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), "no Live math in the page menu")
         XCTAssertTrue(row.label.hasSuffix("Off"), row.label)
-        XCTAssertTrue(app.buttons["editor.deletePage"].firstMatch.exists, "the page menu still holds Delete page")
         row.tap()
         let page = app.buttons["This page"].firstMatch
         XCTAssertTrue(page.waitForExistence(timeout: 5))
@@ -72,6 +106,7 @@ final class InkToolsUITests: XCTestCase {
         page.tap()
         // Reopen: the switch remembers the page.
         app.buttons["editor.more"].firstMatch.tap()
+        app.buttons["editor.more.page"].firstMatch.tap()
         let again = app.buttons["editor.liveMath"].firstMatch
         XCTAssertTrue(again.waitForExistence(timeout: 5))
         XCTAssertTrue(again.label.hasSuffix("This page"), again.label)

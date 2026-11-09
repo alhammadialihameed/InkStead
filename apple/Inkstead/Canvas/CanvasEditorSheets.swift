@@ -106,7 +106,9 @@ struct CanvasEditorSheets: ViewModifier {
     }
 }
 
-/// The page menu's M4 part: read mode, lock, links, export, planner.
+/// The canvas items of the editor's ⋯ menu, in its submenus (#174): what
+/// changes how this page reads or behaves (Page), study tools (Study) and,
+/// in a planner, the dates (top level).
 struct CanvasPageMenu: View {
     @Bindable var model: NotebookEditorModel
     let page: InkPageInfo
@@ -126,8 +128,7 @@ struct CanvasPageMenu: View {
             .accessibilityIdentifier("editor.lockPage")
         }
         if model.hasInkTools {
-            // Live math (AUD-21, flow 12 switch A2): Off, This page, Notebook,
-            // one row so the page menu keeps its length.
+            // Live math (AUD-21, flow 12 switch A2): Off, This page, Notebook.
             Menu {
                 Picker(selection: Binding(get: { model.liveMathMode }, set: { model.setLiveMathMode($0) })) {
                     Text(math: "Off").tag(LiveMathMode.off)
@@ -147,37 +148,56 @@ struct CanvasPageMenu: View {
             }
             .accessibilityIdentifier("editor.liveMath")
         }
-        Section {
-            Button(CanvasL10n.format("Linked from (%lld)", model.linkedFrom.count), systemImage: "link") {
-                model.canvasSheet = .linkedFrom
-            }
-            if page.isWhiteboard {
-                Button(CanvasL10n.tr("Fit content"), systemImage: "arrow.up.left.and.arrow.down.right") { model.fitContent() }
-            }
+        if page.isWhiteboard {
+            Button(CanvasL10n.tr("Fit content"), systemImage: "arrow.up.left.and.arrow.down.right") { model.fitContent() }
         }
-        // M7: cards from this page (LRN-06, LRN-07), the timer and focus.
-        Section {
-            Button(SL.tr("Start study timer"), systemImage: "timer") {
-                StudyTimer.shared.start("focus", subject: model.notebookPath)
-            }
-            .accessibilityIdentifier("editor.studyTimer")
-            Button(SL.tr("Focus mode"), systemImage: "scope") { FocusMode.shared.isActive = true }
-                .accessibilityIdentifier("editor.focus")
-            if model.library.study != nil, !model.isReadOnly {
-                // Also in the title bar on iPad; here for the phone.
-                Button(SL.tr("Lasso picks cards"), systemImage: "lasso") { model.toggleLassoCards() }
-                    .accessibilityAddTraits(model.lassoPicksCards ? .isSelected : [])
-            }
-            if model.tapeStrips > 0 {
-                Button(SL.tr("Make \(model.tapeStrips) occlusion cards from tape"), systemImage: "rectangle.dashed") {
-                    model.occlusionFromTape()
-                }
-                .accessibilityIdentifier("editor.tapeCards")
-            }
-            if !model.pageCardMarks.isEmpty {
-                Text(SL.tr("\(Set(model.pageCardMarks.map(\.block)).count) cards from this page"))
-            }
+    }
+}
+
+/// "Linked from" (PAG-11 backlinks to this page) in the Page submenu of the ⋯ menu.
+struct CanvasLinkedFromItem: View {
+    @Bindable var model: NotebookEditorModel
+
+    var body: some View {
+        Button(CanvasL10n.format("Linked from (%lld)", model.linkedFrom.count), systemImage: "link") {
+            model.canvasSheet = .linkedFrom
         }
+    }
+}
+
+/// The Study submenu of the ⋯ menu (M7: LRN-06, LRN-07, the timer and focus).
+struct CanvasStudyMenu: View {
+    @Bindable var model: NotebookEditorModel
+
+    var body: some View {
+        Button(SL.tr("Start study timer"), systemImage: "timer") {
+            StudyTimer.shared.start("focus", subject: model.notebookPath)
+        }
+        .accessibilityIdentifier("editor.studyTimer")
+        Button(SL.tr("Focus mode"), systemImage: "scope") { FocusMode.shared.isActive = true }
+            .accessibilityIdentifier("editor.focus")
+        if model.library.study != nil, !model.isReadOnly {
+            // Also in the title bar on iPad; here for the phone.
+            Button(SL.tr("Lasso picks cards"), systemImage: "lasso") { model.toggleLassoCards() }
+                .accessibilityAddTraits(model.lassoPicksCards ? .isSelected : [])
+        }
+        if model.tapeStrips > 0 {
+            Button(SL.tr("Make \(model.tapeStrips) occlusion cards from tape"), systemImage: "rectangle.dashed") {
+                model.occlusionFromTape()
+            }
+            .accessibilityIdentifier("editor.tapeCards")
+        }
+        if !model.pageCardMarks.isEmpty {
+            Text(SL.tr("\(Set(model.pageCardMarks.map(\.block)).count) cards from this page"))
+        }
+    }
+}
+
+/// A planner's dates, at the top of the ⋯ menu.
+struct CanvasPlannerItems: View {
+    @Bindable var model: NotebookEditorModel
+
+    var body: some View {
         if model.isPlanner {
             Section {
                 Button(CanvasL10n.tr("Today"), systemImage: "calendar") { model.goToToday() }

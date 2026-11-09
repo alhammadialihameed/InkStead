@@ -127,6 +127,7 @@ Settings (separate screen or window)
    - Pen-based editors share one floating pen tray: ballpoint, fountain pen, pencil, highlighter, eraser, lasso, one editor-specific slot (ruler in notebooks, excerpt pen in PDFs), your colors and the color wheel. Players and other bars never shrink the tray; an audio player sits under the title bar.
    - Every selection menu (lasso, text, transcript) offers "Make flashcard", which opens the card maker (LRN in 06).
 2. Tap the title to rename. The title bar also shows this file's sync status when something is wrong.
+   More (⋯) in a notebook fits without scrolling (#174): Find in notebook, Add page, Bookmark page, Export as PDF and (on narrow screens) Share on top; then the submenus Page (duplicate, paper, whiteboard page, read mode, lock, live math, fit content, linked from), Notebook (info, settings, version history, lock now), Study (timer, focus mode, lasso picks cards, cards from tape) and Audio and AI (record, recordings and transcript on narrow screens; summarize, ask); Delete page last. It is the system menu, so its rows follow the platform (38 pt on iPad, 44 pt on phones).
 3. Inspector tabs per editor:
    - Handwriting: pages (thumbnails), layers, bookmarks, audio recordings.
    - Markdown: outline (headings), backlinks, outgoing links, properties (YAML), tags.

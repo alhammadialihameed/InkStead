@@ -827,82 +827,114 @@ private struct EditorTitleBar: View {
             .padding(.horizontal, Tokens.Spacing.s1)
     }
 
+    /// The ⋯ menu (#174, concept A): the five everyday actions on top, then
+    /// one submenu each for the page, the notebook, study, and audio and AI,
+    /// and Delete page last, so it fits without scrolling on an 11" iPad.
     private var moreMenu: some View {
         Menu {
-            // The prototype's first part (flow 2, Writing): info, find and export.
             Section {
-                Button("Notebook info", systemImage: "info.circle") { showsInfo = true }
-                    .accessibilityIdentifier("editor.more.info")
                 if model.canFindInNotebook {
                     Button("Find in notebook", systemImage: "magnifyingglass") {
                         withInkAnimation(Tokens.Motion.bar) { model.openFind() }
                     }
                     .accessibilityIdentifier("editor.find")
                 }
+                Button("Add page", systemImage: "plus", action: onAddPage)
+                    .accessibilityIdentifier("editor.addPage")
+                if let page = model.currentPage {
+                    Button(page.bookmarked ? LocalizedStringKey("Remove bookmark") : LocalizedStringKey("Bookmark page"),
+                           systemImage: page.bookmarked ? "bookmark.slash" : "bookmark") { model.toggleBookmark(page.id) }
+                        .accessibilityIdentifier("editor.bookmark")
+                }
                 if model.hasCanvas {
                     Button(CanvasL10n.tr("Export as PDF"), systemImage: "square.and.arrow.up") {
                         model.canvasSheet = .export
                     }
                     .accessibilityIdentifier("editor.exportPDF")
-                    if model.hasPaperOptions {
-                        Button("Notebook settings", systemImage: "gearshape", action: onNotebookSettings)
-                            .accessibilityIdentifier("editor.more.settings")
-                    }
                     if isCompact || narrow {
                         Button("Share", systemImage: "square.and.arrow.up.on.square", action: onShare)
                             .accessibilityIdentifier("editor.share")
                     }
                 }
             }
-            if isCompact, model.hasAudio {
-                if !recorder.isRecording(in: model.notebookID) {
-                    Button(AudioL10n.tr("Record"), systemImage: "mic") { Task { await model.startRecording() } }
-                        .accessibilityIdentifier("editor.record")
-                }
-                Button(AudioL10n.tr(model.audio.panelOpen ? "Hide player" : "Recordings"), systemImage: "waveform", action: model.toggleAudioPanel)
-                    .accessibilityIdentifier("editor.audio")
-                if model.speechLibrary != nil {
-                    Button(SpeechL10n.tr("Transcript"), systemImage: "text.quote", action: model.toggleTranscript)
-                        .accessibilityIdentifier("editor.transcript")
-                }
-                Divider()
-            }
-            if aiService?.isOn == true {
-                Button(AIL10n.tr("Summarize"), systemImage: "sparkles", action: onSummarize)
-                    .accessibilityIdentifier("editor.summarize")
-                Button(AIL10n.tr("Ask about this notebook"), systemImage: "questionmark.bubble", action: onAsk)
-                    .accessibilityIdentifier("editor.ask")
-                Divider()
-            }
-            if let page = model.currentPage {
-                Button(page.bookmarked ? LocalizedStringKey("Remove bookmark") : LocalizedStringKey("Bookmark page"),
-                       systemImage: page.bookmarked ? "bookmark.slash" : "bookmark") { model.toggleBookmark(page.id) }
-                    .accessibilityIdentifier("editor.bookmark")
-            }
-            Button("Add page", systemImage: "plus", action: onAddPage)
-                .accessibilityIdentifier("editor.addPage")
             if model.hasCanvas {
-                Button(CanvasL10n.tr("Add whiteboard page"), systemImage: "square.dashed") { model.addWhiteboardPage() }
+                CanvasPlannerItems(model: model)
             }
-            if let onLockNow {
-                Button(EL.tr("Lock now"), systemImage: "lock.shield", action: onLockNow)
-                    .accessibilityIdentifier("editor.lockNow")
-            }
-            if model.hasHistory {
-                Button(action: onHistory) {
-                    Label { Text(history: "Version history") } icon: { Image(systemName: "clock.arrow.circlepath") }
+            Section {
+                if let page = model.currentPage {
+                    Menu {
+                        Button("Duplicate page", systemImage: "plus.square.on.square") { model.duplicatePage(page.id) }
+                        Button("Change paper", systemImage: "doc.richtext", action: onChangePaper)
+                        if model.hasCanvas {
+                            Button(CanvasL10n.tr("Add whiteboard page"), systemImage: "square.dashed") { model.addWhiteboardPage() }
+                            CanvasPageMenu(model: model, page: page)
+                            CanvasLinkedFromItem(model: model)
+                        }
+                    } label: {
+                        Label("Page", systemImage: "doc")
+                    }
+                    .accessibilityIdentifier("editor.more.page")
                 }
-                .accessibilityIdentifier("editor.history")
+                Menu {
+                    Button("Notebook info", systemImage: "info.circle") { showsInfo = true }
+                        .accessibilityIdentifier("editor.more.info")
+                    if model.hasCanvas, model.hasPaperOptions {
+                        Button("Notebook settings", systemImage: "gearshape", action: onNotebookSettings)
+                            .accessibilityIdentifier("editor.more.settings")
+                    }
+                    if model.hasHistory {
+                        Button(action: onHistory) {
+                            Label { Text(history: "Version history") } icon: { Image(systemName: "clock.arrow.circlepath") }
+                        }
+                        .accessibilityIdentifier("editor.history")
+                    }
+                    if let onLockNow {
+                        Button(EL.tr("Lock now"), systemImage: "lock.shield", action: onLockNow)
+                            .accessibilityIdentifier("editor.lockNow")
+                    }
+                } label: {
+                    Label("Notebook", systemImage: "book.closed")
+                }
+                .accessibilityIdentifier("editor.more.notebook")
+                if model.hasCanvas {
+                    Menu {
+                        CanvasStudyMenu(model: model)
+                    } label: {
+                        Label("Study", systemImage: "rectangle.on.rectangle")
+                    }
+                    .accessibilityIdentifier("editor.more.study")
+                }
+                if (isCompact && model.hasAudio) || aiService?.isOn == true {
+                    Menu {
+                        if isCompact, model.hasAudio {
+                            if !recorder.isRecording(in: model.notebookID) {
+                                Button(AudioL10n.tr("Record"), systemImage: "mic") { Task { await model.startRecording() } }
+                                    .accessibilityIdentifier("editor.record")
+                            }
+                            Button(AudioL10n.tr(model.audio.panelOpen ? "Hide player" : "Recordings"), systemImage: "waveform", action: model.toggleAudioPanel)
+                                .accessibilityIdentifier("editor.audio")
+                            if model.speechLibrary != nil {
+                                Button(SpeechL10n.tr("Transcript"), systemImage: "text.quote", action: model.toggleTranscript)
+                                    .accessibilityIdentifier("editor.transcript")
+                            }
+                        }
+                        if aiService?.isOn == true {
+                            Button(AIL10n.tr("Summarize"), systemImage: "sparkles", action: onSummarize)
+                                .accessibilityIdentifier("editor.summarize")
+                            Button(AIL10n.tr("Ask about this notebook"), systemImage: "questionmark.bubble", action: onAsk)
+                                .accessibilityIdentifier("editor.ask")
+                        }
+                    } label: {
+                        Label("Audio and AI", systemImage: "waveform")
+                    }
+                    .accessibilityIdentifier("editor.more.audio")
+                }
             }
             if let page = model.currentPage {
-                Button("Duplicate page", systemImage: "plus.square.on.square") { model.duplicatePage(page.id) }
-                Button("Change paper", systemImage: "doc.richtext", action: onChangePaper)
-                if model.hasCanvas {
-                    CanvasPageMenu(model: model, page: page)
+                Section {
+                    Button("Delete page", systemImage: "trash", role: .destructive) { model.deletePage(page.id) }
+                        .accessibilityIdentifier("editor.deletePage")
                 }
-                Divider()
-                Button("Delete page", systemImage: "trash", role: .destructive) { model.deletePage(page.id) }
-                    .accessibilityIdentifier("editor.deletePage")
             }
         } label: {
             InkIconView(icon: .more, size: 20)

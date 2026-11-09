@@ -481,6 +481,8 @@ Devices:
   screen
 - [ ] Live math with a real pen (#172): "12 + 30 =" shows 42; "2x2=" and, in Dutch, "2·2=" show 4; two sums written
   side by side on one line each get their answer; a sum written over other ink (not fixed, see #172)
+- [ ] The note menu (⋯) on the owner's iPad and an iPhone (#174): every item and submenu does what it says, the menu
+  fits without scrolling in portrait and landscape, and on iPad it leaves the whiteboard overview free
 - [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
   the card's process), and a hypium UI test of safe mode there
 - [ ] The pressure curve with a real pen, and dragging an image out of a note and the lasso between two sides with a
