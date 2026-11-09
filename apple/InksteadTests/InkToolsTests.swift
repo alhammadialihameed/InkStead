@@ -74,6 +74,47 @@ final class InkToolsTests: XCTestCase {
         XCTAssertEqual(touch(10, .pen, .up, 300, 10040), .objectTap)
     }
 
+    /// Hold to shape (#196), the same with the core and the stub.
+    func testADrawingStrokeThatRestsBecomesAShapeAndAScrollNever() {
+        let model = PageTouches.makeModel()
+        var rules = PageTouchRules()
+        rules.holdToShape = .long
+        model.setRules(rules)
+        func touch(_ id: UInt64, _ pointer: PageTouchPointer, _ phase: PageTouchPhase, _ x: CGFloat, _ t: Double) {
+            _ = model.touch(id: id, pointer: pointer, phase: phase, at: CGPoint(x: x, y: 300),
+                            radius: pointer == .finger ? 12 : nil, timeMS: t, onObject: false)
+        }
+        touch(1, .pen, .down, 100, 0)
+        XCTAssertEqual(model.shapeHoldIn(atMS: 10), 1000, "a stroke that went nowhere waits")
+        touch(1, .pen, .move, 200, 100)
+        touch(1, .pen, .move, 201, 200)
+        XCTAssertEqual(model.shapeHoldIn(atMS: 600), 500)
+        XCTAssertEqual(model.shapeHoldIn(atMS: 1100), 0)
+        touch(1, .pen, .up, 201, 1200)
+        XCTAssertNil(model.shapeHoldIn(atMS: 1300))
+        // A scroll that pauses never becomes a shape.
+        touch(2, .finger, .down, 300, 5000)
+        touch(2, .finger, .move, 400, 5100)
+        XCTAssertNil(model.shapeHoldIn(atMS: 9000))
+        touch(2, .finger, .up, 400, 9100)
+        // Off.
+        rules.holdToShape = .off
+        model.setRules(rules)
+        touch(3, .pen, .down, 100, 20000)
+        touch(3, .pen, .move, 200, 20100)
+        XCTAssertNil(model.shapeHoldIn(atMS: 30000))
+    }
+
+    func testHoldToShapeKeepsAnOldSwitchedOffSetting() {
+        let defaults = UserDefaults(suiteName: "hold-\(UUID().uuidString)")!
+        XCTAssertEqual(CanvasSettings(defaults: defaults).holdToShape, .short)
+        defaults.set(false, forKey: "canvas.holdForShape")
+        XCTAssertEqual(CanvasSettings(defaults: defaults).holdToShape, .off)
+        let settings = CanvasSettings(defaults: defaults)
+        settings.holdToShape = .long
+        XCTAssertEqual(CanvasSettings(defaults: defaults).holdToShape, .long)
+    }
+
     /// Long press (#194), the same with the core and the stub.
     func testAStillFingerBecomesALongPress() {
         let model = PageTouches.makeModel()

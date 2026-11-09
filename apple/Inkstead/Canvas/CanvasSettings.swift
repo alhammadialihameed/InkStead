@@ -26,8 +26,9 @@ final class CanvasSettings {
         func double(_ key: String, _ fallback: Double) -> Double {
             defaults.object(forKey: key) == nil ? fallback : defaults.double(forKey: key)
         }
-        holdForShape = bool("canvas.holdForShape", true)
-        shapeDelayMs = Int(double("canvas.shapeDelayMs", 400))
+        // Hold to shape was a switch with a delay before (#196): off stays off.
+        holdToShape = HoldToShape(rawValue: string("canvas.holdToShape", ""))
+            ?? (bool("canvas.holdForShape", true) ? .short : .off)
         snapAngles = bool("canvas.snapAngles", true)
         scribbleToErase = bool("canvas.scribbleToErase", true)
         lassoRectangle = string("canvas.lassoMode", "freeform") == "rectangle"
@@ -79,9 +80,9 @@ final class CanvasSettings {
 
     // MARK: Shapes and lasso (PEN-13, PEN-18)
 
-    var holdForShape: Bool { didSet { defaults.set(holdForShape, forKey: "canvas.holdForShape") } }
-    /// 300, 400 or 600 ms.
-    var shapeDelayMs: Int { didSet { defaults.set(Double(shapeDelayMs), forKey: "canvas.shapeDelayMs") } }
+    /// How long a drawing stroke rests at its end before it becomes a shape
+    /// (PEN-18, #196); the core's touch model times it.
+    var holdToShape: HoldToShape { didSet { defaults.set(holdToShape.rawValue, forKey: "canvas.holdToShape") } }
     var snapAngles: Bool { didSet { defaults.set(snapAngles, forKey: "canvas.snapAngles") } }
     var scribbleToErase: Bool { didSet { defaults.set(scribbleToErase, forKey: "canvas.scribbleToErase") } }
     var lassoRectangle: Bool { didSet { defaults.set(lassoRectangle ? "rectangle" : "freeform", forKey: "canvas.lassoMode") } }
@@ -331,14 +332,12 @@ struct CanvasSettingsView: View {
                 SettingsSectionHeader(Text(verbatim: L10n.tr("Check your pen")))
             }
             Section {
-                toggle("Hold for shape", $settings.holdForShape)
-                Picker(selection: $settings.shapeDelayMs) {
-                    Text(verbatim: "300 ms").tag(300)
-                    Text(verbatim: "400 ms").tag(400)
-                    Text(verbatim: "600 ms").tag(600)
+                Picker(selection: $settings.holdToShape) {
+                    ForEach(HoldToShape.allCases) { Text(verbatim: $0.title).tag($0) }
                 } label: {
-                    Text(canvas: "Hold delay")
+                    Text(canvas: "Hold to shape")
                 }
+                .accessibilityIdentifier("settings.holdToShape")
                 toggle("Snap to angles", $settings.snapAngles)
                 toggle("Scribble to erase", $settings.scribbleToErase)
             } header: {

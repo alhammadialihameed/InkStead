@@ -24,6 +24,32 @@ pub const PEN_TAP_SLOP_PT: f64 = 4.0;
 /// A finger resting still this long (ms) is a long press.
 pub const LONG_PRESS_MS: f64 = 500.0;
 
+/// A drawing stroke whose end moves less than this (pt) is resting, for
+/// hold to shape.
+pub const HOLD_SLOP_PT: f64 = 3.0;
+
+/// Hold to shape (PEN-18): how long a drawing stroke must rest at its end
+/// to become a shape.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum HoldToShape {
+    Off,
+    /// Half a second.
+    #[default]
+    Short,
+    /// A second.
+    Long,
+}
+
+impl HoldToShape {
+    pub fn delay_ms(self) -> Option<f64> {
+        match self {
+            HoldToShape::Off => None,
+            HoldToShape::Short => Some(500.0),
+            HoldToShape::Long => Some(1000.0),
+        }
+    }
+}
+
 /// What touched the page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pointer {
@@ -140,6 +166,8 @@ pub struct TouchSettings {
     pub redo_tap: bool,
     /// Read mode: nothing draws, the pen scrolls like a finger (PAG-20).
     pub read_mode: bool,
+    /// How long a drawing stroke rests before it becomes a shape.
+    pub hold_to_shape: HoldToShape,
 }
 
 impl Default for TouchSettings {
@@ -150,6 +178,7 @@ impl Default for TouchSettings {
             undo_tap: true,
             redo_tap: true,
             read_mode: false,
+            hold_to_shape: HoldToShape::Short,
         }
     }
 }
@@ -170,6 +199,9 @@ struct DownTouch {
     /// Another finger was down at the same time: not a tap of its own (two
     /// fingers tapping is a gesture). Palms don't count, nor the pen.
     crowded: bool,
+    /// Where and when its end last moved more than [`HOLD_SLOP_PT`].
+    rest_at: P,
+    rest_ms: f64,
 }
 
 /// Follows the touches of one page and says what each one is.
@@ -231,6 +263,8 @@ impl TouchModel {
                     farthest: 0.0,
                     on_object: touch.on_object,
                     crowded,
+                    rest_at: touch.at,
+                    rest_ms: touch.t_ms,
                 });
                 meaning
             }
@@ -328,6 +362,10 @@ impl TouchModel {
         };
         let distance = (touch.at.0 - d.start.0).hypot(touch.at.1 - d.start.1);
         d.farthest = d.farthest.max(distance);
+        if (touch.at.0 - d.rest_at.0).hypot(touch.at.1 - d.rest_at.1) > HOLD_SLOP_PT {
+            d.rest_at = touch.at;
+            d.rest_ms = touch.t_ms;
+        }
         if distance > MOVE_LIMIT_PT {
             d.travelled = true;
         }
@@ -456,6 +494,23 @@ impl TouchModel {
                     Meaning::Palm | Meaning::HeldFinger | Meaning::LongPress
                 )
             })
+    }
+
+    /// Hold to shape (PEN-18): how long from `now_ms` until the drawing
+    /// stroke in progress has rested at its end long enough to become a
+    /// shape; zero when it has. `None` when nothing can: hold to shape is
+    /// off, or no drawing stroke is down (a scroll never becomes a shape).
+    /// A stroke that has not gone anywhere yet waits a whole delay more.
+    pub fn shape_hold_in(&self, now_ms: f64) -> Option<f64> {
+        let delay = self.settings.hold_to_shape.delay_ms()?;
+        let d = self
+            .down
+            .iter()
+            .find(|d| d.meaning == Meaning::DrawingStroke)?;
+        if !d.travelled {
+            return Some(delay);
+        }
+        Some((d.rest_ms + delay - now_ms).max(0.0))
     }
 
     /// Whether a finger has rested still long enough at `now_ms` to be a
@@ -1250,5 +1305,90 @@ mod tests {
             let meanings = play(&mut model, &[(1, FINGER, Down, 300.0, 300.0, contact, 0.0)]);
             assert_eq!(meanings[0] == Meaning::Palm, palm, "{size:?}");
         }
+    }
+
+    #[test]
+    fn a_drawing_stroke_that_rests_becomes_a_shape_after_the_hold_time() {
+        for (hold, delay) in [(HoldToShape::Short, 500.0), (HoldToShape::Long, 1000.0)] {
+            let mut model = TouchModel::new();
+            model.set_settings(TouchSettings {
+                hold_to_shape: hold,
+                ..TouchSettings::default()
+            });
+            play(
+                &mut model,
+                &[
+                    (1, PEN, Down, 100.0, 100.0, None, 0.0),
+                    (1, PEN, Move, 160.0, 120.0, None, 100.0),
+                    (1, PEN, Move, 200.0, 140.0, None, 200.0),
+                    // The end wobbles but rests.
+                    (1, PEN, Move, 201.0, 141.0, None, 300.0),
+                ],
+            );
+            assert_eq!(
+                model.shape_hold_in(250.0),
+                Some(200.0 + delay - 250.0),
+                "{hold:?}"
+            );
+            assert_eq!(
+                model.shape_hold_in(200.0 + delay - 1.0),
+                Some(1.0),
+                "{hold:?}"
+            );
+            assert_eq!(model.shape_hold_in(200.0 + delay), Some(0.0), "{hold:?}");
+            // Moving on starts the wait again.
+            play(&mut model, &[(1, PEN, Move, 260.0, 160.0, None, 2000.0)]);
+            assert_eq!(model.shape_hold_in(2000.0), Some(delay), "{hold:?}");
+        }
+    }
+
+    #[test]
+    fn hold_to_shape_off_and_a_resting_dot_make_no_shape() {
+        let mut model = TouchModel::new();
+        model.set_settings(TouchSettings {
+            hold_to_shape: HoldToShape::Off,
+            ..TouchSettings::default()
+        });
+        play(
+            &mut model,
+            &[
+                (1, PEN, Down, 100.0, 100.0, None, 0.0),
+                (1, PEN, Move, 200.0, 140.0, None, 100.0),
+            ],
+        );
+        assert_eq!(model.shape_hold_in(5000.0), None);
+        // A pen resting where it landed has drawn nothing to shape yet.
+        let mut model = TouchModel::new();
+        play(&mut model, &[(1, PEN, Down, 100.0, 100.0, None, 0.0)]);
+        assert_eq!(model.shape_hold_in(5000.0), Some(500.0));
+    }
+
+    #[test]
+    fn a_scroll_that_pauses_never_becomes_a_shape() {
+        let mut model = TouchModel::new();
+        play(
+            &mut model,
+            &[
+                (1, FINGER, Down, 300.0, 500.0, Some(12.0), 0.0),
+                (1, FINGER, Move, 300.0, 400.0, Some(12.0), 100.0),
+                // The finger pauses.
+                (1, FINGER, Move, 300.0, 399.0, Some(12.0), 1500.0),
+            ],
+        );
+        assert_eq!(model.shape_hold_in(3000.0), None);
+        // A drawing finger does become one.
+        let mut model = TouchModel::new();
+        model.set_settings(TouchSettings {
+            finger_drawing: true,
+            ..TouchSettings::default()
+        });
+        play(
+            &mut model,
+            &[
+                (1, FINGER, Down, 300.0, 500.0, Some(12.0), 0.0),
+                (1, FINGER, Move, 300.0, 400.0, Some(12.0), 100.0),
+            ],
+        );
+        assert_eq!(model.shape_hold_in(600.0), Some(0.0));
     }
 }

@@ -149,6 +149,19 @@ final class TouchInputUITests: XCTestCase {
         XCTAssertEqual(strokes(canvas), before + 1, "the drag drew")
     }
 
+    /// A one-finger scroll that pauses never becomes a shape (#196): no
+    /// stroke and no shape, however long it rests.
+    @MainActor
+    func testAScrollThatPausesNeverBecomesAShape() throws {
+        let (app, canvas) = try openNotebook()
+        let before = strokes(canvas)
+        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 400, thenHoldForDuration: 1.5)
+        XCTAssertEqual(strokes(canvas), before, "the scroll made a stroke or a shape")
+        XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "the scroll changed the page")
+    }
+
     /// The sample notebook, with finger drawing off. Portrait: the page fills
     /// the width and is taller than the view.
     @MainActor

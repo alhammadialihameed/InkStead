@@ -36,6 +36,30 @@ enum PageTapAction: Equatable {
     case nothing
 }
 
+/// Hold to shape (PEN-18): how long a drawing stroke rests at its end
+/// before it becomes a shape.
+enum HoldToShape: String, CaseIterable, Identifiable {
+    case off, short, long
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .off: CanvasL10n.tr("Off")
+        case .short: CanvasL10n.tr("Short (0.5 s)")
+        case .long: CanvasL10n.tr("Long (1 s)")
+        }
+    }
+
+    var delayMS: Double? {
+        switch self {
+        case .off: nil
+        case .short: 500
+        case .long: 1000
+        }
+    }
+}
+
 /// The settings the touch rules read.
 struct PageTouchRules: Equatable {
     var fingerDrawing = false
@@ -44,6 +68,7 @@ struct PageTouchRules: Equatable {
     var redoTap = true
     /// Read mode: nothing draws, the pen scrolls like a finger.
     var readMode = false
+    var holdToShape = HoldToShape.short
 }
 
 /// The touch model of one page. Positions and radius in pt, time in ms on
@@ -61,6 +86,10 @@ protocol PageTouchModel: AnyObject {
     /// Whether a finger has rested still long enough to be a long press; it
     /// becomes one and no longer scrolls, draws or taps.
     func longPress(atMS now: Double) -> Bool
+    /// Hold to shape: how long (ms) until the drawing stroke has rested
+    /// long enough to become a shape; zero when it has, nil when nothing can
+    /// (off, or no drawing stroke: a scroll never becomes a shape).
+    func shapeHoldIn(atMS now: Double) -> Double?
     /// What a tap with `fingers` fingers, `taps` times, from its first touch
     /// to its end does. It counts only without the pen, a palm or a held
     /// finger during it.
@@ -110,7 +139,7 @@ final class StubPageTouchModel: PageTouchModel {
     private var palmMS: Double?
     private let pageWidthTolerance: CGFloat = 0.02
     private var down: [(id: UInt64, pointer: PageTouchPointer, meaning: PageTouchMeaning, start: CGPoint, startMS: Double,
-                        travelled: Bool, farthest: CGFloat, onObject: Bool, crowded: Bool)] = []
+                        travelled: Bool, farthest: CGFloat, onObject: Bool, crowded: Bool, restAt: CGPoint, restMS: Double)] = []
     private var pen: UInt64?
     private var penUpMS: Double?
     private let guardMS: Double = 300
@@ -145,11 +174,15 @@ final class StubPageTouchModel: PageTouchModel {
                     crowded = true
                 }
             }
-            down.append((id, pointer, meaning, point, timeMS, false, 0, onObject, crowded))
+            down.append((id, pointer, meaning, point, timeMS, false, 0, onObject, crowded, point, timeMS))
         case .move:
             guard let index else { return .palm }
             let distance = hypot(point.x - down[index].start.x, point.y - down[index].start.y)
             down[index].farthest = max(down[index].farthest, distance)
+            if hypot(point.x - down[index].restAt.x, point.y - down[index].restAt.y) > 3 {
+                down[index].restAt = point
+                down[index].restMS = timeMS
+            }
             if distance > moveLimit {
                 down[index].travelled = true
             }
@@ -215,6 +248,12 @@ final class StubPageTouchModel: PageTouchModel {
 
     func scrollBlocked(atMS now: Double) -> Bool {
         pen != nil || justLifted(now) || down.contains { $0.meaning == .palm || $0.meaning == .heldFinger || $0.meaning == .longPress }
+    }
+
+    func shapeHoldIn(atMS now: Double) -> Double? {
+        guard let delay = rules.holdToShape.delayMS, let d = down.first(where: { $0.meaning == .drawingStroke }) else { return nil }
+        guard d.travelled else { return delay }
+        return max(0, d.restMS + delay - now)
     }
 
     func longPress(atMS now: Double) -> Bool {
