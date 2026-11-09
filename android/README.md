@@ -176,7 +176,8 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   the sidebar on the right in right-to-left) and `NotebookEditorTest` (a synthesized stylus stroke is added and undone, adding
   a grid page and the pages panel, the pen box). `TouchRulesTest` (#202, on a tablet emulator): a one-finger drag
   scrolls and draws nothing, a palm neither scrolls nor draws, a two-finger tap undoes the pen's
-  stroke, a flick glides on, and a double tap switches between page width and the previous zoom.
+  stroke, a flick glides on, a double tap switches between page width and the previous zoom,
+  and a scroll over 300 strokes moves the page without building it again.
   `PageTouchTest` (JVM) checks the stub's touch rules.
 
 ## Input and rendering
@@ -193,6 +194,10 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   after the pen are palms too, except one held finger while the pen writes (PEN-31). Until a pen
   has been used on the device, one finger writes (Automatic mode). A mouse draws; its wheel or a
   trackpad scrolls, with Ctrl it zooms, and only a primary click draws.
+- A scroll or zoom gives the dry frame only a new transform (#202): the page's template, art
+  and ink are recorded once in a `RenderNode` (`DryContent`) and drawn again for each frame. While
+  fingers zoom, the recording is scaled; it is recorded again at the new zoom when the gesture
+  ends. Erasing, dragging a selection and replay draw directly.
 - Wet ink is drawn with `CanvasFrontBufferedRenderer` (androidx.graphics) from the core's
   outline of the points so far plus a short predicted tail; on pen-up the stroke goes to the core
   and `commit()` moves it into the multi-buffered layer. If the front buffer cannot start, the
