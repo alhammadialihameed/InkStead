@@ -74,6 +74,21 @@ final class InkToolsTests: XCTestCase {
         XCTAssertEqual(touch(10, .pen, .up, 300, 10040), .objectTap)
     }
 
+    /// A click with a mouse or trackpad is the mouse, which draws (#197).
+    func testAPointerClickIsTheMouse() {
+        XCTAssertEqual(InkPageView.pointer(of: .indirectPointer), .mouse)
+        XCTAssertEqual(InkPageView.pointer(of: .pencil), .pen)
+        XCTAssertEqual(InkPageView.pointer(of: .direct), .finger)
+        let model = PageTouches.makeModel()
+        model.setRules(PageTouchRules())
+        XCTAssertEqual(model.touch(id: 1, pointer: .mouse, phase: .down, at: CGPoint(x: 100, y: 100), radius: nil, timeMS: 0, onObject: false), .drawingStroke)
+        XCTAssertFalse(model.scrollBlocked(atMS: 10), "a mouse never holds up a trackpad scroll")
+        var rules = PageTouchRules()
+        rules.readMode = true
+        model.setRules(rules)
+        XCTAssertEqual(model.touch(id: 2, pointer: .mouse, phase: .down, at: CGPoint(x: 100, y: 100), radius: nil, timeMS: 100, onObject: false), .scroll)
+    }
+
     /// Hold to shape (#196), the same with the core and the stub.
     func testADrawingStrokeThatRestsBecomesAShapeAndAScrollNever() {
         let model = PageTouches.makeModel()
