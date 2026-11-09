@@ -37,4 +37,9 @@
     <string name="outline_in_handwriting">In je handschrift</string>
     <string name="outline_found_hint">Koppen gevonden in je handschrift. Tik op een kop om erheen te gaan.</string>
     <string name="outline_found_row">%1$s, pagina %2$d</string>
+    <string name="page_flow">Paginaverloop</string>
+    <string name="page_flow_vertical">Verticaal</string>
+    <string name="page_flow_horizontal">Horizontaal</string>
+    <string name="page_flow_hint">Verticaal: pagina\'s onder elkaar. Horizontaal: één pagina tegelijk, zoals een boek; veeg opzij om de pagina om te slaan.</string>
+    <string name="page_flow_number">%1$d / %2$d</string>
 </resources>

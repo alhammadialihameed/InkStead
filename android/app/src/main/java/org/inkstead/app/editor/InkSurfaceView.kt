@@ -46,6 +46,7 @@ import org.inkstead.app.ink.EraserMode
 import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ink.InkPoint
 import org.inkstead.app.ink.InkRect
+import org.inkstead.app.ink.PageSummary
 import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.PenPressure
@@ -129,7 +130,10 @@ class InkSurfaceView(
 
     private var transform = ViewTransform(1f, 0f, 0f)
     private var fitScale = 1f
-    private var fittedFor: Pair<String, Int>? = null
+    /** The page, view width and page flow the view was last fitted for. */
+    private data class FitKey(val pageId: String, val width: Int, val row: Boolean?)
+
+    private var fittedFor: FitKey? = null
 
     // Rendering
     private var frontRenderer: CanvasFrontBufferedRenderer<WetFrame>? = null
@@ -297,6 +301,7 @@ class InkSurfaceView(
         stopFling()
         cancelPendingUndo()
         lastTap = null
+        flowKey = null
         modifierFinger = NO_POINTER
         fittedFor = null
         pathCache.clear()
@@ -385,6 +390,7 @@ class InkSurfaceView(
         canvasController?.removeListener(canvasListener)
         images?.shutdown()
         removeCallbacks(holdCheck)
+        removeCallbacks(wheelRest)
         removeCallbacks(longPressCheck)
         removeCallbacks(fingerHold)
         removeCallbacks(laserFrame)
@@ -733,7 +739,8 @@ class InkSurfaceView(
         val scene = c.scene
         val page = scene.summary ?: return
         if (width == 0 || height == 0) return
-        val fitKey = page.id to width
+        layOutFlow(c, page)
+        val fitKey = FitKey(page.id, width, flow?.isRow)
         val fixed = fixedTransform
         if (fixed != null) {
             transform = fixed()
@@ -741,12 +748,17 @@ class InkSurfaceView(
             fittedFor = fitKey
         } else if (fittedFor != fitKey) {
             fittedFor = fitKey
-            transform = if (page.isWhiteboard) {
-                WhiteboardMath.fitContent(scene.contentBounds(), width.toFloat(), height.toFloat(), 48f * density, density)
-            } else {
-                ViewTransform.fitWidth(width.toFloat(), page.width, SIDE_MARGIN_DP * density, TOP_MARGIN_DP * density)
+            val kept = keepTransformFor == page.id
+            keepTransformFor = null
+            val widthFit = ViewTransform.fitWidth(width.toFloat(), page.width, SIDE_MARGIN_DP * density, TOP_MARGIN_DP * density)
+            transform = when {
+                // Made live by the page flow: the page stays where it is on screen.
+                kept -> transform
+                page.isWhiteboard -> WhiteboardMath.fitContent(scene.contentBounds(), width.toFloat(), height.toFloat(), 48f * density, density)
+                flow?.isRow == true -> rowFit(page)
+                else -> widthFit
             }
-            fitScale = transform.scale
+            fitScale = if (page.isWhiteboard) transform.scale else widthFit.scale
         }
         gestures?.scale = transform.scale
         if (!force && builtVersion == scene.version && !inkChanging) return
@@ -776,6 +788,7 @@ class InkSurfaceView(
             canvas = canvasLayer(c),
             replay = replay,
             tapMarks = tapMarks,
+            flowPictures = flowPicturesNow(),
         )
         reportTransform()
         renderDry()
@@ -861,6 +874,9 @@ class InkSurfaceView(
             } else {
                 setTransform(transform.pan(-h * WHEEL_STEP_DP * density, v * WHEEL_STEP_DP * density))
             }
+            // When the wheel stops, the page flow rests (#198, #199).
+            removeCallbacks(wheelRest)
+            postDelayed(wheelRest, WHEEL_REST_MS)
             return true
         }
         return super.onGenericMotionEvent(e)
@@ -984,6 +1000,8 @@ class InkSurfaceView(
         }
         // An undo tap waiting for a possible double tap no longer counts (the core's rule).
         cancelPendingUndo()
+        stopFling()
+        activateFlowPageAt(e.getX(i), e.getY(i))
         // The held finger: one still held from the stroke before, or a finger resting as the pen lands.
         val restingFinger = when {
             modifierFinger != NO_POINTER -> modifierFinger
@@ -1029,6 +1047,7 @@ class InkSurfaceView(
             }
             draws && fingers.isEmpty() -> {
                 cancelPendingUndo()
+                activateFlowPageAt(e.getX(i), e.getY(i))
                 requestUnbufferedDispatch(e)
                 penDown(c, e, i, e.getToolType(i), isFinger = true)
             }
@@ -1738,6 +1757,239 @@ class InkSurfaceView(
         else -> b.x to b.y
     }
 
+    // Page flow (PAG-09, #198, #199)
+
+    /**
+     * Shows the notebook's pages around the live one, below it or beside it as the notebook's page
+     * flow says; the notebook editor turns this on (not the PDF reader or ink blocks).
+     */
+    var pageFlowEnabled = false
+        set(value) {
+            field = value
+            flowKey = null
+            rebuildDry(force = true)
+        }
+
+    /** The pages around the live one, as pictures; set with [pageFlowEnabled]. */
+    var flowPictureSource: FlowPictures? = null
+
+    /** The page the view is on while the page flow moves (its id), for the page number (PAG-09). */
+    var onFlowPage: ((String) -> Unit)? = null
+
+    private var flow: NotebookPageFlow? = null
+    private var flowPages: List<PageSummary> = emptyList()
+    private var flowKey: Any? = null
+
+    /** The live page's place in the flow (pt). */
+    private var liveSlot = InkRect(0f, 0f, 0f, 0f)
+
+    /** A page the flow made live: it keeps the view as it is instead of being fitted. */
+    private var keepTransformFor: String? = null
+
+    /** The page the view was on when the swipe began (the horizontal flow turns one page from it). */
+    private var flowSwipeFrom = -1
+
+    private fun layOutFlow(c: EditorController, page: PageSummary) {
+        val st = c.state
+        if (!pageFlowEnabled || page.isWhiteboard) {
+            flow = null
+            flowPages = emptyList()
+            flowKey = null
+            liveSlot = InkRect(0f, 0f, page.width, page.height)
+            return
+        }
+        // Whiteboards are not in the flow; the live page as it is now (an endless page grows).
+        val pages = st.pages.filter { !it.isWhiteboard }.map { if (it.id == page.id) page else it }
+        val key = Triple(pages.map { Triple(it.id, it.width, it.height) }, st.flowDirection, st.direction)
+        if (key != flowKey || flow == null) {
+            flowKey = key
+            flow = PageFlows.layout(pages.map { it.width to it.height }, st.flowDirection, st.direction == "rtl")
+        }
+        flowPages = pages
+        val k = flowPages.indexOfFirst { it.id == page.id }
+        liveSlot = flow?.slots?.getOrNull(k) ?: InkRect(0f, 0f, page.width, page.height)
+    }
+
+    /** The view in flow coordinates: `screen = flow * scale + offset`. */
+    private fun flowView(t: ViewTransform = transform): ViewTransform =
+        ViewTransform(t.scale, t.offsetX - liveSlot.x * t.scale, t.offsetY - liveSlot.y * t.scale)
+
+    /** The view along the flow: where it starts and how long it is, in pt. */
+    private fun alongFlow(f: NotebookPageFlow, t: ViewTransform = transform): Pair<Float, Float> {
+        val v = flowView(t)
+        return if (f.isRow) v.toPageX(0f) to width / v.scale else v.toPageY(0f) to height / v.scale
+    }
+
+    /** Side by side, the page fits the screen above the tool tray (PAG-09), centred, at the largest page's zoom. */
+    private fun rowFit(page: PageSummary): ViewTransform {
+        val w = flowPages.maxOfOrNull { it.width } ?: page.width
+        val h = flowPages.maxOfOrNull { it.height } ?: page.height
+        val top = TOP_MARGIN_DP * density
+        val bottom = BOTTOM_MARGIN_DP * density
+        val scale = ViewTransform.fitPage(width.toFloat(), height.toFloat(), w, h, SIDE_MARGIN_DP * density, top, bottom).scale
+        return ViewTransform(scale, (width - page.width * scale) / 2, top + (height - top - bottom - page.height * scale) / 2)
+    }
+
+    /** Keeps the view on the flow: below each other as a page is kept, side by side with room to centre the outer pages. */
+    private fun clampFlow(t: ViewTransform, f: NotebookPageFlow): ViewTransform {
+        val s = t.scale
+        val v = flowView(t)
+        val side = SIDE_MARGIN_DP * density
+        val top = TOP_MARGIN_DP * density
+        val bottom = BOTTOM_MARGIN_DP * density
+        val c = if (f.isRow) {
+            val narrowest = f.slots.minOfOrNull { it.width } ?: 0f
+            val room = maxOf(side, (width - narrowest * s) / 2)
+            val x = v.offsetX.coerceIn(minOf(room, width - f.width * s - room), room)
+            val h = f.height * s
+            val avail = height - top - bottom
+            val y = if (h <= avail) top + (avail - h) / 2 else v.offsetY.coerceIn(height - h - bottom, top)
+            ViewTransform(s, x, y)
+        } else {
+            v.clamp(width.toFloat(), height.toFloat(), f.width, f.height, side, top, bottom)
+        }
+        return ViewTransform(s, c.offsetX + liveSlot.x * s, c.offsetY + liveSlot.y * s)
+    }
+
+    /** The pages near the view, other than the live one, as pictures in the live page's coordinates. */
+    private fun flowPicturesNow(): List<FlowPicture> {
+        val f = flow ?: return emptyList()
+        val source = flowPictureSource ?: return emptyList()
+        val live = controller?.state?.currentPage?.id
+        val (start, length) = alongFlow(f)
+        return f.near(start, length, length / 2).mapNotNull { k ->
+            val page = flowPages.getOrNull(k) ?: return@mapNotNull null
+            if (page.id == live) return@mapNotNull null
+            val slot = f.slots[k]
+            val st = controller?.state
+            val look = colors.onPaper(st?.papers?.get(page.id)?.color.orEmpty())
+            val picture = source.get(page, st?.savedVersions?.get(page.id) ?: 0, look.page, look.templateLine, st?.direction == "rtl")
+            FlowPicture(InkRect(slot.x - liveSlot.x, slot.y - liveSlot.y, slot.width, slot.height), picture, look.page)
+        }
+    }
+
+    /** A picture arrived: the frame takes the pictures again, without building the page. */
+    fun refreshFlowPictures() {
+        val d = dry ?: return
+        dry = d.copy(flowPictures = flowPicturesNow())
+        renderDry()
+    }
+
+    /** The page under the view's middle. */
+    private fun flowPageAtView(): Int {
+        val f = flow ?: return -1
+        val (start, length) = alongFlow(f)
+        return f.pageAt(start, length)
+    }
+
+    /**
+     * A scroll came to rest: the page the view is on becomes live, where it is on screen (#198).
+     * Not while a finger, the pen or an animation is still moving.
+     */
+    private fun flowSettle() {
+        if (flow == null || fingers.isNotEmpty() || penPointerId != NO_POINTER || animation != null) return
+        activateFlowPage(flowPageAtView())
+    }
+
+    /** Makes page [k] of the flow live, keeping the view where it is; true when it is live now. */
+    private fun activateFlowPage(k: Int): Boolean {
+        val c = controller ?: return false
+        val f = flow ?: return false
+        val target = flowPages.getOrNull(k) ?: return false
+        if (target.id == c.state.currentPage.id) return true
+        val slot = f.slots[k]
+        val s = transform.scale
+        // The same flow point stays at the same place on screen.
+        transform = ViewTransform(s, transform.offsetX + (slot.x - liveSlot.x) * s, transform.offsetY + (slot.y - liveSlot.y) * s)
+        keepTransformFor = target.id
+        val index = c.state.pages.indexOfFirst { it.id == target.id }
+        c.goToPage(index)
+        if (c.state.currentPage.id != target.id) {
+            keepTransformFor = null
+            return false
+        }
+        return true
+    }
+
+    /** The pen (or a finger that draws) lands on a page around the live one: it becomes live first (#198). */
+    private fun activateFlowPageAt(sx: Float, sy: Float) {
+        val f = flow ?: return
+        val page = controller?.scene?.summary ?: return
+        val x = pageX(sx)
+        val y = pageY(sy)
+        if (x in 0f..page.width && y in 0f..page.height) return
+        val fx = x + liveSlot.x
+        val fy = y + liveSlot.y
+        val k = f.slots.indexOfFirst { fx >= it.x && fx <= it.right && fy >= it.y && fy <= it.bottom }
+        if (k >= 0) activateFlowPage(k)
+    }
+
+    /**
+     * Side by side, a swipe that lifts comes to rest where the core says (#199), one page at a
+     * time; false when it stays inside a zoomed page, where it may glide on.
+     */
+    private fun snapRow(f: NotebookPageFlow, vx: Float): Boolean {
+        val (start, length) = alongFlow(f)
+        val from = if (flowSwipeFrom >= 0) flowSwipeFrom else flowPageAtView()
+        // The view moves against the fingers; views per second.
+        val speed = -vx / width.coerceAtLeast(1)
+        val (page, rest) = f.settle(from, start, start, length, speed)
+        if (page == from && abs(rest - start) * transform.scale < 1f) return false
+        moveToRest(rest)
+        return true
+    }
+
+    /** Side by side, the view left between two pages (a turn stopped by a touch) rests on the nearer one. */
+    private fun snapIfBetween(f: NotebookPageFlow) {
+        if (animation != null) return
+        val (start, length) = alongFlow(f)
+        val rest = f.rest(f.pageAt(start, length), start, length)
+        if (abs(rest - start) * transform.scale >= 1f) moveToRest(rest)
+    }
+
+    private fun moveToRest(rest: Float) {
+        val s = transform.scale
+        animatePan(-rest * s + liveSlot.x * s - transform.offsetX, 0f)
+    }
+
+    /** A scroll, zoom or glide ended: side by side the view rests on a page; then that page becomes live. */
+    private fun flowRest() {
+        val f = flow ?: return
+        if (f.isRow && fingers.isEmpty() && animation == null) {
+            val (start, length) = alongFlow(f)
+            val rest = f.rest(f.pageAt(start, length), start, length)
+            if (abs(rest - start) * transform.scale >= 1f) {
+                moveToRest(rest)
+                return
+            }
+        }
+        flowSettle()
+    }
+
+    private val wheelRest = Runnable { flowRest() }
+
+    /** Moves the view by ([dx], [dy]) px over a short animation, then settles on a page. */
+    private fun animatePan(dx: Float, dy: Float) {
+        stopFling()
+        val from = transform
+        val start = SystemClock.uptimeMillis()
+        val step = object : Runnable {
+            override fun run() {
+                val f = ((SystemClock.uptimeMillis() - start) / PAGE_TURN_MS.toFloat()).coerceIn(0f, 1f)
+                val eased = 1f - (1f - f) * (1f - f) * (1f - f)
+                setTransform(from.pan(dx * eased, dy * eased))
+                if (f < 1f) {
+                    postOnAnimation(this)
+                } else {
+                    animation = null
+                    flowSettle()
+                }
+            }
+        }
+        animation = step
+        postOnAnimation(step)
+    }
+
     // Finger gestures
 
     private fun fingerDown(e: MotionEvent, i: Int) {
@@ -1748,6 +2000,7 @@ class InkSurfaceView(
             gestureMoved = false
             gestureScrolled = false
             gestureByFinger = e.getToolType(i) == MotionEvent.TOOL_TYPE_FINGER
+            flowSwipeFrom = flowPageAtView()
         }
         fingers[e.getPointerId(i)] = floatArrayOf(e.getX(i), e.getY(i))
         gestureMaxFingers = maxOf(gestureMaxFingers, fingers.size)
@@ -1834,7 +2087,8 @@ class InkSurfaceView(
      */
     private fun zoomLimits(): ClosedFloatingPointRange<Float> {
         val whiteboard = controller?.state?.currentPage?.isWhiteboard == true
-        val limits = touchModel.zoomLimits(if (whiteboard) density else fitScale, null)
+        val wholePage = if (flow?.isRow == true) controller?.scene?.summary?.let { rowFit(it).scale } else null
+        val limits = touchModel.zoomLimits(if (whiteboard) density else fitScale, wholePage)
         return if (whiteboard) limits.start * density..limits.endInclusive * density else limits
     }
 
@@ -1858,12 +2112,19 @@ class InkSurfaceView(
             val swipe = gestureMoved && gestureMaxFingers == 1 &&
                 SystemClock.uptimeMillis() - gestureStart <= SWIPE_TIMEOUT_MS &&
                 abs(dx) > SWIPE_MIN_DP * density && abs(dx) > 2 * abs(dy)
+            val f = flow
+            val scrolled = gestureScrolled
             if (swipe && onSwipePage != null) {
                 onSwipePage?.invoke(if (dx < 0) 1 else -1)
+            } else if (f != null && f.isRow && scrolled) {
+                // Side by side: the page turns, springs back, or glides on inside a zoomed page (#199).
+                if (!snapRow(f, glide?.first ?: 0f) && glide != null) startFling(glide.first, glide.second)
             } else if (glide != null && !touchModel.scrollBlocked(now.toDouble())) {
                 startFling(glide.first, glide.second)
             }
             endFingerGesture(cancelled = false)
+            // Only a scroll moves the live page; a tap or a long press leaves it (#198).
+            if (scrolled) flowRest() else if (f != null && f.isRow) snapIfBetween(f)
         } else {
             resetGestureBaseline()
         }
@@ -1952,6 +2213,7 @@ class InkSurfaceView(
                 } else {
                     animation = null
                     settleDry()
+                    flowRest()
                 }
             }
         }
@@ -1977,7 +2239,12 @@ class InkSurfaceView(
                 speedX *= decay
                 speedY *= decay
                 val moved = transform.offsetX != before.offsetX || transform.offsetY != before.offsetY
-                if (moved && hypot(speedX, speedY) > FLING_STOP_PX_S * density) postOnAnimation(this) else animation = null
+                if (moved && hypot(speedX, speedY) > FLING_STOP_PX_S * density) {
+                    postOnAnimation(this)
+                } else {
+                    animation = null
+                    flowRest()
+                }
             }
         }
         animation = step
@@ -2005,10 +2272,11 @@ class InkSurfaceView(
     private fun setTransform(t: ViewTransform) {
         val page = controller?.scene?.summary ?: return
         // A whiteboard has no edges to keep in view (PAG-13).
-        transform = if (page.isWhiteboard) {
-            t
-        } else {
-            t.clamp(
+        val f = flow
+        transform = when {
+            page.isWhiteboard -> t
+            f != null -> clampFlow(t, f)
+            else -> t.clamp(
                 width.toFloat(), height.toFloat(), page.width, page.height,
                 side = SIDE_MARGIN_DP * density, top = TOP_MARGIN_DP * density, bottom = BOTTOM_MARGIN_DP * density,
             )
@@ -2030,7 +2298,8 @@ class InkSurfaceView(
             rebuildDry(force = true)
             return
         }
-        dry = d.copy(transform = transform, backdrop = backdrop?.frame(transform, width, height))
+        dry = d.copy(transform = transform, backdrop = backdrop?.frame(transform, width, height), flowPictures = flowPicturesNow())
+        flowPages.getOrNull(flowPageAtView())?.let { page -> onFlowPage?.invoke(page.id) }
         reportTransform()
         renderDry()
     }
@@ -2100,6 +2369,8 @@ class InkSurfaceView(
         private const val DOUBLE_TAP_MS = 300L
         private const val DOUBLE_TAP_SLOP_DP = 40f
         private const val ZOOM_ANIMATION_MS = 220L
+        private const val PAGE_TURN_MS = 260L
+        private const val WHEEL_REST_MS = 250L
         /** What is left of a fling's speed after a second, as a scroll view's normal deceleration. */
         private const val FLING_DECAY_PER_S = 0.135
         private const val FLING_STOP_PX_S = 20f

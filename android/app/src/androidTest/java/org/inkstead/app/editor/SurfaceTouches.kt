@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.editor
+
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+import androidx.test.platform.app.InstrumentationRegistry
+import org.inkstead.app.ink.ViewTransform
+
+/** Touches on the ink surface for the editor's instrumented tests: fingers, a pen and a palm. */
+class SurfaceTouches(private val compose: AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>) {
+    fun surface(): InkSurfaceView {
+        fun find(v: View): InkSurfaceView? = v as? InkSurfaceView ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+        return find(compose.activity.window.decorView)!!
+    }
+
+    fun transform(): ViewTransform {
+        var t: ViewTransform? = null
+        compose.runOnUiThread { t = surface().currentTransform }
+        return t!!
+    }
+
+    /** A point on the ink surface, as fractions of its size, in screen pixels. */
+    fun at(fx: Float, fy: Float): Pair<Float, Float> {
+        val bounds = compose.onNodeWithTag("inkSurface").fetchSemanticsNode().boundsInWindow
+        val origin = IntArray(2).also { compose.activity.window.decorView.getLocationOnScreen(it) }
+        return origin[0] + bounds.left + bounds.width * fx to origin[1] + bounds.top + bounds.height * fy
+    }
+
+    /**
+     * Sends a drag of [points] pointers (all the same tool) from [from] to [to], each pointer
+     * [spread] px to the right of the one before; [major] is the contact size in px.
+     */
+    fun drag(
+        from: Pair<Float, Float>,
+        to: Pair<Float, Float>,
+        tool: Int = MotionEvent.TOOL_TYPE_FINGER,
+        points: Int = 1,
+        spread: Float = 120f,
+        major: Float = 12f,
+        steps: Int = 20,
+        stepMs: Long = 10,
+        rest: Boolean = true,
+        idle: Boolean = true,
+    ) {
+        val props = Array(points) { k -> MotionEvent.PointerProperties().apply { id = k; toolType = tool } }
+        val down = SystemClock.uptimeMillis()
+        val source = if (tool == MotionEvent.TOOL_TYPE_STYLUS) InputDevice.SOURCE_STYLUS else InputDevice.SOURCE_TOUCHSCREEN
+        fun send(action: Int, t: Long, x: Float, y: Float, count: Int) {
+            val coords = Array(count) { k ->
+                MotionEvent.PointerCoords().apply { this.x = x + k * spread; this.y = y; pressure = 0.6f; touchMajor = major; touchMinor = major }
+            }
+            val e = MotionEvent.obtain(down, t, action, count, props.copyOf(count).requireNoNulls(), coords, 0, 0, 1f, 1f, 0, 0, source, 0)
+            InstrumentationRegistry.getInstrumentation().sendPointerSync(e)
+            e.recycle()
+        }
+        var t = down
+        send(MotionEvent.ACTION_DOWN, t, from.first, from.second, 1)
+        for (k in 1 until points) send(MotionEvent.ACTION_POINTER_DOWN or (k shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), t, from.first, from.second, k + 1)
+        for (i in 1..steps) {
+            t += stepMs
+            val f = i / steps.toFloat()
+            send(MotionEvent.ACTION_MOVE, t, from.first + (to.first - from.first) * f, from.second + (to.second - from.second) * f, points)
+        }
+        if (rest) {
+            // Rest before lifting, so the page does not glide on.
+            t += 120
+            send(MotionEvent.ACTION_MOVE, t, to.first, to.second, points)
+        }
+        for (k in points - 1 downTo 1) send(MotionEvent.ACTION_POINTER_UP or (k shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), t, to.first, to.second, k + 1)
+        send(MotionEvent.ACTION_UP, t, to.first, to.second, 1)
+        if (idle) compose.waitForIdle()
+    }
+
+    /** One finger resting still at [p] for [ms]. */
+    fun press(p: Pair<Float, Float>, ms: Long) {
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER })
+        val down = SystemClock.uptimeMillis()
+        fun send(action: Int, t: Long) {
+            val coords = arrayOf(MotionEvent.PointerCoords().apply { x = p.first; y = p.second; touchMajor = 12f; touchMinor = 12f })
+            val e = MotionEvent.obtain(down, t, action, 1, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+            InstrumentationRegistry.getInstrumentation().sendPointerSync(e)
+            e.recycle()
+        }
+        send(MotionEvent.ACTION_DOWN, down)
+        SystemClock.sleep(ms)
+        send(MotionEvent.ACTION_MOVE, SystemClock.uptimeMillis())
+        send(MotionEvent.ACTION_UP, SystemClock.uptimeMillis())
+        compose.waitForIdle()
+    }
+
+}

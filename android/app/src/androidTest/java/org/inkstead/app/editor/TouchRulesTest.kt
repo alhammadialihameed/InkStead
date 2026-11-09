@@ -37,6 +37,7 @@ class TouchRulesTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var controller: EditorController
+    private val touches by lazy { SurfaceTouches(compose) }
 
     @Before
     fun setUp() {
@@ -61,75 +62,12 @@ class TouchRulesTest {
         return n
     }
 
-    private fun surface(): InkSurfaceView {
-        fun find(v: View): InkSurfaceView? = v as? InkSurfaceView ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
-        return find(compose.activity.window.decorView)!!
-    }
-
-    private fun transform(): ViewTransform {
-        var t: ViewTransform? = null
-        compose.runOnUiThread { t = surface().currentTransform }
-        return t!!
-    }
-
-    /** A point on the ink surface, as fractions of its size, in screen pixels. */
-    private fun at(fx: Float, fy: Float): Pair<Float, Float> {
-        val bounds = compose.onNodeWithTag("inkSurface").fetchSemanticsNode().boundsInWindow
-        val origin = IntArray(2).also { compose.activity.window.decorView.getLocationOnScreen(it) }
-        return origin[0] + bounds.left + bounds.width * fx to origin[1] + bounds.top + bounds.height * fy
-    }
-
-    /**
-     * Sends a drag of [points] pointers (all the same tool) from [from] to [to], each pointer
-     * [spread] px to the right of the one before; [major] is the contact size in px.
-     */
-    private fun drag(
-        from: Pair<Float, Float>,
-        to: Pair<Float, Float>,
-        tool: Int = MotionEvent.TOOL_TYPE_FINGER,
-        points: Int = 1,
-        spread: Float = 120f,
-        major: Float = 12f,
-        steps: Int = 20,
-        stepMs: Long = 10,
-        rest: Boolean = true,
-        idle: Boolean = true,
-    ) {
-        val props = Array(points) { k -> MotionEvent.PointerProperties().apply { id = k; toolType = tool } }
-        val down = SystemClock.uptimeMillis()
-        val source = if (tool == MotionEvent.TOOL_TYPE_STYLUS) InputDevice.SOURCE_STYLUS else InputDevice.SOURCE_TOUCHSCREEN
-        fun send(action: Int, t: Long, x: Float, y: Float, count: Int) {
-            val coords = Array(count) { k ->
-                MotionEvent.PointerCoords().apply { this.x = x + k * spread; this.y = y; pressure = 0.6f; touchMajor = major; touchMinor = major }
-            }
-            val e = MotionEvent.obtain(down, t, action, count, props.copyOf(count).requireNoNulls(), coords, 0, 0, 1f, 1f, 0, 0, source, 0)
-            InstrumentationRegistry.getInstrumentation().sendPointerSync(e)
-            e.recycle()
-        }
-        var t = down
-        send(MotionEvent.ACTION_DOWN, t, from.first, from.second, 1)
-        for (k in 1 until points) send(MotionEvent.ACTION_POINTER_DOWN or (k shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), t, from.first, from.second, k + 1)
-        for (i in 1..steps) {
-            t += stepMs
-            val f = i / steps.toFloat()
-            send(MotionEvent.ACTION_MOVE, t, from.first + (to.first - from.first) * f, from.second + (to.second - from.second) * f, points)
-        }
-        if (rest) {
-            // Rest before lifting, so the page does not glide on.
-            t += 120
-            send(MotionEvent.ACTION_MOVE, t, to.first, to.second, points)
-        }
-        for (k in points - 1 downTo 1) send(MotionEvent.ACTION_POINTER_UP or (k shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), t, to.first, to.second, k + 1)
-        send(MotionEvent.ACTION_UP, t, to.first, to.second, 1)
-        if (idle) compose.waitForIdle()
-    }
-
     @Test
     fun aOneFingerDragScrollsAndCreatesNoStroke() {
         val ink = strokes()
-        val before = transform()
-        drag(at(0.5f, 0.7f), at(0.5f, 0.3f))
-        val after = transform()
+        val before = touches.transform()
+        touches.drag(touches.at(0.5f, 0.7f), touches.at(0.5f, 0.3f))
+        val after = touches.transform()
         assertEquals("a finger drag drew", ink, strokes())
         assertTrue("the page did not scroll: $before → $after", after.offsetY < before.offsetY - 50f)
         assertEquals(before.scale, after.scale, 0.0001f)
@@ -138,34 +76,34 @@ class TouchRulesTest {
     @Test
     fun aPalmDragNeitherScrollsNorDraws() {
         val ink = strokes()
-        val before = transform()
+        val before = touches.transform()
         // A contact 120 dp wide: a palm at every palm size.
         val major = 120f * compose.activity.resources.displayMetrics.density
-        drag(at(0.5f, 0.7f), at(0.5f, 0.3f), major = major)
+        touches.drag(touches.at(0.5f, 0.7f), touches.at(0.5f, 0.3f), major = major)
         assertEquals(ink, strokes())
-        assertEquals(before.offsetY, transform().offsetY, 0.5f)
+        assertEquals(before.offsetY, touches.transform().offsetY, 0.5f)
     }
 
     @Test
     fun thePenDrawsAndATwoFingerTapUndoesIt() {
         val ink = strokes()
-        drag(at(0.3f, 0.4f), at(0.7f, 0.4f), tool = MotionEvent.TOOL_TYPE_STYLUS)
+        touches.drag(touches.at(0.3f, 0.4f), touches.at(0.7f, 0.4f), tool = MotionEvent.TOOL_TYPE_STYLUS)
         assertEquals(ink + 1, strokes())
         // Past the pen's guard, then a quick two-finger tap.
         SystemClock.sleep(400)
-        drag(at(0.4f, 0.5f), at(0.4f, 0.5f), points = 2, steps = 1, stepMs = 20)
+        touches.drag(touches.at(0.4f, 0.5f), touches.at(0.4f, 0.5f), points = 2, steps = 1, stepMs = 20)
         assertEquals("the two-finger tap did not undo", ink, strokes())
     }
 
     @Test
     fun aFlickGlidesOnAfterTheFingerLifts() {
         val ink = strokes()
-        val before = transform()
-        val from = at(0.5f, 0.6f)
-        val to = at(0.5f, 0.5f)
-        drag(from, to, steps = 5, stepMs = 8, rest = false)
+        val before = touches.transform()
+        val from = touches.at(0.5f, 0.6f)
+        val to = touches.at(0.5f, 0.5f)
+        touches.drag(from, to, steps = 5, stepMs = 8, rest = false)
         SystemClock.sleep(600)
-        val after = transform()
+        val after = touches.transform()
         assertEquals(ink, strokes())
         // The page went on past where the finger lifted.
         val finger = from.second - to.second
@@ -174,19 +112,19 @@ class TouchRulesTest {
 
     @Test
     fun aDoubleTapSwitchesBetweenPageWidthAndThePreviousZoom() {
-        val width = transform().scale
+        val width = touches.transform().scale
         // Ctrl and the mouse wheel zoom in around the middle (#197).
-        val (x, y) = at(0.5f, 0.5f)
+        val (x, y) = touches.at(0.5f, 0.5f)
         val now = SystemClock.uptimeMillis()
         val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE })
         val coords = arrayOf(MotionEvent.PointerCoords().apply { this.x = x; this.y = y; setAxisValue(MotionEvent.AXIS_VSCROLL, 4f) })
         val wheel = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, props, coords, android.view.KeyEvent.META_CTRL_ON, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
-        compose.runOnUiThread { surface().dispatchGenericMotionEvent(wheel) }
+        compose.runOnUiThread { touches.surface().dispatchGenericMotionEvent(wheel) }
         wheel.recycle()
-        val zoomed = transform().scale
+        val zoomed = touches.transform().scale
         assertTrue("Ctrl and the wheel did not zoom: $width → $zoomed", zoomed > width * 1.3f)
         // One finger, twice: page width.
-        val middle = at(0.5f, 0.5f)
+        val middle = touches.at(0.5f, 0.5f)
         fun doubleTap() {
             // Two quick taps, 120 ms apart as the events say.
             val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER })
@@ -204,10 +142,10 @@ class TouchRulesTest {
         }
         SystemClock.sleep(400)
         doubleTap()
-        assertEquals(width, transform().scale, width * 0.01f)
+        assertEquals(width, touches.transform().scale, width * 0.01f)
         // Again: back to the zoom before.
         doubleTap()
-        assertEquals(zoomed, transform().scale, zoomed * 0.01f)
+        assertEquals(zoomed, touches.transform().scale, zoomed * 0.01f)
     }
 
     @Test
@@ -224,21 +162,21 @@ class TouchRulesTest {
             compose.waitForIdle()
             SystemClock.sleep(1000)
             var now = 0
-            compose.runOnUiThread { now = surface().dryBuilds }
+            compose.runOnUiThread { now = touches.surface().dryBuilds }
             if (now == builds) break
             builds = now
         }
-        val before = transform()
-        drag(at(0.5f, 0.7f), at(0.5f, 0.3f))
-        assertTrue("the page did not scroll", transform().offsetY < before.offsetY - 50f)
-        compose.runOnUiThread { assertEquals("a scroll built the page again", builds, surface().dryBuilds) }
+        val before = touches.transform()
+        touches.drag(touches.at(0.5f, 0.7f), touches.at(0.5f, 0.3f))
+        assertTrue("the page did not scroll", touches.transform().offsetY < before.offsetY - 50f)
+        compose.runOnUiThread { assertEquals("a scroll built the page again", builds, touches.surface().dryBuilds) }
 
         // On the main thread, per event: moving the page against building it (as every scroll
         // event did before #202), for the record.
         var moveMs = 0.0
         var buildMs = 0.0
         compose.runOnUiThread {
-            val v = surface()
+            val v = touches.surface()
             // Once each first, so both are measured warm.
             v.centreOn(300f, 300f)
             v.refresh()
@@ -253,23 +191,6 @@ class TouchRulesTest {
         // Logged, not asserted: on a busy emulator the numbers swing; the build count above is the check.
     }
 
-    /** One finger resting still at [p] for [ms]. */
-    private fun press(p: Pair<Float, Float>, ms: Long) {
-        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER })
-        val down = SystemClock.uptimeMillis()
-        fun send(action: Int, t: Long) {
-            val coords = arrayOf(MotionEvent.PointerCoords().apply { x = p.first; y = p.second; touchMajor = 12f; touchMinor = 12f })
-            val e = MotionEvent.obtain(down, t, action, 1, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
-            InstrumentationRegistry.getInstrumentation().sendPointerSync(e)
-            e.recycle()
-        }
-        send(MotionEvent.ACTION_DOWN, down)
-        SystemClock.sleep(ms)
-        send(MotionEvent.ACTION_MOVE, SystemClock.uptimeMillis())
-        send(MotionEvent.ACTION_UP, SystemClock.uptimeMillis())
-        compose.waitForIdle()
-    }
-
     private fun objects(kind: ObjectKind): Int {
         var n = 0
         compose.runOnUiThread { n = controller.scene.objects().count { it.kind == kind } }
@@ -279,10 +200,10 @@ class TouchRulesTest {
     @Test
     fun aLongPressOnAnEmptySpotOffersATextBoxThereAndAFingerTapEditsIt() {
         // Left of the stub's shape and below its text box.
-        val spot = at(0.2f, 0.7f)
+        val spot = touches.at(0.2f, 0.7f)
         val ink = strokes()
         val texts = objects(ObjectKind.Text)
-        press(spot, 900)
+        touches.press(spot, 900)
         compose.onNodeWithTag("longPress-text").performClick()
         compose.onNodeWithTag("textBoxEditor").assertExists()
         compose.onNodeWithTag("textBoxField").performTextInput("Hello")
@@ -300,7 +221,7 @@ class TouchRulesTest {
             SystemClock.sleep(100)
         }
         SystemClock.sleep(400)
-        drag(spot, spot, steps = 1, stepMs = 10, rest = false)
+        touches.drag(spot, spot, steps = 1, stepMs = 10, rest = false)
         compose.onNodeWithTag("textBoxEditor").assertExists()
         assertEquals(ink, strokes())
     }
@@ -309,10 +230,10 @@ class TouchRulesTest {
     fun theBarSwitchLetsOneFingerDraw() {
         val ink = strokes()
         compose.onNodeWithTag("editor.fingerDrawing").performClick()
-        drag(at(0.2f, 0.6f), at(0.3f, 0.6f))
+        touches.drag(touches.at(0.2f, 0.6f), touches.at(0.3f, 0.6f))
         assertEquals("one finger did not draw", ink + 1, strokes())
         compose.onNodeWithTag("editor.fingerDrawing").performClick()
-        drag(at(0.2f, 0.7f), at(0.3f, 0.7f))
+        touches.drag(touches.at(0.2f, 0.7f), touches.at(0.3f, 0.7f))
         assertEquals("one finger still drew", ink + 1, strokes())
     }
 }

@@ -452,6 +452,8 @@ fun NotebookEditorScreen(
         }
     }
 
+    // The page the page flow is on and when it was last shown (PAG-09).
+    var flowPageShown by remember { mutableStateOf<Pair<String, Long>?>(null) }
     // Draw with finger in the bar (#195): the same setting as Settings › Pen and handwriting; in
     // Automatic it goes off when the first pen is seen.
     var fingerDraws by remember { mutableStateOf(false) }
@@ -749,6 +751,15 @@ fun NotebookEditorScreen(
                             factory = { ctx ->
                                 InkSurfaceView(ctx, penSettings).apply {
                                     bind(controller)
+                                    // The pages around the open one, below it or beside it (PAG-09).
+                                    flowPictureSource = FlowPictures({ id -> controller.pageSvg(id) }) { refreshFlowPictures() }
+                                    onFlowPage = { id ->
+                                        // Not on every scroll event: when the page changes, or twice a second.
+                                        val now = android.os.SystemClock.uptimeMillis()
+                                        val shown = flowPageShown
+                                        if (shown == null || shown.first != id || now - shown.second > 500) flowPageShown = id to now
+                                    }
+                                    pageFlowEnabled = true
                                     exit.view = this
                                     surface = this
                                     // With the player open, a finger on stamped ink plays it (AUD-02); the pen keeps writing.
@@ -804,6 +815,8 @@ fun NotebookEditorScreen(
                             },
                             onRelease = { view ->
                                 view.presence = null
+                                view.flowPictureSource?.shutdown()
+                                view.flowPictureSource = null
                                 view.bindCanvas(null)
                                 view.bind(null)
                                 exit.view = null
@@ -818,6 +831,27 @@ fun NotebookEditorScreen(
                         org.inkstead.app.collab.NotebookPeersOverlay(peersOnPage, pageTransform)
                         LiveMathLayer(controller, liveUi, pageTransform, onToast = { show(it) })
                         FingerChipLayer(fingerChip)
+                        // The page number while the page flow moves (PAG-09): bottom right, gone 2 s after.
+                        flowPageShown?.let { (id, at) ->
+                            val number = state.pages.indexOfFirst { it.id == id } + 1
+                            LaunchedEffect(at) {
+                                kotlinx.coroutines.delay(2000)
+                                if (flowPageShown?.second == at) flowPageShown = null
+                            }
+                            if (number > 0 && state.pages.size > 1) {
+                                Text(
+                                    stringResource(R.string.page_flow_number, number, state.pages.size),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = ink.onSurface,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(end = Spacing.s4, bottom = 136.dp)
+                                        .background(ink.surfaceSunken.copy(alpha = 0.92f), RoundedCornerShape(12.dp))
+                                        .padding(horizontal = Spacing.s3, vertical = 4.dp)
+                                        .testTag("flowPageNumber"),
+                                )
+                            }
+                        }
                         if (cv != null && !reading) {
                             // The long press menu at the finger (#194), over the page.
                             val longPressPickers = rememberCanvasPickers(cv) { show(context.getString(R.string.toast_edit_failed)) }

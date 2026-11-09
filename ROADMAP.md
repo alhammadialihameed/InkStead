@@ -455,6 +455,11 @@ Devices:
   the Draw with finger switch, palm size and hold to shape; a mouse wheel, a trackpad scroll and pinch on a
   HarmonyOS PC, and a right click; the vertical page flow (pictures of the pages around, the pen writes at once
   on one) and the horizontal flow, also in an Arabic notebook
+- [ ] Touch input on an Android tablet (#202): the palm at each palm size, the fling's speed, a trackpad
+  and a mouse on Android 14 or later, the long press menu near the screen edges and the hold-to-shape
+  times; scrolling a full page shows no hitches in a profile; the vertical flow with the pen writing at
+  once on the page below, and the horizontal flow turning like a book on a wide tablet in landscape
+  (the pages beside show whole there, as on iPad), also in an Arabic notebook
 - [ ] Wet ink on the owner's iPad (#190): pen latency and dropped frames while writing a full page, measured with
   Instruments before and after; on the simulator the work per touch event no longer grows with the stroke
 - [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,

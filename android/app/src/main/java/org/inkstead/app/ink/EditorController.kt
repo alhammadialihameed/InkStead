@@ -2,6 +2,8 @@
 
 package org.inkstead.app.ink
 
+import org.inkstead.app.editor.FlowDirection
+import org.inkstead.app.editor.PageFlows
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -107,6 +109,8 @@ data class EditorState(
     val headings: List<HandwritingHeading> = emptyList(),
     /** The notebook's reading direction, `ltr` or `rtl` (Notebook settings). */
     val direction: String = "ltr",
+    /** How the pages follow each other (PAG-09, #199): a notebook setting that syncs. */
+    val flowDirection: FlowDirection = FlowDirection.Vertical,
     /**
      * Bumped each time another device's strokes or objects land on the page on screen, for
      * TalkBack's "New content from …" (UI-20).
@@ -275,6 +279,7 @@ class EditorController(
         state = state.copy(
             papers = runCatching { paper.pagePapers() }.getOrDefault(emptyMap()),
             direction = runCatching { paper.direction() }.getOrDefault("ltr"),
+            flowDirection = PageFlows.direction(notebook),
         )
         loadPage(0)
     }
@@ -707,6 +712,14 @@ class EditorController(
 
     val isRightToLeft: Boolean get() = state.direction == "rtl"
 
+    /** Vertical or horizontal page flow for this notebook (#199). */
+    fun setFlowDirection(direction: FlowDirection) {
+        if (direction == state.flowDirection) return
+        PageFlows.setDirection(notebook, direction)
+        update { it.copy(flowDirection = PageFlows.direction(notebook)) }
+        sceneChanged()
+    }
+
     fun setRightToLeft(rtl: Boolean) {
         if (rtl == isRightToLeft) return
         scheduleSave(state.currentPage.id, now = true, edited = false)
@@ -785,6 +798,12 @@ class EditorController(
      */
     fun remoteChanged() {
         val pages = runCatching { readPages() }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return
+        // The page flow may have been changed there too.
+        val flow = PageFlows.direction(notebook)
+        if (flow != state.flowDirection) {
+            update { it.copy(flowDirection = flow) }
+            sceneChanged()
+        }
         val currentId = state.currentPage.id
         if (pages != state.pages) {
             val index = pages.indexOfFirst { it.id == currentId }

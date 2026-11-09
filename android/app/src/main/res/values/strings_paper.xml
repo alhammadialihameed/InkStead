@@ -37,4 +37,9 @@
     <string name="outline_in_handwriting">In your handwriting</string>
     <string name="outline_found_hint">Headings found in your handwriting. Tap one to jump there.</string>
     <string name="outline_found_row">%1$s, page %2$d</string>
+    <string name="page_flow">Page flow</string>
+    <string name="page_flow_vertical">Vertical</string>
+    <string name="page_flow_horizontal">Horizontal</string>
+    <string name="page_flow_hint">Vertical: pages below each other. Horizontal: one page at a time, like a book; swipe sideways to turn the page.</string>
+    <string name="page_flow_number">%1$d / %2$d</string>
 </resources>

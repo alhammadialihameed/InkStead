@@ -228,13 +228,14 @@ val hasInkToolsBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
- * True when the bindings also carry the core's touch model (#179, ADR 0001). NativePageTouch then
- * compiles; without it PageTouches gives the stub, which follows the same rules.
+ * True when the bindings also carry the core's touch model and page flow (#179, ADR 0001).
+ * NativePageTouch then compiles; without it PageTouches and PageFlows give the stubs, which follow
+ * the same rules.
  */
 val hasTouchBindings: Boolean = hasCoreBindings && providers
     .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
     .asText.orNull?.let { bindings ->
-        listOf("scrollBlocked", "longPress", "shapeHoldIn", "palmRadiusPt").all { name ->
+        listOf("scrollBlocked", "longPress", "shapeHoldIn", "palmRadiusPt", "settle", "setPageFlow").all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         } && bindings.contains(Regex("fun `?zoomLimits`?\\(`?pageWidth`?: kotlin.Double, `?wholePage`?"))
     } == true
