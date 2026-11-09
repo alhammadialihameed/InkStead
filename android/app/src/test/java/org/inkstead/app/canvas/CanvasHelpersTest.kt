@@ -2,6 +2,7 @@
 
 package org.inkstead.app.canvas
 
+import org.inkstead.app.editor.HoldToShape
 import org.inkstead.app.ink.EraseFilter
 import org.inkstead.app.ink.InkPoint
 import org.inkstead.app.ink.InkRect
@@ -22,7 +23,7 @@ class CanvasHelpersTest {
 
     @Test
     fun prefsRoundTripThroughAMap() {
-        val p = CanvasPrefs(holdDelayMs = 600, eraseFilter = EraseFilter(highlights = true, color = "#FF0000FF"), lassoKinds = SelectKinds(images = false), rulerUnit = "in", easternDigits = true)
+        val p = CanvasPrefs(holdToShape = HoldToShape.Off, eraseFilter = EraseFilter(highlights = true, color = "#FF0000FF"), lassoKinds = SelectKinds(images = false), rulerUnit = "in", easternDigits = true)
         assertEquals(p, CanvasPrefs.fromMap(p.toMap()))
         assertEquals(CanvasPrefs(), CanvasPrefs.fromMap(emptyMap()))
     }
@@ -44,14 +45,11 @@ class CanvasHelpersTest {
     }
 
     @Test
-    fun holdNeedsAStillPen() {
-        val h = HoldDetector(delayMs = 400)
-        h.sample(0f, 0f, 0)
-        h.sample(0.5f, 0f, 200)
-        assertFalse(h.held(300))
-        assertTrue(h.held(700))
-        h.sample(40f, 0f, 710)
-        assertFalse(h.held(800))
+    fun holdToShapeReadsTheOldSwitch() {
+        assertEquals(HoldToShape.Off, CanvasPrefs.fromMap(mapOf("holdForShape" to "false")).holdToShape)
+        assertEquals(HoldToShape.Short, CanvasPrefs.fromMap(mapOf("holdForShape" to "true", "holdDelayMs" to "600")).holdToShape)
+        assertEquals(HoldToShape.Long, CanvasPrefs.fromMap(CanvasPrefs(holdToShape = HoldToShape.Long).toMap()).holdToShape)
+        assertEquals(HoldToShape.Short, CanvasPrefs.fromMap(emptyMap()).holdToShape)
     }
 
     @Test

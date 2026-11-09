@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
@@ -103,6 +104,22 @@ class CanvasScreenState(val canvas: CanvasController) {
         if (viewW <= 0f) 200f to 200f else transform.toPageX(viewW / 2) to transform.toPageY(viewH / 2)
 
     fun visibleRect(): InkRect = InkRect(transform.toPageX(0f), transform.toPageY(0f), viewW / transform.scale, viewH / transform.scale)
+
+    /** Where the long press menu opened (#194), page coordinates; null while it is closed. */
+    var longPressAt by mutableStateOf<Pair<Float, Float>?>(null)
+
+    /** The spot the next insertion goes to, when the long press menu chose it. */
+    var insertAt: Pair<Float, Float>? = null
+
+    /** Where an insertion goes: the long press spot once, else the middle of the view. */
+    fun insertPoint(): Pair<Float, Float> = (insertAt ?: viewCentre()).also { insertAt = null }
+
+    /** The visible area, moved to be centred on the long press spot when there is one (images go in it). */
+    fun insertRect(): InkRect {
+        val r = visibleRect()
+        val (x, y) = insertAt?.also { insertAt = null } ?: return r
+        return InkRect(x - r.width / 2, y - r.height / 2, r.width, r.height)
+    }
 }
 
 @Composable
@@ -146,7 +163,10 @@ private fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-/** Taps on the page: calendar events, planner tabs, checkboxes, links and tape (in this order). */
+/**
+ * Taps on the page: calendar events, planner tabs, checkboxes, links and tape (in this order),
+ * and with a finger also text boxes, table cells and images (#193).
+ */
 fun canvasTap(screen: CanvasScreenState, x: Float, y: Float, pen: Boolean): Boolean {
     val canvas = screen.canvas
     val st = canvas.state
@@ -162,8 +182,92 @@ fun canvasTap(screen: CanvasScreenState, x: Float, y: Float, pen: Boolean): Bool
     }
     if (!pen) {
         scene.tapeAt(x, y)?.let { canvas.toggleTape(it.id); return true }
+        // A finger tap on a text box or a table cell edits it, on an image selects it (#193).
+        tapObject(screen, x, y)?.let { return it }
     }
     return false
+}
+
+/**
+ * Whether a tap at ([x], [y]) would act on something (#193): what [canvasTap] acts on with a
+ * finger. Acts on nothing; the touch model reads it when a touch lands.
+ */
+fun canvasTapTarget(screen: CanvasScreenState, x: Float, y: Float): Boolean {
+    val canvas = screen.canvas
+    val st = canvas.state
+    if (st.events.any { it.rect.contains(x, y) } || canvas.hotspotAt(x, y) != null) return true
+    val scene = canvas.editor.scene
+    if (scene.objects().any { it.kind == ObjectKind.Checkbox && it.bounds.inset(-4f).contains(x, y) }) return true
+    if (canvas.linkAt(x, y) != null || scene.tapeAt(x, y) != null) return true
+    return tappableObject(screen, x, y) != null
+}
+
+/** The unlocked text box, table, image or sticker under a finger tap, on a layer that is not locked. */
+private fun tappableObject(screen: CanvasScreenState, x: Float, y: Float): org.inkstead.app.ink.CanvasObject? {
+    if (screen.state.readMode) return null
+    val scene = screen.canvas.editor.scene
+    val o = scene.objectAt(x, y, org.inkstead.app.canvas.CanvasGestures.TOUCH_PX / screen.transform.scale) ?: return null
+    if (o.locked || o.id in scene.untouchable()) return null
+    return o.takeIf { it.kind == ObjectKind.Text || it.kind == ObjectKind.Table || it.kind == ObjectKind.Image || it.kind == ObjectKind.Sticker }
+}
+
+/** Acts on the text box, table or image under a finger tap; null when there is none. */
+private fun tapObject(screen: CanvasScreenState, x: Float, y: Float): Boolean? {
+    val canvas = screen.canvas
+    val o = tappableObject(screen, x, y) ?: return null
+    return when (o.kind) {
+        ObjectKind.Text -> {
+            canvas.startEditing(o.id, null)
+            true
+        }
+        ObjectKind.Table -> {
+            val t = org.inkstead.app.canvas.TableLayout.of(o)
+            canvas.startEditing(o.id, t.cellAt(x, y)?.let { (r, c) -> t.key(r, c) })
+            true
+        }
+        ObjectKind.Image, ObjectKind.Sticker -> canvas.editor.select(org.inkstead.app.ink.CanvasSelection(emptyList(), listOf(o.id)))
+        else -> null
+    }
+}
+
+/**
+ * The long press menu (#194): what to put at an empty spot a finger rested on — paste, a text
+ * box, an image or a table — anchored at that spot.
+ */
+@Composable
+fun LongPressMenu(screen: CanvasScreenState, pickers: CanvasPickers) {
+    val at = screen.longPressAt ?: return
+    val canvas = screen.canvas
+    val context = LocalContext.current
+    val sx = screen.transform.toScreenX(at.first)
+    val sy = screen.transform.toScreenY(at.second)
+    val close = { screen.longPressAt = null }
+    // In the canvas's own box, from its top left also in right-to-left.
+    Box(
+        androidx.compose.ui.Modifier
+            .absoluteOffset { androidx.compose.ui.unit.IntOffset(sx.toInt(), sy.toInt()) }
+            .testTag("longPressMenu"),
+    ) {
+        InkDropdownMenu(expanded = true, onDismissRequest = close) {
+            @Composable fun item(label: Int, tag: String, action: () -> Unit) = DropdownMenuItem(
+                text = { Text(stringResource(label)) },
+                onClick = { close(); action() },
+                modifier = androidx.compose.ui.Modifier.testTag(tag),
+            )
+            // Text on the clipboard (Inkstead's own fragment, or plain text): asked without reading it.
+            val hasText = context.getSystemService(ClipboardManager::class.java)?.primaryClipDescription
+                ?.let { it.hasMimeType("text/*") } == true
+            if (hasText) {
+                item(R.string.cv_paste, "longPress-paste") {
+                    val clip = clipboardText(context) ?: return@item
+                    if (canvas.isFragment(clip)) canvas.paste(clip, at.first, at.second) else canvas.addTextBox(at.first, at.second, clip)
+                }
+            }
+            item(R.string.cv_insert_text, "longPress-text") { canvas.addTextBox(at.first, at.second) }
+            item(R.string.cv_insert_photos, "longPress-image") { screen.insertAt = at; pickers.photos() }
+            item(R.string.cv_insert_table, "longPress-table") { screen.insertAt = at; screen.dialog = CanvasDialog.Table }
+        }
+    }
 }
 
 /** Copies the selection to the system clipboard as an Inkstead fragment (PEN-13). */
@@ -225,11 +329,13 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
     val context = LocalContext.current
     val canvas = screen.canvas
     fun insert(uris: List<Uri>) {
+        // Cancelled: the long press spot no longer counts.
+        if (uris.isEmpty()) screen.insertAt = null
         val prefs = canvas.state.prefs
         val prepared = uris.mapNotNull { CanvasImages.prepare(context, it, prefs.imageOriginal, prefs.stripLocation) }
         if (prepared.size < uris.size) onError()
         if (prepared.isEmpty()) return
-        val rects = ImageLayout.place(prepared.map { it.width to it.height }, screen.visibleRect(), canvas.editor.state.currentPage.width)
+        val rects = ImageLayout.place(prepared.map { it.width to it.height }, screen.insertRect(), canvas.editor.state.currentPage.width)
         prepared.zip(rects).forEach { (img, r) -> canvas.addImage(img.bytes, img.ext, r) }
     }
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { insert(it) }
@@ -350,9 +456,9 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
         CanvasDialog.Crop -> screen.cropId?.let { id ->
             org.inkstead.app.canvas.CropDialog(canvas, id, onDismiss = { screen.dialog = CanvasDialog.None; screen.cropId = null })
         }
-        CanvasDialog.Table -> NewTableDialog(rtl, onDismiss = { screen.dialog = CanvasDialog.None }) { rows, cols ->
+        CanvasDialog.Table -> NewTableDialog(rtl, onDismiss = { screen.dialog = CanvasDialog.None; screen.insertAt = null }) { rows, cols ->
             screen.dialog = CanvasDialog.None
-            val (x, y) = screen.viewCentre()
+            val (x, y) = screen.insertPoint()
             canvas.addTable(x - cols * 48f, y - rows * 14f, rows, cols, rtl)
         }
         CanvasDialog.Link -> org.inkstead.app.canvas.LinkPrompt(

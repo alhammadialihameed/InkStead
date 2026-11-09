@@ -106,7 +106,6 @@
     <string name="cv_move_to_layer">نقل إلى طبقة</string>
     <string name="cv_move_to_page">نقل إلى صفحة</string>
     <string name="cv_move_up">نقل للأعلى</string>
-    <string name="cv_ms">%d م.ث</string>
     <string name="cv_new_planner">مخطط جديد</string>
     <string name="cv_new_table">جدول جديد</string>
     <string name="cv_new_whiteboard">سبورة جديدة</string>
@@ -183,7 +182,8 @@
     <string name="cv_set_diagram_mode">وضع المخططات</string>
     <string name="cv_set_eastern_digits">أرقام هندية على المسطرة</string>
     <string name="cv_set_follow_links_pen">فتح الروابط بالقلم</string>
-    <string name="cv_set_hold_delay">مدة التثبيت</string>
+    <string name="cv_hold_short">قصير (0.5 ث)</string>
+    <string name="cv_hold_long">طويل (1 ث)</string>
     <string name="cv_set_hold_for_shape">التثبيت لإنشاء شكل</string>
     <string name="cv_set_hover">إظهار رأس القلم عند التحويم</string>
     <string name="cv_set_keep_original">الاحتفاظ بالصور بحجمها الكامل</string>

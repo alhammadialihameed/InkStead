@@ -452,7 +452,22 @@ fun NotebookEditorScreen(
         }
     }
 
-    val penSettings = remember(context) { PenPrefs(context) { show(context.getString(R.string.toast_pen_only)) } }
+    // Draw with finger in the bar (#195): the same setting as Settings › Pen and handwriting; in
+    // Automatic it goes off when the first pen is seen.
+    var fingerDraws by remember { mutableStateOf(false) }
+    val penSettings = remember(context) {
+        PenPrefs(context) {
+            show(context.getString(R.string.toast_pen_only))
+            fingerDraws = false
+        }
+    }
+    LaunchedEffect(appSettings?.fingerDrawing) { fingerDraws = penSettings.fingerWrites }
+    val toggleFingerDrawing = {
+        val next = if (fingerDraws) org.inkstead.app.ui.FingerDrawing.Never else org.inkstead.app.ui.FingerDrawing.Always
+        appSettings?.updateFingerDrawing(next)
+            ?: org.inkstead.app.ui.AppSettings.prefs(context).edit().putString(org.inkstead.app.ui.AppSettings.KEY_FINGER, next.stored).apply()
+        fingerDraws = !fingerDraws
+    }
     val canvasColors = CanvasColors(
         desk = ink.surfaceSunken.toArgb(),
         page = ink.page.toArgb(),
@@ -529,6 +544,7 @@ fun NotebookEditorScreen(
                 panelOpen = panelOpen,
                 onBack = exit::close,
                 onTogglePanel = { panelOpen = !panelOpen },
+                fingerDrawing = fingerDraws to toggleFingerDrawing,
                 onUndo = { guarded { controller.undo() } },
                 onRedo = { guarded { controller.redo() } },
                 onToggleBookmark = { guarded { controller.toggleBookmark() } },
@@ -745,6 +761,10 @@ fun NotebookEditorScreen(
                                         screen.view = this
                                         onTap = { x, y -> audio?.tap(x, y) == true || canvasTap(screen, x, y, pen = false) }
                                         onPenTap = { x, y -> canvasTap(screen, x, y, pen = true) }
+                                        // A long press on an empty spot: paste, text box, image or table there (#194).
+                                        onLongPressMenu = { x, y -> if (!screen.state.readMode) screen.longPressAt = x to y }
+                                        // What a finger tap would act on, for the touch model (#193).
+                                        hasTapTarget = { x, y -> canvasTapTarget(screen, x, y) }
                                         onTransformChanged = { t -> screen.transform = t; screen.viewW = width.toFloat(); screen.viewH = height.toFloat() }
                                         extraGuides = {
                                             (screen.state.zoomWindow?.let { zoomFrameGuide(it, canvasColors.accent) } ?: org.inkstead.app.canvas.Overlay.Empty) +
@@ -798,6 +818,11 @@ fun NotebookEditorScreen(
                         org.inkstead.app.collab.NotebookPeersOverlay(peersOnPage, pageTransform)
                         LiveMathLayer(controller, liveUi, pageTransform, onToast = { show(it) })
                         FingerChipLayer(fingerChip)
+                        if (cv != null && !reading) {
+                            // The long press menu at the finger (#194), over the page.
+                            val longPressPickers = rememberCanvasPickers(cv) { show(context.getString(R.string.toast_edit_failed)) }
+                            LongPressMenu(cv, longPressPickers)
+                        }
                         // Flow 2, Lasso A3: the count over the selection's top edge.
                         val selected = state.selection
                         val t = pageTransform
@@ -1194,6 +1219,8 @@ private fun TitleBar(
     panelOpen: Boolean,
     onBack: () -> Unit,
     onTogglePanel: () -> Unit,
+    /** Draw with finger (#195): whether one finger draws, and the switch; after redo on a tablet. */
+    fingerDrawing: Pair<Boolean, () -> Unit>? = null,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onToggleBookmark: () -> Unit,
@@ -1283,6 +1310,9 @@ private fun TitleBar(
         if (!compact) cardsButton?.invoke()
         BarButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, onClick = onUndo, tag = "undo")
         BarButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, onClick = onRedo, tag = "redo")
+        if (!compact) fingerDrawing?.let { (on, toggle) ->
+            BarButton(R.drawable.ic_hand, R.string.settings_draw_finger, pressed = on, tag = "editor.fingerDrawing", onClick = toggle)
+        }
         // Text box, shapes, image and the microphone on a sunken track (flow 2, Writing); the
         // bookmark and Add page are in More, as in the prototype.
         val findButton: @Composable () -> Unit = {

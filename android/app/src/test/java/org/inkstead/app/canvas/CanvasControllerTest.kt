@@ -260,8 +260,8 @@ class CanvasControllerTest {
         val stroke = line(500f)
         gestures.inkDown(stroke.first().x, stroke.first().y, 0)
         gestures.inkMove(stroke, FloatArray(0), style, 160)
-        assertNull(gestures.inkHold(stroke, style, 200))
-        val overlay = gestures.inkHold(stroke, style, 900)
+        // The core said the stroke rested long enough (#196).
+        val overlay = gestures.inkHold(stroke, style)
         assertNotNull(overlay)
         assertTrue(gestures.holding)
         val before = editor.scene.strokes().size

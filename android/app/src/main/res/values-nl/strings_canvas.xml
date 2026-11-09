@@ -106,7 +106,6 @@
     <string name="cv_move_to_layer">Naar laag verplaatsen</string>
     <string name="cv_move_to_page">Naar pagina verplaatsen</string>
     <string name="cv_move_up">Omhoog</string>
-    <string name="cv_ms">%d ms</string>
     <string name="cv_new_planner">Nieuwe planner</string>
     <string name="cv_new_table">Nieuwe tabel</string>
     <string name="cv_new_whiteboard">Nieuw whiteboard</string>
@@ -183,7 +182,8 @@
     <string name="cv_set_diagram_mode">Diagrammodus</string>
     <string name="cv_set_eastern_digits">Arabisch-Indische cijfers op de liniaal</string>
     <string name="cv_set_follow_links_pen">Links volgen met de pen</string>
-    <string name="cv_set_hold_delay">Vasthouden gedurende</string>
+    <string name="cv_hold_short">Kort (0,5 s)</string>
+    <string name="cv_hold_long">Lang (1 s)</string>
     <string name="cv_set_hold_for_shape">Vasthouden voor een vorm</string>
     <string name="cv_set_hover">Penpunt tonen bij zweven</string>
     <string name="cv_set_keep_original">Afbeeldingen op volle grootte bewaren</string>

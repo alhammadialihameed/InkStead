@@ -106,7 +106,6 @@
     <string name="cv_move_to_layer">Move to layer</string>
     <string name="cv_move_to_page">Move to page</string>
     <string name="cv_move_up">Move up</string>
-    <string name="cv_ms">%d ms</string>
     <string name="cv_new_planner">New planner</string>
     <string name="cv_new_table">New table</string>
     <string name="cv_new_whiteboard">New whiteboard</string>
@@ -183,7 +182,8 @@
     <string name="cv_set_diagram_mode">Diagram mode</string>
     <string name="cv_set_eastern_digits">Arabic-Indic digits on the ruler</string>
     <string name="cv_set_follow_links_pen">Follow links with the pen</string>
-    <string name="cv_set_hold_delay">Hold for</string>
+    <string name="cv_hold_short">Short (0.5 s)</string>
+    <string name="cv_hold_long">Long (1 s)</string>
     <string name="cv_set_hold_for_shape">Hold to make a shape</string>
     <string name="cv_set_hover">Show the pen tip when hovering</string>
     <string name="cv_set_keep_original">Keep images at full size</string>
