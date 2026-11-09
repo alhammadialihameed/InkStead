@@ -51,10 +51,26 @@ final class TouchInputUITests: XCTestCase {
         let screen = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         screen.doubleTap()
         XCTAssertTrue(wait { abs(canvas.frame.width - pageWidth) < 2 }, "not back to page width: \(canvas.frame.width)")
-        screen.doubleTap()
+        // At page width the middle is on a text box, which takes the tap
+        // (#193); lower down the page is empty.
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).doubleTap()
         XCTAssertTrue(wait { abs(canvas.frame.width - zoomed) < zoomed * 0.03 },
                       "not back to the previous zoom: \(canvas.frame.width), was \(zoomed)")
         XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "the double tap changed the page")
+    }
+
+    /// A finger tap on a text box edits it while the pen tool is on (#193);
+    /// table cells go the same way (#173).
+    @MainActor
+    func testAFingerTapOnATextBoxEditsIt() throws {
+        let (app, _) = try openNotebook()
+        XCTAssertTrue(app.buttons["tool.ballpoint"].firstMatch.isSelected, "the pen tool is not on")
+        let box = app.staticTexts["Text box: Swipe left for the next page"].firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 5), "the welcome page changed")
+        box.tap()
+        let editor = app.textViews["canvas.textEditor"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "a finger tap on the text box did not edit it")
+        XCTAssertTrue((editor.value as? String ?? "").contains("Swipe left for the next page"), "\(editor.value ?? "")")
     }
 
     /// The sample notebook, with finger drawing off. Portrait: the page fills

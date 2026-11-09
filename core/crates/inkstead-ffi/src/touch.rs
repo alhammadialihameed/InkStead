@@ -36,6 +36,9 @@ pub enum TouchMeaning {
     Palm,
     /// Changes the pen's stroke; it never scrolls or zooms.
     HeldFinger,
+    /// A tap on an object: the app acts on the object. Said when the touch
+    /// lifts.
+    ObjectTap,
 }
 
 /// The settings the rules read; a change applies at once.
@@ -49,6 +52,8 @@ pub struct TouchRules {
     pub undo_tap: bool,
     /// A tap with three fingers redoes.
     pub redo_tap: bool,
+    /// Read mode: nothing draws, the pen scrolls like a finger.
+    pub read_mode: bool,
 }
 
 /// What a tap with fingers does.
@@ -103,6 +108,7 @@ impl From<ct::Meaning> for TouchMeaning {
             ct::Meaning::Scroll => TouchMeaning::Scroll,
             ct::Meaning::Palm => TouchMeaning::Palm,
             ct::Meaning::HeldFinger => TouchMeaning::HeldFinger,
+            ct::Meaning::ObjectTap => TouchMeaning::ObjectTap,
         }
     }
 }
@@ -130,6 +136,7 @@ impl TouchModel {
             palm_radius_pt: f64::from(rules.palm_radius_pt),
             undo_tap: rules.undo_tap,
             redo_tap: rules.redo_tap,
+            read_mode: rules.read_mode,
         });
     }
 
@@ -157,7 +164,8 @@ impl TouchModel {
     }
 
     /// Reports one touch and answers what it is. `radius` is the contact
-    /// radius when the platform reports one.
+    /// radius when the platform reports one; `on_object` says whether an
+    /// object is under the touch (read on `Down`).
     #[allow(clippy::too_many_arguments)]
     pub fn touch(
         &self,
@@ -168,6 +176,7 @@ impl TouchModel {
         y: f32,
         radius: Option<f32>,
         t_ms: f64,
+        on_object: bool,
     ) -> TouchMeaning {
         lock(&self.inner)
             .touch(ct::Touch {
@@ -177,6 +186,7 @@ impl TouchModel {
                 at: (f64::from(x), f64::from(y)),
                 radius: radius.map(f64::from),
                 t_ms,
+                on_object,
             })
             .into()
     }
@@ -213,12 +223,33 @@ mod tests {
             palm_radius_pt: 40.0,
             undo_tap: true,
             redo_tap: true,
+            read_mode: false,
         });
-        let finger = |phase, t| m.touch(2, TouchPointer::Finger, phase, 40.0, 50.0, Some(10.0), t);
+        let finger = |phase, t| {
+            m.touch(
+                2,
+                TouchPointer::Finger,
+                phase,
+                40.0,
+                50.0,
+                Some(10.0),
+                t,
+                false,
+            )
+        };
         assert_eq!(finger(TouchPhase::Down, 0.0), TouchMeaning::Scroll);
         assert_eq!(finger(TouchPhase::Up, 10.0), TouchMeaning::Scroll);
         assert_eq!(
-            m.touch(1, TouchPointer::Pen, TouchPhase::Down, 0.0, 0.0, None, 20.0),
+            m.touch(
+                1,
+                TouchPointer::Pen,
+                TouchPhase::Down,
+                0.0,
+                0.0,
+                None,
+                20.0,
+                false
+            ),
             TouchMeaning::DrawingStroke
         );
         assert!(m.scroll_blocked(21.0));
