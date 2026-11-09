@@ -1,0 +1,62 @@
+# Inkstead
+
+A note app for handwriting, typed notes and documents on tablets, phones and desktops. This glossary fixes the
+words for the things people do with the app.
+
+## Touch input
+
+**Pen**:
+A stylus the device reports as one (Apple Pencil, an Android or HarmonyOS stylus). The pen always applies the
+current tool and never scrolls or zooms.
+_Avoid_: stylus, pencil (except when naming a product)
+
+**Finger drawing**:
+The per-device choice that one finger draws instead of scrolling. On by default until a pen has been seen on the
+device; then off, and switchable from the toolbar.
+_Avoid_: draw with finger mode, touch drawing
+
+**Drawing stroke**:
+A stroke made with the current tool by the pen, or by one finger while finger drawing is on.
+_Avoid_: line, scribble
+
+**Scroll**:
+Moving the page or canvas with one finger (finger drawing off) or two fingers. A scroll never makes a stroke.
+_Avoid_: pan, swipe (for this gesture)
+
+**Pinch zoom**:
+Changing the zoom with two fingers, around the point between them.
+_Avoid_: magnify
+
+**Hold to shape**:
+Keeping a drawing stroke still at its end for a moment, which turns it into a straight line or a recognised shape.
+Only drawing strokes can do this.
+_Avoid_: straight line mode, shape snapping, ruler (the ruler is a separate tool)
+
+**Held finger**:
+A still finger resting on the page while the pen writes, or is about to; it changes the pen's stroke (by
+default into a straight line). A finger on its own is never a held finger.
+_Avoid_: finger modifier, modifier finger
+
+**Palm**:
+A large touch, or a finger touch while the pen is down or just lifted that is not a held finger. A palm is
+ignored.
+_Avoid_: accidental touch
+
+**Object**:
+Something placed on a page that is not ink: a text box, table, image, link, checkbox, tape or sticker. A finger
+tap acts on an object even while one finger scrolls.
+_Avoid_: element, item, widget
+
+**Undo tap**:
+A tap with two fingers; it undoes the last change. A tap with three fingers redoes.
+_Avoid_: two-finger gesture
+
+**Page width**:
+The zoom at which a notebook page fills the width of the view. A double tap with one finger switches between page
+width and the previous zoom; on a whiteboard it fits everything.
+_Avoid_: fit, zoom to fit (for notebooks)
+
+**Page flow**:
+How a notebook's pages follow each other: vertical (pages below each other, scrolling continuously) by default,
+or horizontal (one page at a time, like a book).
+_Avoid_: scroll mode, paging
