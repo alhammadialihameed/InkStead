@@ -1208,8 +1208,8 @@ extension NotebookEditorModel {
         canvas?.show(pageRect: box, animated: true)
     }
 
-    func centerWhiteboard(on point: CGPoint) {
-        canvas?.center(onPage: point, animated: true)
+    func centerWhiteboard(on point: CGPoint, animated: Bool = true) {
+        canvas?.center(onPage: point, animated: animated)
     }
 
     func addWhiteboardPage() {

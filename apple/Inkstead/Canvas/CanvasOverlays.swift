@@ -15,6 +15,8 @@ struct MinimapView: View {
 
     @State private var image: UIImage?
     @State private var box: CGRect = .zero
+    /// The area shown while a finger drags the view, so it stays under the finger.
+    @State private var dragWorld: CGRect?
     @Environment(\.inkColors) private var colors
 
     private let size = CGSize(width: 180, height: 120)
@@ -22,8 +24,10 @@ struct MinimapView: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: Tokens.Spacing.s1) {
             ZStack(alignment: .topLeading) {
+                // The page as the canvas shows it, in either theme (#187); the
+                // core's picture is the ink only.
                 RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                    .fill(colors.surfaceRaised)
+                    .fill(AppSettings.shared.darkPages ? colors.pageTinted : colors.page)
                 if let image, !box.isEmpty {
                     // The core's minimap covers the content box only; place it
                     // where that box sits in the world, next to the viewport.
@@ -43,7 +47,16 @@ struct MinimapView: View {
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onEnded { value in jump(to: value.location) })
+            // Tap to go somewhere, or drag the outlined view along (#187).
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { value in
+                    if dragWorld == nil { dragWorld = world }
+                    jump(to: value.location, animated: false)
+                }
+                .onEnded { value in
+                    jump(to: value.location, animated: value.translation == .zero)
+                    dragWorld = nil
+                })
             .accessibilityElement()
             .accessibilityLabel(CanvasL10n.tr("Minimap"))
             .accessibilityIdentifier("canvas.minimap")
@@ -66,6 +79,7 @@ struct MinimapView: View {
 
     /// The content box plus the viewport, mapped into the minimap.
     private var world: CGRect {
+        if let dragWorld { return dragWorld }
         let content = box.isEmpty ? model.viewport : box.union(model.viewport)
         return content.isEmpty ? CGRect(x: -500, y: -500, width: 1000, height: 1000) : content.insetBy(dx: -content.width * 0.05, dy: -content.height * 0.05)
     }
@@ -84,12 +98,12 @@ struct MinimapView: View {
         return CGRect(x: inset.x + (rect.minX - w.minX) * s, y: inset.y + (rect.minY - w.minY) * s, width: rect.width * s, height: rect.height * s)
     }
 
-    private func jump(to point: CGPoint) {
+    private func jump(to point: CGPoint, animated: Bool = true) {
         let w = world
         let s = scale
         let inset = CGPoint(x: (size.width - w.width * s) / 2, y: (size.height - w.height * s) / 2)
         let page = CGPoint(x: w.minX + (point.x - inset.x) / s, y: w.minY + (point.y - inset.y) / s)
-        model.centerWhiteboard(on: page)
+        model.centerWhiteboard(on: page, animated: animated)
     }
 
     private func refresh() {
