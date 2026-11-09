@@ -355,11 +355,16 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     /// Pen-only versus finger drawing: in finger drawing one finger draws, so
     /// scrolling takes two. In read mode one finger always scrolls.
     func updateFingerMode() {
-        let draws = (delegate?.fingerDraws ?? false) && !(delegate?.canvasReadOnly ?? false) && !(delegate?.canvasAudioTaps ?? false)
+        let readOnly = delegate?.canvasReadOnly ?? false
+        let draws = (delegate?.fingerDraws ?? false) && !readOnly && !(delegate?.canvasAudioTaps ?? false)
         scrollView.panGestureRecognizer.minimumNumberOfTouches = draws ? 2 : 1
         // The core says how many fingers a double tap takes.
         pageView.updateTouchRules()
         oneFingerDoubleTap.isEnabled = pageView.touchState.model.doubleTapFingers == 1
+        // In read mode the pen scrolls too (#193).
+        var types = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        if readOnly { types.append(NSNumber(value: UITouch.TouchType.pencil.rawValue)) }
+        scrollView.panGestureRecognizer.allowedTouchTypes = types
     }
 
     var strokeCount: Int { pageView.strokeCount }
@@ -1308,7 +1313,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 return (itemBounds(of: object).offsetBy(dx: -origin.x, dy: -origin.y), description)
             }
             let ordered = PageObjectDescription.readingOrder(items.map(\.0), rightToLeft: rtl).map { items[$0] }
-            return [summaryElement] + ordered.map { frame, description in
+            // The text box or table cell being edited is reachable too.
+            let editing: [Any] = textEditor.map { [$0] } ?? []
+            return [summaryElement] + editing + ordered.map { frame, description in
                 let element = UIAccessibilityElement(accessibilityContainer: self)
                 element.accessibilityFrameInContainerSpace = frame.intersection(bounds).isNull ? frame : frame.intersection(bounds)
                 element.accessibilityLabel = description.label
@@ -1584,11 +1591,14 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// Hands the rules their settings before a touch or tap counts, so a
     /// change applies at once.
     func updateTouchRules() {
-        let draws = (delegate?.fingerDraws ?? false) && delegate?.canvasReadOnly != true && delegate?.canvasAudioTaps != true
+        let readOnly = delegate?.canvasReadOnly == true
+        let draws = (delegate?.fingerDraws ?? false) && !readOnly && delegate?.canvasAudioTaps != true
         touchState.model.setRules(PageTouchRules(
             fingerDrawing: draws, palmRadius: Self.palmRadius,
             // Settings › Gestures and keyboard (flow 8).
-            undoTap: AppSettings.shared.twoFingerTap, redoTap: AppSettings.shared.threeFingerTap
+            undoTap: AppSettings.shared.twoFingerTap, redoTap: AppSettings.shared.threeFingerTap,
+            // In read mode nothing draws and the pen scrolls (#193).
+            readMode: readOnly
         ))
         touchState.model.setWhiteboard(whiteboard)
     }
@@ -1611,11 +1621,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// Whether a finger tap at `point` (page points) acts on something: a live
     /// math answer, a link, an event, tape or an object.
     func hasTapTarget(at point: CGPoint) -> Bool {
-        guard let delegate else { return false }
         if liveMathLayer.answer(at: point) != nil { return true }
         if art?.hotspots.contains(where: { $0.rect.contains(point) }) == true { return true }
         if events.contains(where: { $0.rect.contains(point) }) { return true }
-        let hit = delegate.canvasHit(at: point, radius: 6 / max(zoom, 0.25))
+        let hit = objectHit(at: point)
         return !hit.objects.isEmpty || hit.strokes.contains { strokes[$0]?.style.tool == .tape }
     }
 
@@ -1624,10 +1633,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     @discardableResult
     private func report(_ touch: UITouch, _ phase: PageTouchPhase) -> PageTouchMeaning? {
         guard let pointer = Self.pointer(of: touch) else { return nil }
+        // An object under a touch that lands: a quick tap on it acts on it.
+        let onObject = phase == .down && hasTapTarget(at: pagePoint(fromView: touch.location(in: self)))
         // Window points: the move and palm limits are sizes on the glass.
         return touchState.model.touch(
             id: touchState.id(for: touch), pointer: pointer, phase: phase, at: touch.location(in: nil),
-            radius: touch.type == .direct ? touch.majorRadius : nil, timeMS: touch.timestamp * 1000
+            radius: touch.type == .direct ? touch.majorRadius : nil, timeMS: touch.timestamp * 1000, onObject: onObject
         )
     }
 
@@ -1679,13 +1690,17 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        touchesLifted(touches, .up)
+        let tapped = touchesLifted(touches, .up)
+        // A finger that tapped an object acts on it, whatever the tool (#193).
+        for touch in tapped where touch !== activeTouch && touch.type == .direct {
+            _ = tapObjectWithFinger(at: pagePoint(fromView: touch.location(in: self)))
+        }
         guard let touch = activeTouch, touches.contains(touch) else {
             super.touchesEnded(touches, with: event)
             return
         }
         appendSamples(for: touch, event: event)
-        finishGesture()
+        finishGesture(objectTap: tapped.contains(touch))
         activeTouch = nil
     }
 
@@ -1698,13 +1713,17 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         cancelInput()
     }
 
-    private func touchesLifted(_ touches: Set<UITouch>, _ phase: PageTouchPhase) {
+    /// Reports the touches that lifted; returns those that tapped an object.
+    @discardableResult
+    private func touchesLifted(_ touches: Set<UITouch>, _ phase: PageTouchPhase) -> [UITouch] {
         let wasHeld = touchState.isHeld
+        var tapped: [UITouch] = []
         for touch in touches where touchState.knows(touch) {
-            report(touch, phase)
+            if report(touch, phase) == .objectTap { tapped.append(touch) }
             touchState.forget(touch)
         }
         if wasHeld, !touchState.isHeld { heldFingerLetGo() }
+        return tapped
     }
 
     /// Whether finger scrolling and zooming should wait: the pen is down or
@@ -1943,7 +1962,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         let wasHeld = touchState.isHeld
         _ = touchState.model.touch(
             id: Self.externalPenID, pointer: .pen, phase: phase, at: .zero, radius: nil,
-            timeMS: CACurrentMediaTime() * 1000
+            timeMS: CACurrentMediaTime() * 1000, onObject: false
         )
         if phase == .down { noticeRestingFinger(wasHeld: wasHeld) }
     }
@@ -2129,7 +2148,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// The panel shape kind the editor uses, for line handling while dragging.
     var currentShapeKind: InkShapeKind?
 
-    private func finishGesture() {
+    /// `objectTap`: the touch model said the pen or finger tapped an object;
+    /// nil when the touch did not go through it (the zoom window).
+    private func finishGesture(objectTap: Bool? = nil) {
         holdTimer?.invalidate()
         holdTimer = nil
         guard let delegate else { return cancelInput() }
@@ -2159,7 +2180,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 wetMirrorLayer.path = nil
                 clearWetInk()
                 CATransaction.commit()
-            } else if isTap, handleTap(at: startPoint) {
+            } else if objectTap ?? isTap, isPencilGesture || objectTap == nil
+                        ? handleTap(at: startPoint) : tapObjectWithFinger(at: startPoint) {
+                // The pen toggles tape and checkboxes and follows links; a
+                // drawing finger acts on the object like any finger (#193).
                 clearWet()
             } else {
                 CATransaction.begin()
@@ -2300,6 +2324,49 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             return true
         }
         return delegate.canvasTap(at: point, hit: hit)
+    }
+
+    /// The core's hit at `point`, plus a text box that grows with its text:
+    /// the core knows only its top edge, the page its measured height.
+    private func objectHit(at point: CGPoint) -> InkSelection {
+        guard let delegate else { return .empty }
+        let radius = 6 / max(zoom, 0.25)
+        var hit = delegate.canvasHit(at: point, radius: radius)
+        if hit.objects.isEmpty, let text = objects.values
+            .filter({ $0.kind == .text && $0.h <= 0 && !$0.locked && !hiddenIDs.contains($0.id) })
+            .filter({ itemBounds(of: $0).insetBy(dx: -radius, dy: -radius).contains(point) })
+            .max(by: { $0.z < $1.z }) {
+            hit.objects = [text.id]
+        }
+        return hit
+    }
+
+    /// A finger tapped an object (#193): it acts on it whatever the tool. It
+    /// edits a text box or table cell, follows a link, toggles a checkbox or
+    /// tape and selects an image; other objects get what the tool does with
+    /// a tap. Returns whether anything happened.
+    @discardableResult
+    private func tapObjectWithFinger(at point: CGPoint) -> Bool {
+        guard let delegate else { return false }
+        if handleTap(at: point) { return true }
+        guard !delegate.canvasReadOnly else { return false }
+        let hit = objectHit(at: point)
+        let tapped = hit.objects.compactMap { objects[$0] }
+        if tapped.contains(where: { $0.kind == .text || $0.kind == .table }) {
+            delegate.canvasTextTap(at: point, hit: hit, width: nil)
+            return true
+        }
+        if let image = tapped.last(where: { $0.kind == .image }) {
+            select(InkSelection(objects: [image.id]))
+            return true
+        }
+        switch delegate.activeTool {
+        case .text, .lasso:
+            toolTap(at: point)
+            return true
+        default:
+            return false
+        }
     }
 
     private func commitInk(_ points: [InkSample]) {
@@ -2573,8 +2640,15 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         let point = pagePoint(fromView: tap.location(in: self))
         if delegate.canvasAudioTaps, delegate.canvasAudioTap(at: point) { return }
         guard !delegate.fingerDraws || delegate.canvasReadOnly || delegate.canvasAudioTaps else { return }
-        if handleTap(at: point) { return }
+        // A tap on an object is the touch model's (#193).
+        guard !hasTapTarget(at: point) else { return }
         guard !delegate.canvasReadOnly else { return }
+        toolTap(at: point)
+    }
+
+    /// What a finger tap does with the text tool or the lasso.
+    private func toolTap(at point: CGPoint) {
+        guard let delegate else { return }
         switch delegate.activeTool {
         case .text:
             delegate.canvasTextTap(at: point, hit: delegate.canvasHit(at: point, radius: 10 / max(zoom, 0.25)), width: nil)

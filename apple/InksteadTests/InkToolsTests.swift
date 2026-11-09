@@ -30,11 +30,55 @@ final class InkToolsTests: XCTestCase {
         XCTAssertEqual(t[.pen], .straightLine)
     }
 
+    /// Object taps (#193), the same with the core and the stub.
+    func testAQuickTapOnAnObjectIsAnObjectTap() {
+        let model = PageTouches.makeModel()
+        model.setRules(PageTouchRules())
+        func touch(_ id: UInt64, _ pointer: PageTouchPointer, _ phase: PageTouchPhase, _ x: CGFloat, _ t: Double,
+                   onObject: Bool = true) -> PageTouchMeaning {
+            model.touch(id: id, pointer: pointer, phase: phase, at: CGPoint(x: x, y: 500),
+                        radius: pointer == .finger ? 12 : nil, timeMS: t, onObject: onObject)
+        }
+        // A finger tap acts on the object; a drag on it still scrolls.
+        XCTAssertEqual(touch(1, .finger, .down, 300, 0), .scroll)
+        XCTAssertEqual(touch(1, .finger, .up, 302, 80), .objectTap)
+        XCTAssertEqual(touch(2, .finger, .down, 300, 1000), .scroll)
+        XCTAssertEqual(touch(2, .finger, .move, 300, 1020), .scroll)
+        XCTAssertEqual(touch(2, .finger, .move, 360, 1040), .scroll)
+        XCTAssertEqual(touch(2, .finger, .up, 360, 1060), .scroll)
+        // Beside objects, or slow, it is no tap.
+        XCTAssertEqual(touch(3, .finger, .down, 300, 2000, onObject: false), .scroll)
+        XCTAssertEqual(touch(3, .finger, .up, 300, 2050), .scroll)
+        XCTAssertEqual(touch(4, .finger, .down, 300, 3000), .scroll)
+        XCTAssertEqual(touch(4, .finger, .up, 300, 3900), .scroll)
+        // Two fingers tapping are a gesture.
+        XCTAssertEqual(touch(5, .finger, .down, 300, 5000), .scroll)
+        XCTAssertEqual(touch(6, .finger, .down, 400, 5010), .scroll)
+        XCTAssertEqual(touch(5, .finger, .up, 300, 5060), .scroll)
+        XCTAssertEqual(touch(6, .finger, .up, 400, 5070), .scroll)
+        // The pen: a tap toggles, a short dash draws.
+        XCTAssertEqual(touch(7, .pen, .down, 300, 6000), .drawingStroke)
+        XCTAssertEqual(touch(7, .pen, .up, 301, 6040), .objectTap)
+        XCTAssertEqual(touch(8, .pen, .down, 300, 7000), .drawingStroke)
+        XCTAssertEqual(touch(8, .pen, .move, 308, 7020), .drawingStroke)
+        XCTAssertEqual(touch(8, .pen, .up, 308, 7040), .drawingStroke)
+        // In read mode the pen scrolls, and still taps objects.
+        var rules = PageTouchRules()
+        rules.readMode = true
+        model.setRules(rules)
+        XCTAssertEqual(touch(9, .pen, .down, 300, 9000, onObject: false), .scroll)
+        XCTAssertEqual(touch(9, .pen, .move, 300, 9020), .scroll)
+        XCTAssertFalse(model.scrollBlocked(atMS: 9030))
+        XCTAssertEqual(touch(9, .pen, .up, 300, 9040), .scroll)
+        XCTAssertEqual(touch(10, .pen, .down, 300, 10000), .scroll)
+        XCTAssertEqual(touch(10, .pen, .up, 300, 10040), .objectTap)
+    }
+
     func testAFingerOnItsOwnScrollsAndAStillOneWhileThePenWritesIsHeld() {
         let model = PageTouches.makeModel()
         model.setRules(PageTouchRules())
         func touch(_ id: UInt64, _ pointer: PageTouchPointer, _ phase: PageTouchPhase, _ x: CGFloat, _ y: CGFloat, _ t: Double) -> PageTouchMeaning {
-            model.touch(id: id, pointer: pointer, phase: phase, at: CGPoint(x: x, y: y), radius: pointer == .finger ? 12 : nil, timeMS: t)
+            model.touch(id: id, pointer: pointer, phase: phase, at: CGPoint(x: x, y: y), radius: pointer == .finger ? 12 : nil, timeMS: t, onObject: false)
         }
         // A finger alone scrolls and is never held.
         XCTAssertEqual(touch(1, .finger, .down, 300, 500, 0), .scroll)
@@ -53,8 +97,8 @@ final class InkToolsTests: XCTestCase {
         // Just after the pen lifts a finger is a palm.
         XCTAssertEqual(touch(4, .finger, .down, 300, 300, 200), .palm)
         // A large contact is a palm.
-        XCTAssertEqual(model.touch(id: 5, pointer: .finger, phase: .down, at: .zero, radius: 45, timeMS: 1000), .palm)
-        XCTAssertEqual(model.touch(id: 5, pointer: .finger, phase: .up, at: .zero, radius: 45, timeMS: 1010), .palm)
+        XCTAssertEqual(model.touch(id: 5, pointer: .finger, phase: .down, at: .zero, radius: 45, timeMS: 1000, onObject: false), .palm)
+        XCTAssertEqual(model.touch(id: 5, pointer: .finger, phase: .up, at: .zero, radius: 45, timeMS: 1010, onObject: false), .palm)
         // A finger resting still when the pen lands becomes the held finger.
         XCTAssertEqual(touch(6, .finger, .down, 500, 500, 2000), .scroll)
         XCTAssertEqual(touch(7, .pen, .down, 100, 100, 2400), .drawingStroke)
@@ -69,9 +113,9 @@ final class InkToolsTests: XCTestCase {
         XCTAssertEqual(model.doubleTapFingers, 1)
         XCTAssertEqual(model.tap(fingers: 1, taps: 2, startMS: 0, endMS: 0), .switchZoom)
         // While the pen writes, a tap with the hand does nothing.
-        _ = model.touch(id: 1, pointer: .pen, phase: .down, at: .zero, radius: nil, timeMS: 100)
+        _ = model.touch(id: 1, pointer: .pen, phase: .down, at: .zero, radius: nil, timeMS: 100, onObject: false)
         XCTAssertEqual(model.tap(fingers: 2, taps: 1, startMS: 150, endMS: 150), .nothing)
-        _ = model.touch(id: 1, pointer: .pen, phase: .up, at: .zero, radius: nil, timeMS: 200)
+        _ = model.touch(id: 1, pointer: .pen, phase: .up, at: .zero, radius: nil, timeMS: 200, onObject: false)
         XCTAssertEqual(model.tap(fingers: 2, taps: 1, startMS: 250, endMS: 250), .nothing)
         // A tap that began while the pen wrote does nothing either.
         XCTAssertEqual(model.tap(fingers: 2, taps: 1, startMS: 150, endMS: 700), .nothing)

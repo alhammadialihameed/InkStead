@@ -12,6 +12,15 @@ type P = (f64, f64);
 /// (PEN-04).
 pub const PEN_GUARD_MS: f64 = 300.0;
 
+/// A finger that lifts within this time (ms), having moved at most
+/// [`MOVE_LIMIT_PT`], tapped.
+pub const FINGER_TAP_MS: f64 = 500.0;
+
+/// The pen or the mouse tapped when it lifts within this time (ms), having
+/// moved at most [`PEN_TAP_SLOP_PT`]: a short dash is still a stroke.
+pub const PEN_TAP_MS: f64 = 350.0;
+pub const PEN_TAP_SLOP_PT: f64 = 4.0;
+
 /// What touched the page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pointer {
@@ -41,6 +50,9 @@ pub struct Touch {
     /// The contact radius, when the platform reports one.
     pub radius: Option<f64>,
     pub t_ms: f64,
+    /// An object is under the touch: a table, text box, link, checkbox,
+    /// tape, image or the like. The app knows; read on `Down`.
+    pub on_object: bool,
 }
 
 /// What a touch is.
@@ -50,6 +62,12 @@ pub enum Meaning {
     Scroll,
     Palm,
     HeldFinger,
+    /// A tap on an object: the app acts on the object (a finger edits a
+    /// table cell or text box, follows a link, toggles a checkbox or tape,
+    /// selects an image; the pen toggles tape and checkboxes). Said when the
+    /// touch lifts; until then it is what it would otherwise be, so a drag
+    /// on an object still scrolls or draws.
+    ObjectTap,
 }
 
 /// A zoom within this fraction of page width counts as page width.
@@ -86,6 +104,8 @@ pub struct TouchSettings {
     pub undo_tap: bool,
     /// A tap with three fingers redoes.
     pub redo_tap: bool,
+    /// Read mode: nothing draws, the pen scrolls like a finger (PAG-20).
+    pub read_mode: bool,
 }
 
 impl Default for TouchSettings {
@@ -95,6 +115,7 @@ impl Default for TouchSettings {
             palm_radius_pt: PALM_RADIUS_PT,
             undo_tap: true,
             redo_tap: true,
+            read_mode: false,
         }
     }
 }
@@ -103,10 +124,18 @@ impl Default for TouchSettings {
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct DownTouch {
     id: u64,
+    pointer: Pointer,
     meaning: Meaning,
     start: P,
+    start_ms: f64,
     /// It moved past [`MOVE_LIMIT_PT`] at some point.
     travelled: bool,
+    /// The farthest it moved from where it landed (pt).
+    farthest: f64,
+    on_object: bool,
+    /// Another finger was down at the same time: not a tap of its own (two
+    /// fingers tapping is a gesture). Palms don't count, nor the pen.
+    crowded: bool,
 }
 
 /// Follows the touches of one page and says what each one is.
@@ -146,11 +175,28 @@ impl TouchModel {
             Phase::Down => {
                 let meaning = self.landed(&touch);
                 self.note_palm(meaning, touch.t_ms);
+                let finger = |pointer: Pointer, meaning: Meaning| {
+                    pointer == Pointer::Finger && meaning != Meaning::Palm
+                };
+                let mut crowded = false;
+                if finger(touch.pointer, meaning) {
+                    for d in &mut self.down {
+                        if finger(d.pointer, d.meaning) {
+                            d.crowded = true;
+                            crowded = true;
+                        }
+                    }
+                }
                 self.down.push(DownTouch {
                     id: touch.id,
+                    pointer: touch.pointer,
                     meaning,
                     start: touch.at,
+                    start_ms: touch.t_ms,
                     travelled: false,
+                    farthest: 0.0,
+                    on_object: touch.on_object,
+                    crowded,
                 });
                 meaning
             }
@@ -159,7 +205,13 @@ impl TouchModel {
                 self.note_palm(meaning, touch.t_ms);
                 meaning
             }
-            Phase::Up | Phase::Cancel => {
+            Phase::Up => {
+                self.moved(&touch);
+                let meaning = self.lifted(&touch);
+                self.note_palm(meaning, touch.t_ms);
+                meaning
+            }
+            Phase::Cancel => {
                 let meaning = self.meaning_of(touch.id);
                 self.note_palm(meaning, touch.t_ms);
                 meaning
@@ -176,6 +228,14 @@ impl TouchModel {
     }
 
     fn landed(&mut self, touch: &Touch) -> Meaning {
+        if self.settings.read_mode {
+            // Nothing draws: the pen and the mouse scroll like a finger.
+            return if touch.pointer == Pointer::Finger && self.is_palm_sized(touch) {
+                Meaning::Palm
+            } else {
+                Meaning::Scroll
+            };
+        }
         match touch.pointer {
             Pointer::Pen => {
                 self.pen = Some(touch.id);
@@ -228,7 +288,9 @@ impl TouchModel {
         let Some(d) = self.down.iter_mut().find(|d| d.id == touch.id) else {
             return Meaning::Palm;
         };
-        if (touch.at.0 - d.start.0).hypot(touch.at.1 - d.start.1) > MOVE_LIMIT_PT {
+        let distance = (touch.at.0 - d.start.0).hypot(touch.at.1 - d.start.1);
+        d.farthest = d.farthest.max(distance);
+        if distance > MOVE_LIMIT_PT {
             d.travelled = true;
         }
         if matches!(d.meaning, Meaning::Scroll | Meaning::HeldFinger)
@@ -242,6 +304,29 @@ impl TouchModel {
     fn note_palm(&mut self, meaning: Meaning, t_ms: f64) {
         if matches!(meaning, Meaning::Palm | Meaning::HeldFinger) {
             self.palm_ms = Some(t_ms);
+        }
+    }
+
+    /// A touch lifts: a quick tap on an object without moving is an object
+    /// tap. Palms and held fingers never are, so nothing is tapped while
+    /// the pen writes.
+    fn lifted(&self, touch: &Touch) -> Meaning {
+        let Some(d) = self.down.iter().find(|d| d.id == touch.id) else {
+            return Meaning::Palm;
+        };
+        let (slop, time) = match d.pointer {
+            Pointer::Finger => (MOVE_LIMIT_PT, FINGER_TAP_MS),
+            Pointer::Pen | Pointer::Mouse => (PEN_TAP_SLOP_PT, PEN_TAP_MS),
+        };
+        let tapped = d.on_object
+            && !d.crowded
+            && matches!(d.meaning, Meaning::Scroll | Meaning::DrawingStroke)
+            && d.farthest <= slop
+            && touch.t_ms - d.start_ms <= time;
+        if tapped {
+            Meaning::ObjectTap
+        } else {
+            d.meaning
         }
     }
 
@@ -348,6 +433,11 @@ mod tests {
     const FINGER: Pointer = Pointer::Finger;
     use Phase::{Down, Move, Up};
 
+    /// The page in these recordings has one object, a table, at 1000..1200.
+    fn on_object((x, y): P) -> bool {
+        (1000.0..1200.0).contains(&x) && (1000.0..1200.0).contains(&y)
+    }
+
     fn play(model: &mut TouchModel, recorded: &[Rec]) -> Vec<Meaning> {
         recorded
             .iter()
@@ -359,6 +449,7 @@ mod tests {
                     at: (x, y),
                     radius,
                     t_ms,
+                    on_object: on_object((x, y)),
                 })
             })
             .collect()
@@ -778,5 +869,173 @@ mod tests {
             ],
         );
         assert_eq!(model.tap(2, 1, 5000.0, 5110.0), TapAction::Undo);
+    }
+
+    #[test]
+    fn a_finger_tap_on_an_object_is_an_object_tap() {
+        let mut model = TouchModel::new();
+        let meanings = play(
+            &mut model,
+            &[
+                (1, FINGER, Down, 1050.0, 1050.0, Some(12.0), 0.0),
+                (1, FINGER, Move, 1053.0, 1052.0, Some(12.0), 40.0),
+                (1, FINGER, Up, 1054.0, 1052.0, Some(12.0), 90.0),
+            ],
+        );
+        use Meaning::{ObjectTap, Scroll};
+        assert_eq!(meanings, [Scroll, Scroll, ObjectTap]);
+    }
+
+    #[test]
+    fn a_finger_drag_on_an_object_still_scrolls() {
+        let mut model = TouchModel::new();
+        let meanings = play(
+            &mut model,
+            &[
+                (1, FINGER, Down, 1050.0, 1050.0, Some(12.0), 0.0),
+                (1, FINGER, Move, 1050.0, 1020.0, Some(12.0), 30.0),
+                (1, FINGER, Up, 1050.0, 1049.0, Some(12.0), 60.0),
+            ],
+        );
+        assert!(
+            meanings.iter().all(|m| *m == Meaning::Scroll),
+            "{meanings:?}"
+        );
+    }
+
+    #[test]
+    fn a_slow_press_or_a_tap_beside_objects_is_no_object_tap() {
+        let mut model = TouchModel::new();
+        let meanings = play(
+            &mut model,
+            &[
+                (1, FINGER, Down, 1050.0, 1050.0, Some(12.0), 0.0),
+                (
+                    1,
+                    FINGER,
+                    Up,
+                    1050.0,
+                    1050.0,
+                    Some(12.0),
+                    FINGER_TAP_MS + 100.0,
+                ),
+                (2, FINGER, Down, 900.0, 900.0, Some(12.0), 1000.0),
+                (2, FINGER, Up, 900.0, 900.0, Some(12.0), 1050.0),
+            ],
+        );
+        assert!(
+            meanings.iter().all(|m| *m == Meaning::Scroll),
+            "{meanings:?}"
+        );
+    }
+
+    #[test]
+    fn a_pen_tap_on_an_object_is_an_object_tap_and_a_dash_is_a_stroke() {
+        let mut model = TouchModel::new();
+        let meanings = play(
+            &mut model,
+            &[
+                (1, PEN, Down, 1050.0, 1050.0, None, 0.0),
+                (1, PEN, Move, 1051.0, 1050.0, None, 20.0),
+                (1, PEN, Up, 1051.0, 1051.0, None, 60.0),
+                (2, PEN, Down, 1050.0, 1100.0, None, 1000.0),
+                (2, PEN, Move, 1058.0, 1100.0, None, 1020.0),
+                (2, PEN, Up, 1058.0, 1100.0, None, 1040.0),
+            ],
+        );
+        use Meaning::{DrawingStroke as D, ObjectTap};
+        assert_eq!(meanings, [D, D, ObjectTap, D, D, D]);
+    }
+
+    #[test]
+    fn with_finger_drawing_a_finger_tap_on_an_object_is_an_object_tap() {
+        let mut model = TouchModel::new();
+        model.set_settings(TouchSettings {
+            finger_drawing: true,
+            ..TouchSettings::default()
+        });
+        let meanings = play(
+            &mut model,
+            &[
+                (1, FINGER, Down, 1050.0, 1050.0, Some(12.0), 0.0),
+                (1, FINGER, Up, 1052.0, 1050.0, Some(12.0), 80.0),
+            ],
+        );
+        assert_eq!(meanings, [Meaning::DrawingStroke, Meaning::ObjectTap]);
+    }
+
+    #[test]
+    fn two_fingers_tapping_an_object_is_no_object_tap() {
+        let mut model = TouchModel::new();
+        let meanings = play(
+            &mut model,
+            &[
+                (1, FINGER, Down, 1050.0, 1050.0, Some(12.0), 0.0),
+                (2, FINGER, Down, 1100.0, 1050.0, Some(12.0), 10.0),
+                (1, FINGER, Up, 1050.0, 1050.0, Some(12.0), 80.0),
+                (2, FINGER, Up, 1100.0, 1050.0, Some(12.0), 90.0),
+            ],
+        );
+        assert!(!meanings.contains(&Meaning::ObjectTap), "{meanings:?}");
+    }
+
+    #[test]
+    fn a_pen_tap_with_a_palm_resting_is_still_an_object_tap() {
+        let mut model = TouchModel::new();
+        let meanings = play(
+            &mut model,
+            &[
+                (1, FINGER, Down, 1300.0, 1300.0, Some(48.0), 0.0),
+                (2, PEN, Down, 1050.0, 1050.0, None, 500.0),
+                (2, PEN, Up, 1050.0, 1050.0, None, 560.0),
+            ],
+        );
+        use Meaning::{DrawingStroke as D, ObjectTap, Palm};
+        assert_eq!(meanings, [Palm, D, ObjectTap]);
+    }
+
+    #[test]
+    fn nothing_is_tapped_while_the_pen_writes() {
+        let mut model = TouchModel::new();
+        let meanings = play(
+            &mut model,
+            &[
+                (1, PEN, Down, 100.0, 100.0, None, 0.0),
+                (2, FINGER, Down, 1050.0, 1050.0, Some(12.0), 20.0),
+                (2, FINGER, Up, 1050.0, 1050.0, Some(12.0), 60.0),
+                (3, FINGER, Down, 1100.0, 1100.0, Some(12.0), 70.0),
+                (3, FINGER, Up, 1100.0, 1100.0, Some(12.0), 90.0),
+                (1, PEN, Up, 200.0, 100.0, None, 120.0),
+            ],
+        );
+        assert!(!meanings.contains(&Meaning::ObjectTap), "{meanings:?}");
+    }
+
+    #[test]
+    fn in_read_mode_the_pen_scrolls_and_taps_objects() {
+        let mut model = TouchModel::new();
+        model.set_settings(TouchSettings {
+            read_mode: true,
+            finger_drawing: true,
+            ..TouchSettings::default()
+        });
+        let meanings = play(
+            &mut model,
+            &[
+                (1, PEN, Down, 300.0, 500.0, None, 0.0),
+                (1, PEN, Move, 300.0, 400.0, None, 16.0),
+                (1, PEN, Up, 300.0, 300.0, None, 32.0),
+                (2, PEN, Down, 1050.0, 1050.0, None, 100.0),
+                (2, PEN, Up, 1050.0, 1050.0, None, 140.0),
+                // Nothing waits for the pen: a finger right after it scrolls.
+                (3, FINGER, Down, 300.0, 500.0, Some(12.0), 150.0),
+            ],
+        );
+        use Meaning::{ObjectTap, Scroll};
+        assert_eq!(
+            meanings,
+            [Scroll, Scroll, Scroll, Scroll, ObjectTap, Scroll]
+        );
+        assert!(!model.scroll_blocked(150.0));
     }
 }

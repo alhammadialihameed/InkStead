@@ -57,6 +57,20 @@ final class TouchInputUITests: XCTestCase {
         XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "the double tap changed the page")
     }
 
+    /// A finger tap on a text box edits it while the pen tool is on (#193);
+    /// table cells go the same way (#173).
+    @MainActor
+    func testAFingerTapOnATextBoxEditsIt() throws {
+        let (app, _) = try openNotebook()
+        XCTAssertTrue(app.buttons["tool.ballpoint"].firstMatch.isSelected, "the pen tool is not on")
+        let box = app.staticTexts["Text box: Swipe left for the next page"].firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 5), "the welcome page changed")
+        box.tap()
+        let editor = app.textViews["canvas.textEditor"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "a finger tap on the text box did not edit it")
+        XCTAssertTrue((editor.value as? String ?? "").contains("Swipe left for the next page"), "\(editor.value ?? "")")
+    }
+
     /// The sample notebook, with finger drawing off. Portrait: the page fills
     /// the width and is taller than the view.
     @MainActor

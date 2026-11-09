@@ -12,7 +12,7 @@ final class CorePageTouchModel: PageTouchModel {
     func setRules(_ rules: PageTouchRules) {
         model.setRules(rules: TouchRules(
             fingerDrawing: rules.fingerDrawing, palmRadiusPt: Float(rules.palmRadius),
-            undoTap: rules.undoTap, redoTap: rules.redoTap
+            undoTap: rules.undoTap, redoTap: rules.redoTap, readMode: rules.readMode
         ))
     }
 
@@ -20,7 +20,7 @@ final class CorePageTouchModel: PageTouchModel {
         model.setWhiteboard(whiteboard: whiteboard)
     }
 
-    func touch(id: UInt64, pointer: PageTouchPointer, phase: PageTouchPhase, at point: CGPoint, radius: CGFloat?, timeMS: Double) -> PageTouchMeaning {
+    func touch(id: UInt64, pointer: PageTouchPointer, phase: PageTouchPhase, at point: CGPoint, radius: CGFloat?, timeMS: Double, onObject: Bool) -> PageTouchMeaning {
         let kind: TouchPointer = switch pointer {
         case .pen: .pen
         case .finger: .finger
@@ -34,13 +34,14 @@ final class CorePageTouchModel: PageTouchModel {
         }
         let meaning = model.touch(
             id: id, pointer: kind, phase: step, x: Float(point.x), y: Float(point.y),
-            radius: radius.map { Float($0) }, tMs: timeMS
+            radius: radius.map { Float($0) }, tMs: timeMS, onObject: onObject
         )
         return switch meaning {
         case .drawingStroke: .drawingStroke
         case .scroll: .scroll
         case .palm: .palm
         case .heldFinger: .heldFinger
+        case .objectTap: .objectTap
         }
     }
 

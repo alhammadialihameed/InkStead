@@ -20,6 +20,8 @@ enum PageTouchPhase: Equatable {
 /// What a touch is.
 enum PageTouchMeaning: Equatable {
     case drawingStroke, scroll, palm, heldFinger
+    /// A quick tap on an object; said when the touch lifts (#193).
+    case objectTap
 }
 
 /// What a tap with fingers does.
@@ -38,6 +40,8 @@ struct PageTouchRules: Equatable {
     var palmRadius: CGFloat = 40
     var undoTap = true
     var redoTap = true
+    /// Read mode: nothing draws, the pen scrolls like a finger.
+    var readMode = false
 }
 
 /// The touch model of one page. Positions and radius in pt, time in ms on
@@ -46,7 +50,8 @@ protocol PageTouchModel: AnyObject {
     /// The rules' settings; a change applies to the next touch.
     func setRules(_ rules: PageTouchRules)
     func setWhiteboard(_ whiteboard: Bool)
-    func touch(id: UInt64, pointer: PageTouchPointer, phase: PageTouchPhase, at point: CGPoint, radius: CGFloat?, timeMS: Double) -> PageTouchMeaning
+    /// `onObject`: an object is under the touch (read on `.down`).
+    func touch(id: UInt64, pointer: PageTouchPointer, phase: PageTouchPhase, at point: CGPoint, radius: CGFloat?, timeMS: Double, onObject: Bool) -> PageTouchMeaning
     /// Where the held finger landed, while there is one.
     var heldFinger: CGPoint? { get }
     /// Whether finger scrolling and zooming must wait now.
@@ -81,7 +86,8 @@ final class StubPageTouchModel: PageTouchModel {
     private var previousZoom: (zoom: CGFloat, pageWidth: CGFloat)?
     private var palmMS: Double?
     private let pageWidthTolerance: CGFloat = 0.02
-    private var down: [(id: UInt64, meaning: PageTouchMeaning, start: CGPoint, travelled: Bool)] = []
+    private var down: [(id: UInt64, pointer: PageTouchPointer, meaning: PageTouchMeaning, start: CGPoint, startMS: Double,
+                        travelled: Bool, farthest: CGFloat, onObject: Bool, crowded: Bool)] = []
     private var pen: UInt64?
     private var penUpMS: Double?
     private let guardMS: Double = 300
@@ -95,22 +101,33 @@ final class StubPageTouchModel: PageTouchModel {
         self.whiteboard = whiteboard
     }
 
-    func touch(id: UInt64, pointer: PageTouchPointer, phase: PageTouchPhase, at point: CGPoint, radius: CGFloat?, timeMS: Double) -> PageTouchMeaning {
-        let meaning = meaning(id: id, pointer: pointer, phase: phase, at: point, radius: radius, timeMS: timeMS)
+    func touch(id: UInt64, pointer: PageTouchPointer, phase: PageTouchPhase, at point: CGPoint, radius: CGFloat?, timeMS: Double, onObject: Bool) -> PageTouchMeaning {
+        let meaning = meaning(id: id, pointer: pointer, phase: phase, at: point, radius: radius, timeMS: timeMS, onObject: onObject)
         if meaning == .palm || meaning == .heldFinger { palmMS = timeMS }
         return meaning
     }
 
-    private func meaning(id: UInt64, pointer: PageTouchPointer, phase: PageTouchPhase, at point: CGPoint, radius: CGFloat?, timeMS: Double) -> PageTouchMeaning {
+    private func meaning(id: UInt64, pointer: PageTouchPointer, phase: PageTouchPhase, at point: CGPoint, radius: CGFloat?, timeMS: Double,
+                         onObject: Bool) -> PageTouchMeaning {
         let index = down.firstIndex { $0.id == id }
-        let meaning: PageTouchMeaning
+        var meaning: PageTouchMeaning
         switch phase {
         case .down:
             meaning = landed(pointer: pointer, radius: radius, timeMS: timeMS, id: id)
-            down.append((id, meaning, point, false))
+            // Two fingers at once are a gesture, not a tap on an object.
+            var crowded = false
+            if pointer == .finger, meaning != .palm {
+                for k in down.indices where down[k].pointer == .finger && down[k].meaning != .palm {
+                    down[k].crowded = true
+                    crowded = true
+                }
+            }
+            down.append((id, pointer, meaning, point, timeMS, false, 0, onObject, crowded))
         case .move:
             guard let index else { return .palm }
-            if hypot(point.x - down[index].start.x, point.y - down[index].start.y) > moveLimit {
+            let distance = hypot(point.x - down[index].start.x, point.y - down[index].start.y)
+            down[index].farthest = max(down[index].farthest, distance)
+            if distance > moveLimit {
                 down[index].travelled = true
             }
             let palmSized = pointer == .finger && (radius ?? 0) >= rules.palmRadius
@@ -122,6 +139,15 @@ final class StubPageTouchModel: PageTouchModel {
             meaning = down[index].meaning
         case .up, .cancel:
             meaning = index.map { down[$0].meaning } ?? .palm
+            if phase == .up, let index {
+                // A quick tap on an object without moving is an object tap.
+                let d = down[index]
+                let distance = max(d.farthest, hypot(point.x - d.start.x, point.y - d.start.y))
+                let (slop, time): (CGFloat, Double) = d.pointer == .finger ? (moveLimit, 500) : (4, 350)
+                if d.onObject, !d.crowded, d.meaning == .scroll || d.meaning == .drawingStroke, distance <= slop, timeMS - d.startMS <= time {
+                    meaning = .objectTap
+                }
+            }
             down.removeAll { $0.id == id }
             if pen == id {
                 pen = nil
@@ -132,6 +158,11 @@ final class StubPageTouchModel: PageTouchModel {
     }
 
     private func landed(pointer: PageTouchPointer, radius: CGFloat?, timeMS: Double, id: UInt64) -> PageTouchMeaning {
+        if rules.readMode {
+            // Nothing draws: the pen and the mouse scroll like a finger.
+            if pointer == .finger, let radius, radius >= rules.palmRadius { return .palm }
+            return .scroll
+        }
         switch pointer {
         case .pen:
             pen = id
