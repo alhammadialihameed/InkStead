@@ -457,7 +457,8 @@ Devices:
 - [ ] E-ink tablet
 - [ ] Motion on devices: Reduce Motion on an iPad, "Remove animations" on an Android tablet, the animation scale
   and every transition on a HarmonyOS tablet (none seen running yet)
-- [ ] Mac with mouse and trackpad
+- [ ] Mac with mouse and trackpad, and an iPad with a Magic Keyboard: click and drag draws, two-finger scroll
+  scrolls, pinch zooms, a right click draws nothing (#197); the Mac must be in the team's provisioning profile
 
 Steps:
 
