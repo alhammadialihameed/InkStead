@@ -102,22 +102,45 @@ extension ShapeStyle where Self == InkMutedStyle {
     static var inkMuted: InkMutedStyle { InkMutedStyle() }
 }
 
-/// `.borderedProminent` in the accent with the token's `on-accent` label.
-/// The theme's foreground style would otherwise reach the label, and in
-/// dark mode the accent is a light teal that white text is unreadable on.
-struct InkProminentButtonStyle: PrimitiveButtonStyle {
+/// The design system's Button, as its element page describes it. Primary is an
+/// `accent` fill with an `on-accent` label; secondary is a `surface-raised` fill
+/// with an `outline-strong` edge and an `on-surface` label (`danger` for a
+/// destructive role). Pressed scales to 0.97 in duration-short with the colors
+/// unchanged, and doesn't scale with reduced motion; disabled is the whole
+/// button at 50 %. Keyboard focus is the system ring in the tint, which is the
+/// `focus-ring` token. Drawn here because `.borderedProminent` puts a white
+/// label on the dark theme's light accent and grays itself out when disabled.
+struct InkButtonStyle: ButtonStyle {
+    enum Kind { case primary, secondary }
+
+    var kind: Kind
+
     @Environment(\.inkColors) private var colors
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        Button(configuration)
-            .buttonStyle(.borderedProminent)
-            .tint(colors.accent)
-            .foregroundStyle(colors.onAccent)
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+        let primary = kind == .primary
+        let label = primary ? colors.onAccent : configuration.role == .destructive ? colors.danger : colors.onSurface
+        configuration.label
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(label)
+            .padding(.horizontal, Tokens.Spacing.s4)
+            .frame(minHeight: Tokens.Size.hitTarget)
+            .background(shape.fill(primary ? colors.accent : colors.surfaceRaised))
+            .overlay { if !primary { shape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
+            .contentShape(shape)
+            .scaleEffect(configuration.isPressed && !InkMotion.isReduced ? 0.97 : 1)
+            .animation(InkMotion.movement(Tokens.Motion.crossfade), value: configuration.isPressed)
+            .opacity(isEnabled ? 1 : 0.5)
     }
 }
 
-extension PrimitiveButtonStyle where Self == InkProminentButtonStyle {
-    static var inkProminent: InkProminentButtonStyle { InkProminentButtonStyle() }
+extension ButtonStyle where Self == InkButtonStyle {
+    /// The one main action on a screen or sheet.
+    static var inkProminent: InkButtonStyle { InkButtonStyle(kind: .primary) }
+    /// Every other action.
+    static var inkSecondary: InkButtonStyle { InkButtonStyle(kind: .secondary) }
 }
 
 /// The buttons of a screen's title bar in the prototypes (flows 1 and 9): 44
@@ -141,8 +164,10 @@ struct InkBarButtonStyle: ButtonStyle {
             .background(shape.fill(prominent ? colors.accent : colors.surfaceRaised))
             .overlay { if !prominent { shape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
             .contentShape(shape)
-            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            // As the Button page: pressed scales with the colors unchanged.
+            .opacity(isEnabled ? 1 : 0.5)
+            .scaleEffect(configuration.isPressed && !InkMotion.isReduced ? 0.97 : 1)
+            .animation(InkMotion.movement(Tokens.Motion.crossfade), value: configuration.isPressed)
     }
 }
 

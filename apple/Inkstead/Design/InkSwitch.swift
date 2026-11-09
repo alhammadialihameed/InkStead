@@ -22,14 +22,8 @@ extension ToggleStyle where Self == InkSwitchStyle {
 private struct InkSwitch: View {
     let configuration: ToggleStyleConfiguration
 
-    @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.labelsVisibility) private var labelsVisibility
-
-    // The system switch's size, so rows keep their layout.
-    private static let trackSize = CGSize(width: 51, height: 31)
-    private static let knobInset: CGFloat = 3
-    private static let edgeWidth: CGFloat = 1.5
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
@@ -40,31 +34,46 @@ private struct InkSwitch: View {
             Button {
                 withAnimation(InkMotion.animation(Tokens.Motion.select)) { configuration.isOn.toggle() }
             } label: {
-                track
+                EmptyView()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(InkSwitchTrack(on: configuration.isOn))
+            .opacity(isEnabled ? 1 : 0.5)
         }
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }
                 .toggleStyle(.switch)
         }
     }
+}
 
-    private var track: some View {
-        let on = configuration.isOn
+/// The track and knob, as the Switch page draws them in each state: off, on,
+/// and pressed, where the knob widens toward the middle of the track. Keyboard
+/// focus is the system ring in the tint, which is the `focus-ring` token.
+private struct InkSwitchTrack: ButtonStyle {
+    let on: Bool
+
+    @Environment(\.inkColors) private var colors
+
+    // The system switch's size, so rows keep their layout.
+    private static let trackSize = CGSize(width: 51, height: 31)
+    private static let knobInset: CGFloat = 3
+    private static let pressedWidening: CGFloat = 6
+    private static let edgeWidth: CGFloat = 1.5
+
+    func makeBody(configuration: Configuration) -> some View {
         let knob = Self.trackSize.height - 2 * Self.knobInset
         return Capsule()
             .fill(on ? colors.accent : colors.surfaceSunken)
             .overlay { Capsule().strokeBorder(on ? colors.accent : colors.outlineStrong, lineWidth: Self.edgeWidth) }
             .overlay(alignment: on ? .trailing : .leading) {
-                Circle()
+                Capsule()
                     .fill(on ? colors.onAccent : colors.outlineStrong)
-                    .frame(width: knob, height: knob)
+                    .frame(width: knob + (configuration.isPressed ? Self.pressedWidening : 0), height: knob)
                     .padding(Self.knobInset)
             }
+            .animation(InkMotion.animation(Tokens.Motion.select), value: configuration.isPressed)
             .frame(width: Self.trackSize.width, height: Self.trackSize.height)
             .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
             .contentShape(Rectangle())
-            .opacity(isEnabled ? 1 : 0.5)
     }
 }

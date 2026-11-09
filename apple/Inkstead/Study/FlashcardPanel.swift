@@ -143,7 +143,7 @@ struct FlashcardPanel: View {
                 Button { model.endCards() } label: {
                     Text(s: draft.quick ? "Done" : "Cancel").frame(maxWidth: .infinity, minHeight: 40)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.inkSecondary)
                 Button {
                     let strokes = written.strokes
                     Task { await model.saveFlashcard(written: strokes) }

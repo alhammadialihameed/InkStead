@@ -221,7 +221,7 @@ struct RecoveryCodeView: View {
             } label: {
                 Label(copied ? LocalizedStringKey("Copied") : LocalizedStringKey("Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.inkSecondary)
         }
         .padding(Tokens.Spacing.s4)
         .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))

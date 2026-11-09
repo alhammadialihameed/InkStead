@@ -191,16 +191,16 @@ struct TodayKnowledgeView: View {
         Button { KnowledgeActions.shared.request = .capture(kind: "note", via: "app") } label: {
             KLabel("Type", systemImage: "keyboard")
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.inkSecondary)
         Button { KnowledgeActions.shared.request = .capture(kind: "notebook", via: "app") } label: {
             KLabel("Write", systemImage: "pencil.tip")
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.inkSecondary)
         if CameraPicker.isAvailable {
             Button { showsCamera = true } label: {
                 KLabel("Photo", systemImage: "camera")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.inkSecondary)
             .accessibilityIdentifier("today.capturePhoto")
         }
     }

@@ -412,10 +412,10 @@ struct LiveMathCard: View {
                         .buttonStyle(.inkProminent)
                         .accessibilityIdentifier("livemath.keep")
                     Button(action: copy) { Text(math: "Copy").frame(maxWidth: .infinity) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.inkSecondary)
                         .accessibilityIdentifier("livemath.copy")
                     Button(action: hide) { Text(math: "Hide").frame(maxWidth: .infinity) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.inkSecondary)
                         .accessibilityIdentifier("livemath.hide")
                 }
                 .controlSize(.large)
