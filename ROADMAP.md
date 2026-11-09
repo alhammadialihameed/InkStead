@@ -474,6 +474,8 @@ Devices:
 - [ ] Formula from handwriting on the owner's iPad (#171): "a x b" with the x written apart reads as a × b, "2x + 1"
   keeps x as the variable; the formula sheet's preview is sharp in light and dark theme (the KaTeX snapshot doesn't
   render in the simulator, so the preview was only checked in code)
+- [ ] Tables with a real pen and a finger (#173): insert, type in a cell, add and remove rows and columns from the
+  bar with a finger only; writing in a cell with the pen still writes there (iPad, Android, HarmonyOS)
 - [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
   the card's process), and a hypium UI test of safe mode there
 - [ ] The pressure curve with a real pen, and dragging an image out of a note and the lasso between two sides with a
