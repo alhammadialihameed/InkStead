@@ -1169,7 +1169,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         summaryElement.accessibilityIdentifier = "editor.canvas"
         summaryElement.accessibilityLabel = L10n.tr("Page")
         summaryElement.accessibilityTraits = .allowsDirectInteraction
-        updateAccessibility()
+        updateAccessibilityValue()
     }
 
     override func layoutSubviews() {
@@ -1337,7 +1337,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         drawRuler()
         drawMirrorAxis()
         drawEvents()
-        updateAccessibility()
+        updateAccessibilityValue()
+        pageIsNew = true
     }
 
     func updateAppearance(_ appearance: CanvasAppearance) {
@@ -1387,6 +1388,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     func apply(_ change: InkPageChange) {
         guard !change.isEmpty else { return }
+        // Text boxes and images are elements of their own: one coming,
+        // going or moving changes the layout. Strokes and new text don't.
+        let objectsMoved = !change.removedObjects.isEmpty || change.addedObjects.contains { object in
+            guard let old = objects[object.id] else { return true }
+            return (old.x, old.y, old.w, old.h, old.rot) != (object.x, object.y, object.w, object.h, object.rot)
+        }
         let removed = Set(change.removed)
         let removedObjects = Set(change.removedObjects)
         let topZ = currentTopZ
@@ -1428,7 +1435,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             renderAll()
         }
         if !audioMarkIDs.isEmpty { drawAudioMarks() }
-        updateAccessibility()
+        updateAccessibilityValue()
+        if objectsMoved { postLayoutChanged() }
     }
 
     /// Redraws the page when a picture that was missing is now there: a
@@ -1465,13 +1473,24 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     /// The page's number and recognized handwriting, for VoiceOver (UI-20).
+    /// Only a new page or a new label is news (#200): the value changes
+    /// quietly, so nothing is re-read after each stroke.
     func describe(number: Int, count: Int, recognized: String?) {
-        summaryElement.accessibilityLabel = PageDescription.label(number: number, count: count)
+        let label = PageDescription.label(number: number, count: count)
+        let news = pageIsNew || label != summaryElement.accessibilityLabel
+        summaryElement.accessibilityLabel = label
         recognizedText = recognized
-        updateAccessibility()
+        updateAccessibilityValue()
+        if news {
+            pageIsNew = false
+            postLayoutChanged()
+        }
     }
 
     private var recognizedText: String?
+
+    /// A page was loaded and VoiceOver has not heard about it yet.
+    private var pageIsNew = true
 
     /// What the page's screen reader actions do: the editor.
     weak var accessibilityCommands: PageAccessibilityCommands?
@@ -1479,9 +1498,13 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// The page as one element: label, value and the actions on it.
     private lazy var summaryElement = UIAccessibilityElement(accessibilityContainer: self)
 
-    private func updateAccessibility() {
+    /// Tells VoiceOver the page's layout changed. Tests count the calls.
+    var postLayoutChanged: () -> Void = { UIAccessibility.post(notification: .layoutChanged, argument: nil) }
+
+    /// The stroke count and handwriting. Read when VoiceOver next reaches
+    /// the page; no notification.
+    private func updateAccessibilityValue() {
         summaryElement.accessibilityValue = PageDescription.value(strokes: strokes.count, recognized: recognizedText)
-        UIAccessibility.post(notification: .layoutChanged, argument: nil)
     }
 
     /// The page, then its text boxes and images in reading order, each its
