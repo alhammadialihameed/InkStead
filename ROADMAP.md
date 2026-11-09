@@ -479,6 +479,8 @@ Devices:
 - [ ] Laser pointer with a real pen and a finger (#170): the trail is a thin glowing line along the pen (a loop stays
   open inside), fades within about a second after lifting, saves nothing and leaves undo alone; also on a shared
   screen
+- [ ] Live math with a real pen (#172): "12 + 30 =" shows 42; "2x2=" and, in Dutch, "2·2=" show 4; two sums written
+  side by side on one line each get their answer; a sum written over other ink (not fixed, see #172)
 - [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
   the card's process), and a hypium UI test of safe mode there
 - [ ] The pressure curve with a real pen, and dragging an image out of a note and the lasso between two sides with a

@@ -150,10 +150,70 @@ pub fn lines_from_text(file: &TextFile) -> Vec<PageLine> {
     }
     order
         .into_iter()
-        .map(|l| {
+        .flat_map(|l| {
             let mut words = by_line.remove(&l).unwrap_or_default();
             words.sort_by(|a, b| a.bbox[0].total_cmp(&b.bbox[0]));
-            PageLine { words }
+            split_sums(words)
+        })
+        .collect()
+}
+
+/// The recognizer gives everything on one baseline as one line, so sums
+/// written side by side (`6+6=   1+1=`) arrive together and read as
+/// nothing (#172). A line that is not a formula as a whole is split after
+/// each word that ends in `=`; a line that reads as one (`S = 1600`,
+/// `x = 2 + 3 =`) stays whole.
+fn split_sums(words: Vec<LineWord>) -> Vec<PageLine> {
+    let whole = PageLine { words };
+    let text = whole.text();
+    if !text.contains(['=', '＝']) || classify(0, &text).is_some() {
+        return vec![whole];
+    }
+    let mut out = Vec::new();
+    let mut current = Vec::new();
+    for w in whole.words {
+        let ends = w.text.trim_end().ends_with(['=', '＝']);
+        current.push(w);
+        if ends {
+            out.push(PageLine {
+                words: std::mem::take(&mut current),
+            });
+        }
+    }
+    if !current.is_empty() {
+        out.push(PageLine { words: current });
+    }
+    // Only sums: prose with two `=` (`a = b = c`) stays one line, as before.
+    let sums = out
+        .iter()
+        .filter(|l| l.text().trim_end().ends_with(['=', '＝']));
+    if out.len() < 2 || !sums.clone().all(|l| looks_like_value(&l.text())) {
+        let words = out.into_iter().flat_map(|l| l.words).collect();
+        return vec![PageLine { words }];
+    }
+    out
+}
+
+/// A dot between two digits in handwriting, in a language that writes a
+/// decimal comma, is the raised times dot (`2·2`), which the text
+/// recognizer reads as a full stop (#172). Typed text keeps its point.
+fn handwritten_text(line: &PageLine, settings: &MathSettings) -> String {
+    let text = line.text();
+    if !settings.decimal_comma() || line.words.iter().all(|w| w.strokes.is_empty()) {
+        return text;
+    }
+    let chars: Vec<char> = text.chars().collect();
+    chars
+        .iter()
+        .enumerate()
+        .map(|(i, &c)| {
+            let digit =
+                |j: Option<usize>| j.and_then(|j| chars.get(j)).is_some_and(|d| is_digit(*d));
+            if c == '.' && digit(i.checked_sub(1)) && digit(Some(i + 1)) {
+                '·'
+            } else {
+                c
+            }
         })
         .collect()
 }
@@ -497,7 +557,10 @@ struct Parsed {
 
 /// Works out the live math of a page from its recognized lines.
 pub fn compute(lines: &[PageLine], settings: &MathSettings) -> LivePage {
-    let texts: Vec<String> = lines.iter().map(PageLine::text).collect();
+    let texts: Vec<String> = lines
+        .iter()
+        .map(|l| handwritten_text(l, settings))
+        .collect();
     let mut cands: Vec<Candidate> = texts
         .iter()
         .enumerate()

@@ -465,3 +465,99 @@ fn a_declared_x_stays_the_variable() {
     let q = page(&["3 x 4 ="]);
     assert_eq!(answer(&q, 0), "12");
 }
+
+/// Words as the text recognizer gives them for handwriting: each with a
+/// box, a stroke and its line.
+fn handwritten(words: &[(&str, f64, u32)]) -> Vec<PageLine> {
+    use crate::recognize::files::{TextFile, Word};
+    let file = TextFile {
+        format: crate::recognize::files::TEXT_FORMAT.into(),
+        engine: "test".into(),
+        engine_version: "1".into(),
+        lang: vec!["nl".into()],
+        ink_hash: String::new(),
+        words: words
+            .iter()
+            .enumerate()
+            .map(|(i, (text, x, line))| Word {
+                text: (*text).into(),
+                alt: Vec::new(),
+                conf: 0.9,
+                bbox: [
+                    *x,
+                    f64::from(*line) * 40.0,
+                    x + 12.0 * text.chars().count() as f64,
+                    f64::from(*line) * 40.0 + 20.0,
+                ],
+                line: *line,
+                strokes: vec![format!("s_{i}")],
+            })
+            .collect(),
+        fixes: Vec::new(),
+    };
+    lines_from_text(&file)
+}
+
+/// #172: sums written side by side on one baseline come back from the
+/// recognizer as one line; each gets its own answer, next to its own `=`.
+#[test]
+fn sums_side_by_side_each_get_an_answer() {
+    let lines = handwritten(&[
+        ("2+2=", 0.0, 0),
+        ("6+6=", 0.0, 1),
+        ("6+6=", 120.0, 1),
+        ("1+1=", 240.0, 1),
+    ]);
+    let p = compute(&lines, &MathSettings::default());
+    let answers: Vec<&str> = p.answers().map(|l| l.answer.as_str()).collect();
+    assert_eq!(answers, vec!["4", "12", "12", "2"], "{:?}", p.lines);
+    // Each answer sits after its own sum.
+    let at: Vec<f64> = p.answers().map(|l| l.answer_at[0]).collect();
+    assert!(
+        at[1] < 120.0 && at[2] > 120.0 && at[2] < 240.0 && at[3] > 240.0,
+        "{at:?}"
+    );
+    // A declaration with spaces stays one line.
+    let decl = handwritten(&[
+        ("S", 0.0, 0),
+        ("=", 20.0, 0),
+        ("1600", 40.0, 0),
+        ("S", 0.0, 1),
+        ("=", 20.0, 1),
+    ]);
+    let p = compute(&decl, &MathSettings::default());
+    assert_eq!(answer(&p, 1), "1600");
+    // Prose with two `=` stays prose: no answers.
+    let prose = handwritten(&[
+        ("a", 0.0, 0),
+        ("=", 20.0, 0),
+        ("b", 40.0, 0),
+        ("=", 60.0, 0),
+        ("c", 80.0, 0),
+    ]);
+    assert_eq!(
+        compute(&prose, &MathSettings::default()).answers().count(),
+        0
+    );
+}
+
+/// #172: "2x2=" and, in a language that writes a decimal comma, a dot
+/// between two handwritten digits (the raised times dot) both multiply.
+#[test]
+fn handwritten_times_signs() {
+    let comma = MathSettings {
+        separator: ',',
+        ..MathSettings::default()
+    };
+    let p = compute(
+        &handwritten(&[("2x2=", 0.0, 0), ("2.2=", 0.0, 1), ("2,5+1=", 0.0, 2)]),
+        &comma,
+    );
+    let answers: Vec<&str> = p.answers().map(|l| l.answer.as_str()).collect();
+    assert_eq!(answers, vec!["4", "4", "3,5"]);
+    // Typed, or with a decimal point, a point between digits stays a decimal point.
+    let p = page_with(&["2.2 ="], &comma);
+    assert_eq!(answer(&p, 0), "2,2");
+    let p = compute(&handwritten(&[("2.2=", 0.0, 0)]), &MathSettings::default());
+    assert_eq!(answer(&p, 0), "2.2");
+}
