@@ -478,3 +478,15 @@ fn recognized_words_a_x_b_read_as_times() {
     let c = candidates_from_text(&file, &s());
     assert_eq!(c[0].latex, "a \\times b");
 }
+
+/// #172: an x right between two numbers is the times sign: "2x2".
+#[test]
+fn an_x_between_two_numbers_is_times() {
+    let latex = |src: &str| normalize_latex(src, &s()).unwrap();
+    assert_eq!(latex("2x2"), "2 \\times 2");
+    assert!(close(value("2x2"), 4.0));
+    assert!(close(value("12x3"), 36.0));
+    assert_eq!(latex("2x"), "2x");
+    assert_eq!(latex("2x^2"), "2x^{2}");
+    assert_eq!(latex("2x+2"), "2x+2");
+}

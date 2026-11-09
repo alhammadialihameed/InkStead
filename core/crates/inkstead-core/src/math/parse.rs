@@ -275,6 +275,16 @@ fn spaced_cross(chars: &[char], i: usize, before: Option<&Tok>) -> bool {
     after_operand && before_operand
 }
 
+/// Whether the `x` at `i` sits right between two numbers (`2x2`, #172):
+/// written by hand that is the times sign; `2x` and `2x^2` keep the variable.
+fn between_numbers(chars: &[char], i: usize, before: Option<&Tok>) -> bool {
+    let digit = |c: Option<&char>| c.is_some_and(|c| ascii_digit(*c).is_some());
+    matches!(before, Some(Tok::Num(_)))
+        && i > 0
+        && digit(chars.get(i - 1))
+        && digit(chars.get(i + 1))
+}
+
 fn tokenize(src: &str, decimal_comma: bool, known: &Known) -> Result<Vec<Tok>, MathError> {
     let chars: Vec<char> = src.chars().collect();
     let mut out: Vec<Tok> = Vec::new();
@@ -330,7 +340,10 @@ fn tokenize(src: &str, decimal_comma: bool, known: &Known) -> Result<Vec<Tok>, M
             continue;
         }
         // A handwritten times sign read as the letter: `a x b`, `3 x 4`.
-        if c == 'x' && !known.has("x") && spaced_cross(&chars, i, out.last()) {
+        if c == 'x'
+            && !known.has("x")
+            && (spaced_cross(&chars, i, out.last()) || between_numbers(&chars, i, out.last()))
+        {
             out.push(Tok::Cross);
             i += 1;
             continue;
