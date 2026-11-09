@@ -39,7 +39,7 @@ import {
   StrokeViewM4,
   TemplateArt
 } from '../canvas/CanvasApi';
-import { snapRulerAngle } from '../canvas/CanvasBridge';
+import { rulerOutline, rulerTurned, snapRulerAngle } from '../canvas/CanvasBridge';
 import { CanvasHandle } from '../canvas/CanvasHandle';
 import { CanvasInput, canvasClipboard, CanvasToast, newTextBox, selectionOfChange } from '../canvas/CanvasInput';
 import { encodeImage, PickedImage } from '../canvas/EditorKits';
@@ -55,12 +55,10 @@ import { newFlowLayout, pageSize } from '../canvas/PageFlow';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import {
+  easternDigits,
   fingerAngle,
   laserColor,
   moveRuler,
-  RULER_LENGTH_PT,
-  rotateRuler,
-  rulerCorners,
   rulerTicks,
   shownAngle,
   tapeBandColor,
@@ -361,6 +359,7 @@ export struct PageCanvas {
   private rulerStartX: number = 0;
   private rulerStartY: number = 0;
   private rulerStartAngle: number = 0;
+  private rulerStartAngleDeg: number = 0;
   private rulerStartFingers: number = 0;
 
   aboutToAppear(): void {
@@ -1935,7 +1934,7 @@ export struct PageCanvas {
     if (pose === undefined) {
       return;
     }
-    const corners = rulerCorners(pose);
+    const corners = rulerOutline(pose);
     ctx.fillStyle = 'rgba(200,214,216,0.55)';
     ctx.strokeStyle = colors.outlineStrong;
     ctx.lineWidth = hair;
@@ -1947,36 +1946,58 @@ export struct PageCanvas {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Ticks along the long (writing) edge.
+    // Ticks along the measuring edge, from the zero mark at the pose into the body (#168).
     ctx.save();
     ctx.translate(pose.x, pose.y);
     ctx.rotate(pose.angleDeg * Math.PI / 180);
-    const half = RULER_LENGTH_PT / 2;
-    const edge = pose.kind === 'setsquare' ? RULER_LENGTH_PT / 4 : (corners.length >= 8 ? Math.hypot(
-      corners[6] - corners[0], corners[7] - corners[1]) / 2 : 0);
-    const ticks = rulerTicks(RULER_LENGTH_PT, this.settings.inches);
     ctx.strokeStyle = colors.onSurface;
     ctx.fillStyle = colors.onSurface;
     ctx.font = `${8}px sans-serif`;
     ctx.textAlign = 'center';
-    let cm = 0;
-    for (let i = 0; i + 1 < ticks.length; i += 2) {
-      const x = -half + ticks[i];
-      const size = ticks[i + 1];
-      const len = size === 2 ? 10 : (size === 1 ? 7 : 4);
-      ctx.beginPath();
-      ctx.moveTo(x, edge);
-      ctx.lineTo(x, edge - len);
-      ctx.stroke();
-      if (size === 2) {
-        ctx.fillText(tickLabel(cm, this.settings.inches, this.settings.rulerScale, this.settings.easternDigits), x,
-          edge - 13);
-        cm++;
+    const edge = corners.length >= 4 ? Math.hypot(corners[2] - corners[0], corners[3] - corners[1]) : 0;
+    if (pose.kind === 'protractor') {
+      const r = edge / 2;
+      for (let deg = 0; deg <= 180; deg += 5) {
+        const a = Math.PI - deg * Math.PI / 180;
+        const len = deg % 10 === 0 ? 10 : 5;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        ctx.lineTo(Math.cos(a) * (r - len), Math.sin(a) * (r - len));
+        ctx.stroke();
+        if (deg % 30 === 0) {
+          const text = `${deg}°`;
+          ctx.fillText(this.settings.easternDigits ? easternDigits(text) : text, Math.cos(a) * (r - 18),
+            Math.sin(a) * (r - 18));
+        }
+      }
+    } else {
+      const ticks = rulerTicks(edge, this.settings.inches);
+      let cm = 0;
+      for (let i = 0; i + 1 < ticks.length; i += 2) {
+        const x = ticks[i];
+        const size = ticks[i + 1];
+        const len = size === 2 ? 10 : (size === 1 ? 7 : 4);
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, len);
+        ctx.stroke();
+        if (size === 2) {
+          ctx.fillText(tickLabel(cm, this.settings.inches, this.settings.rulerScale, this.settings.easternDigits), x,
+            len + 9);
+          cm++;
+        }
       }
     }
     ctx.textAlign = 'left';
     ctx.restore();
-    this.label(ctx, `${shownAngle(pose.angleDeg)}°`, pose.x, pose.y);
+    let mx = 0;
+    let my = 0;
+    for (let i = 0; i + 1 < corners.length; i += 2) {
+      mx += corners[i];
+      my += corners[i + 1];
+    }
+    const n = Math.max(1, corners.length / 2);
+    this.label(ctx, `${shownAngle(pose.angleDeg)}°`, mx / n, my / n);
   }
 
   /** A long press on an empty spot: Paste (when there is something), Text box, Image, Table (#203). */
@@ -2742,6 +2763,7 @@ export struct PageCanvas {
     if (this.rulerGesture && pose !== undefined) {
       this.rulerStartX = pose.x;
       this.rulerStartY = pose.y;
+      this.rulerStartAngleDeg = pose.angleDeg;
       this.rulerStartAngle = pts.length >= 2 ? fingerAngle(pts[0].x, pts[0].y, pts[1].x, pts[1].y) - pose.angleDeg :
         0;
       this.rulerStartFingers = pts.length;
@@ -3040,12 +3062,13 @@ export struct PageCanvas {
     }
     const dx = (mid.x - this.gestureMid.x) / this.viewScale;
     const dy = (mid.y - this.gestureMid.y) / this.viewScale;
-    const start: RulerPose = { kind: pose.kind, x: this.rulerStartX, y: this.rulerStartY, angleDeg: pose.angleDeg,
-      scale: pose.scale };
+    const start: RulerPose = { kind: pose.kind, x: this.rulerStartX, y: this.rulerStartY,
+      angleDeg: this.rulerStartAngleDeg, scale: pose.scale };
     let next = moveRuler(start, dx, dy, this.visibleRect());
     if (pts.length >= 2) {
+      // Turned around its middle, so it stays under the fingers.
       const angle = fingerAngle(pts[0].x, pts[0].y, pts[1].x, pts[1].y) - this.rulerStartAngle;
-      next = rotateRuler(next, snapRulerAngle(angle));
+      next = rulerTurned(next, snapRulerAngle(angle));
     }
     this.settings.ruler = next;
     this.redrawWet();

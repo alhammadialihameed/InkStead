@@ -1352,6 +1352,18 @@ extension StubLibraryBackend: CanvasLibraryBackend {
         StubShapes.panel(kind: kind, rect: rect)
     }
 
+    func rulerOutline(_ pose: InkRulerPose) -> [CGPoint] {
+        StubCanvasMath.rulerOutline(pose)
+    }
+
+    func rulerTurned(_ pose: InkRulerPose, to degrees: Float) -> InkRulerPose {
+        StubCanvasMath.rulerTurned(pose, to: degrees)
+    }
+
+    func rulerStroke(_ points: [CGPoint], along pose: InkRulerPose) -> [CGPoint] {
+        StubCanvasMath.ruledLine(points, along: pose)
+    }
+
     func snapRulerAngle(_ degrees: Float) -> Float {
         let steps: [Float] = stride(from: -180, through: 180, by: 15).map { Float($0) }
         let nearest = steps.min { abs($0 - degrees) < abs($1 - degrees) } ?? degrees
@@ -1577,27 +1589,72 @@ enum StubCanvasMath {
     }
 
     /// A straight line along the ruler's edge when the stroke runs within 4 mm of it.
-    static func ruled(_ points: [InkSample], along ruler: InkRulerPose) -> [InkSample]? {
-        guard let first = points.first, let last = points.last else { return nil }
-        let angle = CGFloat(ruler.angleDeg) * .pi / 180
-        let direction = CGVector(dx: cos(angle), dy: sin(angle))
-        let origin = CGPoint(x: CGFloat(ruler.x), y: CGFloat(ruler.y))
-        func project(_ p: CGPoint) -> (point: CGPoint, offset: CGFloat) {
-            let vx = p.x - origin.x, vy = p.y - origin.y
-            let along = vx * direction.dx + vy * direction.dy
-            let across = -vx * direction.dy + vy * direction.dx
-            return (CGPoint(x: origin.x + direction.dx * along, y: origin.y + direction.dy * along), across)
+    /// The tool's body in page points, as the core draws it (#168): the
+    /// pose is where the measuring edge starts (the protractor's centre),
+    /// the body lies below the edge. Ruler 30 × 4 cm, set square 16 cm,
+    /// protractor radius 8 cm.
+    static func rulerOutline(_ pose: InkRulerPose) -> [CGPoint] {
+        let cm = 72 / 2.54
+        let a = Double(pose.angleDeg) * .pi / 180
+        func at(_ lx: Double, _ ly: Double) -> CGPoint {
+            CGPoint(x: Double(pose.x) + (lx * cos(a) - ly * sin(a)) * cm,
+                    y: Double(pose.y) + (lx * sin(a) + ly * cos(a)) * cm)
+        }
+        switch pose.kind {
+        case "setsquare":
+            return [at(0, 0), at(16, 0), at(8, 8)]
+        case "protractor":
+            return [at(-8, 0), at(8, 0)] + (1..<36).map { i in
+                let t = Double.pi * Double(i) / 36
+                return at(8 * cos(t), 8 * sin(t))
+            }
+        default:
+            return [at(0, 0), at(30, 0), at(30, 4), at(0, 4)]
+        }
+    }
+
+    /// The pose turned to `degrees` around the middle of the tool.
+    static func rulerTurned(_ pose: InkRulerPose, to degrees: Float) -> InkRulerPose {
+        let body = rulerOutline(pose)
+        let n = CGFloat(body.count)
+        let mx = body.map(\.x).reduce(0, +) / n, my = body.map(\.y).reduce(0, +) / n
+        let d = CGFloat(degrees - pose.angleDeg) * .pi / 180
+        let vx = CGFloat(pose.x) - mx, vy = CGFloat(pose.y) - my
+        var out = pose
+        out.x = Float(mx + vx * cos(d) - vy * sin(d))
+        out.y = Float(my + vx * sin(d) + vy * cos(d))
+        out.angleDeg = degrees
+        return out
+    }
+
+    /// A stroke along a straight edge of the body becomes a line on it when
+    /// its ends are within 4 mm of that edge (the core uses every point).
+    static func ruledLine(_ points: [CGPoint], along pose: InkRulerPose) -> [CGPoint] {
+        guard let first = points.first, let last = points.last, points.count >= 2 else { return [] }
+        let body = rulerOutline(pose)
+        let sides = pose.kind == "protractor" ? [(body[0], body[1])] : body.indices.map { (body[$0], body[($0 + 1) % body.count]) }
+        func project(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint) -> (CGPoint, CGFloat) {
+            let dx = b.x - a.x, dy = b.y - a.y
+            let len2 = max(dx * dx + dy * dy, 1e-9)
+            let t = min(max(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2, 0), 1)
+            let q = CGPoint(x: a.x + t * dx, y: a.y + t * dy)
+            return (q, hypot(p.x - q.x, p.y - q.y))
         }
         let reach = CGFloat(Units.mm(4))
-        let a = project(first.point)
-        let b = project(last.point)
-        guard abs(a.offset) <= reach, abs(b.offset) <= reach else { return nil }
-        var start = first
-        var end = last
-        start.x = Float(a.point.x)
-        start.y = Float(a.point.y)
-        end.x = Float(b.point.x)
-        end.y = Float(b.point.y)
+        for (a, b) in sides where hypot(b.x - a.x, b.y - a.y) > 72 / 2.54 * 5 {
+            let s = project(first, a, b), e = project(last, a, b)
+            if s.1 <= reach, e.1 <= reach { return [s.0, e.0] }
+        }
+        return []
+    }
+
+    static func ruled(_ points: [InkSample], along ruler: InkRulerPose) -> [InkSample]? {
+        let line = ruledLine(points.map(\.point), along: ruler)
+        guard line.count == 2, var start = points.first, var end = points.last else { return nil }
+        start.x = Float(line[0].x)
+        start.y = Float(line[0].y)
+        end.x = Float(line[1].x)
+        end.y = Float(line[1].y)
         return [start, end]
     }
 

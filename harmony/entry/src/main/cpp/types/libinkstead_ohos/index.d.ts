@@ -1797,6 +1797,12 @@ export const recognizeShape: (style: PenStyle, points: InkPoint[], always: boole
 export const adjustShape: (fit: ShapeFit, x: number, y: number) => ShapeFit;
 export const panelShape: (kind: string, rect: Rect) => ShapeFit;
 export const snapRulerAngle: (deg: number) => number;
+/** The tool's body in page pt as x, y pairs (#168); the first two points are the measuring edge. */
+export const rulerOutline: (pose: RulerPose) => number[];
+/** The pose turned to angleDeg around the middle of the tool. */
+export const rulerTurned: (pose: RulerPose, angleDeg: number) => RulerPose;
+/** The ruled centerline of a stroke (x, y pairs), empty when it is not along an edge. */
+export const rulerStroke: (points: number[], pose: RulerPose) => number[];
 export const fragmentSvg: (fragment: string) => string;
 // --- end M4 ---
 

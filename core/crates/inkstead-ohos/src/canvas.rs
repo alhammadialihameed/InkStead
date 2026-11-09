@@ -208,6 +208,51 @@ pub struct RulerPose {
     pub scale: f64,
 }
 
+impl RulerPose {
+    fn to_core(&self) -> core::measure::RulerPose {
+        core::measure::RulerPose {
+            kind: self.kind.clone(),
+            x: self.x,
+            y: self.y,
+            angle_deg: self.angle_deg,
+            scale: self.scale,
+        }
+    }
+}
+
+fn flat(points: &[(f64, f64)]) -> Vec<f64> {
+    points.iter().flat_map(|p| [p.0, p.1]).collect()
+}
+
+/// The tool's body in page points as x, y pairs (#168). Draw and hit-test
+/// exactly this: its edges are the ones a stroke snaps to. The first two
+/// points are the measuring edge.
+#[napi]
+pub fn ruler_outline(pose: RulerPose) -> Vec<f64> {
+    flat(&core::measure::outline(&pose.to_core()))
+}
+
+/// The pose turned to `angle_deg` around the middle of the tool.
+#[napi]
+pub fn ruler_turned(pose: RulerPose, angle_deg: f64) -> RulerPose {
+    let t = core::measure::turned(&pose.to_core(), angle_deg);
+    RulerPose {
+        kind: t.kind,
+        x: t.x,
+        y: t.y,
+        angle_deg: t.angle_deg,
+        scale: t.scale,
+    }
+}
+
+/// What a stroke drawn so far becomes along the tool: the ruled
+/// centerline as x, y pairs, or empty when it is not along an edge.
+#[napi]
+pub fn ruler_stroke(points: Vec<f64>, pose: RulerPose) -> Vec<f64> {
+    let pts: Vec<(f64, f64)> = points.chunks_exact(2).map(|p| (p[0], p[1])).collect();
+    core::measure::rule(&pts, &pose.to_core()).map_or_else(Vec::new, |r| flat(&r.centerline()))
+}
+
 #[napi(object)]
 pub struct CommitOptions {
     /// Scribble-to-erase is on.
@@ -227,13 +272,7 @@ impl CommitOptions {
                 y: m.y,
                 angle_deg: m.angle_deg,
             }),
-            ruler: self.ruler.as_ref().map(|r| core::measure::RulerPose {
-                kind: r.kind.clone(),
-                x: r.x,
-                y: r.y,
-                angle_deg: r.angle_deg,
-                scale: r.scale,
-            }),
+            ruler: self.ruler.as_ref().map(RulerPose::to_core),
         }
     }
 }

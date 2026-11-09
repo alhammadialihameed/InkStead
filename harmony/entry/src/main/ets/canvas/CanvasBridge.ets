@@ -1,7 +1,7 @@
 import inkstead, { InkPoint, Rect } from 'libinkstead_ohos.so';
-import { PenStyle, ShapeFit } from './CanvasApi';
+import { PenStyle, RulerPose, ShapeFit } from './CanvasApi';
 import { stubAdjust, stubFragmentSvg, stubPanelShape, stubRecognize } from './StubShapes';
-import { snapAngleLocal } from './ToolsMath';
+import { alongRuler, rotateRuler, rulerCorners, snapAngleLocal } from './ToolsMath';
 
 // The M4 free functions of the core (shape recognition and the ruler snap), declared in the M4
 // block of index.d.ts. When the packaged library is not the core (the stub build), or a call
@@ -66,6 +66,53 @@ export function snapRulerAngle(deg: number): number {
     }
   }
   return snapAngleLocal(deg);
+}
+
+/** The tool's body in page pt as x, y pairs: the edges a stroke snaps to (#168). */
+export function rulerOutline(pose: RulerPose): number[] {
+  if (core() && typeof inkstead.rulerOutline === 'function') {
+    try {
+      return inkstead.rulerOutline(pose);
+    } catch (e) {
+      // fall through
+    }
+  }
+  return rulerCorners(pose);
+}
+
+/** The pose turned to `angleDeg` around the middle of the tool. */
+export function rulerTurned(pose: RulerPose, angleDeg: number): RulerPose {
+  if (core() && typeof inkstead.rulerTurned === 'function') {
+    try {
+      return inkstead.rulerTurned(pose, angleDeg);
+    } catch (e) {
+      // fall through
+    }
+  }
+  return rotateRuler(pose, angleDeg);
+}
+
+/** What the stroke drawn so far becomes along the tool; empty when it is not along an edge. */
+export function rulerStroke(points: InkPoint[], pose: RulerPose): InkPoint[] {
+  if (points.length > 1 && core() && typeof inkstead.rulerStroke === 'function') {
+    try {
+      const flat: number[] = [];
+      for (const p of points) {
+        flat.push(p.x, p.y);
+      }
+      const line = inkstead.rulerStroke(flat, pose);
+      const out: InkPoint[] = [];
+      for (let i = 0; i + 1 < line.length; i += 2) {
+        const src = points[Math.round(i / Math.max(1, line.length - 2) * (points.length - 1))];
+        out.push({ x: line[i], y: line[i + 1], pressure: src.pressure, altitude: src.altitude, azimuth: src.azimuth,
+          tMs: src.tMs });
+      }
+      return out;
+    } catch (e) {
+      // fall through
+    }
+  }
+  return alongRuler(points, pose);
 }
 
 /** The selection as SVG for the pasteboard ("Copy as SVG"). */
