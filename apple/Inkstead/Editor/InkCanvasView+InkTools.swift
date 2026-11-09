@@ -15,16 +15,16 @@ extension InkCanvasDelegate {
     func canvasLiveMathTapped(_ line: LiveMathLine, rect: CGRect) {}
 }
 
-/// The held finger of one page view.
-final class FingerModifierState {
-    let tracker = InkTools.makeTracker()
+/// The touches of one page view: the core's touch model (ADR 0001), an id
+/// per touch and what the held finger gives the current tool.
+final class PageTouchState {
+    let model = PageTouches.makeModel()
     private var ids: [ObjectIdentifier: UInt64] = [:]
     private var next: UInt64 = 1
     /// The behavior the held finger gives the current tool, while held.
     var behavior: FingerBehavior = .nothing
 
-    var isHeld: Bool { tracker.isHeld }
-    var heldAt: CGPoint? { tracker.heldAt }
+    var isHeld: Bool { model.heldFinger != nil }
 
     func id(for touch: UITouch) -> UInt64 {
         let key = ObjectIdentifier(touch)
@@ -39,7 +39,7 @@ final class FingerModifierState {
     func forget(_ touch: UITouch) { ids.removeValue(forKey: ObjectIdentifier(touch)) }
 
     func reset() {
-        tracker.reset()
+        model.reset()
         ids.removeAll()
         behavior = .nothing
     }

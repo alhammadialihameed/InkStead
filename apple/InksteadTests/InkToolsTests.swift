@@ -30,18 +30,35 @@ final class InkToolsTests: XCTestCase {
         XCTAssertEqual(t[.pen], .straightLine)
     }
 
-    func testAStillFingerIsTheModifierAndAMovingOneAGesture() {
-        let tracker = InkTools.makeTracker()
-        XCTAssertEqual(tracker.down(id: 1, at: CGPoint(x: 100, y: 100), radius: 8, onPage: true), .modifier)
-        XCTAssertEqual(tracker.move(id: 1, to: CGPoint(x: 104, y: 103)), .modifier)
-        XCTAssertEqual(tracker.heldAt, CGPoint(x: 100, y: 100))
-        XCTAssertEqual(tracker.up(id: 1), .released)
-        XCTAssertFalse(tracker.isHeld)
-        XCTAssertEqual(tracker.down(id: 2, at: .zero, radius: 8, onPage: true), .modifier)
-        XCTAssertEqual(tracker.move(id: 2, to: CGPoint(x: 9, y: 9)), .gesture)
-        XCTAssertFalse(tracker.isHeld)
-        // A palm never counts.
-        XCTAssertEqual(tracker.down(id: 3, at: .zero, radius: 40, onPage: true), .ignore)
+    func testAFingerOnItsOwnScrollsAndAStillOneWhileThePenWritesIsHeld() {
+        let model = PageTouches.makeModel()
+        model.setRules(fingerDrawing: false, palmRadius: 40)
+        func touch(_ id: UInt64, _ pointer: PageTouchPointer, _ phase: PageTouchPhase, _ x: CGFloat, _ y: CGFloat, _ t: Double) -> PageTouchMeaning {
+            model.touch(id: id, pointer: pointer, phase: phase, at: CGPoint(x: x, y: y), radius: pointer == .finger ? 12 : nil, timeMS: t)
+        }
+        // A finger alone scrolls and is never held.
+        XCTAssertEqual(touch(1, .finger, .down, 300, 500, 0), .scroll)
+        XCTAssertEqual(touch(1, .finger, .move, 300, 400, 16), .scroll)
+        XCTAssertNil(model.heldFinger)
+        XCTAssertFalse(model.scrollBlocked(atMS: 20))
+        XCTAssertEqual(touch(1, .finger, .up, 300, 400, 32), .scroll)
+        // A still finger while the pen writes is the held finger.
+        XCTAssertEqual(touch(2, .pen, .down, 100, 100, 100), .drawingStroke)
+        XCTAssertEqual(touch(3, .finger, .down, 400, 600, 110), .heldFinger)
+        XCTAssertEqual(model.heldFinger, CGPoint(x: 400, y: 600))
+        XCTAssertTrue(model.scrollBlocked(atMS: 120))
+        XCTAssertEqual(touch(3, .finger, .move, 404, 603, 130), .heldFinger)
+        XCTAssertEqual(touch(2, .pen, .up, 200, 100, 150), .drawingStroke)
+        XCTAssertEqual(touch(3, .finger, .up, 404, 603, 160), .heldFinger)
+        // Just after the pen lifts a finger is a palm.
+        XCTAssertEqual(touch(4, .finger, .down, 300, 300, 200), .palm)
+        // A large contact is a palm.
+        XCTAssertEqual(model.touch(id: 5, pointer: .finger, phase: .down, at: .zero, radius: 45, timeMS: 1000), .palm)
+        XCTAssertEqual(model.touch(id: 5, pointer: .finger, phase: .up, at: .zero, radius: 45, timeMS: 1010), .palm)
+        // A finger resting still when the pen lands becomes the held finger.
+        XCTAssertEqual(touch(6, .finger, .down, 500, 500, 2000), .scroll)
+        XCTAssertEqual(touch(7, .pen, .down, 100, 100, 2400), .drawingStroke)
+        XCTAssertEqual(model.heldFinger, CGPoint(x: 500, y: 500))
     }
 
     func testStraightLinesSnapToFifteenDegrees() {

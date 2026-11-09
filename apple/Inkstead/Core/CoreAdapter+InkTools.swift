@@ -36,43 +36,6 @@ enum CoreInkTools {
     }
 }
 
-final class CoreFingerTracker: FingerTracking {
-    private let tracker = FingerModifierTracker()
-
-    private static func verdict(_ v: FingerVerdict_) -> FingerVerdict {
-        switch v {
-        case .modifier: .modifier
-        case .gesture: .gesture
-        case .ignore: .ignore
-        case .released: .released
-        }
-    }
-
-    func down(id: UInt64, at point: CGPoint, radius: CGFloat?, onPage: Bool) -> FingerVerdict {
-        Self.verdict(tracker.fingerDown(id: id, x: Float(point.x), y: Float(point.y), radius: radius.map { Float($0) }, onPage: onPage))
-    }
-
-    func move(id: UInt64, to point: CGPoint) -> FingerVerdict {
-        Self.verdict(tracker.fingerMove(id: id, x: Float(point.x), y: Float(point.y)))
-    }
-
-    func up(id: UInt64) -> FingerVerdict {
-        Self.verdict(tracker.fingerUp(id: id))
-    }
-
-    var isHeld: Bool { tracker.isHeld() }
-
-    var heldAt: CGPoint? {
-        let p = tracker.heldAt()
-        return p.count == 2 ? CGPoint(x: CGFloat(p[0]), y: CGFloat(p[1])) : nil
-    }
-
-    func reset() { tracker.reset() }
-}
-
-/// The core's verdict type, renamed so it does not clash with the app's.
-typealias FingerVerdict_ = InksteadCore.FingerVerdict
-
 final class CoreFillStroke: FillStrokeBackend {
     let stroke: FillStroke
 

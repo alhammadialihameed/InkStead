@@ -4,10 +4,11 @@
 //! page works like Shift on a keyboard and gives the pen a second
 //! behavior until it lifts.
 //!
-//! The rule "which tool gets which second behavior" and the life of the
-//! held finger live here, so the iPad, Android and HarmonyOS apps agree.
-//! The apps only tell [`ModifierTracker`] about finger touches and draw
-//! the chip when it says a modifier is held.
+//! The rule "which tool gets which second behavior" lives here, so the
+//! iPad, Android and HarmonyOS apps agree. Whether a finger is a held
+//! finger at all is decided by the touch model ([`crate::touch`]) on the
+//! iPad; Android and HarmonyOS still ask [`ModifierTracker`] until they
+//! move to the touch model too.
 //!
 //! Settings live in the synced `settings` document (SYN-10):
 //! `gestures.fingerModifier` (JSON `true`/`false`, default `true`) and
