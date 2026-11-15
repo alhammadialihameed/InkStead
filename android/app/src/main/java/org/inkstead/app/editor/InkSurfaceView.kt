@@ -886,7 +886,7 @@ class InkSurfaceView(
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val c = controller ?: return false
-        if (mode == Mode.Ink && e.actionMasked == MotionEvent.ACTION_MOVE) org.inkstead.app.perf.PerfFrames.inkEvent(e.eventTime)
+        if (mode == Mode.Ink && penPointerId != NO_POINTER && e.actionMasked == MotionEvent.ACTION_MOVE) org.inkstead.app.perf.PerfFrames.inkEvent(e.eventTime)
         if (passFingers && penPointerId == NO_POINTER && e.getToolType(e.actionIndex) == MotionEvent.TOOL_TYPE_FINGER) {
             // The lift of a finger the model knows still counts, so it is not kept as down.
             val lift = e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_POINTER_UP

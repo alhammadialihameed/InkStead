@@ -583,6 +583,11 @@ impl TouchModel {
 
     /// Forgets the touches that are down (the page lost its touches).
     pub fn reset(&mut self) {
+        // A gesture whose lift was missed ends here, so it is not merged
+        // with the next one.
+        if let Some(recorder) = &mut self.recorder {
+            recorder.flush();
+        }
         self.down.clear();
         self.pen = None;
     }

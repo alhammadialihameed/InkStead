@@ -279,6 +279,14 @@ impl Recorder {
         if !all_lifted {
             return None;
         }
+        self.flush()
+    }
+
+    /// Writes the gesture so far, if any, and starts the next one.
+    pub fn flush(&mut self) -> Option<PathBuf> {
+        if self.current.touches.is_empty() {
+            return None;
+        }
         let recording = std::mem::take(&mut self.current);
         self.saved += 1;
         let stamp = std::time::SystemTime::now()
