@@ -625,9 +625,11 @@ class EditorController(
 
     fun goToPage(index: Int) {
         if (index !in state.pages.indices || index == state.currentIndex) return
+        org.inkstead.app.perf.PerfFrames.begin("go to page")
         scheduleSave(state.currentPage.id, now = true, edited = false)
         trimEndlessPage(state.currentPage.id)
         loadPage(index)
+        org.inkstead.app.perf.PerfFrames.endAtNextFrame("go to page")
     }
 
     fun addPage(template: String, position: AddPosition = AddPosition.AfterCurrent) {
