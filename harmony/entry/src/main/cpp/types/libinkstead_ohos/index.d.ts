@@ -93,6 +93,8 @@ export interface InkLibrary {
   deviceId(): string;
   listNotebooks(): NotebookSummary[];
   createNotebook(title: string): NotebookSummary;
+  /** Debug builds and performance runs: the performance notebook of `pages` pages, made once. */
+  seedPerfNotebook(pages: number): NotebookSummary;
   openNotebook(id: string): InkNotebook;
   penPresets(): PenPreset[];
   setPenPresets(presets: PenPreset[]): void;
@@ -4088,6 +4090,8 @@ export interface TouchModel {
   longPress(nowMs: number): boolean;
   scrollBlocked(nowMs: number): boolean;
   reset(): void;
+  /** Debug builds: saves every gesture to a JSON file in `dir`; undefined stops. */
+  recordTo(dir?: string | null): void;
 }
 
 export const newTouchModel: () => TouchModel;
