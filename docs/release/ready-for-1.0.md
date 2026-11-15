@@ -32,8 +32,12 @@ on a device only.
   and RTL; `tools/tokens/test_contrast.py` green.
 - [ ] A component gallery screen per platform matches the design in light and dark, English and Arabic, normal and
   large text (screenshot diffs attached).
-- [ ] Every screen of the 13 flows compared with the canvas "Inkstead screens" (v54 or newer) by screenshot diff on
-  iPad and iPhone, and on Android tablet and phone; differences are fixed or approved by the owner.
+- [ ] Every screen of the 13 flows compared by screenshot diff with its own platform's design in "Inkstead app" (v7
+  or newer) and canvas "Inkstead screens" (v54 or newer): Apple on iPad, iPhone and iPhone Duo, Android on tablet
+  and phone, HarmonyOS on phone, tablet and foldable (on a device). No platform is built from another platform's
+  drawings. Differences are fixed or approved by the owner.
+- [ ] Every string follows its platform's word table: VoiceOver, App Store, iCloud and ⌘ on Apple; TalkBack, Google
+  Play and Ctrl on Android; ScreenReader, AppGallery, Huawei Cloud Drive and HUAWEI ID on HarmonyOS.
 - [ ] Liquid Glass fallbacks for Reduce Transparency, Increase Contrast and Reduce Motion match their 24 drawings.
 - [ ] Foldables: iPhone Duo folded and open, the HarmonyOS foldable folded and open, with the fold transitions.
 - [ ] Every row of `OWNER-KEPT-ROWS.md` is built or has an issue the owner moved past 1.0.

@@ -40,6 +40,23 @@ adds the rest of what "fast and solid under the pen" means and how each number i
 | Main thread blocked | never more than 100 ms while the app is in use; never more than 250 ms ever | hang watch (Apple, debug), StrictMode and ANR traces (Android) |
 | Cold start to a usable library | ≤ 1.5 s on a reference tablet | Instruments App Launch, `am start -W` |
 
+## The designs each budget touches
+
+The budgets hold on the screens as each platform draws them: Apple (Liquid Glass) for iPad, iPhone and iPhone Duo,
+Android (Material 3 Expressive) for tablet and phone, HarmonyOS (HDS) for phone, tablet and foldable. Screen ids are
+those of "Inkstead app" v7 and canvas "Inkstead screens" v54; an id is the same under each platform switch unless a
+platform has its own drawing.
+
+| Budget | Screens |
+|---|---|
+| Ink and pen-up | `e2-write` (tablets), `e2-phone-write` (phones), each platform's pen tray (Apple: glass pen tray, P5); flow 12 tools (`e2-laser`, `e2-ruler`, `e2-tape`, `f12-*`) |
+| Scrolling and zooming | `e2-vertical`, `e2-horizontal`, `e2-zoom` (tablets); `e2-phone-vertical`, `e2-phone-horizontal` (phones) |
+| Touch meaning | the same screens, plus the held-finger screens of flow 12 and ADR 0001 |
+| Back and any button | every screen with Back; Apple back per P7 (the pen never triggers back), Android system back, the HarmonyOS trailing-edge back (`h-back-end-folder-phone`) |
+| Open a notebook | from `library` (Apple, Android and HarmonyOS tablet drawings), `library-phone` (Android phone), the iPhone and HarmonyOS phone Notes tabs, to `e2-write` / `e2-phone-write` |
+| Go to another page | `e2-page-menu`, the page panel in `e2-write`, `e2-phone-page-menu` |
+| Cold start | onboarding (flow 11) on first launch, `library` after |
+
 ## Baseline (simulators and emulators)
 
 Measured on 15 November 2026 on the Phase 0 branch (main `160fe448` plus the measuring code), with the performance
