@@ -220,6 +220,8 @@ pub struct TouchModel {
     whiteboard: bool,
     /// The zoom a double tap left for page width, with that page width.
     previous_zoom: Option<(f64, f64)>,
+    /// Saves every gesture to a file, for playing it back in the tests.
+    recorder: Option<crate::touch_recording::Recorder>,
 }
 
 impl TouchModel {
@@ -233,6 +235,12 @@ impl TouchModel {
 
     pub fn set_whiteboard(&mut self, whiteboard: bool) {
         self.whiteboard = whiteboard;
+    }
+
+    /// Records every gesture to a file in `dir` (one file each, written when
+    /// every touch has lifted), or stops recording with `None`.
+    pub fn record_to(&mut self, dir: Option<std::path::PathBuf>) {
+        self.recorder = dir.map(crate::touch_recording::Recorder::new);
     }
 
     /// Reports one touch and answers what it is.
@@ -291,6 +299,10 @@ impl TouchModel {
                 self.pen = None;
                 self.pen_up_ms = Some(touch.t_ms);
             }
+        }
+        if let Some(recorder) = &mut self.recorder {
+            let all_lifted = self.down.is_empty();
+            recorder.note(&touch, meaning, self.settings, self.whiteboard, all_lifted);
         }
         meaning
     }

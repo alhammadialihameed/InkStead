@@ -225,4 +225,11 @@ impl TouchModel {
     pub fn reset(&self) {
         lock(&self.inner).reset();
     }
+
+    /// Debug builds: saves every gesture to a JSON file in `dir`
+    /// (`docs/perf/touch-recordings.md`); `undefined` stops.
+    #[napi]
+    pub fn record_to(&self, dir: Option<String>) {
+        lock(&self.inner).record_to(dir.map(std::path::PathBuf::from));
+    }
 }
