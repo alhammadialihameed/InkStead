@@ -286,6 +286,11 @@ final class LibraryStore {
                 DemoContent.seedCoreGaps(backend)
             }
             #endif
+            // Performance runs: the same 50 pages of handwriting on every
+            // device (docs/perf/measuring.md).
+            if ProcessInfo.processInfo.arguments.contains("-demo.perf") {
+                DemoContent.seedPerfNotebook(backend)
+            }
             if ProcessInfo.processInfo.arguments.contains("-demo.seed") {
                 DemoContent.seed(backend)
             } else if let sample,
@@ -619,6 +624,14 @@ final class LibraryStore {
 /// Sample content for screenshots and UI tests (`-demo.seed`). Only fills an
 /// empty library.
 enum DemoContent {
+    /// The performance notebook: 50 pages of handwriting, made by the core.
+    static func seedPerfNotebook(_ backend: LibraryBackend) {
+        #if canImport(InksteadCore)
+        guard let core = backend as? CoreLibraryBackend else { return }
+        Perf.measure("seed performance notebook") { _ = try? core.library.seedPerfNotebook(pages: 50) }
+        #endif
+    }
+
     /// Flashcard decks (M7), once per library.
     static func seedStudy(_ backend: LibraryBackend) {
         guard (try? backend.item("Flashcards")) == nil else { return }
