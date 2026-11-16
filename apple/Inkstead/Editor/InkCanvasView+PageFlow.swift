@@ -180,6 +180,17 @@ extension InkCanvasView {
         guard flow != nil else { return }
         updateFlowSlots()
         showFlowPageNumber()
+        readAheadFlowPage()
+    }
+
+    /// While a scroll moves, the page it is on is read ahead when it is not
+    /// the live page: it becomes live if the scroll rests there (#180).
+    private func readAheadFlowPage() {
+        guard let flow, !flowKeepsLive, scrollView.isDragging || scrollView.isDecelerating else { return }
+        let view = visibleAlongFlow
+        let k = flow.page(atStart: view.start, length: view.length)
+        guard flowPages.indices.contains(k), flowPages[k].id != livePageID else { return }
+        delegate?.canvasPrefetchFlowPage(flowPages[k].id)
     }
 
     /// A scroll came to rest: the page the view is on becomes live. Not while

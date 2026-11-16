@@ -31,6 +31,9 @@ protocol InkCanvasDelegate: AnyObject {
     /// The view settled on another page, or the pen touched one: it becomes
     /// the page being edited, where the view is.
     func canvasOpenFlowPage(_ id: String)
+    /// A scroll is heading for page `id`, which becomes live when it rests:
+    /// the delegate may read it ahead.
+    func canvasPrefetchFlowPage(_ id: String)
     /// A picture of a page in the flow, `size` in pt; `done` on the main thread.
     func canvasFlowImage(_ page: InkPageInfo, size: CGSize, done: @escaping (UIImage) -> Void)
     /// A double tap on a whiteboard: show everything on it (PAG-13).
@@ -107,6 +110,7 @@ extension InkCanvasDelegate {
     var canvasFlowDirection: FlowDirection { .vertical }
     var canvasFlowRightToLeft: Bool { false }
     func canvasOpenFlowPage(_ id: String) {}
+    func canvasPrefetchFlowPage(_ id: String) {}
     func canvasFlowImage(_ page: InkPageInfo, size: CGSize, done: @escaping (UIImage) -> Void) {}
 
     func canvasWetStroke(style: InkStyle) -> WetInkStroke {
