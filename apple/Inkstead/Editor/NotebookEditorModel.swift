@@ -373,17 +373,18 @@ final class NotebookEditorModel {
     func showCurrentPage() {
         guard let info = currentPage, page != nil else { return }
         // Objects first: see canvasContent(for:).
-        let content = canvasContent(for: info)
-        let strokes = (try? page?.strokes()) ?? []
+        let content = Perf.measure("page: content") { canvasContent(for: info) }
+        let strokes = Perf.measure("page: strokes") { (try? page?.strokes()) ?? [] }
         strokeCount = strokes.count
         refreshUndoState()
         if let canvas, let appearance {
-            canvas.show(page: info, strokes: strokes, appearance: paperAppearance(appearance, for: info), content: content)
+            Perf.measure("page: canvas show") { canvas.show(page: info, strokes: strokes, appearance: paperAppearance(appearance, for: info), content: content) }
             canvas.updateFingerMode()
-            canvas.pageView.describe(number: currentIndex + 1, count: pages.count, recognized: page?.recognizedText())
+            let recognized = Perf.measure("page: recognized text") { page?.recognizedText() }
+            canvas.pageView.describe(number: currentIndex + 1, count: pages.count, recognized: recognized)
         }
-        loadInkToolSettings()
-        refreshLiveMath(pageChanged: true)
+        Perf.measure("page: ink tool settings") { loadInkToolSettings() }
+        Perf.measure("page: live math") { refreshLiveMath(pageChanged: true) }
     }
 
     func apply(_ change: InkPageChange) {
@@ -561,19 +562,19 @@ final class NotebookEditorModel {
     private func open(index: Int) throws {
         guard !pages.isEmpty else { return }
         canvas?.endTextEditing()
-        saveNow()
+        Perf.measure("page: save") { saveNow() }
         // Leaving an endless page trims it back to its ink.
         if page != nil, let leaving = currentPage, min(max(0, index), pages.count - 1) != currentIndex {
-            trimEndlessPage(leaving.id)
+            Perf.measure("page: trim") { trimEndlessPage(leaving.id) }
         }
         clearSelection()
         currentIndex = min(max(0, index), pages.count - 1)
-        page = try notebook.openPage(id: pages[currentIndex].id)
+        page = try Perf.measure("page: core open") { try notebook.openPage(id: pages[currentIndex].id) }
         UserDefaults.standard.set(pages[currentIndex].id, forKey: lastPageKey)
-        showCurrentPage()
-        pageDidOpen()
-        refreshSearchBoxes()
-        refreshPageCards()
+        Perf.measure("page: show") { showCurrentPage() }
+        Perf.measure("page: did open") { pageDidOpen() }
+        Perf.measure("page: search boxes") { refreshSearchBoxes() }
+        Perf.measure("page: cards") { refreshPageCards() }
     }
 
     func go(to index: Int) {

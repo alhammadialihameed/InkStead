@@ -1439,17 +1439,17 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             clearSelection(notify: true)
         }
         if canDrawOnTop(change, topZ: topZ), replayHidden.isEmpty, renderContext.replayOpacity.isEmpty, let ctx = dryContext {
-            for stroke in change.added { CanvasRenderer.drawStroke(stroke, in: ctx, context: renderContext) }
-            commitDryImage()
+            Perf.measure("pen-up: draw dry") { for stroke in change.added { CanvasRenderer.drawStroke(stroke, in: ctx, context: renderContext) } }
+            Perf.measure("pen-up: dry image") { commitDryImage() }
             if let sharp = sharpContext {
-                for stroke in change.added { CanvasRenderer.drawStroke(stroke, in: sharp, context: renderContext) }
-                commitSharpImage()
+                Perf.measure("pen-up: draw sharp") { for stroke in change.added { CanvasRenderer.drawStroke(stroke, in: sharp, context: renderContext) } }
+                Perf.measure("pen-up: sharp image") { commitSharpImage() }
             }
         } else {
-            renderAll()
+            Perf.measure("pen-up: render all") { renderAll() }
         }
         if !audioMarkIDs.isEmpty { drawAudioMarks() }
-        updateAccessibilityValue()
+        Perf.measure("pen-up: accessibility value") { updateAccessibilityValue() }
         if objectsMoved { postLayoutChanged() }
     }
 
@@ -1678,10 +1678,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         let rect = renderRect
         guard rect.width > 0, rect.height > 0, let ctx = makeContext(size: rect.size, scale: renderScale, opaque: true) else { return }
         ctx.translateBy(x: -rect.minX, y: -rect.minY)
-        drawPage(in: ctx, rect: rect, clip: whiteboard)
+        Perf.measure("render: draw page") { drawPage(in: ctx, rect: rect, clip: whiteboard) }
         dryContext = ctx
-        commitDryImage()
-        if !whiteboard { renderSharp() }
+        Perf.measure("render: dry image") { commitDryImage() }
+        if !whiteboard { Perf.measure("render: sharp") { renderSharp() } }
     }
 
     /// Page, template and everything shown in `rect` (page points).
@@ -2502,7 +2502,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             } else {
                 CATransaction.begin()
                 CATransaction.setDisableActions(true)
-                commitInk(points)
+                Perf.measure("pen-up: commit ink") { commitInk(points) }
                 // Cleared in the same transaction as the dry image update, so the
                 // stroke never blinks.
                 wetLayer.path = nil

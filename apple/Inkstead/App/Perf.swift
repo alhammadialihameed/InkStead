@@ -11,8 +11,10 @@ enum Perf {
     static let log = Logger(subsystem: "org.inkstead.app", category: "perf")
     static let signposter = OSSignposter(subsystem: "org.inkstead.app", category: .pointsOfInterest)
 
-    /// Calls slower than this are logged.
-    static let slowThreshold: Duration = .milliseconds(16)
+    /// Calls slower than this are logged; in performance runs (`-perf.frames`)
+    /// every measured call over 2 ms, to see where a frame goes.
+    static let slowThreshold: Duration = ProcessInfo.processInfo.arguments.contains("-perf.frames")
+        ? .milliseconds(2) : .milliseconds(16)
 
     /// Runs `body`, logging it when it is slow and marking it for Instruments.
     @discardableResult
