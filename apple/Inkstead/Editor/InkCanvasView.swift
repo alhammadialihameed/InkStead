@@ -393,6 +393,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         // The same page shown again keeps its place on screen, also when its
         // slot moved (the reading direction turned the row around).
         let slotBefore = samePage && !isWhiteboard ? pageView.frame.origin : nil
+        // A page made live from the flow keeps its picture for a frame (#180).
+        let picture = !isActivatingFlowPage || samePage || isWhiteboard ? nil : flowSlotViews[page.id]?.image?.cgImage
         keepFlowSnapshot(leavingFor: page)
         pageSize = size
         livePageID = page.id
@@ -419,7 +421,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         }
         pageView.load(
             template: page.template, size: pageSize, origin: origin, whiteboard: isWhiteboard,
-            strokes: strokes, content: content, appearance: appearance
+            strokes: strokes, content: content, appearance: appearance, picture: picture
         )
         if isWhiteboard {
             pendingFocus = content.focus ?? .zero
@@ -1018,6 +1020,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     // The dry bitmap and the page rect it covers.
     private var dryContext: CGContext?
+    /// Raised by every load, so a draw put off by `showUntilDrawn` is
+    /// dropped once another page loaded.
+    private var drawTicket = 0
     private var dryImageCache: CGImage?
     private var renderRect: CGRect = .zero
     private var renderScale: CGFloat = 2
@@ -1306,11 +1311,13 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     func load(
         template: String, size: CGSize, origin: CGPoint, whiteboard: Bool,
-        strokes list: [InkStroke], content: CanvasPageContent, appearance: CanvasAppearance
+        strokes list: [InkStroke], content: CanvasPageContent, appearance: CanvasAppearance,
+        picture: CGImage? = nil
     ) {
         cancelInput()
         endTextEditing(notify: true)
         clearSelection(notify: true)
+        drawTicket += 1
         self.template = template
         self.pageSize = size
         self.origin = origin
@@ -1351,7 +1358,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         clearSharp()
         applyLayerColors()
         layoutLayers()
-        if !whiteboard { renderAll() }
+        if !whiteboard {
+            if let picture { showUntilDrawn(picture) } else { renderAll() }
+        }
         drawRuler()
         drawMirrorAxis()
         drawEvents()
@@ -1675,6 +1684,27 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         ctx.setShouldAntialias(true)
         ctx.interpolationQuality = .high
         return ctx
+    }
+
+    /// A page made live from the page flow: the picture the flow showed
+    /// stays for this frame, and the page is drawn once that frame is on
+    /// screen, so the page change is split over two frames (#180). Until
+    /// then there is no bitmap to draw on: a stroke ending first, or a zoom,
+    /// draws the page at once.
+    private func showUntilDrawn(_ picture: CGImage) {
+        dryContext = nil
+        dryImageCache = picture
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        dryLayer.frame = renderRect
+        dryLayer.contents = picture
+        CATransaction.commit()
+        drawTicket += 1
+        let ticket = drawTicket
+        FrameClock.shared.afterNextFrame { [weak self] in
+            guard let self, self.drawTicket == ticket, self.dryContext == nil else { return }
+            Perf.measure("render: after the picture") { self.renderAll() }
+        }
     }
 
     /// Redraws page, template and everything shown, layer by layer.
