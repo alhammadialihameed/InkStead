@@ -87,10 +87,11 @@ class TouchRulesTest {
     @Test
     fun thePenDrawsAndATwoFingerTapUndoesIt() {
         val ink = strokes()
-        touches.drag(touches.at(0.3f, 0.4f), touches.at(0.7f, 0.4f), tool = MotionEvent.TOOL_TYPE_STYLUS)
+        val penUp = touches.drag(touches.at(0.3f, 0.4f), touches.at(0.7f, 0.4f), tool = MotionEvent.TOOL_TYPE_STYLUS)
         assertEquals(ink + 1, strokes())
-        // Past the pen's guard, then a quick two-finger tap.
-        SystemClock.sleep(400)
+        // Past the pen's guard (300 ms after the pen's lift, by the event times), then a quick
+        // two-finger tap.
+        SystemClock.sleep(maxOf(0L, penUp + 400 - SystemClock.uptimeMillis()))
         touches.drag(touches.at(0.4f, 0.5f), touches.at(0.4f, 0.5f), points = 2, steps = 1, stepMs = 20)
         assertEquals("the two-finger tap did not undo", ink, strokes())
     }
