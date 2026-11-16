@@ -2959,6 +2959,10 @@
     {
       "name": "import_choose_folder",
       "value": "Or choose a whole backup folder"
+    },
+    {
+      "name": "back_swipe_again",
+      "value": "Swipe again to go back"
     }
   ]
 }
