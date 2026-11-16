@@ -472,6 +472,15 @@ class InkSurfaceView(
         systemGestureExclusionRects = emptyList()
     }
 
+    /**
+     * A scroll went past an end of the notebook by (dx, dy) px at (x, y) ([StretchFrame]: the
+     * system's overscroll stretch, Android 12+).
+     */
+    var onOverscroll: ((dx: Float, dy: Float, x: Float, y: Float) -> Unit)? = null
+
+    /** The fingers lifted (0, 0), or a glide reached an end at (vx, vy) px/s: the stretch springs back. */
+    var onOverscrollRelease: ((vx: Float, vy: Float) -> Unit)? = null
+
     /** Where the pen's edge band is now (its centre, in px), or null when there is none. */
     private var shieldedAt: Float? = null
 
@@ -2120,6 +2129,12 @@ class InkSurfaceView(
         }
         lastCx = cx; lastCy = cy; lastSpan = span
         setTransform(t)
+        // What the edges of the notebook kept the scroll from: the host stretches by it.
+        if (abs(t.scale - transform.scale) < 1e-4f) {
+            val overX = t.offsetX - transform.offsetX
+            val overY = t.offsetY - transform.offsetY
+            if (abs(overX) > 0.5f || abs(overY) > 0.5f) onOverscroll?.invoke(overX, overY, cx, cy)
+        }
     }
 
     /**
@@ -2283,6 +2298,8 @@ class InkSurfaceView(
                 if (moved && hypot(speedX, speedY) > FLING_STOP_PX_S * density) {
                     postOnAnimation(this)
                 } else {
+                    // A glide that reached an end of the notebook: the end takes its speed.
+                    if (!moved) onOverscrollRelease?.invoke(speedX, speedY)
                     animation = null
                     flowRest()
                 }
@@ -2305,6 +2322,7 @@ class InkSurfaceView(
 
     private fun endFingerGesture(cancelled: Boolean) {
         removeCallbacks(longPressCheck)
+        onOverscrollRelease?.invoke(0f, 0f)
         fingers.clear()
         if (cancelled) gestureMoved = true
         settleDry()

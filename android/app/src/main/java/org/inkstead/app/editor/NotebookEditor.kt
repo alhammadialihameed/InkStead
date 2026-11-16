@@ -771,7 +771,8 @@ fun NotebookEditorScreen(
                     Box(Modifier.weight(1f).fillMaxHeight().notebookDropTarget(cv) { show(context.getString(R.string.ws_drop_failed)) }) {
                         AndroidView(
                             factory = { ctx ->
-                                InkSurfaceView(ctx, penSettings).apply {
+                                // In the system's overscroll stretch at the notebook's ends (M3 Gestures, Scroll and pan).
+                                StretchFrame(ctx, InkSurfaceView(ctx, penSettings)).also { frame -> frame.ink.apply {
                                     bind(controller)
                                     // The pages around the open one, below it or beside it (PAG-09).
                                     flowPictureSource = FlowPictures({ id -> controller.pageSvg(id) }) { refreshFlowPictures() }
@@ -828,14 +829,16 @@ fun NotebookEditorScreen(
                                     onTap = { x, y -> liveMathTap(liveUi, x, y) || fingerTap?.invoke(x, y) == true }
                                     val penTap = onPenTap
                                     if (penTap != null) onPenTap = { x, y -> liveMathTap(liveUi, x, y) || penTap(x, y) }
-                                }
+                                } }
                             },
-                            update = { view ->
+                            update = { frame ->
+                                val view = frame.ink
                                 view.bind(controller)
                                 view.setColors(canvasColors)
                                 view.presence = penPresence
                             },
-                            onRelease = { view ->
+                            onRelease = { frame ->
+                                val view = frame.ink
                                 view.presence = null
                                 view.flowPictureSource?.shutdown()
                                 view.flowPictureSource = null
