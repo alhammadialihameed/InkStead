@@ -114,6 +114,11 @@ backlinks moved off the main thread (#260) and the page flow reads the page it i
 | Open a notebook again | ≤ 200 ms | 158 ms | yes |
 | Open a notebook, first after launch | ≤ 400 ms | 557 to 676 ms (the cold start, #258) | no |
 
+**iPhone 17 simulator, Release build (argent touch input).** Scrolling 120 frames per 2 s with no hitches between
+page changes; go to another page 32 ms (the main thread 12 to 13 ms, one late frame of 43 to 47 ms; the baseline had
+165 ms); Back 15 to 48 ms; open a notebook 372 ms first after launch and 94 ms again, with one late frame of 123 to
+127 ms while it opens. Within the budgets except the late frames.
+
 **Android, Release build (emulators on the Mac's GPU, argent touch input).** Until 16 November the release build
 crashed at launch: R8 removed the constructor WorkManager makes its database with. Fixed with a keep rule.
 
