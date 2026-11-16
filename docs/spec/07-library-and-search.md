@@ -29,7 +29,8 @@ Related: the CRDT model, manifest and sync are in [08-sync.md](08-sync.md). OCR 
 | [ORG-17](#org-17-importing-goodnotes-and-notability-notebooks) | Importing Goodnotes and Notability notebooks | M8 |
 | [ORG-18](#org-18-performance-at-one-million-notes) | Performance at one million notes | M2, tracked through M9 |
 | [ORG-19](#org-19-importing-from-other-note-apps) | Importing from other note apps | M8 |
-| [Decisions](#decisions) | Q-ORG-1 to Q-ORG-10 | |
+| [ORG-20](#org-20-assistants-shortcuts-and-visual-intelligence) | Assistants, shortcuts and Visual Intelligence | M12 |
+| [Decisions](#decisions) | Q-ORG-1 to Q-ORG-11 | |
 
 ## Shared terms
 
@@ -975,6 +976,35 @@ CREATE TABLE links (src INTEGER, dst_name TEXT, dst INTEGER);  -- also used for 
 
 ---
 
+### ORG-20 Assistants, shortcuts and Visual Intelligence
+
+**Goal:** reach notes from the system: ask Siri or the phone's assistant to make, add to or find a note, and find notes about what the camera sees.
+**Milestone:** M12
+
+**Behavior**
+1. Actions offered to the system on all three platforms: New note, Add to a note (text or a voice note), Open a note, Find notes, Start a recording, Add a task. They work from the assistant, from shortcuts and from automations.
+2. Find notes uses the search index (ORG-08) and returns titles and the first line; opening one asks to unlock when app lock is on.
+3. iPad and iPhone: with Visual Intelligence, "Search with Inkstead" shows notes that match what the camera or a screenshot shows (labels and recognized text, matched on the device).
+4. iPad and iPhone: Writing Tools work in Markdown notes and text boxes when AI features are on (AUD-22).
+
+**Settings:** "Show notes to the system assistant": **on** (titles only, like Q-ORG-10). Per library.
+
+**Edge cases:**
+- Encrypted notes and locked notebooks are never offered, found or named (SYN-23, PAG-25).
+- An action that adds to a note while the app is locked: allowed for "Add to a note" only when quick capture while locked is on (UI-26).
+
+**Data:** nothing new; actions go through the core's library API.
+
+**Platform notes**
+- iPad and iPhone: App Intents (`AppIntent`, `AppEntity` for notes, `IndexedEntity` for Spotlight), App Shortcuts, Visual Intelligence through `IntentValueQuery` with `SemanticContentDescriptor` (iOS 26 and later).
+- Android: app shortcuts with capabilities in `shortcuts.xml` for Google Assistant and Gemini, and App Functions on Android 16 and later.
+- HarmonyOS: Intents Kit (`insight_intent.json`) for Celia.
+
+**Done when:**
+- Each action works from the platform's assistant or shortcut app on a test device, in English, Dutch and Arabic where the assistant supports the language.
+
+---
+
 ## Decisions
 
 **Q-ORG-1 Where does the library live by default on Android?**
@@ -1013,3 +1043,6 @@ Decision: the retention schedule from ORG-12, capped at 10 percent of library si
 **Q-ORG-10 Can Inkstead put titles in system search (Spotlight, AppSearch)?**
 Useful, but titles then leave the app.
 Decision: note titles go into system search by default; note content never does. Can be turned off per library. Never for notes with per-file encryption (SYN-23) or locked notebooks (PAG-25). Finding a note from the home screen is expected on every platform.
+
+**Q-ORG-11 A public read-only link to a note, viewable on the web?**
+Decision: after 1.0. It needs a web viewer and Inkstead Sync (hosted), and the key must stay in the link's fragment so the server can't read the note. Sharing with people through a shared library (SYN-24) covers 1.0.

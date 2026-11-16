@@ -29,6 +29,7 @@ Performance targets apply to the reference tablets in [00-overview.md](00-overvi
 | [DOC-13](#doc-13-ocr-on-scanned-pdfs) | OCR on scanned PDFs | M5 |
 | [DOC-14](#doc-14-large-pdfs-1000-pages) | Large PDFs (1,000+ pages) | M3 |
 | [DOC-15](#doc-15-filling-in-pdf-forms) | Filling in PDF forms | M3 |
+| [DOC-16](#doc-16-web-page-as-a-note) | Web page as a note | M12 |
 
 ## Libraries at a glance
 
@@ -778,6 +779,35 @@ Export lives in the core so an exported PDF is built byte for byte the same way 
 
 ---
 
+### DOC-16 Web page as a note
+
+**Goal:** keep an article as clean, searchable text instead of a PDF snapshot, and use it as a source for notes and note views (AUD-23).
+**Milestone:** M12
+
+**Behavior**
+1. Sharing a link to Inkstead, pasting a link in the library, or "Add a web page" in a note's sources offers two choices: "Save as note" (this feature) and "Save as PDF" (DOC-12).
+2. "Save as note" fetches the page once and keeps its readable part (title, author, date, text, headings, lists, tables, pictures) as a Markdown note. Menus, ads and comments are left out.
+3. The note starts with the page's title and a properties block with its address, site and date saved. Pictures go into `_media/`.
+4. The note can be highlighted and written in like any Markdown note (MD-01, MD-18). "Refresh from the web" fetches it again and shows what changed (ORG-12) before replacing.
+
+**Settings:** download pictures: **on**. Synced.
+
+**Edge cases:**
+- Pages behind a login or a paywall: only what an anonymous visitor sees is saved; the app says so.
+- Pages that are mostly script: if no readable part is found, the app offers "Save as PDF" instead.
+- No network: the link is kept and saved when the device is online again.
+- Arabic pages keep their direction (`dir` from the page).
+
+**Data:** a normal `.md` note with properties `source: <url>`, `site`, `saved: <date>`. Nothing about the page is stored elsewhere.
+
+**Platform notes**
+- All three: fetching and the readable part are in the core (a Rust readability parser), so every platform saves the same note. The apps only hand over the link (share sheet, Share target, `want` on HarmonyOS).
+
+**Done when:**
+- 45 of the 50 pages in the web test set give a note a reader would accept (title, text, pictures in order).
+
+---
+
 ## Decisions
 
 **Q-DOC-1 Where do pen strokes on a PDF go?**
@@ -811,3 +841,6 @@ Decision: fill in AcroForm text fields, checkboxes and radio buttons in 1.0 (DOC
 **Q-DOC-8 Should the reading position be in the markdown file?**
 `position` and `progress` in frontmatter are handy in Obsidian (for a reading list in Bases, say), but every change touches the file.
 Decision: yes, but only on document close and at most every 5 minutes (DOC-07). The live position goes through the CRDT. A reading list using `progress` in a database view (MD-19) then works without churning the file.
+
+**Q-DOC-9 Web pages as Markdown or as PDF?**
+Decision: both (DOC-16 and DOC-12). Markdown is searchable, light and can feed note views; PDF keeps the page's look. The share sheet asks, and remembers the last choice.

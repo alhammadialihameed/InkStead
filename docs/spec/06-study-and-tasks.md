@@ -27,7 +27,8 @@ Reference apps: Notability (Learn: quizzes, spaced repetition flashcards, study 
 | [LRN-13](#lrn-13-todotxt-with-highlighting-and-its-own-screen) | todo.txt with highlighting and its own screen | M6 |
 | [LRN-14](#lrn-14-calendartxt-with-highlighting-and-its-own-screen) | calendar.txt with highlighting and its own screen | M6 |
 | [LRN-15](#lrn-15-planners-linked-to-the-calendar) | Planners linked to the calendar | M6 |
-| [Decisions](#decisions) | Q-LRN-1 to Q-LRN-12 | |
+| [LRN-16](#lrn-16-cards-from-a-whole-note) | Cards from a whole note | M12 |
+| [Decisions](#decisions) | Q-LRN-1 to Q-LRN-13 | |
 
 ## Shared building blocks
 
@@ -1004,6 +1005,33 @@ x 2026-10-24 2026-10-22 Call the dentist @phone pri:C
 
 ---
 
+### LRN-16 Cards from a whole note
+
+**Goal:** turn a chapter of notes into a deck in one go, then keep only the good cards.
+**Milestone:** M12
+
+**Behavior**
+1. A note's More menu, the Study tab and a note view (AUD-23) offer "Make cards from this note".
+2. The model writes question-and-answer and cloze cards from all of the note's sources, each with a link back to where it came from.
+3. The cards open as a draft list: keep, edit or drop each one, or "Keep all". Nothing joins a deck before that.
+4. Kept cards are normal Markdown cards (LRN-03) in a deck of the person's choice and are scheduled with FSRS (LRN-04).
+
+**Settings:** cards per 1,000 words: **about 8**; card types: **both**. Synced.
+
+**Edge cases:**
+- Cards that already exist in the deck (same question): marked "Already in deck" and unticked.
+- Handwriting that isn't recognized yet: recognized first, with progress.
+
+**Data:** kept cards are written into the deck file like hand-made cards, with `source:` links. Drafts aren't stored.
+
+**Platform notes**
+- All three: the core writes the prompt, checks the cards against the note (each answer must be found in a source) and writes the deck; the draft list is native.
+
+**Done when:**
+- On the 30-note test set, at least 8 of 10 kept-by-default cards are judged correct and useful by hand.
+
+---
+
 ## Decisions
 
 **Q-LRN-1 FSRS or SM-2 for flashcard scheduling?**
@@ -1047,3 +1075,6 @@ Decision: as an option, off by default, with a clear explanation. On iPad, work 
 
 **Q-LRN-12 Do we generate quiz questions with a language model in 1.0?**
 Decision: yes, opt-in through the AI engine (AUD-15), always as a draft the user reviews first. Local model by default; an external engine only with AUD-20 consent.
+
+**Q-LRN-13 Do generated cards go straight into a deck?**
+Decision: no. They are always a draft the person goes through (LRN-16), like generated quiz questions (Q-LRN-12).
