@@ -70,7 +70,7 @@ extension NotebookEditorModel {
     /// Whether this core has the M4 canvas.
     var hasCanvas: Bool { board != nil }
 
-    var isReadOnly: Bool { readMode || currentPage?.locked == true }
+    var isReadOnly: Bool { readMode || currentPageLocked }
 
     // MARK: Loading a page
 

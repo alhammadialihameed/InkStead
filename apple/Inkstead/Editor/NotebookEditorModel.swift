@@ -143,8 +143,13 @@ enum PenInputSettings {
 final class NotebookEditorModel {
     let notebookID: String
     private(set) var title: String
-    var pages: [InkPageInfo] = []
-    var currentIndex = 0
+    var pages: [InkPageInfo] = [] { didSet { syncPageTraits() } }
+    var currentIndex = 0 { didSet { syncPageTraits() } }
+    /// The open page's lock and kind, kept apart from the page list so a view
+    /// that only needs them (the editor's frame, through `isReadOnly`) is not
+    /// rebuilt on every page change, only when they change.
+    private(set) var currentPageLocked = false
+    private(set) var currentPageIsWhiteboard = false
     private(set) var templates: [String]
 
     // Tools.
@@ -340,6 +345,14 @@ final class NotebookEditorModel {
 
     var currentPage: InkPageInfo? {
         pages.indices.contains(currentIndex) ? pages[currentIndex] : nil
+    }
+
+    private func syncPageTraits() {
+        let page = currentPage
+        let locked = page?.locked == true
+        let whiteboard = page?.isWhiteboard == true
+        if locked != currentPageLocked { currentPageLocked = locked }
+        if whiteboard != currentPageIsWhiteboard { currentPageIsWhiteboard = whiteboard }
     }
 
     var bookmarkedPages: [InkPageInfo] {
