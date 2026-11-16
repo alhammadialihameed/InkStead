@@ -24,6 +24,13 @@ The app's own numbers go to the log while the flag `perf.frames` is set: Apple u
 category `perf` (`log stream --predicate 'subsystem == "org.inkstead.app" AND category == "perf"'`), Android under
 logcat tag `InksteadPerf`, HarmonyOS under hilog tag `InksteadPerf`.
 
+## Build configuration
+
+Budget numbers come from a Release build (on Apple `-configuration Release`, on Android a release or benchmark build
+type). A Debug build runs unoptimized Swift and Kotlin: on the iPad simulator SwiftUI alone spent about a second of
+main-thread time building the library and editor at launch in Debug. Debug numbers only compare one change with the
+next on the same build.
+
 ## Input for frame numbers
 
 Frame and hitch numbers must come from real touch input: a device, or a simulator or emulator driven by argent
