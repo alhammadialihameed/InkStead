@@ -77,11 +77,24 @@ device.
 | Main thread stuck over 250 ms | at every first open (490 to 800 ms) | at every first open and while scrolling | not measured | not measured |
 | Touch model call (core, debug build) | 42 ns median, 8 µs max over 973 touches | same core | same core | same core |
 
-What stands out, to start Phase 1 with:
+**Correction (16 November 2026).** The late frames while writing and scrolling on the Apple simulators in the table
+above were caused by the measuring itself: XCUITest's gestures read the app's accessibility tree and hold its main
+thread for about 170 ms each time. Measured again with real touch input (argent) on the iPad simulator:
 
-1. A pen-up stops the main thread for 110 to 180 ms on iPad and iPhone: the "hitching" when writing (#182).
-2. Scrolling on iPad runs at a third of the frame rate with frames up to a quarter second, and on iPhone every page
-   change costs 165 ms on the main thread (#180, #181).
+| Measurement | iPad Air 11 (M2) simulator, real touch input |
+|---|---|
+| Writing | 120 frames per 2 s, 0 to 3 late frames, worst 33 to 50 ms; the stroke's commit takes 2 to 4 ms |
+| Ink: touch event to the frame | median 7 to 8 ms |
+| Scrolling the notebook | 120 frames per 2 s, except when the page being edited changes: one frame of 130 to 150 ms |
+| Go to another page | 133 to 149 ms: the backlinks query 25 to 30 ms, the strokes 15 ms, drawing 10 ms, and UIKit's focus update and the next frame about 80 ms |
+| Open a notebook, first after launch | 670 to 750 ms, the main thread stuck up to 870 ms |
+
+What stands out, to start Phase 1 with (corrected):
+
+1. The page being edited changes at the end of a scroll (iPad) and at every page turn (iPhone), and that costs 115
+   to 165 ms on the main thread: the hitch when scrolling (#180). The pen-up stall of the first table was the
+   measuring (see the correction); writing itself still needs checking on a device with the Apple Pencil (#182).
+2. Pinch zoom still has to be measured with real touch input (#181).
 3. The first open of a notebook takes 0.4 to 0.8 s and blocks the main thread on every platform.
 4. Back takes 90 to 160 ms on Android (#183); on Apple it is fast once the tap arrives.
 

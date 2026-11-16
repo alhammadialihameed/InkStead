@@ -24,6 +24,15 @@ The app's own numbers go to the log while the flag `perf.frames` is set: Apple u
 category `perf` (`log stream --predicate 'subsystem == "org.inkstead.app" AND category == "perf"'`), Android under
 logcat tag `InksteadPerf`, HarmonyOS under hilog tag `InksteadPerf`.
 
+## Input for frame numbers
+
+Frame and hitch numbers must come from real touch input: a device, or a simulator or emulator driven by argent
+(`gesture-swipe`, `gesture-custom`), which injects touches the way the system does. XCUITest's own gestures
+(`press(forDuration:thenDragTo:)`, `pinch`) query the app's accessibility tree before and during each gesture, and
+each query holds the app's main thread for about 170 ms on the editor; the frame counter then shows hitches that a
+person never sees. `PerfUITests` therefore reports the signpost intervals (open notebook, back, go to page) and the
+clock, not frames.
+
 ## Running it
 
 **Apple** (iPad and iPhone simulators, or a device):
