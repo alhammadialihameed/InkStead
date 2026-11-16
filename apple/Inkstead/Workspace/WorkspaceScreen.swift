@@ -137,7 +137,7 @@ struct WorkspaceScreen: View {
     }
 
     private func editor(_ tab: OpenTab) -> some View {
-        WorkspaceTabEditor(tab: tab, onClose: { close(tab.id) }) { page in
+        WorkspaceTabEditor(tab: tab, startPage: workspace.page(of: tab), onClose: { close(tab.id) }) { page in
             workspace.notePage(tab.id, page: page)
             if tab.id == workspace.activeID { store.notePosition(pageID: page) }
         }
@@ -193,6 +193,9 @@ struct WorkspaceScreen: View {
 /// The editor of one tab, as the library used to show it full screen.
 private struct WorkspaceTabEditor: View {
     let tab: OpenTab
+    /// The page the editor opens on: where it was last, also after the tab
+    /// was in the background.
+    let startPage: String?
     let onClose: () -> Void
     let onPage: (String?) -> Void
 
@@ -232,7 +235,7 @@ private struct WorkspaceTabEditor: View {
                 if let backend = store.backend {
                     NotebookEditorScreen(
                         notebook: notebook, library: backend, origin: tab.origin,
-                        startPageID: tab.page, searchBoxes: tab.searchBoxes
+                        startPageID: startPage, searchBoxes: tab.searchBoxes
                     ) {
                         onClose()
                     }
@@ -240,7 +243,7 @@ private struct WorkspaceTabEditor: View {
                 }
             case .document(let path):
                 if let backend = store.backend {
-                    DocumentReaderScreen(path: path, library: backend, origin: tab.origin, startPosition: tab.page) { onClose() }
+                    DocumentReaderScreen(path: path, library: backend, origin: tab.origin, startPosition: startPage) { onClose() }
                         .libraryToast(store)
                 }
             case .knowledge(let path):
@@ -299,7 +302,7 @@ private struct WorkspaceTabStrip: View {
 
     /// M9: moves a tab to a window of its own (like Android's "Open in new window").
     private func openInNewWindow(_ tab: OpenTab) {
-        if InksteadWindows.open(path: tab.path, page: tab.page) { onClose(tab.id) }
+        if InksteadWindows.open(path: tab.path, page: workspace.page(of: tab)) { onClose(tab.id) }
     }
 
     var body: some View {
@@ -444,7 +447,7 @@ private struct WorkspaceTabStrip: View {
         }
         // M9: dragged to the edge of the screen, the tab moves to a new window.
         .onDrag {
-            InksteadWindows.itemProvider(path: tab.path, page: tab.page, from: window.id, text: false)
+            InksteadWindows.itemProvider(path: tab.path, page: workspace.page(of: tab), from: window.id, text: false)
         }
     }
 

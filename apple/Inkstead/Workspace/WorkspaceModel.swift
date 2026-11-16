@@ -77,6 +77,10 @@ final class WorkspaceModel {
     @ObservationIgnored var window = WorkspaceState.mainWindow
     /// The next item opened goes beside the front tab instead of in front.
     @ObservationIgnored var opensBeside = false
+    /// The page each tab's editor shows now, as it follows the editor. Kept
+    /// out of `tabs`: changing a tab rebuilds its whole editor, and the page
+    /// changes on every page turn (#180).
+    @ObservationIgnored private var followedPages: [UUID: String?] = [:]
 
     init(backend: WorkspaceBackend? = nil, window: String = WorkspaceState.mainWindow) {
         self.backend = backend
@@ -134,7 +138,8 @@ final class WorkspaceModel {
             // A new request (a line, a page, search hits) reopens the editor.
             if line != nil || page != nil || !searchBoxes.isEmpty {
                 tabs[i].item = item
-                tabs[i].page = page ?? tabs[i].page
+                tabs[i].page = page ?? self.page(of: tabs[i])
+                followedPages[tabs[i].id] = nil
                 tabs[i].line = line
                 tabs[i].origin = origin
                 tabs[i].searchBoxes = searchBoxes
@@ -269,9 +274,16 @@ final class WorkspaceModel {
 
     /// The page an editor shows now, so the tab reopens there.
     func notePage(_ id: UUID, page: String?) {
-        guard let i = index(id), tabs[i].page != page else { return }
-        tabs[i].page = page
+        guard let i = index(id), self.page(of: tabs[i]) != page else { return }
+        followedPages[id] = .some(page)
         save()
+    }
+
+    /// The page `tab`'s editor shows now: the one it followed to, else the
+    /// one it opened on.
+    func page(of tab: OpenTab) -> String? {
+        if let followed = followedPages[tab.id] { return followed }
+        return tab.page
     }
 
     /// An item, or a folder holding items, was renamed or moved.
@@ -291,7 +303,7 @@ final class WorkspaceModel {
 
     var state: WorkspaceState {
         WorkspaceState(
-            tabs: tabs.map { WorkspaceTabState(path: $0.path, page: $0.page) },
+            tabs: tabs.map { WorkspaceTabState(path: $0.path, page: page(of: $0)) },
             active: index(activeID) ?? 0,
             split: index(splitID),
             splitRatio: splitRatio,

@@ -125,6 +125,19 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(second.splitRatio, 0.3, accuracy: 1e-9)
     }
 
+    /// The page an editor follows to is remembered without changing the tab,
+    /// which would rebuild the whole editor on every page turn (#180).
+    func testFollowingAPageLeavesTheTabAlone() {
+        let m = model(["a.md"])
+        let before = m.tabs
+        m.notePage(m.tabs[0].id, page: "p-3")
+        XCTAssertEqual(m.tabs, before)
+        XCTAssertEqual(m.page(of: m.tabs[0]), "p-3")
+        // Asked to open on another page: that page wins.
+        m.open(note("a.md"), path: "a.md", page: "p-9")
+        XCTAssertEqual(m.page(of: m.tabs[0]), "p-9")
+    }
+
     func testFloatingFrameStaysOnScreen() {
         let container = CGSize(width: 1000, height: 700)
         let frame = WorkspaceScreen.clamped(CGRect(x: 900, y: -50, width: 100, height: 2000), in: container)
