@@ -233,23 +233,15 @@ struct NotebookEditorView: View {
             model.audioEditorClosed()
         }
         .modifier(EditorAudioModifiers(model: model))
-        .onChange(of: model.currentPage?.id, initial: true) { _, id in
-            if let pane {
-                pane.onPage(id)
-            } else {
-                store?.notePosition(pageID: id)
-            }
-            model.reportPresence()
-        }
+        // In a modifier of its own: reading the page here would rebuild the
+        // whole editor on every page change.
+        .modifier(EditorPageHooks(model: model, store: store, pane: pane))
         .onChange(of: store?.peers ?? [], initial: true) { _, peers in
             model.showPeers(peers)
         }
         // Follow (SYN-26): the page and the part of it the other person sees.
         .onChange(of: store?.followTarget, initial: true) { _, target in
             if let target { model.follow(target) }
-        }
-        .onChange(of: "\(store?.showAuthors ?? false)|\(store?.authorsRevision ?? 0)|\(model.currentPage?.id ?? "")", initial: true) { _, _ in
-            model.showAuthors(store?.showAuthors ?? false)
         }
         .onAppear {
             model.canvas?.onViewportChanged = { [weak model] rect in model?.reportViewport(rect) }
@@ -395,7 +387,7 @@ struct NotebookEditorView: View {
                     .transition(.inkFade)
             }
 
-            if model.currentPage?.isWhiteboard == true, CanvasSettings.shared.showMinimap, model.hasCanvas {
+            if model.currentPageIsWhiteboard, CanvasSettings.shared.showMinimap, model.hasCanvas {
                 MinimapView(model: model)
                     .padding(Tokens.Spacing.s4)
                     .padding(.bottom, model.isReadOnly ? 0 : 104)
@@ -1093,5 +1085,30 @@ private struct SelectionBar: View {
             RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous)
                 .strokeBorder(colors.outline, lineWidth: 1)
         )
+    }
+}
+
+/// What follows the open page: the workspace pane or the library remembers
+/// it, others see it (presence), and authors' colors follow it. A view
+/// modifier of its own, so a page change updates this and not the whole
+/// editor (#180).
+private struct EditorPageHooks: ViewModifier {
+    let model: NotebookEditorModel
+    let store: LibraryStore?
+    let pane: WorkspacePaneContext?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: model.currentPage?.id, initial: true) { _, id in
+                if let pane {
+                    pane.onPage(id)
+                } else {
+                    store?.notePosition(pageID: id)
+                }
+                model.reportPresence()
+            }
+            .onChange(of: "\(store?.showAuthors ?? false)|\(store?.authorsRevision ?? 0)|\(model.currentPage?.id ?? "")", initial: true) { _, _ in
+                model.showAuthors(store?.showAuthors ?? false)
+            }
     }
 }

@@ -107,11 +107,11 @@ backlinks moved off the main thread (#260) and the page flow reads the page it i
 |---|---|---|---|
 | Scrolling, between page changes | 0 hitches longer than 1 frame | 120 frames per 2 s, no hitches; while fingers touch, a focus pass of UIKit (see below) | yes, apart from the focus pass |
 | Go to another page (end of a scroll) | ≤ 200 ms | 49 to 93 ms; the main thread works 12 to 17 ms on it (was 18 to 26 ms) | yes |
-| The frame when the page being edited changes | 1 frame | one frame of 55 to 90 ms: the page drawn again 7 to 12 ms, SwiftUI updating the bars about 16 ms, UIKit's focus pass about 19 ms | no |
-| Pinch zoom | 0 hitches longer than 1 frame | 115 to 120 frames per 2 s, 1 to 2 hitches of 48 to 60 ms per zoom | no |
-| Ink sharp again after a zoom ends | ≤ 150 ms | the page drawn again in 10 to 17 ms plus 7 ms for the sharp picture | yes |
+| The frames when the page being edited changes | 1 frame | split over two frames: opening the page 4 to 12 ms with SwiftUI 5 to 12 ms, then drawing it 7 to 8 ms (was one frame of 55 to 90 ms, with SwiftUI rebuilding the whole editor 16 to 41 ms); UIKit's focus pass, 18 to 25 ms, lands in the first | not yet: the focus pass |
+| Pinch zoom | 0 hitches longer than 1 frame | no work while the fingers move; after the zoom, one piece per frame: UIKit's focus pass 18 ms, the page at the new scale 8 to 17 ms, its sharp part 7 to 8 ms (were all in one frame) | not yet: the focus pass, and 17 ms at a large zoom |
+| Ink sharp again after a zoom ends | ≤ 150 ms | 3 frames, about 50 ms | yes |
 | Back | ≤ 100 ms | 45 ms | yes |
-| Open a notebook again | ≤ 200 ms | 158 ms | yes |
+| Open a notebook again | ≤ 200 ms | 110 ms; one late frame while SwiftUI builds the editor (about 47 ms) and Core Animation commits it (about 16 ms) | yes, apart from that frame |
 | Open a notebook, first after launch | ≤ 400 ms | 557 to 676 ms (the cold start, #258) | no |
 
 **iPhone 17 simulator, Release build (argent touch input).** Scrolling 120 frames per 2 s with no hitches between
@@ -130,10 +130,14 @@ crashed at launch: R8 removed the constructor WorkManager makes its database wit
 | Go to another page | ≤ 200 ms | 56 ms | 54 to 119 ms | yes |
 | Frames around opening a notebook | 1 frame | late frames of 100 to 180 ms | late frames of 120 to 400 ms | no |
 
+**Where the focus pass comes from.** It is UIKit's own: when a scroll or zoom ends, the scroll view unlocks the focus
+system, which looks for the item to focus after the next commit, and then again from a timer about once a second for
+a few seconds. It happens in the simulator with the hardware keyboard connected or not, and with the app started
+without argent; the app asks for no focus updates (#261).
+
 **UIKit's focus pass.** While a finger touches the screen and for about a second after, UIKit's focus system walks
 the editor's views about once a second, 20 to 38 ms each time, also with the simulator's hardware keyboard
-disconnected. The app asks for no focus updates; the accessibility connection that argent uses may start them. Only a
-trace on a device shows whether a person sees them (#261).
+disconnected. Only a trace on a device shows whether a person sees them (#261).
 
 ## Changing a budget
 

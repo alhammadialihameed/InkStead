@@ -42,6 +42,34 @@ final class WetInkTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
+    /// A page made live from the page flow shows the flow's picture first
+    /// and is drawn once that frame is on screen (#180).
+    func testAPageFromTheFlowIsDrawnAfterItsPicture() {
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 17)).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 12, height: 17))
+        }.cgImage!
+        let page = canvas.pageView
+        page.load(
+            template: "blank", size: Units.a4, origin: .zero, whiteboard: false, strokes: [],
+            content: CanvasPageContent(),
+            appearance: CanvasAppearance(page: .white, templateLine: .lightGray, lasso: .systemTeal, surface: .systemBackground),
+            picture: picture
+        )
+        XCTAssertTrue(page.pageImage === picture, "the picture is not shown first")
+        let drawn = expectation(description: "the page is drawn after the frame")
+        func check() {
+            if let image = page.pageImage, image !== picture {
+                XCTAssertGreaterThan(image.width, picture.width)
+                drawn.fulfill()
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.01, execute: check)
+            }
+        }
+        check()
+        wait(for: [drawn], timeout: 2)
+    }
+
     /// Cursive-like handwriting: loops moving right, lines wrapping down,
     /// pressure and tilt changing, 4 ms between samples.
     static func handwriting(_ n: Int) -> [InkSample] {
