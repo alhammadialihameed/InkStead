@@ -128,7 +128,15 @@ crashed at launch: R8 removed the constructor WorkManager makes its database wit
 | Open a notebook, first after launch | ≤ 400 ms | 168 ms | 353 ms | yes |
 | Open a notebook again | ≤ 200 ms | 44 to 92 ms | 41 to 127 ms | yes |
 | Go to another page | ≤ 200 ms | 56 ms | 54 to 119 ms | yes |
-| Frames around opening a notebook | 1 frame | late frames of 100 to 180 ms | late frames of 120 to 400 ms | no |
+| Frames around opening a notebook | 1 frame | the first open after launch: 4 to 6 late frames, worst 77 ms once compiled with the baseline profile as a store install is (100 ms without); later opens one late frame of 20 to 57 ms | late frames of 120 to 400 ms | no |
+
+**Opening a notebook, what is left (16 November).** On every platform the late frame while a notebook opens is the
+editor's interface being built for the first time in that process: on Android, loading and compiling the editor's
+classes (the trace shows class loading and JIT on the main thread; a later open costs 20 to 57 ms); on the iPad, SwiftUI
+building the editor (about 47 ms) and Core Animation committing it (about 16 ms); on the iPhone one frame of 123 to
+127 ms. The first open on the iPad after launch (557 to 676 ms) is part of the cold start (#258), mostly SwiftUI building
+the bars. These are the screens Phases 3 and 4 rebuild to the designs (fewer controls in the bars); they are measured
+again then, the same way.
 
 **Where the focus pass comes from.** It is UIKit's own: when a scroll or zoom ends, the scroll view unlocks the focus
 system, which looks for the item to focus after the next commit, and then again from a timer about once a second for

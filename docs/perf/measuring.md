@@ -41,7 +41,10 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 adb shell am start -n org.inkstead.app/.MainActivity --ez demo.perf true --ez perf.frames true
 ```
 
-Signed with the debug key, it installs over the debug build and keeps the library. Never ship either property.
+Signed with the debug key, it installs over the debug build and keeps the library. Such a build is also profileable
+from the shell, so argent's `native-profiler-start` (Perfetto) gets stacks from it. To measure as a store install does,
+compile it with its baseline profile first: `adb shell cmd package compile -f -m speed-profile org.inkstead.app`.
+Never ship either property.
 
 ## Input for frame numbers
 

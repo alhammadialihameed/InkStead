@@ -49,7 +49,7 @@ class SurfaceTouches(private val compose: AndroidComposeTestRule<ActivityScenari
         stepMs: Long = 10,
         rest: Boolean = true,
         idle: Boolean = true,
-    ) {
+    ): Long {
         val props = Array(points) { k -> MotionEvent.PointerProperties().apply { id = k; toolType = tool } }
         val down = SystemClock.uptimeMillis()
         val source = if (tool == MotionEvent.TOOL_TYPE_STYLUS) InputDevice.SOURCE_STYLUS else InputDevice.SOURCE_TOUCHSCREEN
@@ -77,6 +77,9 @@ class SurfaceTouches(private val compose: AndroidComposeTestRule<ActivityScenari
         for (k in points - 1 downTo 1) send(MotionEvent.ACTION_POINTER_UP or (k shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), t, to.first, to.second, k + 1)
         send(MotionEvent.ACTION_UP, t, to.first, to.second, 1)
         if (idle) compose.waitForIdle()
+        // The events carry their own times, which can run ahead of the clock: callers that wait
+        // after a drag wait from this time (#267).
+        return t
     }
 
     /** One finger resting still at [p] for [ms]. */
