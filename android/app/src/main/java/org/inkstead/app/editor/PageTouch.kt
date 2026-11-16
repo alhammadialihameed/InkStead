@@ -111,7 +111,8 @@ interface PageTouchModel {
 
 /** Gives the page its touch model, and the palm sizes: the core's when its bindings are there. */
 interface PageTouchFactory {
-    fun newModel(): PageTouchModel
+    /** A touch model; with [recordTo], it saves every gesture to a file in that folder. */
+    fun newModel(recordTo: String? = null): PageTouchModel
 
     /** Touches at least this wide (major radius, dp) are a palm. */
     fun palmRadius(size: org.inkstead.app.ui.PalmSize): Float
@@ -131,7 +132,14 @@ object PageTouches {
 
     internal val factory: PageTouchFactory? by lazy { load() }
 
-    fun newModel(): PageTouchModel = factory?.newModel() ?: StubPageTouchModel()
+    /**
+     * Debug builds (`--ez touch.record true`): every gesture on a page is saved to a JSON file
+     * in this folder, to play back in the core's tests (docs/perf/touch-recordings.md).
+     */
+    @Volatile
+    var recordTo: String? = null
+
+    fun newModel(): PageTouchModel = factory?.newModel(recordTo) ?: StubPageTouchModel()
 
     /** Touches at least this wide (major radius, dp) are a palm: the core's size for each setting. */
     fun palmRadius(size: org.inkstead.app.ui.PalmSize): Float = factory?.palmRadius(size) ?: stubPalmRadius(size)

@@ -32,6 +32,15 @@ enum Perf {
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var marks: [String: ContinuousClock.Instant] = [:]
+    nonisolated(unsafe) private static var intervals: [String: OSSignpostIntervalState] = [:]
+
+    /// The intervals measured against the budgets (`docs/perf/budgets.md`),
+    /// named once so the UI tests' signpost metrics find them.
+    enum Mark {
+        static let openNotebook: StaticString = "open notebook"
+        static let back: StaticString = "back"
+        static let goToPage: StaticString = "go to page"
+    }
 
     /// Starts timing something that ends elsewhere, such as a screen opening.
     static func begin(_ key: String) {
@@ -47,6 +56,46 @@ enum Perf {
         lock.unlock()
         guard let start else { return }
         log.notice("\(key, privacy: .public) took \(milliseconds(ContinuousClock.now - start), privacy: .public) ms")
+    }
+
+    /// Starts a budgeted interval, also as a signpost interval for
+    /// Instruments and `XCTOSSignpostMetric`. Starting it again restarts it.
+    static func begin(_ name: StaticString) {
+        let key = "\(name)"
+        let state = signposter.beginInterval(name)
+        lock.lock()
+        marks[key] = .now
+        intervals[key] = state
+        lock.unlock()
+    }
+
+    /// Ends a budgeted interval when the next frame is on screen: what the
+    /// person sees is the frame, not the state change before it.
+    static func endAtNextFrame(_ name: StaticString) {
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { FrameClock.shared.afterNextFrame { end(name) } }
+        }
+    }
+
+    /// Ends a budgeted interval now.
+    static func end(_ name: StaticString) {
+        let key = "\(name)"
+        lock.lock()
+        let start = marks.removeValue(forKey: key)
+        let state = intervals.removeValue(forKey: key)
+        lock.unlock()
+        guard let start, let state else { return }
+        signposter.endInterval(name, state)
+        log.notice("\(key, privacy: .public) took \(milliseconds(ContinuousClock.now - start), privacy: .public) ms")
+    }
+
+    /// The pen or finger moved and the wet ink changed: `touchTime` is the
+    /// event's timestamp (`UITouch.timestamp`). The time to the frame that
+    /// shows it is added to the ink latency numbers.
+    @MainActor
+    static func inkChanged(touchTime: TimeInterval) {
+        guard FrameClock.shared.isMeasuring else { return }
+        FrameClock.shared.inkChanged(touchTime: touchTime)
     }
 
     /// Debug builds: logs every time the main thread does not answer for

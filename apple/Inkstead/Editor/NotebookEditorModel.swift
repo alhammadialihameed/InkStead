@@ -578,6 +578,8 @@ final class NotebookEditorModel {
 
     func go(to index: Int) {
         guard index != currentIndex || page == nil else { return }
+        Perf.begin(Perf.Mark.goToPage)
+        defer { Perf.endAtNextFrame(Perf.Mark.goToPage) }
         do {
             try open(index: index)
         } catch {

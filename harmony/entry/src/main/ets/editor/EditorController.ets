@@ -22,6 +22,7 @@ import { HandwritingEdits, QueueEditor } from '../common/HandwritingEdits';
 import { inlinePictures } from '../search/NotebookPictures';
 import { HandwritingHeading, PagePaper } from 'libinkstead_ohos.so';
 import { copyPaper, hasPaperCalls, plainPaper, readDirection, readHeadings, readPapers } from './Paper';
+import { PerfTrace } from '../perf/PerfTrace';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
@@ -90,6 +91,7 @@ export class EditorController implements InkHost, QueueEditor {
 
   /** Opens the notebook on the page with `pageId` (from "Continue where you left off"), else the first. */
   open(notebookId: string, pageId?: string): boolean {
+    PerfTrace.begin('open notebook');
     try {
       this.notebook = this.library.openNotebook(notebookId);
       this.notebookId = notebookId;
@@ -104,6 +106,7 @@ export class EditorController implements InkHost, QueueEditor {
       this.direction = readDirection(this.notebook);
       this.openPageAt(pageId === undefined ? 0 : this.indexOfPage(pageId, 0));
       HandwritingEdits.editors.add(this);
+      PerfTrace.endAtNextFrame('open notebook');
       return true;
     } catch (e) {
       this.fail('open notebook', e as Error);

@@ -1,0 +1,64 @@
+# Measuring
+
+How the numbers behind the budgets in [budgets.md](budgets.md) are taken. Every run uses the same content: the
+**performance notebook**, 50 A4 pages with about 190 handwritten words each, made by the core
+(`Library::seed_perf_notebook`) the first time a debug build starts with the flag below.
+
+Simulator and emulator numbers are a baseline to compare against; they render on the Mac. The budgets are met
+when the numbers hold on the reference devices: an iPad with Apple Pencil, an iPhone, an Android tablet with a pen,
+an Android phone and a HarmonyOS tablet.
+
+## What is measured
+
+| Number | Apple | Android | HarmonyOS |
+|---|---|---|---|
+| Ink latency: touch event to the frame that shows the wet ink | `FrameClock`: `UITouch.timestamp` to the display link's `targetTimestamp` of the frame that carries the change | `PerfFrames`: `MotionEvent.eventTime` to the front-buffered layer drawn | Not yet: needs a device |
+| Hitches while scrolling and zooming | UIKit's scrolling signposts (`XCTOSSignpostMetric.scrollingAndDecelerationMetric`: hitch time ratio) and `FrameClock` (frames later than 1.5 refresh intervals) | `dumpsys gfxinfo` (janky frames, frame time percentiles) and `PerfFrames` (frames over their deadline) | SmartPerf on a device |
+| Open notebook | signpost interval `open notebook`, to the first frame of the editor | trace section `open notebook` | trace `open notebook` |
+| Go to page | signpost interval `go to page`, to the first frame of that page | trace section `go to page` | not yet |
+| Back | signpost interval `back`, from the tap to the first frame of the library | trace section `back` | not yet |
+| Touch model call | `cargo test --release -p inkstead-core --test touch_recordings -- --nocapture` | same | same |
+| Wet ink per event | `cargo test --release -p inkstead-core --test wet_ink -- --nocapture` | same | same |
+
+The app's own numbers go to the log while the flag `perf.frames` is set: Apple under subsystem `org.inkstead.app`,
+category `perf` (`log stream --predicate 'subsystem == "org.inkstead.app" AND category == "perf"'`), Android under
+logcat tag `InksteadPerf`, HarmonyOS under hilog tag `InksteadPerf`.
+
+## Running it
+
+**Apple** (iPad and iPhone simulators, or a device):
+
+```sh
+cd apple
+xcodebuild test -project Inkstead.xcodeproj -scheme Inkstead -jobs 4 \
+  -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M2)' \
+  -only-testing:InksteadUITests/PerfUITests -resultBundlePath build/perf.xcresult
+```
+
+The results show in Xcode's test report for each test; on a device, also record a trace in Instruments with the
+Animation Hitches template while drawing with the pencil.
+
+**Android** (emulator or device, debug build installed):
+
+```sh
+tools/perf/android-baseline.sh [serial]
+```
+
+**HarmonyOS** (a device; there is no emulator for phone or tablet outside China):
+
+```sh
+hdc shell aa start -a EntryAbility -b org.inkstead.app --pb demo.perf true
+```
+
+then record with SmartPerf or `hitrace` while scrolling, writing and going back.
+
+## Flags
+
+| Flag | Apple launch argument | Android extra | HarmonyOS parameter |
+|---|---|---|---|
+| Make the performance notebook | `-demo.perf` | `--ez demo.perf true` | `--pb demo.perf true` |
+| Frame and ink latency counters | `-perf.frames` | `--ez perf.frames true` | (trace sections are always on) |
+| Record touches | `-touch.record` | `--ez touch.record true` | `--pb touch.record true` |
+
+All of them are read only in debug builds, except that Apple's launch arguments are read in any build started from
+Xcode.

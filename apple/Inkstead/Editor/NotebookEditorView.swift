@@ -41,6 +41,8 @@ struct NotebookEditorScreen: View {
         }
         .task {
             guard model == nil, failure == nil else { return }
+            Perf.begin(Perf.Mark.openNotebook)
+            defer { Perf.endAtNextFrame(Perf.Mark.openNotebook) }
             do {
                 let opened = try NotebookEditorModel(library: library, notebookID: notebook.id)
                 if let startPageID {
@@ -55,8 +57,10 @@ struct NotebookEditorScreen: View {
     }
 
     private func close() {
+        Perf.begin(Perf.Mark.back)
         model?.flushSaves()
         onClose()
+        Perf.endAtNextFrame(Perf.Mark.back)
     }
 }
 

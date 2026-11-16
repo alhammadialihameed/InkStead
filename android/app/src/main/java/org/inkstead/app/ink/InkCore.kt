@@ -146,6 +146,12 @@ interface InkLibraryHandle : LibrarySync, LibraryTransports {
     /** A notebook in the library root. */
     fun createNotebook(title: String): NotebookInfo
 
+    /**
+     * Debug builds and performance runs: the core's performance notebook of [pages] pages of
+     * handwriting, made once (docs/perf/measuring.md). False without the core.
+     */
+    fun seedPerfNotebook(pages: Int): Boolean = false
+
     fun openNotebook(id: String): InkNotebookHandle
 
     /** The pen box. The core stores it in the library and fills in defaults on first run. */

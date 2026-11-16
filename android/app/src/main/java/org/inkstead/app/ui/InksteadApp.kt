@@ -1154,7 +1154,11 @@ private fun NotebookHost(
     onPage: (String) -> Unit = {},
     onOpenLink: (org.inkstead.app.ink.LinkTarget) -> Unit,
 ) {
-    val controller = remember(doc.id) { runCatching { repository.openEditor(doc.id) }.getOrNull() }
+    val controller = remember(doc.id) {
+        org.inkstead.app.perf.PerfFrames.begin("open notebook")
+        runCatching { repository.openEditor(doc.id) }.getOrNull()
+    }
+    LaunchedEffect(controller) { org.inkstead.app.perf.PerfFrames.endAtNextFrame("open notebook") }
     DisposableEffect(controller) {
         val listener: (String?) -> Unit = { controller?.remoteChanged() }
         if (controller != null) {
@@ -1193,7 +1197,15 @@ private fun NotebookHost(
         PlaceholderScreen(text = stringResource(R.string.library_error))
         return
     }
-    NotebookEditorScreen(controller = controller, onBack = onClose, onOpenLink = onOpenLink)
+    NotebookEditorScreen(
+        controller = controller,
+        onBack = {
+            org.inkstead.app.perf.PerfFrames.begin("back")
+            onClose()
+            org.inkstead.app.perf.PerfFrames.endAtNextFrame("back")
+        },
+        onOpenLink = onOpenLink,
+    )
 }
 
 @Composable

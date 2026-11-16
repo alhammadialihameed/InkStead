@@ -23,6 +23,7 @@ import { WindowCenter } from '../workspace/WindowCenter';
 import { CrashCenter } from '../crash/CrashCenter';
 import { InkMotion } from '../design/Motion';
 import { HandwritingQueue } from '../search/HandwritingQueue';
+import { PerfTrace } from '../perf/PerfTrace';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
@@ -31,6 +32,11 @@ export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     // M9: crash reports and safe mode first, before the library opens (PLT-14).
     CrashCenter.start(this.context);
+    // Performance runs (docs/perf/measuring.md): `aa start ... --pb demo.perf true`.
+    PerfTrace.seedRequested = want.parameters?.['demo.perf'] === true;
+    if (want.parameters?.['touch.record'] === true) {
+      PerfTrace.recordTo = `${this.context.filesDir}/Touch recordings`;
+    }
     // M9: the extra windows know the main one is open (WindowAbility.onDestroy).
     WindowCenter.mainAlive = true;
     AppStorage.setOrCreate<number>(AppKeys.SYSTEM_COLOR_MODE,

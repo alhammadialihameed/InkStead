@@ -32,6 +32,7 @@ import { isPairingPayload, looksLikePairingWord, splitWords } from './SyncModel'
 import { stubPasswordStrength } from './StubEncryption';
 import { AppLockRules, PlainAppLockRules } from '../encryption/AppLockModel';
 import { stubMarkdownHtml, stubMarkdownSpans, stubNoteProperties } from './StubMarkdown';
+import { PerfTrace } from '../perf/PerfTrace';
 
 /** The core version, and whether it came from the native library. */
 export interface CoreVersion {
@@ -307,6 +308,12 @@ export function openInkLibrary(dirs: LibraryDirs): InkLibrary {
       library = lib;
       nativeLibrary = true;
       rootPath = dirs.library;
+      // Performance runs: the same 50 pages of handwriting on every device.
+      if (PerfTrace.seedRequested) {
+        PerfTrace.begin('seed performance notebook');
+        lib.seedPerfNotebook(50);
+        PerfTrace.end('seed performance notebook');
+      }
       prepare(lib, dirs.index);
       return lib;
     } catch (e) {

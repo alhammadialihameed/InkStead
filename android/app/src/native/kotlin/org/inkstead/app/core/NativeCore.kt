@@ -199,6 +199,11 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
     override fun createNotebook(title: String): NotebookInfo =
         lib.createNotebook(title).let { NotebookInfo(it.id, it.title, it.modifiedMs) }
 
+    override fun seedPerfNotebook(pages: Int): Boolean {
+        lib.seedPerfNotebook(pages.toUInt())
+        return true
+    }
+
     override fun openNotebook(id: String): InkNotebookHandle = NativeNotebook(lib.openNotebook(id))
 
     override fun penPresets(): List<PenPreset> = lib.penPresets().map { it.toApp() }

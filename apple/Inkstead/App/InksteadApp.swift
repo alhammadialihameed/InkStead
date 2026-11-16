@@ -11,6 +11,8 @@ struct InksteadApp: App {
         // M9: crash reports and safe mode first, before the library opens (PLT-14).
         CrashCenter.shared.start()
         Perf.startHangWatch()
+        // `-perf.frames`: count hitches and the ink latency (docs/perf/measuring.md).
+        MainActor.assumeIsolated { FrameClock.shared.startIfMeasuring() }
         // M6: notification actions and the background refresh for reminders (LRN-02).
         ReminderScheduler.shared.install()
         // M4: handwriting blocks in Markdown notes (MD-18).

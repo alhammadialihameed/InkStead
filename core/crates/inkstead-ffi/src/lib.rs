@@ -254,6 +254,12 @@ impl InkLibrary {
         self.with(|lib| Ok(lib.create_notebook(&title)?.into()))
     }
 
+    /// Debug builds and performance runs: the fixed notebook of `pages`
+    /// pages of handwriting (`docs/perf/measuring.md`), created once.
+    pub fn seed_perf_notebook(&self, pages: u32) -> Result<NotebookSummary, InksteadError> {
+        self.with(|lib| Ok(lib.seed_perf_notebook(pages)?.into()))
+    }
+
     /// Opens a notebook by id (`b-...`). Opening it again while it is open
     /// returns the same notebook, which receives changes from other devices.
     pub fn open_notebook(&self, id: String) -> Result<Arc<InkNotebook>, InksteadError> {
