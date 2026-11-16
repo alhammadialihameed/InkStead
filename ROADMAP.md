@@ -7,6 +7,31 @@ Order inside a milestone: core first, then iPad, Android and HarmonyOS in parall
 An item is ticked as soon as it is built and tested (unit and UI tests, the simulator or the emulator). Trying it on
 real devices and with real accounts doesn't keep it open: that is tracked under [Before release](#before-release).
 
+## The way to 1.0 (16 November 2026)
+
+The design is finished and signed off (13 flows; Apple, Android and HarmonyOS each drawn on their own). The app is
+built to it in phases; a phase starts only when the gate of the one before holds. The release checklist is
+[docs/release/ready-for-1.0.md](docs/release/ready-for-1.0.md) and the budgets are
+[docs/perf/budgets.md](docs/perf/budgets.md), both approved by the owner on 16 November 2026.
+
+- [x] **Phase 0, baseline and the bar** (16 November): measurement on every platform, recorded touch sequences in
+  the core, every item of the beta feedback as an issue (#251), budgets and checklist approved.
+- [ ] **Phase 1, core feel**: every touch through the core (ADR 0001); the stall at pen-up (#182), scrolling and
+  zooming (#180, #181, #247), the slow first open of a notebook and Back on Android (#183). Gate: the budgets hold on
+  the iPad and iPhone simulators and the Android emulator, the recorded touches pass, and the owner feels it on an
+  iPad.
+- [ ] **Phase 2, every tool works**: one behaviour spec and test per tool (pen, pencil, highlighter, eraser, lasso,
+  shapes, ruler, laser, tape, text, table, formula, live math, held finger, the note's menu). Gate: green on iPad,
+  iPhone and Android, the tool feedback closed with evidence.
+- [ ] **Phase 3, the design system in code**: tokens and components per platform (Liquid Glass with its fallbacks,
+  Material 3 Expressive, HDS), foldables. Gate: a component gallery per platform matches its own design.
+- [ ] **Phase 4, the flows**: 1 Library, 2 Editor, 12 Ink tools and live math, 3 Markdown, 6 Flashcards, 4 PDF and
+  ePub, 5 Recording and search, 9 Tasks, 10 Scanning, 7 Sync, 8 Settings and app lock, 11 Onboarding, 13 Other; each
+  compared screen by screen with its own platform's design, with an e2e test and QA by someone who did not build it.
+- [ ] **Phase 5, one product**: whole journeys end to end, accessibility, Arabic, large text, reduced motion, the
+  budgets over the whole app, a week of daily use. Gate: the release checklist is green.
+- [ ] **Beta and release**: real users on real devices for at least two weeks, then the stores.
+
 ## Where we stand (8 November 2026)
 
 M1 to M7 are done, apart from M0's AppGallery question and M2b's test of two tablets on one note. What is left
