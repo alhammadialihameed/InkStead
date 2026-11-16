@@ -43,6 +43,59 @@ final class EditorModelTests: XCTestCase {
         wait(for: [followed], timeout: 2)
     }
 
+    /// A page the page flow read ahead is what opens, once; one read ahead
+    /// for another page is not used (#180).
+    func testOpensThePageReadAhead() throws {
+        model.addPage(template: "blank")
+        let second = model.pages[1].id
+        model.go(to: 0)
+        let ahead = try model.notebook.openPage(id: second)
+        model.readAhead = ReadAheadPage(id: second, page: ahead, strokes: [])
+        model.go(to: 1)
+        XCTAssertTrue(model.page === ahead, "the page read ahead was not used")
+        XCTAssertNil(model.readAhead)
+        // Read ahead for page 2, but page 1 opens: it is opened anew.
+        let again = try model.notebook.openPage(id: second)
+        model.readAhead = ReadAheadPage(id: second, page: again, strokes: [])
+        model.go(to: 0)
+        XCTAssertFalse(model.page === again)
+        XCTAssertEqual(model.currentPage?.id, model.pages[0].id)
+        XCTAssertNil(model.readAhead)
+        // Read too long ago: opened anew.
+        let old = try model.notebook.openPage(id: second)
+        model.readAhead = ReadAheadPage(id: second, page: old, strokes: [], read: .now - .seconds(10))
+        model.go(to: 1)
+        XCTAssertFalse(model.page === old)
+    }
+
+    /// With the core, a scroll heading for a page reads it on another thread,
+    /// and opening it then shows its strokes (#180).
+    func testReadsAFlowPageAheadWithTheCore() throws {
+        try XCTSkipUnless(CoreBridge.isLinked, "needs the linked core")
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("inkstead-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let core = try CoreBridge.openLibrary(path: folder.path(percentEncoded: false))
+        let item = try core.createNotebook(title: "Read ahead")
+        let editor = try NotebookEditorModel(library: core, notebookID: item.id)
+        editor.addPage(template: "blank")
+        _ = editor.canvasCommitStroke(style: editor.activeStyle, points: scribble())
+        editor.flushSaves()
+        let second = editor.pages[1].id
+        editor.go(to: 0)
+        editor.canvasPrefetchFlowPage(second)
+        let read = expectation(description: "page 2 read ahead")
+        func check() {
+            if editor.readAhead?.id == second { read.fulfill() } else { DispatchQueue.main.async(execute: check) }
+        }
+        check()
+        wait(for: [read], timeout: 5)
+        XCTAssertEqual(editor.readAhead?.strokes.count, 1)
+        editor.go(to: 1)
+        XCTAssertEqual(editor.strokeCount, 1)
+        XCTAssertNil(editor.readAhead)
+    }
+
     func testOpensOnTheFirstPage() {
         XCTAssertEqual(model.title, "Physics lab")
         XCTAssertEqual(model.pages.count, 1)

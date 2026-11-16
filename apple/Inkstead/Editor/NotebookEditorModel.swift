@@ -278,6 +278,14 @@ final class NotebookEditorModel {
     /// Pictures of the pages around the one being edited (PAG-09 page flow):
     /// a few at a time, so memory stays flat in a long notebook.
     @ObservationIgnored let flowImages = ThumbnailCache(countLimit: 12)
+    /// The page the page flow is heading for, opened and read off the main
+    /// thread while a scroll moves (`canvasPrefetchFlowPage`).
+    @ObservationIgnored var readAhead: ReadAheadPage?
+    /// The page being read ahead now, and the one wanted next.
+    @ObservationIgnored var readingAhead: String?
+    @ObservationIgnored var wantedAhead: String?
+    /// Strokes read ahead for the page `open(index:)` is opening; used once.
+    @ObservationIgnored var strokesReadAhead: [InkStroke]?
     @ObservationIgnored private var windowObserver: NSObjectProtocol?
     @ObservationIgnored private var defaultsObserver: NSObjectProtocol?
     @ObservationIgnored private var windowFollow: DispatchWorkItem?
@@ -371,10 +379,12 @@ final class NotebookEditorModel {
     }
 
     func showCurrentPage() {
+        let ahead = strokesReadAhead
+        strokesReadAhead = nil
         guard let info = currentPage, page != nil else { return }
         // Objects first: see canvasContent(for:).
         let content = Perf.measure("page: content") { canvasContent(for: info) }
-        let strokes = Perf.measure("page: strokes") { (try? page?.strokes()) ?? [] }
+        let strokes = Perf.measure("page: strokes") { ahead ?? ((try? page?.strokes()) ?? []) }
         strokeCount = strokes.count
         refreshUndoState()
         if let canvas, let appearance {
@@ -569,7 +579,13 @@ final class NotebookEditorModel {
         }
         clearSelection()
         currentIndex = min(max(0, index), pages.count - 1)
-        page = try Perf.measure("page: core open") { try notebook.openPage(id: pages[currentIndex].id) }
+        let id = pages[currentIndex].id
+        if let ahead = takeReadAhead(id) {
+            page = ahead.page
+            strokesReadAhead = ahead.strokes
+        } else {
+            page = try Perf.measure("page: core open") { try notebook.openPage(id: id) }
+        }
         UserDefaults.standard.set(pages[currentIndex].id, forKey: lastPageKey)
         Perf.measure("page: show") { showCurrentPage() }
         Perf.measure("page: did open") { pageDidOpen() }
@@ -831,6 +847,8 @@ final class NotebookEditorModel {
 
     @discardableResult
     func pullRemoteChanges() -> Int {
+        // A page read ahead may have changed too.
+        readAhead = nil
         let arrived = pullRemoteStrokes()
         canvas?.redrawArrivedImages()
         title = notebook.title
@@ -1001,6 +1019,48 @@ extension NotebookEditorModel: InkCanvasDelegate {
         go(toPage: id)
     }
 
+    /// A scroll is heading for page `id`: it is opened and its strokes read
+    /// on another thread, so making it live when the scroll rests costs the
+    /// main thread less (#180). One page at a time; the newest wish wins.
+    /// Only with the core, which is safe to call from any thread.
+    func canvasPrefetchFlowPage(_ id: String) {
+        guard notebook is CoreNotebookBackend, id != currentPage?.id, readAhead?.id != id else { return }
+        wantedAhead = id
+        guard readingAhead == nil else { return }
+        startReadAhead(id)
+    }
+
+    private func startReadAhead(_ id: String) {
+        readingAhead = id
+        let backend = UncheckedSendable(notebook)
+        Self.readAheadQueue.async { [weak self] in
+            let page = try? backend.value.openPage(id: id)
+            let strokes = page.flatMap { try? $0.strokes() }
+            let read = UncheckedSendable(page.flatMap { page in strokes.map { ReadAheadPage(id: id, page: page, strokes: $0) } })
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.readingAhead = nil
+                if let read = read.value, read.id != self.currentPage?.id { self.readAhead = read }
+                if let wanted = self.wantedAhead, wanted != id, wanted != self.currentPage?.id {
+                    self.startReadAhead(wanted)
+                } else {
+                    self.wantedAhead = nil
+                }
+            }
+        }
+    }
+
+    /// The page read ahead, when it is `id` and was read in the last few
+    /// seconds (a scroll rests soon after; an older read may be out of date,
+    /// a version restored, say). Taken once.
+    func takeReadAhead(_ id: String) -> ReadAheadPage? {
+        defer { readAhead = nil }
+        guard let readAhead, readAhead.id == id, ContinuousClock.now - readAhead.read < .seconds(3) else { return nil }
+        return readAhead
+    }
+
+    static let readAheadQueue = DispatchQueue(label: "org.inkstead.readahead", qos: .userInitiated)
+
     func canvasFlowImage(_ page: InkPageInfo, size: CGSize, done: @escaping (UIImage) -> Void) {
         let look = appearance.map { paperAppearance($0, for: page) }
         flowImages.load(
@@ -1168,4 +1228,12 @@ extension NotebookEditorModel: PageAccessibilityCommands {
 private struct UncheckedInkPage: @unchecked Sendable {
     let page: PageBackend
     init(_ page: PageBackend) { self.page = page }
+}
+
+/// A page of the flow opened and read on another thread (#180).
+struct ReadAheadPage {
+    let id: String
+    let page: PageBackend
+    let strokes: [InkStroke]
+    var read = ContinuousClock.now
 }
