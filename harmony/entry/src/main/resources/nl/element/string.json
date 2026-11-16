@@ -2959,6 +2959,10 @@
     {
       "name": "import_choose_folder",
       "value": "Of kies een hele back-upmap"
+    },
+    {
+      "name": "back_swipe_again",
+      "value": "Veeg nog een keer om terug te gaan"
     }
   ]
 }

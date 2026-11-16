@@ -839,9 +839,31 @@ private fun AppFrameBody(
             },
         )
     }
+    // A predictive back swipe out of a notebook (P7) shows the library under the shrinking page.
+    val backPreview = remember { org.inkstead.app.editor.BackPreview() }
+    LaunchedEffect(docShown) { if (!docShown) backPreview.exit = null }
+    val libraryFrame: @Composable () -> Unit = {
+            Box(Modifier.fillMaxSize().then(shortcuts)) {
+                when (layout) {
+                    AppLayout.Sidebar -> TabletFrame(place, sidebar, content, snackbar, onQuickOpen = { showSwitcher = true })
+                    AppLayout.BottomBar -> PhoneFrame(
+                        place = place,
+                        sidebar = sidebar,
+                        content = content,
+                        snackbar = snackbar,
+                        onQuickOpen = { showSwitcher = true },
+                        onSearch = { go(Place.Search) },
+                    )
+                }
+            }
+    }
     // The library, or the open documents over it (with the open notebook transition between them).
     val library: @Composable () -> Unit = {
         if (docShown && !workspace.workspace.isEmpty) {
+            val swiping = backPreview.exit
+            if (swiping != null) libraryFrame()
+            Box(Modifier.fillMaxSize().then(if (swiping != null) Modifier.backPreview(swiping) else Modifier)) {
+            androidx.compose.runtime.CompositionLocalProvider(org.inkstead.app.editor.LocalBackPreview provides backPreview) {
             org.inkstead.app.workspace.WorkspaceScreen(
                 state = workspace,
                 compact = !currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(androidx.window.core.layout.WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND),
@@ -865,20 +887,10 @@ private fun AppFrameBody(
                     }, onPage = { path, page -> workspace.update(workspace.workspace.withPage(path, page)) }, onDocument = { workspace.open(it) })
                 }
             }
-        } else {
-            Box(Modifier.fillMaxSize().then(shortcuts)) {
-                when (layout) {
-                    AppLayout.Sidebar -> TabletFrame(place, sidebar, content, snackbar, onQuickOpen = { showSwitcher = true })
-                    AppLayout.BottomBar -> PhoneFrame(
-                        place = place,
-                        sidebar = sidebar,
-                        content = content,
-                        snackbar = snackbar,
-                        onQuickOpen = { showSwitcher = true },
-                        onSearch = { go(Place.Search) },
-                    )
-                }
             }
+            }
+        } else {
+            libraryFrame()
             preview?.let { item -> ImagePreview(repository, item, onDismiss = { preview = null }) }
             if (askPairing) PairingRequestDialog(repository, onDismiss = { askPairing = false })
         }
@@ -1405,4 +1417,19 @@ private fun PhonePreview() {
     InksteadTheme(darkTheme = true) {
         AppFrame(AppLayout.BottomBar) { CoreBridge.Version(CoreBridge.STUB_VERSION, false) }
     }
+}
+
+/**
+ * The documents during a predictive back swipe (P7; M3 Gestures, Predictive back): they shrink
+ * to 90 % with the swipe, move a little away from the edge it started at and round their corners,
+ * so the library shows around them. Let go early and they grow back.
+ */
+private fun Modifier.backPreview(exit: org.inkstead.app.editor.CanvasExit): Modifier = this.graphicsLayer {
+    val p = exit.progress.coerceIn(0f, 1f)
+    val scale = 1f - 0.1f * p
+    scaleX = scale
+    scaleY = scale
+    translationX = (if (exit.fromLeft) 1f else -1f) * 8.dp.toPx() * p
+    shape = androidx.compose.foundation.shape.RoundedCornerShape((28 * p).dp)
+    clip = true
 }

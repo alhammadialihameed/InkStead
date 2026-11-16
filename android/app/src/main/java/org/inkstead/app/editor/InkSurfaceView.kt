@@ -467,9 +467,37 @@ class InkSurfaceView(
         }
         fittedFor = null
         rebuildDry(force = true)
-        // Let the pen write at the screen edges instead of triggering back (PEN-05).
+        // The pen's edge band follows the pen again from its next event (P7).
+        shieldedAt = null
+        systemGestureExclusionRects = emptyList()
+    }
+
+    /** Where the pen's edge band is now (its centre, in px), or null when there is none. */
+    private var shieldedAt: Float? = null
+
+    /**
+     * Back gestures and the pen (P7, PEN-05): while the pen hovers over or writes on the page, a
+     * band of the side edges as tall as Android allows (200 dp) follows it, so the pen never goes
+     * back, also when it writes at the very edge. A finger outside the band still swipes back,
+     * with the system's predictive back preview. Hover comes before contact, so the band is in
+     * place before the tip touches.
+     */
+    private fun shieldEdges(y: Float) {
+        val now = shieldedAt
+        if (now != null && kotlin.math.abs(now - y) < EDGE_BAND_STEP_DP * density) return
+        shieldedAt = y
         val edge = (EDGE_EXCLUSION_DP * density).toInt()
-        systemGestureExclusionRects = listOf(Rect(0, 0, edge, h), Rect(w - edge, 0, w, h))
+        val half = (EDGE_BAND_DP * density / 2).toInt()
+        val top = (y.toInt() - half).coerceIn(0, maxOf(0, height - 2 * half))
+        val bottom = minOf(height, top + 2 * half)
+        systemGestureExclusionRects = listOf(Rect(0, top, edge, bottom), Rect(width - edge, top, width, bottom))
+    }
+
+    /** The pen left: the edges go back to the system. */
+    private fun unshieldEdges() {
+        if (shieldedAt == null) return
+        shieldedAt = null
+        systemGestureExclusionRects = emptyList()
     }
 
     private val frontCallback = object : CanvasFrontBufferedRenderer.Callback<WetFrame> {
@@ -825,6 +853,10 @@ class InkSurfaceView(
         val c = controller ?: return super.onHoverEvent(e)
         if (!isPen(e.getToolType(0))) return super.onHoverEvent(e)
         when (e.actionMasked) {
+            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> shieldEdges(e.y)
+            MotionEvent.ACTION_HOVER_EXIT -> if (penPointerId == NO_POINTER) unshieldEdges()
+        }
+        when (e.actionMasked) {
             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
                 if (penPointerId == NO_POINTER) presence?.pointer(pageX(e.x), pageY(e.y), presenceTool(c.state.tool))
                 val cc = canvasController
@@ -886,6 +918,13 @@ class InkSurfaceView(
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val c = controller ?: return false
+        if (isPen(e.getToolType(e.actionIndex))) {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE -> shieldEdges(e.getY(e.actionIndex))
+                // Hover follows a lift and puts the band back where the pen is.
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> unshieldEdges()
+            }
+        }
         if (mode == Mode.Ink && penPointerId != NO_POINTER && e.actionMasked == MotionEvent.ACTION_MOVE) org.inkstead.app.perf.PerfFrames.inkEvent(e.eventTime)
         if (passFingers && penPointerId == NO_POINTER && e.getToolType(e.actionIndex) == MotionEvent.TOOL_TYPE_FINGER) {
             // The lift of a finger the model knows still counts, so it is not kept as down.
@@ -2361,6 +2400,12 @@ class InkSurfaceView(
         private const val HANDLE_TOUCH_DP = 22f
         private const val ROTATE_SNAP_RAD = Math.PI / 12
         private const val EDGE_EXCLUSION_DP = 24f
+
+        /** The tallest band of an edge Android keeps from its back gesture (P7). */
+        private const val EDGE_BAND_DP = 200f
+
+        /** The band moves with the pen only once the pen moved this far, so it is not set per event. */
+        private const val EDGE_BAND_STEP_DP = 24f
         const val SIDE_MARGIN_DP = 24f
         const val TOP_MARGIN_DP = 16f
 
