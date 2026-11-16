@@ -114,6 +114,17 @@ backlinks moved off the main thread (#260) and the page flow reads the page it i
 | Open a notebook again | ≤ 200 ms | 158 ms | yes |
 | Open a notebook, first after launch | ≤ 400 ms | 557 to 676 ms (the cold start, #258) | no |
 
+**Android, Release build (emulators on the Mac's GPU, argent touch input).** Until 16 November the release build
+crashed at launch: R8 removed the constructor WorkManager makes its database with. Fixed with a keep rule.
+
+| Measurement | Budget | Tablet emulator | Phone emulator (Pixel 8) | Met? |
+|---|---|---|---|---|
+| Back | ≤ 100 ms | 30 to 39 ms (debug build: 90 to 145 ms) | 51 to 99 ms (debug build: 139 to 158 ms) | yes, the phone only just |
+| Open a notebook, first after launch | ≤ 400 ms | 168 ms | 353 ms | yes |
+| Open a notebook again | ≤ 200 ms | 44 to 92 ms | 41 to 127 ms | yes |
+| Go to another page | ≤ 200 ms | 56 ms | 54 to 119 ms | yes |
+| Frames around opening a notebook | 1 frame | late frames of 100 to 180 ms | late frames of 120 to 400 ms | no |
+
 **UIKit's focus pass.** While a finger touches the screen and for about a second after, UIKit's focus system walks
 the editor's views about once a second, 20 to 38 ms each time, also with the simulator's hardware keyboard
 disconnected. The app asks for no focus updates; the accessibility connection that argent uses may start them. Only a

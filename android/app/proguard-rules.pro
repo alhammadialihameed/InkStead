@@ -93,3 +93,8 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+
+# WorkManager's Room database is made by reflection through its no-argument constructor. R8's
+# full mode (AGP 9) removed that constructor and the release build crashed at launch with
+# NoSuchMethodException: androidx.work.impl.WorkDatabase_Impl.<init>.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
