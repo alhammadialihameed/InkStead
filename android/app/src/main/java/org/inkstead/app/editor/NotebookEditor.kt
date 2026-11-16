@@ -422,7 +422,13 @@ fun NotebookEditorScreen(
         if (cards != null && org.inkstead.app.study.CardPicking.take(controller.notebookPath)) pickCards(true)
     }
 
-    BackHandler {
+    // Back first closes what is open over the page; with nothing open it leaves the notebook,
+    // and a swipe shows the predictive back preview on the way (P7; M3 Gestures, Predictive back).
+    val backCloses = audio?.menu != null ||
+        (audio != null && (audio.optionsOpen || audio.listOpen || audio.recCardOpen)) ||
+        cv?.state?.editing != null || cv?.dialog == CanvasDialog.InkBlockScratch || reading || focused ||
+        cv?.shapePanel == true || penBoxOpen || state.selection != null || findOpen || infoOpen || panelOpen
+    BackHandler(enabled = backCloses) {
         when {
             audio?.menu != null -> audio.menu = null
             audio != null && (audio.optionsOpen || audio.listOpen || audio.recCardOpen) -> {
@@ -440,7 +446,23 @@ fun NotebookEditorScreen(
             findOpen -> { findOpen = false; find.close(); surface?.refresh() }
             infoOpen -> infoOpen = false
             panelOpen -> panelOpen = false
-            else -> exit.close()
+        }
+    }
+    val backPreview = LocalBackPreview.current
+    androidx.activity.compose.PredictiveBackHandler(enabled = !backCloses) { events ->
+        exit.startPreview()
+        backPreview?.exit = exit
+        try {
+            events.collect { event ->
+                exit.progress = event.progress
+                exit.fromLeft = event.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT
+            }
+            // The shrunken page stays while the notebook closes; the app lets go of it then.
+            exit.close()
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            exit.cancelPreview()
+            if (backPreview?.exit === exit) backPreview.exit = null
+            throw e
         }
     }
 
