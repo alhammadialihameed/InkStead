@@ -1,0 +1,90 @@
+# Performance budgets
+
+**Status: approved by the owner on 16 November 2026 (Phase 0 gate).** Numbers marked "baseline" were measured on
+simulators and emulators on 15 November 2026 on main `160fe448`; see [measuring.md](measuring.md) for how.
+
+A budget is met when it holds on the reference devices in [00-overview.md](../spec/00-overview.md#reference-tablets)
+and on the high-end devices for the 120 Hz rows. Simulator numbers only show whether a change made things better or
+worse. The pen latency targets of PEN-01 in [01-pen-and-ink.md](../spec/01-pen-and-ink.md) stay as they are; this page
+adds the rest of what "fast and solid under the pen" means and how each number is taken.
+
+## Ink
+
+| Budget | iPad | Android | HarmonyOS | How |
+|---|---|---|---|---|
+| Touch event to the frame showing the wet ink, median | ≤ 1 frame (8.3 ms at 120 Hz, 16.7 ms at 60 Hz) | ≤ 1 frame | ≤ 1 frame | `FrameClock` / `PerfFrames`; on a device also Instruments (Apple) and Perfetto (Android) |
+| Same, 95th percentile | ≤ 2 frames | ≤ 2 frames | ≤ 2 frames | as above |
+| Tip to pixel with prediction (PEN-01, unchanged) | ≤ 12 ms median, ≤ 20 ms p95 | ≤ 20 ms, ≤ 30 ms | ≤ 25 ms, ≤ 35 ms | 240 fps camera, 50 strokes |
+| Dropped frames while writing a full page | < 1 % | < 1 % | < 2 % | frame counters while the pen writes |
+| Pen-up to dry stroke on screen | ≤ 1 frame | ≤ 1 frame | ≤ 1 frame | signpost / trace |
+| Core work per touch event while writing (wet ink) | ≤ 0.5 ms, flat over the stroke's length | same | same | `cargo test --release --test wet_ink` |
+| Touch model call (what a touch means) | ≤ 20 µs median | same | same | `cargo test --release --test touch_recordings` |
+
+## Scrolling and zooming
+
+| Budget | All platforms | How |
+|---|---|---|
+| Dropped frames while scrolling the 50-page performance notebook from the first page to the last and back | 0 hitches longer than 1 frame; hitch time ratio < 1 ms/s (Apple's "good" threshold is 5 ms/s) | `PerfUITests.testScrollingTheNotebook`, `android-baseline.sh` (janky frames), SmartPerf |
+| Dropped frames while pinch zooming a full page from 50 % to 400 % and back | as above | `PerfUITests.testZoomingAPage`, Perfetto |
+| A finger that scrolls never draws, never taps an object and never shows "Straight line" | 0 in every recorded sequence | `touch_recordings` (core) and the UI tests per platform |
+| Ink sharp again after a zoom ends | ≤ 150 ms | signpost / trace |
+
+## Navigation
+
+| Budget | All platforms | How |
+|---|---|---|
+| Any button: tap to the first changed frame | ≤ 100 ms | hang watch (Apple), `PerfFrames` (Android) |
+| Back: tap to the first frame of the screen behind | ≤ 100 ms | signpost `back` |
+| Open a notebook from the library: to the first frame with the page's ink | ≤ 200 ms (warm), ≤ 400 ms (first time after launch) | signpost `open notebook` |
+| Go to another page (page panel, page number, a long flick): to the first frame of that page, sharp | ≤ 200 ms | signpost `go to page` |
+| Main thread blocked | never more than 100 ms while the app is in use; never more than 250 ms ever | hang watch (Apple, debug), StrictMode and ANR traces (Android) |
+| Cold start to a usable library | ≤ 1.5 s on a reference tablet | Instruments App Launch, `am start -W` |
+
+## The designs each budget touches
+
+The budgets hold on the screens as each platform draws them: Apple (Liquid Glass) for iPad, iPhone and iPhone Duo,
+Android (Material 3 Expressive) for tablet and phone, HarmonyOS (HDS) for phone, tablet and foldable. Screen ids are
+those of "Inkstead app" v7 and canvas "Inkstead screens" v54; an id is the same under each platform switch unless a
+platform has its own drawing.
+
+| Budget | Screens |
+|---|---|
+| Ink and pen-up | `e2-write` (tablets), `e2-phone-write` (phones), each platform's pen tray (Apple: glass pen tray, P5); flow 12 tools (`e2-laser`, `e2-ruler`, `e2-tape`, `f12-*`) |
+| Scrolling and zooming | `e2-vertical`, `e2-horizontal`, `e2-zoom` (tablets); `e2-phone-vertical`, `e2-phone-horizontal` (phones) |
+| Touch meaning | the same screens, plus the held-finger screens of flow 12 and ADR 0001 |
+| Back and any button | every screen with Back; Apple back per P7 (the pen never triggers back), Android system back, the HarmonyOS trailing-edge back (`h-back-end-folder-phone`) |
+| Open a notebook | from `library` (Apple, Android and HarmonyOS tablet drawings), `library-phone` (Android phone), the iPhone and HarmonyOS phone Notes tabs, to `e2-write` / `e2-phone-write` |
+| Go to another page | `e2-page-menu`, the page panel in `e2-write`, `e2-phone-page-menu` |
+| Cold start | onboarding (flow 11) on first launch, `library` after |
+
+## Baseline (simulators and emulators)
+
+Measured on 15 November 2026 on the Phase 0 branch (main `160fe448` plus the measuring code), with the performance
+notebook. The simulators run at 60 Hz on the Mac's GPU; the Android emulators use the Mac's GPU (`-gpu host`). They
+show where the app is slow, not the numbers a device will give. HarmonyOS has no emulator here; its numbers wait for a
+device.
+
+| Measurement | iPad Air 11 (M2) simulator | iPhone 17 simulator | Android tablet emulator | Android phone emulator |
+|---|---|---|---|---|
+| Ink: touch event to the frame (finger; median of 2 s windows) | 2 to 19 ms, mostly 10 to 17 ms | 3 to 18 ms, mostly 7 to 15 ms | 2 ms to the front buffer (p95 3 ms) | 2 ms (p95 3 to 7 ms) |
+| Late frames while writing | 4 to 10 per 2 s, worst about 180 ms: one at every pen-up | 6 to 12 per 2 s, worst 110 to 125 ms: one at every pen-up | not counted (front buffer) | not counted (front buffer) |
+| Scrolling the notebook | 47 to 66 frames per 2 s (25 to 33 fps), 6 to 9 late frames per 2 s, worst 165 to 265 ms | every page change 165 ms on the main thread; 6 to 8 late frames per 2 s, main thread stuck 260 to 780 ms at times | Compose frames 3.4 % janky, p90 29 ms; the page surface itself is not in these numbers | page turns of 81 to 88 ms |
+| Pinch zoom | 3 to 7 late frames per 2 s, worst about 170 ms | 1 to 4 per 2 s, worst about 105 ms | not scripted yet | not scripted yet |
+| Open a notebook, first after launch | 500 to 780 ms | 390 to 790 ms | 728 ms | 338 ms |
+| Open a notebook again | 169 to 204 ms (mean 190) | 137 to 152 ms (mean 139) | 71 to 78 ms | 63 to 82 ms |
+| Go to another page | 99 to 199 ms | 66 to 218 ms (mostly 165 ms) | not measured | 81 to 88 ms |
+| Back | 15 to 32 ms (mean 19) | 16 ms | 90 to 145 ms | 139 to 158 ms |
+| Main thread stuck over 250 ms | at every first open (490 to 800 ms) | at every first open and while scrolling | not measured | not measured |
+| Touch model call (core, debug build) | 42 ns median, 8 µs max over 973 touches | same core | same core | same core |
+
+What stands out, to start Phase 1 with:
+
+1. A pen-up stops the main thread for 110 to 180 ms on iPad and iPhone: the "hitching" when writing (#182).
+2. Scrolling on iPad runs at a third of the frame rate with frames up to a quarter second, and on iPhone every page
+   change costs 165 ms on the main thread (#180, #181).
+3. The first open of a notebook takes 0.4 to 0.8 s and blocks the main thread on every platform.
+4. Back takes 90 to 160 ms on Android (#183); on Apple it is fast once the tap arrives.
+
+## Changing a budget
+
+A budget changes only with the owner's approval, in its own pull request, with the measurement that shows why.
