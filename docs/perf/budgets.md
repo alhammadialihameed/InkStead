@@ -98,6 +98,27 @@ What stands out, to start Phase 1 with (corrected):
 3. The first open of a notebook takes 0.4 to 0.8 s and blocks the main thread on every platform.
 4. Back takes 90 to 160 ms on Android (#183); on Apple it is fast once the tap arrives.
 
+## Phase 1: iPad simulator, Release build, real touch input
+
+Measured on 16 November 2026 with a Release build and argent's touch input, on the performance notebook, after the
+backlinks moved off the main thread (#260) and the page flow reads the page it is heading for ahead (#180).
+
+| Measurement | Budget | iPad Air 11 (M2) simulator | Met? |
+|---|---|---|---|
+| Scrolling, between page changes | 0 hitches longer than 1 frame | 120 frames per 2 s, no hitches; while fingers touch, a focus pass of UIKit (see below) | yes, apart from the focus pass |
+| Go to another page (end of a scroll) | ≤ 200 ms | 49 to 93 ms; the main thread works 12 to 17 ms on it (was 18 to 26 ms) | yes |
+| The frame when the page being edited changes | 1 frame | one frame of 55 to 90 ms: the page drawn again 7 to 12 ms, SwiftUI updating the bars about 16 ms, UIKit's focus pass about 19 ms | no |
+| Pinch zoom | 0 hitches longer than 1 frame | 115 to 120 frames per 2 s, 1 to 2 hitches of 48 to 60 ms per zoom | no |
+| Ink sharp again after a zoom ends | ≤ 150 ms | the page drawn again in 10 to 17 ms plus 7 ms for the sharp picture | yes |
+| Back | ≤ 100 ms | 45 ms | yes |
+| Open a notebook again | ≤ 200 ms | 158 ms | yes |
+| Open a notebook, first after launch | ≤ 400 ms | 557 to 676 ms (the cold start, #258) | no |
+
+**UIKit's focus pass.** While a finger touches the screen and for about a second after, UIKit's focus system walks
+the editor's views about once a second, 20 to 38 ms each time, also with the simulator's hardware keyboard
+disconnected. The app asks for no focus updates; the accessibility connection that argent uses may start them. Only a
+trace on a device shows whether a person sees them (#261).
+
 ## Changing a budget
 
 A budget changes only with the owner's approval, in its own pull request, with the measurement that shows why.
