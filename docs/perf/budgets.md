@@ -1,6 +1,6 @@
 # Performance budgets
 
-**Status: proposal, waiting for the owner's approval (Phase 0 gate).** Numbers marked "baseline" were measured on
+**Status: approved by the owner on 16 November 2026 (Phase 0 gate).** Numbers marked "baseline" were measured on
 simulators and emulators on 15 November 2026 on main `160fe448`; see [measuring.md](measuring.md) for how.
 
 A budget is met when it holds on the reference devices in [00-overview.md](../spec/00-overview.md#reference-tablets)

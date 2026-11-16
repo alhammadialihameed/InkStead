@@ -1,6 +1,6 @@
 # 1.0 is ready when…
 
-**Status: proposal, waiting for the owner's approval (Phase 0 gate).** Every line is checked on the devices named in
+**Status: approved by the owner on 16 November 2026 (Phase 0 gate).** Every line is checked on the devices named in
 it and ticked with a link to the evidence: a test run, a measurement, a screenshot or a recording. A line that is not
 measured is not ticked. "All apps" means iPad, iPhone and Android; HarmonyOS lines are separate, since it is checked
 on a device only.
