@@ -47,6 +47,9 @@ Everything to do with the pen: how ink gets on screen, which pens and tools exis
 | [PEN-30](#pen-30-stroke-replay) | Stroke replay | M5 |
 | [PEN-31](#pen-31-held-finger-while-writing) | Held finger while writing | M10 |
 | [PEN-32](#pen-32-fill-within-lines) | Fill within lines | M10 |
+| [PEN-33](#pen-33-more-shapes) | More shapes | M12 |
+| [PEN-34](#pen-34-watercolor-brush) | Watercolor brush | M12 |
+| [PEN-35](#pen-35-circle-to-lasso) | Circle to lasso | M12 |
 
 ---
 
@@ -1311,6 +1314,101 @@ The core decides what each touch is (ADR 0001); words as in `GLOSSARY.md` (Touch
 
 ---
 
+### PEN-33 More shapes
+
+**Goal:** draw diagrams, maths and engineering sketches without fighting the shape panel. Notewise, Goodnotes and Noteful users ask for connected lines, arcs and brackets.
+**Milestone:** M12
+
+**Behavior**
+1. The shape panel (PEN-19) gets nine more shapes, in a group "Lines and curves" and a group "Marks":
+   - **Polyline:** tap or draw point after point; each point adds a straight segment. A double tap, a tap on the last point or "Done" ends it. A tap on the first point closes it (a freeform polygon).
+   - **Freeform polygon:** the same, closed, with fill like other shapes.
+   - **Curve:** points become a smooth curve through them (Catmull-Rom, stored as Bézier segments). Each point keeps a handle to drag afterwards.
+   - **Arc:** start, end and a point on the arc; handles for radius and sweep.
+   - **Pie:** a circle sector with an angle handle (percent shown while dragging, snaps to 5 %).
+   - **Curly brace:** a `{` or `}` sized to what it spans, rotated to any side.
+   - **Callout:** a rounded box with a tail; the tail's tip is a handle. The speech bubble stays as it is.
+   - **Sine wave:** amplitude, wavelength and number of periods as handles, drawn on the coordinate axes when it starts on them.
+   - **Rounded corners per corner:** rectangle, triangle, polygon and star get a radius handle on each corner; holding the finger (PEN-31) while dragging one changes all corners together.
+2. Shape recognition (PEN-18) also learns the arc, the polyline (three or more straight segments drawn in one stroke), the heart and the trapezoid.
+3. Every new shape has the usual styling (PEN-19 step 5): stroke, fill, line style, arrowheads where a line ends.
+
+**Settings:** none new. The panel order follows the device's own toolbar order (UI-05).
+
+**Edge cases:**
+- A polyline left unfinished (the user switches tools): it ends at the last point, never discarded.
+- A polyline of one point: nothing is made.
+- Arabic notebooks: braces and callout tails mirror only when the user flips them; shapes are drawings, not text.
+- Very many points (over 500): the core thins them to keep the shape light, and says so once.
+
+**Data:** shape objects in `p-<ULID>.inkj` with new `kind` values `polyline`, `polygon-free`, `curve`, `arc`, `pie`, `brace`, `callout`, `sine`, their points or parameters, and `radii: [tl, tr, br, bl]` for per-corner radius. Older app versions draw them from the stored `path` fallback every shape carries. See [ink-format.md](../formats/ink-format.md#objects).
+
+**Platform notes**
+- All three: geometry, handles and recognition live in the core (`shapes/`); the apps draw the outlines and handles the core returns.
+
+**Done when:**
+- All nine shapes can be made, edited by their handles and recolored on iPad, Android and HarmonyOS, with one shared golden test per shape in the core.
+- Recognition picks the right shape for 90 % of the 300 drawings in the shape test set (now with arcs, polylines, hearts and trapezoids).
+
+---
+
+### PEN-34 Watercolor brush
+
+**Goal:** soft, layered color for sketches, planners and lettering, next to the calligraphy pen (PEN-28).
+**Milestone:** M12
+
+**Behavior**
+1. The pen box gets "Watercolor" with the other brushes (`softpaint`, `brush`, PEN-28).
+2. Paint is see-through and builds up where strokes cross, with a darker, soft edge like water drying on paper. Within one stroke the paint doesn't build up on itself.
+3. Pressure changes how wet the paint is (width and how much it spreads); tilt widens it like the side of a brush.
+4. Settings in the pen's panel: width, color, wetness (dry to very wet) and texture (paper grain on or off).
+
+**Settings:** wetness **medium**, texture **on**. Part of the preset (PEN-09), synced.
+
+**Edge cases:**
+- E-ink mode: drawn as a flat tint without texture.
+- Dark paper: the paint is lightened so it stays visible, like ink (PAG-23).
+- Export to SVG and PDF: the texture is a pattern; programs that can't show patterns get a flat color.
+
+**Data:** stroke `tool: "watercolor"` with `brush: { wetness, texture }`. The texture is a small tile shipped with the app (CC0), so pages look the same everywhere.
+
+**Platform notes**
+- All three: the core makes the stroke's outline and the stamp list; the apps draw it with the shared texture tile (Metal on iPad, the Android and HarmonyOS GPU path from PEN-01).
+
+**Done when:**
+- A watercolor stroke looks the same on all three platforms (image diff under 2 % against the core's reference render).
+- Writing with it keeps the latency budget of PEN-01.
+
+---
+
+### PEN-35 Circle to lasso
+
+**Goal:** select without switching tools: draw a loop around something and hold, and it is selected.
+**Milestone:** M12
+
+**Behavior**
+1. With a pen, pencil or highlighter, the user draws a loop around ink or objects and keeps the pen still at the end for 0.5 seconds (the same hold as hold-to-shape, PEN-18).
+2. If the loop closes (ends within 8 mm of where it started) and holds ink or objects, the loop's ink disappears and what it held is selected, with the lasso menu (PEN-13).
+3. If the loop holds nothing, hold-to-shape applies as before (it becomes a circle or an ellipse).
+4. A short tip shows the first three times; it can be turned off.
+
+**Settings:** "Circle to select": **on**. Device setting, under Pen and handwriting.
+
+**Edge cases:**
+- A loop around part of a word: the same rule as the lasso, more than half of a stroke inside selects it.
+- The highlighter in "Fill within lines" mode (PEN-32): circle to lasso is off there, since filling moves in loops.
+- Undo after a circle to lasso puts nothing back, because nothing was drawn.
+
+**Data:** nothing stored.
+
+**Platform notes**
+- All three: the core decides (loop closed, hold, anything inside) from the touch stream it already gets (ADR 0001); the apps only show the selection.
+
+**Done when:**
+- In the recorded touch tests, 95 % of loops around ink become selections and 0 % of empty loops do.
+
+---
+
 ## Decisions
 
 **Q-PEN-1 One stroke geometry for all platforms, Android included?**
@@ -1368,3 +1466,9 @@ Decision: one per tool, as in PEN-31, and each one can be changed or turned off 
 
 **Q-PEN-17 Does a fill follow its lines when they move later?**
 Decision: not in 1.0 (settled in flow 12, November 2026). A fill is a plain object once drawn; to move it with its shape, lasso both. Keeping it tied to its borders means storing which strokes made the border and refilling on every edit, which is slow on big pages and hard to merge in sync.
+
+**Q-PEN-18 Which shapes join the panel in M12?**
+Decision: polyline, freeform polygon, curve, arc, pie, curly brace, callout, sine wave and a radius per corner (PEN-33). 3D solids beyond the cube and cylinder stay out: they are rarely used and hard to edit on a tablet.
+
+**Q-PEN-19 Circle to lasso or hold-to-shape when a loop is held?**
+Decision: a held loop around ink or objects selects them; a held loop around nothing becomes a shape (PEN-35). People circle things they want to move; nobody draws a circle around existing ink to keep it as a circle.

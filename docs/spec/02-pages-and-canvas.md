@@ -40,6 +40,9 @@ What you write on: notebooks and pages, paper sizes and templates, the infinite 
 | [PAG-23](#pag-23-dark-paper-and-smart-color-inversion) | Dark paper and smart color inversion | M2 |
 | [PAG-24](#pag-24-notebook-format-bookjson-and-structure-sync) | Notebook format `book.json` and structure sync | M0 / M1 / M2b |
 | [PAG-25](#pag-25-locked-notebooks) | Locked notebooks | M9 |
+| [PAG-26](#pag-26-sticky-notes) | Sticky notes | M12 |
+| [PAG-27](#pag-27-videos-on-the-page) | Videos on the page | M12 |
+| [PAG-28](#pag-28-rotate-pages) | Rotate pages | M12 |
 
 ---
 
@@ -1041,6 +1044,95 @@ Content is a markdown subset (CommonMark inline, headings, lists, tasks) so it s
 
 ---
 
+### PAG-26 Sticky notes
+
+**Goal:** a small note on the page that holds text, a picture or handwriting, moves as one piece and folds away when it is in the way.
+**Milestone:** M12
+
+**Behavior**
+1. Insert › Sticky note, or the sticky note tool, puts a square note (60 × 60 mm) where the user taps. Five paper colors; the last one used is the default.
+2. Inside it the user types, writes with the pen, or drops a picture. Everything inside moves, scales and rotates with the note.
+3. A tap on a folded note opens it; a tap outside folds it back if it was folded before. A double tap starts typing. The fold button folds it to a small square with its first line.
+4. The lasso can pick notes up together with other ink. "Ungroup" in the lasso menu turns a note's content into loose objects on the page.
+5. Sticky notes can also live on the whiteboard (PAG-13) and on PDF pages.
+
+**Settings:** default color **yellow**; "New sticky notes start folded": **off**. Synced.
+
+**Edge cases:**
+- Text longer than the note: the note grows down to 3 times its height, then scrolls inside.
+- Folded notes in export: open in PDF export by default, with an option "as they are".
+- Search finds text and recognized handwriting inside notes; the hit opens the note.
+- Screen readers read a note as "Sticky note: <first line>, folded".
+
+**Data:** object `{ "type": "sticky", "id": "o-…", "color": "…", "folded": false, "children": [ … ] }` in `p-<ULID>.inkj`, with the base fields every object has. `children` are text, image and stroke items in the note's own coordinates. The SVG preview shows the open note.
+
+**Platform notes**
+- All three: hit testing, folding and layout of the children in the core; the apps draw the note with the paper shadow token and reuse the text box editor (PAG-15).
+
+**Done when:**
+- A note with text, a picture and handwriting moves, folds and opens the same on iPad, Android and HarmonyOS, and survives a round trip through sync.
+
+---
+
+### PAG-27 Videos on the page
+
+**Goal:** keep a lecture clip, a lab video or a screen recording next to the notes about it.
+**Milestone:** M12
+
+**Behavior**
+1. Insert › Video picks a video from Photos, Files or the camera. It lands on the page as a frame showing its first image, a play button and its length.
+2. A tap plays it in place; the frame can be moved and resized like an image. "Open large" plays it in a window over the page, and picture-in-picture (UI-14) keeps it playing while the user writes.
+3. While a video plays, ink written on the same page can be tied to the playing time, the same way audio is (AUD-01): tapping such a stroke later jumps the video there.
+4. Videos never play by themselves (UI-23).
+
+**Settings:** largest video **500 MB**; sync videos **over Wi-Fi only** (as audio, Q-AUD-4). Synced.
+
+**Edge cases:**
+- A video bigger than the limit: the user can still link to it (a file link, PAG-12) instead of copying it in.
+- A format the platform can't play (for example HEVC on an old Android tablet): the frame shows "Can't play here" with "Open in another app".
+- E-ink mode: shows the first image only, with an explanation (UI-10).
+- Another device hasn't downloaded the video yet: the frame shows its first image and "Downloading".
+
+**Data:** the file goes into the notebook's `assets/` folder; object `{ "type": "video", "id": "o-…", "src": "assets/<hash>.mp4", "poster": "assets/<hash>.jpg", "duration": 734.2 }` in the page. Stroke time links as in AUD-01 with `media: "<object id>"`. The video itself syncs as a blob (SYN-18).
+
+**Platform notes**
+- iPad: AVKit (`AVPlayerLayer`), poster with `AVAssetImageGenerator`.
+- Android: Media3 ExoPlayer in a `PlayerView`, poster with `MediaMetadataRetriever`.
+- HarmonyOS: `AVPlayer` on an `XComponent` surface, poster with `AVImageGenerator`.
+
+**Done when:**
+- An MP4 from each platform's camera plays on the other two (test files in the repo).
+- Writing on the page while a video plays keeps the pen latency budget of PEN-01.
+
+---
+
+### PAG-28 Rotate pages
+
+**Goal:** turn a scanned page or a landscape diagram the right way up.
+**Milestone:** M12
+
+**Behavior**
+1. The page menu and the page overview (PAG-08) get "Rotate left" and "Rotate right". In the overview, several selected pages rotate together.
+2. The page turns with everything on it: paper, ink, objects and, on PDF pages, the PDF page itself.
+3. Undo puts it back (one step per rotate, PEN-14).
+
+**Settings:** none.
+
+**Edge cases:**
+- Template lines turn with the page; a rotated A4 portrait page becomes landscape.
+- A PDF page that already has `/Rotate`: the two add up.
+- Shared notebooks: rotating is one change that syncs like moving a page.
+
+**Data:** page key `rotation` (0, 90, 180 or 270) in `book.json` for notebook pages and in the PDF's ink folder for PDF pages. Ink keeps its own coordinates; the page is drawn turned. PDF export writes the turn as `/Rotate`.
+
+**Platform notes**
+- All three: the core turns hit testing, the outline of the page and the export; the apps turn the drawing.
+
+**Done when:**
+- A rotated page looks the same after a reopen, on another device and in the exported PDF.
+
+---
+
 ## Decisions
 
 **Q-PAG-1 Page file names: by position (`p001.inkj`) or by fixed ID (`p-7f3k9q2m.inkj`)?**
@@ -1091,3 +1183,9 @@ Decision: yes, this form, with the fixed IDs as fallback. Align with the markdow
 **Q-PAG-15 Bookmarks, outline and links in M4, or bookmarks already in M1?**
 The roadmap doesn't mention them explicitly. Bookmarks are small and belong with the page overview.
 Decision: bookmarks in M1 (with the overview), outline and links in M4.
+
+**Q-PAG-16 Videos inside the notebook or as a link?**
+Decision: copied into the notebook's `assets/` up to 500 MB, so the notebook stays one folder that works offline and syncs whole (PAG-27). Bigger files are linked. Videos sync over Wi-Fi only, like audio.
+
+**Q-PAG-17 Sticky notes as their own object, or a grouped text box?**
+Decision: their own object (`sticky`, PAG-26). Folding, the paper color and "move everything as one" are what people want from them, and a group can't fold.

@@ -46,6 +46,9 @@ Accessibility is not a separate milestone. The roadmap schedules the final pass 
   - [UI-25 Shared design tokens](#ui-25-shared-design-tokens)
 - [Privacy](#privacy)
   - [UI-26 App lock](#ui-26-app-lock)
+- [Text and fonts](#text-and-fonts)
+  - [UI-27 More fonts](#ui-27-more-fonts)
+  - [UI-28 Look up, translate and search the web](#ui-28-look-up-translate-and-search-the-web)
 - [Decisions](#decisions)
 
 ## Rules for all UI features
@@ -1191,6 +1194,63 @@ The design system (colors, type, icons, components) for all three platforms is b
 
 ---
 
+## Text and fonts
+
+### UI-27 More fonts
+
+**Goal:** pick a font that fits the note: a rounded one for a planner, a serif for an essay, a good Arabic or Japanese face.
+**Milestone:** M12
+
+**Behavior**
+1. The font menu in text boxes, sticky notes and Markdown notes (PAG-15, MD-01) keeps the built-in fonts on top and adds "More fonts".
+2. "More fonts" shows a catalog of open fonts (several hundred, all under the SIL Open Font License or Apache 2.0), with search, groups (Serif, Sans, Handwriting, Display, Mono, Arabic, CJK) and a preview in the person's own words.
+3. Picking one downloads it once. A font used in a note is kept in the library, so other devices and exports show the same font.
+
+**Settings:** "Fonts in this library" lists the kept fonts with their size, and can remove unused ones. Synced.
+
+**Edge cases:**
+- Offline: only downloaded fonts can be picked; the rest are grayed with "Needs a connection".
+- A font without Arabic letters on Arabic text: the Arabic falls back to IBM Plex Sans Arabic, as in the interface.
+- Exported PDFs embed the fonts (subset).
+
+**Data:** fonts used are copied to `.inkstead/fonts/<family>/` in the library and sync as blobs (SYN-18). The catalog is part of the signed manifest (AUD-09), served from Inkstead's own mirror, so picking fonts sends nothing to a font service.
+
+**Platform notes**
+- iPad: `CTFontManagerRegisterFontURLs` for the session. Android: `Typeface.Builder` from the file. HarmonyOS: `font.registerFont`.
+
+**Done when:**
+- A note with a downloaded font looks the same on all three platforms and in its PDF export.
+
+---
+
+### UI-28 Look up, translate and search the web
+
+**Goal:** understand a word or a sentence without leaving the note.
+**Milestone:** M12
+
+**Behavior**
+1. The selection menu on text (Markdown, text boxes, sticky notes, PDF and ePub text, recognized handwriting) gets "Look up", "Translate" and "Search the web".
+2. Look up shows the system dictionary. Translate shows the translation in a card with "Copy" and "Replace" (Replace only where the text is the person's own). Search the web opens the default browser with the text.
+3. Translation runs on the device where the platform offers it; otherwise the text is handed to the person's translation app.
+
+**Settings:** web search engine: **the system default**. Device setting.
+
+**Edge cases:**
+- Translation language not downloaded: the system asks to download it.
+- Encrypted notes: Search the web asks before sending text out of the app.
+
+**Data:** none.
+
+**Platform notes**
+- iPad: `UIReferenceLibraryViewController`, the Translation framework (`translationPresentation`), `UIApplication.open` for the web.
+- Android: ML Kit on-device translation in the Play build; the F-Droid build hands the text to other apps with `ACTION_PROCESS_TEXT`; web search with `ACTION_WEB_SEARCH`.
+- HarmonyOS: the system translation where the device has it, otherwise sharing to a translation app; the browser through `startAbility`.
+
+**Done when:**
+- All three actions work from every text selection menu listed above, on all three platforms.
+
+---
+
 ## Decisions
 
 **Q-UI-1 Material You (dynamic color) on Android?**
@@ -1237,3 +1297,6 @@ Decision: not in 1.0. The fixed set follows platform conventions and Obsidian. R
 
 **Q-UI-14 Sample notebook "Welcome to Inkstead" in a new library?**
 Decision: yes. One short notebook in the app language, with handwriting and a markdown section, that you can delete with one tap. Not created when opening an existing folder.
+
+**Q-UI-15 Fonts straight from Google Fonts?**
+Decision: no. The catalog is open fonts mirrored on Inkstead's own server and listed in the signed manifest (UI-27), so choosing a font tells no third party anything. Fonts used in a note travel with the library.
