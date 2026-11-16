@@ -1023,6 +1023,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// Raised by every load, so a draw put off by `showUntilDrawn` is
     /// dropped once another page loaded.
     private var drawTicket = 0
+    /// Raised by every full redraw, so a sharp part put off by
+    /// `renderAll(sharpAfterFrame:)` is dropped once the page was drawn again.
+    private var sharpTicket = 0
     private var dryImageCache: CGImage?
     private var renderRect: CGRect = .zero
     private var renderScale: CGFloat = 2
@@ -1631,9 +1634,20 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             renderScale = wanted
             renderRect = wantedRenderRect
             renderAll()
-        } else if dryContext == nil || abs(wanted - renderScale) / renderScale > 0.1 {
+        } else if dryContext == nil {
             renderScale = wanted
             renderAll()
+        } else if abs(wanted - renderScale) / renderScale > 0.1 {
+            // The bitmap shown while the pinch zoomed stays for this frame;
+            // the page at the new scale comes in the next, its sharp part in
+            // the one after: one piece of work per frame (#181).
+            sharpTicket += 1
+            let ticket = sharpTicket
+            FrameClock.shared.afterNextFrame { [weak self] in
+                guard let self, self.sharpTicket == ticket else { return }
+                self.renderScale = self.scale(forZoom: self.zoom, size: self.bounds.size)
+                Perf.measure("render: after the zoom") { self.renderAll(sharpAfterFrame: true) }
+            }
         } else {
             renderSharp()
         }
@@ -1707,15 +1721,27 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
     }
 
-    /// Redraws page, template and everything shown, layer by layer.
-    private func renderAll() {
+    /// Redraws page, template and everything shown, layer by layer. With
+    /// `sharpAfterFrame`, the sharp part is drawn once this frame is on
+    /// screen (the end of a zoom), so the two are not in one frame.
+    private func renderAll(sharpAfterFrame: Bool = false) {
         let rect = renderRect
         guard rect.width > 0, rect.height > 0, let ctx = makeContext(size: rect.size, scale: renderScale, opaque: true) else { return }
         ctx.translateBy(x: -rect.minX, y: -rect.minY)
         Perf.measure("render: draw page") { drawPage(in: ctx, rect: rect, clip: whiteboard) }
         dryContext = ctx
         Perf.measure("render: dry image") { commitDryImage() }
-        if !whiteboard { Perf.measure("render: sharp") { renderSharp() } }
+        sharpTicket += 1
+        guard !whiteboard else { return }
+        if sharpAfterFrame {
+            let ticket = sharpTicket
+            FrameClock.shared.afterNextFrame { [weak self] in
+                guard let self, self.sharpTicket == ticket else { return }
+                Perf.measure("render: sharp after the frame") { self.renderSharp() }
+            }
+        } else {
+            Perf.measure("render: sharp") { renderSharp() }
+        }
     }
 
     /// Page, template and everything shown in `rect` (page points).
