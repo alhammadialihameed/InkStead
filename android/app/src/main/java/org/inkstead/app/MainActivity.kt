@@ -59,8 +59,8 @@ class MainActivity : AppCompatActivity() {
         }
         if (savedInstanceState == null && BuildConfig.DEBUG) scanDebugHooks(intent)
         // Debug builds: performance runs (docs/perf/measuring.md).
-        if (BuildConfig.DEBUG && intent?.getBooleanExtra("demo.perf", false) == true) org.inkstead.app.perf.PerfDemo.requested = true
-        if (BuildConfig.DEBUG && savedInstanceState == null && intent?.getBooleanExtra("perf.frames", false) == true) org.inkstead.app.perf.PerfFrames.attach(window)
+        if ((BuildConfig.DEBUG || BuildConfig.PERF_HOOKS) && intent?.getBooleanExtra("demo.perf", false) == true) org.inkstead.app.perf.PerfDemo.requested = true
+        if ((BuildConfig.DEBUG || BuildConfig.PERF_HOOKS) && savedInstanceState == null && intent?.getBooleanExtra("perf.frames", false) == true) org.inkstead.app.perf.PerfFrames.attach(window)
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("touch.record", false) == true) {
             org.inkstead.app.editor.PageTouches.recordTo = java.io.File(filesDir, "Touch recordings").path
         }

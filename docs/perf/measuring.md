@@ -31,6 +31,18 @@ type). A Debug build runs unoptimized Swift and Kotlin: on the iPad simulator Sw
 main-thread time building the library and editor at launch in Debug. Debug numbers only compare one change with the
 next on the same build.
 
+On Android the performance notebook and the frame counter answer their launch extras only in a debug build, or in a
+release build made for measuring:
+
+```sh
+cd android
+./gradlew assembleRelease -Pinkstead.signReleaseWithDebugKey=true -Pinkstead.perfHooks=true
+adb install -r app/build/outputs/apk/release/app-release.apk
+adb shell am start -n org.inkstead.app/.MainActivity --ez demo.perf true --ez perf.frames true
+```
+
+Signed with the debug key, it installs over the debug build and keeps the library. Never ship either property.
+
 ## Input for frame numbers
 
 Frame and hitch numbers must come from real touch input: a device, or a simulator or emulator driven by argent
