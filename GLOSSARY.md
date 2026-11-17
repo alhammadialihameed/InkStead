@@ -80,3 +80,14 @@ _Avoid_: mode, variant (a variant is a different element style, such as primary 
 An element described and drawn for every part, every state, all six themes, left-to-right and Arabic, large text,
 motion and reduced motion, what a screen reader says, and the native control it becomes on each platform.
 _Avoid_: done, complete (without this meaning)
+
+**Element page**:
+The one description of a finished element, read top to bottom: purpose, parts, each part by state and theme,
+Arabic, large text, motion, what a screen reader says, and each platform. Kept in the repository; any other copy
+is a view of it.
+_Avoid_: spec sheet, component page, design system page (for a copy)
+
+**Selection mark**:
+The sign, besides color, that shows an element is selected or on: a check, a bar, an edge, a raised thumb.
+A colored fill alone never shows selection.
+_Avoid_: highlight, selected fill (as the only sign)
