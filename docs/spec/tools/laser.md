@@ -1,0 +1,46 @@
+# Laser pointer
+
+Feature specs: PEN-23 (laser pointer), PEN-06 (hover), PEN-17 (awareness).
+Designs: `e2-laser` (tablets, per platform); on phones the laser is in More tools.
+
+## Behaviour
+
+- **T1 It marks nothing.** Nothing the laser does is stored on the page, in the file or in sync; undo has no effect on
+  it.
+- **T2 Trail mode (default) draws a thin line that fades.** The trail is a line, not a filled shape: a loop drawn
+  around something stays open inside, and the line fades after the fade time (1, 1.5 default, or 3 s).
+- **T3 Dot mode** shows only a glowing dot under the pen.
+- **T4 It keeps up with the pen**, with the same latency as wet ink.
+- **T5 Hover.** Where the pen hovers, the dot follows without touching.
+- **T6 Others see it.** With the page shared (presenting, collaborating, an external display or screen share), the
+  pointer shows there live.
+- **T7 Dark pages** use a lighter tint of the color for contrast.
+
+## Platform guidelines
+
+- **Apple** (HIG *Apple Pencil and Scribble*): hover is a preview, never an action (T5); the laser is chosen like any
+  other tool, so the person can always see which tool is active.
+- **Android** (developer.android.com *Stylus input*): hover through `ACTION_HOVER_MOVE`; the trail draws in the
+  front-buffered layer like wet ink (T4).
+- **HarmonyOS** (HDS): the laser is a tool in the tray, not a gesture; external display through the system's
+  projection.
+- **All**: Reduce Motion (Apple), Remove animations (Android) and HarmonyOS's animation setting do not remove the
+  trail (it is the content the person draws), but the fade then ends without the glow animation.
+
+## Owner's feedback (#251)
+
+- **#170 Laser doesn't behave as expected** (closed, fixed in #242: the trail is a thin line that fades). Phase 0 saw
+  it fixed on the iPad simulator. Evidence for Phase 2: `LaserTests` and the Android test below green, plus a
+  recording of a loop drawn with the laser next to `e2-laser` on iPad, iPhone and Android.
+
+## Tests
+
+| Behaviour | Core | Apple | Android | To write in Phase 2 |
+|---|---|---|---|---|
+| T1 marks nothing | | | `CanvasControllerTest.theLaserLeavesNothingOnThePage` | Apple: after a laser loop the page has no new stroke and undo is disabled |
+| T2 thin trail that fades | | `LaserTests.testTheTrailIsALineNotAFilledShape`, `testALoopStaysOpenInside` | `CanvasHelpersTest.laserFades` | Android: a loop stays open inside (same as Apple) |
+| T3 dot | | `LaserTests.testOnlyTheDotIsFilled` | | Android: dot mode draws only the dot |
+| T4 latency | | | | with pen.md T1 |
+| T5 hover | | | | Apple and Android: a hover event moves the dot |
+| T6 others see it | `collab` awareness tests | | | two simulators on one page: the second shows the pointer (Phase 4, flow 7) |
+| T7 dark page | | | | Apple and Android: the dark-page color is the lighter tint |

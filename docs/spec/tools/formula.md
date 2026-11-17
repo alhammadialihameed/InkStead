@@ -1,0 +1,52 @@
+# Formula
+
+Feature specs: AUD-18 (math recognition), AUD-19 (graphs), PEN-13 (lasso › Math).
+Designs: `f12-lasso`, `f12-recognize*`, `f12-formula-object`, `f12-graph*`, `md-math` (tablets); `f12-*-phone`
+(phones).
+
+## Behaviour
+
+- **T1 Lasso, then Math.** Lassoing handwriting and picking Math shows the formula rendered (KaTeX) with its LaTeX
+  source below, plus the handwriting preview.
+- **T2 It reads what was written.** `a x b` with the x spaced as an operator is `a \times b`; fractions, powers,
+  roots, sin/cos/tan, log, ln, π, e, absolute value, sums and integrals are read; a formula of up to 20 symbols in
+  under 1 s on the reference tablets.
+- **T3 The preview is clean.** The handwriting preview draws the strokes as their outlines in the theme's colors,
+  sharp at every scale (never white blobs on black).
+- **T4 Edit, then act.** The LaTeX can be edited and the rendering follows; Insert as formula, Copy LaTeX, Evaluate,
+  Solve (linear and quadratic exactly, otherwise numerically) and Graph work.
+- **T5 Unreadable is said.** An unreadable formula shows the best guess and two alternatives; without a model or a
+  recognizer the sheet asks the person to type it; division by zero says "Undefined".
+- **T6 Back to handwriting.** A formula object keeps its strokes, so it can go back to ink.
+- **T7 Left to right in Arabic.** Formulas stay left to right in an Arabic note; Eastern Arabic digits read as digits;
+  the decimal separator follows the language.
+
+## Platform guidelines
+
+- **Apple** (HIG *Modality*): the formula sheet is a sheet with an obvious Done or Cancel in its top bar, dismissable
+  by swiping down when nothing is lost. HIG *Accessibility*: the rendered formula has an accessibility label with the
+  spoken form.
+- **Android** (Material 3): on phones the sheet is a bottom sheet with a drag handle; on tablets a dialog or side
+  sheet; predictive back closes it with a preview.
+- **HarmonyOS** (HDS *弹出框* and sheets): the sheet is a half-modal panel (`bindSheet`) clear of the navigation bar;
+  any error is shown in the sheet, not a toast with a button.
+
+## Owner's feedback (#251)
+
+- **#171 Formula tool doesn't work as expected** (closed, fixed in #229; the blurred preview fixed in code only).
+  Acceptance: "a x b" gives three symbols with x as times (T2, core test); the preview renders the stroke outline in
+  the theme's colors (T3); the other formula tests still pass. Phase 0 could not check the preview in the simulator.
+  Evidence for Phase 2: a test that renders the preview and checks its colors, plus a screenshot of the sheet next to
+  `f12-recognize` on iPad, iPhone and Android.
+
+## Tests
+
+| Behaviour | Core | Apple | Android | To write in Phase 2 |
+|---|---|---|---|---|
+| T1 lasso › Math | | | `MathReadingTest.mathShowsOnlyWithAHandwritingRecognizerAndStrokes` | Apple UI: lasso then Math opens the sheet with LaTeX |
+| T2 reading | `math` tests (`handwritten_times_signs`, `evaluates_typed_and_latex`); `math::model` with `INKSTEAD_TEST_MATH_MODEL` | `MathTests.testCoreEvaluatesSolvesAndPlots`, `testObjectsAreRecognizedByType` | `MathReadingTest.recognize`, `theBestReadingGoesInTheFormulaField` | |
+| T3 clean preview | | | | Apple and Android: render the preview of a known stroke set; pixels on the stroke have the ink color and the background is the theme's sheet color |
+| T4 edit and act | `solves_exactly_and_numerically`, `writes_latex_and_text`, graph tests | `MathTests.testGraphFieldsRoundTrip`, `testPlotMapsBothWays` | `MathReadingTest.solve`, `evaluate`, `plot` | Apple and Android UI: Insert as formula places an object |
+| T5 unreadable | `errors_are_named`, `division_by_zero_is_undefined` | `MathTests.testFailureMessages` | `MathReadingTest.noReadingOrAFailingRecognizerAsksToTypeIt`, `withoutARecognizerTheFormulaIsTyped` | |
+| T6 back to ink | | | | Apple and Android: a formula object keeps `fromStrokes` and restores them |
+| T7 Arabic | `eastern_arabic_digits_and_separators`, `settings_change_angles_and_separators` | | | |
