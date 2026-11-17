@@ -72,6 +72,9 @@ const BACKUP_DELAY_MS = 3000;
  * the frame (M9); Back closes the tab in front, and the Library button shows the frame again with
  * the tabs kept. Ctrl+O opens the quick switcher anywhere.
  */
+/** How long a second back swipe in a notebook or reader goes back (P7), and the toast shows. */
+const SECOND_BACK_SWIPE_MS: number = 2000;
+
 @Entry
 @Component
 struct Index {
@@ -313,6 +316,18 @@ struct Index {
       return true;
     }
     if (this.editorShown()) {
+      // P7 (HarmonyOS Design, Touchscreen gestures: immersive screens): in a notebook or a
+      // reader, ink near the edge must not go back by accident, so the first side swipe only says
+      // how to go back and a second one within two seconds does. The back arrow goes back at once.
+      const front = this.workspace.tabs[this.workspace.active];
+      const immersive = front !== undefined && (front.path.endsWith('.ink') || isDocPath(front.path));
+      const now = Date.now();
+      if (immersive && now - this.backSwipeAt > SECOND_BACK_SWIPE_MS) {
+        this.backSwipeAt = now;
+        promptAction.showToast({ message: $r('app.string.back_swipe_again'), duration: SECOND_BACK_SWIPE_MS });
+        return true;
+      }
+      this.backSwipeAt = 0;
       this.changeWorkspace(closeTab(this.workspace, this.workspace.active));
       return true;
     }
@@ -1041,6 +1056,9 @@ struct Index {
   private openNotebooks(): string[] {
     return openNotebookPaths(this.workspace.tabs.map((t: WorkspaceTab) => t.path), this.workspace.active);
   }
+
+  /** When the first back swipe in a notebook or reader came (P7); 0 when none is waiting. */
+  private backSwipeAt: number = 0;
 
   private editorShown(): boolean {
     return this.showWorkspace && this.workspace.tabs.length > 0;

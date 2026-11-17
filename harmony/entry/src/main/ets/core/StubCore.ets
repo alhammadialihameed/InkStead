@@ -3174,6 +3174,12 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     });
   }
 
+  /** The performance notebook needs the core; the stub gives an empty notebook of that name. */
+  seedPerfNotebook(pages: number): NotebookSummary {
+    const found = this.listNotebooks().find((n: NotebookSummary) => n.title === 'Performance notebook');
+    return found !== undefined ? found : this.createNotebook('Performance notebook');
+  }
+
   createNotebook(title: string): NotebookSummary {
     const item = this.createNotebookIn('', title);
     return { id: item.notebookId ?? '', title: item.name, kind: 'ink', modifiedMs: item.modifiedMs };

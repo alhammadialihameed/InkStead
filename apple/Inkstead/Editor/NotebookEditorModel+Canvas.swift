@@ -70,7 +70,7 @@ extension NotebookEditorModel {
     /// Whether this core has the M4 canvas.
     var hasCanvas: Bool { board != nil }
 
-    var isReadOnly: Bool { readMode || currentPage?.locked == true }
+    var isReadOnly: Bool { readMode || currentPageLocked }
 
     // MARK: Loading a page
 
@@ -78,10 +78,10 @@ extension NotebookEditorModel {
     /// are read: the stub adds its demo items on the first `objects()` call.
     func canvasContent(for info: InkPageInfo) -> CanvasPageContent {
         var content = CanvasPageContent()
-        content.objects = (try? board?.objects()) ?? []
-        reloadLayers()
+        content.objects = Perf.measure("content: objects") { (try? board?.objects()) ?? [] }
+        Perf.measure("content: layers") { reloadLayers() }
         content.layers = layers
-        templateArt = notebookCanvas?.templateArt(pageID: info.id)
+        templateArt = Perf.measure("content: template") { notebookCanvas?.templateArt(pageID: info.id) }
         content.art = templateArt
         content.rtl = isRightToLeft
         content.render = renderContext
@@ -90,7 +90,7 @@ extension NotebookEditorModel {
         }
         canvasSelection = .empty
         selectionBounds = nil
-        refreshEvents(for: info)
+        Perf.measure("content: events") { refreshEvents(for: info) }
         refreshBacklinks()
         return content
     }
@@ -398,8 +398,8 @@ extension NotebookEditorModel {
             mirror: mirror, ruler: ruler
         )
         do {
-            let result = try board.commit(style: style, points: points, options: options)
-            noteEdited(result.change)
+            let result = try Perf.measure("pen-up: core commit") { try board.commit(style: style, points: points, options: options) }
+            Perf.measure("pen-up: note edited") { noteEdited(result.change) }
             switch result.kind {
             case "scribble":
                 toast = EditorToast(message: CanvasL10n.tr("Scribbled out"), actionTitle: CanvasL10n.tr("Undo")) { [weak self] in
@@ -1151,13 +1151,27 @@ extension NotebookEditorModel {
         "[[\(notebookPath)#\(id)]]"
     }
 
+    /// "Linked from" for the page on screen. The search index answers it, and
+    /// on a page change it can take tens of milliseconds while the index is
+    /// busy, so it is read off the main thread; the list follows a moment
+    /// after the page.
     func refreshBacklinks() {
         guard let libraryCanvas, let pageID = currentPage?.id, !notebookPath.isEmpty else {
             linkedFrom = []
             return
         }
-        linkedFrom = (try? libraryCanvas.pageBacklinks(notebookPath: notebookPath, pageID: pageID)) ?? []
+        let path = notebookPath
+        let backend = UncheckedSendable(libraryCanvas)
+        Self.backlinksQueue.async { [weak self] in
+            let links = (try? backend.value.pageBacklinks(notebookPath: path, pageID: pageID)) ?? []
+            DispatchQueue.main.async {
+                guard let self, self.currentPage?.id == pageID, self.notebookPath == path else { return }
+                self.linkedFrom = links
+            }
+        }
     }
+
+    static let backlinksQueue = DispatchQueue(label: "org.inkstead.backlinks", qos: .utility)
 
     // MARK: Outline (PAG-11)
 

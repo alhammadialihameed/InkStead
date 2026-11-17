@@ -7,6 +7,36 @@ Order inside a milestone: core first, then iPad, Android and HarmonyOS in parall
 An item is ticked as soon as it is built and tested (unit and UI tests, the simulator or the emulator). Trying it on
 real devices and with real accounts doesn't keep it open: that is tracked under [Before release](#before-release).
 
+## The way to 1.0 (16 November 2026)
+
+The design is finished and signed off (13 flows; Apple, Android and HarmonyOS each drawn on their own). The app is
+built to it in phases; a phase starts only when the gate of the one before holds. The release checklist is
+[docs/release/ready-for-1.0.md](docs/release/ready-for-1.0.md) and the budgets are
+[docs/perf/budgets.md](docs/perf/budgets.md), both approved by the owner on 16 November 2026.
+
+- [x] **Phase 0, baseline and the bar** (16 November): measurement on every platform, recorded touch sequences in
+  the core, every item of the beta feedback as an issue (#251), budgets and checklist approved.
+- [ ] **Phase 1, core feel**: every touch through the core (ADR 0001); the stall at pen-up (#182), scrolling and
+  zooming (#180, #181, #247), the slow first open of a notebook and Back on Android (#183). Gate: the budgets hold on
+  the iPad and iPhone simulators and the Android emulator, the recorded touches pass, and the owner feels it on an
+  iPad.
+- [ ] **M12 design** (from 16 November, next to Phase 1; drawings only, no builds): flow 14 "Smart notes" and the
+  M12 additions to flows 2, 3, 4, 5, 6, 8 and 12, drawn for Apple, Android and HarmonyOS on every device. Gate: the
+  owner signs off the drawings. See [M12](#m12-smart-notes-and-canvas-extras).
+- [ ] **Phase 2, every tool works**: one behaviour spec ([docs/spec/tools](docs/spec/tools/README.md)) and test per tool (pen, pencil, highlighter, eraser, lasso,
+  shapes, ruler, laser, tape, text, table, formula, live math, held finger, the note's menu), then M12's canvas
+  tools (sticky notes, video, the new shapes, watercolor, circle to lasso, rotating pages). Gate: green on iPad,
+  iPhone and Android, the tool feedback closed with evidence.
+- [ ] **Phase 3, the design system in code**: tokens and components per platform (Liquid Glass with its fallbacks,
+  Material 3 Expressive, HDS), foldables. Gate: a component gallery per platform matches its own design.
+- [ ] **Phase 4, the flows**: 1 Library, 2 Editor, 12 Ink tools and live math, 3 Markdown, 6 Flashcards, 4 PDF and
+  ePub, 5 Recording and search, 14 Smart notes (M12), 9 Tasks, 10 Scanning, 7 Sync, 8 Settings and app lock, 11
+  Onboarding, 13 Other; each
+  compared screen by screen with its own platform's design, with an e2e test and QA by someone who did not build it.
+- [ ] **Phase 5, one product**: whole journeys end to end, accessibility, Arabic, large text, reduced motion, the
+  budgets over the whole app, a week of daily use. Gate: the release checklist is green.
+- [ ] **Beta and release**: real users on real devices for at least two weeks, then the stores.
+
 ## Where we stand (8 November 2026)
 
 M1 to M7 are done, apart from M0's AppGallery question and M2b's test of two tablets on one note. What is left
@@ -343,6 +373,32 @@ Order as in every milestone: design first (a flow canvas with the chosen variant
   `liveMath` per page or notebook, answers in the SVG export, bound in ffi and ohos); iPad (#155), Android (#153)
   and HarmonyOS (#154)
 
+## M12: Smart notes and canvas extras
+
+Planned 16 November 2026 after comparing Inkstead with Notewise 4.2 (its site, help center and changelog). We took
+what fits Inkstead: on-device first, plain files, every feature free. AI features are off until the person turns
+them on, with one switch for all of them and one per feature. Left out on purpose: web search in Ask (Q-AUD-14), a
+template marketplace (Q-PAG-8), AI credits and school licenses (not features), and public web links (after 1.0,
+Q-ORG-11).
+
+Order as in M10: design first, then the core, then iPad, Android and HarmonyOS. The canvas tools are built in Phase 2,
+the rest with the flows in Phase 4.
+
+- [ ] Design: flow 14 "Smart notes" and the M12 screens in flows 2, 3, 4, 5, 6, 8 and 12, for Apple (Liquid Glass),
+  Android (Material 3 Expressive) and HarmonyOS (HDS), on tablets, phones and foldables, with references from Mobbin
+- [ ] AI features on and off (AUD-22): one switch in Settings › Audio and AI, one per feature, off by default
+- [ ] Note views (AUD-23): Overview, Key points, Action items, Cornell, Mind map and more, plus your own, as
+  Markdown next to the note, kept up to date
+- [ ] Ask about a selection (AUD-24) and Ask during a recording (AUD-25)
+- [ ] Listen to a note, also as a conversation, with the device's own voices (AUD-26)
+- [ ] Cards from a whole note, always as a draft first (LRN-16)
+- [ ] Web page as a Markdown note (DOC-16)
+- [ ] Assistants, shortcuts and Visual Intelligence (ORG-20): Siri and App Intents, Google Assistant and App
+  Functions, Celia and Intents Kit
+- [ ] Sticky notes (PAG-26), videos on the page (PAG-27), rotating pages (PAG-28)
+- [ ] More shapes (PEN-33), a watercolor brush (PEN-34), circle to lasso (PEN-35)
+- [ ] More fonts from Inkstead's own catalog (UI-27); look up, translate and search the web from a selection (UI-28)
+
 ## M11: Desktop apps for Mac, Windows and Linux (after 1.0)
 
 How, as decided in PLT-08 and Q-PLT-7: no new UI from scratch. The Mac gets the iPad app (Mac Catalyst); Windows and
@@ -560,3 +616,4 @@ Steps:
 - HarmonyOS NEXT in mainland China, and Simplified Chinese
 - Our own handwriting recognition model, Arabic first
 - BOOX pen SDK, Excalidraw drawings (read-only), federation between sync servers
+- A public read-only link to a note with a web viewer, the key in the link (Q-ORG-11); web search in Ask (Q-AUD-14)

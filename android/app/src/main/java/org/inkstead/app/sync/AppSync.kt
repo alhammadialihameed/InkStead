@@ -68,6 +68,10 @@ object AppSync {
             if (org.inkstead.app.search.HandwritingDemo.requested) {
                 runCatching { repository.io { org.inkstead.app.search.HandwritingDemo.seed(this) } }
             }
+            // Debug builds: the performance notebook (docs/perf/measuring.md).
+            if (org.inkstead.app.perf.PerfDemo.requested) {
+                runCatching { repository.io { org.inkstead.app.perf.PerfDemo.seed(this) } }
+            }
             repository.prepare(firstTime = true)
             // Recordings a crash or a killed app cut off are finished now, once per process (AUD-01).
             runCatching {

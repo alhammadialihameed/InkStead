@@ -26,7 +26,7 @@ import org.inkstead.core.palmRadiusPt
  * app/build.gradle.kts).
  */
 object NativePageTouch : PageTouchFactory {
-    override fun newModel(): PageTouchModel = Model(TouchModel())
+    override fun newModel(recordTo: String?): PageTouchModel = Model(TouchModel().also { m -> recordTo?.let { m.recordTo(it) } })
 
     override fun palmRadius(size: PalmSize): Float = palmRadiusPt(
         when (size) {

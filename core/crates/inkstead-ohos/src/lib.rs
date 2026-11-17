@@ -230,6 +230,17 @@ impl InkLibrary {
         })
     }
 
+    /// Debug builds and performance runs: the fixed notebook of `pages`
+    /// pages of handwriting (`docs/perf/measuring.md`), created once.
+    #[napi]
+    pub fn seed_perf_notebook(&self, pages: u32) -> Result<NotebookSummary> {
+        self.with(|lib| {
+            lib.seed_perf_notebook(pages)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
     #[napi]
     pub fn open_notebook(&self, id: String) -> Result<InkNotebook> {
         let id = core::NotebookId::parse(&id).map_err(|e| Error::from_reason(e.to_string()))?;

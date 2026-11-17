@@ -7,6 +7,7 @@
 import inkstead, { TouchMeaning, TouchModel, TouchPhase, TouchPointer, TouchRules, TouchTapAction,
   TouchZoomLimits } from 'libinkstead_ohos.so';
 import { isNativeCore } from '../core/CoreBridge';
+import { PerfTrace } from '../perf/PerfTrace';
 
 /** For this long after the pen lifts (ms), a finger that lands is a palm (PEN-04). */
 export const PEN_GUARD_MS: number = 300;
@@ -38,7 +39,11 @@ export function defaultTouchRules(): TouchRules {
 /** The core's touch model, or the stub without the native core. */
 export function newPageTouchModel(): TouchModel {
   if (isNativeCore() && typeof inkstead.newTouchModel === 'function') {
-    return inkstead.newTouchModel();
+    const model = inkstead.newTouchModel();
+    if (PerfTrace.recordTo !== undefined) {
+      model.recordTo(PerfTrace.recordTo);
+    }
+    return model;
   }
   return new StubTouchModel();
 }
@@ -330,6 +335,10 @@ export class StubTouchModel implements TouchModel {
   scrollBlocked(nowMs: number): boolean {
     return this.pen >= 0 || this.justLifted(nowMs) ||
       this.down.some((d: DownTouch) => d.meaning === 'palm' || d.meaning === 'heldFinger' || d.meaning === 'longPress');
+  }
+
+  /** Recording needs the core's touch model. */
+  recordTo(dir?: string | null): void {
   }
 
   reset(): void {

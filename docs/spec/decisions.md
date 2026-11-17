@@ -54,6 +54,8 @@ Background for each question is in [01-pen-and-ink.md](01-pen-and-ink.md#decisio
 | Q-PEN-13 | Squeeze shows the context palette at the tip. |
 | Q-PEN-14 | **Changed:** latency targets are measured on the reference and high-end devices from the overview, not a seven-device list. |
 | Q-PEN-15 | Set square and Eastern Arabic ruler labels in 1.0. |
+| Q-PEN-18 | Polyline, freeform polygon, curve, arc, pie, brace, callout, sine wave and a radius per corner in M12. |
+| Q-PEN-19 | A held loop around ink selects it; around nothing it becomes a shape. |
 
 ### Pages and canvas
 
@@ -76,6 +78,8 @@ Background for each question is in [02-pages-and-canvas.md](02-pages-and-canvas.
 | Q-PAG-13 | Calendar read-only in 1.0, plus "put on page". |
 | Q-PAG-14 | Link form `[[Biology.ink#p-<id>]]`. |
 | Q-PAG-15 | Bookmarks in M1, outline and links in M4. |
+| Q-PAG-16 | Videos copied into the notebook up to 500 MB, larger ones linked; Wi-Fi only. |
+| Q-PAG-17 | Sticky notes are their own object, not a group. |
 
 ### Markdown
 
@@ -108,6 +112,7 @@ Background for each question is in [04-pdf-and-epub.md](04-pdf-and-epub.md#decis
 | Q-DOC-6 | Respect copy restrictions for text. |
 | Q-DOC-7 | **Changed:** fill in PDF form text fields, checkboxes and radio buttons in 1.0 (M3). No scripts or digital signatures. Students and office users get worksheets and forms as PDFs every week. |
 | Q-DOC-8 | Reading position written to the `.md` on close, at most every 5 minutes. |
+| Q-DOC-9 | Web pages as a Markdown note or as a PDF; the share sheet asks. |
 
 ### Audio and recognition
 
@@ -126,6 +131,9 @@ Background for each question is in [05-audio-and-recognition.md](05-audio-and-re
 | Q-AUD-9 | Speaker recognition ships as experimental, off by default. |
 | Q-AUD-10 | **Changed:** yes, transcription can use your own API key (any OpenAI-compatible endpoint), opt-in. It makes long recordings practical on low-end tablets. On-device stays the default. |
 | Q-AUD-11 | Export recording as video after 1.0. |
+| Q-AUD-13 | AI features off by default, one switch for all and one per feature; recognition isn't part of it. |
+| Q-AUD-14 | No web search in Ask in 1.0. |
+| Q-AUD-15 | Note views are Markdown files in `<Note>.views/` next to the note. |
 
 ### Study and tasks
 
@@ -145,6 +153,7 @@ Background for each question is in [06-study-and-tasks.md](06-study-and-tasks.md
 | Q-LRN-10 | Presenter annotations are temporary unless "Keep annotations" is on. |
 | Q-LRN-11 | Do Not Disturb in focus mode as an option, off by default. |
 | Q-LRN-12 | Generated quiz questions, opt-in, always shown as a draft first. |
+| Q-LRN-13 | Generated cards are always a draft first. |
 
 ### Library and search
 
@@ -162,6 +171,7 @@ Background for each question is in [07-library-and-search.md](07-library-and-sea
 | Q-ORG-8 | Extra trigram index for CJK text. |
 | Q-ORG-9 | Version history capped at 10 percent of library size. |
 | Q-ORG-10 | **Changed:** note titles go into system search (Spotlight, AppSearch) by default; note content never does. Can be turned off per library. Finding a note from the home screen is expected on every platform. |
+| Q-ORG-11 | Public read-only web links after 1.0. |
 
 ### Sync
 
@@ -204,6 +214,7 @@ Background for each question is in [09-interface.md](09-interface.md#decisions).
 | Q-UI-12 | iPad sidebar hidden in portrait, shown in landscape. |
 | Q-UI-13 | No custom shortcuts in 1.0. |
 | Q-UI-14 | "Welcome to Inkstead" sample notebook in new libraries. |
+| Q-UI-15 | Font catalog from Inkstead's own mirror, not straight from Google Fonts. |
 
 ### Platforms
 

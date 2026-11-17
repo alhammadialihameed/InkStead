@@ -55,6 +55,22 @@ class TouchRulesTest {
         compose.waitForIdle()
     }
 
+    /**
+     * Zooms well in, so the page is taller than the view and can scroll both ways: on a phone the
+     * whole page fits at page width, and nothing moves (#270). Ctrl and the wheel zoom, as in the
+     * double tap test.
+     */
+    private fun zoomIn() {
+        val (zx, zy) = touches.at(0.5f, 0.5f)
+        val now = SystemClock.uptimeMillis()
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE })
+        val coords = arrayOf(MotionEvent.PointerCoords().apply { this.x = zx; this.y = zy; setAxisValue(MotionEvent.AXIS_VSCROLL, 10f) })
+        val wheel = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, props, coords, android.view.KeyEvent.META_CTRL_ON, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+        compose.runOnUiThread { touches.surface().dispatchGenericMotionEvent(wheel) }
+        wheel.recycle()
+        compose.waitForIdle()
+    }
+
     /** The strokes on the page; the stub's page starts with a shape on it. */
     private fun strokes(): Int {
         var n = 0
@@ -64,12 +80,15 @@ class TouchRulesTest {
 
     @Test
     fun aOneFingerDragScrollsAndCreatesNoStroke() {
+        zoomIn()
         val ink = strokes()
         val before = touches.transform()
-        touches.drag(touches.at(0.5f, 0.7f), touches.at(0.5f, 0.3f))
+        // Towards the side with room: down the page at its top, back up at its bottom.
+        if (before.offsetY > 0f) touches.drag(touches.at(0.5f, 0.7f), touches.at(0.5f, 0.3f))
+        else touches.drag(touches.at(0.5f, 0.3f), touches.at(0.5f, 0.7f))
         val after = touches.transform()
         assertEquals("a finger drag drew", ink, strokes())
-        assertTrue("the page did not scroll: $before → $after", after.offsetY < before.offsetY - 50f)
+        assertTrue("the page did not scroll: $before → $after", kotlin.math.abs(after.offsetY - before.offsetY) > 50f)
         assertEquals(before.scale, after.scale, 0.0001f)
     }
 
@@ -87,27 +106,31 @@ class TouchRulesTest {
     @Test
     fun thePenDrawsAndATwoFingerTapUndoesIt() {
         val ink = strokes()
-        touches.drag(touches.at(0.3f, 0.4f), touches.at(0.7f, 0.4f), tool = MotionEvent.TOOL_TYPE_STYLUS)
+        val penUp = touches.drag(touches.at(0.3f, 0.4f), touches.at(0.7f, 0.4f), tool = MotionEvent.TOOL_TYPE_STYLUS)
         assertEquals(ink + 1, strokes())
-        // Past the pen's guard, then a quick two-finger tap.
-        SystemClock.sleep(400)
+        // Past the pen's guard (300 ms after the pen's lift, by the event times), then a quick
+        // two-finger tap.
+        SystemClock.sleep(maxOf(0L, penUp + 400 - SystemClock.uptimeMillis()))
         touches.drag(touches.at(0.4f, 0.5f), touches.at(0.4f, 0.5f), points = 2, steps = 1, stepMs = 20)
         assertEquals("the two-finger tap did not undo", ink, strokes())
     }
 
     @Test
     fun aFlickGlidesOnAfterTheFingerLifts() {
+        zoomIn()
         val ink = strokes()
         val before = touches.transform()
-        val from = touches.at(0.5f, 0.6f)
-        val to = touches.at(0.5f, 0.5f)
+        // Towards the side with room: down the page at its top, back up at its bottom.
+        val up = before.offsetY > 0f
+        val from = touches.at(0.5f, if (up) 0.6f else 0.5f)
+        val to = touches.at(0.5f, if (up) 0.5f else 0.6f)
         touches.drag(from, to, steps = 5, stepMs = 8, rest = false)
         SystemClock.sleep(600)
         val after = touches.transform()
         assertEquals(ink, strokes())
         // The page went on past where the finger lifted.
-        val finger = from.second - to.second
-        assertTrue("the page did not glide on: $before → $after, finger $finger px", before.offsetY - after.offsetY > finger * 1.5f)
+        val finger = kotlin.math.abs(from.second - to.second)
+        assertTrue("the page did not glide on: $before → $after, finger $finger px", kotlin.math.abs(before.offsetY - after.offsetY) > finger * 1.5f)
     }
 
     @Test
@@ -156,6 +179,7 @@ class TouchRulesTest {
                 controller.commitStroke((0..30).map { j -> InkPoint(40f + j * 15f, 40f + k * 2.5f, 0.5f, Float.NaN, Float.NaN, j * 8) })
             }
         }
+        zoomIn()
         // Until the page is quiet (saving and reading the new ink may draw it again).
         var builds = -1
         for (attempt in 1..10) {
@@ -167,8 +191,11 @@ class TouchRulesTest {
             builds = now
         }
         val before = touches.transform()
-        touches.drag(touches.at(0.5f, 0.7f), touches.at(0.5f, 0.3f))
-        assertTrue("the page did not scroll", touches.transform().offsetY < before.offsetY - 50f)
+        // Towards the side with room: down the page at its top (a tablet), back up at its bottom.
+        if (before.offsetY > 0f) touches.drag(touches.at(0.5f, 0.7f), touches.at(0.5f, 0.3f))
+        else touches.drag(touches.at(0.5f, 0.3f), touches.at(0.5f, 0.7f))
+        val after = touches.transform()
+        assertTrue("the page did not scroll: $before → $after", kotlin.math.abs(after.offsetY - before.offsetY) > 50f)
         compose.runOnUiThread { assertEquals("a scroll built the page again", builds, touches.surface().dryBuilds) }
 
         // On the main thread, per event: moving the page against building it (as every scroll

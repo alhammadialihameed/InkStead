@@ -93,7 +93,9 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
     val shortcuts = canvas.state.prefs.markdownShortcuts
     CvCard(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().testTag("textBoxEditor"), radius = 18.dp) {
         Column(Modifier.padding(Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            // Done stays in view on a narrow phone; the format buttons scroll beside it.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
                 FormatButton("B", R.string.cv_bold) { apply(TextEdits.toggleWrap(value.text, value.selection.min, value.selection.max, "**")) }
                 FormatButton("I", R.string.cv_italic) { apply(TextEdits.toggleWrap(value.text, value.selection.min, value.selection.max, "*")) }
                 FormatButton("S", R.string.cv_strike) { apply(TextEdits.toggleWrap(value.text, value.selection.min, value.selection.max, "~~")) }
@@ -108,6 +110,7 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
                 if (o?.kind == ObjectKind.Table) {
                     TableActions(canvas, target)
                 }
+            }
                 TextButton(onClick = onClose, modifier = Modifier.testTag("textDone")) { Text(stringResource(R.string.done), color = ink.accent) }
             }
             BasicTextField(

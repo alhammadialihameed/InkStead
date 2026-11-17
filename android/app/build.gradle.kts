@@ -434,6 +434,12 @@ android {
         buildConfigField("String", "INKSTEAD_SYNC_URL", buildConfigString("inkstead.syncUrl"))
         // The F-Droid build, for the channel in crash reports (PLT-14).
         buildConfigField("boolean", "FDROID", fdroidBuild.toString())
+        // A release build for performance runs (docs/perf/measuring.md): the performance notebook
+        // and the frame counter answer their launch extras as in a debug build. Never for a store
+        // build.   ./gradlew assembleRelease -Pinkstead.perfHooks=true
+        val perfHooks = providers.gradleProperty("inkstead.perfHooks").orNull == "true"
+        buildConfigField("boolean", "PERF_HOOKS", perfHooks.toString())
+        manifestPlaceholders["shellProfileable"] = perfHooks.toString()
     }
 
     // The upload key for Google Play (Play signs the app with its own key). The keystore and alias

@@ -31,6 +31,9 @@ protocol InkCanvasDelegate: AnyObject {
     /// The view settled on another page, or the pen touched one: it becomes
     /// the page being edited, where the view is.
     func canvasOpenFlowPage(_ id: String)
+    /// A scroll is heading for page `id`, which becomes live when it rests:
+    /// the delegate may read it ahead.
+    func canvasPrefetchFlowPage(_ id: String)
     /// A picture of a page in the flow, `size` in pt; `done` on the main thread.
     func canvasFlowImage(_ page: InkPageInfo, size: CGSize, done: @escaping (UIImage) -> Void)
     /// A double tap on a whiteboard: show everything on it (PAG-13).
@@ -107,6 +110,7 @@ extension InkCanvasDelegate {
     var canvasFlowDirection: FlowDirection { .vertical }
     var canvasFlowRightToLeft: Bool { false }
     func canvasOpenFlowPage(_ id: String) {}
+    func canvasPrefetchFlowPage(_ id: String) {}
     func canvasFlowImage(_ page: InkPageInfo, size: CGSize, done: @escaping (UIImage) -> Void) {}
 
     func canvasWetStroke(style: InkStyle) -> WetInkStroke {
@@ -389,6 +393,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         // The same page shown again keeps its place on screen, also when its
         // slot moved (the reading direction turned the row around).
         let slotBefore = samePage && !isWhiteboard ? pageView.frame.origin : nil
+        // A page made live from the flow keeps its picture for a frame (#180).
+        let picture = !isActivatingFlowPage || samePage || isWhiteboard ? nil : flowSlotViews[page.id]?.image?.cgImage
         keepFlowSnapshot(leavingFor: page)
         pageSize = size
         livePageID = page.id
@@ -415,7 +421,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         }
         pageView.load(
             template: page.template, size: pageSize, origin: origin, whiteboard: isWhiteboard,
-            strokes: strokes, content: content, appearance: appearance
+            strokes: strokes, content: content, appearance: appearance, picture: picture
         )
         if isWhiteboard {
             pendingFocus = content.focus ?? .zero
@@ -1014,6 +1020,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     // The dry bitmap and the page rect it covers.
     private var dryContext: CGContext?
+    /// Raised by every load, so a draw put off by `showUntilDrawn` is
+    /// dropped once another page loaded.
+    private var drawTicket = 0
+    /// Raised by every full redraw, so a sharp part put off by
+    /// `renderAll(sharpAfterFrame:)` is dropped once the page was drawn again.
+    private var sharpTicket = 0
     private var dryImageCache: CGImage?
     private var renderRect: CGRect = .zero
     private var renderScale: CGFloat = 2
@@ -1302,11 +1314,13 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     func load(
         template: String, size: CGSize, origin: CGPoint, whiteboard: Bool,
-        strokes list: [InkStroke], content: CanvasPageContent, appearance: CanvasAppearance
+        strokes list: [InkStroke], content: CanvasPageContent, appearance: CanvasAppearance,
+        picture: CGImage? = nil
     ) {
         cancelInput()
         endTextEditing(notify: true)
         clearSelection(notify: true)
+        drawTicket += 1
         self.template = template
         self.pageSize = size
         self.origin = origin
@@ -1347,7 +1361,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         clearSharp()
         applyLayerColors()
         layoutLayers()
-        if !whiteboard { renderAll() }
+        if !whiteboard {
+            if let picture { showUntilDrawn(picture) } else { renderAll() }
+        }
         drawRuler()
         drawMirrorAxis()
         drawEvents()
@@ -1439,17 +1455,17 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             clearSelection(notify: true)
         }
         if canDrawOnTop(change, topZ: topZ), replayHidden.isEmpty, renderContext.replayOpacity.isEmpty, let ctx = dryContext {
-            for stroke in change.added { CanvasRenderer.drawStroke(stroke, in: ctx, context: renderContext) }
-            commitDryImage()
+            Perf.measure("pen-up: draw dry") { for stroke in change.added { CanvasRenderer.drawStroke(stroke, in: ctx, context: renderContext) } }
+            Perf.measure("pen-up: dry image") { commitDryImage() }
             if let sharp = sharpContext {
-                for stroke in change.added { CanvasRenderer.drawStroke(stroke, in: sharp, context: renderContext) }
-                commitSharpImage()
+                Perf.measure("pen-up: draw sharp") { for stroke in change.added { CanvasRenderer.drawStroke(stroke, in: sharp, context: renderContext) } }
+                Perf.measure("pen-up: sharp image") { commitSharpImage() }
             }
         } else {
-            renderAll()
+            Perf.measure("pen-up: render all") { renderAll() }
         }
         if !audioMarkIDs.isEmpty { drawAudioMarks() }
-        updateAccessibilityValue()
+        Perf.measure("pen-up: accessibility value") { updateAccessibilityValue() }
         if objectsMoved { postLayoutChanged() }
     }
 
@@ -1618,9 +1634,20 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             renderScale = wanted
             renderRect = wantedRenderRect
             renderAll()
-        } else if dryContext == nil || abs(wanted - renderScale) / renderScale > 0.1 {
+        } else if dryContext == nil {
             renderScale = wanted
             renderAll()
+        } else if abs(wanted - renderScale) / renderScale > 0.1 {
+            // The bitmap shown while the pinch zoomed stays for this frame;
+            // the page at the new scale comes in the next, its sharp part in
+            // the one after: one piece of work per frame (#181).
+            sharpTicket += 1
+            let ticket = sharpTicket
+            FrameClock.shared.afterNextFrame { [weak self] in
+                guard let self, self.sharpTicket == ticket else { return }
+                self.renderScale = self.scale(forZoom: self.zoom, size: self.bounds.size)
+                Perf.measure("render: after the zoom") { self.renderAll(sharpAfterFrame: true) }
+            }
         } else {
             renderSharp()
         }
@@ -1673,15 +1700,48 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         return ctx
     }
 
-    /// Redraws page, template and everything shown, layer by layer.
-    private func renderAll() {
+    /// A page made live from the page flow: the picture the flow showed
+    /// stays for this frame, and the page is drawn once that frame is on
+    /// screen, so the page change is split over two frames (#180). Until
+    /// then there is no bitmap to draw on: a stroke ending first, or a zoom,
+    /// draws the page at once.
+    private func showUntilDrawn(_ picture: CGImage) {
+        dryContext = nil
+        dryImageCache = picture
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        dryLayer.frame = renderRect
+        dryLayer.contents = picture
+        CATransaction.commit()
+        drawTicket += 1
+        let ticket = drawTicket
+        FrameClock.shared.afterNextFrame { [weak self] in
+            guard let self, self.drawTicket == ticket, self.dryContext == nil else { return }
+            Perf.measure("render: after the picture") { self.renderAll() }
+        }
+    }
+
+    /// Redraws page, template and everything shown, layer by layer. With
+    /// `sharpAfterFrame`, the sharp part is drawn once this frame is on
+    /// screen (the end of a zoom), so the two are not in one frame.
+    private func renderAll(sharpAfterFrame: Bool = false) {
         let rect = renderRect
         guard rect.width > 0, rect.height > 0, let ctx = makeContext(size: rect.size, scale: renderScale, opaque: true) else { return }
         ctx.translateBy(x: -rect.minX, y: -rect.minY)
-        drawPage(in: ctx, rect: rect, clip: whiteboard)
+        Perf.measure("render: draw page") { drawPage(in: ctx, rect: rect, clip: whiteboard) }
         dryContext = ctx
-        commitDryImage()
-        if !whiteboard { renderSharp() }
+        Perf.measure("render: dry image") { commitDryImage() }
+        sharpTicket += 1
+        guard !whiteboard else { return }
+        if sharpAfterFrame {
+            let ticket = sharpTicket
+            FrameClock.shared.afterNextFrame { [weak self] in
+                guard let self, self.sharpTicket == ticket else { return }
+                Perf.measure("render: sharp after the frame") { self.renderSharp() }
+            }
+        } else {
+            Perf.measure("render: sharp") { renderSharp() }
+        }
     }
 
     /// Page, template and everything shown in `rect` (page points).
@@ -1990,6 +2050,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         appendSamples(for: touch, event: event)
         let predicted = gesture == .ink ? (event?.predictedTouches(for: touch) ?? []).map { self.sample($0) } : []
         move(predicted: predicted)
+        if gesture == .ink { Perf.inkChanged(touchTime: touch.timestamp) }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -2501,7 +2562,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             } else {
                 CATransaction.begin()
                 CATransaction.setDisableActions(true)
-                commitInk(points)
+                Perf.measure("pen-up: commit ink") { commitInk(points) }
                 // Cleared in the same transaction as the dry image update, so the
                 // stroke never blinks.
                 wetLayer.path = nil

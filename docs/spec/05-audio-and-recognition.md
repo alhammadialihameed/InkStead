@@ -40,7 +40,12 @@ Reference apps: Notability (audio synced to the pen, chat with notes, math and g
 | [AUD-19](#aud-19-graphs) | Graphs | M5 |
 | [AUD-20](#aud-20-privacy-consent-and-ai-log) | Privacy, consent and AI log | M5 |
 | [AUD-21](#aud-21-live-math-on-the-page) | Live math on the page | M10 |
-| [Decisions](#decisions) | Q-AUD-1 to Q-AUD-12 | |
+| [AUD-22](#aud-22-turning-ai-features-on-and-off) | Turning AI features on and off | M12 |
+| [AUD-23](#aud-23-note-views) | Note views | M12 |
+| [AUD-24](#aud-24-ask-about-a-selection) | Ask about a selection | M12 |
+| [AUD-25](#aud-25-ask-during-a-recording) | Ask during a recording | M12 |
+| [AUD-26](#aud-26-listen-to-a-note) | Listen to a note | M12 |
+| [Decisions](#decisions) | Q-AUD-1 to Q-AUD-15 | |
 
 ## Shared building blocks
 
@@ -807,7 +812,7 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
    - **System model** (optional, where available): the on-device model the operating system provides.
    - **Own API key**: any provider, through an OpenAI-compatible adapter (base URL, model name, key) or a custom adapter.
    - **Own server**: an OpenAI-compatible endpoint on your own network, for example the llama.cpp server on your computer. No key needed.
-   - **Off**: all AI features hidden.
+   - **Off**: all AI features hidden (the same as turning AI features off, AUD-22).
 2. Local model: the app shows a short catalog from the signed model manifest (as in AUD-09). To get into the catalog, a model needs an open license that allows commercial use (preferably Apache-2.0 or MIT), good results in NL, EN and AR on the Inkstead test set, and Q4_K_M quantization or better.
 
 | Class | Parameters | Size (Q4_K_M, approx.) | RAM | Offered from |
@@ -823,7 +828,7 @@ NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:1
 6. Answers stream in word by word. "Stop" cancels.
 
 **Settings:**
-- Engine: **Local model** if the device has enough memory, otherwise **Off** with an explanation.
+- Engine: **Off** until AI features are turned on (AUD-22); then **Local model** if the device has enough memory, otherwise **Off** with an explanation.
 - Local model: **the catalog default for this device**.
 - Local context length: **8,192 tokens** (2,048 to 32,768, capped by memory).
 - Temperature: **0.3** for summaries and questions.
@@ -1158,6 +1163,166 @@ How it runs: the core draws the lassoed strokes black on white (the same picture
 
 ---
 
+### AUD-22 Turning AI features on and off
+
+**Goal:** one clear switch for everything that uses a language model, and a switch per feature, so the person decides what Inkstead does with their notes.
+**Milestone:** M12
+
+**Behavior**
+1. "Settings › Audio and AI" starts with one switch: **AI features**. Below it, when it is on: the engine (AUD-15) and a switch per feature:
+   - Summaries (AUD-16)
+   - Ask about your notes (AUD-17)
+   - Note views (AUD-23)
+   - Ask about a selection (AUD-24)
+   - Ask during a recording (AUD-25)
+   - Listen to a note, conversation style (AUD-26)
+   - Cards and quiz questions from a note (LRN-16, LRN-08)
+   - Writing Tools in text (iPad and iPhone only, ORG-20)
+2. Off means gone, not grayed out: menus, buttons, tabs and tips of those features are hidden everywhere. Recognition (handwriting, OCR, transcription, maths) is not an AI feature here and keeps working.
+3. Turning AI features on for the first time opens a short sheet: what the features do, that the local model runs on this device and sends nothing, the model's size, and "Download model" or "Use my own server or key". Until a model or connection is ready, the switches show "Waiting for a model".
+4. Turning it off offers "Also remove the downloaded models (2.1 GB)".
+5. A note's More menu and the library show one quiet card "Turn on AI features" until the person turns them on or closes the card.
+
+**Settings:**
+- AI features: **off**. Synced (follows you); each device downloads its own model.
+- Each feature: **on** once AI features are on. Synced.
+- Managed devices: a managed setting can turn AI features off and hide the switch (AUD-20 step 8).
+
+**Edge cases:**
+- Turned off while an answer is being written: the answer stops and is kept as "interrupted".
+- Turned off on one device while another is generating a note view: that device finishes the view it started and then stops.
+- Saved note views and chats stay in the library when AI is off; they are plain Markdown.
+- A device too small for any local model: turning AI on leads straight to "Use my own server or key".
+
+**Data:** synced settings `ai.enabled` and `ai.feature.<name>` (summaries, ask, noteViews, askSelection, askRecording, listen, generateCards, writingTools) in the `settings` document (SYN-10). AUD-15's engine default becomes **Off until AI features are turned on, then Local model if the device has enough memory**.
+
+**Platform notes**
+- iPad: when AI features are off, text views set `writingToolsBehavior = .none`.
+- Android and HarmonyOS: no system feature to hide beyond Inkstead's own.
+
+**Done when:**
+- With AI features off, a UI test walks every screen and finds no AI entry point, and a network monitor sees nothing but sync.
+- Turning each feature switch off hides exactly that feature on all three platforms.
+
+---
+
+### AUD-23 Note views
+
+**Goal:** one note, seen the way you need it right now: the key points, the action items, a Cornell sheet, a mind map, questions to review. Kept up to date from everything in the note, and clearly separate from what you wrote yourself.
+**Milestone:** M12
+
+**Behavior**
+1. A note, notebook or recording gets a "Views" button in its title bar. It shows tabs: "Notes" (what you wrote, always first) and one tab per view.
+2. "Add view" lists the built-in views: Overview, Key points, Action items, Cornell sheet, Outline, Timeline, Glossary, Questions to review, Mind map (as a Mermaid mind map, MD-14), Compare (a table), Pros and cons, Study guide. Plus the person's own views.
+3. A view reads every source of the note: typed text, recognized handwriting (AUD-12), OCR of pictures and PDF pages (AUD-13), transcripts (AUD-08) and saved web pages (DOC-16). Each sentence has a small number that jumps to its source, as in AUD-16.
+4. When the note changes, open views show "Out of date · Update". With "Keep views up to date" on, they update by themselves when the note has been quiet for a minute (only while charging for notes over 20,000 words).
+5. A view is read-only. "Copy to notes" puts it, or a selected part, into the note as a callout, so nothing the model wrote mixes silently with what the person wrote.
+6. Own views: "New view" asks for a name and an instruction ("List every formula with what each letter means"). It is saved as a small Markdown template and can be shared like any note.
+7. Action items in a view can become tasks (LRN-02) with one tap.
+
+**Settings:** "Keep views up to date": **on**. Default views for new notes: **none**. Synced.
+
+**Edge cases:**
+- Notes tagged `#private` or in excluded folders (AUD-20): views use only the local model, never an external engine.
+- Encrypted notes (SYN-23): views are stored encrypted with the note, and only made while it is unlocked.
+- A note too long for the context: built in chunks as in AUD-16 step 4.
+- Different languages in one note: the view uses the language of most of the note, and can be switched.
+- Two devices update the same view at once: the later one wins; views are not merged.
+
+**Data:**
+- Each view is a Markdown file in a folder next to the note, `<Note>.views/<View name>.md`, with properties `view`, `made` (date), `from` (the note's version) and `engine`. The library list hides `.views` folders, like `.pdf.ink`; other apps (Obsidian) see plain Markdown.
+- Own view templates in `.inkstead/ai/views/<name>.md` (front matter `instruction:`), synced.
+
+**Platform notes**
+- All three: the core gathers the sources, builds the prompt, keeps the source numbers and writes the file; the apps show tabs.
+
+**Done when:**
+- Each built-in view gives a usable result on the 30-note test set (reviewed by hand) with the standard local model.
+- Every number in a view opens the right place in the note.
+- A view never changes the note's own file (automated check).
+
+---
+
+### AUD-24 Ask about a selection
+
+**Goal:** circle part of a page and ask about it: "explain this graph", "check my working", "what does this word mean".
+**Milestone:** M12
+
+**Behavior**
+1. The lasso menu (PEN-13) and the text selection menu get "Ask". It opens a small card next to the selection with a question field and three suggestions (Explain, Check, Summarize).
+2. The selection goes along as recognized text and maths (AUD-12, AUD-18). For engines that accept pictures, the picture of the selection goes too; the local model gets text only and says so.
+3. The answer streams into the card. "Continue in Ask" opens the full chat (AUD-17) with the selection as its starting point. "Put on page" places the answer as a sticky note (PAG-26) next to the selection.
+
+**Settings:** none beyond AUD-22.
+
+**Edge cases:**
+- Nothing recognizable in the selection (a drawing, with a local model): the card says it can only read text here and suggests a picture-capable engine.
+- External engine: the AUD-20 consent sheet shows the picture and text that will be sent.
+
+**Data:** nothing stored, unless the chat is saved (AUD-17 step 8) or the answer is put on the page.
+
+**Platform notes**
+- All three: the core makes the selection's text and picture; the card is native.
+
+**Done when:**
+- From lasso to first word of the answer within 4 seconds with the local model on the iPad (A16).
+
+---
+
+### AUD-25 Ask during a recording
+
+**Goal:** stay with the lecture or meeting and still ask "what did she just say about the deadline?".
+**Milestone:** M12
+
+**Behavior**
+1. While recording with the live transcript on (AUD-08), the recording bar shows "Ask".
+2. Questions are answered from the transcript so far and the note itself. Each answer says the time it refers to; a tap plays the recording from there.
+3. Answers are kept in a side panel for the recording, and can be copied into the note.
+
+**Settings:** none beyond AUD-22. Needs the live transcript.
+
+**Edge cases:**
+- Live transcript off: "Ask" offers to turn it on.
+- Low battery: the live transcript pauses (AUD-08), and so does Ask.
+
+**Data:** the questions and answers are saved with the recording's transcript as a section "Questions" in the transcript file (AUD-11).
+
+**Platform notes**
+- All three: same core path as AUD-17 with the transcript as source.
+
+**Done when:**
+- An answer about something said 30 seconds ago cites a time within 10 seconds of it, in the 10 test recordings.
+
+---
+
+### AUD-26 Listen to a note
+
+**Goal:** go over your notes while walking or commuting.
+**Milestone:** M12
+
+**Behavior**
+1. A note, a view or a summary has "Listen". It reads the text aloud with the device's own voices, with the player from AUD-05 (speed, skip, sleep timer).
+2. With AI features on, "Listen as a conversation" first writes a short dialogue between two people about the note, then reads it with two voices.
+3. "Save as recording" keeps the spoken version as an M4A in the note's recordings.
+
+**Settings:** voice and speed per language: **the system default**. Device setting.
+
+**Edge cases:**
+- No voice installed for the note's language: the app says so and links to the system's voice settings.
+- Maths is read as words ("x squared"), from the LaTeX the recognizer made.
+
+**Data:** a saved recording is a normal recording (AUD-06) with `spoken: true`.
+
+**Platform notes**
+- iPad: `AVSpeechSynthesizer`, written to a file with `write(_:toBufferCallback:)`.
+- Android: `TextToSpeech`, saved with `synthesizeToFile`.
+- HarmonyOS: Core Speech Kit `textToSpeech`.
+
+**Done when:**
+- Listen starts within 1 second for a 2,000-word note, on all three platforms, offline.
+
+---
+
 ## Decisions
 
 **Q-AUD-1 Which audio format do we store: AAC in M4A or Opus?**
@@ -1204,3 +1369,12 @@ Decision: after 1.0. In 1.0, export M4A plus transcript, and share the notebook 
 **Q-AUD-12 Live math per page or per notebook?**
 Per page keeps every page on its own and is easy to explain. Per notebook lets a variable from page 1 be used on page 5.
 Decision: variables count per page in 1.0; the switch can be turned on for a whole notebook, but each page still has its own variables. Settled in the design round for M10 (flow 12, November 2026); a shared "constants" page can come after 1.0.
+
+**Q-AUD-13 Are AI features on or off by default?**
+Decision: off, with one switch for all of them and one per feature (AUD-22). Inkstead promises that notes stay on the device; a model running over them should be something the person chose, even when it is local. Recognition (handwriting, OCR, transcription) is not part of the switch.
+
+**Q-AUD-14 Can Ask search the web?**
+Decision: not in 1.0. It would send questions to a search provider, and answers would stop being "from your notes". A web page can be saved as a note (DOC-16) and then asked about.
+
+**Q-AUD-15 Where do note views live?**
+Decision: as Markdown files in `<Note>.views/` next to the note (AUD-23). They stay readable without Inkstead, sync like notes, and never change what the person wrote.

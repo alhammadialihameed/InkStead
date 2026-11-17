@@ -422,7 +422,13 @@ fun NotebookEditorScreen(
         if (cards != null && org.inkstead.app.study.CardPicking.take(controller.notebookPath)) pickCards(true)
     }
 
-    BackHandler {
+    // Back first closes what is open over the page; with nothing open it leaves the notebook,
+    // and a swipe shows the predictive back preview on the way (P7; M3 Gestures, Predictive back).
+    val backCloses = audio?.menu != null ||
+        (audio != null && (audio.optionsOpen || audio.listOpen || audio.recCardOpen)) ||
+        cv?.state?.editing != null || cv?.dialog == CanvasDialog.InkBlockScratch || reading || focused ||
+        cv?.shapePanel == true || penBoxOpen || state.selection != null || findOpen || infoOpen || panelOpen
+    BackHandler(enabled = backCloses) {
         when {
             audio?.menu != null -> audio.menu = null
             audio != null && (audio.optionsOpen || audio.listOpen || audio.recCardOpen) -> {
@@ -440,7 +446,23 @@ fun NotebookEditorScreen(
             findOpen -> { findOpen = false; find.close(); surface?.refresh() }
             infoOpen -> infoOpen = false
             panelOpen -> panelOpen = false
-            else -> exit.close()
+        }
+    }
+    val backPreview = LocalBackPreview.current
+    androidx.activity.compose.PredictiveBackHandler(enabled = !backCloses) { events ->
+        exit.startPreview()
+        backPreview?.exit = exit
+        try {
+            events.collect { event ->
+                exit.progress = event.progress
+                exit.fromLeft = event.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT
+            }
+            // The shrunken page stays while the notebook closes; the app lets go of it then.
+            exit.close()
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            exit.cancelPreview()
+            if (backPreview?.exit === exit) backPreview.exit = null
+            throw e
         }
     }
 
@@ -749,7 +771,8 @@ fun NotebookEditorScreen(
                     Box(Modifier.weight(1f).fillMaxHeight().notebookDropTarget(cv) { show(context.getString(R.string.ws_drop_failed)) }) {
                         AndroidView(
                             factory = { ctx ->
-                                InkSurfaceView(ctx, penSettings).apply {
+                                // In the system's overscroll stretch at the notebook's ends (M3 Gestures, Scroll and pan).
+                                StretchFrame(ctx, InkSurfaceView(ctx, penSettings)).also { frame -> frame.ink.apply {
                                     bind(controller)
                                     // The pages around the open one, below it or beside it (PAG-09).
                                     flowPictureSource = FlowPictures({ id -> controller.pageSvg(id) }) { refreshFlowPictures() }
@@ -806,14 +829,16 @@ fun NotebookEditorScreen(
                                     onTap = { x, y -> liveMathTap(liveUi, x, y) || fingerTap?.invoke(x, y) == true }
                                     val penTap = onPenTap
                                     if (penTap != null) onPenTap = { x, y -> liveMathTap(liveUi, x, y) || penTap(x, y) }
-                                }
+                                } }
                             },
-                            update = { view ->
+                            update = { frame ->
+                                val view = frame.ink
                                 view.bind(controller)
                                 view.setColors(canvasColors)
                                 view.presence = penPresence
                             },
-                            onRelease = { view ->
+                            onRelease = { frame ->
+                                val view = frame.ink
                                 view.presence = null
                                 view.flowPictureSource?.shutdown()
                                 view.flowPictureSource = null
@@ -1068,6 +1093,7 @@ fun NotebookEditorScreen(
                                 onColor = { controller.setColor(it) },
                                 onOpenPenBox = { penBoxOpen = !penBoxOpen },
                                 onToolPlaced = { tool, x -> toolCentres[tool] = x },
+                                fingerDrawing = fingerDraws to toggleFingerDrawing,
                             )
                         }
                         // Flow 11: the first new notebook says where to write, until its first stroke.

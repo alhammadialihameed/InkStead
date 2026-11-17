@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+import XCTest
+
+/// The performance baseline against the budgets in `docs/perf/budgets.md`,
+/// on the performance notebook (`-demo.perf`: 50 pages of handwriting, made
+/// by the core). Each test repeats a scripted gesture and reports XCTest's
+/// metrics: the app's own signpost intervals (open notebook, back, go to
+/// page), and UIKit's scrolling signposts, which give the hitch time ratio.
+/// The frame counter (`-perf.frames`) logs hitches and the ink latency
+/// under the `perf` log category while the tests run.
+///
+/// Simulator numbers are a baseline to compare against, not device
+/// numbers: the simulator renders on the Mac's GPU and has no Apple Pencil.
+/// Run on a device for the budgets themselves (docs/perf/measuring.md).
+final class PerfUITests: XCTestCase {
+    private static let subsystem = "org.inkstead.app"
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
+    private func interval(_ name: String) -> XCTOSSignpostMetric {
+        XCTOSSignpostMetric(subsystem: Self.subsystem, category: "PointsOfInterest", name: name)
+    }
+
+    private var options: XCTMeasureOptions {
+        let options = XCTMeasureOptions()
+        options.iterationCount = 5
+        options.invocationOptions = [.manuallyStop]
+        return options
+    }
+
+    /// Scrolling down through the notebook and back up, with one finger.
+    @MainActor
+    func testScrollingTheNotebook() throws {
+        let (app, canvas) = try openPerfNotebook()
+        let top = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))
+        let bottom = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+        measure(metrics: [XCTOSSignpostMetric.scrollingAndDecelerationMetric], options: options) {
+            for _ in 0..<4 { bottom.press(forDuration: 0.02, thenDragTo: top) }
+            for _ in 0..<4 { top.press(forDuration: 0.02, thenDragTo: bottom) }
+            stopMeasuring()
+        }
+        XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "scrolling changed a page")
+    }
+
+    /// Pinch zoom in and out on a full page.
+    @MainActor
+    func testZoomingAPage() throws {
+        let (app, canvas) = try openPerfNotebook()
+        measure(metrics: [XCTOSSignpostMetric.scrollingAndDecelerationMetric], options: options) {
+            canvas.pinch(withScale: 2.5, velocity: 2)
+            canvas.pinch(withScale: 0.4, velocity: -2)
+            stopMeasuring()
+        }
+        XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "zooming changed a page")
+    }
+
+    /// Opening the notebook, then Back to the library.
+    @MainActor
+    func testOpeningTheNotebookAndGoingBack() throws {
+        let (app, _) = try openPerfNotebook()
+        let back = app.buttons["editor.back"].firstMatch
+        measure(metrics: [interval("open notebook"), interval("back"), XCTClockMetric()], options: options) {
+            back.tap()
+            let notebook = perfNotebook(in: app)
+            XCTAssertTrue(notebook.waitForExistence(timeout: 10), "Back did not reach the library")
+            notebook.tap()
+            XCTAssertTrue(back.waitForExistence(timeout: 10), "the notebook did not open again")
+            stopMeasuring()
+        }
+    }
+
+    /// Going to a page far away from the page panel's thumbnails is the
+    /// "open a page" budget; the page number field is the shortest path.
+    @MainActor
+    func testGoingToAnotherPage() throws {
+        let (app, canvas) = try openPerfNotebook()
+        let number = app.staticTexts["editor.pageNumber"].firstMatch
+        let top = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+        let bottom = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
+        measure(metrics: [interval("go to page")], options: options) {
+            // A long flick lands on another page, which becomes the page
+            // being edited: the same path as opening a page.
+            let before = number.label
+            bottom.press(forDuration: 0.02, thenDragTo: top, withVelocity: 3000, thenHoldForDuration: 0)
+            _ = waitFor { number.label != before }
+            stopMeasuring()
+        }
+    }
+
+    /// Writing lines of ink with a finger (the simulator has no Apple
+    /// Pencil): the ink latency and hitches go to the `perf` log.
+    @MainActor
+    func testWritingWithAFinger() throws {
+        let (app, canvas) = try openPerfNotebook(fingerDrawing: "always")
+        measure(metrics: [XCTClockMetric()], options: options) {
+            for line in 0..<6 {
+                let y = 0.3 + Double(line) * 0.05
+                let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: y))
+                let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: y + 0.01))
+                start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 400, thenHoldForDuration: 0)
+            }
+            stopMeasuring()
+        }
+        XCTAssertTrue(app.buttons["editor.undo"].firstMatch.isEnabled, "the finger wrote nothing")
+    }
+
+    // MARK: Helpers
+
+    private func perfNotebook(in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Performance notebook")).firstMatch
+    }
+
+    @MainActor
+    private func openPerfNotebook(fingerDrawing: String = "never") throws -> (XCUIApplication, XCUIElement) {
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launchArguments += ["-pen.fingerDrawing", fingerDrawing, "-demo.perf", "-perf.frames"]
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        let notebook = perfNotebook(in: app)
+        XCTAssertTrue(notebook.waitForExistence(timeout: 60), "no performance notebook in the library")
+        notebook.tap()
+        let canvas = app.otherElements["editor.canvas"].firstMatch
+        XCTAssertTrue(canvas.waitForExistence(timeout: 30), "canvas not shown")
+        return (app, canvas)
+    }
+
+    private func waitFor(_ condition: @escaping () -> Bool) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
+        return XCTWaiter().wait(for: [expectation], timeout: 5) == .completed
+    }
+}

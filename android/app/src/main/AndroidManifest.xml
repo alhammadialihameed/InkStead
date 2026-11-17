@@ -42,6 +42,9 @@
         android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.Inkstead">
+        <!-- A release build made for measuring (-Pinkstead.perfHooks=true) can be profiled from
+             the shell (Perfetto stacks); store builds cannot. -->
+        <profileable android:shell="${shellProfileable}" tools:targetApi="29" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
