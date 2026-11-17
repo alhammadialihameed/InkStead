@@ -23,7 +23,7 @@ built to it in phases; a phase starts only when the gate of the one before holds
 - [ ] **M12 design** (from 16 November, next to Phase 1; drawings only, no builds): flow 14 "Smart notes" and the
   M12 additions to flows 2, 3, 4, 5, 6, 8 and 12, drawn for Apple, Android and HarmonyOS on every device. Gate: the
   owner signs off the drawings. See [M12](#m12-smart-notes-and-canvas-extras).
-- [ ] **Phase 2, every tool works**: one behaviour spec and test per tool (pen, pencil, highlighter, eraser, lasso,
+- [ ] **Phase 2, every tool works**: one behaviour spec ([docs/spec/tools](docs/spec/tools/README.md)) and test per tool (pen, pencil, highlighter, eraser, lasso,
   shapes, ruler, laser, tape, text, table, formula, live math, held finger, the note's menu), then M12's canvas
   tools (sticky notes, video, the new shapes, watercolor, circle to lasso, rotating pages). Gate: green on iPad,
   iPhone and Android, the tool feedback closed with evidence.

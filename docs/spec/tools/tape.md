@@ -1,0 +1,46 @@
+# Masking tape (covers and reveals)
+
+Feature specs: PEN-22 (masking tape), PAG-20 (read mode), LRN (cards from tape, M7).
+Designs: `e2-tape`, `tape`, `tape-peeled`, `tape-made` (tablets); on phones tape is in More tools.
+
+## Behaviour
+
+- **T1 Tape covers.** A strip dragged over writing hides it completely in the tape's color and pattern (8 mm by
+  default, soft yellow, solid); nothing of the content shows through a closed tape.
+- **T2 A tap reveals, a second tap covers.** Tapping a tape makes it see-through (`tape-peeled`); tapping again closes
+  it. This works with the pen and with a finger, and in read mode.
+- **T3 Show or hide all**, for the page or the whole notebook, from the tape menu; 300 tapes in under 100 ms.
+- **T4 Open is personal and temporary.** Whether a tape is open is never saved or synced; on reopening the notebook
+  every tape is closed again.
+- **T5 Straight by default, freehand as an option.** A straight strip goes from start to end; freehand follows the
+  pen.
+- **T6 Remove** with the eraser, or select with the lasso and delete.
+- **T7 Export** shows tape (default, covering the content) or leaves it out.
+
+## Platform guidelines
+
+- **Apple** (HIG *Gestures*): a tap is the standard way to act on an item; the reveal responds at once, within a frame
+  (T2). HIG *Accessibility*: VoiceOver reads a closed tape as "Tape, covered" with a button action to reveal, and never
+  reads the hidden text.
+- **Android** (Material 3; Accessibility): the tape is a clickable element with a state description (covered /
+  revealed) for TalkBack, with a 48 dp touch area even for a thin strip.
+- **HarmonyOS** (HDS): same as Android: a state the screen reader announces, and a touch area that meets the minimum.
+
+## Owner's feedback (#251)
+
+- **#169 Tape covers nothing** (closed, fixed in #227). Phase 0 saw it fixed on the simulator. Evidence for Phase 2:
+  the tests below green on iPad, iPhone and Android, plus screenshots of covered and peeled tape next to `e2-tape` and
+  `tape-peeled`.
+
+## Tests
+
+| Behaviour | Core | Apple | Android | To write in Phase 2 |
+|---|---|---|---|---|
+| T1 covers | | `AppOnlyScreensUITests.testQuickModeAndTape` (makes tape) | | Apple and Android: a pixel under a closed tape has the tape's color, not the ink's (#227 has no such test yet) |
+| T2 tap toggles | | | `CanvasControllerTest.tapeOpensWithATapAndNeverSavesThat` | Apple UI: finger tap and pen tap open and close a tape; also in read mode |
+| T3 show all | | | | core or app: 300 tapes toggle under 100 ms |
+| T4 not saved | | | `CanvasControllerTest.tapeOpensWithATapAndNeverSavesThat` | Apple: reopen closes every tape |
+| T5 straight / freehand | | | | Apple and Android: a straight strip has two points |
+| T6 remove | | | | Apple and Android: the eraser removes tape |
+| T7 export | | | | PDF export with and without tape |
+| Accessibility | | | | Apple: VoiceOver label and action; Android: state description |
