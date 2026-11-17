@@ -222,6 +222,9 @@ struct SettingsView: View {
 /// proves the binding works.
 struct AboutView: View {
     var title: String = L10n.tr("About")
+    /// Absent in previews.
+    @Environment(LibraryStore.self) private var store: LibraryStore?
+    @State private var addedPerfNotebook = false
 
     var body: some View {
         List {
@@ -241,6 +244,29 @@ struct AboutView: View {
                 }
                 .accessibilityIdentifier("about.licenses")
                 .settingsRow("about.licenses")
+            }
+            if AppInfo.isTestBuild {
+                // TestFlight and debug builds only: what the owner's iPad check needs (docs/perf/ipad-check.md).
+                Section {
+                    Button {
+                        store?.addPerfNotebook()
+                        addedPerfNotebook = true
+                    } label: {
+                        HStack {
+                            Text("Add the performance notebook")
+                            Spacer()
+                            if addedPerfNotebook {
+                                Image(systemName: "checkmark").foregroundStyle(.inkMuted)
+                            }
+                        }
+                    }
+                    .disabled(store == nil || addedPerfNotebook)
+                    .accessibilityIdentifier("about.perfNotebook")
+                } header: {
+                    Text("For testers")
+                } footer: {
+                    Text("50 pages of handwriting, the same on every device, for checking scrolling, zooming and writing.")
+                }
             }
             Section {
                 Text("Inkstead is free software, licensed under the GNU General Public License, version 3 or later.")
@@ -264,6 +290,15 @@ struct AboutView: View {
 }
 
 enum AppInfo {
+    /// A TestFlight or debug build, not the App Store's: testers' tools show.
+    static var isTestBuild: Bool {
+        #if DEBUG
+        return true
+        #else
+        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        #endif
+    }
+
     /// "0.1.0 (1)", from the bundle's version and build number.
     static var version: String {
         let info = Bundle.main.infoDictionary ?? [:]
