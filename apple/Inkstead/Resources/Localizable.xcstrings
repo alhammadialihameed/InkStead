@@ -31759,6 +31759,75 @@
           }
         }
       }
+    },
+    "Add the performance notebook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add the performance notebook"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prestatienotitieboek toevoegen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة دفتر الأداء"
+          }
+        }
+      }
+    },
+    "For testers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For testers"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voor testers"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "للمختبرين"
+          }
+        }
+      }
+    },
+    "50 pages of handwriting, the same on every device, for checking scrolling, zooming and writing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "50 pages of handwriting, the same on every device, for checking scrolling, zooming and writing."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "50 pagina's handschrift, op elk toestel hetzelfde, om scrollen, zoomen en schrijven te controleren."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "50 صفحة من الكتابة اليدوية، متطابقة على كل جهاز، لفحص التمرير والتكبير والكتابة."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

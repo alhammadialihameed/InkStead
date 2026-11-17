@@ -11,7 +11,8 @@ Each step names the issue it closes or reopens.
 Either of these, on the iPad Air 11 (M2) or newer:
 
 - **TestFlight**: a build from `apple/scripts/archive-release.sh <build> --upload` (the owner's account and signing).
-  It has the owner's own notebooks; the performance notebook is not in a store build.
+  It has the owner's own notebooks; Settings › About › For testers › Add the performance notebook adds the 50 pages of
+  handwriting (TestFlight and debug builds only, never the App Store's).
 - **Xcode, on a cable**: the `Inkstead` scheme in the Release configuration, with the launch arguments
   `-demo.perf -perf.frames`. It adds the performance notebook (50 pages of handwriting) and logs frames and hitches
   under the `perf` category, which Console.app shows for the iPad.

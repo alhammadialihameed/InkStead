@@ -325,6 +325,14 @@ final class LibraryStore {
         revision += 1
     }
 
+    /// TestFlight and debug builds: adds the performance notebook, 50 pages of
+    /// handwriting, for the check on a real iPad (docs/perf/ipad-check.md).
+    func addPerfNotebook() {
+        guard let backend else { return }
+        DemoContent.seedPerfNotebook(backend)
+        revision += 1
+    }
+
     /// Takes over a library opened elsewhere (joined or recovered), or
     /// reopens the folder when `backend` is nil.
     func adopt(_ backend: LibraryBackend?) {
