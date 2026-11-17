@@ -4,6 +4,7 @@ import { fileIo } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
   Affine,
+  DeletedPage,
   InkLibrary,
   InkNotebook,
   InkPage,
@@ -42,6 +43,8 @@ function describe(e: Error): string {
 export class EditorController implements InkHost, QueueEditor {
   notebook: InkNotebook | undefined = undefined;
   pages: PageSummary[] = [];
+  /** Deleted pages, kept 30 days (PAG-08); the newest first. */
+  deletedPages: DeletedPage[] = [];
   pageIndex: number = 0;
   page: InkPage | undefined = undefined;
   strokes: StrokeView[] = [];
@@ -101,6 +104,11 @@ export class EditorController implements InkHost, QueueEditor {
       if (this.pages.length === 0) {
         this.notebook.addPage(0, 'lined');
         this.pages = this.notebook.pages();
+      }
+      try {
+        this.deletedPages = this.notebook.deletedPages();
+      } catch (e) {
+        this.deletedPages = [];
       }
       this.papers = readPapers(this.notebook);
       this.direction = readDirection(this.notebook);
@@ -214,6 +222,23 @@ export class EditorController implements InkHost, QueueEditor {
     } else {
       this.pageIndex = this.indexOfPage(currentId, this.pageIndex);
       this.onStateChanged();
+    }
+  }
+
+  /** Puts a deleted page back in its old place and opens it (PAG-08). */
+  restorePage(pageId: string): void {
+    const book = this.notebook;
+    if (book === undefined) {
+      return;
+    }
+    this.saveNow();
+    try {
+      const back = book.restorePage(pageId);
+      this.reloadPages();
+      this.page = undefined;
+      this.openPageAt(this.indexOfPage(back.id, back.index));
+    } catch (e) {
+      this.fail('restore page', e as Error);
     }
   }
 
@@ -623,6 +648,11 @@ export class EditorController implements InkHost, QueueEditor {
   private reloadPages(): void {
     if (this.notebook !== undefined) {
       this.pages = this.notebook.pages();
+      try {
+        this.deletedPages = this.notebook.deletedPages();
+      } catch (e) {
+        this.deletedPages = [];
+      }
       try {
         this.papers = readPapers(this.notebook);
         this.direction = readDirection(this.notebook);

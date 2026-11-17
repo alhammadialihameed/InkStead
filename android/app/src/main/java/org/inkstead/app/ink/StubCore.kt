@@ -480,12 +480,52 @@ internal class StubNotebook(override val id: String, title: String) : InkNoteboo
         return copy.summary(index)
     }
 
+    /** Deleted pages, newest first, with their old place (PAG-08). */
+    private val deleted = ArrayList<Triple<StubPage, Int, Long>>()
+
+    /** The empty page that replaced the deleted last page: (deleted, empty). */
+    private var replacedLast: Pair<String, String>? = null
+
     @Synchronized
     override fun deletePage(pageId: String) {
-        pages.remove(find(pageId))
+        val page = find(pageId)
+        val index = pages.indexOf(page)
+        pages.remove(page)
+        deleted.add(0, Triple(page, index, System.currentTimeMillis()))
         // A notebook always has at least one page (PAG-08).
-        if (pages.isEmpty()) pages += StubPage(StubCore.newId("p"), "lined")
+        if (pages.isEmpty()) {
+            val empty = StubPage(StubCore.newId("p"), "lined")
+            pages += empty
+            replacedLast = pageId to empty.id
+        }
         touch()
+    }
+
+    @Synchronized
+    override fun deletedPages(): List<DeletedPage> {
+        val now = System.currentTimeMillis()
+        val day = 86_400_000L
+        return deleted.map { (page, index, at) ->
+            val left = (at + 30 * day - now).coerceAtLeast(0)
+            DeletedPage(page.summary(index.coerceAtMost(pages.size)), at, ((left + day - 1) / day).toInt())
+        }
+    }
+
+    @Synchronized
+    override fun restorePage(pageId: String): PageSummary {
+        val entry = deleted.firstOrNull { it.first.id == pageId } ?: throw NoSuchElementException("No deleted page $pageId")
+        deleted.remove(entry)
+        val only = pages.singleOrNull()
+        if (replacedLast?.first == pageId && only != null && only.id == replacedLast?.second &&
+            only.strokes.isEmpty() && only.objects.isEmpty()
+        ) {
+            pages.clear()
+        }
+        replacedLast = null
+        val index = entry.second.coerceAtMost(pages.size)
+        pages.add(index, entry.first)
+        touch()
+        return entry.first.summary(index)
     }
 
     @Synchronized
@@ -504,7 +544,9 @@ internal class StubNotebook(override val id: String, title: String) : InkNoteboo
     override fun openPage(pageId: String): InkPageHandle = find(pageId).also { it.notebook = this }
 
     @Synchronized
-    override fun pageSvg(pageId: String): String = find(pageId).svg()
+    override fun pageSvg(pageId: String): String =
+        // Deleted pages have a thumbnail too (PAG-08).
+        (deleted.firstOrNull { it.first.id == pageId }?.first ?: find(pageId)).svg()
 
     @Synchronized
     fun indexOf(page: StubPage): Int = pages.indexOf(page)

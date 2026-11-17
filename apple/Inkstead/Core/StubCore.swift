@@ -154,6 +154,10 @@ final class StubNotebookBackend: NotebookBackend {
     let id: String
     let title: String
     var order: [StubPageStore] = []
+    /// Deleted pages, newest first, with their old place (PAG-08).
+    var deleted: [StubDeletedPage] = []
+    /// The empty page that replaced the deleted last page, as (deleted, empty).
+    var replacedLast: (String, String)?
     /// M4: the notebook's layers, outline and settings (StubCanvas.swift).
     var canvas = StubNotebookCanvas()
     /// Paper for new pages, direction and headings (StubPaper.swift).
@@ -199,11 +203,40 @@ final class StubNotebookBackend: NotebookBackend {
         try locked {
             guard let index = order.firstIndex(where: { $0.id == id }) else { throw StubError.notFound(id) }
             let template = order[index].template
-            order.remove(at: index)
+            deleted.insert(StubDeletedPage(store: order.remove(at: index), index: index,
+                                           deletedMs: Int64(Date().timeIntervalSince1970 * 1000)), at: 0)
             // A notebook always keeps at least one page (PAG-08).
             if order.isEmpty {
-                order.append(StubPageStore(template: template))
+                let empty = StubPageStore(template: template)
+                order.append(empty)
+                replacedLast = (id, empty.id)
             }
+        }
+    }
+
+    func deletedPages() -> [InkDeletedPage] {
+        locked {
+            let now = Int64(Date().timeIntervalSince1970 * 1000)
+            return deleted.map {
+                let left = max(0, $0.deletedMs + 30 * 86_400_000 - now)
+                return InkDeletedPage(page: $0.store.info(index: min($0.index, order.count)), deletedMs: $0.deletedMs,
+                                      daysLeft: Int((left + 86_400_000 - 1) / 86_400_000))
+            }
+        }
+    }
+
+    func restorePage(id: String) throws -> InkPageInfo {
+        try locked {
+            guard let at = deleted.firstIndex(where: { $0.store.id == id }) else { throw StubError.notFound(id) }
+            let page = deleted.remove(at: at)
+            if let (was, empty) = replacedLast, was == id, order.count == 1, order[0].id == empty,
+               order[0].strokes.isEmpty, order[0].objects.isEmpty {
+                order.removeAll()
+            }
+            replacedLast = nil
+            let index = min(page.index, order.count)
+            order.insert(page.store, at: index)
+            return page.store.info(index: index)
         }
     }
 
@@ -226,7 +259,8 @@ final class StubNotebookBackend: NotebookBackend {
     }
 
     func pageSVG(pageID: String) throws -> String {
-        try locked { try store(pageID).svg() }
+        // Deleted pages have a thumbnail too (PAG-08).
+        try locked { try (deleted.first { $0.store.id == pageID }?.store ?? store(pageID)).svg() }
     }
 
     func index(of store: StubPageStore) -> Int {
@@ -240,6 +274,12 @@ final class StubNotebookBackend: NotebookBackend {
 }
 
 /// One page's content: strokes with their raw points, and its undo history.
+struct StubDeletedPage {
+    let store: StubPageStore
+    let index: Int
+    let deletedMs: Int64
+}
+
 final class StubPageStore {
     struct Stroke {
         var id: String

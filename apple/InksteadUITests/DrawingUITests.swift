@@ -107,16 +107,73 @@ final class DrawingUITests: XCTestCase {
         let added = XCTNSPredicateExpectation(predicate: expected, object: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [added], timeout: 5), .completed, "page was not added")
 
+        // Delete page asks nothing; the toast offers Undo, which brings the page back (#274, e2-toast).
+        func deleteThePage() {
+            more.tap()
+            let delete = app.buttons["editor.deletePage"].firstMatch
+            XCTAssertTrue(delete.waitForExistence(timeout: 5), "Delete page not in the menu")
+            delete.tap()
+            let removed = NSPredicate { _, _ in self.pageCount(pageNumber.label) == countBefore }
+            XCTAssertEqual(
+                XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: removed, object: nil)], timeout: 5),
+                .completed, "the added page was not deleted"
+            )
+        }
+        deleteThePage()
+        let undo = app.buttons["editor.toast.action"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 3), "the toast has no Undo")
+        XCTAssertEqual(undo.label, "Undo")
+        undo.tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in self.pageCount(pageNumber.label) == countBefore + 1 }, object: nil)], timeout: 5),
+            .completed, "Undo did not bring the page back")
         // Leave the notebook as it was: delete the page the test added.
+        deleteThePage()
+    }
+
+    /// PAG-08: a deleted page waits under Deleted pages at the end of the
+    /// Pages panel, and Restore puts it back in its place (#274).
+    @MainActor
+    func testDeletedPagesRestoreAPage() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("the Pages panel is on iPad") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
+        notebook.tap()
+        let pageNumber = app.staticTexts["editor.pageNumber"].firstMatch
+        XCTAssertTrue(pageNumber.waitForExistence(timeout: 10))
+        let count = pageCount(pageNumber.label)
+        XCTAssertGreaterThan(count, 1, "the sample needs two pages")
+
+        let more = app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch
         more.tap()
         let delete = app.buttons["editor.deletePage"].firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: 5), "Delete page not in the menu")
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
         delete.tap()
-        let removed = NSPredicate { _, _ in self.pageCount(pageNumber.label) == countBefore }
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: removed, object: nil)], timeout: 5),
-            .completed, "the added page was not deleted again"
-        )
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in self.pageCount(pageNumber.label) == count - 1 }, object: nil)], timeout: 5),
+            .completed, "the page was not deleted")
+
+        if !app.buttons["pages.page.1"].firstMatch.exists { app.buttons["editor.pages"].firstMatch.tap() }
+        let row = app.buttons["pages.deleted"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no Deleted pages in the Pages panel")
+        XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+        row.tap()
+        let restore = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pages.deleted.restore.'")).firstMatch
+        XCTAssertTrue(restore.waitForExistence(timeout: 5), "no Restore in Deleted pages")
+        XCTAssertTrue(app.staticTexts["30 days left"].firstMatch.exists, "the days left are missing")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "deleted-pages"
+        shot.lifetime = .keepAlways
+        add(shot)
+        restore.tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in self.pageCount(pageNumber.label) == count }, object: nil)], timeout: 5),
+            .completed, "Restore did not bring the page back")
+        XCTAssertFalse(row.waitForExistence(timeout: 2), "Deleted pages is still shown with nothing in it")
     }
 
     /// Flow 2: Notebook info in the title bar, and the pen box with its

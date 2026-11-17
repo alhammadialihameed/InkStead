@@ -262,6 +262,12 @@ interface InkNotebookHandle {
 
     fun deletePage(pageId: String)
 
+    /** The pages in Deleted pages, the most recently deleted first (PAG-08). */
+    fun deletedPages(): List<DeletedPage> = emptyList()
+
+    /** Puts a deleted page back in its old place (PAG-08). */
+    fun restorePage(pageId: String): PageSummary = throw UnsupportedOperationException("No deleted pages here")
+
     fun setTemplate(pageId: String, template: String)
 
     fun setBookmark(pageId: String, bookmarked: Boolean)

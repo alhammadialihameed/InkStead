@@ -871,7 +871,11 @@ impl Library {
         if let Some(book) = self.open_notebook_if_live(id) {
             return Ok(book);
         }
-        let book = Arc::new(Mutex::new(self.open_notebook(id)?));
+        let notebook = self.open_notebook(id)?;
+        // Deleted pages older than 30 days go for good (PAG-08). A failure
+        // leaves them for the next time.
+        let _ = notebook.purge_deleted_pages(crate::DELETED_PAGE_DAYS);
+        let book = Arc::new(Mutex::new(notebook));
         lock(&self.notebooks).insert(id.clone(), Arc::downgrade(&book));
         Ok(book)
     }

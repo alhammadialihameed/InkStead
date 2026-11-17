@@ -160,5 +160,39 @@ export default function paperTest() {
       controller.refreshHeadings();
       expect(controller.headings.length).assertEqual(0);
     });
+
+    // #274, PAG-08: a deleted page waits in Deleted pages and comes back in its old place.
+    it('deletedPagesComeBackInTheirPlace', 0, () => {
+      const library = new StubLibrary();
+      const controller = new EditorController(library, '/data/storage/el2/base/cache');
+      expect(controller.open(library.createNotebook('Lab').id)).assertTrue();
+      controller.addPageWith(1, paper('grid', 'A4', 'portrait', 'cream'), true);
+      controller.addPageWith(2, paper('dotted', 'A4', 'portrait', 'cream'), true);
+      const middle = controller.pages[1].id;
+      controller.deletePage(middle);
+      expect(controller.pages.length).assertEqual(2);
+      expect(controller.deletedPages.length).assertEqual(1);
+      expect(controller.deletedPages[0].page.id).assertEqual(middle);
+      expect(controller.deletedPages[0].page.index).assertEqual(1);
+      expect(controller.deletedPages[0].daysLeft).assertEqual(30);
+      controller.restorePage(middle);
+      expect(controller.pages.length).assertEqual(3);
+      expect(controller.pages[1].id).assertEqual(middle);
+      expect(controller.pages[controller.pageIndex].id).assertEqual(middle);
+      expect(controller.deletedPages.length).assertEqual(0);
+    });
+
+    it('restoringTheLastPageDropsItsEmptyStandIn', 0, () => {
+      const library = new StubLibrary();
+      const controller = new EditorController(library, '/data/storage/el2/base/cache');
+      expect(controller.open(library.createNotebook('One').id)).assertTrue();
+      const only = controller.pages[0].id;
+      controller.deletePage(only);
+      expect(controller.pages.length).assertEqual(1);
+      expect(controller.pages[0].id === only).assertFalse();
+      controller.restorePage(only);
+      expect(controller.pages.length).assertEqual(1);
+      expect(controller.pages[0].id).assertEqual(only);
+    });
   });
 }

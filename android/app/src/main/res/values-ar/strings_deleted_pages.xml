@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="deleted_pages">الصفحات المحذوفة</string>
+    <string name="deleted_pages_note">تُحفظ ٣٠ يومًا ثم تُحذف نهائيًا.</string>
+    <string name="restore_page">استعادة الصفحة %1$d</string>
+</resources>

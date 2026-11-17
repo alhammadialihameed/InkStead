@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "deleted_pages",
+      "value": "Deleted pages"
+    },
+    {
+      "name": "deleted_pages_note",
+      "value": "Kept for 30 days, then removed for good."
+    },
+    {
+      "name": "restore_page",
+      "value": "Restore page %d"
+    },
+    {
+      "name": "page_moved_to_deleted",
+      "value": "Page moved to Deleted pages"
+    }
+  ]
+}

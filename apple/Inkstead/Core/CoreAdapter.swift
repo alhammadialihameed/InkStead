@@ -229,6 +229,16 @@ final class CoreNotebookBackend: NotebookBackend {
         try notebook.deletePage(pageId: id)
     }
 
+    func deletedPages() -> [InkDeletedPage] {
+        notebook.deletedPages().map {
+            InkDeletedPage(page: InkPageInfo($0.page), deletedMs: $0.deletedMs, daysLeft: Int($0.daysLeft))
+        }
+    }
+
+    func restorePage(id: String) throws -> InkPageInfo {
+        try InkPageInfo(notebook.restorePage(pageId: id))
+    }
+
     func setTemplate(pageID: String, template: String) throws {
         try notebook.setTemplate(pageId: pageID, template: template)
     }

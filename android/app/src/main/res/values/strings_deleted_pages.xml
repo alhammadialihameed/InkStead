@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Deleted pages (PAG-08, #274): kept 30 days at the end of the page overview. -->
+<resources>
+    <string name="deleted_pages">Deleted pages</string>
+    <string name="deleted_pages_note">Kept for 30 days, then removed for good.</string>
+    <string name="restore_page">Restore page %1$d</string>
+</resources>

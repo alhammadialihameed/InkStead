@@ -76,6 +76,18 @@ class StrokeView(
     override fun toString(): String = "StrokeView($id, $style, $bbox, ${outline.size / 2} vertices)"
 }
 
+/** A page in the notebook's Deleted pages (PAG-08), kept 30 days. */
+data class DeletedPage(
+    /** The page; its index is where it comes back when restored now. */
+    val page: PageSummary,
+    val deletedMs: Long,
+    /** Whole days until it is removed for good; 0 when due. */
+    val daysLeft: Int,
+) {
+    val id: String get() = page.id
+    val number: Int get() = page.index + 1
+}
+
 data class PageSummary(
     val id: String,
     val index: Int,

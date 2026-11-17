@@ -269,6 +269,27 @@ pub struct PageSummary {
     pub planner_date: Option<String>,
 }
 
+/// A page in the notebook's Deleted pages (PAG-08).
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct DeletedPage {
+    /// The page; its `index` is where it comes back when restored now.
+    pub page: PageSummary,
+    /// When it was deleted, Unix milliseconds.
+    pub deleted_ms: i64,
+    /// Whole days until it is removed for good; 0 when due.
+    pub days_left: u32,
+}
+
+impl From<core::DeletedPage> for DeletedPage {
+    fn from(p: core::DeletedPage) -> Self {
+        DeletedPage {
+            page: p.page.into(),
+            deleted_ms: p.deleted_ms,
+            days_left: p.days_left,
+        }
+    }
+}
+
 impl From<core::PageSummary> for PageSummary {
     fn from(p: core::PageSummary) -> Self {
         PageSummary {
@@ -447,6 +468,22 @@ impl InkNotebook {
     pub fn delete_page(&self, page_id: String) -> Result<(), InksteadError> {
         let id = self::page_id(&page_id)?;
         Ok(lock(&self.inner).delete_page(&id)?)
+    }
+
+    /// The pages in Deleted pages, the most recently deleted first. They
+    /// are kept 30 days.
+    pub fn deleted_pages(&self) -> Vec<DeletedPage> {
+        lock(&self.inner)
+            .deleted_pages()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// Puts a deleted page back in its old place and returns it.
+    pub fn restore_page(&self, page_id: String) -> Result<PageSummary, InksteadError> {
+        let id = self::page_id(&page_id)?;
+        Ok(lock(&self.inner).restore_page(&id)?.into())
     }
 
     pub fn set_template(&self, page_id: String, template: String) -> Result<(), InksteadError> {

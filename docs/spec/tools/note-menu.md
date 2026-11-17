@@ -24,8 +24,9 @@ Designs: `e2-more`, `e2-page-menu`, `e2-moretools` (tablets); `e2-phone-more`, `
 - **T6 Destructive last, with Undo.** Delete page sits last, in the destructive style. It asks nothing: the page goes
   to Deleted pages for 30 days (PAG-08) and a toast above the tool tray offers Undo for 4 seconds (`e2-toast`,
   `e2-phone-deleted`). On HarmonyOS the toast has no button (HDS): it says "Page moved to Deleted pages", and the
-  page comes back from Deleted pages (the owner's choice, 17 November 2026). Neither app has the Undo or the Deleted
-  pages yet; both say only "Page deleted" (#274).
+  page comes back from Deleted pages (the owner's choice, 17 November 2026). Deleted pages is a row at the end of the
+  page overview (`e2-overview`) that opens the deleted pages, each with its days left and Restore
+  (`e2-deleted-pages`); a restored page goes back in its old place (#274).
 - **T7 On phones** the page menu is a bottom sheet (`e2-phone-page-menu`), dismissed by a swipe down or Back.
 
 ## Platform guidelines
@@ -62,5 +63,5 @@ Designs: `e2-more`, `e2-page-menu`, `e2-moretools` (tablets); `e2-phone-more`, `
 | T3 each item works | | | | one UI test per submenu on Apple and Android that taps each item and checks its screen or state (read mode, lock, bookmark, add page, duplicate) |
 | T4 targets | | the two tests of T1 (44 pt rows) | `MoreMenuTest` (48 dp, also at 1.5x text) | Apple: at the largest text size every row is still inside the window |
 | T5 dimmed | | | | Apple and Android: Delete page is dimmed on the only page |
-| T6 delete with Undo | | | | core: a deleted page can be restored within 30 days; Apple and Android: Delete page shows the toast and Undo brings the page back in its place |
+| T6 delete with Undo | `deleted_pages_come_back_in_their_place_for_30_days`, `undoing_the_delete_of_the_last_page_drops_its_empty_stand_in` | `DrawingUITests.testAddPageFromThePaperPicker` (Undo, iPad and iPhone), `testDeletedPagesRestoreAPage` (iPad) | `DeletedPagesTest` (phone and tablet) | HarmonyOS: the toast and Restore on a device (hypium covers the controller) |
 | T7 phone sheet | | | | iPhone and Android phone UI: the page menu opens as a sheet and closes with a swipe down / Back |

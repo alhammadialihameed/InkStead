@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { LengthMetrics } from '@kit.ArkUI';
-import { PageSummary } from 'libinkstead_ohos.so';
+import { DeletedPage, PageSummary } from 'libinkstead_ohos.so';
 import { OutlineItem } from '../canvas/CanvasApi';
 import { plural } from '../study/StudyText';
 import { groupPages, headingOf, orderTemplates, PageGroup, paperSizeName } from './EditorFlow2';
@@ -14,7 +14,7 @@ import { drawTemplate, templateLabel } from './TemplateRenderer';
 import { PagePaper } from 'libinkstead_ohos.so';
 import { arkColor, DARK_LINE, ENDLESS, isDarkPaper, normalizedPaperColor, PAPER_COLOR_NAMES, PAPER_SIZES,
   paperColorHex, paperColorName } from './Paper';
-import { inkContextMenu } from '../design/SheetStyle';
+import { inkContextMenu, inkSheet } from '../design/SheetStyle';
 
 /** A cell of the pages grid: a heading over its group, or a page. */
 interface OverviewCell {
@@ -60,6 +60,11 @@ export struct PageOverview {
   /** A page setting for the page at an index: lock, read, linkedFrom, tapeShow, tapeHide, liveMath:<mode>. */
   onPageSetting: (index: number, what: string) => void = () => {
   };
+  /** Deleted pages, kept 30 days at the end of the overview (PAG-08). */
+  @Prop deletedPages: DeletedPage[] = [];
+  onRestore: (pageId: string) => void = () => {
+  };
+  @State showsDeleted: boolean = false;
 
   build() {
     Column() {
@@ -117,6 +122,9 @@ export struct PageOverview {
         .layoutWeight(1)
         .cachedCount(4)
         .id('pageGrid')
+        if (this.deletedPages.length > 0) {
+          this.deletedRow()
+        }
       } else {
         this.bookmarkList()
       }
@@ -161,6 +169,126 @@ export struct PageOverview {
       .onClick(() => {
         this.tab = index;
       })
+  }
+
+  /** The row that opens Deleted pages (PAG-08, `e2-overview`): full width, with the count. */
+  @Builder
+  deletedRow() {
+    Row({ space: Spacing.s3 }) {
+      InkIcon({ path: IconPaths.trash, color: this.c().onSurfaceMuted, iconSize: 20 })
+      Text($r('app.string.deleted_pages'))
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+        .layoutWeight(1)
+      Text(`${this.deletedPages.length}`)
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurfaceMuted)
+      InkIcon({ path: IconPaths.chevronRight, color: this.c().onSurfaceMuted, iconSize: 16 })
+        .direction(Direction.Auto)
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding({ left: 14, right: 14 })
+    .borderRadius(12)
+    .border({ width: 1, color: this.c().outline })
+    .backgroundColor(this.c().surface)
+    .margin({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2 })
+    .accessibilityGroup(true)
+    .onClick(() => {
+      this.showsDeleted = true;
+    })
+    .bindSheet($$this.showsDeleted, this.deletedSheet(), inkSheet({
+      height: SheetSize.LARGE,
+      dragBar: true,
+      title: { title: $r('app.string.deleted_pages') },
+      onDisappear: () => {
+        this.showsDeleted = false;
+      }
+    }))
+    .id('deletedPages')
+  }
+
+  /**
+   * Deleted pages (PAG-08, `e2-deleted-pages`): each page faded, with its number, the days it has
+   * left and Restore, which puts it back in its old place.
+   */
+  @Builder
+  deletedSheet() {
+    Column({ space: Spacing.s3 }) {
+      Text($r('app.string.deleted_pages_note'))
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+      Grid() {
+        ForEach(this.deletedPages, (d: DeletedPage) => {
+          GridItem() {
+            this.deletedTile(d)
+          }
+        }, (d: DeletedPage) => d.page.id)
+      }
+      .columnsTemplate(this.template())
+      .columnsGap(Spacing.s3)
+      .rowsGap(Spacing.s4)
+      .layoutWeight(1)
+    }
+    .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s4 })
+    .width('100%')
+    .height('100%')
+    .id('deletedPagesSheet')
+  }
+
+  @Builder
+  deletedTile(d: DeletedPage) {
+    Column({ space: Spacing.s1 }) {
+      Stack() {
+        if (this.thumbUri(d.page).length > 0) {
+          Image(this.thumbUri(d.page))
+            .width('100%')
+            .height('100%')
+            .objectFit(ImageFit.Contain)
+            .backgroundColor(this.c().page)
+            .syncLoad(false)
+        } else {
+          Column().width('100%').height('100%').backgroundColor(this.c().page)
+        }
+      }
+      .width('100%')
+      .aspectRatio(d.page.width > 0 && d.page.height > 0 ? d.page.width / d.page.height : 0.707)
+      .opacity(0.45)
+      .borderRadius(Radius.s)
+      .clip(true)
+      .border({ width: 1, color: this.c().outline })
+      Text(getContext(this).resourceManager.getStringSync($r('app.string.canvas_page_number').id, d.page.index + 1))
+        .fontSize(TypeSize.footnote)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+      Text(plural(getContext(this), $r('app.plural.days_left'), d.daysLeft))
+        .fontSize(TypeSize.caption)
+        .fontColor(d.daysLeft <= 3 ? this.c().danger : this.c().onSurfaceMuted)
+      Button() {
+        Row({ space: Spacing.s1 }) {
+          InkIcon({ path: IconPaths.undo, color: this.c().accent, iconSize: 16 })
+          Text($r('app.string.restore'))
+            .fontSize(TypeSize.footnote)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().accent)
+        }
+      }
+      .type(ButtonType.Capsule)
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: 1, color: this.c().outline })
+      .constraintSize({ minHeight: Size.hitTarget })
+      .padding({ left: Spacing.s3, right: Spacing.s3 })
+      .accessibilityText(getContext(this).resourceManager.getStringSync($r('app.string.restore_page').id, d.page.index + 1))
+      .onClick(() => {
+        if (this.deletedPages.length <= 1) {
+          this.showsDeleted = false;
+        }
+        this.onRestore(d.page.id);
+      })
+      .id(`restorePage-${d.page.index + 1}`)
+    }
   }
 
   @Builder

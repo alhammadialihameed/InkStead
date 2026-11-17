@@ -124,6 +124,18 @@ struct InkPageInfo: Identifiable, Equatable, Hashable {
     var isWhiteboard: Bool { kind == "whiteboard" }
 }
 
+/// A page in the notebook's Deleted pages (PAG-08), kept 30 days.
+struct InkDeletedPage: Identifiable, Equatable, Hashable {
+    /// The page; its `index` is where it comes back when restored now.
+    var page: InkPageInfo
+    var deletedMs: Int64
+    /// Whole days until it is removed for good; 0 when due.
+    var daysLeft: Int
+
+    var id: String { page.id }
+    var number: Int { page.index + 1 }
+}
+
 struct InkPreset: Identifiable, Equatable, Hashable, Codable {
     let id: String
     var name: String
@@ -245,6 +257,10 @@ protocol NotebookBackend: AnyObject {
     func movePage(from: Int, to: Int) throws
     func duplicatePage(id: String) throws -> InkPageInfo
     func deletePage(id: String) throws
+    /// The pages in Deleted pages, the most recently deleted first.
+    func deletedPages() -> [InkDeletedPage]
+    /// Puts a deleted page back in its old place (PAG-08).
+    func restorePage(id: String) throws -> InkPageInfo
     func setTemplate(pageID: String, template: String) throws
     func setBookmark(pageID: String, bookmarked: Bool) throws
     func openPage(id: String) throws -> PageBackend
@@ -257,6 +273,8 @@ protocol NotebookBackend: AnyObject {
 
 extension NotebookBackend {
     func pagesToRecognize() -> [String] { [] }
+    func deletedPages() -> [InkDeletedPage] { [] }
+    func restorePage(id: String) throws -> InkPageInfo { throw CocoaError(.featureUnsupported) }
 }
 
 protocol PageBackend: AnyObject {
