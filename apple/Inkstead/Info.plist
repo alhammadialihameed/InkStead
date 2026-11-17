@@ -80,5 +80,7 @@
 	<!-- M8: iCloud sync. The container from the build; empty means not configured. -->
 	<key>InksteadICloudContainer</key>
 	<string>$(INKSTEAD_ICLOUD_CONTAINER)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>
