@@ -89,6 +89,11 @@ fun ToolTray(
     extraSelected: Boolean = false,
     /** Told where each tool of a row sits (its centre x in root pixels), for a tip pointing at it (flow 11). */
     onToolPlaced: ((EditorTool, Float) -> Unit)? = null,
+    /**
+     * Draw with finger on a phone: on, and the switch. The phone's title bar has no room for it,
+     * so it ends the floating tray, as the design draws it (flow 2, `e2-phone-write`; decision 13).
+     */
+    fingerDrawing: Pair<Boolean, () -> Unit>? = null,
 ) {
     val ink = LocalInkColors.current
     val eink = LocalAppSettings.current?.display?.eink == true
@@ -166,6 +171,10 @@ fun ToolTray(
                     )
                 }
                 MoreColorsButton(onClick = onOpenPenBox)
+                if (compact) fingerDrawing?.let { (on, toggle) ->
+                    Box(Modifier.size(width = 1.dp, height = 28.dp).background(ink.outline))
+                    BarButton(R.drawable.ic_hand, R.string.settings_draw_finger, pressed = on, tag = "editor.fingerDrawing", onClick = toggle)
+                }
             }
         }
     }

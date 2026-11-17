@@ -1093,6 +1093,7 @@ fun NotebookEditorScreen(
                                 onColor = { controller.setColor(it) },
                                 onOpenPenBox = { penBoxOpen = !penBoxOpen },
                                 onToolPlaced = { tool, x -> toolCentres[tool] = x },
+                                fingerDrawing = fingerDraws to toggleFingerDrawing,
                             )
                         }
                         // Flow 11: the first new notebook says where to write, until its first stroke.
