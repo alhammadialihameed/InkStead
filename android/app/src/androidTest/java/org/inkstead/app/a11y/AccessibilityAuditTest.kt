@@ -51,7 +51,15 @@ class AccessibilityAuditTest {
 
     private val version = CoreBridge.Version("9.9.9", isNative = true)
 
-    private fun tablet() = compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
+    /** A window narrower than a tablet: the app shows the bottom bar there, never the sidebar (#277). */
+    private val phoneWidth get() =
+        InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.screenWidthDp < 600
+
+    /** The sidebar layout, which the app uses from 840 dp; on a phone emulator these tests have nothing to check. */
+    private fun tablet() {
+        org.junit.Assume.assumeTrue("the sidebar layout needs a tablet-width window", !phoneWidth)
+        compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
+    }
 
     private fun waitForTag(tag: String) = compose.waitUntil(5_000) {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
@@ -86,7 +94,7 @@ class AccessibilityAuditTest {
                     config.getOrNull(SemanticsActions.OnClick)?.label,
                 ).joinToString().trim()
                 val tag = config.getOrNull(SemanticsProperties.TestTag) ?: "?"
-                if (name.isEmpty()) problems += "[$screen] no label: $tag"
+                if (name.isEmpty()) problems += "[$screen] no label: $tag at $size"
                 val w = size.width / density
                 val h = size.height / density
                 if (w < MIN_DP - 0.5f || h < MIN_DP - 0.5f) problems += "[$screen] ${"%.0f".format(w)}×${"%.0f".format(h)} dp: $tag '$name'"
@@ -97,6 +105,20 @@ class AccessibilityAuditTest {
         // An audit that saw no controls proves nothing.
         if (checked < atLeast) problems += "[$screen] only $checked controls found"
         return problems
+    }
+
+    /**
+     * Closes the note's More: on a tablet the menu closes from its button, on a phone the sheet
+     * closes with Done (its scrim covers the button) and is gone before the next step (#277).
+     */
+    private fun closeMore() {
+        if (compose.onAllNodesWithTag("moreDone").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("moreDone").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("moreSheet").fetchSemanticsNodes().isEmpty() }
+        } else {
+            compose.onNodeWithTag("more").performClick()
+        }
+        compose.waitForIdle()
     }
 
     private fun assertClean(problems: List<String>) = assertTrue(problems.joinToString("\n", "accessibility audit:\n"), problems.isEmpty())
@@ -151,7 +173,7 @@ class AccessibilityAuditTest {
             val base = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density, fontScale = 2f),
-            ) { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
+            ) { InksteadTheme { AppFrame(if (phoneWidth) AppLayout.BottomBar else AppLayout.Sidebar) { version } } }
         }
         waitForTag("library")
         assertClean(audit("library at 200 %"))
@@ -204,14 +226,14 @@ class AccessibilityAuditTest {
         compose.onNodeWithTag("more").performClick()
         compose.waitForIdle()
         assertTrue(compose.onAllNodesWithTag("recognizePage").fetchSemanticsNodes().isEmpty())
-        compose.onNodeWithTag("more").performClick()
+        closeMore()
 
         compose.runOnUiThread { controller.commitStroke((0..20).map { InkPoint(100f + it * 10, 200f, 0.5f, Float.NaN, Float.NaN, it * 4) }) }
         compose.waitForIdle()
         compose.onNodeWithTag("more").performClick()
         waitForTag("recognizePage")
         assertClean(audit("page menu"))
-        compose.onNodeWithTag("more").performClick()
+        closeMore()
 
         // TalkBack's action runs it; the page then reads the handwriting, and the action is gone.
         val action = compose.runOnUiThread { page.recognizeAction() }

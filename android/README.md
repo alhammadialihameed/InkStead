@@ -144,6 +144,13 @@ cd android
 ./gradlew installDebug                  # install on the connected device
 ```
 
+On an emulator just after a cold boot, System UI can show "isn't responding" over everything, and
+the instrumented tests then fail because their touches land on that dialog ("Targeted input event
+injection ... was not directed at a window owned by uid"). Hide such dialogs on the test emulator
+once with `adb shell settings put global hide_error_dialogs 1`, or wait for the emulator to settle
+and tap Wait (#277). Tests that need the sidebar layout skip themselves on a phone-width window,
+since the app shows the bottom bar there; the phone layout has its own tests.
+
 The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
 `./gradlew wrapper --gradle-version 9.4.1 --gradle-distribution-sha256-sum <sha256 from gradle.org>`.
 

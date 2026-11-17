@@ -3,7 +3,13 @@
 package org.inkstead.app.design
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -169,9 +175,32 @@ fun InkBottomSheet(
         contentColor = colors.content,
         tonalElevation = 0.dp,
         scrimColor = colors.scrim,
+        // Material's handle sits in a long-press tooltip node without a name, which TalkBack reads as
+        // an unlabelled control (#277). The sheet draws its own handle; the sheet still drags down,
+        // and Back, Done and the scrim ("Close sheet") close it.
+        dragHandle = null,
     ) {
         val column = this
+        SheetHandle()
         InWindowTextScale { column.content() }
+    }
+}
+
+/** A sheet's grab handle: the 32 × 4 dp pill Material draws, as decoration only (the sheet itself drags). */
+@Composable
+private fun SheetHandle() {
+    Box(
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clearAndSetSemantics {},
+    ) {
+        Box(
+            Modifier
+                .size(width = 32.dp, height = 4.dp)
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)),
+        )
     }
 }
 

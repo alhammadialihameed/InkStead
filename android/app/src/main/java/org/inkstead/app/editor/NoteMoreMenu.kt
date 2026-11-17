@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,7 +85,8 @@ fun NoteMoreMenu(open: Boolean, compact: Boolean, wide: Boolean, onDismiss: () -
     val ink = LocalInkColors.current
     if (compact) {
         if (!open) return
-        InkBottomSheet(onDismissRequest = onDismiss) {
+        // Tall at once, as `e2-phone-more` draws it: the title and Done stay on top and the cards scroll.
+        InkBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             Column(Modifier.fillMaxWidth().testTag("moreSheet")) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4)) {
                     Text(stringResource(R.string.more), style = MaterialTheme.typography.titleMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
