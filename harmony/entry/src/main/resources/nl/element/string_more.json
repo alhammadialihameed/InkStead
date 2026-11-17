@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "more_page_overview",
+      "value": "Paginaoverzicht"
+    },
+    {
+      "name": "more_change_paper",
+      "value": "Ander papier…"
+    },
+    {
+      "name": "more_export",
+      "value": "Exporteren…"
+    },
+    {
+      "name": "more_info",
+      "value": "Info"
+    },
+    {
+      "name": "more_find",
+      "value": "Zoeken in notitieboek"
+    }
+  ]
+}

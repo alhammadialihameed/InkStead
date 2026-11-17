@@ -82,6 +82,8 @@ class PageActions(
     val loadSvg: (String) -> String,
     /** The file of a picture on a page (`assets/…`), so thumbnails show it; null leaves pictures out. */
     val assetFile: ((String) -> java.io.File?)? = null,
+    /** The page menu's canvas rows (lock, read mode, live math) for the page at an index; they get a function that closes the menu. */
+    val extra: (@Composable (index: Int, close: () -> Unit) -> Unit)? = null,
 )
 
 /** A tab the canvas adds to the panel: Outline after Pages, Layers at the end. */
@@ -430,13 +432,13 @@ private fun PageTile(index: Int, page: PageSummary, state: EditorState, actions:
 
 @Composable
 private fun PageMenu(index: Int, page: PageSummary, count: Int, expanded: Boolean, onDismiss: () -> Unit, actions: PageActions) {
+    // The page menu (flow 2 `e2-page-menu`, flow 12 `f12-toggle`), Delete page last.
     val items = listOf(
         Triple(R.string.duplicate_page, true) { actions.onDuplicate(index) },
+        Triple(R.string.more_change_paper, true) { actions.onChangePaper(index) },
         Triple(R.string.move_earlier, index > 0) { actions.onMove(index, index - 1) },
         Triple(R.string.move_later, index < count - 1) { actions.onMove(index, index + 1) },
         Triple(if (page.bookmarked) R.string.remove_bookmark else R.string.bookmark_page, true) { actions.onToggleBookmark(index) },
-        Triple(R.string.change_paper, true) { actions.onChangePaper(index) },
-        Triple(R.string.delete_page, true) { actions.onDelete(index) },
     )
     InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         for ((label, enabled, action) in items) {
@@ -449,6 +451,16 @@ private fun PageMenu(index: Int, page: PageSummary, count: Int, expanded: Boolea
                 },
             )
         }
+        actions.extra?.invoke(index, onDismiss)
+        androidx.compose.material3.HorizontalDivider()
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.delete_page), color = LocalInkColors.current.danger) },
+            onClick = {
+                onDismiss()
+                actions.onDelete(index)
+            },
+            modifier = Modifier.testTag("pageMenuDelete"),
+        )
     }
 }
 

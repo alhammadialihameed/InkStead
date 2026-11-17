@@ -250,7 +250,6 @@ final class TouchInputUITests: XCTestCase {
     @MainActor
     private func chooseInNotebookSettings(_ app: XCUIApplication, _ choices: [String]) throws {
         app.buttons["editor.more"].firstMatch.tap()
-        app.buttons["editor.more.notebook"].firstMatch.tap()
         let settings = app.buttons["editor.more.settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 5), "no Notebook settings")
         settings.tap()

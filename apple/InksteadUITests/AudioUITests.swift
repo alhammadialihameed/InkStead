@@ -53,10 +53,7 @@ final class AudioUITests: XCTestCase {
         XCTAssertTrue(canvas.waitForExistence(timeout: 10), "canvas not shown")
 
         // On iPhone the microphone is in the More menu (M9).
-        if !isPad {
-            app.buttons["editor.more"].firstMatch.tap()
-            app.buttons["editor.more.audio"].firstMatch.tap()
-        }
+        if !isPad { app.buttons["editor.more"].firstMatch.tap() }
         app.buttons["editor.record"].firstMatch.tap()
         let capsule = app.buttons["audio.capsule"].firstMatch
         if !capsule.waitForExistence(timeout: 3) {

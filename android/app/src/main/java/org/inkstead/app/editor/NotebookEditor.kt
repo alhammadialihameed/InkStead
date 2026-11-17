@@ -63,6 +63,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -516,6 +517,34 @@ fun NotebookEditorScreen(
             runCatching { org.inkstead.app.canvas.CanvasBridge.support.notebook(controller.notebookHandle)?.assetPath(src) }
                 .getOrNull()?.let { java.io.File(it) }
         },
+        // The page menu's canvas rows (flow 2 `e2-page-menu`, flow 12 `f12-toggle`). They act on the
+        // open page, so a held page opens first.
+        extra = cv?.let { screen ->
+            { i, close ->
+                val canvas = screen.canvas
+                val open = { if (i != state.currentIndex) guarded { controller.goToPage(i) } }
+                val locked = state.pages.getOrNull(i)?.locked == true
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (locked) R.string.cv_unlock_page else R.string.cv_lock_page)) },
+                    onClick = { close(); open(); canvas.setPageLocked(!locked) },
+                    modifier = Modifier.testTag("pageMenuLock"),
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.cv_read_mode)) },
+                    onClick = { close(); open(); canvas.setReadMode(true) },
+                    modifier = Modifier.testTag("pageMenuRead"),
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (canvas.openInRead()) R.string.cv_open_to_write else R.string.cv_open_in_read)) },
+                    onClick = { close(); canvas.setOpenInRead(!canvas.openInRead()) },
+                )
+                // M10: Off, This page, Notebook (flow 12, switch A2).
+                if (controller.inkTools.isNative) {
+                    androidx.compose.material3.HorizontalDivider()
+                    LiveMathMenuItem(controller, close)
+                }
+            }
+        },
     )
 
     BoxWithConstraints(
@@ -625,54 +654,38 @@ fun NotebookEditorScreen(
                         }
                     }
                 },
-                moreItems = { close ->
-                    if (controller.versionHistory != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.history_menu)) },
-                            onClick = {
-                                close()
-                                controller.saveAll()
-                                showsHistory = true
-                            },
-                            modifier = Modifier.testTag("versionHistory"),
-                        )
-                    }
+                onReadMode = cv?.let { screen -> { screen.canvas.setReadMode(true) } },
+                // A planner's calendar (CanvasMoreItems keeps only what belongs to the page).
+                pageItems = cv?.let { screen -> { close -> CanvasMoreItems(screen, close) } },
+                workItems = { close ->
                     if (audio != null) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.audio_import)) }, onClick = { close(); audio.onImport() })
+                        MoreItem(R.drawable.ic_import, stringResource(R.string.audio_import), "importAudio", close) { audio.onImport() }
+                    }
+                    org.inkstead.app.ai.AiMenuItems(aiSheets, controller.notebookPath, R.string.ai_ask_notebook, close)
+                    cards?.let { c ->
+                        // On a phone the study pills of the bar live here (flow 6).
+                        if (compact) {
+                            MoreItem(R.drawable.ic_lasso, stringResource(R.string.study_lasso_picks), "lassoPicksCards", close, switch = c.picking) { pickCards(!c.picking) }
+                            org.inkstead.app.study.PageCardItems(c, cardScope, close, ::show)
+                        }
+                    }
+                },
+                notebookItems = { close ->
+                    if (controller.versionHistory != null) {
+                        MoreItem(R.drawable.ic_history, stringResource(R.string.history_menu), "versionHistory", close) {
+                            controller.saveAll()
+                            showsHistory = true
+                        }
                     }
                     // M9: "Lock now" in a locked notebook (PAG-25); it closes and asks again next time.
                     val encryption = org.inkstead.app.encryption.LocalEncryption.current
                     if (encryption != null && controller.notebookPath in encryption.model.status.lockedNotebooks) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.enc_lock_now)) },
-                            onClick = {
-                                close()
-                                controller.saveAll()
-                                encryption.launch { lockNotebooksNow() }
-                                org.inkstead.app.a11y.Announcer.say(view, view.context.getString(R.string.a11y_notebook_locked))
-                            },
-                            modifier = Modifier.testTag("lockNow"),
-                        )
-                    }
-                    cv?.let { screen -> CanvasMoreItems(screen, close) }
-                    // M10: Off, This page, Notebook (flow 12, switch A2).
-                    if (cv != null && controller.inkTools.isNative) {
-                        HorizontalDivider()
-                        LiveMathMenuItem(controller, close)
-                    }
-                    org.inkstead.app.ai.AiMenuItems(aiSheets, controller.notebookPath, R.string.ai_ask_notebook, close)
-                    cards?.let { c ->
-                        // On a phone "Lasso picks cards" is here; a tablet has it in the bar.
-                        if (compact) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.study_lasso_picks)) },
-                                trailingIcon = { androidx.compose.material3.Checkbox(checked = c.picking, onCheckedChange = null) },
-                                onClick = { close(); pickCards(!c.picking) },
-                            )
+                        MoreItem(R.drawable.ic_lock_shield, stringResource(R.string.enc_lock_now), "lockNow", close) {
+                            controller.saveAll()
+                            encryption.launch { lockNotebooksNow() }
+                            org.inkstead.app.a11y.Announcer.say(view, view.context.getString(R.string.a11y_notebook_locked))
                         }
-                        org.inkstead.app.study.PageCardItems(c, cardScope, close, ::show)
                     }
-                    org.inkstead.app.study.TimerMenuItems(controller.notebookPath, close)
                 },
                 recordCapsule = audio?.let { a -> { org.inkstead.app.audio.AudioCapsuleItem(a) } },
                 micButton = audio?.let { a -> { org.inkstead.app.audio.AudioMicItem(a) } },
@@ -1298,8 +1311,14 @@ private fun TitleBar(
     canvasActions: (@Composable () -> Unit)? = null,
     /** "Lasso picks cards" (flow 6), before undo on a tablet. */
     cardsButton: (@Composable () -> Unit)? = null,
-    /** The M4 entries of the More menu; they get a function that closes the menu. */
-    moreItems: (@Composable (() -> Unit) -> Unit)? = null,
+    /** More's extra rows for the page (a planner's calendar); they get a function that closes the menu. */
+    pageItems: (@Composable (() -> Unit) -> Unit)? = null,
+    /** More's extra rows for how you work: audio, AI and, on a phone, the study rows. */
+    workItems: (@Composable (() -> Unit) -> Unit)? = null,
+    /** More's extra rows for the notebook: version history, Lock now. */
+    notebookItems: (@Composable (() -> Unit) -> Unit)? = null,
+    /** Read mode, in a notebook with the canvas. */
+    onReadMode: (() -> Unit)? = null,
     /** The recording capsule (M5, A3), before undo. */
     recordCapsule: (@Composable () -> Unit)? = null,
     /** The microphone button (M5), after redo. */
@@ -1398,86 +1417,57 @@ private fun TitleBar(
             onShare?.let { BarButton(R.drawable.ic_share, R.string.nb_share, tag = "shareNotebook", onClick = it) }
         }
         Box {
-            BarButton(R.drawable.ic_more, R.string.more, onClick = { more = true }, tag = "more")
-            InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                if (compact && onRecord != null && !recordingHere) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.audio_record)) },
-                        onClick = { more = false; onRecord() },
-                        modifier = Modifier.testTag("recordFromMore"),
+            BarButton(R.drawable.ic_more, R.string.more, pressed = more, onClick = { more = true }, tag = "more")
+            val close = { more = false }
+            val context = LocalContext.current
+            // The note's More (#174, flow 2 `e2-more`, `e2-phone-more`): the page, how you work,
+            // the notebook, and Delete page last.
+            val page = buildList<@Composable () -> Unit> {
+                onFind?.let { find -> add { MoreItem(R.drawable.ic_search, stringResource(R.string.find_in_notebook), "findInNotebook", close, shortcut = "Ctrl+F", onClick = find) } }
+                add {
+                    MoreItem(
+                        R.drawable.ic_bookmark,
+                        stringResource(if (state.currentPage.bookmarked) R.string.remove_bookmark else R.string.bookmark_page),
+                        "bookmark", close, onClick = onToggleBookmark,
                     )
                 }
-                // The prototype's order: Notebook info, Add page, the bookmark, Find in notebook, then Export as PDF.
-                onInfo?.let { info ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.notebook_info)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_info), contentDescription = null) },
-                        onClick = { more = false; info() },
-                        modifier = Modifier.testTag("moreNotebookInfo"),
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.add_page)) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_plus), contentDescription = null) },
-                    onClick = { more = false; onAddPage() },
-                    modifier = Modifier.testTag("addPage"),
-                )
-                onScan?.let { scan ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.scan_in_notebook)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_scan), contentDescription = null) },
-                        onClick = { more = false; scan() },
-                        modifier = Modifier.testTag("scanPages"),
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text(stringResource(if (state.currentPage.bookmarked) R.string.remove_bookmark else R.string.bookmark_page)) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_bookmark), contentDescription = null) },
-                    onClick = { more = false; onToggleBookmark() },
-                    modifier = Modifier.testTag("bookmark"),
-                )
-                onFind?.let { find ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.find_in_notebook)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-                        onClick = { more = false; find() },
-                        modifier = Modifier.testTag("findInNotebook"),
-                    )
-                }
-                if (onExport != null || (compact && onShare != null)) HorizontalDivider()
-                if (compact) {
-                    onShare?.let { share -> DropdownMenuItem(text = { Text(stringResource(R.string.nb_share)) }, onClick = { more = false; share() }) }
-                }
-                onExport?.let { export ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.cv_export_pdf)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
-                        onClick = { more = false; export() },
-                        modifier = Modifier.testTag("exportPdf"),
-                    )
-                }
-                onNotebookSettings?.let { settings ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.notebook_settings)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_settings), contentDescription = null) },
-                        onClick = { more = false; settings() },
-                        modifier = Modifier.testTag("notebookSettings"),
-                    )
-                }
-                HorizontalDivider()
-                DropdownMenuItem(text = { Text(stringResource(R.string.change_paper)) }, onClick = { more = false; onChangePaper() })
-                DropdownMenuItem(text = { Text(stringResource(R.string.duplicate_page)) }, onClick = { more = false; onDuplicatePage() })
+                add { MoreItem(R.drawable.ic_plus, stringResource(R.string.add_page), "addPage", close, onClick = onAddPage) }
+                add { MoreItem(R.drawable.ic_grid, stringResource(R.string.more_page_overview), "pageOverview", close, onClick = onTogglePanel) }
+                add { MoreItem(R.drawable.ic_paper, stringResource(R.string.more_change_paper), "changePaper", close, onClick = onChangePaper) }
                 // UI-20 item 8: the same as the page's TalkBack action, for everyone.
-                if (canRecognizePage()) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.a11y_recognize_page)) },
-                        onClick = { more = false; onRecognizePage() },
-                        modifier = Modifier.testTag("recognizePage"),
-                    )
-                }
-                DropdownMenuItem(text = { Text(stringResource(R.string.delete_page)) }, onClick = { more = false; onDeletePage() })
-                moreItems?.invoke { more = false }
+                if (canRecognizePage()) add { MoreItem(R.drawable.ic_text, stringResource(R.string.a11y_recognize_page), "recognizePage", close, onClick = onRecognizePage) }
+                pageItems?.let { items -> add { items(close) } }
             }
+            val work = buildList<@Composable () -> Unit> {
+                if (compact && onRecord != null && !recordingHere) {
+                    add { MoreItem(R.drawable.ic_mic, stringResource(R.string.audio_record), "recordFromMore", close, onClick = onRecord) }
+                }
+                onReadMode?.let { read -> add { MoreItem(R.drawable.ic_cv_read, stringResource(R.string.cv_read_mode), "moreReadMode", close, onClick = read) } }
+                workItems?.let { items -> add { items(close) } }
+                if (!compact) {
+                    // Focus mode and Draw with finger need the tablet (e2-phone-more).
+                    add {
+                        MoreItem(R.drawable.ic_focus, stringResource(R.string.focus_mode), "editorFocus", close) {
+                            org.inkstead.app.study.FocusMode.request(true)
+                        }
+                    }
+                    fingerDrawing?.let { (on, toggle) ->
+                        add { MoreItem(R.drawable.ic_hand, stringResource(R.string.settings_draw_finger), "moreFingerDrawing", close, switch = on, onClick = toggle) }
+                    }
+                }
+            }
+            val notebook = buildList<@Composable () -> Unit> {
+                onNotebookSettings?.let { settings -> add { MoreItem(R.drawable.ic_settings, stringResource(R.string.notebook_settings), "notebookSettings", close, onClick = settings) } }
+                onInfo?.let { info -> add { MoreItem(R.drawable.ic_info, stringResource(R.string.more_info), "moreNotebookInfo", close, onClick = info) } }
+                notebookItems?.let { items -> add { items(close) } }
+                if (compact) onShare?.let { share -> add { MoreItem(R.drawable.ic_share, stringResource(R.string.nb_share), "moreShare", close, onClick = share) } }
+                onExport?.let { export -> add { MoreItem(R.drawable.ic_kb_export, stringResource(R.string.more_export), "exportPdf", close, onClick = export) } }
+            }
+            val delete: List<@Composable () -> Unit> = listOf {
+                MoreItem(R.drawable.ic_trash, stringResource(R.string.delete_page), "deletePage", close, danger = true, onClick = onDeletePage)
+            }
+            val wide = LocalConfiguration.current.screenWidthDp >= 700
+            NoteMoreMenu(open = more, compact = compact, wide = wide, onDismiss = close, groups = listOf(page, work, notebook, delete).filter { it.isNotEmpty() })
         }
     }
 }
