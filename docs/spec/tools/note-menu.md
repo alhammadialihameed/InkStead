@@ -17,7 +17,9 @@ Designs: `e2-more`, `e2-page-menu`, `e2-moretools` (tablets); `e2-phone-more`, `
 - **T4 Readable and easy to hit.** Every row is inside the window, readable at every text size, and meets each
   platform's touch target.
 - **T5 Unavailable items are dimmed, not hidden**, unless they never apply to this kind of note.
-- **T6 Destructive last and confirmed.** Delete page sits last, in the destructive style, and asks before deleting.
+- **T6 Destructive last, with Undo.** Delete page sits last, in the destructive style. It asks nothing: the page goes
+  to Deleted pages for 30 days (PAG-08) and a toast above the tool tray offers Undo for 4 seconds (`e2-toast`,
+  `e2-phone-deleted`). Neither app has the Undo or the Deleted pages yet; both say only "Page deleted" (#274).
 - **T7 On phones** the page menu is a bottom sheet (`e2-phone-page-menu`), dismissed by a swipe down or Back.
 
 ## Platform guidelines
@@ -29,10 +31,11 @@ Designs: `e2-more`, `e2-page-menu`, `e2-moretools` (tablets); `e2-phone-more`, `
 - **Android** (Material 3 *Menus*): menu items 48 dp high, 112–280 dp wide, items disabled rather than removed;
   submenus (cascading) are for large screens, and on compact screens a bottom sheet is the better fit (T7). Compose
   has no cascading submenu yet, so the regrouping of #246 (built on iPad) needs its own Android form: a nested
-  menu on tablets, a bottom sheet on phones, chosen when it is built and checked against the Android designs.
+  menu on tablets, a bottom sheet on phones, chosen when it is built and checked against the Android designs. The Undo of T6 is a snackbar with one Undo action
+  (Material 3 *Snackbar*).
 - **HarmonyOS** (HDS *菜单*): most-used items on top, items unrelated to the current content left out; submenus
   expand in place, cascade or open as a context menu; phone menus are 224 vp wide. HDS *通用应用 UX 体验标准*: 48 vp
-  targets recommended, 40 vp the minimum. HDS *弹出框*: Delete page asks in a confirmation dialog (T6).
+  targets recommended, 40 vp the minimum. HDS *即时反馈*: a toast has no buttons, so the Undo of T6 can't sit in a HarmonyOS toast (see the questions).
 
 ## Owner's feedback (#251)
 
@@ -52,10 +55,14 @@ Designs: `e2-more`, `e2-page-menu`, `e2-moretools` (tablets); `e2-phone-more`, `
 | T3 each item works | | | | one UI test per submenu on Apple and Android that taps each item and checks its screen or state (read mode, lock, bookmark, add page, duplicate) |
 | T4 targets | | | | Apple iPhone and Android: each row's frame is at least 44 pt / 48 dp high; at the largest text size every row is still inside the window |
 | T5 dimmed | | | | Apple and Android: Delete page is dimmed on the only page |
-| T6 confirm delete | | | | Apple and Android: Delete page asks; Cancel keeps the page |
+| T6 delete with Undo | | | | core: a deleted page can be restored within 30 days; Apple and Android: Delete page shows the toast and Undo brings the page back in its place |
 | T7 phone sheet | | | | iPhone and Android phone UI: the page menu opens as a sheet and closes with a swipe down / Back |
 
 ## Questions for the owner
+
+- **Undo after Delete page on HarmonyOS.** The design offers Undo in a toast on every platform (`e2-toast`); HDS toasts
+  carry no buttons and show at most 3 s. On HarmonyOS, use HDS's own pattern (Delete page with a short confirmation
+  dialog, or a toast pointing to Deleted pages) or keep the design's toast with Undo?
 
 - **Row height on iPad.** #174 asks for 44 pt; the iPad system menu draws 38 pt rows, and #246 kept the system menu
   by the owner's choice (keyboard, pointer and VoiceOver as in every iPad app). Apple's own minimum is 28 pt and the
