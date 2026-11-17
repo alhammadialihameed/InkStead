@@ -20,9 +20,10 @@ built to it in phases; a phase starts only when the gate of the one before holds
   zooming (#180, #181, #247), the slow first open of a notebook and Back on Android (#183). Gate: the budgets hold on
   the iPad and iPhone simulators and the Android emulator, the recorded touches pass, and the owner feels it on an
   iPad.
-- [ ] **M12 design** (from 16 November, next to Phase 1; drawings only, no builds): flow 14 "Smart notes" and the
-  M12 additions to flows 2, 3, 4, 5, 6, 8 and 12, drawn for Apple, Android and HarmonyOS on every device. Gate: the
-  owner signs off the drawings. See [M12](#m12-smart-notes-and-canvas-extras).
+- [x] **M12 design** (16 to 18 November; drawings only, no builds): flow 14 "Smart notes" and the M12 additions to
+  flows 2, 3, 4, 5, 6, 8 and 12, drawn for Apple, Android and HarmonyOS on every device, in English and Arabic, light
+  and dark, and in the app prototype. Signed off by the owner on 18 November. See
+  [M12](#m12-smart-notes-and-canvas-extras).
 - [ ] **Phase 2, every tool works**: one behaviour spec ([docs/spec/tools](docs/spec/tools/README.md)) and test per tool (pen, pencil, highlighter, eraser, lasso,
   shapes, ruler, laser, tape, text, table, formula, live math, held finger, the note's menu), then M12's canvas
   tools (sticky notes, video, the new shapes, watercolor, circle to lasso, rotating pages). Gate: green on iPad,
@@ -384,7 +385,7 @@ Q-ORG-11).
 Order as in M10: design first, then the core, then iPad, Android and HarmonyOS. The canvas tools are built in Phase 2,
 the rest with the flows in Phase 4.
 
-- [ ] Design: flow 14 "Smart notes" and the M12 screens in flows 2, 3, 4, 5, 6, 8 and 12, for Apple (Liquid Glass),
+- [x] Design: flow 14 "Smart notes" and the M12 screens in flows 2, 3, 4, 5, 6, 8 and 12, for Apple (Liquid Glass),
   Android (Material 3 Expressive) and HarmonyOS (HDS), on tablets, phones and foldables, with references from Mobbin
 - [ ] AI features on and off (AUD-22): one switch in Settings › Audio and AI, one per feature, off by default
 - [ ] Note views (AUD-23): Overview, Key points, Action items, Cornell, Mind map and more, plus your own, as
