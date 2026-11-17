@@ -66,5 +66,18 @@ final class PhoneUITests: XCTestCase {
 
         app.buttons["editor.more"].tap()
         XCTAssertTrue(app.buttons["editor.bookmark"].waitForExistence(timeout: 5), "the bookmark is not in More")
+        // More is a sheet of cards (#174, e2-phone-more): 44 pt rows, Delete page last, Done closes it.
+        for id in ["editor.find", "editor.bookmark", "editor.addPage", "editor.overview", "editor.changePaper", "editor.more.info"] {
+            let row = app.buttons[id].firstMatch
+            XCTAssertTrue(row.exists, "\(id) is not in More")
+            XCTAssertGreaterThanOrEqual(row.frame.height, 44, "\(id) is \(row.frame.height) pt high")
+        }
+        XCTAssertFalse(app.buttons["editor.focus"].exists, "Focus mode needs the iPad")
+        let delete = app.buttons["editor.deletePage"].firstMatch
+        XCTAssertTrue(delete.exists, "no Delete page")
+        XCTAssertGreaterThan(delete.frame.minY, app.buttons["editor.more.info"].firstMatch.frame.minY, "Delete page is not last")
+        app.buttons["editor.more.done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["editor.more"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["editor.more.done"].waitForExistence(timeout: 2), "Done did not close More")
     }
 }

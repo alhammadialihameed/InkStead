@@ -52,6 +52,14 @@ export struct PageOverview {
   };
   onChangePaper: (pageId: string) => void = () => {
   };
+  /** The page menu's canvas rows (flow 2 `e2-page-menu`, flow 12 `f12-toggle`): whether they show. */
+  @Prop canvasTools: boolean = false;
+  @Prop hasLiveMath: boolean = false;
+  @Prop liveMathMode: string = 'off';
+  @Prop pageLocked: boolean = false;
+  /** A page setting for the page at an index: lock, read, linkedFrom, tapeShow, tapeHide, liveMath:<mode>. */
+  onPageSetting: (index: number, what: string) => void = () => {
+  };
 
   build() {
     Column() {
@@ -199,14 +207,13 @@ export struct PageOverview {
     .accessibilityText(`${i + 1}`)
   }
 
+  /** The page menu (flow 2 `e2-page-menu`, flow 12 `f12-toggle`), Delete page last. */
   @Builder
   pageMenu(p: PageSummary, i: number) {
     Menu() {
       MenuItem({ content: $r('app.string.duplicate_page') })
         .onClick(() => this.onDuplicate(p.id))
-      MenuItem({ content: p.bookmarked ? $r('app.string.remove_bookmark') : $r('app.string.bookmark_page') })
-        .onClick(() => this.onBookmark(p.id, !p.bookmarked))
-      MenuItem({ content: $r('app.string.change_paper') })
+      MenuItem({ content: $r('app.string.more_change_paper') })
         .onClick(() => this.onChangePaper(p.id))
       if (i > 0) {
         MenuItem({ content: $r('app.string.move_earlier') })
@@ -216,10 +223,45 @@ export struct PageOverview {
         MenuItem({ content: $r('app.string.move_later') })
           .onClick(() => this.onMove(i, i + 1))
       }
+      MenuItem({ content: p.bookmarked ? $r('app.string.remove_bookmark') : $r('app.string.bookmark_page') })
+        .onClick(() => this.onBookmark(p.id, !p.bookmarked))
+      if (this.canvasTools) {
+        // These act on the open page, so a held page opens first.
+        MenuItem({ content: $r('app.string.canvas_lock_page') })
+          .selected(i === this.currentIndex && this.pageLocked)
+          .selectIcon(true)
+          .onClick(() => this.onPageSetting(i, 'lock'))
+          .id('pageMenuLock')
+        MenuItem({ content: $r('app.string.link_linked_from') })
+          .onClick(() => this.onPageSetting(i, 'linkedFrom'))
+        MenuItem({ content: $r('app.string.canvas_read_mode') })
+          .onClick(() => this.onPageSetting(i, 'read'))
+        MenuItem({ content: $r('app.string.tape_show_all') })
+          .onClick(() => this.onPageSetting(i, 'tapeShow'))
+        MenuItem({ content: $r('app.string.tape_hide_all') })
+          .onClick(() => this.onPageSetting(i, 'tapeHide'))
+        if (this.hasLiveMath) {
+          // M10: Off, This page, Notebook (flow 12, switch A2).
+          MenuItemGroup({ header: $r('app.string.live_math') }) {
+            this.liveMathItem($r('app.string.live_math_off'), 'off', i)
+            this.liveMathItem($r('app.string.live_math_page'), 'page', i)
+            this.liveMathItem($r('app.string.live_math_notebook'), 'notebook', i)
+          }
+        }
+      }
       MenuItem({ content: $r('app.string.delete_page') })
         .contentFontColor(this.c().danger)
         .onClick(() => this.onDelete(p.id))
+        .id('pageMenuDelete')
     }
+  }
+
+  @Builder
+  liveMathItem(label: Resource, mode: string, i: number) {
+    MenuItem({ content: label })
+      .selected(i === this.currentIndex && this.liveMathMode === mode)
+      .selectIcon(true)
+      .onClick(() => this.onPageSetting(i, `liveMath:${mode}`))
   }
 
   @Builder

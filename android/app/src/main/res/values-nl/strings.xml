@@ -723,4 +723,10 @@
         <item quantity="one">%d pagina, gegroepeerd onder je kopjes</item>
         <item quantity="other">%d pagina’s, gegroepeerd onder je kopjes</item>
     </plurals>
+    <!-- The note's More (#174, flow 2 e2-more) -->
+    <string name="more_page_overview">Paginaoverzicht</string>
+    <string name="more_change_paper">Ander papier…</string>
+    <string name="more_export">Exporteren…</string>
+    <string name="more_info">Info</string>
+    <string name="more_tools_aids">Hulpmiddelen</string>
 </resources>

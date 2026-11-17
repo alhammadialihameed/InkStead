@@ -377,7 +377,7 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
 
 /** The Insert menu (PAG-14 to PAG-18, LRN-01): text, table, images, stickers, checkbox, link. */
 @Composable
-fun InsertMenu(screen: CanvasScreenState, pickers: CanvasPickers, expanded: Boolean, onDismiss: () -> Unit) {
+fun InsertMenu(screen: CanvasScreenState, pickers: CanvasPickers, expanded: Boolean, onDismiss: () -> Unit, guides: (() -> Unit)? = null) {
     val canvas = screen.canvas
     InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         @Composable fun item(label: Int, action: () -> Unit) = DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { onDismiss(); action() })
@@ -392,6 +392,19 @@ fun InsertMenu(screen: CanvasScreenState, pickers: CanvasPickers, expanded: Bool
         if (org.inkstead.app.math.SearchMathBridge.math != null) {
             item(R.string.math_insert_formula) { screen.math = org.inkstead.app.math.MathRequest.Typed }
             item(R.string.math_insert_graph) { org.inkstead.app.math.MathActions.insertGraph(screen, emptyList()) }
+        }
+        val context = LocalContext.current
+        val clip = clipboardText(context)
+        if (clip != null && canvas.isFragment(clip)) item(R.string.cv_paste) { screen.viewCentre().let { (x, y) -> canvas.paste(clip, x, y) } }
+        // The aids that are not in the tray (flow 2 `e2-moretools`, moved here from More, #174).
+        HorizontalDivider()
+        val editor = canvas.editor
+        item(R.string.cv_tool_tape) { editor.selectTool(EditorTool.Tape) }
+        item(R.string.cv_tool_laser) { editor.selectTool(EditorTool.Laser) }
+        item(R.string.cv_tool_measure) { editor.selectTool(EditorTool.Measure) }
+        item(R.string.cv_tool_space) { editor.selectTool(EditorTool.Space) }
+        if (guides != null) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.cv_guides)) }, onClick = guides, modifier = androidx.compose.ui.Modifier.testTag("insertGuides"))
         }
         HorizontalDivider()
         item(R.string.cv_insert_whiteboard_page) { canvas.addWhiteboardPage() }
@@ -552,36 +565,29 @@ fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean) {
     Box {
         BarButton(R.drawable.ic_plus, R.string.cv_insert, tag = "insert") { menu = "insert" }
         val pickers = rememberCanvasPickers(screen) {}
-        InsertMenu(screen, pickers, menu == "insert") { menu = null }
+        InsertMenu(screen, pickers, menu == "insert", onDismiss = { menu = null }, guides = if (compact) ({ menu = "guides" }) else null)
+        // On a phone the ruler, mirror and zoom window open from Insert.
+        if (compact) GuidesMenu(screen, menu == "guides") { menu = null }
     }
 }
 
 /** The canvas entries of the title bar's More menu. */
 @Composable
 fun CanvasMoreItems(screen: CanvasScreenState, close: () -> Unit) {
+    // The page's own settings (lock, read mode, live math) are in the page menu, the tools in
+    // Insert (#174, flow 2); More keeps a planner's calendar.
     val canvas = screen.canvas
-    val context = LocalContext.current
     val editor = canvas.editor
-    var guides by remember { mutableStateOf(false) }
-    @Composable fun item(label: Int, action: () -> Unit) = DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { close(); action() })
-    HorizontalDivider()
-    val clip = clipboardText(context)
-    if (clip != null && canvas.isFragment(clip)) item(R.string.cv_paste) { screen.viewCentre().let { (x, y) -> canvas.paste(clip, x, y) } }
-    item(R.string.cv_read_mode) { canvas.setReadMode(true) }
-    DropdownMenuItem(text = { Text(stringResource(R.string.cv_guides)) }, onClick = { guides = true })
-    GuidesMenu(screen, guides) { guides = false; close() }
-    item(R.string.cv_tool_measure) { editor.selectTool(EditorTool.Measure) }
-    item(R.string.cv_tool_space) { editor.selectTool(EditorTool.Space) }
-    item(R.string.cv_tool_text) { editor.selectTool(EditorTool.Text) }
-    item(R.string.cv_tool_tape) { editor.selectTool(EditorTool.Tape) }
-    item(R.string.cv_tool_laser) { editor.selectTool(EditorTool.Laser) }
-    HorizontalDivider()
-    item(if (canvas.pageLocked) R.string.cv_unlock_page else R.string.cv_lock_page) { canvas.setPageLocked(!canvas.pageLocked) }
-    item(if (canvas.openInRead()) R.string.cv_open_to_write else R.string.cv_open_in_read) { canvas.setOpenInRead(!canvas.openInRead()) }
     if (editor.state.currentPage.plannerDate != null) {
-        item(if (screen.showCalendar) R.string.cv_hide_calendar else R.string.cv_show_calendar) { screen.showCalendar = !screen.showCalendar }
+        MoreItem(
+            R.drawable.ic_kb_calendar,
+            stringResource(if (screen.showCalendar) R.string.cv_hide_calendar else R.string.cv_show_calendar),
+            "plannerCalendar", close,
+        ) { screen.showCalendar = !screen.showCalendar }
     }
-    if (org.inkstead.app.BuildConfig.DEBUG) item(R.string.cv_inkblock_scratch) { screen.dialog = CanvasDialog.InkBlockScratch }
+    if (org.inkstead.app.BuildConfig.DEBUG) {
+        MoreItem(R.drawable.ic_kb_pen, stringResource(R.string.cv_inkblock_scratch), "inkBlockScratch", close) { screen.dialog = CanvasDialog.InkBlockScratch }
+    }
 }
 
 /**

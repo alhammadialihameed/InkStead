@@ -311,6 +311,7 @@ extension PagePanel {
 struct PageStrip: View {
     @Bindable var model: NotebookEditorModel
     let onAddPage: () -> Void
+    var onChangePaper: (String) -> Void = { _ in }
 
     @Environment(\.inkColors) private var colors
 
@@ -319,7 +320,7 @@ struct PageStrip: View {
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVStack(spacing: Tokens.Spacing.s3) {
                     ForEach(Array(model.pages.enumerated()), id: \.element.id) { index, page in
-                        StripCell(model: model, page: page, number: index + 1)
+                        StripCell(model: model, page: page, number: index + 1, onChangePaper: onChangePaper)
                             .id(page.id)
                     }
                     Button(action: onAddPage) {
@@ -355,6 +356,7 @@ private struct StripCell: View {
     let model: NotebookEditorModel
     let page: InkPageInfo
     let number: Int
+    let onChangePaper: (String) -> Void
 
     @Environment(\.inkColors) private var colors
 
@@ -390,6 +392,9 @@ private struct StripCell: View {
         .accessibilityValue(matches > 0 ? Text(verbatim: SearchL10n.format("%lld matches", matches)) : Text(verbatim: ""))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .accessibilityIdentifier("strip.page.\(number)")
+        .contextMenu {
+            PageMenuItems(model: model, page: page, number: number, onChangePaper: onChangePaper)
+        }
     }
 
     /// Find in notebook's matches on this page (flow 5).
@@ -466,19 +471,7 @@ private struct PageCell: View {
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .accessibilityIdentifier("pages.page.\(number)")
         .contextMenu {
-            Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicatePage(page.id) }
-            Button(page.bookmarked ? "Remove bookmark" : "Bookmark", systemImage: page.bookmarked ? "bookmark.slash" : "bookmark") {
-                model.toggleBookmark(page.id)
-            }
-            Button("Change paper", systemImage: "doc.richtext") { onChangePaper(page.id) }
-            if number > 1 {
-                Button("Move up", systemImage: "arrow.up") { model.movePage(from: number - 1, to: number - 2) }
-            }
-            if number < model.pages.count {
-                Button("Move down", systemImage: "arrow.down") { model.movePage(from: number - 1, to: number) }
-            }
-            Divider()
-            Button("Delete page", systemImage: "trash", role: .destructive) { model.deletePage(page.id) }
+            PageMenuItems(model: model, page: page, number: number, onChangePaper: onChangePaper)
         }
         .draggable(page.id) {
             PageThumbnail(model: model, page: page).frame(width: 80)
@@ -535,5 +528,100 @@ struct PageThumbnail: View {
             pictures: { [model] in model.thumbnailPicture($0) },
             done: { image = $0 }
         )
+    }
+}
+
+/// The page menu's canvas items for any page: lock, Linked from, read mode
+/// and live math (`e2-page-menu`, `f12-toggle`). They act on the open page,
+/// so the held page opens first.
+private struct PageMenuCanvasItems: View {
+    @Bindable var model: NotebookEditorModel
+    let page: InkPageInfo
+    let number: Int
+
+    var body: some View {
+        Button(page.locked ? CanvasL10n.tr("Unlock page") : CanvasL10n.tr("Lock page"), systemImage: page.locked ? "lock.open" : "lock") {
+            open()
+            model.togglePageLock()
+        }
+        .accessibilityIdentifier("editor.lockPage")
+        Button(CanvasL10n.format("Linked from (%lld)", isOpen ? model.linkedFrom.count : 0), systemImage: "link") {
+            open()
+            model.canvasSheet = .linkedFrom
+        }
+        Button(model.readMode ? CanvasL10n.tr("Leave read mode") : CanvasL10n.tr("Read mode"), systemImage: "book") {
+            open()
+            model.setReadMode(!model.readMode)
+        }
+        .accessibilityIdentifier("editor.pageReadMode")
+        Toggle(isOn: Binding(get: { model.opensInRead }, set: { model.setOpensInRead($0) })) {
+            Label { Text(canvas: "Open in read mode") } icon: { Image(systemName: "book.closed") }
+        }
+        if model.hasInkTools {
+            // Live math (AUD-21, flow 12 switch A2): Off, This page, Notebook.
+            Menu {
+                Picker(selection: Binding(get: { model.liveMathMode }, set: { mode in open(); model.setLiveMathMode(mode) })) {
+                    Text(math: "Off").tag(LiveMathMode.off)
+                    Text(math: "This page").tag(LiveMathMode.page)
+                    Text(math: "Notebook").tag(LiveMathMode.notebook)
+                } label: {
+                    Text(math: "Live math")
+                }
+                .pickerStyle(.inline)
+                Text(math: "Each page keeps its own variables, also when it is on for the notebook.")
+            } label: {
+                Label {
+                    Text(verbatim: "\(MathL10n.tr("Live math")) · \(model.liveMathMode.title)")
+                } icon: {
+                    Image(systemName: "function")
+                }
+            }
+            .accessibilityIdentifier("editor.liveMath")
+        }
+        if page.isWhiteboard {
+            Button(CanvasL10n.tr("Fit content"), systemImage: "arrow.up.left.and.arrow.down.right") {
+                open()
+                model.fitContent()
+            }
+        }
+    }
+
+    private var isOpen: Bool { model.currentPage?.id == page.id }
+
+    private func open() {
+        if !isOpen { model.go(to: number - 1) }
+    }
+}
+
+/// The page menu (flow 2 `e2-page-menu`, flow 12 `f12-toggle`), for a page
+/// held in the Pages panel or the strip; Delete page last.
+struct PageMenuItems: View {
+    let model: NotebookEditorModel
+    let page: InkPageInfo
+    let number: Int
+    let onChangePaper: (String) -> Void
+
+    var body: some View {
+        Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicatePage(page.id) }
+        if model.hasCanvas {
+            Button(CanvasL10n.tr("Add whiteboard page"), systemImage: "square.dashed") { model.addWhiteboardPage() }
+        }
+        Button("Change paper…", systemImage: "doc.richtext") { onChangePaper(page.id) }
+        if number > 1 {
+            Button("Move up", systemImage: "arrow.up") { model.movePage(from: number - 1, to: number - 2) }
+        }
+        if number < model.pages.count {
+            Button("Move down", systemImage: "arrow.down") { model.movePage(from: number - 1, to: number) }
+        }
+        Button(page.bookmarked ? "Remove bookmark" : "Bookmark", systemImage: page.bookmarked ? "bookmark.slash" : "bookmark") {
+            model.toggleBookmark(page.id)
+        }
+        if model.hasCanvas {
+            // Lock, Linked from, read mode and live math act on the open
+            // page, so a held page opens first.
+            PageMenuCanvasItems(model: model, page: page, number: number)
+        }
+        Divider()
+        Button("Delete page", systemImage: "trash", role: .destructive) { model.deletePage(page.id) }
     }
 }

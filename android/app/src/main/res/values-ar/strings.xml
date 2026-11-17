@@ -783,4 +783,10 @@
         <item quantity="many">%d صفحة، مجمّعة تحت عناوينك</item>
         <item quantity="other">%d صفحة، مجمّعة تحت عناوينك</item>
     </plurals>
+    <!-- The note's More (#174, flow 2 e2-more) -->
+    <string name="more_page_overview">نظرة عامة على الصفحات</string>
+    <string name="more_change_paper">تغيير الورق…</string>
+    <string name="more_export">تصدير…</string>
+    <string name="more_info">معلومات</string>
+    <string name="more_tools_aids">أدوات</string>
 </resources>

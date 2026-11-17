@@ -51,7 +51,7 @@ import { AudioPrefs } from '../audio/AudioPrefs';
 import { defaultRuler } from '../canvas/ToolsMath';
 import { AppSettings } from '../common/AppSettings';
 import { Breakpoints } from '../common/Breakpoints';
-import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
+import { DeviceSettings } from '../common/DeviceSettings';
 import { panelAtEnd, popoverSide, PopoverSide, TipId, WritingHand } from '../common/Onboarding';
 import { i18n } from '@kit.LocalizationKit';
 import { InkIcon } from '../components/InkIcon';
@@ -135,7 +135,6 @@ import { Study } from '../study/StudyCore';
 import { plural } from '../study/StudyText';
 import { EditorCardsHost } from './EditorCards';
 import { FOCUS_KEY, FocusMode } from '../study/FocusMode';
-import { timerMenuItems } from '../study/StudyTimerViews';
 import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
 
 const PANEL_WIDTH = 280;
@@ -166,6 +165,18 @@ function titleOfAudio(name: string): string {
  * floating pen tray with its panels. All core work goes through EditorController; the M4 canvas tools
  * appear only when the core has them.
  */
+/** One row of the note's More (#174, flow 2 `e2-more`). */
+interface MoreRow {
+  id: string;
+  label: ResourceStr;
+  icon: string;
+  danger: boolean;
+  shortcut: string;
+  /** A switch's state; undefined for a plain row. */
+  isOn?: boolean;
+  action: () => void;
+}
+
 @Component
 export struct NotebookEditor {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
@@ -273,6 +284,9 @@ export struct NotebookEditor {
 
   // Panels and sheets
   @State panelOpen: boolean = false;
+  /** The note's More: a popup on a tablet, a sheet on a phone (#174). */
+  @State moreOpen: boolean = false;
+  @State moreSheet: boolean = false;
   // Flow 11: the writing hand moves the panel and the pop-ups; tips; the first-open hint.
   @StorageProp('inkstead.writingHand') hand: WritingHand = DeviceSettings.writingHand();
   @State tip: string = '';
@@ -2382,7 +2396,33 @@ export struct NotebookEditor {
       .height(Size.hitTarget)
       .backgroundColor(Color.Transparent)
       .accessibilityText($r('app.string.more'))
-      .bindMenu(this.moreMenu(), inkMenu())
+      .onClick(() => {
+        if (this.breakpoint === Breakpoints.SM) {
+          this.moreSheet = true;
+        } else {
+          this.moreOpen = !this.moreOpen;
+        }
+      })
+      .bindPopup(this.moreOpen, {
+        builder: this.morePopup(),
+        placement: Placement.BottomRight,
+        enableArrow: false,
+        popupColor: this.c().surfaceRaised,
+        onStateChange: (e) => {
+          if (!e.isVisible) {
+            this.moreOpen = false;
+          }
+        }
+      })
+      .bindSheet($$this.moreSheet, this.moreSheetContent(), inkSheet({
+        height: SheetSize.LARGE,
+        detents: [SheetSize.MEDIUM, SheetSize.LARGE],
+        dragBar: true,
+        title: { title: $r('app.string.more') },
+        onDisappear: () => {
+          this.moreSheet = false;
+        }
+      }))
       .id('editorMore')
     }
     .width('100%')
@@ -2501,161 +2541,224 @@ export struct NotebookEditor {
     }
   }
 
-  @Builder
-  moreMenu() {
-    Menu() {
-      // The prototype's order: Notebook info, Add page, the bookmark, Find in notebook, Export as PDF.
-      MenuItemGroup() {
-        MenuItem({ content: $r('app.string.notebook_info') })
-          .onClick(() => {
-            this.infoSheet = true;
-          })
-          .id('moreNotebookInfo')
-        MenuItem({ content: $r('app.string.add_page') })
-          .onClick(() => this.openAddPage())
-          .id('addPage')
-        MenuItem({ content: $r('app.string.bookmark_page') })
-          .selected(this.isBookmarked())
-          .selectIcon(true)
-          .onClick(() => this.toggleBookmark())
-          .id('bookmark')
-        MenuItem({ content: $r('app.string.r2_find') })
-          .onClick(() => this.toggleFind())
-          .id('moreFind')
-        if (this.canvasTools) {
-          MenuItem({ content: $r('app.string.export_pdf') })
-            .onClick(() => this.openSheet('pdf'))
-            .id('exportPdf')
-        }
-        if (this.controller !== undefined && this.controller.hasPaper) {
-          MenuItem({ content: $r('app.string.notebook_settings') })
-            .onClick(() => this.openNotebookSettings())
-            .id('notebookSettings')
-        }
+  /**
+   * The note's More (#174, flow 2 `e2-more`, `e2-phone-more`): the page, how you work, the notebook,
+   * and Delete page last in the danger color. Rows are 48 vp (HDS: 48 vp recommended, 40 vp the
+   * minimum), in two columns on a large window; on a phone a half-modal sheet of cards. The page's
+   * own settings (lock, read mode, Linked from, live math, tape) are in the page menu.
+   */
+  private moreGroups(): MoreRow[][] {
+    const phone = this.breakpoint === Breakpoints.SM;
+    const page: MoreRow[] = [];
+    if (this.library !== undefined) {
+      page.push({ id: 'moreFind', label: $r('app.string.more_find'), icon: IconPaths.search, danger: false,
+        shortcut: 'Ctrl+F', action: () => this.toggleFind() });
+    }
+    page.push({ id: 'bookmark', label: this.isBookmarked() ? $r('app.string.remove_bookmark') : $r('app.string.bookmark_page'),
+      icon: IconPaths.bookmark, danger: false, shortcut: '', action: () => this.toggleBookmark() });
+    page.push({ id: 'addPage', label: $r('app.string.add_page'), icon: IconPaths.plus, danger: false, shortcut: '',
+      action: () => this.openAddPage() });
+    page.push({ id: 'pageOverview', label: $r('app.string.more_page_overview'), icon: IconPaths.grid, danger: false,
+      shortcut: '', action: () => this.togglePages() });
+    page.push({ id: 'changePaper', label: $r('app.string.more_change_paper'), icon: IconPaths.pages, danger: false,
+      shortcut: '', action: () => this.openChangePaper(this.currentPageId()) });
+    if (this.plannerDate.length > 0) {
+      page.push({ id: 'plannerCalendar', label: $r('app.string.planner_calendar'), icon: IconPaths.today, danger: false,
+        shortcut: '', action: () => this.openSheet('calendar') });
+    }
+
+    const work: MoreRow[] = [];
+    if (this.canvasTools) {
+      work.push({ id: 'moreReadMode', label: $r('app.string.canvas_read_mode'), icon: IconPaths.reading, danger: false,
+        shortcut: '', action: () => this.toggleReadMode() });
+      // PAG-09: one page at a time like a book, or the pages below each other (#203).
+      work.push({ id: 'pageFlow', label: $r('app.string.page_flow_horizontal'), icon: IconPaths.pages, danger: false,
+        shortcut: '', isOn: this.pageFlow === 'horizontal', action: () => {
+          this.controller?.canvas.setPageFlow(this.pageFlow === 'horizontal' ? 'vertical' : 'horizontal');
+          this.pageFlow = this.controller?.canvas.pageFlow() ?? 'vertical';
+          this.canvasRev++;
+        } });
+    }
+    if (this.notebookPath.length > 0 && aiIsOn(aiOf(this.library))) {
+      work.push({ id: 'aiSummarize', label: $r('app.string.ai_summarize'), icon: IconPaths.sparkle, danger: false,
+        shortcut: '', action: () => this.openAi('summary') });
+      work.push({ id: 'aiAsk', label: $r('app.string.ai_ask_notebook'), icon: IconPaths.sparkle, danger: false,
+        shortcut: '', action: () => this.openAi('ask') });
+    }
+    if (!phone) {
+      // Focus mode and Draw with finger need the tablet (e2-phone-more).
+      work.push({ id: 'editorFocus', label: $r('app.string.focus_mode'), icon: IconPaths.expand, danger: false,
+        shortcut: '', action: () => FocusMode.request(true) });
+      work.push({ id: 'moreFingerDrawing', label: $r('app.string.settings_draw_finger'), icon: IconPaths.ballpoint,
+        danger: false, shortcut: '', isOn: this.fingerDraws, action: () => this.toggleFingerDrawing() });
+    }
+    if (phone && this.canvasTools && this.cards !== undefined) {
+      // On a phone the study pills of the bar live here (flow 6).
+      work.push({ id: 'lassoPicksCards', label: $r('app.string.study_lasso_picks'), icon: IconPaths.lasso, danger: false,
+        shortcut: '', isOn: this.cardPicking, action: () => this.pickCards(!this.cardPicking) });
+      if (this.cards.tapeStrips() > 0) {
+        work.push({ id: 'cardsFromTape', label: plural(getContext(this), $r('app.plural.study_from_tape'), this.cards.tapeStrips()),
+          icon: IconPaths.study, danger: false, shortcut: '', action: () => this.cardsFromTape() });
       }
-      MenuItem({ content: $r('app.string.history_menu') })
-        .onClick(() => {
+    }
+
+    const notebook: MoreRow[] = [];
+    if (this.controller !== undefined && this.controller.hasPaper) {
+      notebook.push({ id: 'notebookSettings', label: $r('app.string.notebook_settings'), icon: IconPaths.settings,
+        danger: false, shortcut: '', action: () => this.openNotebookSettings() });
+    }
+    notebook.push({ id: 'moreNotebookInfo', label: $r('app.string.more_info'), icon: IconPaths.info, danger: false,
+      shortcut: '', action: () => {
+        this.infoSheet = true;
+      } });
+    notebook.push({ id: 'versionHistory', label: $r('app.string.history_menu'), icon: IconPaths.restore, danger: false,
+      shortcut: '', action: () => {
+        this.controller?.saveNow();
+        this.historySheet = true;
+      } });
+    if (this.canvasTools) {
+      notebook.push({ id: 'exportPdf', label: $r('app.string.more_export'), icon: IconPaths.importFile, danger: false,
+        shortcut: '', action: () => this.openSheet('pdf') });
+    }
+    // M9: "Lock now" in a locked notebook (PAG-25); it closes and asks again next time.
+    if (AppLockCenter.lockedPaths().indexOf(this.notebookPath) >= 0) {
+      notebook.push({ id: 'lockNow', label: $r('app.string.applock_lock_now'), icon: IconPaths.lockShield, danger: false,
+        shortcut: '', action: () => {
           this.controller?.saveNow();
-          this.historySheet = true;
-        })
-        .id('versionHistory')
-      // M9: "Lock now" in a locked notebook (PAG-25); it closes and asks again next time.
-      if (AppLockCenter.lockedPaths().indexOf(this.notebookPath) >= 0) {
-        MenuItem({ content: $r('app.string.applock_lock_now') })
-          .onClick(() => {
-            this.controller?.saveNow();
-            AppLockCenter.lockNow();
-            Announcer.say(getContext(this).resourceManager.getStringSync($r('app.string.a11y_notebook_locked').id));
-          })
-          .id('lockNow')
+          AppLockCenter.lockNow();
+          Announcer.say(getContext(this).resourceManager.getStringSync($r('app.string.a11y_notebook_locked').id));
+        } });
+    }
+    if (BuildProfile.DEBUG) {
+      notebook.push({ id: 'inkBlockTest', label: $r('app.string.ink_block_test'), icon: IconPaths.note, danger: false,
+        shortcut: '', action: () => {
+          this.scratchOpen = true;
+        } });
+    }
+    const groups: MoreRow[][] = [page, work, notebook].filter((g: MoreRow[]) => g.length > 0);
+    groups.push([{ id: 'deletePage', label: $r('app.string.delete_page'), icon: IconPaths.trash, danger: true,
+      shortcut: '', action: () => this.controller?.deletePage(this.currentPageId()) }]);
+    return groups;
+  }
+
+  /** The page menu's canvas rows act on the open page, so a held page opens first (#174). */
+  private pageSetting(index: number, what: string): void {
+    if (index !== this.pageIndex) {
+      this.controller?.openPageAt(index);
+    }
+    if (what === 'lock') {
+      this.togglePageLock();
+    } else if (what === 'read') {
+      this.toggleReadMode();
+    } else if (what === 'linkedFrom') {
+      this.openSheet('linkedFrom');
+    } else if (what === 'tapeShow') {
+      this.setAllTape(true);
+    } else if (what === 'tapeHide') {
+      this.setAllTape(false);
+    } else if (what.startsWith('liveMath:')) {
+      this.setLiveMathMode(what.substring('liveMath:'.length));
+    }
+  }
+
+  /** A row closes the menu before it acts; a switch acts and leaves it open. */
+  private pickMore(row: MoreRow): void {
+    if (row.isOn === undefined) {
+      this.moreOpen = false;
+      this.moreSheet = false;
+    }
+    row.action();
+  }
+
+  private moreColumn(column: number): MoreRow[] {
+    const rows: MoreRow[] = [];
+    this.moreGroups().forEach((g: MoreRow[]) => g.forEach((r: MoreRow) => rows.push(r)));
+    const half = Math.floor(rows.length / 2);
+    return column === 0 ? rows.slice(0, half) : rows.slice(half);
+  }
+
+  @Builder
+  moreRow(row: MoreRow) {
+    Row({ space: Spacing.s3 }) {
+      InkIcon({ path: row.icon, iconSize: 20, color: row.danger ? this.c().danger : this.c().onSurfaceMuted })
+      Text(row.label)
+        .fontSize(TypeSize.body)
+        .fontColor(row.danger ? this.c().danger : this.c().onSurface)
+        .layoutWeight(1)
+      if (row.shortcut.length > 0) {
+        Text(row.shortcut).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
       }
-      MenuItem({ content: $r('app.string.change_paper') })
-        .onClick(() => this.openChangePaper(this.currentPageId()))
-      MenuItem({ content: $r('app.string.duplicate_page') })
-        .onClick(() => this.controller?.duplicatePage(this.currentPageId()))
-      MenuItem({ content: $r('app.string.delete_page') })
-        .contentFontColor(this.c().danger)
-        .onClick(() => this.controller?.deletePage(this.currentPageId()))
-      if (this.canvasTools && hasNativeInkTools()) {
-        // M10: Off, This page, Notebook (flow 12, switch A2).
-        MenuItemGroup() {
-          MenuItem(this.liveMathSwitch)
-            .id('liveMathItem')
-        }
+      if (row.isOn !== undefined) {
+        Toggle({ type: ToggleType.Switch, isOn: row.isOn })
+          .hitTestBehavior(HitTestMode.None)
+          .accessibilityLevel('no')
       }
-      if (this.canvasTools) {
-        MenuItem({ content: $r('app.string.canvas_lock_page') })
-          .selected(this.pageLocked)
-          .selectIcon(true)
-          .onClick(() => this.togglePageLock())
-        MenuItem({ content: $r('app.string.canvas_open_in_read_mode') })
-          .selected(this.opensInRead())
-          .selectIcon(true)
-          .onClick(() => this.controller?.canvas.setOpenInRead(!this.opensInRead()))
-        // PAG-09: the pages below each other, or one at a time like a book (#203).
-        MenuItemGroup({ header: $r('app.string.page_flow') }) {
-          this.flowItem($r('app.string.page_flow_vertical'), 'vertical')
-          this.flowItem($r('app.string.page_flow_horizontal'), 'horizontal')
+    }
+    .width('100%')
+    .constraintSize({ minHeight: 48 })
+    .padding({ left: Spacing.s3, right: Spacing.s3 })
+    .borderRadius(10)
+    .accessibilityGroup(true)
+    .onClick(() => this.pickMore(row))
+    .id(row.id)
+  }
+
+  @Builder
+  morePopup() {
+    if (this.breakpoint === Breakpoints.LG) {
+      // The rows fill the first column, then the second, so Delete page ends the second (e2-more).
+      Row({ space: Spacing.s1 }) {
+        Column() {
+          ForEach(this.moreColumn(0), (row: MoreRow) => {
+            this.moreRow(row)
+          }, (row: MoreRow) => row.id)
         }
-        MenuItem({ content: $r('app.string.link_linked_from') })
-          .onClick(() => this.openSheet('linkedFrom'))
-        MenuItem({ content: $r('app.string.tape_show_all') })
-          .onClick(() => this.setAllTape(true))
-        MenuItem({ content: $r('app.string.tape_hide_all') })
-          .onClick(() => this.setAllTape(false))
-        // On a phone "Lasso picks cards" is here; a tablet has it in the bar.
-        if (this.cards !== undefined && this.breakpoint === Breakpoints.SM) {
-          MenuItem({ content: $r('app.string.study_lasso_picks') })
-            .selected(this.cardPicking)
-            .onClick(() => this.pickCards(!this.cardPicking))
+        .width(270)
+        Column() {
+          ForEach(this.moreColumn(1), (row: MoreRow) => {
+            this.moreRow(row)
+          }, (row: MoreRow) => row.id)
         }
-        if (this.cards !== undefined && this.cards.pageCards() > 0) {
-          MenuItem({ content: plural(getContext(this), $r('app.plural.study_page_cards'), this.cards.pageCards()) })
-            .enabled(false)
-        }
-        if (this.cards !== undefined && this.cards.tapeStrips() > 0) {
-          MenuItem({
-            content: plural(getContext(this), $r('app.plural.study_from_tape'), this.cards.tapeStrips())
-          })
-            .onClick(() => this.cardsFromTape())
-            .id('cardsFromTape')
-        }
-        if (this.isBoard) {
-          MenuItem({ content: $r('app.string.canvas_fit_content') })
-            .onClick(() => this.handle.fitContent())
-        }
-        if (this.plannerDate.length > 0) {
-          MenuItem({ content: $r('app.string.planner_calendar') })
-            .onClick(() => this.openSheet('calendar'))
-        }
+        .width(270)
       }
-      if (this.notebookPath.length > 0 && aiIsOn(aiOf(this.library))) {
-        MenuItem({ content: $r('app.string.ai_summarize') })
-          .onClick(() => this.openAi('summary'))
-          .id('aiSummarize')
-        MenuItem({ content: $r('app.string.ai_ask_notebook') })
-          .onClick(() => this.openAi('ask'))
-          .id('aiAsk')
+      .alignItems(VerticalAlign.Top)
+      .padding(Spacing.s2)
+      .id('moreMenu')
+    } else {
+      Column() {
+        ForEach(this.moreGroups(), (group: MoreRow[], i: number) => {
+          if (i > 0) {
+            Divider().color(this.c().outline).margin({ top: Spacing.s1, bottom: Spacing.s1 })
+          }
+          ForEach(group, (row: MoreRow) => {
+            this.moreRow(row)
+          }, (row: MoreRow) => row.id)
+        }, (group: MoreRow[], i: number) => `${i}-${group.length}`)
       }
-      MenuItemGroup() {
-        timerMenuItems(this.notebookPath)
-      }
-      MenuItemGroup({ header: $r('app.string.finger_drawing') }) {
-        this.fingerItem($r('app.string.finger_auto'), 'auto')
-        this.fingerItem($r('app.string.finger_always'), 'always')
-        this.fingerItem($r('app.string.finger_never'), 'never')
-      }
-      if (BuildProfile.DEBUG) {
-        MenuItem({ content: $r('app.string.ink_block_test') })
-          .onClick(() => {
-            this.scratchOpen = true;
-          })
-      }
+      .width(300)
+      .padding(Spacing.s2)
+      .id('moreMenu')
     }
   }
 
   @Builder
-  flowItem(label: Resource, flow: string) {
-    MenuItem({ content: label })
-      .selected(this.pageFlow === flow)
-      .selectIcon(true)
-      .id(`pageFlow-${flow}`)
-      .onClick(() => {
-        this.controller?.canvas.setPageFlow(flow);
-        this.pageFlow = this.controller?.canvas.pageFlow() ?? 'vertical';
-        this.canvasRev++;
-      })
-  }
-
-  @Builder
-  fingerItem(label: Resource, mode: FingerDrawing) {
-    MenuItem({ content: label })
-      .selected(DeviceSettings.fingerDrawing() === mode)
-      .selectIcon(true)
-      .onClick(() => {
-        DeviceSettings.setFingerDrawing(mode);
-        this.fingerDraws = DeviceSettings.fingerDraws();
-      })
+  moreSheetContent() {
+    Scroll() {
+      Column({ space: Spacing.s3 }) {
+        ForEach(this.moreGroups(), (group: MoreRow[]) => {
+          Column() {
+            ForEach(group, (row: MoreRow) => {
+              this.moreRow(row)
+            }, (row: MoreRow) => row.id)
+          }
+          .width('100%')
+          .borderRadius(16)
+          .backgroundColor(this.c().surfaceRaised)
+        }, (group: MoreRow[], i: number) => `${i}-${group.length}`)
+      }
+      .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s4 })
+    }
+    .id('moreSheet')
   }
 
   // The audio long-press menu (AUD-02 step 7): "Play from here" and "Copy time link".
@@ -2752,7 +2855,12 @@ export struct NotebookEditor {
       onDelete: (id: string) => this.controller?.deletePage(id),
       onMove: (from: number, to: number) => this.controller?.movePage(from, to),
       onBookmark: (id: string, on: boolean) => this.controller?.setBookmark(id, on),
-      onChangePaper: (id: string) => this.openChangePaper(id)
+      onChangePaper: (id: string) => this.openChangePaper(id),
+      canvasTools: this.canvasTools,
+      hasLiveMath: this.canvasTools && hasNativeInkTools(),
+      liveMathMode: this.liveMathMode,
+      pageLocked: this.pageLocked,
+      onPageSetting: (i: number, what: string) => this.pageSetting(i, what)
     })
   }
 
@@ -3057,51 +3165,6 @@ export struct NotebookEditor {
     }
     this.liveMathMode = this.readLiveMathMode();
     this.liveMathRevision++;
-  }
-
-  /** Live math in the page menu: a segmented switch and the line that each page keeps its variables. */
-  @Builder
-  liveMathSwitch() {
-    Column({ space: Spacing.s2 }) {
-      Row({ space: Spacing.s3 }) {
-        InkIcon({ path: 'M18 5H6l6 7-6 7h12', iconSize: 20, color: this.c().onSurface })
-        Column() {
-          Text($r('app.string.live_math')).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline)
-            .fontColor(this.c().onSurface)
-          Text($r('app.string.live_math_hint')).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
-        }
-        .alignItems(HorizontalAlign.Start)
-      }
-      Row({ space: 2 }) {
-        ForEach(['off', 'page', 'notebook'], (m: string) => {
-          Text(m === 'off' ? $r('app.string.live_math_off') : m === 'page' ? $r('app.string.live_math_page') :
-            $r('app.string.live_math_notebook'))
-            .fontSize(TypeSize.footnote)
-            .fontWeight(this.liveMathMode === m ? FontWeights.headline : FontWeights.body)
-            .fontColor(this.c().onSurface)
-            .textAlign(TextAlign.Center)
-            .layoutWeight(1)
-            .height(36)
-            .borderRadius(8)
-            .backgroundColor(this.liveMathMode === m ? this.c().surfaceRaised : Color.Transparent)
-            .accessibilityRole(AccessibilityRoleType.RADIO)
-            .accessibilitySelected(this.liveMathMode === m)
-            .onClick(() => this.setLiveMathMode(m))
-            .id(`liveMath_${m}`)
-        }, (m: string) => m)
-      }
-      .padding(2)
-      .borderRadius(10)
-      .backgroundColor(this.c().surfaceSunken)
-      .width('100%')
-      Text($r('app.string.live_math_scope')).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
-    }
-    .alignItems(HorizontalAlign.Start)
-    .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
-    .width(300)
-    .onAppear(() => {
-      this.liveMathMode = this.readLiveMathMode();
-    })
   }
 
   @Builder

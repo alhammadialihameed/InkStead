@@ -130,6 +130,7 @@ Settings (separate screen or window)
    - Pen-based editors share one floating pen tray: ballpoint, fountain pen, pencil, highlighter, eraser, lasso, one editor-specific slot (ruler in notebooks, excerpt pen in PDFs), your colors and the color wheel. Players and other bars never shrink the tray; an audio player sits under the title bar.
    - Every selection menu (lasso, text, transcript) offers "Make flashcard", which opens the card maker (LRN in 06).
 2. Tap the title to rename. The title bar also shows this file's sync status when something is wrong.
+   More (⋯) in a notebook fits without scrolling (#174, flow 2 `e2-more`): the page (Find in notebook, Bookmark this page, Add page, Page overview, Change paper…), how you work (Recordings and transcript, Read mode, Summarize and Ask, Focus mode, Draw with finger), the notebook (Notebook settings, Info, Version history, Share where the bar has no room, Export…, Lock now) and Delete page last in the danger color. Rows are 44 pt (48 dp on Android), in two columns on a window 700 pt or wider. On a phone More is a sheet of the same groups as cards (`e2-phone-more`), where Record and the study rows of the bar also live. The page's own settings (lock, read mode, Linked from, live math) are in the page menu, which opens by holding a page.
 3. Inspector tabs per editor:
    - Handwriting: pages (thumbnails), layers, bookmarks, audio recordings.
    - Markdown: outline (headings), backlinks, outgoing links, properties (YAML), tags.

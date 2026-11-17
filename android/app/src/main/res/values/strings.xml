@@ -726,4 +726,10 @@
         <item quantity="one">%d page, grouped by your headings</item>
         <item quantity="other">%d pages, grouped by your headings</item>
     </plurals>
+    <!-- The note's More (#174, flow 2 e2-more) -->
+    <string name="more_page_overview">Page overview</string>
+    <string name="more_change_paper">Change paper…</string>
+    <string name="more_export">Export…</string>
+    <string name="more_info">Info</string>
+    <string name="more_tools_aids">Tools</string>
 </resources>

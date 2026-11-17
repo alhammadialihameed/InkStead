@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "more_page_overview",
+      "value": "نظرة عامة على الصفحات"
+    },
+    {
+      "name": "more_change_paper",
+      "value": "تغيير الورق…"
+    },
+    {
+      "name": "more_export",
+      "value": "تصدير…"
+    },
+    {
+      "name": "more_info",
+      "value": "معلومات"
+    },
+    {
+      "name": "more_find",
+      "value": "البحث في الدفتر"
+    }
+  ]
+}

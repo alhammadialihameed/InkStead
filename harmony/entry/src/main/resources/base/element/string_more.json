@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "more_page_overview",
+      "value": "Page overview"
+    },
+    {
+      "name": "more_change_paper",
+      "value": "Change paper…"
+    },
+    {
+      "name": "more_export",
+      "value": "Export…"
+    },
+    {
+      "name": "more_info",
+      "value": "Info"
+    },
+    {
+      "name": "more_find",
+      "value": "Find in notebook"
+    }
+  ]
+}

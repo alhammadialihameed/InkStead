@@ -57,21 +57,63 @@ final class InkToolsUITests: XCTestCase {
         XCTAssertEqual(strokes(canvas), before, "a fill is an object, not a stroke")
     }
 
+    /// The ⋯ menu (#174, flow 2 `e2-more`): every row on screen without
+    /// scrolling, 44 pt high, in two columns on an iPad with Delete page at
+    /// the end; the page's own settings are in the page menu.
+    @MainActor
+    func testTheMoreMenuFollowsTheDesign() throws {
+        let app = try openNotebook()
+        app.buttons["editor.more"].firstMatch.tap()
+        let rows = ["editor.find", "editor.bookmark", "editor.addPage", "editor.overview", "editor.changePaper",
+                    "editor.readMode", "editor.focus", "editor.more.finger", "editor.more.info", "editor.exportPDF",
+                    "editor.deletePage"]
+        XCTAssertTrue(app.buttons[rows[0]].firstMatch.waitForExistence(timeout: 5), "the menu did not open")
+        let window = app.windows.firstMatch.frame
+        for id in rows {
+            let row = app.buttons[id].firstMatch
+            XCTAssertTrue(row.exists, "\(id) is not in More")
+            XCTAssertTrue(window.contains(row.frame), "\(id) is outside the window: \(row.frame)")
+            XCTAssertTrue(row.isHittable, "\(id) needs scrolling")
+            XCTAssertGreaterThanOrEqual(row.frame.height, 44, "\(id) is \(row.frame.height) pt high")
+        }
+        // Two columns, Delete page at the end of the second.
+        let find = app.buttons["editor.find"].firstMatch.frame
+        let delete = app.buttons["editor.deletePage"].firstMatch.frame
+        XCTAssertGreaterThan(delete.minX, find.maxX - 1, "one column only")
+        for id in rows where id != "editor.deletePage" {
+            let frame = app.buttons[id].firstMatch.frame
+            if abs(frame.minX - delete.minX) < 1 {
+                XCTAssertLessThan(frame.minY, delete.minY, "\(id) is below Delete page")
+            }
+        }
+        // The page's settings are in the page menu now.
+        XCTAssertFalse(app.buttons["editor.liveMath"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["editor.lockPage"].firstMatch.exists)
+    }
+
+    /// The page menu (flow 2 `e2-page-menu`, flow 12 `f12-toggle`): hold a
+    /// page in the Pages panel for Live math, Off, This page or Notebook.
     @MainActor
     func testThePageMenuHasTheLiveMathSwitch() throws {
         let app = try openNotebook()
-        app.buttons["editor.more"].firstMatch.tap()
+        func openPageMenu() {
+            let page = app.buttons["pages.page.1"].firstMatch
+            if !page.exists { app.buttons["editor.pages"].firstMatch.tap() }
+            XCTAssertTrue(page.waitForExistence(timeout: 5), "no page 1 in the Pages panel")
+            page.press(forDuration: 1.0)
+        }
+        openPageMenu()
         let row = app.buttons["editor.liveMath"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), "no Live math in the page menu")
+        XCTAssertTrue(app.buttons["editor.lockPage"].firstMatch.exists, "no Lock page in the page menu")
         XCTAssertTrue(row.label.hasSuffix("Off"), row.label)
-        XCTAssertTrue(app.buttons["editor.deletePage"].firstMatch.exists, "the page menu still holds Delete page")
         row.tap()
         let page = app.buttons["This page"].firstMatch
         XCTAssertTrue(page.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Notebook"].firstMatch.exists)
         page.tap()
         // Reopen: the switch remembers the page.
-        app.buttons["editor.more"].firstMatch.tap()
+        openPageMenu()
         let again = app.buttons["editor.liveMath"].firstMatch
         XCTAssertTrue(again.waitForExistence(timeout: 5))
         XCTAssertTrue(again.label.hasSuffix("This page"), again.label)
