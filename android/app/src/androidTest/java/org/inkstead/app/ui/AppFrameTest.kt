@@ -51,7 +51,15 @@ class AppFrameTest {
         StubSync.pairingDelayMs = StubSync.PAIRING_DELAY_MS
     }
 
-    private fun tablet() = compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
+    /** A window narrower than a tablet: the app shows the bottom bar there, never the sidebar (#277). */
+    private val phoneWidth get() =
+        InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.screenWidthDp < 600
+
+    /** The sidebar layout, which the app uses from 840 dp; on a phone emulator these tests have nothing to check. */
+    private fun tablet() {
+        org.junit.Assume.assumeTrue("the sidebar layout needs a tablet-width window", !phoneWidth)
+        compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
+    }
 
     private fun waitForTag(tag: String) = compose.waitUntil(5_000) {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
@@ -160,9 +168,10 @@ class AppFrameTest {
     @Test
     fun joiningWithoutTheCameraTakesSixWords() {
         // No camera prompt over the page: the words are what is checked here.
+        // The sidebar first: on a phone-width window the test stops here, before it asks for the camera.
+        tablet()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, android.Manifest.permission.CAMERA)
-        tablet()
         compose.onNodeWithTag("syncStatus").performClick()
         compose.onNodeWithTag("syncJoin").performScrollTo().performClick()
         compose.waitUntil(5_000) {
