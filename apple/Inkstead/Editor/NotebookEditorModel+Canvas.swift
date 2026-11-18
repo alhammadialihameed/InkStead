@@ -1293,6 +1293,12 @@ extension NotebookEditorModel {
         canvas?.rulerChanged()
     }
 
+    /// Turns the ruler about its middle to an angle the person typed (ruler T5), as typed: no snap.
+    func setRulerAngle(_ degrees: Double) {
+        guard let pose = ruler else { return }
+        moveRuler(canvasTurnRuler(pose, to: CGFloat(degrees)))
+    }
+
     func setMirror(_ kind: String?) {
         if let kind {
             let center: CGPoint

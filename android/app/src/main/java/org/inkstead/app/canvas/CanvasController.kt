@@ -612,6 +612,13 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
     }
 
     fun setRuler(pose: RulerPose?) = update { it.copy(ruler = pose) }
+
+    /** Turns the ruler about its middle to an angle the person typed (ruler T5), as typed: no snap. */
+    fun setRulerAngle(deg: Float) {
+        val pose = state.ruler ?: return
+        val (cx, cy) = RulerMath.center(pose)
+        setRuler(RulerMath.rotate(pose, RulerMath.normalize(deg) - pose.angleDeg, cx, cy).copy(angleDeg = RulerMath.normalize(deg)))
+    }
     fun setMirror(axis: MirrorAxis?) = update { it.copy(mirror = axis) }
 
     fun toggleRuler(kind: String, centerX: Float, centerY: Float) {

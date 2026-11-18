@@ -317,6 +317,89 @@ class CanvasControllerTest {
     }
 
     @Test
+    fun aStrokeTenMillimetresFromTheRulerKeepsItsPoints() {
+        // Ruler T2: away from the edge nothing changes.
+        canvas.setRuler(RulerPose("ruler", 100f, 300f, 0f))
+        val away = 300f - org.inkstead.app.ink.PenDefaults.mm(10f)
+        val wobbly = (0..20).map { InkPoint(120f + it * 10f, away + kotlin.math.sin(it * 0.6f) * 3f, 0.5f, Float.NaN, Float.NaN, it * 8) }
+        val kept = editor.commitStroke(wobbly)!!
+        assertNull("a stroke 10 mm away became a line", kept.shape)
+        assertTrue("the wobble was flattened", kept.bbox.height > 4f)
+        assertEquals("the stroke moved to the edge", away, kept.bbox.y + kept.bbox.height / 2, 3f)
+    }
+
+    @Test
+    fun aStrokeAlongTheRulerAt30DegreesFollows30() {
+        // Ruler T3: the line turns with the ruler.
+        val a = Math.toRadians(30.0)
+        val (ux, uy) = kotlin.math.cos(a).toFloat() to kotlin.math.sin(a).toFloat()
+        canvas.setRuler(RulerPose("ruler", 100f, 300f, 30f))
+        // Just outside the edge (the body is on the other side), with a wobble.
+        val along = (0..20).map {
+            val t = 20f + it * 12f
+            val off = -2f + kotlin.math.sin(it * 0.7f)
+            InkPoint(100f + ux * t + uy * off, 300f + uy * t - ux * off, 0.5f, Float.NaN, Float.NaN, it * 8)
+        }
+        val kept = editor.commitStroke(along)!!
+        val shape = org.inkstead.app.ink.Json.obj(kept.shape!!)
+        assertEquals("line", shape["type"])
+        @Suppress("UNCHECKED_CAST")
+        val pts = (shape["points"] as List<List<Number>>).map { it[0].toFloat() to it[1].toFloat() }
+        val angle = Math.toDegrees(kotlin.math.atan2((pts[1].second - pts[0].second).toDouble(), (pts[1].first - pts[0].first).toDouble()))
+        assertEquals(30.0, angle, 0.01)
+    }
+
+    @Test
+    fun turningTheRulerSnapsTo15DegreeSteps() {
+        // Ruler T5: two fingers turn it; near a 15° step it snaps there, with a tick.
+        fun turn(by: Double): Pair<Float, Boolean> {
+            canvas.setRuler(RulerPose("ruler", 100f, 300f, 0f))
+            val (cx, cy) = RulerMath.center(canvas.state.ruler!!)
+            val start = listOf(cx - 50f to cy, cx + 50f to cy)
+            gestures.rulerDragStart(start)
+            val a = Math.toRadians(by)
+            val c = kotlin.math.cos(a).toFloat() * 50f
+            val s = kotlin.math.sin(a).toFloat() * 50f
+            gestures.rulerDrag(listOf(cx - c to cy - s, cx + c to cy + s))
+            val ticked = gestures.rulerDragEnd()
+            return canvas.state.ruler!!.angleDeg to ticked
+        }
+        val (near30, ticked) = turn(29.0)
+        assertEquals(30f, near30, 0.001f)
+        assertTrue("no tick on the snap", ticked)
+        val (free, quiet) = turn(37.0)
+        assertEquals(37f, free, 0.01f)
+        assertFalse(quiet)
+    }
+
+    @Test
+    fun aTypedAngleIsKept() {
+        // Ruler T5: 37.5° typed is kept, about the ruler's middle, with no snap.
+        canvas.setRuler(RulerPose("ruler", 100f, 300f, 0f))
+        val (cx, cy) = RulerMath.center(canvas.state.ruler!!)
+        canvas.setRulerAngle(RulerMath.typedAngle("37,5°")!!)
+        val pose = canvas.state.ruler!!
+        assertEquals(37.5f, pose.angleDeg, 0.001f)
+        val (mx, my) = RulerMath.center(pose)
+        assertEquals(cx, mx, 0.01f)
+        assertEquals(cy, my, 0.01f)
+    }
+
+    @Test
+    fun draggedPastTheScreenTheRulerKeepsTwoCentimetres() {
+        // Ruler T7: one finger drags it far off the right; 2 cm stays on screen.
+        val screen = InkRect(0f, 0f, 800f, 1000f)
+        canvas.setRuler(RulerPose("ruler", 100f, 300f, 0f))
+        gestures.rulerDragStart(listOf(200f to 320f))
+        gestures.rulerDrag(listOf(2000f to 320f), screen)
+        gestures.rulerDrag(listOf(4000f to 320f), screen)
+        gestures.rulerDragEnd()
+        val pose = canvas.state.ruler!!
+        assertTrue(RulerMath.showsEnough(pose, screen))
+        assertEquals(RulerMath.KEEP_VISIBLE, RulerMath.visibleSize(RulerMath.outline(pose), screen).first, 1f)
+    }
+
+    @Test
     fun tapeOpensWithATapAndNeverSavesThat() {
         val before = editor.scene.strokes().size
         gestures.down(EditorTool.Tape, 100f, 300f, 0)
