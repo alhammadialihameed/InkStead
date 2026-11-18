@@ -2,7 +2,15 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import { Affine, InkNotebook, InkPage, InkPoint, PageSummary, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
-import { CanvasObject, emptySelection, noFilter, PageChangeM4, selectionSize, StrokeViewM4 } from '../main/ets/canvas/CanvasApi';
+import {
+  CanvasObject,
+  emptySelection,
+  noFilter,
+  PageChangeM4,
+  RulerPose,
+  selectionSize,
+  StrokeViewM4
+} from '../main/ets/canvas/CanvasApi';
 import {
   CanvasInput,
   canvasClipboard,
@@ -14,7 +22,7 @@ import {
 import { checkboxOf, parseJson } from '../main/ets/canvas/CanvasObjects';
 import { CanvasSession } from '../main/ets/canvas/CanvasSession';
 import { ToolSettings } from '../main/ets/canvas/ToolSettings';
-import { alongRuler, MM_PT } from '../main/ets/canvas/ToolsMath';
+import { alongRuler, MM_PT, rulerCorners, SET_SQUARE_PT } from '../main/ets/canvas/ToolsMath';
 import { StubLibrary } from '../main/ets/core/StubCore';
 
 /** An editor stand-in: the stub page, its strokes and the M4 session. */
@@ -97,6 +105,41 @@ function circleCoords(cx: number, cy: number, r: number, n: number): number[] {
     c.push(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
   }
   return c;
+}
+
+/** A wobbly stroke along the edge from corner k to k + 1 of the tool, `off` pt outside it, 20% to 80% along. */
+function strokeAlongEdge(body: number[], k: number, off: number): InkPoint[] {
+  const n = body.length / 2;
+  const ax = body[k * 2];
+  const ay = body[k * 2 + 1];
+  const bx = body[((k + 1) % n) * 2];
+  const by = body[((k + 1) % n) * 2 + 1];
+  const len = Math.hypot(bx - ax, by - ay);
+  const ux = (bx - ax) / len;
+  const uy = (by - ay) / len;
+  const out: InkPoint[] = [];
+  for (let i = 0; i <= 12; i++) {
+    const t = len * (0.2 + 0.6 * i / 12);
+    const d = off + (i % 2 === 0 ? 1 : -1);
+    // The normal on the right of the edge's direction; the side does not matter within 4 mm.
+    out.push(pt(ax + ux * t - uy * d, ay + uy * t + ux * d, i * 10));
+  }
+  return out;
+}
+
+/** The largest distance of the points from the line through the edge from corner k to k + 1. */
+function offEdge(points: InkPoint[], body: number[], k: number): number {
+  const n = body.length / 2;
+  const ax = body[k * 2];
+  const ay = body[k * 2 + 1];
+  const bx = body[((k + 1) % n) * 2];
+  const by = body[((k + 1) % n) * 2 + 1];
+  const len = Math.hypot(bx - ax, by - ay);
+  let most = 0;
+  for (const p of points) {
+    most = Math.max(most, Math.abs((p.x - ax) * (by - ay) - (p.y - ay) * (bx - ax)) / len);
+  }
+  return most;
 }
 
 function objectsOfKind(host: TestHost, kind: string): CanvasObject[] {
@@ -312,6 +355,63 @@ export default function canvasInputTest() {
       expect(copies[0][0].x).assertClose(500, 1e-6);
       input.up(2020);
       expect(host.strokes.length).assertEqual(3);
+    });
+
+    it('aStrokeTenMillimetresFromTheRulerKeepsItsPoints', 0, () => {
+      // Ruler T2 (#168): away from every edge a stroke is drawn as written.
+      const host = new TestHost(false);
+      const settings = new ToolSettings();
+      settings.ruler = { kind: 'ruler', x: 300, y: 300, angleDeg: 0, scale: 1 };
+      const input = new CanvasInput(host, settings);
+      const y = 300 - 10 * MM_PT;
+      const wobbly = [pt(320, y, 0), pt(360, y - 6, 10), pt(400, y + 5, 20), pt(440, y - 4, 30)];
+      expect(alongRuler(wobbly, settings.ruler).length).assertEqual(0);
+      input.down(wobbly[0], 1000);
+      for (let i = 1; i < wobbly.length; i++) {
+        input.move(wobbly[i], 1000 + i * 10);
+      }
+      input.up(1050);
+      expect(host.strokes.length).assertEqual(1);
+      expect(host.strokes[0].bbox.height).assertLarger(9);
+    });
+
+    it('aStrokeAlongTheRulerAt30DegreesFollows30', 0, () => {
+      // Ruler T1 and T3 (#168): turned, the line follows the edge it was drawn along, both long edges.
+      const pose: RulerPose = { kind: 'ruler', x: 200, y: 200, angleDeg: 30, scale: 1 };
+      const body = rulerCorners(pose);
+      for (const k of [0, 2]) {
+        const ruled = alongRuler(strokeAlongEdge(body, k, 2 * MM_PT), pose);
+        expect(ruled.length).assertLarger(1);
+        expect(offEdge(ruled, body, k)).assertLess(0.01);
+        const a = Math.atan2(ruled[ruled.length - 1].y - ruled[0].y, ruled[ruled.length - 1].x - ruled[0].x) * 180 /
+          Math.PI;
+        expect(Math.abs(Math.abs(a) - 30) < 0.01 || Math.abs(Math.abs(a) - 150) < 0.01).assertTrue();
+      }
+      // The committed stroke is that straight line.
+      const host = new TestHost(false);
+      const settings = new ToolSettings();
+      settings.ruler = pose;
+      const input = new CanvasInput(host, settings);
+      const stroke = strokeAlongEdge(body, 0, 2 * MM_PT);
+      input.down(stroke[0], 1000);
+      for (let i = 1; i < stroke.length; i++) {
+        input.move(stroke[i], 1000 + i * 10);
+      }
+      input.up(1200);
+      expect(host.strokes.length).assertEqual(1);
+    });
+
+    it('everyLongEdgeOfTheSetSquareWorks', 0, () => {
+      // Ruler T3: the set square's three edges.
+      const pose: RulerPose = { kind: 'setsquare', x: 150, y: 150, angleDeg: 0, scale: 1 };
+      const body = rulerCorners(pose);
+      expect(body.length).assertEqual(6);
+      for (const k of [0, 1, 2]) {
+        const ruled = alongRuler(strokeAlongEdge(body, k, 2 * MM_PT), pose);
+        expect(ruled.length).assertLarger(1);
+        expect(offEdge(ruled, body, k)).assertLess(0.01);
+      }
+      expect(SET_SQUARE_PT).assertLarger(50 * MM_PT);
     });
 
     it('insertSpaceMovesItemsDown', 0, () => {

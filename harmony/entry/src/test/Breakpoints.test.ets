@@ -3,6 +3,8 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { Breakpoints } from '../main/ets/common/Breakpoints';
 import { NavItem, PHONE_NOTES_MENU } from '../main/ets/common/Destinations';
+import { stubParse, TOOLBAR_OFFER } from '../main/ets/common/DisplaySettings';
+import { drawsTrayObjects, hasTrayObject } from '../main/ets/editor/TrayObject';
 
 export default function breakpointsTest() {
   describe('Breakpoints', () => {
@@ -38,6 +40,21 @@ export default function breakpointsTest() {
       expect(ids.indexOf('recent')).assertEqual(0);
       expect(ids.indexOf('pinned')).assertEqual(1);
       expect(ids.indexOf('trash')).assertEqual(ids.length - 1);
+    });
+
+    it('aPhoneTrayShowsTheDrawnPens', 0, () => {
+      // #175 on HarmonyOS (e2-phone-write): the phone's floating tray draws the design's pens, not
+      // line glyphs; only a tray on a side or in e-ink mode keeps the icons.
+      const position = Breakpoints.toolbarPosition(Breakpoints.SM, 'left');
+      expect(position).assertEqual('floating');
+      expect(drawsTrayObjects(position !== 'floating' && position !== 'top', false)).assertTrue();
+      expect(drawsTrayObjects(true, false)).assertFalse();
+      expect(drawsTrayObjects(false, true)).assertFalse();
+      const phone = Breakpoints.trayTools(stubParse('', TOOLBAR_OFFER).tools, true);
+      expect(phone.length).assertLarger(0);
+      for (const tool of phone) {
+        expect(hasTrayObject(tool)).assertTrue();
+      }
     });
 
     it('keepsSevenToolsInTheOrderOnAPhone', 0, () => {
