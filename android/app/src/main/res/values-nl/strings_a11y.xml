@@ -41,4 +41,6 @@
     <string name="a11y_page_recognized">Handschrift: %1$s</string>
     <string name="a11y_no_handwriting">Geen handschrift herkend</string>
     <string name="a11y_recognize_failed">Pagina kon niet worden herkend</string>
+    <string name="a11y_tape_covered">Bedekt</string>
+    <string name="a11y_tape_revealed">Zichtbaar</string>
 </resources>

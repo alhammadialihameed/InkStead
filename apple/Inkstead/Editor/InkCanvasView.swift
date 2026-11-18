@@ -1570,7 +1570,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             let ordered = PageObjectDescription.readingOrder(items.map(\.0), rightToLeft: rtl).map { items[$0] }
             // The text box or table cell being edited is reachable too.
             let editing: [Any] = textEditor.map { [$0] } ?? []
-            return [summaryElement] + rulerElement() + editing + ordered.map { frame, description in
+            return [summaryElement] + rulerElement() + tapeElements() + editing + ordered.map { frame, description in
                 let element = UIAccessibilityElement(accessibilityContainer: self)
                 element.accessibilityFrameInContainerSpace = frame.intersection(bounds).isNull ? frame : frame.intersection(bounds)
                 element.accessibilityLabel = description.label
@@ -1579,6 +1579,28 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             }
         }
         set {}
+    }
+
+    /// Each tape strip as a button: "Tape, covered", and activating it reveals or covers it
+    /// (Tape accessibility). The hidden text is never read.
+    func tapeElements() -> [Any] {
+        let tapes = strokes.values.filter { $0.style.tool == .tape && !hiddenIDs.contains($0.id) }
+            .sorted { ($0.bbox.minY, $0.bbox.minX) < ($1.bbox.minY, $1.bbox.minX) }
+        return tapes.map { stroke in
+            let element = TapeElement(accessibilityContainer: self)
+            element.accessibilityIdentifier = "page.tape"
+            element.accessibilityLabel = CanvasL10n.tr("Tape")
+            element.accessibilityValue = TapeStrip.state(open: renderContext.openTape.contains(stroke.id))
+            element.accessibilityTraits = .button
+            // At least 44 pt tall, even for a thin strip.
+            let box = stroke.bbox.offsetBy(dx: -origin.x, dy: -origin.y)
+            element.accessibilityFrameInContainerSpace = box.insetBy(dx: 0, dy: min(0, (box.height - 44) / 2))
+            element.onActivate = { [weak self] in
+                self?.toggleTape(stroke.id)
+                element.accessibilityValue = TapeStrip.state(open: self?.renderContext.openTape.contains(stroke.id) == true)
+            }
+            return element
+        }
     }
 
     /// The ruler, set square or protractor on the page, with its angle (PEN-21).
@@ -2772,8 +2794,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         guard let delegate else { return }
         var input = straightened(points)
         // Tape goes straight unless it is drawn freehand (PEN-22).
-        if penStyle.tool == .tape, !CanvasSettings.shared.tapeFreehand, let first = points.first, let last = points.last {
-            input = [first, last]
+        if penStyle.tool == .tape {
+            input = TapeStrip.points(points, freehand: CanvasSettings.shared.tapeFreehand)
         }
         if let change = delegate.canvasCommit(style: penStyle, points: input) {
             apply(change)
@@ -3800,5 +3822,31 @@ enum LaserLook {
         guard dot, let last = points.last else { return (line, nil) }
         let r = width * 1.5
         return (line, CGPath(ellipseIn: CGRect(x: last.x - r, y: last.y - r, width: r * 2, height: r * 2), transform: nil))
+    }
+}
+
+/// Tape strips (PEN-22): how a drawn strip is kept and how it is read out.
+enum TapeStrip {
+    /// A straight strip keeps only where the pen went down and where it lifted (Tape T5);
+    /// freehand keeps every point.
+    static func points(_ points: [InkSample], freehand: Bool) -> [InkSample] {
+        guard !freehand, let first = points.first, let last = points.last, points.count > 2 else { return points }
+        return [first, last]
+    }
+
+    /// What VoiceOver says after "Tape": covered or revealed.
+    static func state(open: Bool) -> String {
+        open ? CanvasL10n.tr("Revealed") : CanvasL10n.tr("Covered")
+    }
+}
+
+/// A tape strip for VoiceOver; activating it reveals or covers it.
+final class TapeElement: UIAccessibilityElement {
+    var onActivate: (() -> Void)?
+
+    override func accessibilityActivate() -> Bool {
+        guard let onActivate else { return false }
+        onActivate()
+        return true
     }
 }

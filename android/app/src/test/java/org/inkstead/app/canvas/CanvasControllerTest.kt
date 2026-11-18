@@ -416,6 +416,72 @@ class CanvasControllerTest {
         assertTrue(canvas.state.openTape.isEmpty())
     }
 
+    /** A tape strip dragged from ([x0], [y]) to ([x1], [y]) with a wobble, as the pen draws it. */
+    private fun dragTape(x0: Float, x1: Float, y: Float, t0: Long = 0) {
+        gestures.down(EditorTool.Tape, x0, y, t0)
+        for (k in 1..20) gestures.move(x0 + (x1 - x0) * k / 20, y + kotlin.math.sin(k.toFloat()) * 6f, t0 + k * 8L)
+        gestures.up(x1, y, t0 + 200)
+    }
+
+    @Test
+    fun aStraightTapeStripHasTwoPoints() {
+        // Tape T5: straight by default, freehand follows the pen.
+        val drawn = (0..20).map { InkPoint(100f + it * 10f, 300f + kotlin.math.sin(it.toFloat()) * 6f, 0.5f, Float.NaN, Float.NaN, it * 8) }
+        val straight = CanvasGestures.tapeStrip(drawn, straight = true, ex = 300f, ey = 300f)
+        assertEquals(2, straight.size)
+        assertEquals(drawn.first(), straight.first())
+        assertEquals(300f, straight.last().x, 0.01f)
+        assertEquals(drawn, CanvasGestures.tapeStrip(drawn, straight = false, ex = 300f, ey = 300f))
+        // On the page: the straight strip is as tall as the tape, the freehand one follows the wobble.
+        val width = canvas.state.prefs.tapeWidth
+        dragTape(100f, 300f, 300f)
+        assertEquals(width, editor.scene.strokes().last().bbox.height, 2f)
+        canvas.setPrefs(canvas.state.prefs.copy(tapeStraight = false))
+        dragTape(100f, 300f, 400f, 1000)
+        assertTrue(editor.scene.strokes().last().bbox.height > width + 6f)
+    }
+
+    @Test
+    fun theEraserRemovesTape() {
+        // Tape T6.
+        dragTape(100f, 300f, 300f)
+        val tape = editor.scene.strokes().last()
+        assertEquals(PenTool.Tape, tape.style.tool)
+        if (editor.state.eraserMode != org.inkstead.app.ink.EraserMode.WholeStroke) editor.toggleEraserMode()
+        editor.erase(pts(200f, 280f, 200f, 300f, 200f, 320f))
+        assertNull("the eraser left the tape", editor.scene[tape.id])
+        assertTrue(editor.scene.strokes().none { it.style.tool == PenTool.Tape })
+    }
+
+    @Test
+    fun threeHundredTapesOpenAndCloseUnder100Ms() {
+        // Tape T3: show or hide all, for the page.
+        for (i in 0 until 300) dragTape(40f + (i / 60) * 110f, 140f + (i / 60) * 110f, 60f + (i % 60) * 12f, i * 1000L)
+        val tapes = editor.scene.strokes().count { it.style.tool == PenTool.Tape }
+        assertEquals(300, tapes)
+        val t0 = System.nanoTime()
+        canvas.openAllTape()
+        val t1 = System.nanoTime()
+        assertEquals(300, canvas.state.openTape.size)
+        canvas.closeAllTape()
+        val t2 = System.nanoTime()
+        assertTrue(canvas.state.openTape.isEmpty())
+        assertTrue("opening 300 tapes took ${(t1 - t0) / 1_000_000} ms", t1 - t0 < 100_000_000)
+        assertTrue("closing 300 tapes took ${(t2 - t1) / 1_000_000} ms", t2 - t1 < 100_000_000)
+    }
+
+    @Test
+    fun tapeIsAButtonThatSaysCoveredOrRevealed() {
+        // Tape accessibility: a state for TalkBack and a 48 dp touch area even for a thin strip.
+        val covered = org.inkstead.app.a11y.PageObjectA11y.tape("t1", open = false)
+        assertTrue(covered.isTape)
+        assertFalse(covered.open)
+        assertEquals("", covered.text)
+        assertFalse(org.inkstead.app.a11y.PageObjectA11y(isImage = false, text = "Hi").isTape)
+        assertEquals(81 to 129, org.inkstead.app.a11y.PageObjectA11y.touchSpan(100, 110, 48))
+        assertEquals(100 to 200, org.inkstead.app.a11y.PageObjectA11y.touchSpan(100, 200, 48))
+    }
+
     @Test
     fun theLaserLeavesNothingOnThePage() {
         val before = editor.scene.strokes().size

@@ -42,4 +42,6 @@
     <string name="a11y_page_recognized">Handwriting: %1$s</string>
     <string name="a11y_no_handwriting">No handwriting recognized</string>
     <string name="a11y_recognize_failed">Couldn’t recognize the page</string>
+    <string name="a11y_tape_covered">Covered</string>
+    <string name="a11y_tape_revealed">Revealed</string>
 </resources>
