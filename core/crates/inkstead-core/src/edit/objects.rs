@@ -582,6 +582,65 @@ mod tests {
     }
 
     #[test]
+    fn ink_in_a_cell_keeps_its_place_when_a_column_changes_width() {
+        // Table T6: ink in a cell keeps its place in the cell (its offset
+        // from the cell's corner) when a column before it or its own
+        // column changes width.
+        let (_dir, mut ed) = editor();
+        let t = ed
+            .add_object(r#"{"type":"table","x":100,"y":100,"rows":2,"cols":3}"#)
+            .unwrap();
+        let obj = ed.object(&t.id).unwrap().clone();
+        let (rows, cols) = (table::row_ids(&obj), table::col_ids(&obj));
+        let corner = |ed: &PageEditor| {
+            let o = ed.object(&t.id).unwrap();
+            let (x, y, _, _) = table::cell_local_rect(o, &rows[1], &cols[1]).unwrap();
+            let [a, b, c, d, e, f] = table::local_to_page(o);
+            (a * x + c * y + e, b * x + d * y + f)
+        };
+        let (cx, cy) = corner(&ed);
+        let pts: Vec<InkPoint> = (0..10)
+            .map(|i| InkPoint::new(cx + 12.0 + f64::from(i), cy + 8.0, i as u32))
+            .collect();
+        let main = crate::ids::LayerId::main();
+        let mut s = ed.new_stroke(&main, ed.top_z(&main).unwrap(), pen(), pts);
+        ed.anchor_new_stroke(&mut s);
+        assert_eq!(
+            s.anchor().map(|(_, cell)| cell.to_owned()),
+            Some(table::cell_key(&rows[1], &cols[1]))
+        );
+        let sid = s.id.clone();
+        ed.commit(Vec::new(), vec![s]);
+        let offset = |ed: &PageEditor| {
+            let (x, y) = corner(ed);
+            let b = ed.entries[&sid].view.bbox;
+            (b[0] - x, b[1] - y)
+        };
+        let start = offset(&ed);
+        assert!((start.0 - 12.0).abs() < 0.05 && (start.1 - 8.0).abs() < 0.05, "{start:?}");
+        let widths = |w: [f64; 3]| {
+            let cols: Vec<serde_json::Value> = cols
+                .iter()
+                .zip(w)
+                .map(|(id, w)| serde_json::json!({ "id": id, "w": w }))
+                .collect();
+            serde_json::json!({ "cols": cols }).to_string()
+        };
+        for w in [[180.0, 100.0, 100.0], [180.0, 260.0, 100.0], [60.0, 260.0, 40.0]] {
+            ed.update_object(&t.id, &widths(w)).unwrap();
+            let now = offset(&ed);
+            assert!(
+                (now.0 - start.0).abs() < 0.05 && (now.1 - start.1).abs() < 0.05,
+                "{w:?}: {now:?}"
+            );
+        }
+        // One undo puts the column and the ink back.
+        ed.undo();
+        let back = offset(&ed);
+        assert!((back.0 - start.0).abs() < 0.05, "{back:?}");
+    }
+
+    #[test]
     fn connectors_follow_their_shapes() {
         let (_dir, mut ed) = editor();
         let a = ed
