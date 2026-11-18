@@ -22,6 +22,7 @@ use crate::doc::notebook::Notebook;
 use crate::edit::erase::{StrokeKind, kind_of};
 use crate::error::{Error, Result};
 use crate::ids::{LayerId, PageId};
+use crate::ink::grain;
 use crate::ink::svg::Drawable;
 use crate::objects::{CanvasObject, ObjectKind};
 use crate::template;
@@ -137,6 +138,75 @@ fn rgba(color: &str) -> (f64, f64, f64, f64) {
     )
 }
 
+/// How many opacities the grain is drawn in: the core's grain rounded to
+/// eighths, which the eye can't tell from the full range.
+const GRAIN_LEVELS: usize = 8;
+
+/// The outline's edges as `(x0, y0, x1, y1)`, ring by ring (a `NaN, NaN`
+/// pair starts the next ring), each ring closed.
+fn edges(flat: &[f32]) -> Vec<(f64, f64, f64, f64)> {
+    let mut out = Vec::new();
+    let mut ring: Vec<(f64, f64)> = Vec::new();
+    let close = |ring: &mut Vec<(f64, f64)>, out: &mut Vec<(f64, f64, f64, f64)>| {
+        for i in 0..ring.len() {
+            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+            out.push((a.0, a.1, b.0, b.1));
+        }
+        ring.clear();
+    };
+    for c in flat.chunks_exact(2) {
+        if c[0].is_nan() || c[1].is_nan() {
+            close(&mut ring, &mut out);
+        } else {
+            ring.push((f64::from(c[0]), f64::from(c[1])));
+        }
+    }
+    close(&mut ring, &mut out);
+    out
+}
+
+/// Where a horizontal line at `y` is inside the outline, by the nonzero
+/// rule (as the stroke is filled), as `(from_x, to_x)` spans.
+fn inside_spans(edges: &[(f64, f64, f64, f64)], y: f64) -> Vec<(f64, f64)> {
+    let mut hits: Vec<(f64, i32)> = edges
+        .iter()
+        .filter_map(|&(x0, y0, x1, y1)| {
+            let (lo, hi) = if y0 < y1 { (y0, y1) } else { (y1, y0) };
+            if y < lo || y >= hi {
+                return None;
+            }
+            let x = x0 + (y - y0) / (y1 - y0) * (x1 - x0);
+            Some((x, if y1 > y0 { 1 } else { -1 }))
+        })
+        .collect();
+    hits.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut spans = Vec::new();
+    let mut winding = 0;
+    let mut from = 0.0;
+    for (x, dir) in hits {
+        let before = winding;
+        winding += dir;
+        if before == 0 && winding != 0 {
+            from = x;
+        } else if before != 0 && winding == 0 {
+            spans.push((from, x));
+        }
+    }
+    spans
+}
+
+/// A run of grain cells from column `start` to `end` in the row at `y`.
+fn grain_rect(out: &mut String, start: i64, end: i64, y: f64, cell: f64) {
+    let _ = write!(
+        out,
+        "{} {} {} {} re ",
+        num(start as f64 * cell),
+        num(y),
+        num((end - start + 1) as f64 * cell),
+        num(cell)
+    );
+}
+
 /// A decoded picture ready for the PDF.
 struct Image {
     width: u32,
@@ -194,6 +264,77 @@ impl Canvas {
             );
             first = false;
         }
+    }
+
+    /// A pencil stroke (pencil T3, `docs/spec/tools/pencil.md`): the outline
+    /// as a clip, filled with the stroke's grain cells as squares, the same
+    /// cells the apps draw ([`grain::grain_at`]). Cells are grouped in
+    /// [`GRAIN_LEVELS`] opacities and joined into runs along each row, and
+    /// only the cells under the outline are written.
+    fn fill_grain(&mut self, flat: &[f32], bbox: [f64; 4], color: &str, alpha: f64, seed: u32) {
+        if flat.len() < 6 {
+            return;
+        }
+        let edges = edges(flat);
+        let cell = grain::CELL_PT;
+        let (x0, y0) = (
+            (bbox[0] / cell).floor() as i64,
+            (bbox[1] / cell).floor() as i64,
+        );
+        let (x1, y1) = (
+            (bbox[2] / cell).floor() as i64,
+            (bbox[3] / cell).floor() as i64,
+        );
+        let mut levels = vec![String::new(); GRAIN_LEVELS + 1];
+        for cy in y0..=y1 {
+            let y = cy as f64 * cell;
+            // The cells a scanline at the top, middle or bottom of the row
+            // crosses inside the outline.
+            let mut spans: Vec<(i64, i64)> = Vec::new();
+            for sy in [y + cell * 0.02, y + cell * 0.5, y + cell * 0.98] {
+                for (a, b) in inside_spans(&edges, sy) {
+                    spans.push(((a / cell).floor() as i64, (b / cell).ceil() as i64 - 1));
+                }
+            }
+            spans.sort_unstable();
+            let mut run: Option<(i64, i64, usize)> = None;
+            let mut last = i64::MIN;
+            for (a, b) in spans {
+                for cx in a.max(x0).max(last + 1)..=b.min(x1) {
+                    last = cx;
+                    let g = grain::grain_at(seed, (cx as f64 + 0.5) * cell, y + cell * 0.5);
+                    let level = (f64::from(g) * GRAIN_LEVELS as f64).round() as usize;
+                    run = match run {
+                        Some((start, end, l)) if l == level && end + 1 == cx => {
+                            Some((start, cx, l))
+                        }
+                        other => {
+                            if let Some((start, end, l)) = other {
+                                grain_rect(&mut levels[l], start, end, y, cell);
+                            }
+                            Some((cx, cx, level))
+                        }
+                    };
+                }
+            }
+            if let Some((start, end, l)) = run {
+                grain_rect(&mut levels[l], start, end, y, cell);
+            }
+        }
+        let (r, g, b, a) = rgba(color);
+        self.ops.push_str("q ");
+        self.polygon(flat);
+        self.ops.push_str("h W n\n");
+        let _ = writeln!(self.ops, "{} {} {} rg", num(r), num(g), num(b));
+        for (level, rects) in levels.iter().enumerate().skip(1) {
+            if rects.is_empty() {
+                continue;
+            }
+            self.alpha((a * alpha * level as f64 / GRAIN_LEVELS as f64).clamp(0.0, 1.0));
+            self.ops.push_str(rects);
+            self.ops.push_str("f\n");
+        }
+        self.ops.push_str("Q\n");
     }
 
     fn fill_polygon(&mut self, flat: &[f32], color: &str, alpha: f64) {
@@ -1172,7 +1313,12 @@ impl Ctx<'_> {
                     if let Some(fill) = &v.fill_color {
                         c.fill_polygon(&v.fill_outline, fill, 1.0);
                     }
-                    c.fill_polygon(&v.outline, v.style.color.as_str(), v.opacity);
+                    if v.style.tool == crate::ink::Tool::Pencil {
+                        let seed = grain::grain_seed(&v.id);
+                        c.fill_grain(&v.outline, v.bbox, v.style.color.as_str(), v.opacity, seed);
+                    } else {
+                        c.fill_polygon(&v.outline, v.style.color.as_str(), v.opacity);
+                    }
                 }
                 Drawable::Object(o) => self.object(&mut c, o),
             }
@@ -1515,6 +1661,120 @@ pub(crate) mod tests {
             (false, false)
         );
         assert_eq!(image_flips(&m(r#"{"flip":true}"#)), (true, false));
+    }
+
+    fn grain_canvas() -> Canvas {
+        Canvas {
+            ops: String::new(),
+            alphas: BTreeSet::new(),
+            images: Vec::new(),
+        }
+    }
+
+    /// Pencil T3: the PDF draws the same grain cells as the core's
+    /// reference values, in eighths of the stroke's opacity.
+    #[test]
+    fn the_pdf_grain_is_the_cores_grain() {
+        let seed = grain::seed_of("s-test");
+        assert_eq!(seed, 0xf529_8b5d);
+        let mut c = grain_canvas();
+        // A 1 × 1 pt square: four cells.
+        c.fill_grain(
+            &[0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0],
+            [0.0, 0.0, 1.0, 1.0],
+            "#000000FF",
+            1.0,
+            seed,
+        );
+        // The reference cells (0, 0), (0.5, 0) and (0, 0.5) are 0.242,
+        // 0.467 and 0.721: 2, 4 and 6 eighths.
+        assert!(
+            c.ops.starts_with("q 0 0 m 1 0 l 1 1 l 0 1 l h W n"),
+            "{}",
+            c.ops
+        );
+        assert!(c.ops.contains("/GS25 gs\n0 0 0.5 0.5 re"), "{}", c.ops);
+        assert!(c.ops.contains("/GS50 gs\n0.5 0 0.5 0.5 re"), "{}", c.ops);
+        assert!(c.ops.contains("/GS75 gs\n0 0.5 0.5 0.5 re"), "{}", c.ops);
+        // No cell right of the square, though its edge touches column 2.
+        assert!(!c.ops.contains("1 0 0.5 0.5 re"), "{}", c.ops);
+        assert!(c.ops.trim_end().ends_with('Q'));
+        // Half the opacity halves every level.
+        let mut half = grain_canvas();
+        half.fill_grain(
+            &[0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0],
+            [0.0, 0.0, 1.0, 1.0],
+            "#000000FF",
+            0.5,
+            seed,
+        );
+        assert!(
+            half.ops.contains("/GS13 gs\n0 0 0.5 0.5 re"),
+            "{}",
+            half.ops
+        );
+    }
+
+    /// Only the cells under the outline are written: a thin diagonal line
+    /// has far fewer cells than its box.
+    #[test]
+    fn the_pdf_grain_follows_the_outline() {
+        let seed = grain::seed_of("s-diagonal");
+        let mut c = grain_canvas();
+        let line = [0.0, 0.0, 2.0, 0.0, 102.0, 100.0, 100.0, 100.0];
+        c.fill_grain(&line, [0.0, 0.0, 102.0, 100.0], "#000000FF", 1.0, seed);
+        let cells: f64 = c
+            .ops
+            .split(" re")
+            .filter_map(|r| r.split_whitespace().rev().nth(1)?.parse::<f64>().ok())
+            .map(|w| w / grain::CELL_PT)
+            .sum();
+        let in_box = 204.0 * 200.0;
+        assert!(cells > 200.0 * 4.0 * 0.8, "{cells} cells");
+        assert!(cells < in_box / 20.0, "{cells} of {in_box} cells");
+    }
+
+    /// A pencil stroke goes into the PDF with its grain; a ballpoint stroke
+    /// is a plain fill.
+    #[test]
+    fn pencil_strokes_carry_their_grain_into_the_pdf() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = Library::open(dir.path()).unwrap();
+        let summary = lib.create_notebook("Sketches").unwrap();
+        let book = lib
+            .open_notebook(&crate::NotebookId::parse(&summary.id).unwrap())
+            .unwrap();
+        let page = book.pages()[0].id.clone();
+        let content = |book: &crate::Notebook| {
+            let pdf = book.pdf_bytes(&PdfOptions::default()).unwrap();
+            contents(&pdf)
+                .into_iter()
+                .find(|c| c.contains(" cm"))
+                .unwrap()
+        };
+        {
+            let editor = book.open_editor(&page).unwrap();
+            let mut ed = editor.lock().unwrap();
+            let pen = StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(0, 0, 0, 255), 2.0);
+            ed.add_stroke(pen, crate::edit::tests::horizontal(100.0))
+                .unwrap();
+            ed.save().unwrap();
+        }
+        assert!(!content(&book).contains("W n"), "a ballpoint has no grain");
+        {
+            let editor = book.open_editor(&page).unwrap();
+            let mut ed = editor.lock().unwrap();
+            let pencil = StrokeStyle::for_pen(Tool::Pencil, Color::rgba(0, 0, 0, 255), 2.0);
+            ed.add_stroke(pencil, crate::edit::tests::horizontal(200.0))
+                .unwrap();
+            ed.save().unwrap();
+        }
+        let text = content(&book);
+        assert!(text.contains("h W n"), "the pencil's outline is a clip");
+        assert!(
+            text.matches(" re ").count() > 50,
+            "the pencil's grain cells"
+        );
     }
 
     #[test]
