@@ -879,6 +879,11 @@ class InkSurfaceView(
                     val dot = HoverPreview.dot(pageX(e.x), pageY(e.y), width, InkColor.toArgb(style.color) and 0x99FFFFFF.toInt(), transform.scale, density)
                     hover = Overlay(listOf(dot))
                     renderWet(WetFrame(transform, colors = colors, density = density, overlay = hover))
+                } else if (cc?.state?.prefs?.hoverPreview == true && c.state.tool == EditorTool.Eraser && !cc.state.readMode && penPointerId == NO_POINTER) {
+                    // The eraser shows its circle before it touches (Eraser T5).
+                    val ring = HoverPreview.eraserRing(pageX(e.x), pageY(e.y), c.state.eraserSize, colors.accent, transform.scale, density)
+                    hover = Overlay(listOf(ring))
+                    renderWet(WetFrame(transform, colors = colors, density = density, overlay = hover))
                 }
             }
             MotionEvent.ACTION_HOVER_EXIT -> if (penPointerId == NO_POINTER) presence?.pointerGone()

@@ -54,6 +54,14 @@ object HoverPreview {
         val r = radiusPx(widthPt, scale) / density
         return OverlayItem.Dot(x, y, maxOf(r, MIN_RADIUS_DP), argb, ring = widthPt * scale < 6f)
     }
+
+    /**
+     * The eraser's circle at ([x], [y]) page pt for an eraser [sizePt] across, before it touches
+     * (Eraser T5). Its size is at paper scale: [sizePt] × [scale] px across on screen, so it
+     * doubles at 200 %.
+     */
+    fun eraserRing(x: Float, y: Float, sizePt: Float, argb: Int, scale: Float, density: Float): OverlayItem.Dot =
+        OverlayItem.Dot(x, y, maxOf(sizePt * scale / 2f / density, MIN_RADIUS_DP), argb, ring = true)
 }
 
 /**
