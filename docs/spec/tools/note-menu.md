@@ -72,9 +72,9 @@ Designs: `e2-more`, `e2-page-menu`, `e2-moretools` (tablets); `e2-phone-more`, `
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
 | T1 groups, fits | | `InkToolsUITests.testTheMoreMenuFollowsTheDesign` (iPad), `PhoneUITests.testNotesTabPinsAFolderAndTheEditorFits` (iPhone sheet) | `MoreMenuTest` (tablet: in the window; phone: the sheet) | |
-| T2 page menu | | `InkToolsUITests.testThePageMenuHasTheLiveMathSwitch` (hold a page) | | Android: holding a page shows Lock page and Live math |
-| T3 each item works | | | | one UI test per submenu on Apple and Android that taps each item and checks its screen or state (read mode, lock, bookmark, add page, duplicate) |
-| T4 targets | | the two tests of T1 (44 pt rows) | `MoreMenuTest` (48 dp, also at 1.5x text) | Apple: at the largest text size every row is still inside the window |
-| T5 dimmed | | | | Apple and Android: Delete page is dimmed on the only page |
+| T2 page menu | | `InkToolsUITests.testThePageMenuHasTheLiveMathSwitch` (hold a page) | `MoreMenuTest.holdingAPageOpensThePageMenu`, `NoteMenuTest.holdingAPageShowsLockPageAndLiveMath` (native core) | |
+| T3 each item works | | `NoteMenuUITests.testEachMoreItemDoesWhatItSays`, `testEachPageMenuItemDoesWhatItSays` (iPad) | `NoteMenuTest.eachMoreItemDoesWhatItSays`, `eachPageMenuItemDoesWhatItSays` | |
+| T4 targets | | the two tests of T1 (44 pt rows), `NoteMenuUITests.testAtTheLargestTextSizeEveryRowIsInsideTheWindow` | `MoreMenuTest` (48 dp, also at 1.5x text) | |
+| T5 dimmed | | `NoteMenuTests.testDeletePageIsDimmedOnlyOnTheOnlyPage`, `NoteMenuUITests.testDeletePageIsDimmedOnTheOnlyPage` | `PageMenuTest.deletePageIsDimmedOnlyOnTheOnlyPage`, `NoteMenuTest.deletePageIsDimmedOnTheOnlyPage` | |
 | T6 delete with Undo | `deleted_pages_come_back_in_their_place_for_30_days`, `undoing_the_delete_of_the_last_page_drops_its_empty_stand_in` | `DrawingUITests.testAddPageFromThePaperPicker` (Undo, iPad and iPhone), `testDeletedPagesRestoreAPage` (iPad) | `DeletedPagesTest` (phone and tablet) | HarmonyOS: the toast and Restore on a device (hypium covers the controller) |
-| T7 phone sheet | | | | iPhone and Android phone UI: the page menu opens as a sheet and closes with a swipe down / Back |
+| T7 phone sheet | | `NoteMenuUITests.testThePageMenuIsASheetOnAnIPhone` (from the page overview) | `NoteMenuTest.onAPhoneThePageMenuIsASheetThatBackCloses` | |
