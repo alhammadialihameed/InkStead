@@ -6,105 +6,135 @@ import SwiftUI
 /// per notebook (AUD-01, AUD-02, AUD-04 to AUD-06).
 struct AudioSettingsView: View {
     var body: some View {
-        List { AudioSettingsSections() }
+        List {
+            AudioSettingsSections()
+            AudioStorageSection()
+        }
             .navigationTitle(Text(audio: "Audio"))
             .navigationBarTitleDisplayMode(.inline)
     }
 }
 
-/// The audio settings, on their own page and in Settings › Audio and AI.
-/// They are kept on this device.
+/// The audio settings, on their own page and in Settings › Audio and AI
+/// (flow 8 `set-audio`, `set-phone-audio`): Recording and Playback. They are
+/// kept on this device. Storage comes after Speech and AI (`AudioStorageSection`).
 struct AudioSettingsSections: View {
     @Bindable private var settings = AudioSettings.shared
-    @Environment(LibraryStore.self) private var store: LibraryStore?
-    @State private var usage: [InkAudioUsage] = []
 
     var body: some View {
-            Section {
+        Section {
+            SegmentedSettingRow(title: Text(audio: "Quality"), identifier: "audio.settings.quality") {
                 Picker(selection: $settings.quality) {
-                    ForEach(AudioQuality.allCases) { Text(verbatim: $0.title).tag($0) }
+                    ForEach(AudioSettings.qualityChoices) { Text(verbatim: $0.segmentTitle).tag($0) }
                 } label: {
                     Text(audio: "Quality")
                 }
-                .accessibilityIdentifier("audio.settings.quality")
-                Picker(selection: $settings.afterStop) {
-                    ForEach(AfterStopChoice.allCases) { Text(verbatim: $0.title).tag($0) }
-                } label: {
-                    Text(audio: "After stop")
-                }
-                Toggle(isOn: $settings.showsNotice) { Text(audio: "“Let others know you are recording” notice") }
-                    .onChange(of: settings.showsNotice) { _, on in if on { settings.noticeShown = false } }
-            } header: {
-                SettingsSectionHeader(Text(audio: "Recording"), scope: .thisDevice)
-            } footer: {
-                Text(audio: "Always mono, 48 kHz. Transcripts are made on this device; see Settings › Speech.")
             }
-
-            Section {
-                Toggle(isOn: $settings.autoResume) { Text(audio: "Resume after a call") }
-                Picker(selection: $settings.askAfterHours) {
-                    Text(audio: "2 hours").tag(2)
-                    Text(audio: "4 hours").tag(4)
-                    Text(audio: "Never").tag(0)
+            SegmentedSettingRow(title: Text(audio: "Resume after a call"), identifier: "audio.settings.resume", stacked: true) {
+                Picker(selection: $settings.resumeAfterCall) {
+                    ForEach(ResumeChoice.allCases) { Text(verbatim: $0.title).tag($0) }
                 } label: {
-                    Text(audio: "Ask to continue after")
+                    Text(audio: "Resume after a call")
                 }
-            } header: {
-                SettingsSectionHeader(Text(audio: "Long recordings"), scope: .thisDevice)
-            } footer: {
-                Text(audio: "Recording goes on in the background and with the screen off, up to 8 hours.")
             }
+            Toggle(isOn: $settings.longRecordings) {
+                SettingLabel(Text(audio: "Long recordings"), detail: Text(audio: "Goes on in the background, up to 8 hours"))
+            }
+            .accessibilityIdentifier("audio.settings.long")
+            .settingsRow("audio.settings.long")
+        } header: {
+            SettingsSectionHeader(Text(audio: "Recording"), scope: .thisDevice)
+        } footer: {
+            Text(audio: "Always mono, 48 kHz.")
+        }
 
-            Section {
-                Picker(selection: $settings.leadInSeconds) {
-                    ForEach(AudioSettings.leadIns, id: \.self) { Text(verbatim: AudioL10n.format("%lld s", $0)).tag($0) }
-                } label: {
-                    Text(audio: "Lead-in when you tap a stroke")
-                }
-                Picker(selection: $settings.defaultSpeed) {
-                    ForEach(AudioSettings.speeds, id: \.self) { Text(verbatim: AudioSettings.speedLabel($0)).tag($0) }
-                } label: {
-                    Text(audio: "Default speed")
-                }
+        Section {
+            Picker(selection: $settings.defaultSpeed) {
+                ForEach(AudioSettings.speeds, id: \.self) { Text(verbatim: AudioSettings.speedLabel($0)).tag($0) }
+            } label: {
+                Text(audio: "Default speed")
+            }
+            SegmentedSettingRow(title: Text(audio: "Skip step"), identifier: "audio.settings.skip") {
                 Picker(selection: $settings.skipSeconds) {
-                    ForEach(AudioSettings.skipSteps, id: \.self) { Text(verbatim: AudioL10n.format("%lld s", $0)).tag($0) }
+                    ForEach(AudioSettings.skipChoices, id: \.self) { Text(verbatim: AudioL10n.format("%lld s", $0)).tag($0) }
                 } label: {
                     Text(audio: "Skip step")
                 }
-                Toggle(isOn: $settings.keepPlaying) { Text(audio: "Keep playing after leaving the notebook") }
-            } header: {
-                SettingsSectionHeader(Text(audio: "Playback"), scope: .thisDevice)
             }
+            Toggle(isOn: $settings.keepPlaying) { Text(audio: "Keep playing after leaving the notebook") }
+        } header: {
+            SettingsSectionHeader(Text(audio: "Playback"), scope: .thisDevice)
+        }
+    }
+}
 
-            Section {
-                if usage.isEmpty {
-                    Text(audio: "No recordings on this device.")
-                        .foregroundStyle(.inkMuted)
+/// Settings › Audio and AI › Storage: how many recordings this device keeps.
+/// They are deleted from a notebook's player.
+struct AudioStorageSection: View {
+    @Environment(LibraryStore.self) private var store: LibraryStore?
+    @State private var count: Int?
+
+    var body: some View {
+        Section {
+            LabeledContent {
+                Text(verbatim: AudioL10n.format("%lld recordings", count ?? 0))
+                    .monospacedDigit()
+            } label: {
+                Text(audio: UIDevice.current.userInterfaceIdiom == .pad ? "Recordings on this iPad" : "Recordings on this iPhone")
+            }
+            .accessibilityIdentifier("audio.settings.storage")
+        } header: {
+            SettingsSectionHeader(Text(audio: "Storage"))
+        } footer: {
+            Text(audio: "Delete recordings from the list in a notebook's player. They stay in the trash for 30 days.")
+        }
+        .task {
+            guard let library = store?.backend as? AudioLibraryBackend else { count = 0; return }
+            let usage = await Task.detached { library.audioUsage() }.value
+            count = usage.reduce(0) { $0 + Int($1.recordings) }
+        }
+    }
+}
+
+/// A setting with segments (flow 8): beside its title where it fits, under
+/// it on a phone or at large text sizes, or always when `stacked`.
+struct SegmentedSettingRow<Control: View>: View {
+    let title: Text
+    let identifier: String
+    var stacked = false
+    @ViewBuilder let control: Control
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    var body: some View {
+        Group {
+            if stacked || sizeClass == .compact {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    SettingLabel(title)
+                    control
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
                 }
-                ForEach(usage) { item in
+                .padding(.vertical, Tokens.Spacing.s1)
+            } else {
+                ViewThatFits(in: .horizontal) {
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: LibraryPath.stem(item.path))
-                            Text(verbatim: AudioL10n.format("%lld recordings", Int(item.recordings)))
-                                .font(.caption)
-                                .foregroundStyle(.inkMuted)
-                        }
-                        Spacer()
-                        Text(verbatim: ByteCountFormatter.string(fromByteCount: Int64(item.bytes), countStyle: .file))
-                            .monospacedDigit()
-                            .foregroundStyle(.inkMuted)
+                        SettingLabel(title)
+                        Spacer(minLength: Tokens.Spacing.s3)
+                        control
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .fixedSize()
                     }
-                    .accessibilityElement(children: .combine)
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                        SettingLabel(title)
+                        control
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                    }
                 }
-            } header: {
-                Text(audio: "Storage")
-            } footer: {
-                Text(audio: "Delete recordings from the list in a notebook's player. They stay in the trash for 30 days.")
             }
-            // On one section: a modifier on all of them would run once per section.
-            .task {
-                guard let library = store?.backend as? AudioLibraryBackend else { return }
-                usage = await Task.detached { library.audioUsage() }.value
-            }
+        }
+        .accessibilityIdentifier(identifier)
+        .settingsRow(identifier)
     }
 }

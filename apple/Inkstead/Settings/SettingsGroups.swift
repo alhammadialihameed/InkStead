@@ -867,6 +867,7 @@ private struct GroupSections: View {
                 SettingLabel(Text(speech: "Speech"), detail: Text("Transcripts, made on this device"), scope: .thisDevice)
             }
             .accessibilityIdentifier("settings.speech")
+            .settingsRow("settings.speech")
             NavigationLink(value: SettingsRoute.page(.ai)) {
                 SettingLabel(Text(ai: "AI"), detail: Text("Summaries and questions about your notes"), scope: .followsYou)
             }
@@ -874,6 +875,7 @@ private struct GroupSections: View {
         } header: {
             SettingsSectionHeader(Text(ai: "Speech and AI"))
         }
+        AudioStorageSection()
     }
 
     // MARK: Study

@@ -127,4 +127,41 @@ final class PhoneUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tool.eraser"].firstMatch.isSelected, "the eraser is not the tool in hand")
         fan.tap()
     }
+
+    /// #256: Settings › Audio and AI as `set-phone-audio` draws it. Quality, Resume after a call
+    /// and Skip step as segments, Long recordings as a switch, and Speech reachable from there.
+    @MainActor
+    func testAudioAndAISettingsFollowTheDesign() {
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        let library = app.buttons["workspace.library"]
+        if library.waitForExistence(timeout: 3) { library.tap() }
+        let settings = app.buttons["settings.open"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 15), "no Settings")
+        settings.tap()
+        let audio = app.buttons["settings.group.audio"].firstMatch
+        XCTAssertTrue(audio.waitForExistence(timeout: 5), "no Audio and AI")
+        audio.tap()
+
+        for segment in ["Standard", "High", "Ask", "Always", "Never"] {
+            XCTAssertTrue(app.segmentedControls.buttons[segment].firstMatch.waitForExistence(timeout: 5), "no \(segment) segment")
+        }
+        XCTAssertTrue(app.switches["audio.settings.long"].firstMatch.exists, "no Long recordings switch")
+        // Rows the design leaves out of Settings.
+        XCTAssertFalse(app.staticTexts["After stop"].exists, "After stop is still in Settings")
+        XCTAssertFalse(app.staticTexts["Lead-in when you tap a stroke"].exists, "Lead-in is still in Settings")
+        app.segmentedControls.buttons["Always"].firstMatch.tap()
+        attach(app, "settings-audio-phone")
+
+        app.swipeUp()
+        XCTAssertTrue(app.segmentedControls.buttons["30 s"].firstMatch.waitForExistence(timeout: 5), "no Skip step segments")
+        let speech = app.buttons["settings.speech"].firstMatch
+        XCTAssertTrue(speech.waitForExistence(timeout: 5), "no Speech row")
+        XCTAssertTrue(app.descendants(matching: .any)["audio.settings.storage"].firstMatch.exists, "no Storage row")
+        attach(app, "settings-audio-phone-2")
+        speech.tap()
+        XCTAssertTrue(app.navigationBars.staticTexts["Speech"].firstMatch.waitForExistence(timeout: 5)
+            || app.staticTexts["Speech"].firstMatch.waitForExistence(timeout: 1), "Speech did not open")
+    }
 }
