@@ -25,6 +25,7 @@ import {
 import { drawMathObject } from '../math/MathModel';
 import { layoutMarkdown, TextLine, TextRun } from './TextLayout';
 import { tapeBandColor, TapeState } from './ToolsMath';
+import { GRAIN_CELL_PT, grainGrid, GrainGrid } from './PencilGrain';
 
 // Draws strokes and objects on the page's canvas (PEN-15 step 8, PAG-15 to PAG-21) and the
 // computed planner templates (PAG-22). The page canvas sets up the page-to-view transform; all
@@ -42,6 +43,8 @@ export class RenderEnv {
   scale: number = 1;
   layers: LayerInfo[] = [];
   paths: Map<string, Path2D> = new Map();
+  /** The pencil's grain per stroke and color (pencil T3), drawn under the outline as a clip. */
+  grains: Map<string, GrainImage> = new Map();
   hidden: Set<string> = new Set();
   tape: TapeState = new TapeState();
   /** Replay visibility, opacity and highlight per item while playing (AUD-03). */
@@ -65,6 +68,59 @@ export class RenderEnv {
   hair(): number {
     return 1 / Math.max(0.01, this.scale);
   }
+}
+
+/** A stroke's grain cells in its color: one pixel per cell, drawn at the cells' place on the page. */
+export class GrainImage {
+  image: ImageBitmap;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+
+  constructor(image: ImageBitmap, x: number, y: number, w: number, h: number) {
+    this.image = image;
+    this.x = x;
+    this.y = y;
+    this.w = w;
+    this.h = h;
+  }
+}
+
+/**
+ * The pencil's grain (pencil T3, `docs/spec/tools/pencil.md`): the core's grain cells for the stroke,
+ * each cell its color at the grain's opacity, made once per stroke and color. Undefined for a stroke
+ * too big for a grain image; it is then filled plainly.
+ */
+function pencilGrain(s: StrokeViewM4, color: string, env: RenderEnv): GrainImage | undefined {
+  const key = `${s.id}|${color}`;
+  const hit = env.grains.get(key);
+  if (hit !== undefined) {
+    return hit;
+  }
+  const b = s.bbox;
+  const grid: GrainGrid | undefined = grainGrid(s.id, b.x, b.y, b.width, b.height);
+  if (grid === undefined) {
+    return undefined;
+  }
+  // Canvas sizes are in vp; one pixel per cell.
+  const wv = px2vp(grid.w);
+  const hv = px2vp(grid.h);
+  const off = new OffscreenCanvas(wv, hv);
+  const o = off.getContext('2d');
+  const data = o.createImageData(wv, hv);
+  for (let k = 0; k < grid.alphas.length; k++) {
+    data.data[k * 4 + 3] = grid.alphas[k];
+  }
+  o.putImageData(data, 0, 0);
+  // The cells keep their alpha and take the stroke's color (and its opacity).
+  o.globalCompositeOperation = 'source-in';
+  o.fillStyle = color;
+  o.fillRect(0, 0, wv, hv);
+  const image = new GrainImage(off.transferToImageBitmap(), grid.x0 * GRAIN_CELL_PT, grid.y0 * GRAIN_CELL_PT,
+    grid.w * GRAIN_CELL_PT, grid.h * GRAIN_CELL_PT);
+  env.grains.set(key, image);
+  return image;
 }
 
 export function outlinePath(outline: number[]): Path2D {
@@ -141,6 +197,8 @@ export function drawStroke(ctx: CanvasRenderingContext2D, s: StrokeViewM4, env: 
     ctx.strokeStyle = color;
     ctx.lineWidth = Math.max(env.hair(), s.style.width * 0.6);
     ctx.stroke(path);
+  } else if (tool === 'pencil' && drawGrain(ctx, s, path, color, env)) {
+    // Drawn with its grain.
   } else {
     ctx.fillStyle = color;
     ctx.fill(path);
@@ -162,6 +220,21 @@ export function drawStroke(ctx: CanvasRenderingContext2D, s: StrokeViewM4, env: 
   if (env.stamped.has(s.id)) {
     drawStampedUnderline(ctx, s, env);
   }
+}
+
+/** A pencil stroke: its grain cells, clipped to the outline (nonzero, as the outline is filled). */
+function drawGrain(ctx: CanvasRenderingContext2D, s: StrokeViewM4, path: Path2D, color: string, env: RenderEnv): boolean {
+  const grain = pencilGrain(s, color, env);
+  if (grain === undefined) {
+    return false;
+  }
+  ctx.save();
+  ctx.clip(path, 'nonzero');
+  // Sharp cells at every zoom, as on paper.
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(grain.image, grain.x, grain.y, grain.w, grain.h);
+  ctx.restore();
+  return true;
 }
 
 /** A faint dotted underline under a timestamped stroke, while the audio panel is open (AUD-02). */

@@ -7,7 +7,7 @@ import { CanvasSession } from '../main/ets/canvas/CanvasSession';
 import { PageChangeM4, StrokeViewM4 } from '../main/ets/canvas/CanvasApi';
 import { inchesByDefault, ToolSettings } from '../main/ets/canvas/ToolSettings';
 import { shapeDragRect } from '../main/ets/canvas/ShapeCatalog';
-import { grainAt, grainSeed } from '../main/ets/canvas/PencilGrain';
+import { grainAt, grainGrid, grainSeed, MAX_GRAIN_CELLS } from '../main/ets/canvas/PencilGrain';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import {
   ADD_TO_SELECTION,
@@ -135,6 +135,27 @@ export default function inkToolsTest() {
       expect(cells.join(',')).assertEqual('4058969,7832548,12091307,5114111');
       expect(grainAt(seed, 10, 20)).assertEqual(grainAt(seed, 10.49, 20.49));
       expect(grainAt(seed, -0.25, -0.25) === grainAt(seed, 0.25, 0.25)).assertFalse();
+    });
+
+    it('thePencilGrainImageHoldsTheCoresCells', 0, () => {
+      // Pencil T3 on screen: one byte per 0.5 pt cell, the core's reference cells rounded to bytes.
+      const grid = grainGrid('s-test', 0, 0, 0.9, 0.9);
+      expect(grid !== undefined).assertTrue();
+      if (grid === undefined) {
+        return;
+      }
+      expect(grid.x0).assertEqual(0);
+      expect(grid.y0).assertEqual(0);
+      expect(grid.w).assertEqual(2);
+      expect(grid.h).assertEqual(2);
+      // 4058969, 7832548 and 12091307 of 16777215: 62, 119 and 184 of 255.
+      expect(grid.alphas[0]).assertEqual(62);
+      expect(grid.alphas[1]).assertEqual(119);
+      expect(grid.alphas[2]).assertEqual(184);
+      // A box past the page's corner starts at a negative cell; a huge box has no image.
+      expect(grainGrid('s-test', -0.75, -0.25, 1, 1)?.x0).assertEqual(-2);
+      expect(grainGrid('s-test', 0, 0, 2000, 2000)).assertUndefined();
+      expect(MAX_GRAIN_CELLS).assertEqual(1000000);
     });
 
     it('theRulerMeasuresInInchesInTheUs', 0, () => {
