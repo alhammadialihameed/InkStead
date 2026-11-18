@@ -829,10 +829,15 @@ impl Document {
         let ann = lock(&self.ann);
         let existing = id.and_then(|id| ann.own_outline().into_iter().find(|e| e.id == id));
         if id.is_some() && existing.is_none() {
-            return Err(Error::NotFound(format!("outline entry {}", id.unwrap_or_default())));
+            return Err(Error::NotFound(format!(
+                "outline entry {}",
+                id.unwrap_or_default()
+            )));
         }
         let entry = crate::docann::OwnOutlineEntry {
-            id: existing.as_ref().map_or_else(|| new_short_id('o'), |e| e.id.clone()),
+            id: existing
+                .as_ref()
+                .map_or_else(|| new_short_id('o'), |e| e.id.clone()),
             title: title.to_owned(),
             level: level.clamp(1, 6),
             page,
@@ -975,7 +980,9 @@ impl Document {
                 && p.extra.get("extra-page").and_then(Value::as_bool) == Some(true)
         });
         if !is_extra {
-            return Err(Error::InvalidArgument(format!("{id} is not an inserted page")));
+            return Err(Error::InvalidArgument(format!(
+                "{id} is not an inserted page"
+            )));
         }
         Ok((book, id.clone()))
     }
@@ -988,7 +995,9 @@ impl Document {
             p.id == *id && p.extra.get("extra-page").and_then(Value::as_bool) == Some(true)
         });
         if !is_extra {
-            return Err(Error::InvalidArgument(format!("{id} is not an inserted page")));
+            return Err(Error::InvalidArgument(format!(
+                "{id} is not an inserted page"
+            )));
         }
         nb.delete_page(id)?;
         nb.save()

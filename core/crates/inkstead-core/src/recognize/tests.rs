@@ -610,7 +610,10 @@ fn a_corrected_word_survives_a_new_recognition_of_its_ink() {
     write_text(&path, &file).unwrap();
 
     let mut stored = read_text(&path).unwrap().unwrap();
-    assert!(!stored.correct(&["s-9".into()], "x"), "no word has that ink");
+    assert!(
+        !stored.correct(&["s-9".into()], "x"),
+        "no word has that ink"
+    );
     assert!(stored.correct(&["s-1".into(), "s-2".into()], "nucleus"));
     write_text(&path, &stored).unwrap();
     assert_eq!(read_text(&path).unwrap().unwrap().words[0].text, "nucleus");

@@ -622,9 +622,16 @@ fn reads_an_epub() {
     assert_eq!(h.page, None);
     // A mark changes kind; it never becomes a note.
     doc.set_highlight_kind(&h.id, AnnKind::Underline).unwrap();
-    let kind_of = |id: &str| doc.highlights().into_iter().find(|x| x.id == id).unwrap().kind;
+    let kind_of = |id: &str| {
+        doc.highlights()
+            .into_iter()
+            .find(|x| x.id == id)
+            .unwrap()
+            .kind
+    };
     assert_eq!(kind_of(&h.id), AnnKind::Underline);
-    doc.set_highlight_kind(&h.id, AnnKind::Strikethrough).unwrap();
+    doc.set_highlight_kind(&h.id, AnnKind::Strikethrough)
+        .unwrap();
     assert_eq!(kind_of(&h.id), AnnKind::Strikethrough);
     assert!(doc.set_highlight_kind(&h.id, AnnKind::Note).is_err());
     assert!(doc.set_highlight_kind("nope", AnnKind::Underline).is_err());
@@ -1521,12 +1528,18 @@ fn your_outline_and_inserted_pages() {
         .set_own_outline_entry(None, "Method", 2, Some(0), None)
         .unwrap();
     let own = doc.own_outline();
-    assert_eq!(own.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), [first.as_str(), later.as_str()]);
+    assert_eq!(
+        own.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+        [first.as_str(), later.as_str()]
+    );
     assert_eq!((own[0].title.as_str(), own[0].level), ("Method", 2));
     doc.set_own_outline_entry(Some(&first), "Set-up", 1, Some(0), None)
         .unwrap();
     assert_eq!(doc.own_outline()[0].title, "Set-up");
-    assert!(doc.set_own_outline_entry(None, "  ", 1, Some(0), None).is_err());
+    assert!(
+        doc.set_own_outline_entry(None, "  ", 1, Some(0), None)
+            .is_err()
+    );
     doc.remove_own_outline_entry(&later).unwrap();
     assert_eq!(doc.own_outline().len(), 1);
 
@@ -1545,9 +1558,15 @@ fn your_outline_and_inserted_pages() {
     assert_eq!(id, b);
     assert!(lock(&book).pages().iter().any(|p| p.id == b));
     let (_, pdf0) = doc.ink_page(0).unwrap();
-    assert!(doc.inserted_ink_page(&pdf0).is_err(), "a PDF page's ink is not inserted");
+    assert!(
+        doc.inserted_ink_page(&pdf0).is_err(),
+        "a PDF page's ink is not inserted"
+    );
     doc.delete_inserted_page(&a).unwrap();
     assert_eq!(doc.reading_order().len() as u32, pages + 1);
     let (_, pdf_ink) = doc.ink_page(0).unwrap();
-    assert!(doc.delete_inserted_page(&pdf_ink).is_err(), "a PDF page stays");
+    assert!(
+        doc.delete_inserted_page(&pdf_ink).is_err(),
+        "a PDF page stays"
+    );
 }

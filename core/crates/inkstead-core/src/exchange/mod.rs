@@ -13,8 +13,8 @@
 //! first.
 
 mod apps;
-mod enex;
 mod backup;
+mod enex;
 mod export;
 mod graph;
 mod html;
@@ -31,12 +31,12 @@ mod tests;
 
 pub use apps::app_export_source;
 pub use backup::is_backup_file;
+pub use export::{ExportFormat, ExportOptions, export_formats};
 pub use graph::{
     ONENOTE_SCOPE, OneNoteAccount, OneNoteNotebook, OneNoteProgress, OneNoteSection,
     is_onenote_sign_in, onenote_sign_in_finish, onenote_sign_in_start,
     set_onenote_endpoints_for_test,
 };
-pub use export::{ExportFormat, ExportOptions, export_formats};
 pub use import::{ImportIssue, ImportIssueKind, ImportReport, ImportSource};
 
 /// Name of the file at the root of an Inkstead `.zip` that marks it as one.

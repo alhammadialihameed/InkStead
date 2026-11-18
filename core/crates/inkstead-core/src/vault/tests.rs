@@ -1036,8 +1036,11 @@ fn a_locked_notebook_is_not_counted_as_waiting_for_recognition() {
         let points = (0..20)
             .map(|i| InkPoint::new(40.0 + f64::from(i) * 5.0, 100.0, i * 10))
             .collect();
-        ed.add_stroke(StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(0, 0, 0, 255), 1.0), points)
-            .unwrap();
+        ed.add_stroke(
+            StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(0, 0, 0, 255), 1.0),
+            points,
+        )
+        .unwrap();
         ed.save().unwrap();
     }
     book.save().unwrap();

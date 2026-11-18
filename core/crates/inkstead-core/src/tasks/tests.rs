@@ -525,5 +525,8 @@ fn a_notebook_checkbox_takes_a_date_reminder_repeat_and_priority() {
     // Clearing takes them off again.
     lib.set_task_fields(&t.id, &TaskFields::default()).unwrap();
     let t = find(&lib);
-    assert_eq!((t.due, t.reminder, t.recurrence, t.priority), (None, None, None, 0));
+    assert_eq!(
+        (t.due, t.reminder, t.recurrence, t.priority),
+        (None, None, None, 0)
+    );
 }
