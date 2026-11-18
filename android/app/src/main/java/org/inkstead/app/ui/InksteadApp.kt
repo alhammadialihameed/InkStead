@@ -1407,18 +1407,21 @@ private fun PhoneFrame(
         snackbarHost = { SnackbarHost(snackbar) },
         containerColor = ink.surface,
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            when (selected) {
-                PhoneTab.Notes -> if (atHome) home { selected = PhoneTab.Voice } else content()
-                PhoneTab.Today, PhoneTab.Tasks -> org.inkstead.app.knowledge.KnowledgePhoneTab(LocalInkRepository.current ?: return@Box, today = selected == PhoneTab.Today)
-                // M5: voice notes (AUD-07).
-                PhoneTab.Voice -> org.inkstead.app.speech.VoiceNotesScreen(LocalInkRepository.current ?: return@Box) { text -> scope.launch { snackbar.showSnackbar(text) } }
-                PhoneTab.Study -> org.inkstead.app.study.StudyScreen(
-                    LocalInkRepository.current ?: return@Box,
-                    snackbar,
-                    onOpen = { org.inkstead.app.knowledge.KnowledgeNav.openPath(it.path, null) },
-                    onOpenPath = { p, l -> org.inkstead.app.knowledge.KnowledgeNav.openPath(p, l) },
-                )
+        // #312: New is a FAB on the phone screens that make things (P3 A).
+        androidx.compose.runtime.CompositionLocalProvider(LocalNewAsFab provides true) {
+            Box(Modifier.padding(padding).fillMaxSize()) {
+                when (selected) {
+                    PhoneTab.Notes -> if (atHome) home { selected = PhoneTab.Voice } else content()
+                    PhoneTab.Today, PhoneTab.Tasks -> org.inkstead.app.knowledge.KnowledgePhoneTab(LocalInkRepository.current ?: return@Box, today = selected == PhoneTab.Today)
+                    // M5: voice notes (AUD-07).
+                    PhoneTab.Voice -> org.inkstead.app.speech.VoiceNotesScreen(LocalInkRepository.current ?: return@Box) { text -> scope.launch { snackbar.showSnackbar(text) } }
+                    PhoneTab.Study -> org.inkstead.app.study.StudyScreen(
+                        LocalInkRepository.current ?: return@Box,
+                        snackbar,
+                        onOpen = { org.inkstead.app.knowledge.KnowledgeNav.openPath(it.path, null) },
+                        onOpenPath = { p, l -> org.inkstead.app.knowledge.KnowledgeNav.openPath(p, l) },
+                    )
+                }
             }
         }
     }

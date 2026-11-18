@@ -292,7 +292,10 @@ fun LibraryScreen(
             else -> menuRequests++
         }
     }
-    Column(modifier.fillMaxSize().testTag("library")) {
+    val fabNew = LocalNewAsFab.current
+    val scanNew = org.inkstead.app.scan.LocalScan.current?.takeIf { org.inkstead.app.ui.sync.hasCamera(context) }
+    Box(modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().testTag("library")) {
         FolderToolbar(
             folder = folder,
             view = view,
@@ -371,7 +374,7 @@ fun LibraryScreen(
             )
             view.layout == FolderLayout.Grid -> LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 150.dp),
-                contentPadding = PaddingValues(Spacing.s4),
+                contentPadding = PaddingValues(start = Spacing.s4, top = Spacing.s4, end = Spacing.s4, bottom = if (fabNew) FabClearance else Spacing.s4),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s6),
                 modifier = Modifier.fillMaxSize().testTag("libraryGrid"),
@@ -389,7 +392,7 @@ fun LibraryScreen(
                 }
                 if (readyCard != null) item(key = "readyCard", span = { GridItemSpan(maxLineSpan) }) { readyCard() }
             }
-            else -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList")) {
+            else -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList"), contentPadding = PaddingValues(bottom = if (fabNew) FabClearance else 0.dp)) {
                 if (recentStrip != null) item(key = "recent") { Box(Modifier.padding(Spacing.s4)) { recentStrip() } }
                 if (pinnedShown.isNotEmpty()) {
                     item(key = "pinnedHeader") { SectionLabel(stringResource(R.string.looks_pinned)) }
@@ -408,6 +411,27 @@ fun LibraryScreen(
                 if (readyCard != null) item(key = "readyCard") { Box(Modifier.padding(Spacing.s4)) { readyCard() } }
             }
         }
+    }
+    // #312: on the phone New is a FAB with the FAB menu, in the iPad's order (P3 A); More opens
+    // the full New menu of the toolbar.
+    if (fabNew) {
+        NewFab(
+            buildList {
+                add(NewFabItem(R.drawable.ic_notebook, stringResource(R.string.kind_notebook), "new-Notebook") { newNotebook() })
+                add(NewFabItem(R.drawable.ic_note, stringResource(R.string.home_new_note), "new-Note") { dialog = FolderDialog.NewNote })
+                add(
+                    NewFabItem(R.drawable.ic_kb_pen, whiteboardTitle, "new-Whiteboard") {
+                        canvasNew.pick(org.inkstead.app.canvas.NewCanvasKind.Whiteboard, folder, whiteboardTitle) { block -> mutate(open = true, block = block) }
+                    },
+                )
+                add(NewFabItem(R.drawable.ic_folder, stringResource(R.string.kind_folder), "new-Folder") { dialog = FolderDialog.NewFolder })
+                if (scanNew != null) {
+                    add(NewFabItem(R.drawable.ic_scan, stringResource(R.string.home_new_scan), "new-Scan") { scanNew.start(org.inkstead.app.scan.ScanOrigin.Library(folder), null) })
+                }
+                add(NewFabItem(R.drawable.ic_more, stringResource(R.string.home_new_more), "new-More") { menuRequests++ })
+            },
+        )
+    }
     }
 
     exchange?.let { ExchangeDialogs(it) }
@@ -571,8 +595,8 @@ private fun FolderToolbar(
                 }
             }
             Box {
-                if (LocalNewInRail.current) {
-                    // #253: New is the rail's extended FAB (P3); the menu stays for "More".
+                if (LocalNewInRail.current || LocalNewAsFab.current) {
+                    // #253, #312: New is the rail's extended FAB or the phone's FAB (P3); the menu stays for "More".
                 } else if (compact) {
                     IconButton(onClick = { newMenu = true }, modifier = Modifier.testTag("newButton")) {
                         Icon(painterResource(R.drawable.ic_plus), contentDescription = stringResource(R.string.new_action), tint = ink.accent)

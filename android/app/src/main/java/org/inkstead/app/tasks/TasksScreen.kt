@@ -106,6 +106,10 @@ import org.inkstead.app.knowledge.TaskItem
 import org.inkstead.app.knowledge.TextPromptDialog
 import org.inkstead.app.knowledge.isolate
 import org.inkstead.app.knowledge.know
+import org.inkstead.app.ui.FabClearance
+import org.inkstead.app.ui.LocalNewAsFab
+import org.inkstead.app.ui.NewFab
+import org.inkstead.app.ui.NewFabItem
 import org.inkstead.app.ui.Place
 import java.time.LocalDate
 
@@ -245,7 +249,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                 )
                 else -> LazyColumn(
                     Modifier.fillMaxSize().testTag("taskList"),
-                    contentPadding = PaddingValues(start = Spacing.s6, end = Spacing.s6, bottom = Spacing.s8),
+                    contentPadding = PaddingValues(start = Spacing.s6, end = Spacing.s6, bottom = if (LocalNewAsFab.current) FabClearance else Spacing.s8),
                 ) {
                     TaskGroups.group(list, today, byPriority).forEach { (group, tasks) ->
                         val isFolded = group in folded
@@ -292,6 +296,9 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                     }
                 }
             }
+        }
+        if (LocalNewAsFab.current) {
+            NewFab(listOf(NewFabItem(R.drawable.ic_plus, stringResource(R.string.kb_new_task), "newTask") { adding = true }))
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
@@ -468,7 +475,10 @@ private fun TasksHead(
         ) {
             Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search), tint = ink.onSurface, modifier = Modifier.size(20.dp))
         }
-        BarButton(stringResource(R.string.kb_new_task), R.drawable.ic_plus, prominent = true, tag = "newTask", onClick = onAdd)
+        // #312: on the phone New task is the FAB (P3 A).
+        if (!LocalNewAsFab.current) {
+            BarButton(stringResource(R.string.kb_new_task), R.drawable.ic_plus, prominent = true, tag = "newTask", onClick = onAdd)
+        }
     }
 }
 

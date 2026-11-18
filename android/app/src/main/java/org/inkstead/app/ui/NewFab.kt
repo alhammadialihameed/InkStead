@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import org.inkstead.app.R
+import org.inkstead.app.design.InkEdge
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.inkFadeIn
+import org.inkstead.app.design.inkFadeOut
+import org.inkstead.app.design.inkSlideIn
+import org.inkstead.app.design.inkSlideOut
+
+/** True inside the phone frame, where New is a FAB (P3 A) instead of a toolbar button. */
+val LocalNewAsFab = staticCompositionLocalOf { false }
+
+/** Room under a list on a screen with the FAB, so its last row can scroll above it. */
+val FabClearance = 88.dp
+
+/** One thing New makes on a phone screen: its icon, its label and a test tag ("new-…"). */
+class NewFabItem(
+    @DrawableRes val icon: Int,
+    val label: String,
+    val tag: String,
+    val onClick: () -> Unit,
+)
+
+/**
+ * New on the Android phone screens that make things (decision P3 A, #312): a FAB at the bottom
+ * end, above the navigation bar. With one item the FAB makes it; with more it opens the M3 FAB
+ * menu, the items stacked over the FAB, which turns into Close, with a scrim that closes it.
+ * Called last in a full-size Box, so it draws over the screen.
+ */
+@Composable
+fun BoxScope.NewFab(items: List<NewFabItem>, menuTag: String = "newMenu") {
+    if (items.isEmpty()) return
+    val ink = LocalInkColors.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    val single = items.singleOrNull()
+    AnimatedVisibility(visible = open, enter = inkFadeIn(), exit = inkFadeOut(), modifier = Modifier.matchParentSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(ink.scrim)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { open = false },
+        )
+    }
+    Column(
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(Spacing.s1),
+        modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.s4),
+    ) {
+        if (single == null) {
+            AnimatedVisibility(visible = open, enter = inkSlideIn(InkEdge.Bottom), exit = inkSlideOut(InkEdge.Bottom)) {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s1),
+                    modifier = Modifier.padding(bottom = Spacing.s2).testTag(menuTag),
+                ) {
+                    items.forEach { item ->
+                        FabMenuItem(item.icon, item.label, item.tag) {
+                            open = false
+                            item.onClick()
+                        }
+                    }
+                }
+            }
+        }
+        FloatingActionButton(
+            onClick = { if (single != null) single.onClick() else open = !open },
+            containerColor = ink.accentContainer,
+            contentColor = ink.onAccentContainer,
+            modifier = Modifier.testTag("newButton"),
+        ) {
+            Icon(
+                painterResource(if (open) R.drawable.ic_close else R.drawable.ic_plus),
+                contentDescription = when {
+                    single != null -> single.label
+                    open -> stringResource(R.string.home_new_close)
+                    else -> stringResource(R.string.new_action)
+                },
+            )
+        }
+    }
+}
+
+/** One item of the FAB menu: a tonal pill with its icon and label. */
+@Composable
+private fun FabMenuItem(@DrawableRes icon: Int, label: String, tag: String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = ink.accentContainer,
+        contentColor = ink.onAccentContainer,
+        shadowElevation = 3.dp,
+        modifier = Modifier.heightIn(min = 56.dp).testTag(tag),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+            modifier = Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s4),
+        ) {
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
+            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        }
+    }
+}

@@ -4,11 +4,9 @@ package org.inkstead.app.ui
 
 import android.text.format.DateUtils
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +32,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,14 +49,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
-import org.inkstead.app.design.InkEdge
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
-import org.inkstead.app.design.inkFadeIn
-import org.inkstead.app.design.inkFadeOut
-import org.inkstead.app.design.inkSlideIn
-import org.inkstead.app.design.inkSlideOut
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
@@ -116,7 +107,6 @@ fun NotesHome(
         }
         pinnedCount = withContext(Dispatchers.IO) { runCatching { looks?.service()?.pinnedItems()?.size }.getOrNull() }
     }
-    var menu by rememberSaveable { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(ink.surface).testTag("notesHome")) {
         // A plain scrolling column: the home is short, and its parts come and go as the counts load.
@@ -151,54 +141,16 @@ fun NotesHome(
                 HomeRow(R.drawable.ic_trash, stringResource(R.string.trash), trashCount.takeIf { it > 0 }, "home-trash") { onPlace(Place.Trash) }
             }
         }
-        // The FAB menu (M3): a scrim, the items stacked over the FAB, which turns into Close.
-        AnimatedVisibility(visible = menu, enter = inkFadeIn(), exit = inkFadeOut(), modifier = Modifier.fillMaxSize()) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(ink.surface.copy(alpha = 0.7f))
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { menu = false },
-            )
-        }
-        Column(
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(Spacing.s1),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.s4),
-        ) {
-            AnimatedVisibility(visible = menu, enter = inkSlideIn(InkEdge.Bottom), exit = inkSlideOut(InkEdge.Bottom)) {
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(Spacing.s1),
-                    modifier = Modifier.padding(bottom = Spacing.s2).testTag("homeNewMenu"),
-                ) {
-                    val entries = buildList {
-                        add(Triple(HomeNew.Notebook, R.string.kind_notebook, R.drawable.ic_notebook))
-                        add(Triple(HomeNew.Note, R.string.home_new_note, R.drawable.ic_note))
-                        add(Triple(HomeNew.Whiteboard, R.string.cv_whiteboard_default_title, R.drawable.ic_kb_pen))
-                        if (canRecord) add(Triple(HomeNew.Recording, R.string.home_new_recording, R.drawable.ic_mic))
-                        if (canScan) add(Triple(HomeNew.Scan, R.string.home_new_scan, R.drawable.ic_scan))
-                        add(Triple(HomeNew.More, R.string.home_new_more, R.drawable.ic_more))
-                    }
-                    entries.forEach { (kind, label, icon) ->
-                        FabMenuItem(icon, stringResource(label), "new-${kind.name}") {
-                            menu = false
-                            onNew(kind)
-                        }
-                    }
-                }
-            }
-            FloatingActionButton(
-                onClick = { menu = !menu },
-                containerColor = ink.accentContainer,
-                contentColor = ink.onAccentContainer,
-                modifier = Modifier.testTag("newButton"),
-            ) {
-                Icon(
-                    painterResource(if (menu) R.drawable.ic_close else R.drawable.ic_plus),
-                    contentDescription = stringResource(if (menu) R.string.home_new_close else R.string.new_action),
-                )
-            }
-        }
+        // New (P3 A): the M3 FAB menu.
+        val entries = buildList {
+            add(Triple(HomeNew.Notebook, R.string.kind_notebook, R.drawable.ic_notebook))
+            add(Triple(HomeNew.Note, R.string.home_new_note, R.drawable.ic_note))
+            add(Triple(HomeNew.Whiteboard, R.string.cv_whiteboard_default_title, R.drawable.ic_kb_pen))
+            if (canRecord) add(Triple(HomeNew.Recording, R.string.home_new_recording, R.drawable.ic_mic))
+            if (canScan) add(Triple(HomeNew.Scan, R.string.home_new_scan, R.drawable.ic_scan))
+            add(Triple(HomeNew.More, R.string.home_new_more, R.drawable.ic_more))
+        }.map { (kind, label, icon) -> NewFabItem(icon, stringResource(label), "new-${kind.name}") { onNew(kind) } }
+        NewFab(entries, menuTag = "homeNewMenu")
     }
 }
 
@@ -380,28 +332,5 @@ private fun FolderRow(folder: LibraryItem, onClick: () -> Unit) {
             Spacer(Modifier.width(Spacing.s2))
         }
         Text(folder.childCount.toString(), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
-    }
-}
-
-/** One item of the FAB menu: a tonal pill with its icon and label. */
-@Composable
-private fun FabMenuItem(@DrawableRes icon: Int, label: String, tag: String, onClick: () -> Unit) {
-    val ink = LocalInkColors.current
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = ink.accentContainer,
-        contentColor = ink.onAccentContainer,
-        shadowElevation = 3.dp,
-        modifier = Modifier.heightIn(min = 56.dp).testTag(tag),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-            modifier = Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s4),
-        ) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
-            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-        }
     }
 }
