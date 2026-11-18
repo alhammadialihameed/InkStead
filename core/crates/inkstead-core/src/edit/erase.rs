@@ -202,8 +202,10 @@ impl PageEditor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::edit::LayerState;
     use crate::edit::tests::{editor, horizontal, pen};
-    use crate::ink::{Color, StrokeStyle};
+    use crate::ids::StrokeId;
+    use crate::ink::{Color, InkPoint, StrokeStyle};
 
     #[test]
     fn highlights_filter_leaves_ink() {
@@ -277,5 +279,155 @@ mod tests {
         eprintln!("erase all 2,500 of 5,000 strokes: {ms} ms");
         assert_eq!(change.removed.len(), 2500);
         assert!(ms < 200, "{ms} ms");
+    }
+
+    fn distance(p: &InkPoint, c: (f64, f64)) -> f64 {
+        (p.x_pt() - c.0).hypot(p.y_pt() - c.1)
+    }
+
+    #[test]
+    fn a_cut_through_the_middle_matches_the_stroke_outside_the_circle() {
+        // Eraser T1: only what passes under the circle goes; the two pieces
+        // are the original outside it, point for point, with its style,
+        // layer and time.
+        let (_dir, mut ed) = editor();
+        let original = ed.add_stroke(pen(), horizontal(10.0)).unwrap();
+        let before = ed.stroke(&original.id).unwrap().clone();
+        let (center, radius) = ((50.0, 10.0), 4.0);
+        let change = ed.erase_partial(&[center], radius);
+        assert_eq!(change.removed, vec![original.id.clone()]);
+        let pieces: Vec<Stroke> = ed
+            .strokes()
+            .iter()
+            .map(|v| ed.stroke(&v.id).unwrap().clone())
+            .collect();
+        assert_eq!(pieces.len(), 2);
+        for piece in &pieces {
+            assert_eq!(piece.style, before.style);
+            assert_eq!(piece.layer, before.layer);
+            assert_eq!(piece.created, before.created);
+            assert_eq!(piece.transform, before.transform);
+            assert_eq!(
+                piece.extra.get(fields::FROM).and_then(|v| v.as_str()),
+                Some(before.id.as_str())
+            );
+            // Every point is the original's or lies on the circle's edge.
+            for p in &piece.points {
+                let kept = before.points.contains(p);
+                let on_edge = (distance(p, center) - radius).abs() < 0.05;
+                assert!(kept || on_edge, "{p:?}");
+            }
+        }
+        // Every original point outside the circle is in exactly one piece.
+        for p in before
+            .points
+            .iter()
+            .filter(|p| distance(p, center) > radius)
+        {
+            let found = pieces.iter().filter(|s| s.points.contains(p)).count();
+            assert_eq!(found, 1, "{p:?}");
+        }
+        // Nothing inside the circle is left.
+        assert!(
+            pieces
+                .iter()
+                .flat_map(|s| &s.points)
+                .all(|p| distance(p, center) >= radius - 0.05)
+        );
+    }
+
+    #[test]
+    fn the_eraser_leaves_objects_and_locked_or_hidden_layers_alone() {
+        // Eraser T4: ink, highlights, shapes and tape go; text boxes,
+        // images, tables and stickers stay, and nothing on a locked or
+        // hidden layer is touched.
+        let (_dir, mut ed) = editor();
+        let objects = [
+            r#"{"type":"text","x":0,"y":0,"w":100,"h":40,"md":"Notes"}"#,
+            r#"{"type":"image","x":0,"y":0,"w":100,"h":40}"#,
+            r#"{"type":"table","x":0,"y":0,"rows":2,"cols":2}"#,
+            r#"{"type":"sticker","x":0,"y":0,"w":40,"h":40}"#,
+        ];
+        for json in objects {
+            ed.add_object(json).unwrap();
+        }
+        let ink = ed.add_stroke(pen(), horizontal(10.0)).unwrap();
+        let tape = ed
+            .add_stroke(
+                StrokeStyle::for_pen(Tool::Tape, Color::rgba(120, 120, 120, 255), 12.0),
+                horizontal(20.0),
+            )
+            .unwrap();
+        let locked = LayerId::parse("l-locked").unwrap();
+        let hidden = LayerId::parse("l-hidden").unwrap();
+        let mut on_layers = Vec::new();
+        for layer in [&locked, &hidden] {
+            ed.set_active_layer(layer.clone());
+            on_layers.push(ed.add_stroke(pen(), horizontal(15.0)).unwrap().id);
+        }
+        ed.set_active_layer(LayerId::main());
+        let state = |locked: bool, visible: bool| LayerState {
+            order: String::new(),
+            visible,
+            locked,
+            deleted: false,
+            opacity: 1.0,
+        };
+        ed.set_layers(
+            [
+                (locked.clone(), state(true, true)),
+                (hidden.clone(), state(false, false)),
+            ]
+            .into_iter()
+            .collect(),
+        );
+        let objects_before = ed.objects();
+        assert_eq!(objects_before.len(), 4);
+
+        // A precise sweep and a whole-stroke sweep across everything.
+        let sweep = [(0.0, 0.0), (100.0, 40.0), (0.0, 40.0), (100.0, 0.0)];
+        ed.erase_partial(&sweep, 6.0);
+        ed.erase_strokes_at(&sweep, 6.0);
+        let left: Vec<StrokeId> = ed.strokes().into_iter().map(|v| v.id).collect();
+        assert!(!left.contains(&ink.id) && !left.contains(&tape.id));
+        for id in &on_layers {
+            assert!(left.contains(id), "a locked or hidden layer is left alone");
+        }
+        assert_eq!(ed.objects(), objects_before);
+
+        // Clear page ("Erase all") leaves them too.
+        ed.erase_all(&EraseFilter::default());
+        let left: Vec<StrokeId> = ed.strokes().into_iter().map(|v| v.id).collect();
+        assert_eq!(left.len(), 2);
+        assert_eq!(ed.objects(), objects_before);
+    }
+
+    #[test]
+    #[ignore = "release timing test: cargo test --release -- --ignored"]
+    fn whole_stroke_erasing_on_10000_strokes_fits_in_a_frame() {
+        // Eraser T10: one eraser move on a page of 10,000 strokes is
+        // answered within 8 ms.
+        let (_dir, mut ed) = editor();
+        let strokes: Vec<Stroke> = (0..10_000)
+            .map(|i| {
+                let (x0, y0) = (f64::from(i % 50) * 12.0, f64::from(i / 50) * 4.0);
+                let pts = (0..30)
+                    .map(|k| InkPoint::new(x0 + f64::from(k) * 0.3, y0 + f64::from(k % 3), k * 8))
+                    .collect();
+                ed.new_stroke(&LayerId::main(), format!("a{i:05}"), pen(), pts)
+            })
+            .collect();
+        ed.commit(Vec::new(), strokes);
+        let mut worst = 0.0f64;
+        for step in 0..20 {
+            let x = 100.0 + f64::from(step) * 2.0;
+            let path = [(x, 400.0), (x + 2.0, 401.0)];
+            let t = std::time::Instant::now();
+            let change = ed.erase_strokes_at(&path, 3.0);
+            worst = worst.max(t.elapsed().as_secs_f64() * 1000.0);
+            assert!(change.removed.len() < 50);
+        }
+        eprintln!("whole-stroke eraser on 10,000 strokes: worst move {worst:.2} ms");
+        assert!(worst < 8.0, "{worst:.2} ms");
     }
 }
