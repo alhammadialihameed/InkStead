@@ -379,8 +379,7 @@
       "raw-control": 2
     },
     "android/app/src/main/java/org/inkstead/app/ui/NotesHome.kt": {
-      "raw-control": 1,
-      "token-opacity": 1
+      "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/PlaceScreens.kt": {
       "raw-control": 3

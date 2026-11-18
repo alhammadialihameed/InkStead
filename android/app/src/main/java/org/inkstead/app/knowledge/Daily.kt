@@ -43,6 +43,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.inkstead.app.ui.FabClearance
+import org.inkstead.app.ui.LocalNewAsFab
+import org.inkstead.app.ui.NewFab
+import org.inkstead.app.ui.NewFabItem
 import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens
@@ -113,101 +117,119 @@ fun TodayScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
         }
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
-        modifier = modifier
-            .fillMaxSize()
-            .background(ink.surface)
-            .verticalScroll(rememberScrollState())
-            .padding(Spacing.s4)
-            .testTag("todayScreen"),
-    ) {
-        Text(
-            today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
-            style = MaterialTheme.typography.headlineSmall.copy(fontFamily = ReadingFont),
-            color = ink.onSurface,
-            modifier = Modifier.semantics { heading() },
-        )
-        // Today's note.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+    val fab = LocalNewAsFab.current
+    Box(modifier.fillMaxSize()) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 720.dp)
-                .background(ink.accentContainer, RoundedCornerShape(InkTokens.Radius.m))
-                .clickable(role = Role.Button) { openDaily(today) }
-                .padding(Spacing.s4)
-                .testTag("openDaily"),
+                .fillMaxSize()
+                .background(ink.surface)
+                .verticalScroll(rememberScrollState())
+                .padding(start = Spacing.s4, top = Spacing.s4, end = Spacing.s4, bottom = if (fab) FabClearance else Spacing.s4)
+                .testTag("todayScreen"),
         ) {
-            Icon(painterResource(R.drawable.ic_note), contentDescription = null, tint = ink.onAccentContainer)
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.kb_daily_note), style = MaterialTheme.typography.titleSmall, color = ink.onAccentContainer)
-                Text(
-                    stringResource(if (today in dates) R.string.kb_daily_continue else R.string.kb_daily_start),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ink.onAccentContainer,
-                )
+            Text(
+                today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
+                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = ReadingFont),
+                color = ink.onSurface,
+                modifier = Modifier.semantics { heading() },
+            )
+            // Today's note.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 720.dp)
+                    .background(ink.accentContainer, RoundedCornerShape(InkTokens.Radius.m))
+                    .clickable(role = Role.Button) { openDaily(today) }
+                    .padding(Spacing.s4)
+                    .testTag("openDaily"),
+            ) {
+                Icon(painterResource(R.drawable.ic_note), contentDescription = null, tint = ink.onAccentContainer)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.kb_daily_note), style = MaterialTheme.typography.titleSmall, color = ink.onAccentContainer)
+                    Text(
+                        stringResource(if (today in dates) R.string.kb_daily_continue else R.string.kb_daily_start),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onAccentContainer,
+                    )
+                }
+                Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onAccentContainer)
             }
-            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onAccentContainer)
-        }
-        // Due and overdue.
-        Column(Modifier.widthIn(max = 720.dp)) {
-            KbSectionHeader(stringResource(R.string.kb_due_today), tasks.size)
-            if (tasks.isEmpty()) {
-                Text(stringResource(R.string.kb_nothing_due), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(horizontal = Spacing.s4))
-            }
-            tasks.forEach { task ->
-                TaskRow(
-                    repository = repository,
-                    revision = repository.revision,
-                    task = task,
-                    today = today,
-                    notificationsOn = org.inkstead.app.tasks.Reminders.notificationsOn(context),
-                    onToggle = {
-                        scope.launch {
-                            runCatching { repository.setTaskDone(task, !task.done) }
-                            repository.changed()
-                            revision++
-                            Reminders.reschedule(context)
-                        }
-                    },
-                    onOpen = { onOpenPath(task.path, task.line) },
-                    onDate = null,
-                )
-            }
-        }
-        if (agenda.isNotEmpty()) {
+            // Due and overdue.
             Column(Modifier.widthIn(max = 720.dp)) {
-                KbSectionHeader(stringResource(R.string.kb_calendar_today), agenda.size)
-                agenda.forEach { a ->
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(role = Role.Button) { onOpenPath(a.path, a.line) }
-                            .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
-                    ) {
-                        Text(
-                            listOfNotNull(a.start, a.end).joinToString("–").ifEmpty { stringResource(R.string.kb_all_day) },
-                            style = MaterialTheme.typography.labelLarge,
-                            color = ink.accent,
-                            modifier = Modifier.widthIn(min = 88.dp),
-                        )
-                        Text(a.title, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont), color = ink.onSurface)
+                KbSectionHeader(stringResource(R.string.kb_due_today), tasks.size)
+                if (tasks.isEmpty()) {
+                    Text(stringResource(R.string.kb_nothing_due), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(horizontal = Spacing.s4))
+                }
+                tasks.forEach { task ->
+                    TaskRow(
+                        repository = repository,
+                        revision = repository.revision,
+                        task = task,
+                        today = today,
+                        notificationsOn = org.inkstead.app.tasks.Reminders.notificationsOn(context),
+                        onToggle = {
+                            scope.launch {
+                                runCatching { repository.setTaskDone(task, !task.done) }
+                                repository.changed()
+                                revision++
+                                Reminders.reschedule(context)
+                            }
+                        },
+                        onOpen = { onOpenPath(task.path, task.line) },
+                        onDate = null,
+                    )
+                }
+            }
+            if (agenda.isNotEmpty()) {
+                Column(Modifier.widthIn(max = 720.dp)) {
+                    KbSectionHeader(stringResource(R.string.kb_calendar_today), agenda.size)
+                    agenda.forEach { a ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(role = Role.Button) { onOpenPath(a.path, a.line) }
+                                .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                        ) {
+                            Text(
+                                listOfNotNull(a.start, a.end).joinToString("–").ifEmpty { stringResource(R.string.kb_all_day) },
+                                style = MaterialTheme.typography.labelLarge,
+                                color = ink.accent,
+                                modifier = Modifier.widthIn(min = 88.dp),
+                            )
+                            Text(a.title, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont), color = ink.onSurface)
+                        }
                     }
                 }
             }
+            // The month of daily notes.
+            Column(
+                Modifier
+                    .widthIn(max = 420.dp)
+                    .border(1.dp, ink.outline, RoundedCornerShape(InkTokens.Radius.m))
+                    .padding(Spacing.s3),
+            ) {
+                MonthHeader(month, locale, onMonth = { month = it })
+                MonthGrid(month, WeekFields.of(locale).firstDayOfWeek, locale, selected = null, today = today, marked = dates, onPick = ::openDaily)
+            }
         }
-        // The month of daily notes.
-        Column(
-            Modifier
-                .widthIn(max = 420.dp)
-                .border(1.dp, ink.outline, RoundedCornerShape(InkTokens.Radius.m))
-                .padding(Spacing.s3),
-        ) {
-            MonthHeader(month, locale, onMonth = { month = it })
-            MonthGrid(month, WeekFields.of(locale).firstDayOfWeek, locale, selected = null, today = today, marked = dates, onPick = ::openDaily)
+        // #312: on the phone New is a FAB (P3 A) with what the iPad's Today makes: today's note,
+        // and a capture written or typed (Photo has no capture on Android yet).
+        if (fab) {
+            NewFab(
+                listOf(
+                    NewFabItem(R.drawable.ic_kb_calendar, stringResource(R.string.kb_daily_note), "new-Daily") { openDaily(today) },
+                    NewFabItem(R.drawable.ic_kb_pen, stringResource(R.string.kb_capture_write), "new-Write") {
+                        context.startActivity(org.inkstead.app.capture.QuickCaptureActivity.intent(context, "notebook", "app"))
+                    },
+                    NewFabItem(R.drawable.ic_kb_keyboard, stringResource(R.string.kb_capture_type), "new-Type") {
+                        context.startActivity(org.inkstead.app.capture.QuickCaptureActivity.intent(context, "note", "app"))
+                    },
+                ),
+            )
         }
     }
 }
