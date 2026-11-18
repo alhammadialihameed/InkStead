@@ -30,3 +30,6 @@ jobs:
 
       - name: Check generated files
         run: python tools/tokens/generate.py --check
+
+      - name: Check the element pages
+        run: python tools/elements/build.py --check
