@@ -132,6 +132,35 @@ pub fn snap_straight_line(x0: f32, y0: f32, x1: f32, y1: f32) -> Vec<f32> {
     vec![e.0 as f32, e.1 as f32]
 }
 
+/// The straight part of a stroke once a held finger turned on the straight
+/// line at sample `start`, with the pen now at `last`: snapped to 15°
+/// steps, a sample every `step_pt` (0: only the end), pressure and tilt
+/// from `last`, times from `start` to `last`. The app keeps its samples up
+/// to `start` and adds these.
+#[uniffi::export]
+pub fn straight_line_tail(start: InkPoint, last: InkPoint, step_pt: f32) -> Vec<InkPoint> {
+    match (start.to_core(), last.to_core()) {
+        (Some(a), Some(b)) => cmod::straight_tail(a, b, f64::from(step_pt))
+            .iter()
+            .map(InkPoint::from_core)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The pencil's grain seed for a stroke id (the same on every device).
+#[uniffi::export]
+pub fn pencil_grain_seed(stroke_id: String) -> u32 {
+    inkstead_core::ink::grain::seed_of(&stroke_id)
+}
+
+/// How much graphite the paper takes at `(x, y)` pt for a stroke seeded
+/// with `seed`: 0 to 1. The renderers' shaders give the same values.
+#[uniffi::export]
+pub fn pencil_grain_at(seed: u32, x: f32, y: f32) -> f32 {
+    inkstead_core::ink::grain::grain_at(seed, f64::from(x), f64::from(y))
+}
+
 /// What the app does with a finger touch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum FingerVerdict {
@@ -407,6 +436,26 @@ mod tests {
     #[test]
     fn snap() {
         assert_eq!(snap_straight_line(0.0, 0.0, 10.0, 0.2)[1], 0.0);
+        let p = |x: f32, y: f32, t: u32| InkPoint {
+            x,
+            y,
+            pressure: 0.5,
+            altitude: f32::NAN,
+            azimuth: f32::NAN,
+            t_ms: t,
+        };
+        let tail = straight_line_tail(p(0.0, 0.0, 0), p(10.0, 0.4, 100), 2.0);
+        assert_eq!(tail.len(), 5);
+        assert!(
+            tail.iter()
+                .all(|q| q.y == 0.0 && (q.pressure - 0.5).abs() < 1e-3)
+        );
+        assert_eq!((tail[4].x, tail[4].t_ms), (10.01, 100));
+        assert_eq!(
+            straight_line_tail(p(0.0, 0.0, 0), p(10.0, 0.4, 100), 0.0).len(),
+            1
+        );
+        assert_eq!(pencil_grain_seed("s-test".into()), 0xf529_8b5d);
     }
 
     #[test]

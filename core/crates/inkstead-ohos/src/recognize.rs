@@ -200,17 +200,52 @@ impl TextRecognition {
 
     #[napi]
     pub fn traces(&self) -> Vec<RecognizerTrace> {
+        traces_of(self.prepared.traces())
+    }
+
+    /// How many times to ask the engine: one, unless ink is written over
+    /// earlier ink (#248). Read pass `n` from `passImage(n)` or
+    /// `passTraces(n)` and give every pass's words to `finishPasses`.
+    #[napi(getter)]
+    pub fn passes(&self) -> u32 {
+        u32::try_from(self.prepared.passes()).unwrap_or(1)
+    }
+
+    #[napi]
+    pub fn pass_image_width(&self, n: u32) -> u32 {
+        self.prepared.pass_image(n as usize).map_or(0, |i| i.width)
+    }
+
+    #[napi]
+    pub fn pass_image_height(&self, n: u32) -> u32 {
+        self.prepared.pass_image(n as usize).map_or(0, |i| i.height)
+    }
+
+    #[napi]
+    pub fn pass_image(&self, n: u32) -> Option<Buffer> {
         self.prepared
-            .traces()
-            .iter()
-            .map(|t| RecognizerTrace {
-                points: t
-                    .points
-                    .iter()
-                    .map(|&(x, y, t_ms)| RecognizerPoint { x, y, t_ms })
-                    .collect(),
-            })
-            .collect()
+            .pass_image(n as usize)
+            .map(|i| i.pixels.clone().into())
+    }
+
+    #[napi]
+    pub fn pass_traces(&self, n: u32) -> Vec<RecognizerTrace> {
+        traces_of(self.prepared.pass_traces(n as usize))
+    }
+
+    /// The result from each pass's words, in pass order; each pass keeps
+    /// its own lines. For background recognition it is also stored.
+    #[napi]
+    pub fn finish_passes(
+        &self,
+        engine: RecognizerInfo,
+        words: Vec<Vec<RecognizerWord>>,
+    ) -> Result<RecognizedText> {
+        let info = self.info(engine);
+        let found = words.into_iter().map(engine_words).collect();
+        let file = self.prepared.finish_passes(&info, found);
+        self.store(&file)?;
+        Ok(text_of(&file, true))
     }
 
     /// The result from the engine's words. For background recognition it
@@ -221,7 +256,16 @@ impl TextRecognition {
         engine: RecognizerInfo,
         words: Vec<RecognizerWord>,
     ) -> Result<RecognizedText> {
-        let info = rec::EngineInfo {
+        let info = self.info(engine);
+        let file = self.prepared.finish(&info, engine_words(words));
+        self.store(&file)?;
+        Ok(text_of(&file, true))
+    }
+}
+
+impl TextRecognition {
+    fn info(&self, engine: RecognizerInfo) -> rec::EngineInfo {
+        rec::EngineInfo {
             id: engine.id,
             version: engine.version,
             input: if self.prepared.image().is_some() {
@@ -229,13 +273,28 @@ impl TextRecognition {
             } else {
                 rec::InputKind::Ink
             },
-        };
-        let file = self.prepared.finish(&info, engine_words(words));
-        if let Some((dir, page)) = &self.store {
-            files::write_text(&files::text_path(dir, page), &file).map_err(to_js_error)?;
         }
-        Ok(text_of(&file, true))
     }
+
+    fn store(&self, file: &files::TextFile) -> Result<()> {
+        if let Some((dir, page)) = &self.store {
+            files::write_text(&files::text_path(dir, page), file).map_err(to_js_error)?;
+        }
+        Ok(())
+    }
+}
+
+fn traces_of(traces: &[rec::InkTrace]) -> Vec<RecognizerTrace> {
+    traces
+        .iter()
+        .map(|t| RecognizerTrace {
+            points: t
+                .points
+                .iter()
+                .map(|&(x, y, t_ms)| RecognizerPoint { x, y, t_ms })
+                .collect(),
+        })
+        .collect()
 }
 
 fn notebook_dir(page: &InkPage) -> Result<PathBuf> {

@@ -22,7 +22,8 @@ pub fn grain_seed(id: &StrokeId) -> u32 {
     seed_of(id.as_str())
 }
 
-fn seed_of(id: &str) -> u32 {
+/// [`grain_seed`] for an id as text, as the apps hold it.
+pub fn seed_of(id: &str) -> u32 {
     let mut h: u32 = 0x811c_9dc5;
     for b in id.bytes() {
         h ^= u32::from(b);

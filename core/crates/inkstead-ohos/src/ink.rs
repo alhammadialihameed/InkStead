@@ -81,7 +81,20 @@ pub struct InkPoint {
 }
 
 impl InkPoint {
-    fn to_core(&self) -> Option<core::InkPoint> {
+    /// A core sample in the units the app measures in.
+    #[cfg_attr(test, allow(dead_code))]
+    pub(crate) fn from_core(p: &core::InkPoint) -> Self {
+        InkPoint {
+            x: p.x_pt(),
+            y: p.y_pt(),
+            pressure: p.pressure_fraction().unwrap_or(-1.0),
+            altitude: p.altitude_degrees().map_or(-1.0, f64::to_radians),
+            azimuth: p.azimuth_degrees().map_or(f64::NAN, f64::to_radians),
+            t_ms: u32::try_from(p.t.max(0)).unwrap_or(0),
+        }
+    }
+
+    pub(crate) fn to_core(&self) -> Option<core::InkPoint> {
         if !(self.x.is_finite() && self.y.is_finite()) {
             return None;
         }
