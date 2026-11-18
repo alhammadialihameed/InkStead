@@ -50,6 +50,7 @@ import org.inkstead.app.ink.PageSummary
 import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.PenPressure
+import org.inkstead.app.ink.PencilTilt
 import org.inkstead.app.ink.StrokeInput
 import org.inkstead.app.ink.StrokeView
 import org.inkstead.app.ink.Templates
@@ -872,7 +873,10 @@ class InkSurfaceView(
                 val showTip = cc?.state?.prefs?.hoverPreview == true && c.state.tool.pen != null && !cc.state.readMode
                 if (showTip && penPointerId == NO_POINTER) {
                     val style = c.state.penStyle
-                    val dot = HoverPreview.dot(pageX(e.x), pageY(e.y), style.width, InkColor.toArgb(style.color) and 0x99FFFFFF.toInt(), transform.scale, density)
+                    // A tilted pencil shows the wider line the tilt will give (Pencil T4).
+                    val altitude = if (hasTilt(e)) StrokeInput.altitudeAzimuth(e.getAxisValue(MotionEvent.AXIS_TILT), e.orientation).first else StrokeInput.UNKNOWN
+                    val width = PencilTilt.hoverWidth(c.state.tool.pen, style.width, altitude)
+                    val dot = HoverPreview.dot(pageX(e.x), pageY(e.y), width, InkColor.toArgb(style.color) and 0x99FFFFFF.toInt(), transform.scale, density)
                     hover = Overlay(listOf(dot))
                     renderWet(WetFrame(transform, colors = colors, density = density, overlay = hover))
                 }
