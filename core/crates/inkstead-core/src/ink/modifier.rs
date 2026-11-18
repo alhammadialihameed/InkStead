@@ -587,7 +587,10 @@ mod tests {
         for i in 0..40u32 {
             let t = f64::from(i) * 8.0;
             // A wavy line; the finger lands after 20 samples.
-            let (x, y) = (100.0 + f64::from(i) * 3.0, 100.0 + (f64::from(i) * 0.4).sin() * 4.0);
+            let (x, y) = (
+                100.0 + f64::from(i) * 3.0,
+                100.0 + (f64::from(i) * 0.4).sin() * 4.0,
+            );
             let phase = if i == 0 { Phase::Down } else { Phase::Move };
             let pen = Touch {
                 id: 1,
@@ -634,4 +637,3 @@ mod tests {
         assert!(!Behavior::StraightLine.applies_to_whole_stroke());
     }
 }
-
