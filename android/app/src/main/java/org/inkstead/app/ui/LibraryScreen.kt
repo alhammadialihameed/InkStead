@@ -141,9 +141,10 @@ fun trashWithUndo(
  */
 
 /**
- * A New picked outside the library screen: the FAB menu of the phone's Notes home (#255) goes to
- * All notes, whose screen makes it there, with its usual dialogs ("Notebook", "Note",
- * "Whiteboard"), or opens its New menu ("Menu").
+ * A New picked outside the library screen, made by the library on screen with its usual dialogs
+ * ("Notebook", "Note", "Folder", "Whiteboard", "Planner"), or its New menu opened ("Menu"): the
+ * FAB menu of the phone's Notes home (#255), which goes to All notes first, and the tablet rail's
+ * New (#253), which makes it in the folder on screen.
  */
 object LibraryNewRequest {
     var pending by mutableStateOf<String?>(null)
@@ -278,17 +279,17 @@ fun LibraryScreen(
     val canvasNew = org.inkstead.app.canvas.rememberNewCanvas()
     val whiteboardTitle = stringResource(R.string.cv_whiteboard_default_title)
     var menuRequests by remember { mutableStateOf(0) }
-    if (folder.isEmpty()) {
-        val request = LibraryNewRequest.pending
-        LaunchedEffect(request) {
-            if (request == null) return@LaunchedEffect
-            LibraryNewRequest.pending = null
-            when (request) {
-                "Notebook" -> newNotebook()
-                "Note" -> dialog = FolderDialog.NewNote
-                "Whiteboard" -> canvasNew.pick(org.inkstead.app.canvas.NewCanvasKind.Whiteboard, folder, whiteboardTitle) { block -> mutate(open = true, block = block) }
-                else -> menuRequests++
-            }
+    // The library on screen makes what New outside it picked (the phone's FAB menu, the rail's New).
+    val request = LibraryNewRequest.pending
+    LaunchedEffect(request) {
+        if (request == null) return@LaunchedEffect
+        LibraryNewRequest.pending = null
+        when (request) {
+            "Notebook" -> newNotebook()
+            "Note" -> dialog = FolderDialog.NewNote
+            "Folder" -> dialog = FolderDialog.NewFolder
+            "Whiteboard", "Planner" -> canvasNew.pick(org.inkstead.app.canvas.NewCanvasKind.valueOf(request), folder, whiteboardTitle) { block -> mutate(open = true, block = block) }
+            else -> menuRequests++
         }
     }
     Column(modifier.fillMaxSize().testTag("library")) {
@@ -333,7 +334,7 @@ fun LibraryScreen(
             ListHeader(folder, list?.size ?: 0, view, ::setView)
         }
         val recentStrip: (@Composable () -> Unit)? = if (folder.isEmpty() && recent.isNotEmpty()) {
-            { RecentStrip(recent, onOpen) }
+            { RecentStrip(recent, onOpen, onShowAll = { onPlace(Place.Recent) }) }
         } else {
             null
         }
@@ -570,7 +571,9 @@ private fun FolderToolbar(
                 }
             }
             Box {
-                if (compact) {
+                if (LocalNewInRail.current) {
+                    // #253: New is the rail's extended FAB (P3); the menu stays for "More".
+                } else if (compact) {
                     IconButton(onClick = { newMenu = true }, modifier = Modifier.testTag("newButton")) {
                         Icon(painterResource(R.drawable.ic_plus), contentDescription = stringResource(R.string.new_action), tint = ink.accent)
                     }
@@ -691,17 +694,23 @@ private fun ListHeader(folder: String, count: Int, view: FolderView, onView: (Fo
 
 /** Library A1's Recent strip: cards with the cover, the title and when, side by side. */
 @Composable
-private fun RecentStrip(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit) {
+private fun RecentStrip(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit, onShowAll: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.testTag("recentStrip")) {
-        Text(
-            stringResource(R.string.recent),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = ink.onSurface,
-            modifier = Modifier.semantics { heading() },
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.recent),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = ink.onSurface,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            // Library A1: "Show all" opens Recent.
+            TextButton(onClick = onShowAll, modifier = Modifier.testTag("recentShowAll")) {
+                Text(stringResource(R.string.recent_show_all), color = ink.accent, fontWeight = FontWeight.Medium)
+            }
+        }
         // Recent shelf (design/motion.md): flings, then settles on a card.
         val shelf = rememberLazyListState()
         LazyRow(
