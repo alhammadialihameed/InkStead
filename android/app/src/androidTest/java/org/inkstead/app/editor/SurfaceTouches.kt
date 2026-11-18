@@ -88,8 +88,11 @@ class SurfaceTouches(private val compose: AndroidComposeTestRule<ActivityScenari
         return t
     }
 
-    /** A pen stroke through [path] (screen pixels), one move per point, [stepMs] apart: a lasso loop. */
-    fun trace(path: List<Pair<Float, Float>>, tool: Int = MotionEvent.TOOL_TYPE_STYLUS, stepMs: Long = 10) {
+    /**
+     * A pen stroke through [path] (screen pixels), one move per point, [stepMs] apart: a lasso loop.
+     * With [holdMs] the pen then rests still at the end for that long before it lifts (hold to shape).
+     */
+    fun trace(path: List<Pair<Float, Float>>, tool: Int = MotionEvent.TOOL_TYPE_STYLUS, stepMs: Long = 10, holdMs: Long = 0) {
         val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = tool })
         val down = SystemClock.uptimeMillis()
         val source = if (tool == MotionEvent.TOOL_TYPE_FINGER) InputDevice.SOURCE_TOUCHSCREEN else InputDevice.SOURCE_STYLUS
@@ -104,6 +107,12 @@ class SurfaceTouches(private val compose: AndroidComposeTestRule<ActivityScenari
         for (p in path.drop(1)) {
             t += stepMs
             send(MotionEvent.ACTION_MOVE, t, p)
+        }
+        if (holdMs > 0) {
+            // The hold is timed on the clock: wait it out, then one still move at the end.
+            SystemClock.sleep(maxOf(0L, t - SystemClock.uptimeMillis()) + holdMs)
+            t = SystemClock.uptimeMillis()
+            send(MotionEvent.ACTION_MOVE, t, path.last())
         }
         send(MotionEvent.ACTION_UP, t, path.last())
         compose.waitForIdle()

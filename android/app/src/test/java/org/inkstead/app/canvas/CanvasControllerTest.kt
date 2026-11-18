@@ -486,6 +486,25 @@ class CanvasControllerTest {
         assertEquals(CanvasNotice.MovedToPage, canvas.state.notice)
     }
 
+    /** Shapes T6: each shape kind gets its own last fill, arrowheads and line style back. */
+    @Test
+    fun theLastStylingPerShapeIsRemembered() {
+        canvas.setShapeKind("rectangle")
+        canvas.setShapeFill("#FFE08AFF")
+        canvas.setLineStyle(org.inkstead.app.ink.LineStyle.Dashed)
+        canvas.setShapeKind("arrow")
+        assertNull("a new kind starts without a fill", canvas.state.shapeFill)
+        assertEquals(org.inkstead.app.ink.LineStyle.Solid, canvas.state.lineStyle)
+        canvas.setHeads("end")
+        canvas.setShapeKind("rectangle")
+        assertEquals("#FFE08AFF", canvas.state.shapeFill)
+        assertEquals(org.inkstead.app.ink.LineStyle.Dashed, canvas.state.lineStyle)
+        assertEquals("none", canvas.state.heads)
+        canvas.setShapeKind("arrow")
+        assertEquals("end", canvas.state.heads)
+        assertEquals("end", canvas.shapeStyle().heads)
+    }
+
     @Test
     fun aLassoTapOrLongPressSelectsTheObjectUnderIt() {
         val img = canvas.addImage(ByteArray(8), "png", InkRect(400f, 400f, 100f, 100f))!!
