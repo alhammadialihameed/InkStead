@@ -449,7 +449,7 @@ struct CoverSheet: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.inkSecondary)
                     .disabled(isSaving)
                     .accessibilityIdentifier("cover.picture")
                 }

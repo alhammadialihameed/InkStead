@@ -350,11 +350,11 @@ struct AIConsentSheet: View {
     private var actions: some View {
         HStack(spacing: Tokens.Spacing.s2) {
             Button(role: .cancel, action: onCancel) { Text(ai: "Cancel") }
-                .buttonStyle(.bordered)
+                .buttonStyle(.inkSecondary)
                 .accessibilityIdentifier("ai.consent.cancel")
             Spacer()
             Button(action: onLocal) { Text(ai: "Do it locally") }
-                .buttonStyle(.bordered)
+                .buttonStyle(.inkSecondary)
                 .disabled(!localAvailable)
                 .accessibilityIdentifier("ai.consent.local")
             Button(action: onSend) { Text(ai: "Send") }
@@ -505,7 +505,7 @@ struct AISummarySheet: View {
         HStack(spacing: Tokens.Spacing.s2) {
             if model.stage == .running {
                 Button(action: model.stop) { Label { Text(ai: "Stop") } icon: { Image(systemName: "stop.fill") } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.inkSecondary)
                     .accessibilityIdentifier("ai.stop")
             }
             if model.stage == .done, let outcome = model.outcome, !outcome.parts.isEmpty {
@@ -515,14 +515,14 @@ struct AISummarySheet: View {
                 } label: {
                     Text(ai: "Copy")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.inkSecondary)
                 Spacer()
                 Button {
                     insertAsNote()
                 } label: {
                     Text(ai: "Insert as new note")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.inkSecondary)
                 if model.isMarkdownNote {
                     Button {
                         insert()

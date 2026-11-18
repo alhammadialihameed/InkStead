@@ -140,7 +140,7 @@ struct PDFReaderScreen: View {
             }
             HStack {
                 Button(action: onClose) { backTitle }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.inkSecondary)
                 Button("Open") { unlock(document) }
                     .buttonStyle(.inkProminent)
                     .disabled(password.isEmpty)
