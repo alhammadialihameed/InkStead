@@ -81,4 +81,50 @@ final class PhoneUITests: XCTestCase {
         XCTAssertTrue(app.buttons["editor.more"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["editor.more.done"].waitForExistence(timeout: 2), "Done did not close More")
     }
+
+    /// #175, `e2-phone-write` and `e2-phone-fan`: the floating tray has the pen, three colors, the
+    /// wheel, the width, More tools and Draw with finger, each 44 pt; the pen fans the tools out on
+    /// an arc above it, by a tap or by holding and sliding to one.
+    @MainActor
+    func testTheTrayAndFanFollowThePhoneDesign() {
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        let library = app.buttons["workspace.library"]
+        if library.waitForExistence(timeout: 3) { library.tap() }
+        app.tabBars.buttons["Notes"].tap()
+        app.buttons["notes.allNotes"].firstMatch.tap()
+        let notebook = app.buttons.matching(identifier: "library.notebook").firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
+        notebook.tap()
+
+        let fan = app.buttons["tool.fan"]
+        XCTAssertTrue(fan.waitForExistence(timeout: 10), "no pen button")
+        for id in ["tool.fan", "tool.penBox", "tool.width", "tool.moreTools", "editor.fingerDrawing"] {
+            let frame = app.buttons[id].firstMatch.frame
+            XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 44 - 0.01, "\(id) is \(frame.size)")
+        }
+        attach(app, "phone-tray")
+
+        fan.tap()
+        let eraser = app.buttons["tool.eraser"].firstMatch
+        XCTAssertTrue(eraser.waitForExistence(timeout: 5), "the fan did not open")
+        XCTAssertTrue(app.buttons["tool.more"].exists, "no More in the fan")
+        XCTAssertLessThan(eraser.frame.maxY, fan.frame.minY, "the fan is not above the tray")
+        XCTAssertGreaterThanOrEqual(eraser.frame.width, 44, "fan items are under 44 pt")
+        // A fixed point on screen: the eraser itself is gone once the fan closes.
+        let spot = eraser.frame
+        let eraserAt = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: spot.midX, dy: spot.midY))
+        attach(app, "phone-fan")
+        eraser.tap()
+        XCTAssertFalse(app.buttons["tool.eraser"].waitForExistence(timeout: 2), "picking a tool did not close the fan")
+
+        // Hold the pen and slide to the eraser's spot, then lift.
+        fan.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.6, thenDragTo: eraserAt)
+        XCTAssertFalse(app.buttons["tool.lasso"].waitForExistence(timeout: 2), "the fan stayed open after the slide")
+        fan.tap()
+        XCTAssertTrue(app.buttons["tool.eraser"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["tool.eraser"].firstMatch.isSelected, "the eraser is not the tool in hand")
+        fan.tap()
+    }
 }

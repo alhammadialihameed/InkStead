@@ -6025,6 +6025,23 @@
         }
       }
     },
+    "Hold and slide to a tool" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط مطولًا ثم اسحب إلى أداة"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Houd vast en schuif naar een tool"
+          }
+        }
+      }
+    },
     "Hold the devices about 30 cm apart." : {
       "extractionState" : "manual",
       "localizations" : {
