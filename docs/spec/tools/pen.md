@@ -55,8 +55,9 @@ decision P5), `f12-fan-phone` (the iPhone tool fan).
   measured on the iPad with the Pencil and on an Android pen tablet.
 - **#247 Scrolling taken as a straight line or a page tap** (open): see [held-finger.md](held-finger.md); for the
   pen it means T4 and T7 (a scroll never becomes a stroke or a shape).
-- **#175 Tool icons on iPhone are wrong** (open): T8. Closes with a screenshot of the iPhone tool fan next to
-  `f12-fan-phone` (Phase 3 screenshot diff, or a Phase 2 UI test that checks each tool's image name).
+- **#175 Tool icons on iPhone are wrong** (closed by #307): T8. The iPhone fan of `f12-fan-phone` is round buttons
+  with each tool's glyph, which #307 built; the Android phone tray draws the pens. Phase 2 checks both with the T8
+  tests; a screenshot next to `f12-fan-phone` comes with the Phase 3 screenshot diff.
 
 ## Tests
 
@@ -64,13 +65,13 @@ decision P5), `f12-fan-phone` (the iPhone tool fan).
 |---|---|---|---|---|
 | T1 latency | `wet_ink` (work per event flat), `latency` | `WetInkTests`, `PerfUITests` (clock) | `PerfFrames` via `tools/perf/android-baseline.sh` | a UI test that writes a line with argent-recorded pen input and asserts the frame counter's ink latency against the budget, iPad and Android tablet |
 | T2 no hitch at pen-up | | `PerfUITests.testWritingWithAFinger` | `android-baseline.sh` | assert 0 late frames > 1 frame at pen-up in a Release build (iPad, iPhone, Android) |
-| T3 pens | `ink::pressure` tests (`pressure_changes_width_per_pen`, `straight_ballpoint_has_the_base_width`), `same_outline_on_every_platform` | | | an image comparison of ballpoint and fountain against the core's outline, Apple and Android |
-| T4 pen only, palms | `touch` tests (`a_large_contact_is_a_palm`, `scrolling_waits_while_the_pen_writes_or_a_palm_rests`, `a_cancelled_touch_ends_like_a_lift`), recording `palm-while-writing` | `TouchInputUITests.testAOneFingerDragScrollsWithoutAStrokeOrTheChip` | `TouchRulesTest.aPalmDragNeitherScrollsNorDraws`, `PageTouchTest.aLoneFingerScrollsAndThePenDraws` | Android: a cancelled pointer leaves no stroke |
-| T5 pen gestures | | | | Apple: double tap follows `UIPencilInteraction.preferredTapAction` (unit test with a fake interaction); Android: side button held erases, eraser end erases (instrumented, synthetic stylus events) |
-| T6 hover | | | | Apple and Android: the hover circle's diameter equals the pen width at 50, 100 and 400 % zoom |
+| T3 pens | `ink::pressure` tests (`pressure_changes_width_per_pen`, `straight_ballpoint_has_the_base_width`), `same_outline_on_every_platform` | `PenToolTests.testBallpointAndFountainAreDrawnAsTheCoresOutline` | `InkImageTest.theBallpointAndFountainAreDrawnAsTheCoresOutline` | |
+| T4 pen only, palms | `touch` tests (`a_large_contact_is_a_palm`, `scrolling_waits_while_the_pen_writes_or_a_palm_rests`, `a_cancelled_touch_ends_like_a_lift`), recording `palm-while-writing` | `TouchInputUITests.testAOneFingerDragScrollsWithoutAStrokeOrTheChip` | `TouchRulesTest.aPalmDragNeitherScrollsNorDraws`, `PageTouchTest.aLoneFingerScrollsAndThePenDraws`, `PenToolTest.aPenTouchTheSystemTakesBackLeavesNoStroke`, `PenRulesTest.aPointerTheSystemTakesBackIsCancelled` | |
+| T5 pen gestures | | `PenToolTests.testDoubleTapFollowsTheSystemPreference` (a fake preference), `testDoubleTapIsTheSystemsUnlessTheSettingSaysOtherwise` | `PenToolTest.theSideButtonHeldErases`, `theEraserEndErases` (synthetic stylus events) | a real Apple Pencil (double tap, squeeze) and an Android pen with a side button, on a device |
+| T6 hover | | `PenToolTests.testTheHoverCircleIsAsWideAsTheLineAt50100And400Percent` | `PenRulesTest.theHoverTipIsAsWideAsTheLineAt50100And400Percent` | hovering itself needs a Pencil or pen that hovers, on a device |
 | T7 hold to shape | `a_drawing_stroke_that_rests_becomes_a_shape_after_the_hold_time`, `a_scroll_that_pauses_never_becomes_a_shape` | `InkToolsTests.testADrawingStrokeThatRestsBecomesAShapeAndAScrollNever`, `TouchInputUITests.testAScrollThatPausesNeverBecomesAShape` | `CanvasControllerTest.holdToSnapTurnsAStrokeIntoAShape` | |
-| T8 tray images | | | | iPhone and Android phone UI tests: each tool button's image is the design's drawn pen |
-| T9 undo, redo | `two_fingers_undo_and_three_redo_but_not_while_the_pen_writes` | | `TouchRulesTest.thePenDrawsAndATwoFingerTapUndoesIt` | Apple UI test: two-finger tap undoes one stroke |
+| T8 tray images | | `PenToolTests.testTheFanShowsEachToolsOwnGlyph`, `PhoneUITests.testTheFanHoldsEachToolWithItsName` | `PenToolTest.aPhoneTrayShowsTheDrawnPens` | |
+| T9 undo, redo | `two_fingers_undo_and_three_redo_but_not_while_the_pen_writes` | `PenToolUITests.testATwoFingerTapUndoesOneStroke` | `TouchRulesTest.thePenDrawsAndATwoFingerTapUndoesIt` | |
 
 HarmonyOS: `PageTouch.test.ets` covers the touch rules; latency, hover and pen buttons need a device.
 

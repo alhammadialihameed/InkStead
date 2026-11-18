@@ -36,7 +36,9 @@ class SurfaceTouches(private val compose: AndroidComposeTestRule<ActivityScenari
 
     /**
      * Sends a drag of [points] pointers (all the same tool) from [from] to [to], each pointer
-     * [spread] px to the right of the one before; [major] is the contact size in px.
+     * [spread] px to the right of the one before; [major] is the contact size in px. [buttons] is
+     * the pen's button state (the side button); [end] and [endFlags] are the last event, a lift
+     * unless the system takes the touch back (`ACTION_CANCEL`, or a lift with `FLAG_CANCELED`).
      */
     fun drag(
         from: Pair<Float, Float>,
@@ -49,15 +51,19 @@ class SurfaceTouches(private val compose: AndroidComposeTestRule<ActivityScenari
         stepMs: Long = 10,
         rest: Boolean = true,
         idle: Boolean = true,
+        buttons: Int = 0,
+        end: Int = MotionEvent.ACTION_UP,
+        endFlags: Int = 0,
     ): Long {
         val props = Array(points) { k -> MotionEvent.PointerProperties().apply { id = k; toolType = tool } }
         val down = SystemClock.uptimeMillis()
-        val source = if (tool == MotionEvent.TOOL_TYPE_STYLUS) InputDevice.SOURCE_STYLUS else InputDevice.SOURCE_TOUCHSCREEN
-        fun send(action: Int, t: Long, x: Float, y: Float, count: Int) {
+        val pen = tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER
+        val source = if (pen) InputDevice.SOURCE_STYLUS else InputDevice.SOURCE_TOUCHSCREEN
+        fun send(action: Int, t: Long, x: Float, y: Float, count: Int, flags: Int = 0) {
             val coords = Array(count) { k ->
                 MotionEvent.PointerCoords().apply { this.x = x + k * spread; this.y = y; pressure = 0.6f; touchMajor = major; touchMinor = major }
             }
-            val e = MotionEvent.obtain(down, t, action, count, props.copyOf(count).requireNoNulls(), coords, 0, 0, 1f, 1f, 0, 0, source, 0)
+            val e = MotionEvent.obtain(down, t, action, count, props.copyOf(count).requireNoNulls(), coords, 0, buttons, 1f, 1f, 0, 0, source, flags)
             InstrumentationRegistry.getInstrumentation().sendPointerSync(e)
             e.recycle()
         }
@@ -75,7 +81,7 @@ class SurfaceTouches(private val compose: AndroidComposeTestRule<ActivityScenari
             send(MotionEvent.ACTION_MOVE, t, to.first, to.second, points)
         }
         for (k in points - 1 downTo 1) send(MotionEvent.ACTION_POINTER_UP or (k shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), t, to.first, to.second, k + 1)
-        send(MotionEvent.ACTION_UP, t, to.first, to.second, 1)
+        send(end, t, to.first, to.second, 1, endFlags)
         if (idle) compose.waitForIdle()
         // The events carry their own times, which can run ahead of the clock: callers that wait
         // after a drag wait from this time (#267).

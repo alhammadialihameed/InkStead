@@ -1232,9 +1232,10 @@ extension NotebookEditorModel: InkCanvasDelegate {
         selectTool(previousTool)
     }
 
-    /// Double tap as the system preference says.
-    func systemDoubleTap() {
-        switch UIPencilInteraction.preferredTapAction {
+    /// Double tap as the system preference says (Pen T5); `preferred` is the person's
+    /// setting in Settings > Apple Pencil, passed in by tests.
+    func systemDoubleTap(preferred: UIPencilPreferredAction = UIPencilInteraction.preferredTapAction) {
+        switch preferred {
         case .ignore:
             break
         case .switchPrevious:
@@ -1252,8 +1253,8 @@ extension NotebookEditorModel: InkCanvasDelegate {
     }
 
     /// Squeeze as the system preference says.
-    func systemSqueeze() {
-        switch UIPencilInteraction.preferredSqueezeAction {
+    func systemSqueeze(preferred: UIPencilPreferredAction = UIPencilInteraction.preferredSqueezeAction) {
+        switch preferred {
         case .ignore:
             break
         case .switchEraser:
