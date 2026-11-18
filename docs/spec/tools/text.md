@@ -44,11 +44,11 @@ and the phone failure fixed in #272 (Done off screen on a narrow phone, T3).
 
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
-| T1 make a box | | `TouchInputUITests.testALongPressOnAnEmptySpotInsertsThere` | `TouchRulesTest.aLongPressOnAnEmptySpotOffersATextBoxThereAndAFingerTapEditsIt` | Apple and Android UI: a drag with the text tool makes a fixed-width box |
-| T2 tap to edit | `a_finger_tap_on_an_object_is_an_object_tap`, `in_read_mode_the_pen_scrolls_and_taps_objects` | `TouchInputUITests.testAFingerTapOnATextBoxEditsIt` | same Android test as T1 | Apple and Android: a pen tap opens it too |
-| T3 format bar, Done | | | `TouchRulesTest` (Done on the phone, #272) | Apple iPhone UI: Done is hittable with the format bar showing |
-| T4 handwriting | | | | Apple: the text view supports Scribble (unit); Android: the editor field allows stylus handwriting (instrumented, API 34) |
-| T5 shortcuts | `markdown` tests | | `CanvasHelpersTest.textEditsSpliceAndContinueLists`, `CanvasControllerTest.aTextBoxTakesTypingAsSplices` | Apple: `# ` makes a heading |
-| T6 right to left | `edit::objects` `each_paragraph_of_a_text_box_takes_its_own_direction` (page SVG, like the PDF) | `TextBoxRenderTests.testAutoDirectionFollowsTheText` | | Android: an Arabic paragraph is laid out right to left |
+| T1 make a box | | `TouchInputUITests.testALongPressOnAnEmptySpotInsertsThere`, `TextBoxUITests.testADragWithTheTextToolMakesAFixedWidthBox` | `TouchRulesTest.aLongPressOnAnEmptySpotOffersATextBoxThereAndAFingerTapEditsIt`, `CanvasControllerTest.aDragWithTheTextToolMakesAFixedWidthBox`, `aTapWithTheTextToolMakesABoxThatGrows`, `TextBoxToolTest.aPenDragWithTheTextToolMakesAFixedWidthBox` | |
+| T2 tap to edit | `a_finger_tap_on_an_object_is_an_object_tap`, `in_read_mode_the_pen_scrolls_and_taps_objects` | `TouchInputUITests.testAFingerTapOnATextBoxEditsIt`, `TextBoxToolTests.testAPenTapOnATextBoxOpensIt`, `testInReadModeAPenTapDoesNotOpenIt` | same Android test as T1, `CanvasTapTest.aPenTapOnATextBoxOpensItLikeAFingerTap`, `inReadModeATapOpensNothing`, `TextBoxToolTest.aPenTapOnATextBoxOpensItWithThePen` | a Pencil tap on the iPad (device) |
+| T3 format bar, Done | | `TextBoxUITests.testOnAnIPhoneDoneIsHittableWithTheFormatBar` | `TouchRulesTest` (Done on the phone, #272) | |
+| T4 handwriting | | `TextBoxToolTests.testTheEditorTakesScribble` | `TextBoxToolTest.theEditorFieldTakesStylusHandwriting` (API 34) | Scribble on the iPad and stylus handwriting on an Android 14 tablet turn writing into text (device) |
+| T5 shortcuts | `markdown` tests | `TextBoxToolTests.testAHashAndASpaceMakeAHeading` | `CanvasHelpersTest.textEditsSpliceAndContinueLists`, `CanvasControllerTest.aTextBoxTakesTypingAsSplices` | |
+| T6 right to left | `edit::objects` `each_paragraph_of_a_text_box_takes_its_own_direction` (page SVG, like the PDF) | `TextBoxRenderTests.testAutoDirectionFollowsTheText` | `TextBoxToolTest.anArabicParagraphIsLaidOutRightToLeft` | |
 | T7 same render | `objects::rich_text_keeps_bold_and_italic` | `TextBoxRenderTests.testTextBoxDrawsInPlace`, `testTextBoxDrawsInPlaceWithCoreSpans` | | screenshot comparison of one box on iPad and Android tablet (Phase 3 gallery) |
-| T8 large text | | | | Apple and Android: at the largest text size the format bar still fits with Done in view |
+| T8 large text | | `TextBoxUITests.testAtTheLargestTextSizeDoneStaysInView` | `TextBoxToolTest.atTheLargestFontSizeDoneStaysInView` | |
