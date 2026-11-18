@@ -1626,6 +1626,102 @@ pub(crate) mod tests {
         assert!((hl.opacity - 0.35).abs() < 1e-9);
     }
 
+    fn highlighter() -> StrokeStyle {
+        StrokeStyle::for_pen(Tool::Highlighter, Color::rgba(255, 225, 77, 255), 14.0)
+    }
+
+    #[test]
+    fn a_highlight_stays_under_the_ink_after_a_lasso_move() {
+        // Highlighter T1: a highlight added after the ink is drawn under
+        // it, also once either of them is moved with the lasso.
+        let (_dir, mut ed) = editor();
+        let ink = ed.add_stroke(pen(), horizontal(10.0)).unwrap();
+        let hl = ed.add_stroke(highlighter(), horizontal(50.0)).unwrap();
+        ed.transform(
+            std::slice::from_ref(&hl.id),
+            &[1.0, 0.0, 0.0, 1.0, 0.0, -40.0],
+        );
+        ed.transform(
+            std::slice::from_ref(&ink.id),
+            &[1.0, 0.0, 0.0, 1.0, 5.0, 0.0],
+        );
+        let later = ed.add_stroke(pen(), horizontal(12.0)).unwrap();
+        let order: Vec<StrokeId> = ed.strokes().into_iter().map(|v| v.id).collect();
+        assert_eq!(order, vec![hl.id.clone(), ink.id.clone(), later.id.clone()]);
+        // The page's picture (SVG preview and export) draws it first too.
+        let svg = ed.svg();
+        let at = |id: &StrokeId| svg.find(&format!("data-id=\"{id}\"")).unwrap();
+        assert!(at(&hl.id) < at(&ink.id) && at(&ink.id) < at(&later.id));
+    }
+
+    /// How often the closed polygon `flat` (x, y pairs) winds around `p`.
+    fn winding(flat: &[f32], p: (f64, f64)) -> i32 {
+        let pts: Vec<(f64, f64)> = flat
+            .chunks_exact(2)
+            .map(|c| (f64::from(c[0]), f64::from(c[1])))
+            .collect();
+        let mut w = 0;
+        for i in 0..pts.len() {
+            let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+            let side = (b.0 - a.0) * (p.1 - a.1) - (p.0 - a.0) * (b.1 - a.1);
+            if a.1 <= p.1 && b.1 > p.1 && side > 0.0 {
+                w += 1;
+            } else if a.1 > p.1 && b.1 <= p.1 && side < 0.0 {
+                w -= 1;
+            }
+        }
+        w
+    }
+
+    #[test]
+    fn a_self_crossing_highlight_is_one_fill() {
+        // Highlighter T2: where a highlight crosses itself it has one color,
+        // not a darker overlap and not a hole. Its outline is one path that
+        // winds around the crossing (filled with the nonzero rule), and its
+        // opacity is applied to that path once.
+        let (_dir, mut ed) = editor();
+        let path = [
+            (0.0, 50.0),
+            (100.0, 50.0),
+            (100.0, 0.0),
+            (50.0, 0.0),
+            (50.0, 100.0),
+        ];
+        let mut points = Vec::new();
+        for w in path.windows(2) {
+            for k in 0..20 {
+                let f = f64::from(k) / 20.0;
+                let (x, y) = (
+                    w[0].0 + (w[1].0 - w[0].0) * f,
+                    w[0].1 + (w[1].1 - w[0].1) * f,
+                );
+                points.push(InkPoint::new(x, y, points.len() as u32 * 8).with_pressure(0.5));
+            }
+        }
+        points.push(InkPoint::new(50.0, 100.0, points.len() as u32 * 8).with_pressure(0.5));
+        let hl = ed.add_stroke(highlighter(), points).unwrap();
+        assert_ne!(
+            winding(&hl.outline, (50.0, 50.0)),
+            0,
+            "the crossing is filled"
+        );
+        assert_ne!(winding(&hl.outline, (20.0, 50.0)), 0, "the band is filled");
+        assert_eq!(
+            winding(&hl.outline, (75.0, 25.0)),
+            0,
+            "the loop's inside is not"
+        );
+        assert_eq!(winding(&hl.outline, (20.0, 20.0)), 0, "nor beside it");
+        let svg = ed.svg();
+        let paths: Vec<&str> = svg
+            .lines()
+            .filter(|l| l.contains(&format!("data-id=\"{}\"", hl.id)))
+            .collect();
+        assert_eq!(paths.len(), 1, "one path");
+        assert!(!paths[0].contains("evenodd"));
+        assert!(paths[0].contains("fill-opacity=\"0.35\""), "{}", paths[0]);
+    }
+
     #[test]
     fn thousand_strokes_undo_and_redo() {
         let (_dir, mut ed) = editor();
