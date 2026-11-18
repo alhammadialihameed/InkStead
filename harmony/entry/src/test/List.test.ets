@@ -2,6 +2,7 @@
 
 import breakpointsTest from './Breakpoints.test';
 import inkDesignTest from './InkDesign.test';
+import editorModeTest from './EditorMode.test';
 import inkToolsTest from './InkTools.test';
 import canvasTest from './Canvas.test';
 import canvasInputTest from './CanvasInput.test';
@@ -140,4 +141,5 @@ export default function testsuite() {
   pageTouchTest();
   pageFlowTest();
   inkDesignTest();
+  editorModeTest();
 }
