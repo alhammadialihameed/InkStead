@@ -130,6 +130,8 @@ class ShapeFingerTest {
         val plain = lastShapeBox()
         assertTrue("a plain drag stays a wide rectangle: $plain", plain.width > plain.height * 2)
 
+        // Past the palm guard (PEN_GUARD_MS, 300 ms) after the plain drag's pen-up.
+        SystemClock.sleep(400)
         dragShape(finger = true)
         val held = lastShapeBox()
         assertEquals("the held finger keeps proportions: $held", held.width, held.height, held.width * 0.05f)
