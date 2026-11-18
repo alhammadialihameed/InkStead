@@ -297,7 +297,7 @@ def index_page(elements, tokens, stamp) -> str:
         for e in sorted(by_group[gnum], key=lambda x: x.get("order", 99)):
             _, chip = summary(e, tokens)
             cards.append(f'<a class="cardlink" href="{e["id"]}.html"><strong>{esc(e["name"])}</strong>'
-                         f'<span class="muted small">{esc(e["purpose"][:110])}</span>{chip}</a>')
+                         f'<span class="muted small">{esc(e["purpose"].split(". ")[0].rstrip("."))}.</span>{chip}</a>')
         parts.append(section(f"{gnum} {m.GROUPS[gnum]}", f'<div class="cards">{"".join(cards)}</div>'))
     return head("Inkstead elements", "The finished elements of the Inkstead design system.", "") + \
         "".join(parts) + foot(stamp)

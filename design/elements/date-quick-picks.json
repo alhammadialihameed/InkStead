@@ -1,0 +1,96 @@
+{
+  "id": "date-quick-picks",
+  "name": "Date quick picks",
+  "group": 1,
+  "order": 13,
+  "purpose": "Sets a task's date in one tap (Today, Tomorrow, Next week, No date), with Remind me, Repeat and Priority as rows under the picks. Pick a date… opens the Calendar. It sits in the popover that grows from a task's date, or in the task sheet on a phone.",
+  "surfaces": ["surface-raised"],
+  "main_state": "selected",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Pick": "A quick date as a chip: its fill (decoration) and its 1 pt edge at 3:1.",
+    "Pick label": "The date in words.",
+    "Chosen fill": "The accent container fill of the chosen pick. Decoration: it never shows the choice alone.",
+    "Chosen edge": "The 1.5 pt accent edge of the chosen pick: a selection mark.",
+    "Check": "The check before the chosen pick's label: the other selection mark.",
+    "Row label": "Remind me, Repeat, Priority.",
+    "Row icon": "The bell, the repeat arrows, the flag; also the chevron at the end.",
+    "Row value": "What is set (9:00, Never, None), and the reason a row can't be used.",
+    "Divider": "The hairline between rows. Decoration.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "date-quick-picks-chip-fill": "surface-raised",
+    "date-quick-picks-chip-edge": "outline-strong",
+    "date-quick-picks-chip-label": "on-surface",
+    "date-quick-picks-chosen-fill": "accent-container",
+    "date-quick-picks-chosen-edge": "accent",
+    "date-quick-picks-chosen-label": "on-accent-container",
+    "date-quick-picks-row-label": "on-surface",
+    "date-quick-picks-row-icon": "on-surface-muted",
+    "date-quick-picks-row-value": "on-surface-muted",
+    "date-quick-picks-divider": "outline",
+    "date-quick-picks-disabled": "on-surface-disabled",
+    "date-quick-picks-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, no date yet", "kind": "rest"},
+    {"key": "hover", "label": "Hover, Tomorrow", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed, Tomorrow", "kind": "pressed"},
+    {"key": "selected", "label": "Tomorrow chosen, reminder at 9:00", "kind": "selected"},
+    {"key": "focused", "label": "Focused, Pick a date…", "kind": "focused"},
+    {"key": "disabled", "label": "Remind me unavailable", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Pick", "token": "date-quick-picks-chip-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Pick", "token": "date-quick-picks-chip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Pick label", "token": "date-quick-picks-chip-label", "against": "date-quick-picks-chip-fill", "kind": "text"},
+    {"state": "rest", "part": "Row label", "token": "date-quick-picks-row-label", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Row icon", "token": "date-quick-picks-row-icon", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Row value", "token": "date-quick-picks-row-value", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Divider", "token": "date-quick-picks-divider", "against": "surfaces", "kind": "decoration"},
+    {"state": "hover", "part": "Pick", "token": "date-quick-picks-chip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Pick label", "token": "date-quick-picks-chip-label", "against": "date-quick-picks-chip-fill", "kind": "text"},
+    {"state": "pressed", "part": "Pick", "token": "date-quick-picks-chip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Pick label", "token": "date-quick-picks-chip-label", "against": "date-quick-picks-chip-fill", "kind": "text"},
+    {"state": "selected", "part": "Chosen fill", "token": "date-quick-picks-chosen-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Chosen edge", "token": "date-quick-picks-chosen-edge", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Check", "token": "date-quick-picks-chosen-label", "against": "date-quick-picks-chosen-fill", "kind": "text"},
+    {"state": "selected", "part": "Pick label", "token": "date-quick-picks-chosen-label", "against": "date-quick-picks-chosen-fill", "kind": "text"},
+    {"state": "selected", "part": "Row value", "token": "date-quick-picks-row-value", "against": "surfaces", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "date-quick-picks-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Pick", "token": "date-quick-picks-chip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "focused", "part": "Pick label", "token": "date-quick-picks-chip-label", "against": "date-quick-picks-chip-fill", "kind": "text"},
+    {"state": "disabled", "part": "Row label", "token": "date-quick-picks-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Row icon", "token": "date-quick-picks-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Row value", "token": "date-quick-picks-row-value", "against": "surfaces", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Quick dates", "use": "Today, Tomorrow, Next week, Pick a date…, No date. The chosen one is the selected pick; a tap sets the date at once and keeps the popover open for a reminder."},
+    {"name": "Month", "use": "Pick a date… opens the Calendar element below the picks (on iPad) or as the next page of the sheet (on a phone); the chosen day there clears the quick pick."},
+    {"name": "Remind me", "use": "A row that opens a time list (9:00, 13:00, 18:00, Custom…), 15 minutes before for a timed calendar.txt item. Off when notifications are off, with the reason under it."},
+    {"name": "Repeat", "use": "Never, Every day, Every week, Every month, Custom…; written into todo.txt as rec:."},
+    {"name": "Priority", "use": "None, A, B, C; written into todo.txt as (A)."}
+  ],
+  "rtl": "Picks flow from the right in Arabic; the check stays before the label. Row icons sit on the right and the chevron on the left, pointing left. Times use Western digits in the Gregorian calendar, as the system's region says.",
+  "large_text": "Picks wrap onto more lines and never truncate; rows grow and the value moves under the label when it no longer fits beside it. Every pick and row stays at least 44 pt tall.",
+  "motion": "The popover grows from the task's date (0.94 to 1, duration-short, 200 ms). Choosing a pick fills it in duration-short and pops the check (spring-snappy). Setting a reminder swings the bell twice. With reduced motion the popover and the pick crossfade in 120 ms and the bell does not swing. In e-ink mode everything changes at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Tomorrow, selected, button, 2 of 5.” “Remind me, 9:00, button.” Disabled: “Remind me, Notifications are off for Inkstead, dimmed, button.”"},
+    {"platform": "android", "says": "“Selected, Tomorrow, radio button, 2 of 5.” “Remind me, 9:00. Double-tap to change.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Tomorrow, radio, checked.” “Remind me, 9:00, button.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-style", "control": "Picks: Buttons with InkChipStyle in a radio group; rows: Menu and NavigationLink rows in our popover; Pick a date…: the Calendar element (graphical DatePicker for a plain pick)", "colors": "Picks and rows from the element tokens. The time menu's rows are the system's.", "behaviour": "Button semantics with the isSelected trait, keyboard and pointer. The popover is the system popover on iPad and a sheet on iPhone."},
+    {"platform": "android", "step": "native", "control": "Material 3 FilterChips in a row with selectableGroup; ListItem rows; DatePickerDialog and TimePicker for Pick a date… and Remind me", "colors": "FilterChip colors and border as in the Tag and filter chip; ListItemDefaults.colors: headlineColor on-surface, leadingIconColor and supportingColor on-surface-muted, disabled on-surface-disabled.", "behaviour": "Native ripple, radio semantics, 48 dp targets."},
+    {"platform": "harmony", "step": "own-style", "control": "Picks: ArkUI Button capsules with stateStyles; rows: List with ListItem; CalendarPickerDialog and TimePickerDialog for Pick a date… and Remind me", "colors": "Buttons and rows from the element tokens; the dialogs take selectedColor accent.", "behaviour": "Native press effect; accessibilityChecked on the chosen pick. Check on a device that the screen reader says it."}
+  ],
+  "icons": ["check"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Task date popover (flow 3), Date and reminder: handwritten task (flow 9), New task (flow 9).",
+    "Finished element pages (the catalog): Date quick picks.",
+    "Element list: design/inventory/elements-1-0.md on branch wayfinder/elements-1-0 (#234).",
+    "Apple HIG Date pickers and Popovers; Material 3 Chips, Lists and Date pickers; HarmonyOS Design Date picker."
+  ]
+}

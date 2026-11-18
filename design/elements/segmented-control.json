@@ -1,0 +1,95 @@
+{
+  "id": "segmented-control",
+  "name": "Segmented control",
+  "group": 1,
+  "order": 4,
+  "purpose": "Two to four choices of one kind side by side; exactly one is chosen and it applies at once: the Pages panel (Pages, Outline, Bookmarks), Grid or List in the library, the Summarize form, password or recovery code. Labels are short nouns. To switch between whole views of a screen, use Tabs; for more than four choices, a menu.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "selected",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Track": "The sunken capsule behind the segments (iPad, iPhone and HarmonyOS).",
+    "Thumb": "The raised capsule behind the chosen segment on iPad and iPhone; the filled capsule on HarmonyOS.",
+    "Segment edge": "The 1 pt edge of the iPad and iPhone thumb, and the outline of the Android segments. At 3:1 it is the selection mark on iPad and iPhone.",
+    "Selected fill": "The filled chosen segment on Android. Decoration: the check beside the label is the mark.",
+    "Check": "The check beside the chosen label on Android.",
+    "Label": "The other choices, in the muted color.",
+    "Selected label": "The chosen choice.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "segmented-control-track": "surface-sunken",
+    "segmented-control-thumb": "surface-raised",
+    "segmented-control-edge": "outline-strong",
+    "segmented-control-label": "on-surface-muted",
+    "segmented-control-label-selected": "on-surface",
+    "segmented-control-fill-selected": "accent-container",
+    "segmented-control-label-on-fill": "on-accent-container",
+    "segmented-control-pill": "accent",
+    "segmented-control-label-on-pill": "on-accent",
+    "segmented-control-edge-disabled": "on-surface-disabled",
+    "segmented-control-label-disabled": "on-surface-disabled",
+    "segmented-control-pill-disabled": "on-surface-disabled",
+    "segmented-control-label-on-pill-disabled": "surface-raised",
+    "segmented-control-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, Pages chosen", "kind": "rest"},
+    {"key": "selected", "label": "Outline chosen", "kind": "selected"},
+    {"key": "hover", "label": "Hover on Bookmarks", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Bookmarks", "kind": "pressed"},
+    {"key": "focused", "label": "Focused", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Track", "token": "segmented-control-track", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Label", "token": "segmented-control-label", "against": "segmented-control-track", "kind": "text"},
+    {"state": "rest", "part": "Label", "token": "segmented-control-label", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Segment edge", "token": "segmented-control-edge", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Thumb", "token": "segmented-control-thumb", "against": "segmented-control-track", "kind": "decoration"},
+    {"state": "selected", "part": "Segment edge", "token": "segmented-control-edge", "against": "segmented-control-track", "kind": "part"},
+    {"state": "selected", "part": "Selected label", "token": "segmented-control-label-selected", "against": "segmented-control-thumb", "kind": "text"},
+    {"state": "selected", "part": "Selected fill", "token": "segmented-control-fill-selected", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Check", "token": "segmented-control-label-on-fill", "against": "segmented-control-fill-selected", "kind": "part"},
+    {"state": "selected", "part": "Selected label", "token": "segmented-control-label-on-fill", "against": "segmented-control-fill-selected", "kind": "text"},
+    {"state": "selected", "part": "Thumb", "token": "segmented-control-pill", "against": "segmented-control-track", "kind": "part"},
+    {"state": "selected", "part": "Selected label", "token": "segmented-control-label-on-pill", "against": "segmented-control-pill", "kind": "text"},
+    {"state": "hover", "part": "Label", "token": "segmented-control-label", "against": "segmented-control-track", "kind": "text"},
+    {"state": "hover", "part": "Segment edge", "token": "segmented-control-edge", "against": "segmented-control-track", "kind": "part"},
+    {"state": "pressed", "part": "Label", "token": "segmented-control-label", "against": "segmented-control-track", "kind": "text"},
+    {"state": "pressed", "part": "Segment edge", "token": "segmented-control-edge", "against": "segmented-control-track", "kind": "part"},
+    {"state": "focused", "part": "Focus ring", "token": "segmented-control-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Segment edge", "token": "segmented-control-edge", "against": "segmented-control-track", "kind": "part"},
+    {"state": "disabled", "part": "Label", "token": "segmented-control-label-disabled", "against": "segmented-control-track", "kind": "disabled"},
+    {"state": "disabled", "part": "Label", "token": "segmented-control-label-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Segment edge", "token": "segmented-control-edge-disabled", "against": "segmented-control-track", "kind": "disabled"},
+    {"state": "disabled", "part": "Segment edge", "token": "segmented-control-edge-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Thumb", "token": "segmented-control-pill-disabled", "against": "segmented-control-track", "kind": "disabled"},
+    {"state": "disabled", "part": "Selected label", "token": "segmented-control-label-on-pill-disabled", "against": "segmented-control-pill-disabled", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "Text segments", "use": "Two to four short nouns of equal width (Pages, Outline, Bookmarks; Short, Detailed, Key points, Action items)."},
+    {"name": "Icon segments", "use": "Grid or List in the library: an icon per segment, its name read by the screen reader."}
+  ],
+  "rtl": "The order of the segments mirrors: the first choice is at the right in Arabic, and the thumb slides toward the left. Icons inside segments are not mirrored.",
+  "large_text": "The labels grow; the control grows in height and the segments stay of equal width. At the largest sizes a label may wrap to two lines; if four segments no longer fit, the choice becomes a menu.",
+  "motion": "The thumb slides to the new segment with spring-snappy (0.3 s) and the labels crossfade; on Android the fill and the check crossfade in duration-short. Haptic: the selection tick on iOS and HarmonyOS. Reduced motion: the thumb does not slide; the segments crossfade in duration-short (120 ms). E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Pages, button, selected, 1 of 3.” Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Selected, Pages, radio button, 1 of 3.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Pages, selected, 1 of 3.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "uikit", "control": "UISegmentedControl in a UIViewRepresentable (SwiftUI Picker(.segmented) takes no colors and has no public PickerStyle)", "colors": "backgroundColor segmented-track, selectedSegmentTintColor segmented-thumb, setTitleTextAttributes per state (normal segmented-label, selected segmented-label-selected, disabled segmented-label-disabled). The thumb's 1 pt edge has no color API: it is drawn in the selected background image (setBackgroundImage for .selected), made from the tokens.", "behaviour": "Kept: the thumb's slide and press, VoiceOver traits and position, keyboard and pointer. If the device check shows the background image stops the thumb from sliding, move to step 4 (own control)."},
+    {"platform": "android", "step": "native", "control": "Material 3 SingleChoiceSegmentedButtonRow with SegmentedButton", "colors": "SegmentedButtonDefaults.colors: activeContainer accent-container, activeContent on-accent-container, activeBorder and inactiveBorder outline-strong, inactiveContainer transparent, inactiveContent on-surface-muted; disabled border and content on-surface-disabled, disabled active container surface-sunken.", "behaviour": "Native: ripple, Role.RadioButton, the check icon on the chosen segment, 48 dp target."},
+    {"platform": "harmony", "step": "native", "control": "ArkUI SegmentButton, capsule type (single choice)", "colors": "backgroundColor segmented-track, selectedBackgroundColor accent, fontColor on-surface-muted, selectedFontColor on-accent. Pressed, disabled and focus colors have no options: if the device check shows the disabled look under 3:1, move to step 4 (a Row of our own).", "behaviour": "Native: the sliding capsule, press effect, ScreenReader role and haptic."}
+  ],
+  "icons": ["check"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Pages panel (flow 2), Library Grid / List and sort (flow 1), Summarize (flow 5), Gestures and encryption backup (flow 8).",
+    "Finished element pages (the catalog): Segmented control (the 1 pt edge on the selected segment).",
+    "Native control facts: design/inventory/native-controls.md on branch research/native-control-colors (#235).",
+    "Apple HIG Segmented controls; Material 3 Segmented buttons; HarmonyOS Design SegmentButton."
+  ]
+}
