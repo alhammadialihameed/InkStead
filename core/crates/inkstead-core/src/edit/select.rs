@@ -601,7 +601,7 @@ impl PageEditor {
     }
 
     /// Recolors or changes the width of strokes, and the color of shapes,
-    /// connectors and text. One undo step.
+    /// connectors, text and fills within lines. One undo step.
     pub fn set_style(
         &mut self,
         sel: &Selection,
@@ -653,6 +653,12 @@ impl PageEditor {
                             st.insert("width".into(), obj::num(w));
                         }
                     }
+                } else if kind == ObjectKind::Fill
+                    && let Some(c) = &color
+                {
+                    // Highlighter T6: a fill is recolored like a stroke. It
+                    // keeps its own opacity, so only #RRGGBB changes.
+                    o.insert("color".into(), json!(&c.as_str()[..7]));
                 }
                 o
             })
