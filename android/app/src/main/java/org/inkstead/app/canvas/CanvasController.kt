@@ -36,6 +36,14 @@ import org.inkstead.app.planner.EventBox
 /** Short messages the canvas shows after an action (a snackbar on Android). */
 enum class CanvasNotice { Copied, Pasted, Erased, NothingToErase, LayerLocked, PageLocked, MovedToPage, Grouped, Locked, Unlocked, Restyled, Restored, SpaceInserted, Exported, Scribbled, ShapesConverted, NoShape, Cut, Duplicated, Straightened, MovedToLayer, SpaceAbove, LockedLeftOut }
 
+/** The shape panel's styling of one shape kind; the color and width come from the pen (PEN-19). */
+data class ShapeStyling(val fill: String? = null, val heads: String = "none", val lineStyle: LineStyle = LineStyle.Solid) {
+    companion object {
+        /** A shape not drawn before: no fill, no heads, a solid line. */
+        val Standard = ShapeStyling()
+    }
+}
+
 /** A new sticker's side in pt, as on iOS. */
 const val STICKER_SIZE = 96f
 
@@ -55,6 +63,8 @@ data class CanvasState(
     val shapeFill: String? = null,
     val lineStyle: LineStyle = LineStyle.Solid,
     val heads: String = "none",
+    /** The last styling of each shape kind drawn this session (PEN-19). */
+    val shapeStylings: Map<String, ShapeStyling> = emptyMap(),
     /** Opacity per pen from the pen box (flow 2, Pen settings A2), 0.1 to 1; strokes keep it. */
     val penOpacity: Map<PenTool, Float> = emptyMap(),
     /** The ruler, set square or protractor on the page, or null (PEN-21). */
@@ -172,7 +182,13 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         return base.copy(fill = state.shapeFill, heads = state.heads)
     }
 
-    fun setShapeKind(kind: String) = update { it.copy(shapeKind = kind) }
+    /** Picks a shape kind; its last styling (fill, heads, line style) comes back with it (PEN-19). */
+    fun setShapeKind(kind: String) = update {
+        if (kind == it.shapeKind) return@update it
+        val kept = it.shapeStylings + (it.shapeKind to ShapeStyling(it.shapeFill, it.heads, it.lineStyle))
+        val next = kept[kind] ?: ShapeStyling.Standard
+        it.copy(shapeKind = kind, shapeStylings = kept, shapeFill = next.fill, heads = next.heads, lineStyle = next.lineStyle)
+    }
     fun setShapeFill(fill: String?) = update { it.copy(shapeFill = fill) }
     fun setLineStyle(style: LineStyle) = update { it.copy(lineStyle = style) }
     fun setHeads(heads: String) = update { it.copy(heads = heads) }

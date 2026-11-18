@@ -35,6 +35,7 @@ import org.inkstead.app.canvas.CanvasController
 import org.inkstead.app.canvas.CanvasGestures
 import org.inkstead.app.canvas.HoverPreview
 import org.inkstead.app.canvas.SelectionDrag
+import org.inkstead.app.canvas.ShapeSnapHaptic
 import org.inkstead.app.canvas.Overlay
 import org.inkstead.app.canvas.WhiteboardMath
 import org.inkstead.app.ink.Affine
@@ -1476,8 +1477,8 @@ class InkSurfaceView(
             shapeTried = true
             val style = canvasController?.penStyle(c.state.penStyle) ?: return
             val shape = g.inkHold(input.points, style) ?: return
-            // A short tick when the shape snaps (PEN-06 haptics).
-            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            // The system's confirm haptic when the shape snaps (PEN-06 haptics).
+            performHapticFeedback(ShapeSnapHaptic.constant(Build.VERSION.SDK_INT))
             renderWet(WetFrame(transform, colors = colors, density = density, overlay = shape))
         }
     }
