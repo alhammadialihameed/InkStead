@@ -238,11 +238,14 @@ fn move_pages_to_another_notebook_and_undo() {
     drop(book);
     let to = NotebookId::parse(&lib.create_notebook("Lab reports").unwrap().id).unwrap();
     assert!(
-        lib.move_pages(&from, &[second.clone()], &from).is_err(),
+        lib.move_pages(&from, std::slice::from_ref(&second), &from)
+            .is_err(),
         "not into itself"
     );
 
-    let copies = lib.move_pages(&from, &[second.clone()], &to).unwrap();
+    let copies = lib
+        .move_pages(&from, std::slice::from_ref(&second), &to)
+        .unwrap();
     assert_eq!(copies.len(), 1);
     let source = lib.open_notebook_shared(&from).unwrap();
     let target = lib.open_notebook_shared(&to).unwrap();
@@ -270,7 +273,7 @@ fn move_pages_to_another_notebook_and_undo() {
         assert_eq!(strokes.len(), 1, "the ink comes along");
     }
 
-    lib.undo_move_pages(&from, &[second.clone()], &to, &copies)
+    lib.undo_move_pages(&from, std::slice::from_ref(&second), &to, &copies)
         .unwrap();
     assert_eq!(ids(&source.lock().unwrap()), vec![first, second]);
     assert_eq!(target.lock().unwrap().page_summaries().len(), 1);
