@@ -1,6 +1,75 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "recording, microphone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "recording, microphone"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "opname, microfoon"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل، ميكروفون"
+          }
+        }
+      }
+    },
+    "AI, summaries, questions, model" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI, summaries, questions, model"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI, samenvattingen, vragen, model"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ذكاء اصطناعي، ملخصات، أسئلة، نموذج"
+          }
+        }
+      }
+    },
+    "transcription, transcript, speech model, language, offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "transcription, transcript, speech model, language, offline"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "transcriptie, uitgeschreven tekst, spraakmodel, taal, offline"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نسخ، نص مكتوب، نموذج كلام، لغة، دون اتصال"
+          }
+        }
+      }
+    },
     "%@ (annotated)" : {
       "extractionState" : "manual",
       "localizations" : {

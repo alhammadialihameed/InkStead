@@ -32,6 +32,8 @@ final class RecordingController {
     private(set) var quality = AudioSettings.shared.quality
     /// Set when the recording ran for the "Ask after" time (AUD-04).
     var asksToContinue = false
+    /// Set when a call ended and Resume after a call is Ask.
+    var asksToResume = false
     /// A message for whichever screen shows recording state.
     var notice: String?
     private(set) var isStopping = false
@@ -132,6 +134,7 @@ final class RecordingController {
     }
 
     func resume() {
+        asksToResume = false
         guard let library, let recorder, status?.paused == true else { return }
         do {
             try AudioRecorder.configureSession()
@@ -197,6 +200,7 @@ final class RecordingController {
         status = nil
         interrupted = false
         asksToContinue = false
+        asksToResume = false
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
@@ -265,6 +269,12 @@ final class RecordingController {
             self?.notice = AudioL10n.tr("The audio system restarted. Tap Resume to go on recording.")
             self?.interruptedBySystem(reason: "media-reset")
         })
+        // Long recordings off: the recording pauses when Inkstead leaves the screen.
+        observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, !AudioSettings.shared.longRecordings, self.status?.paused == false else { return }
+            self.pause()
+            self.notice = AudioL10n.tr("Recording paused when Inkstead left the screen. Long recordings is off in Settings › Audio and AI.")
+        })
     }
 
     private func interruption(_ note: Notification) {
@@ -282,8 +292,11 @@ final class RecordingController {
             interruptedBySystem(reason: reason)
         case .ended:
             let options = (info[AVAudioSessionInterruptionOptionKey] as? UInt).map(AVAudioSession.InterruptionOptions.init) ?? []
-            if interrupted, AudioSettings.shared.autoResume, options.contains(.shouldResume) {
-                resume()
+            guard interrupted else { return }
+            switch AudioSettings.shared.resumeAfterCall {
+            case .always: if options.contains(.shouldResume) { resume() }
+            case .ask: asksToResume = true
+            case .never: break
             }
         @unknown default:
             break

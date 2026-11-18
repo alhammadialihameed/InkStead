@@ -98,13 +98,34 @@ final class AudioTests: XCTestCase {
         XCTAssertEqual(settings.quality.bitrate, 64_000)
         XCTAssertEqual(settings.afterStop, .ask)
         XCTAssertTrue(settings.showsNotice)
-        XCTAssertTrue(settings.autoResume)
+        XCTAssertEqual(settings.resumeAfterCall, .ask)
+        XCTAssertTrue(settings.longRecordings)
         XCTAssertEqual(settings.askAfterHours, 4)
         XCTAssertEqual(settings.leadInMs, 2_000)
         XCTAssertEqual(settings.skipMs, 15_000)
         XCTAssertTrue(settings.keepPlaying)
         settings.leadInSeconds = 5
         XCTAssertEqual(AudioSettings(defaults: defaults).leadInSeconds, 5)
+    }
+
+    /// #256: the old Resume after a call switch and Speech quality carry over to the flow 8 settings.
+    func testOlderAudioSettingsCarryOver() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "audio-tests-\(UUID().uuidString)"))
+        defaults.set(false, forKey: "audio.autoResume")
+        defaults.set("speech", forKey: "audio.quality")
+        var settings = AudioSettings(defaults: defaults)
+        XCTAssertEqual(settings.resumeAfterCall, .never)
+        XCTAssertEqual(settings.quality, .standard)
+        settings.resumeAfterCall = .always
+        settings.longRecordings = false
+        settings = AudioSettings(defaults: defaults)
+        XCTAssertEqual(settings.resumeAfterCall, .always)
+        XCTAssertFalse(settings.longRecordings)
+        settings.restoreDefaults()
+        XCTAssertEqual(settings.resumeAfterCall, .ask)
+        XCTAssertTrue(settings.longRecordings)
+        XCTAssertEqual(AudioSettings.qualityChoices, [.standard, .high])
+        XCTAssertEqual(AudioSettings.skipChoices, [10, 15, 30])
     }
 
     func testDefaultTitleNamesTheDateAndTime() throws {

@@ -92,6 +92,16 @@ struct EditorAudioModifiers: ViewModifier {
             } message: {
                 Text(verbatim: AudioL10n.format("This recording has been running for %lld hours.", AudioSettings.shared.askAfterHours))
             }
+            // Resume after a call: Ask (AUD-04).
+            .alert(
+                Text(audio: "Resume recording?"),
+                isPresented: Binding(get: { recorder.asksToResume && recorder.isRecording(in: model.notebookID) }, set: { recorder.asksToResume = $0 })
+            ) {
+                Button(AudioL10n.tr("Resume")) { recorder.resume() }
+                Button(AudioL10n.tr("Not now"), role: .cancel) { recorder.asksToResume = false }
+            } message: {
+                Text(audio: "A call paused the recording. Everything up to now is saved.")
+            }
             .sheet(isPresented: Binding(get: { model.audio.exportURL != nil }, set: { if !$0 { model.audio.exportURL = nil } })) {
                 if let url = model.audio.exportURL {
                     ShareSheet(items: [url])

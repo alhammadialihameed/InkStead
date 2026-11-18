@@ -55,6 +55,15 @@ enum AudioQuality: String, CaseIterable, Identifiable {
         case .high: AudioL10n.tr("High quality")
         }
     }
+
+    /// The segment in Settings › Audio and AI (flow 8): Standard, High.
+    var segmentTitle: String {
+        switch self {
+        case .speech: AudioL10n.tr("Speech")
+        case .standard: AudioL10n.tr("Standard")
+        case .high: AudioL10n.tr("High")
+        }
+    }
 }
 
 /// What happens after a recording stops (AUD-01): the transcription queue
@@ -73,6 +82,22 @@ enum AfterStopChoice: String, CaseIterable, Identifiable {
     }
 }
 
+/// What a recording does when a call or another app paused it (AUD-04,
+/// Settings › Audio and AI › Resume after a call).
+enum ResumeChoice: String, CaseIterable, Identifiable {
+    case ask, always, never
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .ask: AudioL10n.tr("Ask")
+        case .always: AudioL10n.tr("Always")
+        case .never: AudioL10n.tr("Never")
+        }
+    }
+}
+
 /// The recording and playback settings, kept on this device (AUD-01 to
 /// AUD-05). Speed and skip step are synced in the spec; they stay on the
 /// device until the synced settings document carries them.
@@ -84,6 +109,9 @@ final class AudioSettings {
     static let speeds: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3]
     static let leadIns: [Int] = [0, 1, 2, 3, 5, 10]
     static let skipSteps: [Int] = [5, 10, 15, 30]
+    /// The quality and skip steps Settings offers as segments (flow 8, `set-audio`).
+    static let qualityChoices: [AudioQuality] = [.standard, .high]
+    static let skipChoices: [Int] = [10, 15, 30]
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -95,11 +123,19 @@ final class AudioSettings {
         func int(_ key: String, _ fallback: Int) -> Int {
             defaults.object(forKey: key) == nil ? fallback : defaults.integer(forKey: key)
         }
-        quality = AudioQuality(rawValue: defaults.string(forKey: "audio.quality") ?? "") ?? .standard
+        // Speech quality left Settings (flow 8 offers Standard and High); it records as Standard.
+        let storedQuality = AudioQuality(rawValue: defaults.string(forKey: "audio.quality") ?? "") ?? .standard
+        quality = storedQuality == .speech ? .standard : storedQuality
         afterStop = AfterStopChoice(rawValue: defaults.string(forKey: "audio.afterStop") ?? "") ?? .ask
         showsNotice = bool("audio.notice", true)
         noticeShown = bool("audio.noticeShown", false)
-        autoResume = bool("audio.autoResume", true)
+        // Resume after a call was a switch (on: resume by itself); off stays Never.
+        if let raw = defaults.string(forKey: "audio.resumeAfterCall"), let choice = ResumeChoice(rawValue: raw) {
+            resumeAfterCall = choice
+        } else {
+            resumeAfterCall = defaults.object(forKey: "audio.autoResume") != nil && !defaults.bool(forKey: "audio.autoResume") ? .never : .ask
+        }
+        longRecordings = bool("audio.longRecordings", true)
         askAfterHours = int("audio.askAfterHours", 4)
         leadInSeconds = int("audio.leadIn", 2)
         let speed = defaults.object(forKey: "audio.defaultSpeed") == nil ? 1 : defaults.float(forKey: "audio.defaultSpeed")
@@ -115,7 +151,8 @@ final class AudioSettings {
         quality = .standard
         afterStop = .ask
         showsNotice = true
-        autoResume = true
+        resumeAfterCall = .ask
+        longRecordings = true
         askAfterHours = 4
         leadInSeconds = 2
         defaultSpeed = 1
@@ -129,8 +166,11 @@ final class AudioSettings {
     /// "Let others know you are recording", once per install.
     var showsNotice: Bool { didSet { defaults.set(showsNotice, forKey: "audio.notice") } }
     var noticeShown: Bool { didSet { defaults.set(noticeShown, forKey: "audio.noticeShown") } }
-    /// Resume automatically after a call or another app took the microphone (AUD-04).
-    var autoResume: Bool { didSet { defaults.set(autoResume, forKey: "audio.autoResume") } }
+    /// After a call or another app took the microphone (AUD-04): ask, resume by itself, or stay paused.
+    var resumeAfterCall: ResumeChoice { didSet { defaults.set(resumeAfterCall.rawValue, forKey: "audio.resumeAfterCall") } }
+    /// Recording goes on in the background and with the screen off, up to 8 hours (AUD-04); off,
+    /// it pauses when Inkstead leaves the screen.
+    var longRecordings: Bool { didSet { defaults.set(longRecordings, forKey: "audio.longRecordings") } }
     /// 2 or 4; 0 for never (AUD-04).
     var askAfterHours: Int { didSet { defaults.set(askAfterHours, forKey: "audio.askAfterHours") } }
     var leadInSeconds: Int { didSet { defaults.set(leadInSeconds, forKey: "audio.leadIn") } }
