@@ -1,0 +1,88 @@
+{
+  "id": "sheet",
+  "name": "Sheet",
+  "group": 2,
+  "order": 5,
+  "purpose": "A modal panel for a short task that has its own Cancel and Done: New folder, import, export, share settings, notebook settings, the share extension. A form sheet in the middle on tablets, a sheet from the bottom on phones, or a full-screen cover for longer tasks. Header buttons are words, not icons (decision 25). To ask first before something that can't be undone, use a Dialog; to change a setting in place, a Popover.",
+  "surfaces": ["surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Container": "The sheet's card over the dimmed screen. Decoration: the scrim behind it and its shadow set it apart.",
+    "Edge": "A hairline around the card. Decoration; in the high-contrast and e-ink themes it is strong enough to set the card apart from the dimmed screen.",
+    "Grabber": "The handle at the top of a sheet from the bottom edge; drag it to resize or close.",
+    "Title": "What the sheet is for, in the header.",
+    "Cancel": "Closes the sheet and keeps nothing.",
+    "Done": "Keeps the changes and closes the sheet; bold. Back in a pushed page is the same color.",
+    "Text": "Labels, hints and values in the sheet.",
+    "Content fill": "The fill of the rows the sheet holds. Decoration; rows are List rows and fields are Text fields in the app.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the focused button."
+  },
+  "tokens": {
+    "sheet-container": "surface-raised",
+    "sheet-edge": "outline",
+    "sheet-grabber": "outline-strong",
+    "sheet-title": "on-surface",
+    "sheet-body": "on-surface",
+    "sheet-text": "on-surface-muted",
+    "sheet-field": "surface-sunken",
+    "sheet-action": "accent",
+    "sheet-action-disabled": "on-surface-disabled",
+    "sheet-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, New folder", "kind": "rest"},
+    {"key": "hover", "label": "Hover on Done", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Done", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on Done", "kind": "focused"},
+    {"key": "disabled", "label": "Done disabled (no name yet)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Container", "token": "sheet-container", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "sheet-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Grabber", "token": "sheet-grabber", "against": "sheet-container", "kind": "part"},
+    {"state": "rest", "part": "Title", "token": "sheet-title", "against": "sheet-container", "kind": "text"},
+    {"state": "rest", "part": "Cancel", "token": "sheet-action", "against": "sheet-container", "kind": "text"},
+    {"state": "rest", "part": "Done", "token": "sheet-action", "against": "sheet-container", "kind": "text"},
+    {"state": "rest", "part": "Text", "token": "sheet-text", "against": "sheet-container", "kind": "text"},
+    {"state": "rest", "part": "Content fill", "token": "sheet-field", "against": "sheet-container", "kind": "decoration"},
+    {"state": "rest", "part": "Text", "token": "sheet-body", "against": "sheet-field", "kind": "text"},
+    {"state": "rest", "part": "Text", "token": "sheet-text", "against": "sheet-field", "kind": "text"},
+    {"state": "rest", "part": "Done", "token": "sheet-action", "against": "sheet-field", "kind": "text"},
+    {"state": "hover", "part": "Done", "token": "sheet-action", "against": "sheet-container", "kind": "text"},
+    {"state": "pressed", "part": "Done", "token": "sheet-action", "against": "sheet-container", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "sheet-focus", "against": "sheet-container", "kind": "focus"},
+    {"state": "focused", "part": "Done", "token": "sheet-action", "against": "sheet-container", "kind": "text"},
+    {"state": "disabled", "part": "Done", "token": "sheet-action-disabled", "against": "sheet-container", "kind": "disabled"},
+    {"state": "disabled", "part": "Cancel", "token": "sheet-action", "against": "sheet-container", "kind": "text"},
+    {"state": "disabled", "part": "Text", "token": "sheet-text", "against": "sheet-field", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Form sheet", "use": "Tablets: in the middle at most 540 pt (iPad), 640 dp (Android), 480 vp (HarmonyOS) wide; Cancel, the title and Done in the header (decision 25)."},
+    {"name": "Bottom sheet on phones", "use": "Rises from the bottom edge with a grabber, at half height first when its content allows; drag down to close when nothing has changed."},
+    {"name": "Full-screen cover", "use": "Long tasks (import steps, onboarding, the scanner's review) cover the screen; Cancel or Close at the leading end, no grabber, no drag to close."},
+    {"name": "Pushed page inside a sheet", "use": "A choice that needs its own list (Folder color, Move to…) pushes a page inside the sheet with Back; Done stays."},
+    {"name": "Share extension sheet", "use": "Save to Inkstead from another app: the item, the folder (Inbox by default), Cancel and Save. Drawn by us inside the system's share sheet (P9)."}
+  ],
+  "rtl": "The sheet mirrors: Cancel sits at the right in Arabic and Done at the left; Back points right. On Android the buttons sit at the left end. A sheet from the bottom stays in the middle.",
+  "large_text": "The title and the rows grow and wrap; the header grows in height and a long title wraps to two lines between the buttons. A sheet from the bottom opens at full height when its content no longer fits half the screen, and scrolls; the header stays in view.",
+  "motion": "A sheet from the bottom rises with spring-smooth (0.4 s) and follows the finger when dragged; the scrim fades in with it. A form sheet rises from below in the middle. A pushed page slides in from the trailing side. Closing reverses it. Reduced motion: the sheet and the scrim crossfade in duration-short (120 ms), no slide. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "Focus moves to the title: “New folder, heading.” Then “Cancel, button”, “Done, button”. The screen behind is hidden until it closes; the two-finger scrub is Cancel. Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“New folder, sheet.” Then “Drag handle, double-tap to collapse”, “Cancel, button”, “Done, button”. Back is Cancel. Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“New folder, dialog.” Then “Cancel, button”, “Done, button”. Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "native", "control": "SwiftUI .sheet with .presentationDetents and .presentationSizing(.form) on iPad; .fullScreenCover; a NavigationStack inside for pushed pages; toolbar items for Cancel and Done", "colors": ".presentationBackground(sheet-container) where the sheet is solid (full height, iOS 18, Reduce Transparency, high contrast, e-ink); Liquid Glass at partial height on iPhone stays the system's (P4 clear). Cancel and Done through .tint(sheet-action); Done disabled is the system's dimming, to check that it reaches sheet-action-disabled's 3:1. The grabber is .presentationDragIndicator, a system color: to check on a device.", "behaviour": "Native: detents and drag, interactive dismiss off while there are changes (.interactiveDismissDisabled), VoiceOver modal and escape, keyboard avoidance, Return as Done."},
+    {"platform": "android", "step": "native", "control": "Material 3 ModalBottomSheet on phones, a Dialog with our form on tablets; a full-screen Dialog for covers", "colors": "containerColor sheet-container, a 1 dp sheet-edge border through the shape, dragHandle BottomSheetDefaults.DragHandle(color = sheet-grabber), scrimColor from the theme; TextButton contentColor sheet-action, disabledContentColor sheet-action-disabled.", "behaviour": "Native: drag and partial expand, predictive back (P7), scrim tap closes when nothing changed, paneTitle for TalkBack."},
+    {"platform": "harmony", "step": "native", "control": "bindSheet with SheetOptions (detents, dragBar, title from our builder); bindContentCover for covers", "colors": "backgroundColor sheet-container, border({ width: 1, color: sheet-edge }), maskColor from the theme scrim; our header builder with Cancel and Done fontColor sheet-action, disabled sheet-action-disabled. The drag bar's color is the system's: to check on a device.", "behaviour": "Native: detents, drag to close, back to close, the HDS corners and animation."}
+  ],
+  "icons": ["check"],
+  "sources": [
+    "Canvas \"Inkstead screens\": New folder and Rename (flow 1, decision 19), import steps (flow 1), notebook settings and Add page (flow 2), export (flow 13), share settings (flow 7), the share extension (flow 13), sheets on iPhone (all flows).",
+    "Owner decisions 19, 24, 25 (text buttons in sheet headers), P4 (clear glass), P9 (system share sheet and pickers).",
+    "Finished element pages (the catalog): Sheet (its grabber in full outline-strong).",
+    "Apple HIG Sheets; Material 3 Bottom sheets and Dialogs (full-screen); HarmonyOS Design Sheet (bindSheet)."
+  ]
+}
