@@ -12,6 +12,8 @@ struct MarkdownTextView: UIViewRepresentable {
     let revision: Int
     let revealRevision: Int
     let mode: MarkdownMode
+    /// Simple (#184): no marks on any line, no property chips.
+    var hidesMarks = false
     let colors: Tokens.Color
     let onOpenLink: (MarkdownLinkTarget) -> Void
     /// Opens a database view block full screen (MD-19).
@@ -109,8 +111,9 @@ struct MarkdownTextView: UIViewRepresentable {
 
     func updateUIView(_ view: MarkdownUITextView, context: Context) {
         let coordinator = context.coordinator
-        let styleChanged = coordinator.mode != mode || coordinator.themeKey != themeKey
+        let styleChanged = coordinator.mode != mode || coordinator.themeKey != themeKey || coordinator.hidesMarks != hidesMarks
         coordinator.configure(mode: mode, theme: theme, onOpenLink: onOpenLink, onOpenBase: onOpenBase, onOpenPath: onOpenPath)
+        coordinator.hidesMarks = hidesMarks
         coordinator.themeKey = themeKey
         if coordinator.syncFromModel() || styleChanged {
             coordinator.restyle()
@@ -151,6 +154,7 @@ struct MarkdownTextView: UIViewRepresentable {
         var onUserScroll: () -> Void = {}
         private var followScrolling = false
         var mode: MarkdownMode = .live
+        var hidesMarks = false
         var themeKey = ""
         private var theme = MarkdownTheme(colors: Tokens.light)
         private var onOpenLink: (MarkdownLinkTarget) -> Void = { _ in }
@@ -231,10 +235,14 @@ struct MarkdownTextView: UIViewRepresentable {
             if model.blocks.count != model.blockKeys.count { model.restyle() }
             let input = blockInput
             let inlineMath = InlineMathInput(enabled: input.settings.renderMath, sizes: inlineMathHost.sizes, failed: inlineMathHost.failed)
-            let styled = MarkdownStyler.style(textView.textStorage, spans: model.spans, mode: mode, cursorLine: cursorLine,
+            let styled = MarkdownStyler.style(textView.textStorage, spans: model.spans, mode: mode,
+                                              cursorLine: hidesMarks ? nil : cursorLine,
                                               theme: theme, blocks: input, inlineMath: inlineMath)
             hiddenRanges = styled.hidden
             foldFrontMatter()
+            if hidesMarks {
+                MarkdownStyler.hideSyntax(textView.textStorage, spans: model.spans, hidden: hiddenRanges)
+            }
             inlineMathHost.update(styled.inlineMath, context: overlayContext)
             overlayHost.update(blocks: input.blocks, keys: input.keys, activeIndex: input.activeIndex, mode: mode,
                                text: textView.textStorage.string as NSString, context: overlayContext,
@@ -260,8 +268,9 @@ struct MarkdownTextView: UIViewRepresentable {
             let ns = storage.string as NSString
             let front = TemplateMerge.frontMatter(storage.string)
             frontMatterRange = front?.range
-            guard mode == .live, !model.properties.isEmpty, let front, NSMaxRange(front.range) <= ns.length,
-                  !cursorInFrontMatter(front.range) else {
+            // Simple (#184) folds it away without chips: the properties stay in Note info.
+            guard mode == .live, hidesMarks || !model.properties.isEmpty, let front, NSMaxRange(front.range) <= ns.length,
+                  hidesMarks || !cursorInFrontMatter(front.range) else {
                 frontMatterShown = front != nil
                 propertiesHost.hide()
                 return
@@ -277,6 +286,19 @@ struct MarkdownTextView: UIViewRepresentable {
                     break
                 }
                 location = NSMaxRange(line)
+            }
+            if hidesMarks {
+                storage.beginEditing()
+                storage.addAttributes([.font: UIFont.systemFont(ofSize: 0.1), .foregroundColor: UIColor.clear], range: front.range)
+                storage.removeAttribute(.backgroundColor, range: front.range)
+                let collapsed = NSMutableParagraphStyle()
+                collapsed.minimumLineHeight = 0.1
+                collapsed.maximumLineHeight = 0.1
+                storage.addAttribute(.paragraphStyle, value: collapsed, range: front.range)
+                storage.endEditing()
+                hiddenRanges.append(front.range)
+                propertiesHost.hide()
+                return
             }
             let room = propertiesHost.height + 12
             storage.beginEditing()
@@ -316,7 +338,7 @@ struct MarkdownTextView: UIViewRepresentable {
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {
-            if let range = frontMatterRange, cursorInFrontMatter(range) != frontMatterShown { restyle() }
+            if !hidesMarks, let range = frontMatterRange, cursorInFrontMatter(range) != frontMatterShown { restyle() }
         }
 
         func textViewDidEndEditing(_ textView: UITextView) {
@@ -437,7 +459,7 @@ struct MarkdownTextView: UIViewRepresentable {
             model.updateLinkQuery()
             model.reportCursor()
             guard mode == .live else { return }
-            if let range = frontMatterRange, cursorInFrontMatter(range) != frontMatterShown {
+            if !hidesMarks, let range = frontMatterRange, cursorInFrontMatter(range) != frontMatterShown {
                 restyle()
                 return
             }
@@ -449,6 +471,11 @@ struct MarkdownTextView: UIViewRepresentable {
                 return
             }
             let line = MarkdownText.lineRange(in: textView.text as NSString, at: textView.selectedRange.location)
+            if hidesMarks {
+                // Simple: the marks stay hidden on the cursor's line too.
+                cursorLine = line
+                return
+            }
             if line != cursorLine {
                 // An inline formula shows its source on the cursor's line and its picture elsewhere (MD-13).
                 if model.spans.contains(where: {

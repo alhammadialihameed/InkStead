@@ -37,6 +37,9 @@ enum SettingsRestore {
             for (key, value) in markdownDefaults {
                 if let on = value as? Bool { knowledge.set(key, on) } else if let n = value as? Int { knowledge.set(key, n) }
             }
+            // The editor for new and opened notes is Simple again (#184); notes switched on
+            // their own keep their choice.
+            defaults.removeObject(forKey: MarkdownEditorModeStore.defaultKey)
         case .audio:
             // Recording, playback and transcription; the speech model that is
             // chosen stays chosen, and the AI keeps its provider.

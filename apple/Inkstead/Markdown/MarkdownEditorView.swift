@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import PhotosUI
+import InkDesign
 import SwiftUI
 
 /// A note to show, with where to scroll.
@@ -152,6 +153,8 @@ struct MarkdownEditorView: View {
     // M9: the local graph (MD-22).
     @State private var infoTab: NoteInfoPanel.Tab = .info
     @State private var showsGraphSheet = false
+    /// More › Editor: the Simple / Advanced sheet (#184).
+    @State private var showsEditorMode = false
     /// Set when a note is opened from the graph, so the next note shows its
     /// graph too.
     @SceneStorage("markdown.graphFollows") private var graphFollows = false
@@ -175,7 +178,8 @@ struct MarkdownEditorView: View {
                 aiService: aiService,
                 onSummarize: { openAI(ask: false) },
                 onAsk: { openAI(ask: true) },
-                exchange: exchange
+                exchange: exchange,
+                onEditorMode: { showsEditorMode = true }
             )
             HStack(spacing: 0) {
                 if showsOutline && !isCompact {
@@ -309,6 +313,11 @@ struct MarkdownEditorView: View {
                 showsInfo = true
             }
         }
+        .sheet(isPresented: $showsEditorMode) {
+            EditorModeSheet(current: model.editorMode) { mode, forEveryNote in
+                model.setEditorMode(mode, forEveryNote: forEveryNote)
+            }
+        }
         .fullScreenCover(isPresented: $showsGraphSheet) {
             NavigationStack {
                 NoteGraphPanel(path: model.path, expanded: true) { node in
@@ -381,6 +390,7 @@ struct MarkdownEditorView: View {
                         revision: model.externalRevision,
                         revealRevision: model.revealRevision,
                         mode: model.mode == .reading ? lastEditMode : model.mode,
+                        hidesMarks: model.editorMode == .simple,
                         colors: colors,
                         onOpenLink: open,
                         onOpenBase: { baseSource = $0 },
@@ -433,9 +443,13 @@ struct MarkdownEditorView: View {
                             DateSuggestionChip(match: suggestion.match, onAccept: model.acceptDateSuggestion,
                                                onDismiss: model.dismissDateSuggestion)
                         }
-                        FormattingBar(model: model, onTaskDate: { showsTaskDate = true })
-                            // Flow 9, Reminder A1: the picker over the bar, beside the line.
-                            .popover(isPresented: $showsTaskDate, arrowEdge: .bottom) { taskDatePicker }
+                        if model.editorMode == .simple {
+                            SimpleFormattingBar(model: model)
+                        } else {
+                            FormattingBar(model: model, onTaskDate: { showsTaskDate = true })
+                                // Flow 9, Reminder A1: the picker over the bar, beside the line.
+                                .popover(isPresented: $showsTaskDate, arrowEdge: .bottom) { taskDatePicker }
+                        }
                     }
                     .padding(.horizontal, Tokens.Spacing.s3)
                     .padding(.bottom, Tokens.Spacing.s2)
@@ -642,6 +656,8 @@ private struct MarkdownTitleBar: View {
     let onAsk: () -> Void
     // M8
     let exchange: ExchangeController
+    /// More › Editor: Simple or Advanced (#184).
+    let onEditorMode: () -> Void
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -701,11 +717,14 @@ private struct MarkdownTitleBar: View {
                 barDivider
             }
 
-            modePicker
+            // Simple (#184) has no view switch and inserts from its own bar.
+            if model.editorMode == .advanced {
+                modePicker
 
-            // Flow 3: the blocks to insert sit beside the view switch.
-            if model.mode != .reading {
-                InsertBlockMenu(model: model, onTemplate: onTemplate)
+                // Flow 3: the blocks to insert sit beside the view switch.
+                if model.mode != .reading {
+                    InsertBlockMenu(model: model, onTemplate: onTemplate)
+                }
             }
             TitleBarButton(label: Text("Note info"), id: "markdown.info", isOn: showsInfo, action: onInfo) {
                 Image(systemName: "info.circle")
@@ -727,6 +746,11 @@ private struct MarkdownTitleBar: View {
                     Button { model.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
                         .disabled(!model.canRedo)
                 }
+                // #184: shows the editor in use and opens the Simple / Advanced sheet.
+                InkButton(model.editorMode == .simple ? KL.tr("Editor: Simple") : KL.tr("Editor: Advanced"),
+                          systemImage: "textformat", variant: .quiet, action: onEditorMode)
+                    .accessibilityIdentifier("markdown.editorMode")
+                Divider()
                 Button { onRename() } label: { Label("Rename", systemImage: "pencil") }
                 Button { onMove() } label: { Label("Move to…", systemImage: "folder") }
                 ExportMenu(path: model.path, kind: .note, controller: exchange) { model.saveNow() }
