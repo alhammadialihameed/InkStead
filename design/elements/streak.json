@@ -1,0 +1,89 @@
+{
+  "id": "streak",
+  "name": "Streak",
+  "group": 7,
+  "order": 4,
+  "purpose": "How many days in a row you have studied: the count in words, and this week as one mark per day, filled with a check on a day studied and ringed on today. It sits in Study's goal card, in the session summary and, short, as a pill next to the date in Study's header. A streak never shouts: no flame, no badge, no confetti; today's mark fills when the last card is rated. It can't be tapped; Settings › Study › Show streak turns it off.",
+  "not_interactive": true,
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "done",
+  "motion_state": "rest",
+  "font_size": 17,
+  "touch_target": "None: the streak can't be tapped.",
+  "parts": {
+    "Count": "The days in a row, large, with “in a row” after it.",
+    "Note": "One line under the week: what today still needs, or the goal met (“Goal met: 34 of 30 cards”).",
+    "Day": "An empty mark for a day not studied (yet): an edge at 3:1.",
+    "Studied day": "A filled mark for a day studied, with a check.",
+    "Check": "The check in a studied day's mark.",
+    "Today ring": "A 2 pt ring with a gap around today's mark.",
+    "Day letter": "The weekday under each mark; today's in bold.",
+    "Pill": "The short form in Study's header: a sunken pill with a calendar check and “12-day streak”."
+  },
+  "tokens": {
+    "streak-count": "on-surface",
+    "streak-note": "on-surface-muted",
+    "streak-day-edge": "outline-strong",
+    "streak-day-fill": "accent",
+    "streak-check": "on-accent",
+    "streak-today-ring": "accent",
+    "streak-day-letter": "on-surface-muted",
+    "streak-today-letter": "on-surface",
+    "streak-pill-fill": "surface-sunken",
+    "streak-pill-text": "on-surface"
+  },
+  "states": [
+    {"key": "rest", "label": "11 days, today not yet studied", "kind": "rest"},
+    {"key": "done", "label": "12 days: today filled after the last card", "kind": "rest"},
+    {"key": "none", "label": "No streak yet", "kind": "rest"},
+    {"key": "pill", "label": "Pill next to the date (Study header)", "kind": "rest"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Count", "token": "streak-count", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Note", "token": "streak-note", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Day", "token": "streak-day-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Studied day", "token": "streak-day-fill", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Check", "token": "streak-check", "against": "streak-day-fill", "kind": "text"},
+    {"state": "rest", "part": "Today ring", "token": "streak-today-ring", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Day letter", "token": "streak-day-letter", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Day letter", "token": "streak-today-letter", "against": "surfaces", "kind": "text"},
+    {"state": "done", "part": "Count", "token": "streak-count", "against": "surfaces", "kind": "text"},
+    {"state": "done", "part": "Studied day", "token": "streak-day-fill", "against": "surfaces", "kind": "part"},
+    {"state": "done", "part": "Check", "token": "streak-check", "against": "streak-day-fill", "kind": "text"},
+    {"state": "done", "part": "Today ring", "token": "streak-today-ring", "against": "surfaces", "kind": "part"},
+    {"state": "done", "part": "Note", "token": "streak-note", "against": "surfaces", "kind": "text"},
+    {"state": "none", "part": "Count", "token": "streak-count", "against": "surfaces", "kind": "text"},
+    {"state": "none", "part": "Day", "token": "streak-day-edge", "against": "surfaces", "kind": "part"},
+    {"state": "none", "part": "Today ring", "token": "streak-today-ring", "against": "surfaces", "kind": "part"},
+    {"state": "none", "part": "Note", "token": "streak-note", "against": "surfaces", "kind": "text"},
+    {"state": "pill", "part": "Pill", "token": "streak-pill-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "pill", "part": "Pill", "token": "streak-pill-text", "against": "streak-pill-fill", "kind": "text"},
+    {"state": "pill", "part": "Count", "token": "streak-count", "against": "surfaces", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Goal card on Study", "use": "The count, this week and the day's goal, next to Up next. Today is ringed until the day's last card fills it."},
+    {"name": "Session summary", "use": "After the last card: today's mark fills with a small bounce and the count rolls up by one."},
+    {"name": "Pill in the header", "use": "Next to the date on Study: “12-day streak” with a calendar check. Gone when Show streak is off or the streak is 0."},
+    {"name": "No streak", "use": "Every mark empty, today ringed, and one line that says how to start; never a broken-streak warning."}
+  ],
+  "rtl": "The week runs from right to left in Arabic, starting on the region's first day; today keeps its ring. The count comes first at the right, in Arabic-Indic digits when the app's language is Arabic. The check is not mirrored.",
+  "large_text": "The count and the note grow and wrap; the day marks grow up to 44 pt and the week stays one row, with the letters under them. The pill grows with its text and wraps to its own line under the date.",
+  "motion": "Study streak (catalog: “Streak day fills”): when the day's last card is rated, today's mark fills with spring-bouncy (a small overshoot, 350 ms) and the check scales in; the count rolls to the new number. Haptic: the platform's success notification, once a day. Reduced motion: the mark and the count change with a crossfade in duration-short. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“12 days in a row. This week: Monday, studied. … Friday, today, studied. Goal met: 34 of 30 cards.” One element for the week, with each day in its value."},
+    {"platform": "android", "says": "“12 days in a row. Friday, today, studied. Goal met: 34 of 30 cards.” (mergeDescendants on the card; the week reads as a list.)"},
+    {"platform": "harmony", "says": "“12 days in a row. Friday, today, studied. Goal met: 34 of 30 cards.” (accessibilityGroup on the card)."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "InkStreak: our own SwiftUI view (an HStack of Circles with a checkmark, the count as Text with contentTransition(.numericText()))", "colors": "Every part from the element tokens: empty mark edge outline-strong, filled accent with on-accent check, today ring accent.", "behaviour": "accessibilityElement(children: .combine) with the days in the value; the fill uses .spring(.bouncy) and becomes a crossfade with Reduce Motion; UINotificationFeedbackGenerator .success once a day."},
+    {"platform": "android", "step": "none", "control": "Our own composable: a Row of Box marks drawn with Modifier.border and background, AnimatedContent for the count", "colors": "Every part from the element tokens.", "behaviour": "Not clickable; semantics(mergeDescendants = true); spring(dampingRatio = 0.5) for the fill, snapping when animations are off; HapticFeedbackConstants.CONFIRM."},
+    {"platform": "harmony", "step": "none", "control": "Our own Row of Stack marks (Circle with an Image of the check) and Text", "colors": "Every part from the element tokens.", "behaviour": "accessibilityGroup(true); animateTo with a spring curve; vibrator for the success haptic (to be checked on a device)."}
+  ],
+  "icons": ["check"],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 6: Study: Decks (the date with the streak, goal and week in one card, today ringed); Study: all done for today; Session summary.",
+    "Finished element pages (the catalog): Streak; motion catalog: Streak day fills (no badge bursts or confetti).",
+    "Spec 06 LRN-05 (the streak); Settings: Show streak (the Switch element's example).",
+    "Apple HIG Charts and Feedback; Material 3 Motion (spring); HarmonyOS Design Motion."
+  ]
+}
