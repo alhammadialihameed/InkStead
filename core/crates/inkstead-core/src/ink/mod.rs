@@ -7,6 +7,7 @@
 
 pub mod fill;
 pub mod geometry;
+pub mod grain;
 pub mod inkj;
 pub mod modifier;
 pub mod points;
