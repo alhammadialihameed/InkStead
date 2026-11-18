@@ -97,6 +97,10 @@
       "value": "Formule"
     },
     {
+      "name": "math_handwriting",
+      "value": "Het handschrift waaruit de formule is gelezen"
+    },
+    {
       "name": "math_reading",
       "value": "Handschrift lezen…"
     },

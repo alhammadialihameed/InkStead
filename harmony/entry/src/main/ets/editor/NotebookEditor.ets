@@ -27,7 +27,8 @@ import {
   AiPassage,
   NoteVersion,
   HandwritingHeading,
-  PagePaper
+  PagePaper,
+  StrokeView
 } from 'libinkstead_ohos.so';
 import { paperColorName, plainPaper, withHandwriting } from './Paper';
 import { HistoryPanel } from '../history/HistoryPanel';
@@ -37,7 +38,7 @@ import {
   OutlineItem, PageSummaryM4, Sticker, StickerPack
 } from '../canvas/CanvasApi';
 import { CanvasHandle } from '../canvas/CanvasHandle';
-import { jStr, parseJson } from '../canvas/CanvasObjects';
+import { jStr, jStrs, parseJson } from '../canvas/CanvasObjects';
 import { CanvasIcons } from '../canvas/CanvasIcons';
 import { copyText, openWebUrl, pickPhoto, PickedImage, savePdf } from '../canvas/EditorKits';
 import { imageSize, newCheckbox, newFrame, newImage, newLinkArea, newLinkCard, newSticker, newTable, newTextWith, placeAt,
@@ -330,6 +331,8 @@ export struct NotebookEditor {
   @State mathCandidates: string[] = [];
   @State mathFromText: boolean = false;
   @State mathNotRead: boolean = false;
+  /** The outlines of the handwriting the sheet reads (#171). */
+  @State mathInk: number[][] = [];
   @State graphId: string = '';
   @State graphJson: string = '';
   // A graph made for the graph sheet; it goes away again when the sheet closes without Save.
@@ -3449,6 +3452,7 @@ export struct NotebookEditor {
           candidates: this.mathCandidates,
           fromText: this.mathFromText,
           notRead: this.mathNotRead,
+          handwriting: this.mathInk,
           onInsert: (latex: string) => this.insertFormula(latex),
           onGraph: (formula: string) => this.insertGraph([formula]),
           onCopy: (latex: string) => this.copied(copyText(latex)),
@@ -3474,6 +3478,7 @@ export struct NotebookEditor {
   /** Insert › Formula: the math sheet on an empty formula. */
   private openFormula(): void {
     this.mathStrokes = [];
+    this.mathInk = [];
     this.mathAt = [];
     this.mathEditId = '';
     this.mathInitial = '';
@@ -3506,6 +3511,8 @@ export struct NotebookEditor {
         this.openFormula();
         this.mathEditId = o.id;
         this.mathInitial = jStr(parseJson(o.json), 'latex', '');
+        // The strokes it was read from, while they are still on the page (Formula T1, as on iPad).
+        this.mathInk = this.inkOf(jStrs(parseJson(o.json), 'fromStrokes'));
         return;
       }
     }
@@ -3514,6 +3521,7 @@ export struct NotebookEditor {
     }
     this.openFormula();
     this.mathStrokes = sel.strokes.slice();
+    this.mathInk = this.inkOf(this.mathStrokes);
     const box = input.box;
     this.mathAt = box === undefined ? [] : [box.x, box.y + box.height + 8];
     const page = c.page;
@@ -3535,6 +3543,12 @@ export struct NotebookEditor {
       this.mathReading = false;
       this.mathNotRead = true;
     });
+  }
+
+  /** The outlines of these strokes on the open page, in page pt. */
+  private inkOf(ids: string[]): number[][] {
+    const c = this.controller;
+    return c === undefined ? [] : c.strokesById(ids).map((s: StrokeView) => s.outline.slice());
   }
 
   private insertFormula(latex: string): void {
